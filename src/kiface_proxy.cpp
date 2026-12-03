@@ -2423,6 +2423,97 @@ int32_t ui_property_grid_append_float_in_category(uint64_t grid_handle, const ch
     return 1;
 }
 
+int32_t ui_property_grid_get_property_index(uint64_t grid_handle, const char* name)
+{
+    if (!on_gui_thread() || !name || !*name)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property || !property->GetParent() ||
+        property->GetIndexInParent() > static_cast<unsigned int>(std::numeric_limits<int32_t>::max()))
+        return -1;
+    return static_cast<int32_t>(property->GetIndexInParent());
+}
+
+int32_t ui_property_grid_insert_string_before(uint64_t grid_handle, const char* before_name,
+                                              const char* label, const char* name,
+                                              const char* value)
+{
+    if (!on_gui_thread() || !before_name || !*before_name ||
+        !label || !name || !*name || !value)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* before = grid->GetProperty(wxString::FromUTF8(before_name));
+    if (!before || !before->GetParent() || grid->GetProperty(wxString::FromUTF8(name)))
+        return -1;
+    wxPGProperty* inserted = grid->Insert(before,
+        new wxStringProperty(wxString::FromUTF8(label), wxString::FromUTF8(name),
+                             wxString::FromUTF8(value)));
+    return inserted ? 1 : -1;
+}
+
+int32_t ui_property_grid_insert_bool_before(uint64_t grid_handle, const char* before_name,
+                                            const char* label, const char* name, int32_t value)
+{
+    if (!on_gui_thread() || !before_name || !*before_name ||
+        !label || !name || !*name)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* before = grid->GetProperty(wxString::FromUTF8(before_name));
+    if (!before || !before->GetParent() || grid->GetProperty(wxString::FromUTF8(name)))
+        return -1;
+    wxPGProperty* inserted = grid->Insert(before,
+        new wxBoolProperty(wxString::FromUTF8(label), wxString::FromUTF8(name), value != 0));
+    return inserted ? 1 : -1;
+}
+
+int32_t ui_property_grid_insert_int_before(uint64_t grid_handle, const char* before_name,
+                                           const char* label, const char* name, int64_t value)
+{
+    if (!on_gui_thread() || !before_name || !*before_name ||
+        !label || !name || !*name ||
+        value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* before = grid->GetProperty(wxString::FromUTF8(before_name));
+    if (!before || !before->GetParent() || grid->GetProperty(wxString::FromUTF8(name)))
+        return -1;
+    wxPGProperty* inserted = grid->Insert(before,
+        new wxIntProperty(wxString::FromUTF8(label), wxString::FromUTF8(name),
+                          static_cast<long>(value)));
+    return inserted ? 1 : -1;
+}
+
+int32_t ui_property_grid_insert_float_before(uint64_t grid_handle, const char* before_name,
+                                             const char* label, const char* name, double value)
+{
+    if (!on_gui_thread() || !before_name || !*before_name ||
+        !label || !name || !*name || !std::isfinite(value))
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* before = grid->GetProperty(wxString::FromUTF8(before_name));
+    if (!before || !before->GetParent() || grid->GetProperty(wxString::FromUTF8(name)))
+        return -1;
+    wxPGProperty* inserted = grid->Insert(before,
+        new wxFloatProperty(wxString::FromUTF8(label), wxString::FromUTF8(name), value));
+    return inserted ? 1 : -1;
+}
+
 bool on_gui_thread()
 {
     return wxIsMainThread() && g_gui_callbacks_enabled.load(std::memory_order_acquire);
@@ -2683,6 +2774,11 @@ int32_t ui_property_grid_append_string_in_category(uint64_t, const char*, const 
 int32_t ui_property_grid_append_bool_in_category(uint64_t, const char*, const char*, const char*, int32_t) { return -1; }
 int32_t ui_property_grid_append_int_in_category(uint64_t, const char*, const char*, const char*, int64_t) { return -1; }
 int32_t ui_property_grid_append_float_in_category(uint64_t, const char*, const char*, const char*, double) { return -1; }
+int32_t ui_property_grid_insert_string_before(uint64_t, const char*, const char*, const char*, const char*) { return -1; }
+int32_t ui_property_grid_insert_bool_before(uint64_t, const char*, const char*, const char*, int32_t) { return -1; }
+int32_t ui_property_grid_insert_int_before(uint64_t, const char*, const char*, const char*, int64_t) { return -1; }
+int32_t ui_property_grid_insert_float_before(uint64_t, const char*, const char*, const char*, double) { return -1; }
+int32_t ui_property_grid_get_property_index(uint64_t, const char*) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -2916,6 +3012,11 @@ KUA_HostApi make_host_api()
     host.ui_property_grid_append_bool_in_category = &ui_property_grid_append_bool_in_category;
     host.ui_property_grid_append_int_in_category = &ui_property_grid_append_int_in_category;
     host.ui_property_grid_append_float_in_category = &ui_property_grid_append_float_in_category;
+    host.ui_property_grid_insert_string_before = &ui_property_grid_insert_string_before;
+    host.ui_property_grid_insert_bool_before = &ui_property_grid_insert_bool_before;
+    host.ui_property_grid_insert_int_before = &ui_property_grid_insert_int_before;
+    host.ui_property_grid_insert_float_before = &ui_property_grid_insert_float_before;
+    host.ui_property_grid_get_property_index = &ui_property_grid_get_property_index;
     host.ui_notebook_get_page = &ui_notebook_get_page;
     host.ui_notebook_get_selection = &ui_notebook_get_selection;
     host.ui_notebook_set_page_text = &ui_notebook_set_page_text;
