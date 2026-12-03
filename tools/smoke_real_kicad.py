@@ -14,7 +14,6 @@ import importlib.util
 import os
 import shutil
 import signal
-import re
 import subprocess
 import sys
 import tempfile
@@ -64,20 +63,6 @@ def run_editor(
     environment["KICAD_ENABLE_WXTRACE"] = "1"
     if graceful_exit:
         environment["KUA_SMOKE_GRACEFUL_EXIT"] = "1"
-    if os.environ.get("KUA_SMOKE_SEGV_TRACE") == "1":
-        handler = os.environ.get("KUA_SMOKE_SEGV_HANDLER")
-        if not handler or not Path(handler).is_file():
-            raise RuntimeError("KUA_SMOKE_SEGV_TRACE=1 but the SIGSEGV trace library was not built.")
-        existing_preload = environment.get("LD_PRELOAD", "")
-        environment["LD_PRELOAD"] = f"{handler} {existing_preload}".strip()
-    if os.environ.get("KUA_SMOKE_SEGV_TRACE") == "1":
-        handler = os.environ.get("KUA_SMOKE_SEGV_HANDLER")
-        if not handler or not Path(handler).is_file():
-            raise RuntimeError("KUA_SMOKE_SEGV_TRACE=1 but libSegFault.so was not found.")
-        existing_preload = environment.get("LD_PRELOAD", "")
-        environment["LD_PRELOAD"] = f"{handler} {existing_preload}".strip()
-        environment["SEGFAULT_SIGNALS"] = "all"
-        environment["SEGFAULT_USE_ALTSTACK"] = "1"
     # Preserve dynamic-loader diagnostics when a real KIFACE cannot be opened.
     # glibc writes one diagnostic file per process under LD_DEBUG_OUTPUT.
     if os.environ.get("KUA_SMOKE_LD_DEBUG"):
@@ -184,62 +169,6 @@ def run_editor(
             stop_process(process)
 
     process_text = output_log.read_text(encoding="utf-8", errors="replace")
-    symbolizer = shutil.which("addr2line")
-    disassembler = shutil.which("objdump")
-    if symbolizer or disassembler:
-        resolved_frames: list[str] = []
-        for line in process_text.splitlines():
-            match = re.match(
-                r"^\[kua-segv\] return_pc=0x[0-9a-fA-F]+ module=(?P<module>\S+) offset=(?P<offset>0x[0-9a-fA-F]+)",
-                line,
-            )
-            if not match:
-                match = re.match(r"^(?P<module>.+)\(\+(?P<offset>0x[0-9a-fA-F]+)\)", line)
-            if not match:
-                continue
-            module_path = Path(match.group("module"))
-            if not module_path.is_file():
-                continue
-            offset = int(match.group("offset"), 16)
-            if symbolizer:
-                try:
-                    resolution = subprocess.run(
-                        [symbolizer, "-f", "-C", "-e", str(module_path), hex(max(0, offset - 1))],
-                        capture_output=True,
-                        text=True,
-                        timeout=10,
-                        check=False,
-                    )
-                    resolved = resolution.stdout.strip().replace("\n", " / ")
-                    resolved_frames.append(
-                        f"{module_path} {match.group('offset')}: "
-                        f"{resolved or '<no symbol or debug information>'}"
-                    )
-                except (OSError, subprocess.SubprocessError) as error:
-                    resolved_frames.append(f"{module_path} {match.group('offset')}: addr2line failed: {error}")
-            if disassembler and offset:
-                try:
-                    disassembly = subprocess.run(
-                        [
-                            disassembler, "-d", "-C",
-                            f"--start-address={max(0, offset - 32)}",
-                            f"--stop-address={offset + 32}",
-                            str(module_path),
-                        ],
-                        capture_output=True,
-                        text=True,
-                        timeout=10,
-                        check=False,
-                    )
-                    decoded = "\n".join(disassembly.stdout.splitlines()[-18:])
-                    if decoded:
-                        resolved_frames.append(
-                            f"Disassembly around {module_path}+{match.group('offset')}:\n{decoded}"
-                        )
-                except (OSError, subprocess.SubprocessError) as error:
-                    resolved_frames.append(f"{module_path} {match.group('offset')}: objdump failed: {error}")
-        if resolved_frames:
-            process_text += "\nResolved native stack:\n" + "\n".join(resolved_frames) + "\n"
     extension_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
     trace_text = ""
     if trace_log.exists():
