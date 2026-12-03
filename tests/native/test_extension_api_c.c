@@ -198,6 +198,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_property_grid_insert_float_before) >
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_property_index) >
                    offsetof(KUA_HostApi, ui_property_grid_insert_float_before),
                "Property-grid sibling index query must follow typed inserts");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_bind_event) >
+                   offsetof(KUA_HostApi, ui_property_grid_get_property_index),
+               "Property-grid event binding must append after insertion APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_unbind_event) >
+                   offsetof(KUA_HostApi, ui_property_grid_bind_event),
+               "Property-grid event unbind must follow bind");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
