@@ -17,6 +17,7 @@
 #include <wx/aui/aui.h>
 #include <wx/panel.h>
 #include <wx/weakref.h>
+#include <wx/timer.h>
 #endif
 
 namespace
@@ -94,6 +95,10 @@ void record(const char* event, uint32_t editor_kind, const char* details = "")
 }
 
 #if defined(KUA_SMOKE_WITH_WX)
+void schedule_graceful_exit(uint32_t editor_kind,
+                           wxWeakRef<wxWindow> weak_frame,
+                           int delay_ms = 10000);
+
 void graceful_close_top_level_windows(uint32_t editor_kind,
                                       wxWeakRef<wxWindow> weak_frame,
                                       bool modal_loop_was_ended = false)
@@ -126,9 +131,9 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
         record("graceful-modal-dialog-end-begin", editor_kind, details);
         dialog->EndModal(wxID_CANCEL);
         record("graceful-modal-dialog-end-requested", editor_kind, details);
-        wxTheApp->CallAfter([editor_kind, weak_frame]() mutable {
-            graceful_close_top_level_windows(editor_kind, weak_frame, true);
-        });
+        // Do not close the editor from the nested wizard/OnPgmInit stack.
+        // Wait for the startup routine to return to the normal app loop.
+        schedule_graceful_exit(editor_kind, weak_frame);
         return;
     }
 
@@ -213,6 +218,44 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
            editor_kind, close_details);
     if (wxTheApp)
         wxTheApp->ExitMainLoop();
+}
+
+class KuaSmokeGracefulExitTimer final : public wxTimer
+{
+public:
+    void Arm(uint32_t editor_kind, const wxWeakRef<wxWindow>& weak_frame, int delay_ms)
+    {
+        editor_kind_ = editor_kind;
+        weak_frame_ = weak_frame;
+        Stop();
+        StartOnce(delay_ms);
+    }
+
+    void Notify() override
+    {
+        if (!wxTheApp)
+            return;
+
+        record("graceful-exit-requested", editor_kind_, "deferred_until_startup_complete");
+        wxTheApp->SetExitOnFrameDelete(true);
+        graceful_close_top_level_windows(editor_kind_, weak_frame_);
+    }
+
+private:
+    uint32_t editor_kind_ = KUA_EDITOR_UNKNOWN;
+    wxWeakRef<wxWindow> weak_frame_;
+};
+
+KuaSmokeGracefulExitTimer g_graceful_exit_timer;
+
+void schedule_graceful_exit(uint32_t editor_kind,
+                            wxWeakRef<wxWindow> weak_frame,
+                            int delay_ms)
+{
+    char details[64]{};
+    std::snprintf(details, sizeof(details), "delay_ms=%d", delay_ms);
+    record("graceful-exit-deferred", editor_kind, details);
+    g_graceful_exit_timer.Arm(editor_kind, weak_frame, delay_ms);
 }
 #endif
 
@@ -1044,11 +1087,7 @@ void on_window(const KUA_EditorContext* context)
     {
         const uint32_t editor_kind = context->editor_kind;
         wxWeakRef<wxWindow> weak_frame(static_cast<wxWindow*>(context->frame));
-        wxTheApp->CallAfter([editor_kind, weak_frame]() mutable {
-            record("graceful-exit-requested", editor_kind);
-            wxTheApp->SetExitOnFrameDelete(true);
-            graceful_close_top_level_windows(editor_kind, weak_frame);
-        });
+        schedule_graceful_exit(editor_kind, weak_frame);
     }
 #endif
 }
