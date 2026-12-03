@@ -241,6 +241,12 @@ Pinned KiCad headers expose `EDA_DRAW_FRAME::GetPropertiesPanel()`, `PROPERTIES_
 - `PropertyGrid.SetAttribute(grid, name, attribute, value)`
 - `PropertyGrid.BindEvent(grid, event_type, callback_id)`
 
+The current C ABI adds typed bool/int/float value getters and setters, plus property label and
+help-string read/write operations. Typed getters/setters require the exact native value type;
+they return 0 for a type mismatch and -1 for an invalid handle/name or output argument. Integer
+values follow the native `wxIntProperty` `long` range. Generic property attributes and grid event
+subscriptions remain separate implementation work.
+
 This side panel contains one wxPropertyGrid, not a notebook. Plugins add their own rows/categories, define values/editors and refresh them when native selection/grid content changes.
 
 ### Modal Symbol/Footprint Properties

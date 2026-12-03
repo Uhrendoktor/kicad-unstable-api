@@ -317,6 +317,21 @@ typedef struct KUA_HostApi
        Returned pane windows are borrowed handles, invalidated on native window destruction. */
     int32_t (*ui_aui_get_pane_count)(uint64_t manager);
     uint64_t (*ui_aui_get_pane_window)(uint64_t manager, uint32_t index);
+    /* Typed access requires the native wxVariant type created by the matching
+       Append operation. Returns 1 on success, 0 on type mismatch, -1 on invalid
+       handles, missing properties, or invalid arguments. */
+    int32_t (*ui_property_grid_set_bool)(uint64_t grid, const char* name, int32_t value);
+    int32_t (*ui_property_grid_get_bool)(uint64_t grid, const char* name, int32_t* value);
+    int32_t (*ui_property_grid_set_int)(uint64_t grid, const char* name, int64_t value);
+    int32_t (*ui_property_grid_get_int)(uint64_t grid, const char* name, int64_t* value);
+    int32_t (*ui_property_grid_set_float)(uint64_t grid, const char* name, double value);
+    int32_t (*ui_property_grid_get_float)(uint64_t grid, const char* name, double* value);
+    int32_t (*ui_property_grid_set_label)(uint64_t grid, const char* name, const char* label);
+    int32_t (*ui_property_grid_get_label)(uint64_t grid, const char* name,
+                                          char* buffer, uint32_t capacity);
+    int32_t (*ui_property_grid_set_help)(uint64_t grid, const char* name, const char* help);
+    int32_t (*ui_property_grid_get_help)(uint64_t grid, const char* name,
+                                         char* buffer, uint32_t capacity);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

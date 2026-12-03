@@ -1986,6 +1986,177 @@ int32_t ui_property_grid_delete(uint64_t grid_handle, const char* name)
     return 1;
 }
 
+int32_t ui_property_grid_set_bool(uint64_t grid_handle, const char* name, int32_t value)
+{
+    if (!on_gui_thread() || !name)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    const wxVariant current = grid->GetPropertyValue(property);
+    if (!current.IsType("bool"))
+        return 0;
+    grid->SetPropertyValue(property, value != 0);
+    return 1;
+}
+
+int32_t ui_property_grid_get_bool(uint64_t grid_handle, const char* name, int32_t* value)
+{
+    if (!on_gui_thread() || !name || !value)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    const wxVariant current = grid->GetPropertyValue(property);
+    if (!current.IsType("bool"))
+        return 0;
+    *value = current.GetBool() ? 1 : 0;
+    return 1;
+}
+
+int32_t ui_property_grid_set_int(uint64_t grid_handle, const char* name, int64_t value)
+{
+    if (!on_gui_thread() || !name ||
+        value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    const wxVariant current = grid->GetPropertyValue(property);
+    if (!current.IsType("long"))
+        return 0;
+    grid->SetPropertyValue(property, static_cast<long>(value));
+    return 1;
+}
+
+int32_t ui_property_grid_get_int(uint64_t grid_handle, const char* name, int64_t* value)
+{
+    if (!on_gui_thread() || !name || !value)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    const wxVariant current = grid->GetPropertyValue(property);
+    if (!current.IsType("long"))
+        return 0;
+    *value = static_cast<int64_t>(current.GetLong());
+    return 1;
+}
+
+int32_t ui_property_grid_set_float(uint64_t grid_handle, const char* name, double value)
+{
+    if (!on_gui_thread() || !name || !std::isfinite(value))
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    const wxVariant current = grid->GetPropertyValue(property);
+    if (!current.IsType("double"))
+        return 0;
+    grid->SetPropertyValue(property, value);
+    return 1;
+}
+
+int32_t ui_property_grid_get_float(uint64_t grid_handle, const char* name, double* value)
+{
+    if (!on_gui_thread() || !name || !value)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    const wxVariant current = grid->GetPropertyValue(property);
+    if (!current.IsType("double"))
+        return 0;
+    *value = current.GetDouble();
+    return 1;
+}
+
+int32_t ui_property_grid_set_label(uint64_t grid_handle, const char* name, const char* label)
+{
+    if (!on_gui_thread() || !name || !label)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    grid->SetPropertyLabel(property, wxString::FromUTF8(label));
+    return 1;
+}
+
+int32_t ui_property_grid_get_label(uint64_t grid_handle, const char* name,
+                                   char* buffer, uint32_t capacity)
+{
+    if (!on_gui_thread() || !name || !buffer || capacity == 0)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    copy_utf8_to_buffer(grid->GetPropertyLabel(property), buffer, capacity);
+    return 1;
+}
+
+int32_t ui_property_grid_set_help(uint64_t grid_handle, const char* name, const char* help)
+{
+    if (!on_gui_thread() || !name || !help)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    grid->SetPropertyHelpString(property, wxString::FromUTF8(help));
+    return 1;
+}
+
+int32_t ui_property_grid_get_help(uint64_t grid_handle, const char* name,
+                                  char* buffer, uint32_t capacity)
+{
+    if (!on_gui_thread() || !name || !buffer || capacity == 0)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
+    if (!property)
+        return -1;
+    copy_utf8_to_buffer(grid->GetPropertyHelpString(property), buffer, capacity);
+    return 1;
+}
+
 bool on_gui_thread()
 {
     return wxIsMainThread() && g_gui_callbacks_enabled.load(std::memory_order_acquire);
@@ -2222,6 +2393,16 @@ int32_t ui_property_grid_append_float(uint64_t, const char*, const char*, double
 int32_t ui_property_grid_set_string(uint64_t, const char*, const char*) { return -1; }
 int32_t ui_property_grid_get_string(uint64_t, const char*, char*, uint32_t) { return -1; }
 int32_t ui_property_grid_delete(uint64_t, const char*) { return -1; }
+int32_t ui_property_grid_set_bool(uint64_t, const char*, int32_t) { return -1; }
+int32_t ui_property_grid_get_bool(uint64_t, const char*, int32_t*) { return -1; }
+int32_t ui_property_grid_set_int(uint64_t, const char*, int64_t) { return -1; }
+int32_t ui_property_grid_get_int(uint64_t, const char*, int64_t*) { return -1; }
+int32_t ui_property_grid_set_float(uint64_t, const char*, double) { return -1; }
+int32_t ui_property_grid_get_float(uint64_t, const char*, double*) { return -1; }
+int32_t ui_property_grid_set_label(uint64_t, const char*, const char*) { return -1; }
+int32_t ui_property_grid_get_label(uint64_t, const char*, char*, uint32_t) { return -1; }
+int32_t ui_property_grid_set_help(uint64_t, const char*, const char*) { return -1; }
+int32_t ui_property_grid_get_help(uint64_t, const char*, char*, uint32_t) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -2431,6 +2612,16 @@ KUA_HostApi make_host_api()
     host.ui_property_grid_set_string = &ui_property_grid_set_string;
     host.ui_property_grid_get_string = &ui_property_grid_get_string;
     host.ui_property_grid_delete = &ui_property_grid_delete;
+    host.ui_property_grid_set_bool = &ui_property_grid_set_bool;
+    host.ui_property_grid_get_bool = &ui_property_grid_get_bool;
+    host.ui_property_grid_set_int = &ui_property_grid_set_int;
+    host.ui_property_grid_get_int = &ui_property_grid_get_int;
+    host.ui_property_grid_set_float = &ui_property_grid_set_float;
+    host.ui_property_grid_get_float = &ui_property_grid_get_float;
+    host.ui_property_grid_set_label = &ui_property_grid_set_label;
+    host.ui_property_grid_get_label = &ui_property_grid_get_label;
+    host.ui_property_grid_set_help = &ui_property_grid_set_help;
+    host.ui_property_grid_get_help = &ui_property_grid_get_help;
     host.ui_notebook_get_page = &ui_notebook_get_page;
     host.ui_notebook_get_selection = &ui_notebook_get_selection;
     host.ui_notebook_set_page_text = &ui_notebook_set_page_text;
