@@ -142,6 +142,37 @@ struct MenuBindingEntry
     std::unique_ptr<KuaMenuEventHandler> handler;
 };
 
+struct KuaPropertyGridEventHandler : public wxEvtHandler,
+                                     public std::enable_shared_from_this<KuaPropertyGridEventHandler>
+{
+    uint64_t grid_handle{};
+    uint32_t event_kind{};
+    KUA_UiPropertyGridEventCallback callback{};
+    void* user_data{};
+
+    void on_property_grid_event(wxPropertyGridEvent& event)
+    {
+        const auto keep_alive = shared_from_this();
+        if (callback && g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        {
+            const wxScopedCharBuffer property_name = event.GetPropertyName().utf8_str();
+            callback(grid_handle, event_kind,
+                     property_name.data() ? property_name.data() : "", user_data);
+        }
+        (void)keep_alive;
+        event.Skip();
+    }
+};
+
+struct PropertyGridBindingEntry
+{
+    wxPropertyGrid* grid{};
+    wxWindow* owner_window{};
+    wxWindow* frame{};
+    uint32_t event_kind{};
+    std::shared_ptr<KuaPropertyGridEventHandler> handler;
+};
+
 struct WindowObserverEntry
 {
     wxWindow* frame{};
@@ -151,6 +182,7 @@ struct WindowObserverEntry
 
 std::unordered_map<uint64_t, UiHandleEntry> g_ui_handles;
 std::unordered_map<uint64_t, MenuBindingEntry> g_menu_bindings;
+std::unordered_map<uint64_t, PropertyGridBindingEntry> g_property_grid_bindings;
 std::unordered_map<uint64_t, WindowObserverEntry> g_window_observers;
 std::unordered_set<wxWindow*> g_watched_ui_windows;
 uint64_t g_next_ui_handle = 1;
@@ -219,6 +251,83 @@ void remove_menu_bindings_for_window(wxWindow* frame)
     }
 }
 
+bool bind_property_grid_event(wxPropertyGrid* grid, uint32_t event_kind,
+                              KuaPropertyGridEventHandler* handler)
+{
+    if (!grid || !handler)
+        return false;
+#define KUA_BIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT) \
+    case KIND: \
+        grid->Bind(WX_EVENT, &KuaPropertyGridEventHandler::on_property_grid_event, handler); \
+        return true
+    switch (event_kind)
+    {
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_CHANGED, wxEVT_PG_CHANGED);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_HIGHLIGHTED, wxEVT_PG_HIGHLIGHTED);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_RIGHT_CLICK, wxEVT_PG_RIGHT_CLICK);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_PAGE_CHANGED, wxEVT_PG_PAGE_CHANGED);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED, wxEVT_PG_ITEM_COLLAPSED);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_EXPANDED, wxEVT_PG_ITEM_EXPANDED);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_DOUBLE_CLICK, wxEVT_PG_DOUBLE_CLICK);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN, wxEVT_PG_LABEL_EDIT_BEGIN);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING, wxEVT_PG_LABEL_EDIT_ENDING);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG, wxEVT_PG_COL_BEGIN_DRAG);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING, wxEVT_PG_COL_DRAGGING);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG, wxEVT_PG_COL_END_DRAG);
+        default:
+            return false;
+    }
+#undef KUA_BIND_PROPERTY_GRID_EVENT
+}
+
+bool unbind_property_grid_event(wxPropertyGrid* grid, uint32_t event_kind,
+                                KuaPropertyGridEventHandler* handler)
+{
+    if (!grid || !handler)
+        return false;
+#define KUA_UNBIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT) \
+    case KIND: \
+        return grid->Unbind(WX_EVENT, &KuaPropertyGridEventHandler::on_property_grid_event, handler)
+    switch (event_kind)
+    {
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_CHANGED, wxEVT_PG_CHANGED);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_HIGHLIGHTED, wxEVT_PG_HIGHLIGHTED);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_RIGHT_CLICK, wxEVT_PG_RIGHT_CLICK);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_PAGE_CHANGED, wxEVT_PG_PAGE_CHANGED);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED, wxEVT_PG_ITEM_COLLAPSED);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_EXPANDED, wxEVT_PG_ITEM_EXPANDED);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_DOUBLE_CLICK, wxEVT_PG_DOUBLE_CLICK);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN, wxEVT_PG_LABEL_EDIT_BEGIN);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING, wxEVT_PG_LABEL_EDIT_ENDING);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG, wxEVT_PG_COL_BEGIN_DRAG);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING, wxEVT_PG_COL_DRAGGING);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG, wxEVT_PG_COL_END_DRAG);
+        default:
+            return false;
+    }
+#undef KUA_UNBIND_PROPERTY_GRID_EVENT
+}
+
+void remove_property_grid_bindings_for_window(wxWindow* window)
+{
+    if (!window)
+        return;
+    for (auto it = g_property_grid_bindings.begin(); it != g_property_grid_bindings.end();)
+    {
+        const auto& binding = it->second;
+        if (static_cast<wxWindow*>(binding.grid) == window ||
+            binding.owner_window == window || binding.frame == window)
+        {
+            unbind_property_grid_event(binding.grid, binding.event_kind, binding.handler.get());
+            it = g_property_grid_bindings.erase(it);
+        }
+        else
+            ++it;
+    }
+}
+
 void clear_window_observers_for_frame(wxWindow* frame);
 
 void destroy_owned_detached_menu(UiHandleEntry& entry)
@@ -237,6 +346,7 @@ void invalidate_ui_owner_handles(wxWindow* owner_window)
     if (!owner_window)
         return;
 
+    remove_property_grid_bindings_for_window(owner_window);
     // A native owner may destroy non-window members (for example a
     // wxAuiManager stored in the managed wxWindow) before its base wxWindow
     // destructor emits wxEVT_DESTROY. Revoke those borrowed handles before
@@ -263,9 +373,11 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
     if (!window)
         return;
 
+    remove_property_grid_bindings_for_window(window);
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();)
     {
         if ((it->second.kind == UiHandleKind::Window && it->second.pointer == window) ||
+            (it->second.kind == UiHandleKind::PropertyGrid && it->second.pointer == window) ||
             it->second.owner_window == window)
         {
             destroy_owned_detached_menu(it->second);
@@ -320,6 +432,7 @@ uint64_t register_ui_window(wxWindow* window, void* frame)
 void forget_ui_handles_for_frame(void* frame)
 {
     remove_menu_bindings_for_window(static_cast<wxWindow*>(frame));
+    remove_property_grid_bindings_for_window(static_cast<wxWindow*>(frame));
     clear_window_observers_for_frame(static_cast<wxWindow*>(frame));
 
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();)
@@ -1884,8 +1997,11 @@ uint64_t ui_properties_get_grid(uint64_t panel_handle)
 
     auto* panel = static_cast<PROPERTIES_PANEL*>(window);
     wxPropertyGrid* grid = panel->GetPropertyGrid();
-    return grid ? register_ui_handle(grid, UiHandleKind::PropertyGrid,
-                                     panel_entry->frame, panel) : 0;
+    if (!grid)
+        return 0;
+    install_ui_window_destroy_hook(grid);
+    return register_ui_handle(grid, UiHandleKind::PropertyGrid,
+                              panel_entry->frame, panel);
 }
 
 int32_t ui_property_grid_append_string(uint64_t grid_handle, const char* label,
@@ -2597,6 +2713,16 @@ void destroy_all_overlays()
             state.canvas->Refresh(false);
     }
     g_overlays.clear();
+    std::unordered_set<wxWindow*> property_grid_frames;
+    for (const auto& [binding, entry] : g_property_grid_bindings)
+    {
+        (void)binding;
+        property_grid_frames.insert(entry.frame);
+    }
+    for (wxWindow* frame : property_grid_frames)
+        remove_property_grid_bindings_for_window(frame);
+    g_property_grid_bindings.clear();
+
     std::unordered_set<wxWindow*> menu_frames;
     for (const auto& [binding, entry] : g_menu_bindings)
     {
