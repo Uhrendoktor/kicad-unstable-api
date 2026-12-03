@@ -218,7 +218,7 @@ jobs:
                           if line.startswith(prefix)]
               if not matching:
                   raise SystemExit(f"{editor} did not record {prefix}")
-              for field in ("menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1"):
+              for field in ("menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "aui_enumeration=1"):
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")

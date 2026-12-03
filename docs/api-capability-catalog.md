@@ -211,6 +211,13 @@ Expose wxAuiManager and wxAuiPaneInfo directly:
 - `UI.Aui.SavePaneInfo/LoadPaneInfo(...)`
 - `UI.AuiPaneInfo.Get/Set(pane, property, value)`
 
+The append-only C ABI exposes safe pane enumeration as `ui_aui_get_pane_count(manager)` plus
+`ui_aui_get_pane_window(manager, index)`. The second call returns a borrowed KUA window handle
+that can be passed to the existing `ui_aui_get_pane_state` API; it never exposes a pointer into
+wxAuiManager's mutable pane array. Indices reflect current array order and must not be retained
+across docking mutations. Out-of-range indices return zero, while an invalid manager returns
+-1 from the count operation and zero from window lookup.
+
 Expose native pane properties: name, caption, left/right/top/bottom, center, floating position/size, best/min/max size, layer, row, position, show/hide, close/pin buttons, movable, resizable, dockable, toolbar and border flags.
 
 wxWidgets `wxAuiManager::GetManager(wxWindow*)` accepts the managed frame or any child/grandchild. The pinned KiCad source calls it from a child pane. This avoids an Eeschema-only AUI accessor. A manager handle is borrowed and tied to `GetManagedWindow()`: it is invalidated before `DESTROYING` callbacks for that window, because a member-owned manager may already have been destructed before `wxEVT_DESTROY` is emitted. Plugins create their own wxPanel/window, add it to the existing manager and choose pane settings. Never call UnInit on KiCad's manager.

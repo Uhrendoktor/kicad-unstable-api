@@ -114,6 +114,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_aui_load_perspective) >
 _Static_assert(offsetof(KUA_HostApi, ui_menu_destroy) >
                    offsetof(KUA_HostApi, ui_aui_load_perspective),
                "Menu lifecycle destroy must append after all prior APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_count) >
+                   offsetof(KUA_HostApi, ui_menu_destroy),
+               "AUI pane enumeration must append after all existing APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_window) >
+                   offsetof(KUA_HostApi, ui_aui_get_pane_count),
+               "AUI pane window lookup must follow pane count");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
