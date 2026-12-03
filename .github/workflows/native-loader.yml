@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -55,7 +55,8 @@ jobs:
        (
          github.ref == 'refs/heads/test/graceful-kiface-shutdown' ||
          github.ref == 'refs/heads/feature/aui-pane-enumeration' ||
-         github.ref == 'refs/heads/feature/property-grid-typed-values'
+         github.ref == 'refs/heads/feature/property-grid-typed-values' ||
+         github.ref == 'refs/heads/feature/property-grid-attributes'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
@@ -222,7 +223,7 @@ jobs:
                           if line.startswith(prefix)]
               if not matching:
                   raise SystemExit(f"{editor} did not record {prefix}")
-              for field in ("menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1"):
+              for field in ("menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1"):
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")

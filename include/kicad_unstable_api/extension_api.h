@@ -332,6 +332,26 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_set_help)(uint64_t grid, const char* name, const char* help);
     int32_t (*ui_property_grid_get_help)(uint64_t grid, const char* name,
                                          char* buffer, uint32_t capacity);
+    /* Per-property, typed wxVariant attributes. Getters return 0 when absent or of another type. */
+    int32_t (*ui_property_grid_set_attribute_string)(uint64_t grid, const char* name,
+                                                     const char* attribute, const char* value);
+    int32_t (*ui_property_grid_get_attribute_string)(uint64_t grid, const char* name,
+                                                     const char* attribute, char* buffer,
+                                                     uint32_t capacity);
+    int32_t (*ui_property_grid_set_attribute_bool)(uint64_t grid, const char* name,
+                                                   const char* attribute, int32_t value);
+    int32_t (*ui_property_grid_get_attribute_bool)(uint64_t grid, const char* name,
+                                                   const char* attribute, int32_t* value);
+    int32_t (*ui_property_grid_set_attribute_int)(uint64_t grid, const char* name,
+                                                  const char* attribute, int64_t value);
+    int32_t (*ui_property_grid_get_attribute_int)(uint64_t grid, const char* name,
+                                                  const char* attribute, int64_t* value);
+    int32_t (*ui_property_grid_set_attribute_float)(uint64_t grid, const char* name,
+                                                     const char* attribute, double value);
+    int32_t (*ui_property_grid_get_attribute_float)(uint64_t grid, const char* name,
+                                                     const char* attribute, double* value);
+    int32_t (*ui_property_grid_clear_attribute)(uint64_t grid, const char* name,
+                                                const char* attribute);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
