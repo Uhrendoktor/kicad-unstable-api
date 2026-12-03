@@ -86,7 +86,7 @@ jobs:
             libocct-foundation-dev libocct-ocaf-dev unixodbc-dev zlib1g-dev \
             shared-mime-info libgit2-dev libsecret-1-dev libnng-dev \
             libprotobuf-dev protobuf-compiler swig python3-pip python3-venv \
-            libzstd-dev libspnav-dev libpoppler-glib-dev libsqlite3-dev xvfb xauth strace gdb
+            libzstd-dev libspnav-dev libpoppler-glib-dev libsqlite3-dev xvfb xauth strace libc6-dbg
 
       - name: Fetch and install exact pinned KiCad nightly binary package
         run: |
@@ -188,11 +188,14 @@ jobs:
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
         env:
           KUA_SMOKE_LD_DEBUG: "1"
+          KUA_SMOKE_SEGV_TRACE: "1"
         run: |
-          # Keep a core for post-mortem GDB analysis; live ptrace is not required.
-          ulimit -c unlimited
-          printf 'Core dump pattern: '
-          cat /proc/sys/kernel/core_pattern
+          SEGV_HANDLER="$(find /usr/lib -name libSegFault.so -type f -print -quit)"
+          if [ -z "$SEGV_HANDLER" ]; then
+            echo "::error::libSegFault.so from libc6-dbg was not found."
+            exit 1
+          fi
+          echo "KUA_SMOKE_SEGV_HANDLER=$SEGV_HANDLER" >> "$GITHUB_ENV"
           xvfb-run -a -s "-screen 0 1920x1080x24" python3 tools/smoke_real_kicad.py \
             --eeschema-install-dir "$KUA_EESCHEMA_INSTALL_DIR" \
             --pcbnew-install-dir "$KUA_PCBNEW_INSTALL_DIR" \
