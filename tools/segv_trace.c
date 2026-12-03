@@ -7,10 +7,12 @@
  */
 #define _GNU_SOURCE
 #include <execinfo.h>
+#include <dlfcn.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stddef.h>
 #include <unistd.h>
+#include <ucontext.h>
 
 static void write_text(const char *text, size_t length)
 {
@@ -55,17 +57,57 @@ static void write_hex(uintptr_t value)
         write_text(&buffer[--count], 1);
 }
 
+static void write_cstring(const char *text)
+{
+    if (!text)
+        return;
+
+    size_t length = 0;
+    while (text[length] != '\0')
+        ++length;
+    write_text(text, length);
+}
+
 static void kua_segv_handler(int signal_number, siginfo_t *info, void *context)
 {
-    (void)context;
+    uintptr_t program_counter = 0;
+
+#if defined(__x86_64__)
+    if (context)
+    {
+        const ucontext_t *state = (const ucontext_t *)context;
+        program_counter = (uintptr_t)state->uc_mcontext.gregs[REG_RIP];
+    }
+#elif defined(__aarch64__)
+    if (context)
+    {
+        const ucontext_t *state = (const ucontext_t *)context;
+        program_counter = (uintptr_t)state->uc_mcontext.pc;
+    }
+#endif
 
     write_text("\n[kua-segv] signal=", sizeof("\n[kua-segv] signal=") - 1U);
     write_unsigned((unsigned int)signal_number);
+    write_text(" code=", sizeof(" code=") - 1U);
+    write_unsigned((unsigned int)(info ? info->si_code : 0));
     write_text(" address=0x", sizeof(" address=0x") - 1U);
     write_hex(info ? (uintptr_t)info->si_addr : 0U);
+    write_text("\n[kua-segv] pc=0x", sizeof("\n[kua-segv] pc=0x") - 1U);
+    write_hex(program_counter);
+
+    Dl_info module_info;
+    if (program_counter && dladdr((void *)program_counter, &module_info))
+    {
+        write_text(" module=", sizeof(" module=") - 1U);
+        write_cstring(module_info.dli_fname);
+        write_text(" offset=0x", sizeof(" offset=0x") - 1U);
+        write_hex(program_counter - (uintptr_t)module_info.dli_fbase);
+        write_text(" symbol=", sizeof(" symbol=") - 1U);
+        write_cstring(module_info.dli_sname ? module_info.dli_sname : "<unknown>");
+    }
+
     write_text("\n[kua-segv] native backtrace:\n",
                sizeof("\n[kua-segv] native backtrace:\n") - 1U);
-
     void *frames[64];
     const int frame_count = backtrace(frames, (int)(sizeof(frames) / sizeof(frames[0])));
     if (frame_count > 0)
