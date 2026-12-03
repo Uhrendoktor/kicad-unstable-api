@@ -150,6 +150,24 @@ _Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_help) >
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_help) >
                    offsetof(KUA_HostApi, ui_property_grid_set_help),
                "Property-grid help getter must follow help setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_attribute_string) >
+                   offsetof(KUA_HostApi, ui_property_grid_get_help),
+               "Property-grid attributes must append after typed values");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_attribute_string) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_attribute_string),
+               "Property-grid string attribute getter must follow setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_attribute_bool) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_attribute_bool),
+               "Property-grid bool attribute getter must follow setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_attribute_int) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_attribute_int),
+               "Property-grid integer attribute getter must follow setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_attribute_float) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_attribute_float),
+               "Property-grid float attribute getter must follow setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_clear_attribute) >
+                   offsetof(KUA_HostApi, ui_property_grid_get_attribute_float),
+               "Property-grid attribute clearing must follow typed getters");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
