@@ -1118,6 +1118,7 @@ void on_window(const KUA_EditorContext* context)
     int32_t property_result = 0;
     int32_t property_typed_result = 0;
     int32_t property_attributes_result = 0;
+    int32_t property_categories_result = 0;
     if (property_grid)
     {
         constexpr const char* string_name = "KUA_UI_Binding_String";
@@ -1256,11 +1257,57 @@ void on_window(const KUA_EditorContext* context)
             clear_attr_int > 0 && clear_attr_float > 0 && get_cleared_attr == 0;
         property_attributes_result = attributes_ok ? 1 : -1;
 
+        constexpr const char* category_name = "KUA_UI_Binding_Category";
+        const int32_t category_added = g_host->ui_property_grid_append_category(
+            property_grid, "KUA UI binding category", category_name);
+        const int32_t category_duplicate = g_host->ui_property_grid_append_category(
+            property_grid, "KUA duplicate category", category_name);
+        const int32_t category_string = g_host->ui_property_grid_append_string_in_category(
+            property_grid, category_name, "KUA category string", "KUA_Category_String", "nested");
+        const int32_t category_bool = g_host->ui_property_grid_append_bool_in_category(
+            property_grid, category_name, "KUA category bool", "KUA_Category_Bool", 1);
+        const int32_t category_int = g_host->ui_property_grid_append_int_in_category(
+            property_grid, category_name, "KUA category int", "KUA_Category_Int", 17);
+        const int32_t category_float = g_host->ui_property_grid_append_float_in_category(
+            property_grid, category_name, "KUA category float", "KUA_Category_Float", 4.5);
+        // A non-category property cannot be used as an AppendIn parent.
+        const int32_t invalid_category = g_host->ui_property_grid_append_string_in_category(
+            property_grid, string_name, "Invalid child", "KUA_Invalid_Child", "invalid");
+        char category_string_value[32]{};
+        int32_t category_bool_value = 0;
+        int64_t category_int_value = 0;
+        double category_float_value = 0.0;
+        const int32_t category_string_get = g_host->ui_property_grid_get_string(
+            property_grid, "KUA_Category_String", category_string_value,
+            sizeof(category_string_value));
+        const int32_t category_bool_get = g_host->ui_property_grid_get_bool(
+            property_grid, "KUA_Category_Bool", &category_bool_value);
+        const int32_t category_int_get = g_host->ui_property_grid_get_int(
+            property_grid, "KUA_Category_Int", &category_int_value);
+        const int32_t category_float_get = g_host->ui_property_grid_get_float(
+            property_grid, "KUA_Category_Float", &category_float_value);
+        const int32_t category_removed = g_host->ui_property_grid_delete(
+            property_grid, category_name);
+        const int32_t category_child_stale = g_host->ui_property_grid_get_string(
+            property_grid, "KUA_Category_String", category_string_value,
+            sizeof(category_string_value));
+        const bool categories_ok =
+            category_added > 0 && category_duplicate == -1 &&
+            category_string > 0 && category_bool > 0 &&
+            category_int > 0 && category_float > 0 && invalid_category == -1 &&
+            category_string_get > 0 && std::strcmp(category_string_value, "nested") == 0 &&
+            category_bool_get > 0 && category_bool_value == 1 &&
+            category_int_get > 0 && category_int_value == 17 &&
+            category_float_get > 0 && category_float_value == 4.5 &&
+            category_removed > 0 && category_child_stale == -1;
+        property_categories_result = categories_ok ? 1 : -1;
+
         const int32_t remove_string = g_host->ui_property_grid_delete(property_grid, string_name);
         const int32_t remove_bool = g_host->ui_property_grid_delete(property_grid, bool_name);
         const int32_t remove_int = g_host->ui_property_grid_delete(property_grid, int_name);
         const int32_t remove_float = g_host->ui_property_grid_delete(property_grid, float_name);
         property_result = property_typed_result > 0 && property_attributes_result > 0 &&
+                          property_categories_result > 0 &&
                           remove_string > 0 && remove_bool > 0 &&
                           remove_int > 0 && remove_float > 0 ? 1 : -1;
     }
@@ -1282,7 +1329,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[1024]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d",
+                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d",
                   frame_window != 0, top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1295,7 +1342,8 @@ void on_window(const KUA_EditorContext* context)
                   aui_updated, aui_enumeration_ok, pane_count, enumerated_panes,
                   aui_floating_ok, pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
                   menu_callback_count, menu_unbound, property_result, property_typed_result > 0 ? 1 : 0,
-                  property_attributes_result > 0 ? 1 : 0);
+                  property_attributes_result > 0 ? 1 : 0,
+                  property_categories_result > 0 ? 1 : 0);
     const bool ui_ok = frame_window && top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
                        notebook_ops_ok &&
