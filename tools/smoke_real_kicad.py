@@ -189,7 +189,7 @@ def run_editor(
         resolved_frames: list[str] = []
         for line in process_text.splitlines():
             match = re.match(
-                r"^\[kua-segv\] pc=0x[0-9a-fA-F]+ module=(?P<module>\S+) offset=(?P<offset>0x[0-9a-fA-F]+)",
+                r"^\[kua-segv\] return_pc=0x[0-9a-fA-F]+ module=(?P<module>\S+) offset=(?P<offset>0x[0-9a-fA-F]+)",
                 line,
             )
             if not match:

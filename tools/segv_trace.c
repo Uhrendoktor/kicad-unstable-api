@@ -71,12 +71,23 @@ static void write_cstring(const char *text)
 static void kua_segv_handler(int signal_number, siginfo_t *info, void *context)
 {
     uintptr_t program_counter = 0;
+    uintptr_t return_address = 0;
 
 #if defined(__x86_64__)
     if (context)
     {
         const ucontext_t *state = (const ucontext_t *)context;
         program_counter = (uintptr_t)state->uc_mcontext.gregs[REG_RIP];
+
+        /*
+         * A faulting indirect CALL through a null pointer pushes its return
+         * address before transferring to RIP=0. The interrupted RSP therefore
+         * points at the caller's return address even when backtrace() cannot
+         * unwind through the signal frame.
+         */
+        const uintptr_t stack_pointer = (uintptr_t)state->uc_mcontext.gregs[REG_RSP];
+        if (stack_pointer)
+            return_address = *(const uintptr_t *)stack_pointer;
     }
 #elif defined(__aarch64__)
     if (context)
@@ -86,35 +97,39 @@ static void kua_segv_handler(int signal_number, siginfo_t *info, void *context)
     }
 #endif
 
-    write_text("\n[kua-segv] signal=", sizeof("\n[kua-segv] signal=") - 1U);
+    write_text("\\n[kua-segv] signal=", sizeof("\\n[kua-segv] signal=") - 1U);
     write_unsigned((unsigned int)signal_number);
     write_text(" code=", sizeof(" code=") - 1U);
     write_unsigned((unsigned int)(info ? info->si_code : 0));
     write_text(" address=0x", sizeof(" address=0x") - 1U);
     write_hex(info ? (uintptr_t)info->si_addr : 0U);
-    write_text("\n[kua-segv] pc=0x", sizeof("\n[kua-segv] pc=0x") - 1U);
+    write_text("\\n[kua-segv] pc=0x", sizeof("\\n[kua-segv] pc=0x") - 1U);
     write_hex(program_counter);
 
+    write_text("\\n[kua-segv] return_pc=0x", sizeof("\\n[kua-segv] return_pc=0x") - 1U);
+    write_hex(return_address);
+
     Dl_info module_info;
-    if (program_counter && dladdr((void *)program_counter, &module_info))
+    const uintptr_t lookup_address = return_address > 0 ? return_address - 1U : 0U;
+    if (lookup_address && dladdr((void *)lookup_address, &module_info))
     {
         write_text(" module=", sizeof(" module=") - 1U);
         write_cstring(module_info.dli_fname);
         write_text(" offset=0x", sizeof(" offset=0x") - 1U);
-        write_hex(program_counter - (uintptr_t)module_info.dli_fbase);
+        write_hex(lookup_address - (uintptr_t)module_info.dli_fbase);
         write_text(" symbol=", sizeof(" symbol=") - 1U);
         write_cstring(module_info.dli_sname ? module_info.dli_sname : "<unknown>");
     }
 
-    write_text("\n[kua-segv] native backtrace:\n",
-               sizeof("\n[kua-segv] native backtrace:\n") - 1U);
+    write_text("\\n[kua-segv] native backtrace:\\n",
+               sizeof("\\n[kua-segv] native backtrace:\\n") - 1U);
     void *frames[64];
     const int frame_count = backtrace(frames, (int)(sizeof(frames) / sizeof(frames[0])));
     if (frame_count > 0)
         backtrace_symbols_fd(frames, frame_count, STDERR_FILENO);
 
-    write_text("[kua-segv] end backtrace\n",
-               sizeof("[kua-segv] end backtrace\n") - 1U);
+    write_text("[kua-segv] end backtrace\\n",
+               sizeof("[kua-segv] end backtrace\\n") - 1U);
     _exit(128 + signal_number);
 }
 
