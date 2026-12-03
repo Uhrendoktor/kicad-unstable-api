@@ -664,6 +664,107 @@ void on_window(const KUA_EditorContext* context)
         : -1;
     const int32_t aui_updated = pane_added > 0 ? g_host->ui_aui_update(manager) : -1;
 
+    const int32_t pane_count = manager ? g_host->ui_aui_get_pane_count(manager) : -1;
+    int32_t enumerated_panes = 0;
+    int32_t enumerated_pane_states = 0;
+    int32_t enumerated_panel_found = 0;
+    for (int32_t index = 0; pane_count > 0 && index < pane_count; ++index)
+    {
+        const uint64_t enumerated_window =
+            g_host->ui_aui_get_pane_window(manager, static_cast<uint32_t>(index));
+        if (!enumerated_window)
+            continue;
+
+        ++enumerated_panes;
+        if (enumerated_window == panel)
+            enumerated_panel_found = 1;
+
+        KUA_AuiPaneState enumerated_state{};
+        enumerated_state.struct_size = sizeof(enumerated_state);
+        if (g_host->ui_aui_get_pane_state(manager, enumerated_window,
+                                         &enumerated_state) > 0 &&
+            enumerated_state.is_ok == 1)
+            ++enumerated_pane_states;
+    }
+    const uint64_t pane_at_end = manager && pane_count >= 0
+        ? g_host->ui_aui_get_pane_window(manager, static_cast<uint32_t>(pane_count)) : 1;
+    const int32_t invalid_manager_pane_count = g_host->ui_aui_get_pane_count(0);
+    const uint64_t invalid_manager_pane_window = g_host->ui_aui_get_pane_window(0, 0);
+    const int aui_enumeration_ok =
+        pane_count >= 1 && enumerated_panes == pane_count &&
+        enumerated_pane_states == pane_count && enumerated_panel_found == 1 &&
+        pane_at_end == 0 && invalid_manager_pane_count == -1 &&
+        invalid_manager_pane_window == 0;
+
+    // Floating panes are reparented by wxAuiManager into wxAuiFloatingFrame.
+    // Enumeration and state lookup must remain valid even though the pane is
+    // no longer a descendant of the manager's managed editor frame.
+    const uint64_t floating_panel = frame_window
+        ? g_host->ui_window_create(frame_window, KUA_UI_WINDOW_PANEL, -1,
+                                   "KUA floating pane enumeration smoke", 0) : 0;
+    KUA_AuiPaneOptions floating_options{};
+    floating_options.struct_size = sizeof(floating_options);
+    floating_options.name = "KUA_UiBindingFloatingSmoke";
+    floating_options.caption = "KUA floating pane smoke";
+    floating_options.direction = KUA_AUI_FLOATING;
+    floating_options.layer = 2;
+    floating_options.best_width = 180;
+    floating_options.best_height = 140;
+    floating_options.min_width = 120;
+    floating_options.min_height = 90;
+    floating_options.flags = KUA_AUI_CLOSE_BUTTON | KUA_AUI_CAPTION_VISIBLE |
+                             KUA_AUI_PANE_BORDER | KUA_AUI_MOVABLE |
+                             KUA_AUI_RESIZABLE | KUA_AUI_FLOATABLE |
+                             KUA_AUI_DOCKABLE;
+    const int32_t floating_added = manager && floating_panel
+        ? g_host->ui_aui_add_pane(manager, floating_panel, &floating_options) : -1;
+    const int32_t floating_updated = floating_added > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    const int32_t floating_count = floating_updated > 0
+        ? g_host->ui_aui_get_pane_count(manager) : -1;
+    int32_t floating_enumerated = 0;
+    int32_t floating_window_found = 0;
+    int32_t floating_state_ok = 0;
+    for (int32_t index = 0; index < floating_count; ++index)
+    {
+        const uint64_t enumerated_window =
+            g_host->ui_aui_get_pane_window(manager, static_cast<uint32_t>(index));
+        if (!enumerated_window)
+            continue;
+        ++floating_enumerated;
+        if (enumerated_window == floating_panel)
+        {
+            floating_window_found = 1;
+            KUA_AuiPaneState floating_state{};
+            floating_state.struct_size = sizeof(floating_state);
+            floating_state_ok =
+                g_host->ui_aui_get_pane_state(manager, enumerated_window, &floating_state) > 0 &&
+                floating_state.is_ok == 1 && floating_state.is_floating == 1 &&
+                floating_state.direction == KUA_AUI_FLOATING ? 1 : 0;
+        }
+    }
+    const int32_t floating_detached = floating_added > 0
+        ? g_host->ui_aui_detach_pane(manager, floating_panel) : -1;
+    const int32_t floating_detach_update = floating_detached > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    const int32_t floating_destroyed = floating_panel
+        ? g_host->ui_window_destroy(floating_panel) : -1;
+#if defined(KUA_SMOKE_WITH_WX)
+    if (floating_destroyed > 0)
+        wxYieldIfNeeded();
+#endif
+    char floating_panel_class[64]{};
+    const int32_t floating_panel_stale = floating_panel
+        ? g_host->ui_window_get_class_name(floating_panel, floating_panel_class,
+                                           sizeof(floating_panel_class)) : -1;
+    const int aui_floating_ok =
+        floating_added > 0 && floating_updated > 0 &&
+        floating_count == pane_count + 1 &&
+        floating_enumerated == floating_count && floating_window_found == 1 &&
+        floating_state_ok == 1 && floating_detached > 0 &&
+        floating_detach_update > 0 && floating_destroyed > 0 &&
+        floating_panel_stale == -1;
+
     KUA_AuiPaneState pane_state{};
     pane_state.struct_size = sizeof(pane_state);
     const int32_t pane_state_read = pane_added > 0
@@ -738,6 +839,7 @@ void on_window(const KUA_EditorContext* context)
         g_host->ui_aui_update(manager);
 
     const int aui_ops_ok =
+        aui_enumeration_ok && aui_floating_ok &&
         pane_state_read > 0 && pane_state.is_ok == 1 && pane_state.is_shown == 1 &&
         pane_state.direction == KUA_AUI_RIGHT && pane_state.layer == 1 &&
         pane_state.is_movable == 1 && pane_state.is_resizable == 1 &&
@@ -1049,7 +1151,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[1024]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d",
+                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d",
                   frame_window != 0, top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1059,7 +1161,8 @@ void on_window(const KUA_EditorContext* context)
                   native_controls_ok, text_control_ok, check_box_ok, choice_control_ok,
                   common_window_ops_ok, sizer_replacement_ok, sizer_owner_destroyed_ok,
                   sizer_ownership_ok, manager != 0, aui_owner_lifetime_ok, pane_added,
-                  aui_updated, pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
+                  aui_updated, aui_enumeration_ok, pane_count, enumerated_panes,
+                  aui_floating_ok, pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
                   menu_callback_count, menu_unbound, property_result);
     const bool ui_ok = frame_window && top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&

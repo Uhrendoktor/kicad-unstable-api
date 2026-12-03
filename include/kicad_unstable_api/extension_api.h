@@ -311,6 +311,12 @@ typedef struct KUA_HostApi
 
     /* Destroy a KUA-owned detached menu. Attached or borrowed menus are rejected. */
     int32_t (*ui_menu_destroy)(uint64_t menu);
+
+    /* Enumerate current wxAuiManager panes without exposing its mutable pane array.
+       Pane indices reflect the current order and may change after docking mutations.
+       Returned pane windows are borrowed handles, invalidated on native window destruction. */
+    int32_t (*ui_aui_get_pane_count)(uint64_t manager);
+    uint64_t (*ui_aui_get_pane_window)(uint64_t manager, uint32_t index);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
