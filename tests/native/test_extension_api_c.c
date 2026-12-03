@@ -120,6 +120,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_count) >
 _Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_window) >
                    offsetof(KUA_HostApi, ui_aui_get_pane_count),
                "AUI pane window lookup must follow pane count");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_bool) >
+                   offsetof(KUA_HostApi, ui_aui_get_pane_window),
+               "Typed property-grid methods must append after AUI enumeration");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_help) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_bool),
+               "Property-grid typed/label/help methods must remain append-only");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

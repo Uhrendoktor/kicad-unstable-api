@@ -1118,20 +1118,85 @@ void on_window(const KUA_EditorContext* context)
     int32_t property_result = 0;
     if (property_grid)
     {
-        constexpr const char* property_name = "KUA_UI_Binding_Smoke";
-        property_result = g_host->ui_property_grid_append_string(
-            property_grid, "KUA UI binding smoke", property_name, "created");
-        if (property_result > 0)
-        {
-            char value[64]{};
-            const int32_t set = g_host->ui_property_grid_set_string(
-                property_grid, property_name, "updated");
-            const int32_t get = g_host->ui_property_grid_get_string(
-                property_grid, property_name, value, sizeof(value));
-            const int32_t remove = g_host->ui_property_grid_delete(property_grid, property_name);
-            property_result = set > 0 && get > 0 && remove > 0 &&
-                              std::strcmp(value, "updated") == 0 ? 1 : -1;
-        }
+        constexpr const char* string_name = "KUA_UI_Binding_String";
+        constexpr const char* bool_name = "KUA_UI_Binding_Bool";
+        constexpr const char* int_name = "KUA_UI_Binding_Int";
+        constexpr const char* float_name = "KUA_UI_Binding_Float";
+        const int32_t append_string = g_host->ui_property_grid_append_string(
+            property_grid, "KUA UI binding smoke", string_name, "created");
+        const int32_t append_bool = g_host->ui_property_grid_append_bool(
+            property_grid, "KUA UI binding bool", bool_name, 1);
+        const int32_t append_int = g_host->ui_property_grid_append_int(
+            property_grid, "KUA UI binding integer", int_name, 41);
+        const int32_t append_float = g_host->ui_property_grid_append_float(
+            property_grid, "KUA UI binding float", float_name, 1.25);
+
+        char string_value[64]{};
+        char property_label[96]{};
+        char property_help[128]{};
+        const int32_t string_set = g_host->ui_property_grid_set_string(
+            property_grid, string_name, "updated");
+        const int32_t string_get = g_host->ui_property_grid_get_string(
+            property_grid, string_name, string_value, sizeof(string_value));
+        const int32_t label_set = g_host->ui_property_grid_set_label(
+            property_grid, string_name, "KUA UI binding label");
+        const int32_t label_get = g_host->ui_property_grid_get_label(
+            property_grid, string_name, property_label, sizeof(property_label));
+        const int32_t help_set = g_host->ui_property_grid_set_help(
+            property_grid, string_name, "Typed Properties-grid API smoke");
+        const int32_t help_get = g_host->ui_property_grid_get_help(
+            property_grid, string_name, property_help, sizeof(property_help));
+
+        int32_t bool_value = -1;
+        const int32_t bool_get_initial = g_host->ui_property_grid_get_bool(
+            property_grid, bool_name, &bool_value);
+        const int32_t bool_set = g_host->ui_property_grid_set_bool(
+            property_grid, bool_name, 0);
+        const int32_t bool_get = g_host->ui_property_grid_get_bool(
+            property_grid, bool_name, &bool_value);
+
+        int64_t int_value = 0;
+        const int32_t int_set = g_host->ui_property_grid_set_int(
+            property_grid, int_name, 73);
+        const int32_t int_get = g_host->ui_property_grid_get_int(
+            property_grid, int_name, &int_value);
+
+        double float_value = 0.0;
+        const int32_t float_set = g_host->ui_property_grid_set_float(
+            property_grid, float_name, 2.5);
+        const int32_t float_get = g_host->ui_property_grid_get_float(
+            property_grid, float_name, &float_value);
+
+        // A type mismatch is distinct from an invalid handle/name.
+        const int32_t wrong_bool_type = g_host->ui_property_grid_set_bool(
+            property_grid, string_name, 1);
+        const int32_t wrong_int_type = g_host->ui_property_grid_get_int(
+            property_grid, bool_name, &int_value);
+        const int32_t missing_property = g_host->ui_property_grid_get_bool(
+            property_grid, "KUA_UI_Binding_Missing", &bool_value);
+        const int32_t invalid_output = g_host->ui_property_grid_get_float(
+            property_grid, float_name, nullptr);
+
+        const bool typed_values_ok =
+            append_string > 0 && append_bool > 0 && append_int > 0 && append_float > 0 &&
+            string_set > 0 && string_get > 0 && std::strcmp(string_value, "updated") == 0 &&
+            label_set > 0 && label_get > 0 &&
+            std::strcmp(property_label, "KUA UI binding label") == 0 &&
+            help_set > 0 && help_get > 0 &&
+            std::strcmp(property_help, "Typed Properties-grid API smoke") == 0 &&
+            bool_get_initial > 0 && bool_value == 0 && bool_set > 0 && bool_get > 0 &&
+            int_set > 0 && int_get > 0 && int_value == 73 &&
+            float_set > 0 && float_get > 0 && float_value == 2.5 &&
+            wrong_bool_type == 0 && wrong_int_type == 0 &&
+            missing_property == -1 && invalid_output == -1;
+
+        const int32_t remove_string = g_host->ui_property_grid_delete(property_grid, string_name);
+        const int32_t remove_bool = g_host->ui_property_grid_delete(property_grid, bool_name);
+        const int32_t remove_int = g_host->ui_property_grid_delete(property_grid, int_name);
+        const int32_t remove_float = g_host->ui_property_grid_delete(property_grid, float_name);
+        property_result = typed_values_ok &&
+                          remove_string > 0 && remove_bool > 0 &&
+                          remove_int > 0 && remove_float > 0 ? 1 : -1;
     }
 
     const int32_t panel_destroyed = panel ? g_host->ui_window_destroy(panel) : -1;
@@ -1151,7 +1216,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[1024]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d",
+                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d",
                   frame_window != 0, top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1163,7 +1228,7 @@ void on_window(const KUA_EditorContext* context)
                   sizer_ownership_ok, manager != 0, aui_owner_lifetime_ok, pane_added,
                   aui_updated, aui_enumeration_ok, pane_count, enumerated_panes,
                   aui_floating_ok, pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
-                  menu_callback_count, menu_unbound, property_result);
+                  menu_callback_count, menu_unbound, property_result, property_result > 0 ? 1 : 0);
     const bool ui_ok = frame_window && top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
                        notebook_ops_ok &&
