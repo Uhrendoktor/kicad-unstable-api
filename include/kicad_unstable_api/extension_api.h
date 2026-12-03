@@ -33,6 +33,26 @@ typedef struct KUA_EditorContext
 typedef void (*KUA_GuiCallback)(void* user_data);
 typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
                                           void* user_data);
+/* property_name is UTF-8 data valid only for the duration of this GUI-thread callback. */
+typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_kind,
+                                                const char* property_name, void* user_data);
+
+typedef enum KUA_UiPropertyGridEventKind
+{
+    KUA_UI_PROPERTY_GRID_SELECTED = 1,
+    KUA_UI_PROPERTY_GRID_CHANGED = 2,
+    KUA_UI_PROPERTY_GRID_HIGHLIGHTED = 3,
+    KUA_UI_PROPERTY_GRID_RIGHT_CLICK = 4,
+    KUA_UI_PROPERTY_GRID_PAGE_CHANGED = 5,
+    KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED = 6,
+    KUA_UI_PROPERTY_GRID_ITEM_EXPANDED = 7,
+    KUA_UI_PROPERTY_GRID_DOUBLE_CLICK = 8,
+    KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN = 9,
+    KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING = 10,
+    KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG = 11,
+    KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING = 12,
+    KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG = 13
+} KUA_UiPropertyGridEventKind;
 
 typedef enum KUA_UiWindowKind
 {
@@ -382,6 +402,13 @@ typedef struct KUA_HostApi
                                                     const char* label, const char* name,
                                                     double value);
     int32_t (*ui_property_grid_get_property_index)(uint64_t grid, const char* name);
+
+    /* Notification-only wxPropertyGrid events. Property names are callback-scoped UTF-8;
+       vetoable wxEVT_PG_CHANGING is intentionally not exposed by this callback contract. */
+    uint64_t (*ui_property_grid_bind_event)(uint64_t grid, uint32_t event_kind,
+                                            KUA_UiPropertyGridEventCallback callback,
+                                            void* user_data);
+    int32_t (*ui_property_grid_unbind_event)(uint64_t binding);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
