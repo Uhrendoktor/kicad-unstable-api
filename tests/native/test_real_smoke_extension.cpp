@@ -1164,6 +1164,19 @@ void on_window(const KUA_EditorContext* context)
     int32_t property_attributes_result = 0;
     int32_t property_categories_result = 0;
     int32_t property_grid_events_result = 0;
+    int32_t property_grid_event_bind_valid = 0;
+    int32_t property_grid_native_grid_found = 0;
+    int32_t property_grid_event_target_found = 0;
+    int32_t property_grid_event_property_found = 0;
+    int32_t property_grid_event_process_result = 0;
+    int32_t property_grid_event_callback_count_delta = 0;
+    int32_t property_grid_event_callback_grid_match = 0;
+    int32_t property_grid_event_callback_kind_match = 0;
+    int32_t property_grid_event_callback_property_match = 0;
+    int32_t property_grid_event_unbound = 0;
+    int32_t property_grid_event_callbacks_stopped = 0;
+    int32_t property_grid_panel_observer = 0;
+    int32_t property_grid_owner_binding = 0;
     if (property_grid)
     {
         constexpr const char* string_name = "KUA_UI_Binding_String";
@@ -1365,6 +1378,7 @@ void on_window(const KUA_EditorContext* context)
             property_grid, KUA_UI_PROPERTY_GRID_CHANGED, &on_native_property_grid_event, nullptr);
         const uint64_t invalid_event_binding = g_host->ui_property_grid_bind_event(
             property_grid, UINT32_MAX, &on_native_property_grid_event, nullptr);
+        property_grid_event_bind_valid = changed_event_binding != 0 ? 1 : 0;
         const int initial_event_calls = g_property_grid_event_calls;
         int32_t event_dispatch_ok = 0;
 #if defined(KUA_SMOKE_WITH_WX)
@@ -1376,6 +1390,9 @@ void on_window(const KUA_EditorContext* context)
             ? native_property_grid->GetParent() : nullptr;
         wxPGProperty* event_property = native_property_grid
             ? native_property_grid->GetProperty(string_name) : nullptr;
+        property_grid_native_grid_found = native_property_grid ? 1 : 0;
+        property_grid_event_target_found = native_property_grid_event_target ? 1 : 0;
+        property_grid_event_property_found = event_property ? 1 : 0;
         if (native_property_grid && native_property_grid_event_target &&
             event_property && changed_event_binding)
         {
@@ -1385,16 +1402,26 @@ void on_window(const KUA_EditorContext* context)
             changed_event.SetProperty(event_property);
             changed_event.SetPropertyGrid(native_property_grid);
             changed_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
-            native_property_grid_event_target->GetEventHandler()->ProcessEvent(changed_event);
-            event_dispatch_ok =
-                g_property_grid_event_calls == initial_event_calls + 1 &&
-                g_property_grid_event_grid == property_grid &&
-                g_property_grid_event_kind == KUA_UI_PROPERTY_GRID_CHANGED &&
+            property_grid_event_process_result =
+                native_property_grid_event_target->GetEventHandler()->ProcessEvent(changed_event) ? 1 : 0;
+            property_grid_event_callback_count_delta =
+                g_property_grid_event_calls - initial_event_calls;
+            property_grid_event_callback_grid_match =
+                g_property_grid_event_grid == property_grid ? 1 : 0;
+            property_grid_event_callback_kind_match =
+                g_property_grid_event_kind == KUA_UI_PROPERTY_GRID_CHANGED ? 1 : 0;
+            property_grid_event_callback_property_match =
                 std::strcmp(g_property_grid_event_property, string_name) == 0 ? 1 : 0;
+            event_dispatch_ok =
+                property_grid_event_callback_count_delta == 1 &&
+                property_grid_event_callback_grid_match == 1 &&
+                property_grid_event_callback_kind_match == 1 &&
+                property_grid_event_callback_property_match == 1 ? 1 : 0;
         }
 #endif
         const int32_t changed_event_unbound = changed_event_binding
             ? g_host->ui_property_grid_unbind_event(changed_event_binding) : -1;
+        property_grid_event_unbound = changed_event_unbound > 0 ? 1 : 0;
 #if defined(KUA_SMOKE_WITH_WX)
         if (native_property_grid && native_property_grid_event_target &&
             event_property && changed_event_unbound > 0)
@@ -1409,6 +1436,7 @@ void on_window(const KUA_EditorContext* context)
         }
 #endif
         const int callbacks_stopped = g_property_grid_event_calls == initial_event_calls + 1 ? 1 : 0;
+        property_grid_event_callbacks_stopped = callbacks_stopped;
         // Keep a second binding alive and observe the native Properties panel.
         // The proxy must revoke that binding before invoking the panel DESTROYING callback.
         const uint64_t properties_panel_observer = g_host->ui_window_observe(
@@ -1416,6 +1444,8 @@ void on_window(const KUA_EditorContext* context)
         g_property_grid_event_owner_cleanup_panel = properties_panel;
         g_property_grid_event_owner_cleanup_binding = g_host->ui_property_grid_bind_event(
             property_grid, KUA_UI_PROPERTY_GRID_SELECTED, &on_native_property_grid_event, nullptr);
+        property_grid_panel_observer = properties_panel_observer != 0 ? 1 : 0;
+        property_grid_owner_binding = g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0;
         property_grid_events_result =
             event_dispatch_ok == 1 && changed_event_unbound > 0 &&
             invalid_event_binding == 0 && callbacks_stopped == 1 &&
@@ -1449,7 +1479,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[1024]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_owner_cleanup_armed=%d",
+                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d",
                   frame_window != 0, top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1465,6 +1495,13 @@ void on_window(const KUA_EditorContext* context)
                   property_attributes_result > 0 ? 1 : 0,
                   property_categories_result > 0 ? 1 : 0,
                   property_grid_events_result > 0 ? 1 : 0,
+                  property_grid_event_bind_valid, property_grid_native_grid_found,
+                  property_grid_event_target_found, property_grid_event_property_found,
+                  property_grid_event_process_result, property_grid_event_callback_count_delta,
+                  property_grid_event_callback_grid_match, property_grid_event_callback_kind_match,
+                  property_grid_event_callback_property_match, property_grid_event_unbound,
+                  property_grid_event_callbacks_stopped, property_grid_panel_observer,
+                  property_grid_owner_binding,
                   g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0);
     const bool ui_ok = frame_window && top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
