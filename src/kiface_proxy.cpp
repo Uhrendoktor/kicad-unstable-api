@@ -2318,6 +2318,111 @@ int32_t ui_property_grid_clear_attribute(uint64_t grid_handle, const char* name,
     return 1;
 }
 
+int32_t ui_property_grid_append_category(uint64_t grid_handle, const char* label,
+                                         const char* name)
+{
+    if (!on_gui_thread() || !label || !name || !*name)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    const wxString property_name = wxString::FromUTF8(name);
+    if (grid->GetProperty(property_name))
+        return -1;
+    wxPGProperty* category = grid->Append(
+        new wxPropertyCategory(wxString::FromUTF8(label), property_name));
+    return category && category->IsCategory() ? 1 : -1;
+}
+
+int32_t ui_property_grid_append_string_in_category(uint64_t grid_handle, const char* category_name,
+                                                    const char* label, const char* name,
+                                                    const char* value)
+{
+    if (!on_gui_thread() || !category_name || !*category_name ||
+        !label || !name || !*name || !value)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* parent = grid->GetProperty(wxString::FromUTF8(category_name));
+    if (!parent || !parent->IsCategory() || grid->GetProperty(wxString::FromUTF8(name)))
+        return -1;
+    wxPGProperty* property = grid->AppendIn(parent,
+        new wxStringProperty(wxString::FromUTF8(label), wxString::FromUTF8(name),
+                             wxString::FromUTF8(value)));
+    if (!property)
+        return -1;
+    grid->Refresh();
+    return 1;
+}
+
+int32_t ui_property_grid_append_bool_in_category(uint64_t grid_handle, const char* category_name,
+                                                 const char* label, const char* name, int32_t value)
+{
+    if (!on_gui_thread() || !category_name || !*category_name ||
+        !label || !name || !*name)
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* parent = grid->GetProperty(wxString::FromUTF8(category_name));
+    if (!parent || !parent->IsCategory() || grid->GetProperty(wxString::FromUTF8(name)))
+        return -1;
+    wxPGProperty* property = grid->AppendIn(parent,
+        new wxBoolProperty(wxString::FromUTF8(label), wxString::FromUTF8(name), value != 0));
+    if (!property)
+        return -1;
+    grid->Refresh();
+    return 1;
+}
+
+int32_t ui_property_grid_append_int_in_category(uint64_t grid_handle, const char* category_name,
+                                                const char* label, const char* name, int64_t value)
+{
+    if (!on_gui_thread() || !category_name || !*category_name ||
+        !label || !name || !*name ||
+        value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* parent = grid->GetProperty(wxString::FromUTF8(category_name));
+    if (!parent || !parent->IsCategory() || grid->GetProperty(wxString::FromUTF8(name)))
+        return -1;
+    wxPGProperty* property = grid->AppendIn(parent,
+        new wxIntProperty(wxString::FromUTF8(label), wxString::FromUTF8(name),
+                          static_cast<long>(value)));
+    if (!property)
+        return -1;
+    grid->Refresh();
+    return 1;
+}
+
+int32_t ui_property_grid_append_float_in_category(uint64_t grid_handle, const char* category_name,
+                                                  const char* label, const char* name, double value)
+{
+    if (!on_gui_thread() || !category_name || !*category_name ||
+        !label || !name || !*name || !std::isfinite(value))
+        return -1;
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry)
+        return -1;
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    wxPGProperty* parent = grid->GetProperty(wxString::FromUTF8(category_name));
+    if (!parent || !parent->IsCategory() || grid->GetProperty(wxString::FromUTF8(name)))
+        return -1;
+    wxPGProperty* property = grid->AppendIn(parent,
+        new wxFloatProperty(wxString::FromUTF8(label), wxString::FromUTF8(name), value));
+    if (!property)
+        return -1;
+    grid->Refresh();
+    return 1;
+}
+
 bool on_gui_thread()
 {
     return wxIsMainThread() && g_gui_callbacks_enabled.load(std::memory_order_acquire);
@@ -2573,6 +2678,11 @@ int32_t ui_property_grid_get_attribute_int(uint64_t, const char*, const char*, i
 int32_t ui_property_grid_set_attribute_float(uint64_t, const char*, const char*, double) { return -1; }
 int32_t ui_property_grid_get_attribute_float(uint64_t, const char*, const char*, double*) { return -1; }
 int32_t ui_property_grid_clear_attribute(uint64_t, const char*, const char*) { return -1; }
+int32_t ui_property_grid_append_category(uint64_t, const char*, const char*) { return -1; }
+int32_t ui_property_grid_append_string_in_category(uint64_t, const char*, const char*, const char*, const char*) { return -1; }
+int32_t ui_property_grid_append_bool_in_category(uint64_t, const char*, const char*, const char*, int32_t) { return -1; }
+int32_t ui_property_grid_append_int_in_category(uint64_t, const char*, const char*, const char*, int64_t) { return -1; }
+int32_t ui_property_grid_append_float_in_category(uint64_t, const char*, const char*, const char*, double) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -2801,6 +2911,11 @@ KUA_HostApi make_host_api()
     host.ui_property_grid_set_attribute_float = &ui_property_grid_set_attribute_float;
     host.ui_property_grid_get_attribute_float = &ui_property_grid_get_attribute_float;
     host.ui_property_grid_clear_attribute = &ui_property_grid_clear_attribute;
+    host.ui_property_grid_append_category = &ui_property_grid_append_category;
+    host.ui_property_grid_append_string_in_category = &ui_property_grid_append_string_in_category;
+    host.ui_property_grid_append_bool_in_category = &ui_property_grid_append_bool_in_category;
+    host.ui_property_grid_append_int_in_category = &ui_property_grid_append_int_in_category;
+    host.ui_property_grid_append_float_in_category = &ui_property_grid_append_float_in_category;
     host.ui_notebook_get_page = &ui_notebook_get_page;
     host.ui_notebook_get_selection = &ui_notebook_get_selection;
     host.ui_notebook_set_page_text = &ui_notebook_set_page_text;
