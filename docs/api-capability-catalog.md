@@ -216,7 +216,10 @@ The append-only C ABI exposes safe pane enumeration as `ui_aui_get_pane_count(ma
 that can be passed to the existing `ui_aui_get_pane_state` API; it never exposes a pointer into
 wxAuiManager's mutable pane array. Indices reflect current array order and must not be retained
 across docking mutations. Out-of-range indices return zero, while an invalid manager returns
--1 from the count operation and zero from window lookup.
+-1 from the count operation and zero from window lookup. Floating panes are enumerated by manager
+membership, not by their current parent chain, because wxAuiManager reparents them into native
+floating frames. The live smoke checks enumeration, state lookup, detach, destruction and stale
+handle invalidation for an actual floating pane in both editors.
 
 Expose native pane properties: name, caption, left/right/top/bottom, center, floating position/size, best/min/max size, layer, row, position, show/hide, close/pin buttons, movable, resizable, dockable, toolbar and border flags.
 

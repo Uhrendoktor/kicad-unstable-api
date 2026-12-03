@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -52,7 +52,10 @@ jobs:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.full_editor_validation) ||
       (github.event_name == 'push' &&
-       github.ref == 'refs/heads/test/graceful-kiface-shutdown' &&
+       (
+         github.ref == 'refs/heads/test/graceful-kiface-shutdown' ||
+         github.ref == 'refs/heads/feature/aui-pane-enumeration'
+       ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
@@ -218,7 +221,7 @@ jobs:
                           if line.startswith(prefix)]
               if not matching:
                   raise SystemExit(f"{editor} did not record {prefix}")
-              for field in ("menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "aui_enumeration=1"):
+              for field in ("menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "aui_enumeration=1", "aui_floating=1"):
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")
