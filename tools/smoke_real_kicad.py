@@ -95,6 +95,7 @@ def run_editor(
         output.write(f"Executable: {executable}\nArguments: {arguments}\n")
         output.write(f"Command: {command}\n")
         output.flush()
+        process_started_at = time.time()
         process = subprocess.Popen(
             command,
             cwd=executable.parent,
@@ -169,6 +170,50 @@ def run_editor(
             stop_process(process)
 
     process_text = output_log.read_text(encoding="utf-8", errors="replace")
+    core_pattern_path = Path("/proc/sys/kernel/core_pattern")
+    core_pattern = (
+        core_pattern_path.read_text(encoding="utf-8", errors="replace").strip()
+        if core_pattern_path.exists() else "<unavailable>"
+    )
+    core_candidates = [
+        candidate for candidate in executable.parent.glob("core*")
+        if candidate.is_file() and candidate.stat().st_mtime >= process_started_at - 1.0
+    ]
+    debugger = shutil.which("gdb")
+    if core_candidates and debugger:
+        for core_path in sorted(core_candidates, key=lambda path: path.stat().st_mtime, reverse=True):
+            try:
+                analysis = subprocess.run(
+                    [
+                        debugger, "--batch", "--quiet",
+                        "-ex", "set pagination off",
+                        "-ex", "set debuginfod enabled off",
+                        "-ex", "info threads",
+                        "-ex", "thread apply all bt 16",
+                        str(executable), str(core_path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=90,
+                    check=False,
+                )
+                report = (
+                    f"Core file: {core_path}\\n"
+                    f"GDB exit code: {analysis.returncode}\\n"
+                    f"{analysis.stdout}\\n{analysis.stderr}"
+                )
+                report_path = output_log.parent / f"{name}-core-backtrace.txt"
+                report_path.write_text(report, encoding="utf-8")
+                process_text += f"\\nCore dump pattern: {core_pattern}\\nPost-mortem backtrace:\\n{report}\\n"
+                core_path.unlink(missing_ok=True)
+            except (OSError, subprocess.SubprocessError) as error:
+                process_text += f"\\nCore dump pattern: {core_pattern}\\nCore analysis failed: {error}\\n"
+    else:
+        process_text += (
+            f"\\nCore dump pattern: {core_pattern}\\n"
+            f"Core files found: {len(core_candidates)}; "
+            f"GDB available: {1 if debugger else 0}.\\n"
+        )
     extension_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
     trace_text = ""
     if trace_log.exists():
