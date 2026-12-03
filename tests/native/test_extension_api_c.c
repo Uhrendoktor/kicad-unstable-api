@@ -123,9 +123,33 @@ _Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_window) >
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_bool) >
                    offsetof(KUA_HostApi, ui_aui_get_pane_window),
                "Typed property-grid methods must append after AUI enumeration");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_help) >
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_bool) >
                    offsetof(KUA_HostApi, ui_property_grid_set_bool),
-               "Property-grid typed/label/help methods must remain append-only");
+               "Property-grid bool getter must follow bool setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_int) >
+                   offsetof(KUA_HostApi, ui_property_grid_get_bool),
+               "Property-grid integer setter must follow bool getter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_int) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_int),
+               "Property-grid integer getter must follow integer setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_float) >
+                   offsetof(KUA_HostApi, ui_property_grid_get_int),
+               "Property-grid float setter must follow integer getter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_float) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_float),
+               "Property-grid float getter must follow float setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_label) >
+                   offsetof(KUA_HostApi, ui_property_grid_get_float),
+               "Property-grid label setter must follow float getter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_label) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_label),
+               "Property-grid label getter must follow label setter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_help) >
+                   offsetof(KUA_HostApi, ui_property_grid_get_label),
+               "Property-grid help setter must follow label getter");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_help) >
+                   offsetof(KUA_HostApi, ui_property_grid_set_help),
+               "Property-grid help getter must follow help setter");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

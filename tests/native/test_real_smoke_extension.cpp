@@ -1150,6 +1150,7 @@ void on_window(const KUA_EditorContext* context)
         int32_t bool_value = -1;
         const int32_t bool_get_initial = g_host->ui_property_grid_get_bool(
             property_grid, bool_name, &bool_value);
+        const int32_t initial_bool_value = bool_value;
         const int32_t bool_set = g_host->ui_property_grid_set_bool(
             property_grid, bool_name, 0);
         const int32_t bool_get = g_host->ui_property_grid_get_bool(
@@ -1184,7 +1185,8 @@ void on_window(const KUA_EditorContext* context)
             std::strcmp(property_label, "KUA UI binding label") == 0 &&
             help_set > 0 && help_get > 0 &&
             std::strcmp(property_help, "Typed Properties-grid API smoke") == 0 &&
-            bool_get_initial > 0 && bool_value == 0 && bool_set > 0 && bool_get > 0 &&
+            bool_get_initial > 0 && initial_bool_value == 1 &&
+            bool_value == 0 && bool_set > 0 && bool_get > 0 &&
             int_set > 0 && int_get > 0 && int_value == 73 &&
             float_set > 0 && float_get > 0 && float_value == 2.5 &&
             wrong_bool_type == 0 && wrong_int_type == 0 &&
