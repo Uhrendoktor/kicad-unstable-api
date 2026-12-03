@@ -2593,7 +2593,9 @@ uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
 
 int32_t ui_property_grid_unbind_event(uint64_t binding_handle)
 {
-    if (!on_gui_thread())
+    // Unbinding remains valid during KIFACE teardown after ordinary callbacks
+    // have been disabled; it only removes a native handler and never calls extension code.
+    if (!wxIsMainThread())
         return -1;
 
     const auto it = g_property_grid_bindings.find(binding_handle);
