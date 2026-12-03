@@ -1621,14 +1621,21 @@ int32_t ui_aui_get_pane_state(uint64_t manager_handle, uint64_t window_handle,
     UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
     UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
     wxWindow* window = find_ui_window(window_handle);
+    auto* manager = manager_entry
+        ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
     auto* managed_window = manager_entry
         ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
-    if (!manager_entry || !window_entry || !window || !managed_window ||
+    auto* editor_frame = manager_entry
+        ? static_cast<wxWindow*>(manager_entry->frame) : nullptr;
+    if (!manager_entry || !window_entry || !window || !manager ||
+        !managed_window || !editor_frame ||
         manager_entry->frame != window_entry->frame ||
-        !window_belongs_to_editor(window, managed_window))
+        manager->GetManagedWindow() != managed_window ||
+        !window_belongs_to_editor(managed_window, editor_frame))
         return -1;
 
-    auto* manager = static_cast<wxAuiManager*>(manager_entry->pointer);
+    // GetPane is the authoritative membership test. A floating pane is
+    // reparented outside managed_window but remains part of this manager.
     const wxAuiPaneInfo& pane = manager->GetPane(window);
     if (!pane.IsOk())
         return 0;
@@ -1709,12 +1716,20 @@ uint64_t ui_aui_get_pane_window(uint64_t manager_handle, uint32_t index)
 
     const wxAuiPaneInfo& pane = panes.Item(index);
     wxWindow* window = pane.window;
-    if (!pane.IsOk() || !window || !window_belongs_to_editor(window, managed_window))
+    if (!pane.IsOk() || !window)
         return 0;
 
-    // Reuse/register the normal borrowed-window handle so existing window and
-    // pane-state APIs can inspect this pane and native destruction invalidates it.
-    return register_ui_window(window, manager_entry->frame);
+    // Floating AUI panes are reparented into wxAuiFloatingFrame, so pane
+    // membership must come from the manager's array rather than the current
+    // wxWindow parent chain.
+    const uint64_t window_handle = register_ui_window(window, manager_entry->frame);
+    UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
+    if (!window_entry || window_entry->frame != manager_entry->frame)
+        return 0;
+
+    // The returned handle is borrowed and its normal wxEVT_DESTROY hook
+    // invalidates it when the native pane window is destroyed.
+    return window_handle;
 }
 
 int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle,
