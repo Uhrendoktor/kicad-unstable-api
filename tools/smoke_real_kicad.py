@@ -66,6 +66,12 @@ def run_editor(
     if os.environ.get("KUA_SMOKE_SEGV_TRACE") == "1":
         handler = os.environ.get("KUA_SMOKE_SEGV_HANDLER")
         if not handler or not Path(handler).is_file():
+            raise RuntimeError("KUA_SMOKE_SEGV_TRACE=1 but the SIGSEGV trace library was not built.")
+        existing_preload = environment.get("LD_PRELOAD", "")
+        environment["LD_PRELOAD"] = f"{handler} {existing_preload}".strip()
+    if os.environ.get("KUA_SMOKE_SEGV_TRACE") == "1":
+        handler = os.environ.get("KUA_SMOKE_SEGV_HANDLER")
+        if not handler or not Path(handler).is_file():
             raise RuntimeError("KUA_SMOKE_SEGV_TRACE=1 but libSegFault.so was not found.")
         existing_preload = environment.get("LD_PRELOAD", "")
         environment["LD_PRELOAD"] = f"{handler} {existing_preload}".strip()
