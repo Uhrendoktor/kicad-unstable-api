@@ -1503,6 +1503,17 @@ void on_reset(uint32_t editor_kind)
 
 void shutdown()
 {
+    // KIFACE shutdown clears native PropertyGrid bindings before calling this
+    // extension callback. If the panel destroy observer did not run first,
+    // verify the binding token has nevertheless already become stale.
+    if (g_property_grid_event_owner_cleanup_result != -1 &&
+        g_property_grid_event_owner_cleanup_binding && g_host &&
+        g_host->ui_property_grid_unbind_event)
+    {
+        g_property_grid_event_owner_cleanup_result =
+            g_host->ui_property_grid_unbind_event(g_property_grid_event_owner_cleanup_binding);
+    }
+
     const int32_t attached_stale = g_host && g_host->ui_menu_get_item_count &&
                                    g_shutdown_attached_menu
         ? g_host->ui_menu_get_item_count(g_shutdown_attached_menu) : -999;
