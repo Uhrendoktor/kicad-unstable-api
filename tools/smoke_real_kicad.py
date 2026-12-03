@@ -188,7 +188,7 @@ def run_editor(
     if symbolizer:
         resolved_frames: list[str] = []
         for line in process_text.splitlines():
-            match = re.match(r"^(?P<module>.+)\\(\\+(?P<offset>0x[0-9a-fA-F]+)\\)", line)
+            match = re.match(r"^(?P<module>.+)\(\+(?P<offset>0x[0-9a-fA-F]+)\)", line)
             if not match:
                 continue
             module_path = Path(match.group("module"))
