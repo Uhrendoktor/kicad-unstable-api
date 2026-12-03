@@ -168,6 +168,21 @@ _Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_attribute_float) >
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_clear_attribute) >
                    offsetof(KUA_HostApi, ui_property_grid_get_attribute_float),
                "Property-grid attribute clearing must follow typed getters");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_append_category) >
+                   offsetof(KUA_HostApi, ui_property_grid_clear_attribute),
+               "Property-grid category creation must append after attribute operations");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_append_string_in_category) >
+                   offsetof(KUA_HostApi, ui_property_grid_append_category),
+               "Property-grid string child append must follow category creation");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_append_bool_in_category) >
+                   offsetof(KUA_HostApi, ui_property_grid_append_string_in_category),
+               "Property-grid bool child append must follow string child append");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_append_int_in_category) >
+                   offsetof(KUA_HostApi, ui_property_grid_append_bool_in_category),
+               "Property-grid integer child append must follow bool child append");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_append_float_in_category) >
+                   offsetof(KUA_HostApi, ui_property_grid_append_int_in_category),
+               "Property-grid float child append must follow integer child append");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
