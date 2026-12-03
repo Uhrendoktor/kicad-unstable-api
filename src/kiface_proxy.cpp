@@ -2554,6 +2554,62 @@ int32_t ui_property_grid_get_property_index(uint64_t grid_handle, const char* na
     return static_cast<int32_t>(property->GetIndexInParent());
 }
 
+uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
+                                     KUA_UiPropertyGridEventCallback callback,
+                                     void* user_data)
+{
+    if (!on_gui_thread() || !callback)
+        return 0;
+
+    UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
+    if (!entry || !entry->frame || !entry->owner_window)
+        return 0;
+
+    auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
+    auto* frame = static_cast<wxWindow*>(entry->frame);
+    auto* owner_window = static_cast<wxWindow*>(entry->owner_window);
+    if (!grid || !frame || !owner_window ||
+        g_editor_frames.find(frame) == g_editor_frames.end() ||
+        !window_belongs_to_editor(owner_window, frame))
+        return 0;
+
+    auto handler = std::make_shared<KuaPropertyGridEventHandler>();
+    handler->grid_handle = grid_handle;
+    handler->event_kind = event_kind;
+    handler->callback = callback;
+    handler->user_data = user_data;
+    if (!bind_property_grid_event(grid, event_kind, handler.get()))
+        return 0;
+
+    uint64_t binding_handle = g_next_ui_handle++;
+    if (binding_handle == 0)
+        binding_handle = g_next_ui_handle++;
+
+    g_property_grid_bindings.emplace(
+        binding_handle,
+        PropertyGridBindingEntry{grid, owner_window, frame, event_kind, std::move(handler)});
+    return binding_handle;
+}
+
+int32_t ui_property_grid_unbind_event(uint64_t binding_handle)
+{
+    if (!on_gui_thread())
+        return -1;
+
+    const auto it = g_property_grid_bindings.find(binding_handle);
+    if (it == g_property_grid_bindings.end())
+        return -1;
+
+    const auto binding = it->second;
+    const bool removed = unbind_property_grid_event(
+        binding.grid, binding.event_kind, binding.handler.get());
+
+    // Erasing is safe even if this call is made from the callback itself:
+    // the handler takes a shared keep-alive reference before invoking extension code.
+    g_property_grid_bindings.erase(it);
+    return removed ? 1 : -1;
+}
+
 int32_t ui_property_grid_insert_string_before(uint64_t grid_handle, const char* before_name,
                                               const char* label, const char* name,
                                               const char* value)
@@ -2905,6 +2961,8 @@ int32_t ui_property_grid_insert_bool_before(uint64_t, const char*, const char*, 
 int32_t ui_property_grid_insert_int_before(uint64_t, const char*, const char*, const char*, int64_t) { return -1; }
 int32_t ui_property_grid_insert_float_before(uint64_t, const char*, const char*, const char*, double) { return -1; }
 int32_t ui_property_grid_get_property_index(uint64_t, const char*) { return -1; }
+uint64_t ui_property_grid_bind_event(uint64_t, uint32_t, KUA_UiPropertyGridEventCallback, void*) { return 0; }
+int32_t ui_property_grid_unbind_event(uint64_t) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -3143,6 +3201,8 @@ KUA_HostApi make_host_api()
     host.ui_property_grid_insert_int_before = &ui_property_grid_insert_int_before;
     host.ui_property_grid_insert_float_before = &ui_property_grid_insert_float_before;
     host.ui_property_grid_get_property_index = &ui_property_grid_get_property_index;
+    host.ui_property_grid_bind_event = &ui_property_grid_bind_event;
+    host.ui_property_grid_unbind_event = &ui_property_grid_unbind_event;
     host.ui_notebook_get_page = &ui_notebook_get_page;
     host.ui_notebook_get_selection = &ui_notebook_get_selection;
     host.ui_notebook_set_page_text = &ui_notebook_set_page_text;
