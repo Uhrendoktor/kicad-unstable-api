@@ -185,35 +185,59 @@ def run_editor(
 
     process_text = output_log.read_text(encoding="utf-8", errors="replace")
     symbolizer = shutil.which("addr2line")
-    if symbolizer:
+    disassembler = shutil.which("objdump")
+    if symbolizer or disassembler:
         resolved_frames: list[str] = []
         for line in process_text.splitlines():
             match = re.match(
-                r"^\[kua-segv\] return_pc=0x[0-9a-fA-F]+ module=(?P<module>\S+) offset=(?P<offset>0x[0-9a-fA-F]+)",
+                r"^\\[kua-segv\\] return_pc=0x[0-9a-fA-F]+ module=(?P<module>\\S+) offset=(?P<offset>0x[0-9a-fA-F]+)",
                 line,
             )
             if not match:
-                match = re.match(r"^(?P<module>.+)\(\+(?P<offset>0x[0-9a-fA-F]+)\)", line)
+                match = re.match(r"^(?P<module>.+)\\(\\+(?P<offset>0x[0-9a-fA-F]+)\\)", line)
             if not match:
                 continue
             module_path = Path(match.group("module"))
             if not module_path.is_file():
                 continue
-            try:
-                resolution = subprocess.run(
-                    [symbolizer, "-f", "-C", "-e", str(module_path), match.group("offset")],
-                    capture_output=True,
-                    text=True,
-                    timeout=10,
-                    check=False,
-                )
-                resolved = resolution.stdout.strip().replace("\\n", " / ")
-                resolved_frames.append(
-                    f"{module_path} {match.group('offset')}: "
-                    f"{resolved or '<no symbol or debug information>'}"
-                )
-            except (OSError, subprocess.SubprocessError) as error:
-                resolved_frames.append(f"{module_path} {match.group('offset')}: addr2line failed: {error}")
+            offset = int(match.group("offset"), 16)
+            if symbolizer:
+                try:
+                    resolution = subprocess.run(
+                        [symbolizer, "-f", "-C", "-e", str(module_path), hex(max(0, offset - 1))],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        check=False,
+                    )
+                    resolved = resolution.stdout.strip().replace("\\n", " / ")
+                    resolved_frames.append(
+                        f"{module_path} {match.group('offset')}: "
+                        f"{resolved or '<no symbol or debug information>'}"
+                    )
+                except (OSError, subprocess.SubprocessError) as error:
+                    resolved_frames.append(f"{module_path} {match.group('offset')}: addr2line failed: {error}")
+            if disassembler and offset:
+                try:
+                    disassembly = subprocess.run(
+                        [
+                            disassembler, "-d", "-C",
+                            f"--start-address={max(0, offset - 32)}",
+                            f"--stop-address={offset + 32}",
+                            str(module_path),
+                        ],
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        check=False,
+                    )
+                    decoded = "\\n".join(disassembly.stdout.splitlines()[-18:])
+                    if decoded:
+                        resolved_frames.append(
+                            f"Disassembly around {module_path}+{match.group('offset')}:\\n{decoded}"
+                        )
+                except (OSError, subprocess.SubprocessError) as error:
+                    resolved_frames.append(f"{module_path} {match.group('offset')}: objdump failed: {error}")
         if resolved_frames:
             process_text += "\\nResolved native stack:\\n" + "\\n".join(resolved_frames) + "\\n"
     extension_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""

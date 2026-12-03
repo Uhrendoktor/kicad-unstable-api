@@ -97,16 +97,16 @@ static void kua_segv_handler(int signal_number, siginfo_t *info, void *context)
     }
 #endif
 
-    write_text("\\n[kua-segv] signal=", sizeof("\\n[kua-segv] signal=") - 1U);
+    write_text("\n[kua-segv] signal=", sizeof("\n[kua-segv] signal=") - 1U);
     write_unsigned((unsigned int)signal_number);
     write_text(" code=", sizeof(" code=") - 1U);
     write_unsigned((unsigned int)(info ? info->si_code : 0));
     write_text(" address=0x", sizeof(" address=0x") - 1U);
     write_hex(info ? (uintptr_t)info->si_addr : 0U);
-    write_text("\\n[kua-segv] pc=0x", sizeof("\\n[kua-segv] pc=0x") - 1U);
+    write_text("\n[kua-segv] pc=0x", sizeof("\n[kua-segv] pc=0x") - 1U);
     write_hex(program_counter);
 
-    write_text("\\n[kua-segv] return_pc=0x", sizeof("\\n[kua-segv] return_pc=0x") - 1U);
+    write_text("\n[kua-segv] return_pc=0x", sizeof("\n[kua-segv] return_pc=0x") - 1U);
     write_hex(return_address);
 
     Dl_info module_info;
@@ -121,15 +121,15 @@ static void kua_segv_handler(int signal_number, siginfo_t *info, void *context)
         write_cstring(module_info.dli_sname ? module_info.dli_sname : "<unknown>");
     }
 
-    write_text("\\n[kua-segv] native backtrace:\\n",
-               sizeof("\\n[kua-segv] native backtrace:\\n") - 1U);
+    write_text("\n[kua-segv] native backtrace:\n",
+               sizeof("\n[kua-segv] native backtrace:\n") - 1U);
     void *frames[64];
     const int frame_count = backtrace(frames, (int)(sizeof(frames) / sizeof(frames[0])));
     if (frame_count > 0)
         backtrace_symbols_fd(frames, frame_count, STDERR_FILENO);
 
-    write_text("[kua-segv] end backtrace\\n",
-               sizeof("[kua-segv] end backtrace\\n") - 1U);
+    write_text("[kua-segv] end backtrace\n",
+               sizeof("[kua-segv] end backtrace\n") - 1U);
     _exit(128 + signal_number);
 }
 
