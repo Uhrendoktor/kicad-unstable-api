@@ -1270,6 +1270,12 @@ void on_window(const KUA_EditorContext* context)
             property_grid, category_name, "KUA category int", "KUA_Category_Int", 17);
         const int32_t category_float = g_host->ui_property_grid_append_float_in_category(
             property_grid, category_name, "KUA category float", "KUA_Category_Float", 4.5);
+        const int32_t insert_before = g_host->ui_property_grid_insert_string_before(
+            property_grid, "KUA_Category_Int", "KUA inserted string", "KUA_Category_Inserted", "inserted");
+        const int32_t inserted_index = g_host->ui_property_grid_get_property_index(
+            property_grid, "KUA_Category_Inserted");
+        const int32_t target_index_after_insert = g_host->ui_property_grid_get_property_index(
+            property_grid, "KUA_Category_Int");
         // A non-category property cannot be used as an AppendIn parent.
         const int32_t invalid_category = g_host->ui_property_grid_append_string_in_category(
             property_grid, string_name, "Invalid child", "KUA_Invalid_Child", "invalid");
@@ -1286,6 +1292,10 @@ void on_window(const KUA_EditorContext* context)
             property_grid, "KUA_Category_Int", &category_int_value);
         const int32_t category_float_get = g_host->ui_property_grid_get_float(
             property_grid, "KUA_Category_Float", &category_float_value);
+        const int32_t category_inserted_removed = g_host->ui_property_grid_delete(
+            property_grid, "KUA_Category_Inserted");
+        const int32_t category_inserted_stale = g_host->ui_property_grid_get_property_index(
+            property_grid, "KUA_Category_Inserted");
         const int32_t category_removed = g_host->ui_property_grid_delete(
             property_grid, category_name);
         const int32_t category_child_stale = g_host->ui_property_grid_get_string(
@@ -1295,10 +1305,12 @@ void on_window(const KUA_EditorContext* context)
             category_added > 0 && category_duplicate == -1 &&
             category_string > 0 && category_bool > 0 &&
             category_int > 0 && category_float > 0 && invalid_category == -1 &&
+            insert_before > 0 && inserted_index == 2 && target_index_after_insert == 3 &&
             category_string_get > 0 && std::strcmp(category_string_value, "nested") == 0 &&
             category_bool_get > 0 && category_bool_value == 1 &&
             category_int_get > 0 && category_int_value == 17 &&
             category_float_get > 0 && category_float_value == 4.5 &&
+            category_inserted_removed > 0 && category_inserted_stale == -1 &&
             category_removed > 0 && category_child_stale == -1;
         property_categories_result = categories_ok ? 1 : -1;
 
