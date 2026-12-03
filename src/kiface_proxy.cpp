@@ -251,14 +251,14 @@ void remove_menu_bindings_for_window(wxWindow* frame)
     }
 }
 
-bool bind_property_grid_event(wxPropertyGrid* grid, uint32_t event_kind,
+bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
                               KuaPropertyGridEventHandler* handler)
 {
-    if (!grid || !handler)
+    if (!event_target || !handler)
         return false;
 #define KUA_BIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT) \
     case KIND: \
-        grid->Bind(WX_EVENT, &KuaPropertyGridEventHandler::on_property_grid_event, handler); \
+        event_target->Bind(WX_EVENT, &KuaPropertyGridEventHandler::on_property_grid_event, handler); \
         return true
     switch (event_kind)
     {
@@ -281,14 +281,14 @@ bool bind_property_grid_event(wxPropertyGrid* grid, uint32_t event_kind,
 #undef KUA_BIND_PROPERTY_GRID_EVENT
 }
 
-bool unbind_property_grid_event(wxPropertyGrid* grid, uint32_t event_kind,
+bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
                                 KuaPropertyGridEventHandler* handler)
 {
-    if (!grid || !handler)
+    if (!event_target || !handler)
         return false;
 #define KUA_UNBIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT) \
     case KIND: \
-        return grid->Unbind(WX_EVENT, &KuaPropertyGridEventHandler::on_property_grid_event, handler)
+        return event_target->Unbind(WX_EVENT, &KuaPropertyGridEventHandler::on_property_grid_event, handler)
     switch (event_kind)
     {
         KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED);
@@ -320,7 +320,7 @@ void remove_property_grid_bindings_for_window(wxWindow* window)
         if (static_cast<wxWindow*>(binding.grid) == window ||
             binding.owner_window == window || binding.frame == window)
         {
-            unbind_property_grid_event(binding.grid, binding.event_kind, binding.handler.get());
+            unbind_property_grid_event(binding.owner_window, binding.event_kind, binding.handler.get());
             it = g_property_grid_bindings.erase(it);
         }
         else
@@ -2578,7 +2578,9 @@ uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
     handler->event_kind = event_kind;
     handler->callback = callback;
     handler->user_data = user_data;
-    if (!bind_property_grid_event(grid, event_kind, handler.get()))
+    // wxPropertyGrid sends its public events to m_eventObject, which KiCad's
+    // PROPERTIES_PANEL owns and binds to, rather than to the grid child itself.
+    if (!bind_property_grid_event(owner_window, event_kind, handler.get()))
         return 0;
 
     uint64_t binding_handle = g_next_ui_handle++;
@@ -2604,7 +2606,7 @@ int32_t ui_property_grid_unbind_event(uint64_t binding_handle)
 
     const auto binding = it->second;
     const bool removed = unbind_property_grid_event(
-        binding.grid, binding.event_kind, binding.handler.get());
+        binding.owner_window, binding.event_kind, binding.handler.get());
 
     // Erasing is safe even if this call is made from the callback itself:
     // the handler takes a shared keep-alive reference before invoking extension code.
