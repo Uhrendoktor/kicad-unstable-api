@@ -1396,12 +1396,17 @@ void on_window(const KUA_EditorContext* context)
         if (native_property_grid && native_property_grid_event_target &&
             event_property && changed_event_binding)
         {
-            // Exercise the same public path as real wxPropertyGrid notifications.
-            // SendEvent builds the event, snapshots the property name and dispatches
-            // it to m_eventObject (the native Properties panel).
-            const bool event_vetoed =
-                native_property_grid->SendEvent(wxEVT_PG_CHANGED, event_property);
-            property_grid_event_process_result = event_vetoed ? 0 : 1;
+            // Mirror wxPropertyGrid::SendEvent() exactly: grid first, then target,
+            // property snapshot, column/value, and native HandleWindowEvent delivery.
+            wxPropertyGridEvent changed_event(wxEVT_PG_CHANGED,
+                                              native_property_grid_event_target->GetId());
+            changed_event.SetPropertyGrid(native_property_grid);
+            changed_event.SetEventObject(native_property_grid_event_target);
+            changed_event.SetProperty(event_property);
+            changed_event.SetColumn(1);
+            changed_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
+            property_grid_event_process_result =
+                native_property_grid_event_target->HandleWindowEvent(changed_event) ? 1 : 0;
             property_grid_event_callback_count_delta =
                 g_property_grid_event_calls - initial_event_calls;
             property_grid_event_callback_grid_match =
@@ -1424,7 +1429,14 @@ void on_window(const KUA_EditorContext* context)
         if (native_property_grid && native_property_grid_event_target &&
             event_property && changed_event_unbound > 0)
         {
-            native_property_grid->SendEvent(wxEVT_PG_CHANGED, event_property);
+            wxPropertyGridEvent second_event(wxEVT_PG_CHANGED,
+                                             native_property_grid_event_target->GetId());
+            second_event.SetPropertyGrid(native_property_grid);
+            second_event.SetEventObject(native_property_grid_event_target);
+            second_event.SetProperty(event_property);
+            second_event.SetColumn(1);
+            second_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
+            native_property_grid_event_target->HandleWindowEvent(second_event);
         }
 #endif
         const int callbacks_stopped = g_property_grid_event_calls == initial_event_calls + 1 ? 1 : 0;
