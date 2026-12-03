@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -57,7 +57,8 @@ jobs:
          github.ref == 'refs/heads/feature/aui-pane-enumeration' ||
          github.ref == 'refs/heads/feature/property-grid-typed-values' ||
          github.ref == 'refs/heads/feature/property-grid-attributes' ||
-         github.ref == 'refs/heads/feature/property-grid-categories'
+         github.ref == 'refs/heads/feature/property-grid-categories' ||
+         github.ref == 'refs/heads/feature/property-grid-insert-before'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
