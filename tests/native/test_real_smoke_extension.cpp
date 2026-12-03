@@ -18,6 +18,7 @@
 #include <wx/panel.h>
 #include <wx/weakref.h>
 #include <wx/timer.h>
+#include <wx/propgrid/propgrid.h>
 #endif
 
 namespace
@@ -34,6 +35,10 @@ bool g_expect_aui_manager_destroy = false;
 uint32_t g_editor_kind = KUA_EDITOR_UNKNOWN;
 uint64_t g_shutdown_attached_menu = 0;
 uint64_t g_shutdown_detached_menu = 0;
+int g_property_grid_event_calls = 0;
+uint64_t g_property_grid_event_grid = 0;
+uint32_t g_property_grid_event_kind = 0;
+char g_property_grid_event_property[128]{};
 
 #if defined(KUA_SMOKE_WITH_WX)
 class KuaSmokeManagedAuiPanel final : public wxPanel
@@ -48,7 +53,32 @@ private:
     // Mirrors the common ownership pattern where a child window owns its manager.
     wxAuiManager manager_;
 };
+
+wxPropertyGrid* find_native_property_grid(wxWindow* root)
+{
+    if (!root)
+        return nullptr;
+    if (auto* grid = dynamic_cast<wxPropertyGrid*>(root))
+        return grid;
+    for (wxWindowList::compatibility_iterator node = root->GetChildren().GetFirst();
+         node; node = node->GetNext())
+    {
+        if (wxPropertyGrid* grid = find_native_property_grid(node->GetData()))
+            return grid;
+    }
+    return nullptr;
+}
 #endif
+
+void on_native_property_grid_event(uint64_t grid, uint32_t event_kind,
+                                   const char* property_name, void*)
+{
+    ++g_property_grid_event_calls;
+    g_property_grid_event_grid = grid;
+    g_property_grid_event_kind = event_kind;
+    std::snprintf(g_property_grid_event_property, sizeof(g_property_grid_event_property),
+                  "%s", property_name ? property_name : "");
+}
 
 void on_native_window_event(uint64_t window, uint32_t event_kind, void*)
 {
@@ -1119,6 +1149,9 @@ void on_window(const KUA_EditorContext* context)
     int32_t property_typed_result = 0;
     int32_t property_attributes_result = 0;
     int32_t property_categories_result = 0;
+    int32_t property_grid_events_result = 0;
+    uint64_t property_grid_owner_cleanup_binding = 0;
+    int32_t property_grid_owner_cleanup_result = 0;
     if (property_grid)
     {
         constexpr const char* string_name = "KUA_UI_Binding_String";
@@ -1314,17 +1347,73 @@ void on_window(const KUA_EditorContext* context)
             category_removed > 0 && category_child_stale == -1;
         property_categories_result = categories_ok ? 1 : -1;
 
+        // Bind a public, notification-only wxEVT_PG_CHANGED callback and synthesize
+        // the native event so the test is deterministic and does not need mouse input.
+        const uint64_t changed_event_binding = g_host->ui_property_grid_bind_event(
+            property_grid, KUA_UI_PROPERTY_GRID_CHANGED, &on_native_property_grid_event, nullptr);
+        const uint64_t invalid_event_binding = g_host->ui_property_grid_bind_event(
+            property_grid, UINT32_MAX, &on_native_property_grid_event, nullptr);
+        const int initial_event_calls = g_property_grid_event_calls;
+        int32_t event_dispatch_ok = 0;
+#if defined(KUA_SMOKE_WITH_WX)
+        wxPropertyGrid* native_property_grid =
+            find_native_property_grid(static_cast<wxWindow*>(context->frame));
+        wxPGProperty* event_property = native_property_grid
+            ? native_property_grid->GetProperty(string_name) : nullptr;
+        if (native_property_grid && event_property && changed_event_binding)
+        {
+            wxPropertyGridEvent changed_event(wxEVT_PG_CHANGED, native_property_grid->GetId());
+            changed_event.SetEventObject(native_property_grid);
+            changed_event.SetProperty(event_property);
+            changed_event.SetPropertyGrid(native_property_grid);
+            changed_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
+            native_property_grid->GetEventHandler()->ProcessEvent(changed_event);
+            event_dispatch_ok =
+                g_property_grid_event_calls == initial_event_calls + 1 &&
+                g_property_grid_event_grid == property_grid &&
+                g_property_grid_event_kind == KUA_UI_PROPERTY_GRID_CHANGED &&
+                std::strcmp(g_property_grid_event_property, string_name) == 0 ? 1 : 0;
+        }
+#endif
+        const int32_t changed_event_unbound = changed_event_binding
+            ? g_host->ui_property_grid_unbind_event(changed_event_binding) : -1;
+#if defined(KUA_SMOKE_WITH_WX)
+        if (native_property_grid && event_property && changed_event_unbound > 0)
+        {
+            wxPropertyGridEvent second_event(wxEVT_PG_CHANGED, native_property_grid->GetId());
+            second_event.SetEventObject(native_property_grid);
+            second_event.SetProperty(event_property);
+            second_event.SetPropertyGrid(native_property_grid);
+            second_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
+            native_property_grid->GetEventHandler()->ProcessEvent(second_event);
+        }
+#endif
+        const int callbacks_stopped = g_property_grid_event_calls == initial_event_calls + 1 ? 1 : 0;
+        // Leave one binding registered to validate automatic cleanup on panel destruction.
+        property_grid_owner_cleanup_binding = g_host->ui_property_grid_bind_event(
+            property_grid, KUA_UI_PROPERTY_GRID_SELECTED, &on_native_property_grid_event, nullptr);
+        property_grid_events_result =
+            event_dispatch_ok == 1 && changed_event_unbound > 0 &&
+            invalid_event_binding == 0 && callbacks_stopped == 1 &&
+            property_grid_owner_cleanup_binding != 0 ? 1 : -1;
+
         const int32_t remove_string = g_host->ui_property_grid_delete(property_grid, string_name);
         const int32_t remove_bool = g_host->ui_property_grid_delete(property_grid, bool_name);
         const int32_t remove_int = g_host->ui_property_grid_delete(property_grid, int_name);
         const int32_t remove_float = g_host->ui_property_grid_delete(property_grid, float_name);
         property_result = property_typed_result > 0 && property_attributes_result > 0 &&
-                          property_categories_result > 0 &&
+                          property_categories_result > 0 && property_grid_events_result > 0 &&
                           remove_string > 0 && remove_bool > 0 &&
                           remove_int > 0 && remove_float > 0 ? 1 : -1;
     }
 
     const int32_t panel_destroyed = panel ? g_host->ui_window_destroy(panel) : -1;
+#if defined(KUA_SMOKE_WITH_WX)
+    if (panel_destroyed > 0)
+        wxYieldIfNeeded();
+#endif
+    property_grid_owner_cleanup_result = property_grid_owner_cleanup_binding
+        ? g_host->ui_property_grid_unbind_event(property_grid_owner_cleanup_binding) : -2;
 #if defined(KUA_SMOKE_WITH_WX)
     const int32_t new_root_stale = new_root_sizer
         ? g_host->ui_sizer_add(new_root_sizer, frame_window, 0, 0, 0) : 0;
@@ -1341,7 +1430,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[1024]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d",
+                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_owner_cleanup=%d",
                   frame_window != 0, top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1355,7 +1444,9 @@ void on_window(const KUA_EditorContext* context)
                   aui_floating_ok, pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
                   menu_callback_count, menu_unbound, property_result, property_typed_result > 0 ? 1 : 0,
                   property_attributes_result > 0 ? 1 : 0,
-                  property_categories_result > 0 ? 1 : 0);
+                  property_categories_result > 0 ? 1 : 0,
+                  property_grid_events_result > 0 ? 1 : 0,
+                  property_grid_owner_cleanup_result == -1 ? 1 : 0);
     const bool ui_ok = frame_window && top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
                        notebook_ops_ok &&
