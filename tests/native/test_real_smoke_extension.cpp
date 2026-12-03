@@ -1396,14 +1396,12 @@ void on_window(const KUA_EditorContext* context)
         if (native_property_grid && native_property_grid_event_target &&
             event_property && changed_event_binding)
         {
-            wxPropertyGridEvent changed_event(wxEVT_PG_CHANGED,
-                                              native_property_grid_event_target->GetId());
-            changed_event.SetEventObject(native_property_grid_event_target);
-            changed_event.SetProperty(event_property);
-            changed_event.SetPropertyGrid(native_property_grid);
-            changed_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
-            property_grid_event_process_result =
-                native_property_grid_event_target->GetEventHandler()->ProcessEvent(changed_event) ? 1 : 0;
+            // Exercise the same public path as real wxPropertyGrid notifications.
+            // SendEvent builds the event, snapshots the property name and dispatches
+            // it to m_eventObject (the native Properties panel).
+            const bool event_vetoed =
+                native_property_grid->SendEvent(wxEVT_PG_CHANGED, event_property);
+            property_grid_event_process_result = event_vetoed ? 0 : 1;
             property_grid_event_callback_count_delta =
                 g_property_grid_event_calls - initial_event_calls;
             property_grid_event_callback_grid_match =
@@ -1426,13 +1424,7 @@ void on_window(const KUA_EditorContext* context)
         if (native_property_grid && native_property_grid_event_target &&
             event_property && changed_event_unbound > 0)
         {
-            wxPropertyGridEvent second_event(wxEVT_PG_CHANGED,
-                                             native_property_grid_event_target->GetId());
-            second_event.SetEventObject(native_property_grid_event_target);
-            second_event.SetProperty(event_property);
-            second_event.SetPropertyGrid(native_property_grid);
-            second_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
-            native_property_grid_event_target->GetEventHandler()->ProcessEvent(second_event);
+            native_property_grid->SendEvent(wxEVT_PG_CHANGED, event_property);
         }
 #endif
         const int callbacks_stopped = g_property_grid_event_calls == initial_event_calls + 1 ? 1 : 0;
@@ -1479,7 +1471,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[2048]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d",
+                  "frame=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1502,7 +1494,8 @@ void on_window(const KUA_EditorContext* context)
                   property_grid_event_callback_property_match, property_grid_event_unbound,
                   property_grid_event_callbacks_stopped, property_grid_panel_observer,
                   property_grid_owner_binding,
-                  g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0);
+                  g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
+                  g_property_grid_event_property);
     const bool ui_ok = frame_window && top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
                        notebook_ops_ok &&
