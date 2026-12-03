@@ -404,7 +404,9 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_get_property_index)(uint64_t grid, const char* name);
 
     /* Notification-only wxPropertyGrid events. Property names are callback-scoped UTF-8;
-       vetoable wxEVT_PG_CHANGING is intentionally not exposed by this callback contract. */
+       vetoable wxEVT_PG_CHANGING is intentionally not exposed. Bind returns 0 for an
+       invalid grid/callback/event. Unbind returns 1 when removed and -1 for a stale token
+       or non-GUI thread; unbind remains available on the GUI thread during KIFACE teardown. */
     uint64_t (*ui_property_grid_bind_event)(uint64_t grid, uint32_t event_kind,
                                             KUA_UiPropertyGridEventCallback callback,
                                             void* user_data);
