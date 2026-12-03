@@ -193,7 +193,7 @@ jobs:
           mkdir -p build/real-kicad-diagnostics
           cc -shared -fPIC -O2 -fno-omit-frame-pointer tools/segv_trace.c \
             -Wl,-z,now -o build/real-kicad-diagnostics/libkua-segvtrace.so
-          echo "KUA_SMOKE_SEGV_HANDLER=$PWD/build/real-kicad-diagnostics/libkua-segvtrace.so" >> "$GITHUB_ENV"
+          export KUA_SMOKE_SEGV_HANDLER="$PWD/build/real-kicad-diagnostics/libkua-segvtrace.so"
           xvfb-run -a -s "-screen 0 1920x1080x24" python3 tools/smoke_real_kicad.py \
             --eeschema-install-dir "$KUA_EESCHEMA_INSTALL_DIR" \
             --pcbnew-install-dir "$KUA_PCBNEW_INSTALL_DIR" \
