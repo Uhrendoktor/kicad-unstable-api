@@ -14,6 +14,7 @@ import importlib.util
 import os
 import shutil
 import signal
+import re
 import subprocess
 import sys
 import tempfile
@@ -183,6 +184,33 @@ def run_editor(
             stop_process(process)
 
     process_text = output_log.read_text(encoding="utf-8", errors="replace")
+    symbolizer = shutil.which("addr2line")
+    if symbolizer:
+        resolved_frames: list[str] = []
+        for line in process_text.splitlines():
+            match = re.match(r"^(?P<module>.+)\\(\\+(?P<offset>0x[0-9a-fA-F]+)\\)", line)
+            if not match:
+                continue
+            module_path = Path(match.group("module"))
+            if not module_path.is_file():
+                continue
+            try:
+                resolution = subprocess.run(
+                    [symbolizer, "-f", "-C", "-e", str(module_path), match.group("offset")],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    check=False,
+                )
+                resolved = resolution.stdout.strip().replace("\\n", " / ")
+                resolved_frames.append(
+                    f"{module_path} {match.group('offset')}: "
+                    f"{resolved or '<no symbol or debug information>'}"
+                )
+            except (OSError, subprocess.SubprocessError) as error:
+                resolved_frames.append(f"{module_path} {match.group('offset')}: addr2line failed: {error}")
+        if resolved_frames:
+            process_text += "\\nResolved native stack:\\n" + "\\n".join(resolved_frames) + "\\n"
     extension_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
     trace_text = ""
     if trace_log.exists():
