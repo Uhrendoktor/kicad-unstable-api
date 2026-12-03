@@ -82,7 +82,7 @@ __attribute__((constructor)) static void kua_install_segv_handler(void)
     void *warmup[1];
     (void)backtrace(warmup, 1);
 
-    struct sigaction action;
+    struct sigaction action = {0};
     action.sa_sigaction = kua_segv_handler;
     sigemptyset(&action.sa_mask);
     action.sa_flags = SA_SIGINFO | SA_RESETHAND;
