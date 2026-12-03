@@ -249,7 +249,9 @@ invalid handles, property names and output arguments return -1. Integer values f
 properties. Category and child properties remain wxPropertyGrid-owned; category names are validated
 as actual category rows, duplicate property names are rejected, and deleting the category deletes
 its children. Category names are unique within a grid; attempting to create an existing name returns
-`-1` without changing the existing category. Grid event subscriptions remain separate implementation work.
+`-1` without changing the existing category. The C ABI also exposes typed string/bool/int/float
+insert-before operations and a sibling-index query so callers can verify native order without
+receiving `wxPGProperty*` pointers. Grid event subscriptions remain separate implementation work.
 
 This side panel contains one wxPropertyGrid, not a notebook. Plugins add their own rows/categories, define values/editors and refresh them when native selection/grid content changes.
 
