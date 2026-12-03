@@ -183,6 +183,21 @@ _Static_assert(offsetof(KUA_HostApi, ui_property_grid_append_int_in_category) >
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_append_float_in_category) >
                    offsetof(KUA_HostApi, ui_property_grid_append_int_in_category),
                "Property-grid float child append must follow integer child append");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_insert_string_before) >
+                   offsetof(KUA_HostApi, ui_property_grid_append_float_in_category),
+               "Property-grid relative insert API must append after category operations");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_insert_bool_before) >
+                   offsetof(KUA_HostApi, ui_property_grid_insert_string_before),
+               "Property-grid bool insert must follow string insert");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_insert_int_before) >
+                   offsetof(KUA_HostApi, ui_property_grid_insert_bool_before),
+               "Property-grid integer insert must follow bool insert");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_insert_float_before) >
+                   offsetof(KUA_HostApi, ui_property_grid_insert_int_before),
+               "Property-grid float insert must follow integer insert");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_property_index) >
+                   offsetof(KUA_HostApi, ui_property_grid_insert_float_before),
+               "Property-grid sibling index query must follow typed inserts");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
