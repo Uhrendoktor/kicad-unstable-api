@@ -257,9 +257,12 @@ notification-only subscriptions for the public wxPropertyGrid selected/changed/h
 right-click, page, collapse/expand, double-click, label edit and column drag events. Callbacks run
 synchronously on the GUI thread with a callback-scoped UTF-8 property name; vetoable
 `wxEVT_PG_CHANGING` is excluded. Bindings can be removed explicitly and are automatically unbound
-when the grid, native Properties panel or editor frame is destroyed. The exact-editor smoke
-synthesizes a changed event, verifies the grid/event/property callback data, checks explicit unbind,
-and confirms the Properties-panel destroy observer sees the binding already revoked.
+when the grid, native Properties panel or editor frame is destroyed. Bind returns 0 for an
+invalid grid, callback or event kind; unbind returns 1 when removed and -1 for a stale token or
+non-GUI thread. Unbind remains permitted on the GUI thread during KIFACE teardown. The exact-editor
+smoke synthesizes a changed event, verifies the grid/event/property callback data, checks explicit
+unbind, and verifies the binding token is stale by the Properties-panel destroy observer or,
+as a fallback, the extension shutdown callback.
 
 This side panel contains one wxPropertyGrid, not a notebook. Plugins add their own rows/categories, define values/editors and refresh them when native selection/grid content changes.
 
