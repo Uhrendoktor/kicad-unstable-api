@@ -367,6 +367,21 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_append_float_in_category)(uint64_t grid, const char* category,
                                                          const char* label, const char* name,
                                                          double value);
+    /* Insert a new typed property immediately before an existing row. The target's
+       native parent/category is preserved; wxPropertyGrid owns the inserted row. */
+    int32_t (*ui_property_grid_insert_string_before)(uint64_t grid, const char* before_name,
+                                                     const char* label, const char* name,
+                                                     const char* value);
+    int32_t (*ui_property_grid_insert_bool_before)(uint64_t grid, const char* before_name,
+                                                   const char* label, const char* name,
+                                                   int32_t value);
+    int32_t (*ui_property_grid_insert_int_before)(uint64_t grid, const char* before_name,
+                                                  const char* label, const char* name,
+                                                  int64_t value);
+    int32_t (*ui_property_grid_insert_float_before)(uint64_t grid, const char* before_name,
+                                                    const char* label, const char* name,
+                                                    double value);
+    int32_t (*ui_property_grid_get_property_index)(uint64_t grid, const char* name);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
