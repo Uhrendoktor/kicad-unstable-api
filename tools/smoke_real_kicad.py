@@ -190,11 +190,11 @@ def run_editor(
         resolved_frames: list[str] = []
         for line in process_text.splitlines():
             match = re.match(
-                r"^\\[kua-segv\\] return_pc=0x[0-9a-fA-F]+ module=(?P<module>\\S+) offset=(?P<offset>0x[0-9a-fA-F]+)",
+                r"^\[kua-segv\] return_pc=0x[0-9a-fA-F]+ module=(?P<module>\S+) offset=(?P<offset>0x[0-9a-fA-F]+)",
                 line,
             )
             if not match:
-                match = re.match(r"^(?P<module>.+)\\(\\+(?P<offset>0x[0-9a-fA-F]+)\\)", line)
+                match = re.match(r"^(?P<module>.+)\(\+(?P<offset>0x[0-9a-fA-F]+)\)", line)
             if not match:
                 continue
             module_path = Path(match.group("module"))
@@ -210,7 +210,7 @@ def run_editor(
                         timeout=10,
                         check=False,
                     )
-                    resolved = resolution.stdout.strip().replace("\\n", " / ")
+                    resolved = resolution.stdout.strip().replace("\n", " / ")
                     resolved_frames.append(
                         f"{module_path} {match.group('offset')}: "
                         f"{resolved or '<no symbol or debug information>'}"
@@ -231,15 +231,15 @@ def run_editor(
                         timeout=10,
                         check=False,
                     )
-                    decoded = "\\n".join(disassembly.stdout.splitlines()[-18:])
+                    decoded = "\n".join(disassembly.stdout.splitlines()[-18:])
                     if decoded:
                         resolved_frames.append(
-                            f"Disassembly around {module_path}+{match.group('offset')}:\\n{decoded}"
+                            f"Disassembly around {module_path}+{match.group('offset')}:\n{decoded}"
                         )
                 except (OSError, subprocess.SubprocessError) as error:
                     resolved_frames.append(f"{module_path} {match.group('offset')}: objdump failed: {error}")
         if resolved_frames:
-            process_text += "\\nResolved native stack:\\n" + "\\n".join(resolved_frames) + "\\n"
+            process_text += "\nResolved native stack:\n" + "\n".join(resolved_frames) + "\n"
     extension_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
     trace_text = ""
     if trace_log.exists():
