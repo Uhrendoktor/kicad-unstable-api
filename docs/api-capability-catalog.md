@@ -245,7 +245,11 @@ The current C ABI adds typed bool/int/float value getters and setters, property 
 help-string read/write operations, and generic typed string/bool/int/float attribute set/get/clear
 operations. Attribute getters return 0 when the attribute is absent or stored as another type;
 invalid handles, property names and output arguments return -1. Integer values follow the native
-`wxIntProperty` `long` range. Grid event subscriptions remain separate implementation work.
+`wxIntProperty` `long` range. The C ABI also exposes category creation and typed child-row append for string/bool/int/float
+properties. Category and child properties remain wxPropertyGrid-owned; category names are validated
+as actual category rows, duplicate property names are rejected, and deleting the category deletes
+its children. Category names are unique within a grid; attempting to create an existing name returns
+`-1` without changing the existing category. Grid event subscriptions remain separate implementation work.
 
 This side panel contains one wxPropertyGrid, not a notebook. Plugins add their own rows/categories, define values/editors and refresh them when native selection/grid content changes.
 
