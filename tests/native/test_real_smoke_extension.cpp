@@ -1370,16 +1370,22 @@ void on_window(const KUA_EditorContext* context)
 #if defined(KUA_SMOKE_WITH_WX)
         wxPropertyGrid* native_property_grid =
             find_native_property_grid(static_cast<wxWindow*>(context->frame));
+        // KiCad's PROPERTIES_PANEL binds wxPropertyGrid notifications on the
+        // grid's parent (wxPropertyGrid::m_eventObject), not on the grid child.
+        wxWindow* native_property_grid_event_target = native_property_grid
+            ? native_property_grid->GetParent() : nullptr;
         wxPGProperty* event_property = native_property_grid
             ? native_property_grid->GetProperty(string_name) : nullptr;
-        if (native_property_grid && event_property && changed_event_binding)
+        if (native_property_grid && native_property_grid_event_target &&
+            event_property && changed_event_binding)
         {
-            wxPropertyGridEvent changed_event(wxEVT_PG_CHANGED, native_property_grid->GetId());
-            changed_event.SetEventObject(native_property_grid);
+            wxPropertyGridEvent changed_event(wxEVT_PG_CHANGED,
+                                              native_property_grid_event_target->GetId());
+            changed_event.SetEventObject(native_property_grid_event_target);
             changed_event.SetProperty(event_property);
             changed_event.SetPropertyGrid(native_property_grid);
             changed_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
-            native_property_grid->GetEventHandler()->ProcessEvent(changed_event);
+            native_property_grid_event_target->GetEventHandler()->ProcessEvent(changed_event);
             event_dispatch_ok =
                 g_property_grid_event_calls == initial_event_calls + 1 &&
                 g_property_grid_event_grid == property_grid &&
@@ -1390,14 +1396,16 @@ void on_window(const KUA_EditorContext* context)
         const int32_t changed_event_unbound = changed_event_binding
             ? g_host->ui_property_grid_unbind_event(changed_event_binding) : -1;
 #if defined(KUA_SMOKE_WITH_WX)
-        if (native_property_grid && event_property && changed_event_unbound > 0)
+        if (native_property_grid && native_property_grid_event_target &&
+            event_property && changed_event_unbound > 0)
         {
-            wxPropertyGridEvent second_event(wxEVT_PG_CHANGED, native_property_grid->GetId());
-            second_event.SetEventObject(native_property_grid);
+            wxPropertyGridEvent second_event(wxEVT_PG_CHANGED,
+                                             native_property_grid_event_target->GetId());
+            second_event.SetEventObject(native_property_grid_event_target);
             second_event.SetProperty(event_property);
             second_event.SetPropertyGrid(native_property_grid);
             second_event.SetPropertyValue(native_property_grid->GetPropertyValue(event_property));
-            native_property_grid->GetEventHandler()->ProcessEvent(second_event);
+            native_property_grid_event_target->GetEventHandler()->ProcessEvent(second_event);
         }
 #endif
         const int callbacks_stopped = g_property_grid_event_calls == initial_event_calls + 1 ? 1 : 0;
