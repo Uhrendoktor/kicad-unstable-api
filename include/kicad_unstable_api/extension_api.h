@@ -352,6 +352,21 @@ typedef struct KUA_HostApi
                                                      const char* attribute, double* value);
     int32_t (*ui_property_grid_clear_attribute)(uint64_t grid, const char* name,
                                                 const char* attribute);
+
+    /* Category creation and typed child append. wxPropertyGrid owns all created properties. */
+    int32_t (*ui_property_grid_append_category)(uint64_t grid, const char* label, const char* name);
+    int32_t (*ui_property_grid_append_string_in_category)(uint64_t grid, const char* category,
+                                                           const char* label, const char* name,
+                                                           const char* value);
+    int32_t (*ui_property_grid_append_bool_in_category)(uint64_t grid, const char* category,
+                                                        const char* label, const char* name,
+                                                        int32_t value);
+    int32_t (*ui_property_grid_append_int_in_category)(uint64_t grid, const char* category,
+                                                       const char* label, const char* name,
+                                                       int64_t value);
+    int32_t (*ui_property_grid_append_float_in_category)(uint64_t grid, const char* category,
+                                                         const char* label, const char* name,
+                                                         double value);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
