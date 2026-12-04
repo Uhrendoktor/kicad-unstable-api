@@ -155,9 +155,13 @@ struct KuaPropertyGridEventHandler : public wxEvtHandler,
         const auto keep_alive = shared_from_this();
         if (callback && g_gui_callbacks_enabled.load(std::memory_order_acquire))
         {
-            const wxScopedCharBuffer property_name = event.GetPropertyName().utf8_str();
+            // GetPropertyName() returns wxString by value. In a UTF-8 wxWidgets
+            // build, utf8_str() is a non-owning view into that string, so keep the
+            // source wxString alive until the extension callback has copied the data.
+            const wxString property_name = event.GetPropertyName();
+            const wxScopedCharBuffer property_name_utf8 = property_name.utf8_str();
             callback(grid_handle, event_kind,
-                     property_name.data() ? property_name.data() : "", user_data);
+                     property_name_utf8.data() ? property_name_utf8.data() : "", user_data);
         }
         (void)keep_alive;
         event.Skip();
