@@ -255,7 +255,9 @@ receiving `wxPGProperty*` pointers. Insert-before preserves the target property'
 live smoke verifies the inserted/shifted sibling indices in both editors. The C ABI also exposes
 notification-only subscriptions for the public wxPropertyGrid selected/changed/highlighted,
 right-click, page, collapse/expand, double-click, label edit and column drag events. Callbacks run
-synchronously on the GUI thread with a callback-scoped UTF-8 property name; vetoable
+synchronously on the GUI thread with a callback-scoped UTF-8 property name. The host keeps the
+source wxString alive while deriving and passing the non-owning UTF-8 view; extensions must copy
+the property name before returning. Vetoable
 `wxEVT_PG_CHANGING` is excluded. Bindings can be removed explicitly and are automatically unbound
 when the grid, native Properties panel or editor frame is destroyed. Bind returns 0 for an
 invalid grid, callback or event kind; unbind returns 1 when removed and -1 for a stale token or
