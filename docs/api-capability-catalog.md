@@ -252,8 +252,20 @@ its children. Category names are unique within a grid; attempting to create an e
 `-1` without changing the existing category. The C ABI also exposes typed string/bool/int/float
 insert-before operations and a sibling-index query so callers can verify native order without
 receiving `wxPGProperty*` pointers. Insert-before preserves the target property's parent, and the
-live smoke verifies the inserted/shifted sibling indices in both editors. Grid event subscriptions
-remain separate implementation work.
+live smoke verifies the inserted/shifted sibling indices in both editors. The C ABI also exposes
+notification-only subscriptions for the public wxPropertyGrid selected/changed/highlighted,
+right-click, page, collapse/expand, double-click, label edit and column drag events. Callbacks run
+synchronously on the GUI thread with a callback-scoped UTF-8 property name. The host keeps the
+source wxString alive while deriving and passing the non-owning UTF-8 view; extensions must copy
+the property name before returning. Vetoable
+`wxEVT_PG_CHANGING` is excluded. Bindings can be removed explicitly and are automatically unbound
+when the grid, native Properties panel or editor frame is destroyed. Bind returns 0 for an
+invalid grid, callback or event kind; unbind returns 1 when removed and -1 for a stale token or
+non-GUI thread. Unbind remains permitted on the GUI thread during KIFACE teardown. The exact-editor
+smoke synthesizes a changed event through KiCad's native `PROPERTIES_PANEL` event target
+(wxPropertyGrid forwards its notifications to its parent panel), verifies the grid/event/property
+callback data, checks explicit unbind, and verifies the binding token is stale by the Properties-panel
+destroy observer or, as a fallback, the extension shutdown callback.
 
 This side panel contains one wxPropertyGrid, not a notebook. Plugins add their own rows/categories, define values/editors and refresh them when native selection/grid content changes.
 
