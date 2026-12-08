@@ -2971,6 +2971,8 @@ int32_t ui_property_grid_insert_float_before(uint64_t, const char*, const char*,
 int32_t ui_property_grid_get_property_index(uint64_t, const char*) { return -1; }
 uint64_t ui_property_grid_bind_event(uint64_t, uint32_t, KUA_UiPropertyGridEventCallback, void*) { return 0; }
 int32_t ui_property_grid_unbind_event(uint64_t) { return -1; }
+int32_t ui_view_to_world(uint64_t, int32_t, double, double, double*, double*) { return -1; }
+int32_t ui_view_to_screen(uint64_t, int32_t, double, double, double*, double*) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -3075,6 +3077,71 @@ int32_t overlay_rectangle(uint64_t handle, double x1, double y1, double x2, doub
         return -1;
     state->overlay->Rectangle(VECTOR2D(x1, y1), VECTOR2D(x2, y2));
     state->canvas->Refresh(false);
+    return 1;
+}
+
+bool find_editor_view(uint64_t editor_frame_handle, KIGFX::VIEW** view)
+{
+    if (!view)
+        return false;
+
+    UiHandleEntry* frame_entry =
+        find_ui_handle(editor_frame_handle, UiHandleKind::Window);
+    auto* frame = frame_entry ? static_cast<wxWindow*>(frame_entry->pointer) : nullptr;
+    if (!frame || frame_entry->frame != frame || frame_entry->owner_window != frame)
+        return false;
+
+    const auto frame_state = g_editor_frames.find(frame);
+    if (frame_state == g_editor_frames.end() || !frame_state->second.canvas ||
+        !frame_state->second.view ||
+        frame_state->second.canvas->GetView() != frame_state->second.view)
+        return false;
+
+    *view = frame_state->second.view;
+    return true;
+}
+
+int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute,
+                         double screen_x, double screen_y,
+                         double* world_x, double* world_y)
+{
+    if (!on_gui_thread() || !world_x || !world_y ||
+        (absolute != 0 && absolute != 1) ||
+        !std::isfinite(screen_x) || !std::isfinite(screen_y))
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view))
+        return -1;
+
+    const VECTOR2D world = view->ToWorld(VECTOR2D(screen_x, screen_y), absolute != 0);
+    if (!std::isfinite(world.x) || !std::isfinite(world.y))
+        return -1;
+
+    *world_x = world.x;
+    *world_y = world.y;
+    return 1;
+}
+
+int32_t ui_view_to_screen(uint64_t editor_frame_handle, int32_t absolute,
+                          double world_x, double world_y,
+                          double* screen_x, double* screen_y)
+{
+    if (!on_gui_thread() || !screen_x || !screen_y ||
+        (absolute != 0 && absolute != 1) ||
+        !std::isfinite(world_x) || !std::isfinite(world_y))
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view))
+        return -1;
+
+    const VECTOR2D screen = view->ToScreen(VECTOR2D(world_x, world_y), absolute != 0);
+    if (!std::isfinite(screen.x) || !std::isfinite(screen.y))
+        return -1;
+
+    *screen_x = screen.x;
+    *screen_y = screen.y;
     return 1;
 }
 #endif
@@ -3215,6 +3282,8 @@ KUA_HostApi make_host_api()
     host.ui_notebook_get_selection = &ui_notebook_get_selection;
     host.ui_notebook_set_page_text = &ui_notebook_set_page_text;
     host.ui_notebook_delete_page = &ui_notebook_delete_page;
+    host.ui_view_to_world = &ui_view_to_world;
+    host.ui_view_to_screen = &ui_view_to_screen;
     return host;
 }
 

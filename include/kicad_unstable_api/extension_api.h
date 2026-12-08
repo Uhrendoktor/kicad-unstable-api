@@ -411,6 +411,18 @@ typedef struct KUA_HostApi
                                             KUA_UiPropertyGridEventCallback callback,
                                             void* user_data);
     int32_t (*ui_property_grid_unbind_event)(uint64_t binding);
+
+    /* GAL VIEW coordinates: screen-space pixels <-> KiCad world coordinates (IU).
+       editor_frame is the opaque handle returned by ui_window_get_handle for the
+       active Eeschema/PCB Editor frame. absolute=1 transforms points; absolute=0
+       transforms direction vectors without applying the view-center translation.
+       GUI-thread only. Return 1 on success and -1 for invalid handles/arguments. */
+    int32_t (*ui_view_to_world)(uint64_t editor_frame, int32_t absolute,
+                                double screen_x, double screen_y,
+                                double* world_x, double* world_y);
+    int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute,
+                                 double world_x, double world_y,
+                                 double* screen_x, double* screen_y);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

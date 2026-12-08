@@ -50,7 +50,8 @@ int initialize(const KUA_HostApi* host)
         !host->ui_aui_pane_show || !host->ui_aui_save_perspective ||
         !host->ui_aui_load_perspective ||
         !host->ui_properties_get_panel || !host->ui_properties_get_grid ||
-        !host->ui_property_grid_append_string || !host->ui_property_grid_delete)
+        !host->ui_property_grid_append_string || !host->ui_property_grid_delete ||
+        !host->ui_view_to_world || !host->ui_view_to_screen)
         return 0;
     if (host->overlay_create(nullptr, nullptr, nullptr) != 0 ||
         host->overlay_destroy(0) != -1 || host->overlay_clear(0) != -1 ||
@@ -113,7 +114,9 @@ int initialize(const KUA_HostApi* host)
         host->ui_aui_load_perspective(0, "", 1) != -1 ||
         host->ui_properties_get_panel(0) != 0 ||
         host->ui_properties_get_grid(0) != 0 ||
-        host->ui_property_grid_append_string(0, "", "", "") != -1)
+        host->ui_property_grid_append_string(0, "", "", "") != -1 ||
+        host->ui_view_to_world(0, 1, 0.0, 0.0, nullptr, nullptr) != -1 ||
+        host->ui_view_to_screen(0, 1, 0.0, 0.0, nullptr, nullptr) != -1)
         return 0;
     metrics[OverlayApi] = 1;
     metrics[EditorKind] = static_cast<int>(host->editor_kind);
