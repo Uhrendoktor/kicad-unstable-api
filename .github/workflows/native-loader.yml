@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -61,7 +61,8 @@ jobs:
          github.ref == 'refs/heads/feature/property-grid-insert-before' ||
          github.ref == 'refs/heads/feature/property-grid-events' ||
          github.ref == 'refs/heads/feature/gal-view-coordinate-conversion' ||
-         github.ref == 'refs/heads/feature/gal-view-state'
+         github.ref == 'refs/heads/feature/gal-view-state' ||
+         github.ref == 'refs/heads/feature/gal-overlay-primitives'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
@@ -228,7 +229,17 @@ jobs:
                           if line.startswith(prefix)]
               if not matching:
                   raise SystemExit(f"{editor} did not record {prefix}")
-              for field in ("menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1", "property_grid_categories=1", "property_grid_events=1", "property_grid_event_owner_cleanup_armed=1", "view_coordinates=1", "view_invalids=1", "view_state=1", "view_state_invalids=1"):
+              overlay_prefix = f"overlay-ready|editor={1 if editor == 'eeschema' else 2}|"
+              overlay_lines = [line for line in path.read_text(errors="replace").splitlines()
+                               if line.startswith(overlay_prefix)]
+              if not overlay_lines:
+                  raise SystemExit(f"{editor} did not record {overlay_prefix}")
+              for field in ("segment=1", "arc=1", "polygon=1", "polyline=1",
+                            "bitmap_text=1", "overlay_invalids=1"):
+                  if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
+                             for line in overlay_lines):
+                      raise SystemExit(f"{editor} overlay-ready record lacks {field}")
+              for field in ("menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1", "property_grid_categories=1", "property_grid_events=1", "property_grid_event_owner_cleanup_armed=1", "view_coordinates=1", "view_invalids=1", "view_state=1", "view_state_invalids=1", "view_layer_ops=1", "view_layer_invalids=1"):
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")

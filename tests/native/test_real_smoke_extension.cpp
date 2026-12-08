@@ -316,7 +316,10 @@ int initialize(const KUA_HostApi* host)
         !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
         !host->ui_window_unobserve || !host->ui_view_get_scale ||
         !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
-        !host->ui_view_get_viewport || !host->ui_view_refresh)
+        !host->ui_view_get_viewport || !host->ui_view_refresh ||
+        !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon ||
+        !host->overlay_polyline || !host->overlay_bitmap_text ||
+        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only)
     {
         record("initialize-rejected", host ? host->editor_kind : KUA_EDITOR_UNKNOWN,
                "invalid-host-api-descriptor");
@@ -338,7 +341,7 @@ void on_window(const KUA_EditorContext* context)
     if (!context || context->struct_size < sizeof(KUA_EditorContext))
         return;
 
-    char details[128]{};
+    char details[768]{};
     std::snprintf(details, sizeof(details), "frame=%d|canvas=%d|view=%d",
                   context->frame != nullptr, context->canvas != nullptr, context->view != nullptr);
     record("window", context->editor_kind, details);
@@ -362,11 +365,35 @@ void on_window(const KUA_EditorContext* context)
     const int32_t circle = g_host->overlay_circle(overlay, 0.0, 0.0, 50000.0);
     const int32_t rectangle = g_host->overlay_rectangle(
         overlay, -100000.0, -100000.0, 100000.0, 100000.0);
+    const int32_t segment = g_host->overlay_segment(
+        overlay, -150000.0, -80000.0, 150000.0, -80000.0, 2500.0);
+    const int32_t arc = g_host->overlay_arc(overlay, 0.0, 0.0, 40000.0, 0.0, 180.0);
+    constexpr double polygon_points[] = {
+        -70000.0, -50000.0, -30000.0, -50000.0,
+        -30000.0, -10000.0, -70000.0, -10000.0
+    };
+    constexpr double polyline_points[] = {
+        30000.0, -50000.0, 70000.0, -30000.0,
+        110000.0, -50000.0, 150000.0, -30000.0
+    };
+    const int32_t polygon = g_host->overlay_polygon(overlay, polygon_points, 4);
+    const int32_t polyline = g_host->overlay_polyline(overlay, polyline_points, 4);
+    const int32_t bitmap_text = g_host->overlay_bitmap_text(
+        overlay, "KUA", -50000, 30000, 0.0, 20000, 30000);
+    const bool overlay_invalids_ok =
+        g_host->overlay_segment(0, 0.0, 0.0, 1.0, 1.0, 1.0) == -1 &&
+        g_host->overlay_arc(0, 0.0, 0.0, 1.0, 0.0, 90.0) == -1 &&
+        g_host->overlay_polygon(overlay, nullptr, 4) == -1 &&
+        g_host->overlay_polyline(overlay, polyline_points, 1) == -1 &&
+        g_host->overlay_bitmap_text(overlay, nullptr, 0, 0, 0.0, 10, 10) == -1;
 
     std::snprintf(details, sizeof(details),
-                  "handle=%llu|style=%d|line=%d|circle=%d|rectangle=%d",
-                  static_cast<unsigned long long>(overlay), styled, line, circle, rectangle);
-    record((styled > 0 && line > 0 && circle > 0 && rectangle > 0)
+                  "handle=%llu|style=%d|line=%d|circle=%d|rectangle=%d|segment=%d|arc=%d|polygon=%d|polyline=%d|bitmap_text=%d|overlay_invalids=%d",
+                  static_cast<unsigned long long>(overlay), styled, line, circle, rectangle,
+                  segment, arc, polygon, polyline, bitmap_text, overlay_invalids_ok ? 1 : 0);
+    record((styled > 0 && line > 0 && circle > 0 && rectangle > 0 &&
+            segment > 0 && arc > 0 && polygon > 0 && polyline > 0 &&
+            bitmap_text > 0 && overlay_invalids_ok)
                ? "overlay-ready"
                : "overlay-failed",
            context->editor_kind, details);
@@ -447,6 +474,21 @@ void on_window(const KUA_EditorContext* context)
                                        &viewport_right, &viewport_bottom) : -1;
     const int32_t view_refresh_result =
         frame_window ? g_host->ui_view_refresh(frame_window) : -1;
+    const int32_t layer_visible_on =
+        frame_window ? g_host->ui_view_set_layer_visible(frame_window, 0, 1) : -1;
+    const int32_t layer_visible_off =
+        frame_window ? g_host->ui_view_set_layer_visible(frame_window, 0, 0) : -1;
+    const int32_t layer_display_only_on =
+        frame_window ? g_host->ui_view_set_layer_display_only(frame_window, 0, 1) : -1;
+    const int32_t layer_display_only_off =
+        frame_window ? g_host->ui_view_set_layer_display_only(frame_window, 0, 0) : -1;
+    const bool view_layer_ops_ok = layer_visible_on > 0 && layer_visible_off > 0 &&
+                                   layer_display_only_on > 0 && layer_display_only_off > 0;
+    const bool view_layer_invalids_ok =
+        g_host->ui_view_set_layer_visible(0, 0, 1) == -1 &&
+        g_host->ui_view_set_layer_display_only(0, 0, 1) == -1 &&
+        g_host->ui_view_set_layer_visible(frame_window, 0, 2) == -1 &&
+        g_host->ui_view_set_layer_display_only(frame_window, 0, 2) == -1;
     const bool view_state_ok =
         view_scale_result > 0 && std::isfinite(view_scale) && view_scale > 0.0 &&
         view_center_result > 0 && std::isfinite(view_center_x) &&
@@ -1583,9 +1625,10 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[2048]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
+                  "frame=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
+                  view_layer_ops_ok ? 1 : 0, view_layer_invalids_ok ? 1 : 0,
                   top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1612,6 +1655,7 @@ void on_window(const KUA_EditorContext* context)
                   g_property_grid_event_property);
     const bool ui_ok = frame_window && view_coordinates_ok && view_invalids_ok &&
                        view_state_ok && view_state_invalids_ok &&
+                       view_layer_ops_ok && view_layer_invalids_ok &&
                        top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
                        notebook_ops_ok &&

@@ -60,6 +60,8 @@ Each KUA call should map to an existing native method/event or a mechanical sequ
 | `overlay_line/circle/rectangle` | Initial GAL primitives | Implemented |
 | `ui_view_to_world/ui_view_to_screen` | Convert between GAL screen-space pixels and KiCad world coordinates using an editor-frame handle; supports point and vector transforms | Implemented; exact-source live smoke covers inverse round-trips and invalid inputs in Eeschema and PCB Editor (run 48098279259) |
 | `ui_view_get_scale/get_center/get_screen_pixel_size/get_viewport/refresh` | Read native VIEW scale, world center, screen pixel size and world viewport bounds; refresh the owning GAL canvas | Implemented; exact-source live smoke covers all getters, refresh and invalid arguments in Eeschema and PCB Editor |
+| `overlay_segment/arc/polygon/polyline/bitmap_text` | Expose native GAL segment, arc, polygon and bitmap text primitives; polyline is an equivalent sequence of native line calls to retain double-IU precision | Implemented; exact-source smoke checks every primitive and invalid inputs in both editors |
+| `ui_view_set_layer_visible/set_layer_display_only` | Call native VIEW layer visibility/display-only setters for an editor-frame layer ID | Implemented; exact-source smoke covers both setters and invalid handles/flags in both editors |
 | `KUA_EditorContext.frame/canvas/view` | Borrowed editor handles | Implemented |
 | extension lifecycle callbacks | Initialize, editor-created, reset and shutdown | Implemented |
 | `ui_window_get_top_level_windows` | Enumerate top-level windows owned by an editor frame | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
@@ -340,7 +342,8 @@ Expose existing EDA_DRAW_PANEL_GAL, VIEW and VIEW_OVERLAY:
 - `Canvas.Refresh`
 - `View.MakeOverlay/Remove/SetLayerVisible/SetLayerDisplayOnly`
 - `Overlay.Clear/Line/Segment/Circle/Arc/Rectangle/Polygon/Polyline/BitmapText`
-- `Overlay.SetStrokeColor/SetFillColor/SetLineWidth/SetIsFill/SetIsStroke`
+- `Overlay.SetStrokeColor/SetFillColor/SetLineWidth/SetIsFill/SetIsStroke/SetGlyphSize`
+- `View.SetLayerVisible/SetLayerDisplayOnly`
 
 KUA overlay geometry uses KiCad internal units (IU). The `ui_view_to_world` and
 `ui_view_to_screen` calls convert between screen-space pixels and world-space IU using the
@@ -349,10 +352,17 @@ registered editor-frame handle returned by `ui_window_get_handle`. Set `absolute
 `ui_view_get_scale`, `ui_view_get_center`, `ui_view_get_screen_pixel_size` and
 `ui_view_get_viewport` return native VIEW state as fixed-width scalar outputs; world positions
 and bounds are in IU, while pixel dimensions are screen pixels. `ui_view_refresh` refreshes the
-owning GAL canvas. These calls are GUI-thread-only and reject stale/foreign editor handles,
-invalid output pointers and non-finite native values. The native `VIEW` pointer remains host-owned
-and never crosses the C ABI. Overlays are view-owned transient drawing; plugins decide what and
-when to draw.
+owning GAL canvas. The appended layer setters call the native void
+`VIEW::SetLayerVisible` and `VIEW::SetLayerDisplayOnly` methods; as in KiCad, unknown layer IDs
+are ignored by those native methods. Segment/arc/polygon/text inputs are translated to the matching
+`VIEW_OVERLAY` calls. KUA polyline uses the equivalent sequence of `VIEW_OVERLAY::Line` calls
+because KiCad's `Polyline` signature accepts integer `SHAPE_LINE_CHAIN` coordinates, while KUA
+preserves the double-IU precision of its other overlay geometry. Polygon and polyline inputs are
+bounded to 4096 points; their coordinates are interleaved x,y pairs. Arc angles use degrees. Bitmap-text positions are integer world coordinates and glyph
+dimensions use native GAL glyph-size units. These calls are GUI-thread-only and reject
+stale/foreign handles, invalid arguments and non-finite coordinates. Native `VIEW` and
+`VIEW_OVERLAY` pointers remain host-owned and never cross the C ABI. Overlays are view-owned
+transient drawing; plugins decide what and when to draw.
 
 ## 11. Libraries and native analysis
 

@@ -54,7 +54,9 @@ int initialize(const KUA_HostApi* host)
         !host->ui_view_to_world || !host->ui_view_to_screen ||
         !host->ui_view_get_scale || !host->ui_view_get_center ||
         !host->ui_view_get_screen_pixel_size || !host->ui_view_get_viewport ||
-        !host->ui_view_refresh)
+        !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
+        !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
+        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only)
         return 0;
     if (host->overlay_create(nullptr, nullptr, nullptr) != 0 ||
         host->overlay_destroy(0) != -1 || host->overlay_clear(0) != -1 ||
@@ -62,6 +64,11 @@ int initialize(const KUA_HostApi* host)
         host->overlay_line(0, 0,0,1,1) != -1 ||
         host->overlay_circle(0, 0,0,1) != -1 ||
         host->overlay_rectangle(0, 0,0,1,1) != -1 ||
+        host->overlay_segment(0, 0,0,1,1,1) != -1 ||
+        host->overlay_arc(0, 0,0,1,0,90) != -1 ||
+        host->overlay_polygon(0, nullptr, 3) != -1 ||
+        host->overlay_polyline(0, nullptr, 2) != -1 ||
+        host->overlay_bitmap_text(0, "test", 0, 0, 0, 10, 10) != -1 ||
         host->ui_window_get_handle(nullptr) != 0 ||
         host->ui_window_create(0, KUA_UI_WINDOW_PANEL, -1, "", 0) != 0 ||
         host->ui_window_destroy(0) != -1 ||
@@ -124,7 +131,9 @@ int initialize(const KUA_HostApi* host)
         host->ui_view_get_center(0, nullptr, nullptr) != -1 ||
         host->ui_view_get_screen_pixel_size(0, nullptr, nullptr) != -1 ||
         host->ui_view_get_viewport(0, nullptr, nullptr, nullptr, nullptr) != -1 ||
-        host->ui_view_refresh(0) != -1)
+        host->ui_view_refresh(0) != -1 ||
+        host->ui_view_set_layer_visible(0, 0, 1) != -1 ||
+        host->ui_view_set_layer_display_only(0, 0, 1) != -1)
         return 0;
     metrics[OverlayApi] = 1;
     metrics[EditorKind] = static_cast<int>(host->editor_kind);

@@ -437,6 +437,31 @@ typedef struct KUA_HostApi
     int32_t (*ui_view_get_viewport)(uint64_t editor_frame, double* left,
                                     double* top, double* right, double* bottom);
     int32_t (*ui_view_refresh)(uint64_t editor_frame);
+
+    /* Additional GAL overlay primitives. Geometry uses world-space IU.
+       Polygon/polyline coordinates are interleaved x,y doubles, with 3..4096
+       polygon points and 2..4096 polyline points. Arc angles are degrees.
+       Bitmap-text positions are integer world coordinates; glyph dimensions use
+       native GAL glyph-size units. */
+    int32_t (*overlay_segment)(uint64_t overlay, double x1, double y1,
+                               double x2, double y2, double width);
+    int32_t (*overlay_arc)(uint64_t overlay, double center_x, double center_y,
+                           double radius, double start_degrees, double end_degrees);
+    int32_t (*overlay_polygon)(uint64_t overlay, const double* xy_pairs,
+                               uint32_t point_count);
+    int32_t (*overlay_polyline)(uint64_t overlay, const double* xy_pairs,
+                                uint32_t point_count);
+    int32_t (*overlay_bitmap_text)(uint64_t overlay, const char* utf8_text,
+                                   int32_t x, int32_t y, double angle_degrees,
+                                   int32_t glyph_width, int32_t glyph_height);
+
+    /* Native VIEW layer setters. Layer IDs are native KiCad GAL layer IDs.
+       SetLayerVisible/SetLayerDisplayOnly are void native calls; success means
+       the valid request was dispatched to the registered editor VIEW. */
+    int32_t (*ui_view_set_layer_visible)(uint64_t editor_frame, int32_t layer,
+                                         int32_t visible);
+    int32_t (*ui_view_set_layer_display_only)(uint64_t editor_frame, int32_t layer,
+                                              int32_t display_only);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
