@@ -225,6 +225,27 @@ _Static_assert(offsetof(KUA_HostApi, ui_view_get_viewport) >
 _Static_assert(offsetof(KUA_HostApi, ui_view_refresh) >
                    offsetof(KUA_HostApi, ui_view_get_viewport),
                "GAL VIEW refresh must follow read-only state queries");
+_Static_assert(offsetof(KUA_HostApi, overlay_segment) >
+                   offsetof(KUA_HostApi, ui_view_refresh),
+               "Additional GAL overlay primitives must append after existing VIEW APIs");
+_Static_assert(offsetof(KUA_HostApi, overlay_arc) >
+                   offsetof(KUA_HostApi, overlay_segment),
+               "GAL overlay arc must follow segment");
+_Static_assert(offsetof(KUA_HostApi, overlay_polygon) >
+                   offsetof(KUA_HostApi, overlay_arc),
+               "GAL overlay polygon must follow arc");
+_Static_assert(offsetof(KUA_HostApi, overlay_polyline) >
+                   offsetof(KUA_HostApi, overlay_polygon),
+               "GAL overlay polyline must follow polygon");
+_Static_assert(offsetof(KUA_HostApi, overlay_bitmap_text) >
+                   offsetof(KUA_HostApi, overlay_polyline),
+               "GAL overlay bitmap text must follow polyline");
+_Static_assert(offsetof(KUA_HostApi, ui_view_set_layer_visible) >
+                   offsetof(KUA_HostApi, overlay_bitmap_text),
+               "GAL VIEW layer visibility must follow overlay primitives");
+_Static_assert(offsetof(KUA_HostApi, ui_view_set_layer_display_only) >
+                   offsetof(KUA_HostApi, ui_view_set_layer_visible),
+               "GAL VIEW display-only setter must follow visibility setter");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
