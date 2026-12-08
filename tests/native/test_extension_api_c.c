@@ -204,6 +204,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_property_grid_bind_event) >
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_unbind_event) >
                    offsetof(KUA_HostApi, ui_property_grid_bind_event),
                "Property-grid event unbind must follow bind");
+_Static_assert(offsetof(KUA_HostApi, ui_view_to_world) >
+                   offsetof(KUA_HostApi, ui_property_grid_unbind_event),
+               "GAL VIEW coordinate conversion must append after all prior host APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_view_to_screen) >
+                   offsetof(KUA_HostApi, ui_view_to_world),
+               "GAL VIEW screen conversion must follow world conversion");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
