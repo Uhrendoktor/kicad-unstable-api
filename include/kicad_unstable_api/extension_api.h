@@ -423,6 +423,20 @@ typedef struct KUA_HostApi
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute,
                                  double world_x, double world_y,
                                  double* screen_x, double* screen_y);
+
+    /* Read-only GAL VIEW state for the registered editor frame. Scale is the
+       native VIEW scale factor; center and viewport are KiCad world-space IU;
+       pixel dimensions are the rendering viewport size in screen pixels.
+       All calls are GUI-thread-only and return 1 on success, -1 on invalid
+       handles/arguments or non-finite native results. */
+    int32_t (*ui_view_get_scale)(uint64_t editor_frame, double* scale);
+    int32_t (*ui_view_get_center)(uint64_t editor_frame, double* center_x,
+                                  double* center_y);
+    int32_t (*ui_view_get_screen_pixel_size)(uint64_t editor_frame,
+                                             int32_t* width, int32_t* height);
+    int32_t (*ui_view_get_viewport)(uint64_t editor_frame, double* left,
+                                    double* top, double* right, double* bottom);
+    int32_t (*ui_view_refresh)(uint64_t editor_frame);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

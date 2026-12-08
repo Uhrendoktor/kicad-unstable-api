@@ -58,7 +58,8 @@ Each KUA call should map to an existing native method/event or a mechanical sequ
 | `overlay_create/destroy/clear` | GAL overlay lifetime | Implemented |
 | `overlay_set_style` | Overlay style | Implemented |
 | `overlay_line/circle/rectangle` | Initial GAL primitives | Implemented |
-| `ui_view_to_world/ui_view_to_screen` | Convert between GAL screen-space pixels and KiCad world coordinates using an editor-frame handle; supports point and vector transforms | Implemented; exact-source live smoke covers inverse round-trips and invalid inputs in Eeschema and PCB Editor |
+| `ui_view_to_world/ui_view_to_screen` | Convert between GAL screen-space pixels and KiCad world coordinates using an editor-frame handle; supports point and vector transforms | Implemented; exact-source live smoke covers inverse round-trips and invalid inputs in Eeschema and PCB Editor (run 48098279259) |
+| `ui_view_get_scale/get_center/get_screen_pixel_size/get_viewport/refresh` | Read native VIEW scale, world center, screen pixel size and world viewport bounds; refresh the owning GAL canvas | Implemented; exact-source live smoke covers all getters, refresh and invalid arguments in Eeschema and PCB Editor |
 | `KUA_EditorContext.frame/canvas/view` | Borrowed editor handles | Implemented |
 | extension lifecycle callbacks | Initialize, editor-created, reset and shutdown | Implemented |
 | `ui_window_get_top_level_windows` | Enumerate top-level windows owned by an editor frame | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
@@ -335,18 +336,23 @@ The plugin decides transaction boundaries and workflow.
 
 Expose existing EDA_DRAW_PANEL_GAL, VIEW and VIEW_OVERLAY:
 - `Canvas.GetView()`
-- `View.GetWorldBounds/GetScale/GetCenter/GetPixelSize/ToWorld/ToScreen/Refresh`
+- `View.GetViewport/GetScale/GetCenter/GetScreenPixelSize/ToWorld/ToScreen`
+- `Canvas.Refresh`
 - `View.MakeOverlay/Remove/SetLayerVisible/SetLayerDisplayOnly`
 - `Overlay.Clear/Line/Segment/Circle/Arc/Rectangle/Polygon/Polyline/BitmapText`
 - `Overlay.SetStrokeColor/SetFillColor/SetLineWidth/SetIsFill/SetIsStroke`
 
-KUA overlay geometry uses KiCad internal units (IU). The appended `ui_view_to_world` and
+KUA overlay geometry uses KiCad internal units (IU). The `ui_view_to_world` and
 `ui_view_to_screen` calls convert between screen-space pixels and world-space IU using the
 registered editor-frame handle returned by `ui_window_get_handle`. Set `absolute=1` for points
-(translations included) or `absolute=0` for direction vectors (translation excluded). Both calls
-are GUI-thread-only and return failure for stale/foreign editor handles, non-finite inputs or
-invalid output pointers. The native `VIEW` pointer remains host-owned and never crosses the C ABI.
-Overlays are view-owned transient drawing; plugins decide what and when to draw.
+(translations included) or `absolute=0` for direction vectors (translation excluded).
+`ui_view_get_scale`, `ui_view_get_center`, `ui_view_get_screen_pixel_size` and
+`ui_view_get_viewport` return native VIEW state as fixed-width scalar outputs; world positions
+and bounds are in IU, while pixel dimensions are screen pixels. `ui_view_refresh` refreshes the
+owning GAL canvas. These calls are GUI-thread-only and reject stale/foreign editor handles,
+invalid output pointers and non-finite native values. The native `VIEW` pointer remains host-owned
+and never crosses the C ABI. Overlays are view-owned transient drawing; plugins decide what and
+when to draw.
 
 ## 11. Libraries and native analysis
 

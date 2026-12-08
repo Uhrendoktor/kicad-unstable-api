@@ -314,7 +314,9 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_destroy || !host->overlay_set_style || !host->overlay_line ||
         !host->overlay_circle || !host->overlay_rectangle ||
         !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
-        !host->ui_window_unobserve)
+        !host->ui_window_unobserve || !host->ui_view_get_scale ||
+        !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
+        !host->ui_view_get_viewport || !host->ui_view_refresh)
     {
         record("initialize-rejected", host ? host->editor_kind : KUA_EDITOR_UNKNOWN,
                "invalid-host-api-descriptor");
@@ -423,6 +425,50 @@ void on_window(const KUA_EditorContext* context)
     const bool view_invalids_ok =
         invalid_view_handle == -1 && invalid_absolute == -1 &&
         invalid_non_finite == -1 && invalid_output == -1;
+
+    double view_scale = 0.0;
+    double view_center_x = 0.0;
+    double view_center_y = 0.0;
+    double viewport_left = 0.0;
+    double viewport_top = 0.0;
+    double viewport_right = 0.0;
+    double viewport_bottom = 0.0;
+    int32_t view_pixel_width = -1;
+    int32_t view_pixel_height = -1;
+    const int32_t view_scale_result = frame_window
+        ? g_host->ui_view_get_scale(frame_window, &view_scale) : -1;
+    const int32_t view_center_result = frame_window
+        ? g_host->ui_view_get_center(frame_window, &view_center_x, &view_center_y) : -1;
+    const int32_t view_pixel_size_result = frame_window
+        ? g_host->ui_view_get_screen_pixel_size(frame_window,
+                                                &view_pixel_width, &view_pixel_height) : -1;
+    const int32_t view_viewport_result = frame_window
+        ? g_host->ui_view_get_viewport(frame_window, &viewport_left, &viewport_top,
+                                       &viewport_right, &viewport_bottom) : -1;
+    const int32_t view_refresh_result =
+        frame_window ? g_host->ui_view_refresh(frame_window) : -1;
+    const bool view_state_ok =
+        view_scale_result > 0 && std::isfinite(view_scale) && view_scale > 0.0 &&
+        view_center_result > 0 && std::isfinite(view_center_x) &&
+        std::isfinite(view_center_y) &&
+        view_pixel_size_result > 0 && view_pixel_width > 0 && view_pixel_height > 0 &&
+        view_viewport_result > 0 && std::isfinite(viewport_left) &&
+        std::isfinite(viewport_top) && std::isfinite(viewport_right) &&
+        std::isfinite(viewport_bottom) && viewport_right >= viewport_left &&
+        viewport_bottom >= viewport_top && view_refresh_result > 0;
+    const int32_t invalid_view_scale_handle = g_host->ui_view_get_scale(0, &view_scale);
+    const int32_t invalid_view_center_output =
+        g_host->ui_view_get_center(frame_window, nullptr, &view_center_y);
+    const int32_t invalid_view_pixel_output =
+        g_host->ui_view_get_screen_pixel_size(frame_window, &view_pixel_width, nullptr);
+    const int32_t invalid_viewport_output =
+        g_host->ui_view_get_viewport(frame_window, &viewport_left, nullptr,
+                                     &viewport_right, &viewport_bottom);
+    const int32_t invalid_view_refresh_handle = g_host->ui_view_refresh(0);
+    const bool view_state_invalids_ok =
+        invalid_view_scale_handle == -1 && invalid_view_center_output == -1 &&
+        invalid_view_pixel_output == -1 && invalid_viewport_output == -1 &&
+        invalid_view_refresh_handle == -1;
 
     const int32_t top_level_initial = frame_window
         ? g_host->ui_window_get_top_level_windows(frame_window, nullptr, 0)
@@ -1537,8 +1583,9 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[2048]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|view_coordinates=%d|view_invalids=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
+                  "frame=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
+                  view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1564,6 +1611,7 @@ void on_window(const KUA_EditorContext* context)
                   g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
                   g_property_grid_event_property);
     const bool ui_ok = frame_window && view_coordinates_ok && view_invalids_ok &&
+                       view_state_ok && view_state_invalids_ok &&
                        top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
                        notebook_ops_ok &&
