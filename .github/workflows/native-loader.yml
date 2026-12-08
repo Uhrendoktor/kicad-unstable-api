@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -63,7 +63,8 @@ jobs:
          github.ref == 'refs/heads/feature/gal-view-coordinate-conversion' ||
          github.ref == 'refs/heads/feature/gal-view-state' ||
          github.ref == 'refs/heads/feature/gal-overlay-primitives' ||
-         github.ref == 'refs/heads/feature/aui-pane-configuration'
+         github.ref == 'refs/heads/feature/aui-pane-configuration' ||
+         github.ref == 'refs/heads/feature/menu-submenus'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
@@ -230,6 +231,16 @@ jobs:
                           if line.startswith(prefix)]
               if not matching:
                   raise SystemExit(f"{editor} did not record {prefix}")
+              submenu_prefix = f"submenu-ready|editor={1 if editor == 'eeschema' else 2}|"
+              submenu_lines = [line for line in path.read_text(errors="replace").splitlines()
+                               if line.startswith(submenu_prefix)]
+              if not submenu_lines:
+                  raise SystemExit(f"{editor} did not record {submenu_prefix}")
+              for field in ("append=1", "insert=1", "delete=1", "parent_destroy=1",
+                            "owner_destroy=1", "invalids=1"):
+                  if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
+                             for line in submenu_lines):
+                      raise SystemExit(f"{editor} submenu record lacks {field}")
               aui_config_prefix = f"aui-config-ready|editor={1 if editor == 'eeschema' else 2}|"
               aui_config_lines = [line for line in path.read_text(errors="replace").splitlines()
                                   if line.startswith(aui_config_prefix)]
@@ -268,6 +279,8 @@ jobs:
                   raise SystemExit(f"{editor} shutdown callback did not observe both menu handles stale")
               if "property_grid_event_owner_cleanup=1" not in shutdown_lines[-1]:
                   raise SystemExit(f"{editor} PropertyGrid binding survived Properties-panel destruction")
+              if "submenu_stale=-1" not in shutdown_lines[-1]:
+                  raise SystemExit(f"{editor} submenu handle survived parent-menu KIFACE cleanup")
               print(f"PASS {editor}: {matching[-1]}")
               print(f"PASS {editor} graceful KIFACE shutdown: {shutdown_lines[-1]}")
           PY

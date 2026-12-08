@@ -528,6 +528,16 @@ typedef struct KUA_HostApi
        directional dockability bits; explicit directional bits override it. */
     int32_t (*ui_aui_pane_set_flags)(uint64_t manager, uint64_t window,
                                      uint32_t flag_mask, uint32_t flag_values);
+
+    /* KUA-owned detached menus can be attached as submenus to any menu in the
+       same editor. Ownership transfers to the parent menu. ui_menu_delete()
+       detaches a KUA submenu and returns ownership to its handle; destroying
+       a parent menu invalidates all descendant submenu handles. Nesting is limited to 64 levels. */
+    int32_t (*ui_menu_append_submenu)(uint64_t parent_menu, uint64_t submenu,
+                                      int32_t id, const char* label, const char* help);
+    int32_t (*ui_menu_insert_submenu)(uint64_t parent_menu, uint32_t index,
+                                      uint64_t submenu, int32_t id,
+                                      const char* label, const char* help);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

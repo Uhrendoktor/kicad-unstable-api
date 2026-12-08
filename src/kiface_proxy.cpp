@@ -123,6 +123,7 @@ struct UiHandleEntry
     wxSizer* parent_sizer{};
     bool menu_owned{};
     bool menu_attached{};
+    uint64_t menu_parent{};
 };
 
 struct KuaMenuEventHandler : public wxEvtHandler
@@ -219,7 +220,7 @@ uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame,
     if (handle == 0)
         handle = g_next_ui_handle++;
     g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window,
-                                                nullptr, false, false});
+                                                nullptr, false, false, 0});
     return handle;
 }
 
@@ -336,15 +337,35 @@ void remove_property_grid_bindings_for_window(wxWindow* window)
 
 void clear_window_observers_for_frame(wxWindow* frame);
 
-void destroy_owned_detached_menu(UiHandleEntry& entry)
+void erase_menu_descendant_handles(uint64_t parent_menu_handle)
+{
+    std::vector<uint64_t> children;
+    for (const auto& [handle, entry] : g_ui_handles)
+    {
+        if (entry.kind == UiHandleKind::Menu &&
+            entry.menu_parent == parent_menu_handle)
+            children.push_back(handle);
+    }
+
+    for (uint64_t child_handle : children)
+    {
+        erase_menu_descendant_handles(child_handle);
+        g_ui_handles.erase(child_handle);
+    }
+}
+
+void destroy_owned_detached_menu(uint64_t menu_handle, UiHandleEntry& entry)
 {
     if (entry.kind != UiHandleKind::Menu || !entry.menu_owned ||
         entry.menu_attached || !entry.pointer)
         return;
 
     auto* menu = static_cast<wxMenu*>(entry.pointer);
-    if (!menu->IsAttached())
+    if (!menu->IsAttached() && !menu->GetParent())
+    {
+        erase_menu_descendant_handles(menu_handle);
         delete menu;
+    }
 }
 
 void invalidate_ui_owner_handles(wxWindow* owner_window)
@@ -366,7 +387,7 @@ void invalidate_ui_owner_handles(wxWindow* owner_window)
 
         if (it->second.owner_window == owner_window && !is_owner_window_handle)
         {
-            destroy_owned_detached_menu(it->second);
+            destroy_owned_detached_menu(it->first, it->second);
             it = g_ui_handles.erase(it);
         }
         else
@@ -386,7 +407,7 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
             (it->second.kind == UiHandleKind::PropertyGrid && it->second.pointer == window) ||
             it->second.owner_window == window)
         {
-            destroy_owned_detached_menu(it->second);
+            destroy_owned_detached_menu(it->first, it->second);
             it = g_ui_handles.erase(it);
         }
         else
@@ -445,7 +466,7 @@ void forget_ui_handles_for_frame(void* frame)
     {
         if (it->second.frame == frame)
         {
-            destroy_owned_detached_menu(it->second);
+            destroy_owned_detached_menu(it->first, it->second);
             it = g_ui_handles.erase(it);
         }
         else
@@ -1294,6 +1315,23 @@ uint64_t ui_menu_create(uint64_t frame_handle)
     return handle;
 }
 
+UiHandleEntry* find_menu_handle_by_pointer(wxMenu* menu, uint64_t* handle_out)
+{
+    if (!menu || !handle_out)
+        return nullptr;
+
+    for (auto& [handle, entry] : g_ui_handles)
+    {
+        if (entry.kind == UiHandleKind::Menu && entry.pointer == menu)
+        {
+            *handle_out = handle;
+            return &entry;
+        }
+    }
+
+    return nullptr;
+}
+
 int32_t ui_menu_destroy(uint64_t menu_handle)
 {
     if (!on_gui_thread())
@@ -1304,12 +1342,14 @@ int32_t ui_menu_destroy(uint64_t menu_handle)
         return -1;
 
     auto* menu = static_cast<wxMenu*>(it->second.pointer);
-    if (it->second.menu_attached || menu->IsAttached())
+    if (it->second.menu_attached || it->second.menu_parent != 0 ||
+        menu->IsAttached() || menu->GetParent())
     {
         it->second.menu_attached = true;
         return -1;
     }
 
+    erase_menu_descendant_handles(menu_handle);
     delete menu;
     g_ui_handles.erase(it);
     return 1;
@@ -1339,8 +1379,142 @@ int32_t ui_menu_delete(uint64_t menu_handle, int32_t id)
 {
     if (!on_gui_thread())
         return -1;
+
     UiHandleEntry* entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    return entry && static_cast<wxMenu*>(entry->pointer)->Delete(id) ? 1 : -1;
+    if (!entry || !entry->pointer)
+        return -1;
+
+    auto* menu = static_cast<wxMenu*>(entry->pointer);
+    wxMenuItem* item = menu->FindChildItem(id);
+    if (!item)
+        return -1;
+
+    wxMenu* submenu = item->GetSubMenu();
+    if (!submenu)
+        return menu->Delete(item) ? 1 : -1;
+
+    uint64_t submenu_handle = 0;
+    UiHandleEntry* submenu_entry = find_menu_handle_by_pointer(submenu, &submenu_handle);
+    if (submenu_entry && submenu_entry->menu_owned &&
+        submenu_entry->menu_parent == menu_handle)
+    {
+        if (!menu->Delete(item))
+            return -1;
+
+        submenu_entry->menu_parent = 0;
+        submenu_entry->menu_attached = false;
+        return 1;
+    }
+
+    if (submenu_entry)
+    {
+        erase_menu_descendant_handles(submenu_handle);
+        g_ui_handles.erase(submenu_handle);
+    }
+
+    return menu->Destroy(item) ? 1 : -1;
+}
+
+int32_t valid_submenu_label(const char* label, const char* help)
+{
+    constexpr size_t kMaxMenuTextBytes = 4096;
+    return label && std::strlen(label) <= kMaxMenuTextBytes &&
+           (!help || std::strlen(help) <= kMaxMenuTextBytes);
+}
+
+int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_handle,
+                                int32_t id, const char* label, const char* help,
+                                UiHandleEntry** parent_entry_out,
+                                UiHandleEntry** submenu_entry_out)
+{
+    if (!valid_submenu_label(label, help) || id == wxID_ANY || id == wxID_SEPARATOR ||
+        parent_menu_handle == submenu_handle || !parent_entry_out || !submenu_entry_out)
+        return -1;
+
+    UiHandleEntry* parent_entry = find_ui_handle(parent_menu_handle, UiHandleKind::Menu);
+    UiHandleEntry* submenu_entry = find_ui_handle(submenu_handle, UiHandleKind::Menu);
+    if (!parent_entry || !submenu_entry || !parent_entry->pointer ||
+        !submenu_entry->pointer || parent_entry->frame != submenu_entry->frame ||
+        !submenu_entry->menu_owned || submenu_entry->menu_attached ||
+        submenu_entry->menu_parent != 0)
+        return -1;
+
+    // Walk the tracked parent chain so a root cannot be attached beneath one
+    // of its own descendants (which would create a native menu ownership cycle).
+    size_t nesting_depth = 0;
+    for (uint64_t ancestor = parent_menu_handle; ancestor != 0;)
+    {
+        if (ancestor == submenu_handle || ++nesting_depth > 64)
+            return -1;
+
+        auto ancestor_it = g_ui_handles.find(ancestor);
+        if (ancestor_it == g_ui_handles.end())
+            break;
+
+        ancestor = ancestor_it->second.menu_parent;
+    }
+
+    auto* parent_menu = static_cast<wxMenu*>(parent_entry->pointer);
+    auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
+    if (parent_menu == submenu || submenu->IsAttached() || submenu->GetParent() ||
+        parent_menu->FindChildItem(id))
+        return -1;
+
+    *parent_entry_out = parent_entry;
+    *submenu_entry_out = submenu_entry;
+    return 1;
+}
+
+int32_t ui_menu_append_submenu(uint64_t parent_menu_handle, uint64_t submenu_handle,
+                               int32_t id, const char* label, const char* help)
+{
+    if (!on_gui_thread())
+        return -1;
+
+    UiHandleEntry* parent_entry = nullptr;
+    UiHandleEntry* submenu_entry = nullptr;
+    if (validate_submenu_attach(parent_menu_handle, submenu_handle, id, label, help,
+                                &parent_entry, &submenu_entry) < 0)
+        return -1;
+
+    auto* parent_menu = static_cast<wxMenu*>(parent_entry->pointer);
+    auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
+    wxMenuItem* item = parent_menu->Append(id, wxString::FromUTF8(label), submenu,
+                                           wxString::FromUTF8(help ? help : ""));
+    if (!item)
+        return 0;
+
+    submenu_entry->menu_parent = parent_menu_handle;
+    submenu_entry->menu_attached = true;
+    return 1;
+}
+
+int32_t ui_menu_insert_submenu(uint64_t parent_menu_handle, uint32_t index,
+                               uint64_t submenu_handle, int32_t id,
+                               const char* label, const char* help)
+{
+    if (!on_gui_thread())
+        return -1;
+
+    UiHandleEntry* parent_entry = nullptr;
+    UiHandleEntry* submenu_entry = nullptr;
+    if (validate_submenu_attach(parent_menu_handle, submenu_handle, id, label, help,
+                                &parent_entry, &submenu_entry) < 0)
+        return -1;
+
+    auto* parent_menu = static_cast<wxMenu*>(parent_entry->pointer);
+    if (index > parent_menu->GetMenuItemCount())
+        return -1;
+
+    auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
+    wxMenuItem* item = parent_menu->Insert(index, id, wxString::FromUTF8(label),
+                                           submenu, wxString::FromUTF8(help ? help : ""));
+    if (!item)
+        return 0;
+
+    submenu_entry->menu_parent = parent_menu_handle;
+    submenu_entry->menu_attached = true;
+    return 1;
 }
 
 int32_t ui_menu_bar_append(uint64_t menu_bar_handle, uint64_t menu_handle, const char* title)
@@ -1352,7 +1526,8 @@ int32_t ui_menu_bar_append(uint64_t menu_bar_handle, uint64_t menu_handle, const
     if (!bar || !menu || bar->frame != menu->frame)
         return -1;
     auto* native_menu = static_cast<wxMenu*>(menu->pointer);
-    if (native_menu->IsAttached())
+    if (native_menu->IsAttached() || native_menu->GetParent() ||
+        menu->menu_parent != 0)
         return -1;
     const bool ok = static_cast<wxMenuBar*>(bar->pointer)->Append(
         native_menu, wxString::FromUTF8(title));
@@ -1425,7 +1600,8 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
         return -1;
     auto* bar = static_cast<wxMenuBar*>(bar_entry->pointer);
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (index > bar->GetMenuCount() || native_menu->IsAttached())
+    if (index > bar->GetMenuCount() || native_menu->IsAttached() ||
+        native_menu->GetParent() || menu_entry->menu_parent != 0)
         return -1;
     const bool inserted = bar->Insert(index, native_menu, wxString::FromUTF8(title));
     if (inserted)
@@ -2948,8 +3124,73 @@ void destroy_overlays_for_frame(void* frame)
     }
 }
 
+void destroy_owned_submenus_for_shutdown()
+{
+    std::vector<uint64_t> submenu_handles;
+    for (const auto& [handle, entry] : g_ui_handles)
+    {
+        if (entry.kind == UiHandleKind::Menu && entry.menu_owned &&
+            entry.menu_parent != 0)
+            submenu_handles.push_back(handle);
+    }
+
+    auto depth = [](uint64_t handle, const auto& self) -> size_t
+    {
+        auto it = g_ui_handles.find(handle);
+        if (it == g_ui_handles.end() || it->second.menu_parent == 0)
+            return 0;
+        return 1 + self(it->second.menu_parent, self);
+    };
+    std::sort(submenu_handles.begin(), submenu_handles.end(),
+              [&](uint64_t a, uint64_t b) { return depth(a, depth) > depth(b, depth); });
+
+    for (uint64_t submenu_handle : submenu_handles)
+    {
+        auto submenu_it = g_ui_handles.find(submenu_handle);
+        if (submenu_it == g_ui_handles.end())
+            continue;
+
+        const uint64_t parent_handle = submenu_it->second.menu_parent;
+        auto parent_it = g_ui_handles.find(parent_handle);
+        auto* frame = static_cast<wxWindow*>(submenu_it->second.frame);
+        const bool frame_is_live = frame &&
+                                   g_editor_frames.find(frame) != g_editor_frames.end() &&
+                                   !frame->IsBeingDeleted();
+        auto* parent_menu = parent_it != g_ui_handles.end() &&
+                            parent_it->second.kind == UiHandleKind::Menu &&
+                            parent_it->second.pointer && frame_is_live
+            ? static_cast<wxMenu*>(parent_it->second.pointer) : nullptr;
+        auto* submenu = static_cast<wxMenu*>(submenu_it->second.pointer);
+
+        if (parent_menu && submenu)
+        {
+            wxMenuItem* submenu_item = nullptr;
+            for (size_t index = 0; index < parent_menu->GetMenuItemCount(); ++index)
+            {
+                wxMenuItem* item = parent_menu->FindItemByPosition(index);
+                if (item && item->GetSubMenu() == submenu)
+                {
+                    submenu_item = item;
+                    break;
+                }
+            }
+
+            if (submenu_item)
+            {
+                erase_menu_descendant_handles(submenu_handle);
+                parent_menu->Destroy(submenu_item);
+            }
+        }
+
+        // If a native owner already destroyed the parent, do not dereference the
+        // possibly stale submenu pointer; only revoke the KUA handle.
+        g_ui_handles.erase(submenu_handle);
+    }
+}
+
 void destroy_owned_menus_for_shutdown()
 {
+    destroy_owned_submenus_for_shutdown();
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();)
     {
         UiHandleEntry& entry = it->second;
@@ -2962,6 +3203,7 @@ void destroy_owned_menus_for_shutdown()
         auto* menu = static_cast<wxMenu*>(entry.pointer);
         if (entry.menu_attached)
         {
+            erase_menu_descendant_handles(it->first);
             auto* frame = static_cast<wxWindow*>(entry.frame);
             const bool frame_is_live = frame && g_editor_frames.find(frame) != g_editor_frames.end() &&
                                        !frame->IsBeingDeleted();
@@ -2983,8 +3225,9 @@ void destroy_owned_menus_for_shutdown()
             // If the menu is not present in a live bar, its pointer may already
             // have been destroyed by native frame teardown. Do not dereference it.
         }
-        else if (menu && !menu->IsAttached())
+        else if (menu && !menu->IsAttached() && !menu->GetParent())
         {
+            erase_menu_descendant_handles(it->first);
             delete menu;
         }
         it = g_ui_handles.erase(it);
@@ -3131,6 +3374,8 @@ uint64_t ui_menu_create(uint64_t) { return 0; }
 int32_t ui_menu_destroy(uint64_t) { return -1; }
 int32_t ui_menu_append(uint64_t, int32_t, const char*, const char*, uint32_t) { return -1; }
 int32_t ui_menu_delete(uint64_t, int32_t) { return -1; }
+int32_t ui_menu_append_submenu(uint64_t, uint64_t, int32_t, const char*, const char*) { return -1; }
+int32_t ui_menu_insert_submenu(uint64_t, uint32_t, uint64_t, int32_t, const char*, const char*) { return -1; }
 int32_t ui_menu_bar_append(uint64_t, uint64_t, const char*) { return -1; }
 int32_t ui_menu_bar_remove(uint64_t, uint32_t) { return -1; }
 int32_t ui_menu_bar_get_menu_count(uint64_t) { return -1; }
@@ -3796,6 +4041,8 @@ KUA_HostApi make_host_api()
     host.ui_aui_pane_set_sizes = &ui_aui_pane_set_sizes;
     host.ui_aui_pane_set_floating_geometry = &ui_aui_pane_set_floating_geometry;
     host.ui_aui_pane_set_flags = &ui_aui_pane_set_flags;
+    host.ui_menu_append_submenu = &ui_menu_append_submenu;
+    host.ui_menu_insert_submenu = &ui_menu_insert_submenu;
     return host;
 }
 
