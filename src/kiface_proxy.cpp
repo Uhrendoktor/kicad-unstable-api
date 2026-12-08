@@ -2007,7 +2007,7 @@ int32_t ui_aui_pane_set_flags(uint64_t manager_handle, uint64_t window_handle,
     set(KUA_AUI_TOP_DOCKABLE, &wxAuiPaneInfo::TopDockable);
     set(KUA_AUI_BOTTOM_DOCKABLE, &wxAuiPaneInfo::BottomDockable);
     set(KUA_AUI_LEFT_DOCKABLE, &wxAuiPaneInfo::LeftDockable);
-    set(KUA_AUI_RIGHT_DOCKABLE, &wxAUI_RIGHT_DOCKABLE);
+    set(KUA_AUI_RIGHT_DOCKABLE, &wxAuiPaneInfo::RightDockable);
     return 1;
 }
 
