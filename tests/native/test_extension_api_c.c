@@ -264,6 +264,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_floating_geometry) >
 _Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_flags) >
                    offsetof(KUA_HostApi, ui_aui_pane_set_floating_geometry),
                "AUI flag setter must follow floating geometry setter");
+_Static_assert(offsetof(KUA_HostApi, ui_menu_append_submenu) >
+                   offsetof(KUA_HostApi, ui_aui_pane_set_flags),
+               "Menu append-submenu must append after all prior host APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_menu_insert_submenu) >
+                   offsetof(KUA_HostApi, ui_menu_append_submenu),
+               "Menu insert-submenu must follow append-submenu");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

@@ -37,6 +37,7 @@ bool g_expect_aui_manager_destroy = false;
 uint32_t g_editor_kind = KUA_EDITOR_UNKNOWN;
 uint64_t g_shutdown_attached_menu = 0;
 uint64_t g_shutdown_detached_menu = 0;
+uint64_t g_shutdown_attached_submenu = 0;
 int g_property_grid_event_calls = 0;
 uint64_t g_property_grid_event_grid = 0;
 uint32_t g_property_grid_event_kind = 0;
@@ -314,7 +315,8 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_destroy || !host->overlay_set_style || !host->overlay_line ||
         !host->overlay_circle || !host->overlay_rectangle ||
         !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
-        !host->ui_window_unobserve || !host->ui_view_get_scale ||
+        !host->ui_window_unobserve || !host->ui_menu_append_submenu ||
+        !host->ui_menu_insert_submenu || !host->ui_view_get_scale ||
         !host->ui_aui_pane_get_details || !host->ui_aui_pane_get_caption ||
         !host->ui_aui_pane_set_caption || !host->ui_aui_pane_set_sizes ||
         !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags ||
@@ -1188,11 +1190,23 @@ void on_window(const KUA_EditorContext* context)
         ? g_host->ui_menu_create(menu_owner_probe_handle) : 0;
     const uint64_t menu_owner_attached = menu_owner_probe_bar
         ? g_host->ui_menu_create(menu_owner_probe_handle) : 0;
+    const uint64_t menu_owner_submenu = menu_owner_probe_bar
+        ? g_host->ui_menu_create(menu_owner_probe_handle) : 0;
+    const int32_t menu_owner_submenu_item = menu_owner_submenu
+        ? g_host->ui_menu_append(menu_owner_submenu, 61040, "Probe submenu item", "",
+                                 KUA_UI_MENU_NORMAL) : -1;
+    const int32_t menu_owner_submenu_attach =
+        menu_owner_attached && menu_owner_submenu_item > 0
+        ? g_host->ui_menu_append_submenu(menu_owner_attached, menu_owner_submenu,
+                                         61041, "Probe submenu", "") : -1;
     const int32_t menu_owner_attached_result = menu_owner_attached
         ? g_host->ui_menu_bar_append(menu_owner_probe_bar, menu_owner_attached,
                                      "Owned by probe bar") : -1;
+    const int32_t menu_owner_submenu_destroy_rejected = menu_owner_submenu_attach > 0
+        ? g_host->ui_menu_destroy(menu_owner_submenu) : -2;
     const bool menu_owner_probe_destroyed =
         menu_owner_probe_frame && menu_owner_detached && menu_owner_attached &&
+        menu_owner_submenu_attach > 0 && menu_owner_submenu_destroy_rejected == -1 &&
         menu_owner_attached_result > 0 && menu_owner_probe_frame->Destroy();
     if (menu_owner_probe_destroyed)
         wxYieldIfNeeded();
@@ -1200,9 +1214,11 @@ void on_window(const KUA_EditorContext* context)
         ? g_host->ui_menu_get_item_count(menu_owner_detached) : -1;
     const int32_t menu_owner_attached_stale = menu_owner_attached
         ? g_host->ui_menu_get_item_count(menu_owner_attached) : -1;
+    const int32_t menu_owner_submenu_stale = menu_owner_submenu
+        ? g_host->ui_menu_get_item_count(menu_owner_submenu) : -1;
     const bool menu_owner_destroy_ok =
         menu_owner_probe_destroyed && menu_owner_detached_stale == -1 &&
-        menu_owner_attached_stale == -1;
+        menu_owner_attached_stale == -1 && menu_owner_submenu_stale == -1;
 #else
     const bool menu_owner_destroy_ok = true;
 #endif
@@ -1221,6 +1237,79 @@ void on_window(const KUA_EditorContext* context)
         ? g_host->ui_menu_append(shutdown_detached_menu, 61020, "Shutdown cleanup probe", "",
                                  KUA_UI_MENU_NORMAL) : -1;
     g_shutdown_detached_menu = shutdown_detached_item > 0 ? shutdown_detached_menu : 0;
+    // Append/insert a KUA submenu, then delete the parent item. wxMenu::Delete
+    // detaches (rather than destroys) a submenu, so the child handle returns to
+    // KUA ownership and can be explicitly destroyed.
+    const uint64_t append_submenu = menu ? g_host->ui_menu_create(frame_window) : 0;
+    const int32_t append_submenu_item = append_submenu
+        ? g_host->ui_menu_append(append_submenu, 61051, "Append submenu command", "",
+                                 KUA_UI_MENU_NORMAL) : -1;
+    const int32_t append_submenu_result = append_submenu_item > 0
+        ? g_host->ui_menu_append_submenu(menu, append_submenu, 61050,
+                                         "KUA appended submenu", "append") : -1;
+    const int32_t append_submenu_destroy_rejected = append_submenu_result > 0
+        ? g_host->ui_menu_destroy(append_submenu) : -2;
+    const int32_t append_submenu_parent_delete = append_submenu_result > 0
+        ? g_host->ui_menu_delete(menu, 61050) : -1;
+    const int32_t append_submenu_child_count = append_submenu_parent_delete > 0
+        ? g_host->ui_menu_get_item_count(append_submenu) : -1;
+    const int32_t append_submenu_destroy = append_submenu_parent_delete > 0
+        ? g_host->ui_menu_destroy(append_submenu) : -1;
+    const int32_t append_submenu_stale = g_host->ui_menu_get_item_count(append_submenu);
+
+    const uint64_t insert_submenu = menu ? g_host->ui_menu_create(frame_window) : 0;
+    const int32_t insert_submenu_item = insert_submenu
+        ? g_host->ui_menu_append(insert_submenu, 61053, "Insert submenu command", "",
+                                 KUA_UI_MENU_NORMAL) : -1;
+    const int32_t insert_submenu_result = insert_submenu_item > 0
+        ? g_host->ui_menu_insert_submenu(menu, 0, insert_submenu, 61052,
+                                         "KUA inserted submenu", "insert") : -1;
+    const int32_t insert_submenu_delete = insert_submenu_result > 0
+        ? g_host->ui_menu_delete(menu, 61052) : -1;
+    const int32_t insert_submenu_destroy = insert_submenu_delete > 0
+        ? g_host->ui_menu_destroy(insert_submenu) : -1;
+    const int32_t insert_submenu_stale = g_host->ui_menu_get_item_count(insert_submenu);
+
+    const uint64_t submenu_parent_destroy = menu ? g_host->ui_menu_create(frame_window) : 0;
+    const uint64_t submenu_child_destroy = menu ? g_host->ui_menu_create(frame_window) : 0;
+    const int32_t submenu_child_destroy_item = submenu_child_destroy
+        ? g_host->ui_menu_append(submenu_child_destroy, 61055, "Nested command", "",
+                                 KUA_UI_MENU_NORMAL) : -1;
+    const int32_t submenu_parent_attach = submenu_child_destroy_item > 0
+        ? g_host->ui_menu_append_submenu(submenu_parent_destroy, submenu_child_destroy,
+                                         61054, "Nested parent", "") : -1;
+    const int32_t submenu_parent_destroy_result = submenu_parent_attach > 0
+        ? g_host->ui_menu_destroy(submenu_parent_destroy) : -1;
+    const int32_t submenu_parent_child_stale =
+        g_host->ui_menu_get_item_count(submenu_child_destroy);
+
+    const bool submenu_invalids_ok =
+        g_host->ui_menu_append_submenu(0, append_submenu, 61056, "bad", "") == -1 &&
+        g_host->ui_menu_insert_submenu(menu, 9999, insert_submenu, 61057, "bad", "") == -1 &&
+        g_host->ui_menu_append_submenu(menu, menu, 61058, "cycle", "") == -1 &&
+        g_host->ui_menu_append_submenu(menu, append_submenu, wxID_ANY, "bad id", "") == -1;
+
+    const bool submenu_ops_ok =
+        append_submenu_result > 0 && append_submenu_destroy_rejected == -1 &&
+        append_submenu_parent_delete > 0 && append_submenu_child_count == 1 &&
+        append_submenu_destroy > 0 && append_submenu_stale == -1 &&
+        insert_submenu_result > 0 && insert_submenu_delete > 0 &&
+        insert_submenu_destroy > 0 && insert_submenu_stale == -1 &&
+        submenu_parent_attach > 0 && submenu_parent_destroy_result > 0 &&
+        submenu_parent_child_stale == -1 && submenu_invalids_ok;
+    char submenu_details[384]{};
+    std::snprintf(submenu_details, sizeof(submenu_details),
+                  "append=%d|insert=%d|delete=%d|parent_destroy=%d|owner_destroy=%d|invalids=%d",
+                  append_submenu_result > 0 && append_submenu_destroy_rejected == -1 ? 1 : 0,
+                  insert_submenu_result > 0 ? 1 : 0,
+                  append_submenu_parent_delete > 0 && append_submenu_destroy > 0 &&
+                      insert_submenu_delete > 0 && insert_submenu_destroy > 0 ? 1 : 0,
+                  submenu_parent_destroy_result > 0 && submenu_parent_child_stale == -1 ? 1 : 0,
+                  menu_owner_destroy_ok ? 1 : 0,
+                  submenu_invalids_ok ? 1 : 0);
+    record(submenu_ops_ok ? "submenu-ready" : "submenu-failed",
+           context->editor_kind, submenu_details);
+
     const int32_t attached_menu_destroy_rejected = menu_attached > 0
         ? g_host->ui_menu_destroy(menu) : -2;
     const int32_t duplicate_menu_append = menu_attached > 0
@@ -1293,11 +1382,19 @@ void on_window(const KUA_EditorContext* context)
         ? g_host->ui_menu_get_item_count(menu) : -1;
 
     const uint64_t inserted_bar_menu = menu_bar ? g_host->ui_menu_create(frame_window) : 0;
-    const int32_t menu_bar_insert = inserted_bar_menu
+    const uint64_t shutdown_attached_submenu = inserted_bar_menu
+        ? g_host->ui_menu_create(frame_window) : 0;
+    const int32_t shutdown_attached_submenu_item = shutdown_attached_submenu
+        ? g_host->ui_menu_append(shutdown_attached_submenu, 61061, "Shutdown submenu item", "",
+                                 KUA_UI_MENU_NORMAL) : -1;
+    const int32_t shutdown_attached_submenu_result = shutdown_attached_submenu_item > 0
+        ? g_host->ui_menu_append_submenu(inserted_bar_menu, shutdown_attached_submenu,
+                                         61060, "Shutdown submenu", "") : -1;
+    const int32_t menu_bar_insert = inserted_bar_menu && shutdown_attached_submenu_result > 0
         ? g_host->ui_menu_bar_insert(menu_bar, 0, inserted_bar_menu, "KUA First") : -1;
-    // This menu remains attached after the later Remove-then-destroy test removes
-    // the original KUA Smoke menu from the end of the bar.
+    // This root menu and its nested submenu remain attached until KIFACE shutdown.
     g_shutdown_attached_menu = menu_bar_insert > 0 ? inserted_bar_menu : 0;
+    g_shutdown_attached_submenu = menu_bar_insert > 0 ? shutdown_attached_submenu : 0;
     const int32_t menu_bar_count_after_insert = menu_bar_insert > 0
         ? g_host->ui_menu_bar_get_menu_count(menu_bar) : -1;
     const uint64_t first_bar_menu = menu_bar_count_after_insert > 0
@@ -1330,8 +1427,9 @@ void on_window(const KUA_EditorContext* context)
         menu_toggle_set_label > 0 && menu_toggle_get_label > 0 &&
         std::strcmp(menu_toggle_label, "KUA toggle revised") == 0 &&
         menu_toggle_delete > 0 && menu_item_count_after_delete == 4 &&
+        submenu_ops_ok &&
         menu_bar_insert > 0 && menu_bar_count_after_insert == menu_bar_count_after_append + 1 &&
-        first_bar_menu && first_bar_menu_item_count == 0 &&
+        first_bar_menu && first_bar_menu_item_count == 1 &&
         first_bar_menu_label_set > 0 && first_bar_menu_label_get > 0 &&
         std::strcmp(first_bar_menu_label, "KUA First Renamed") == 0;
 
@@ -1800,10 +1898,13 @@ void shutdown()
     const int32_t detached_stale = g_host && g_host->ui_menu_get_item_count &&
                                    g_shutdown_detached_menu
         ? g_host->ui_menu_get_item_count(g_shutdown_detached_menu) : -999;
-    char details[192]{};
+    const int32_t submenu_stale = g_host && g_host->ui_menu_get_item_count &&
+                                  g_shutdown_attached_submenu
+        ? g_host->ui_menu_get_item_count(g_shutdown_attached_submenu) : -999;
+    char details[224]{};
     std::snprintf(details, sizeof(details),
-                  "attached_stale=%d|detached_stale=%d|property_grid_event_owner_cleanup=%d",
-                  attached_stale, detached_stale,
+                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d",
+                  attached_stale, detached_stale, submenu_stale,
                   g_property_grid_event_owner_cleanup_result == -1 ? 1 : 0);
     record("shutdown", g_editor_kind, details);
 }
