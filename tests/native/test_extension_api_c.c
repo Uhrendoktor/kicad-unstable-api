@@ -210,6 +210,21 @@ _Static_assert(offsetof(KUA_HostApi, ui_view_to_world) >
 _Static_assert(offsetof(KUA_HostApi, ui_view_to_screen) >
                    offsetof(KUA_HostApi, ui_view_to_world),
                "GAL VIEW screen conversion must follow world conversion");
+_Static_assert(offsetof(KUA_HostApi, ui_view_get_scale) >
+                   offsetof(KUA_HostApi, ui_view_to_screen),
+               "GAL VIEW scale query must append after coordinate conversion");
+_Static_assert(offsetof(KUA_HostApi, ui_view_get_center) >
+                   offsetof(KUA_HostApi, ui_view_get_scale),
+               "GAL VIEW center query must follow scale query");
+_Static_assert(offsetof(KUA_HostApi, ui_view_get_screen_pixel_size) >
+                   offsetof(KUA_HostApi, ui_view_get_center),
+               "GAL VIEW pixel-size query must follow center query");
+_Static_assert(offsetof(KUA_HostApi, ui_view_get_viewport) >
+                   offsetof(KUA_HostApi, ui_view_get_screen_pixel_size),
+               "GAL VIEW viewport query must follow pixel-size query");
+_Static_assert(offsetof(KUA_HostApi, ui_view_refresh) >
+                   offsetof(KUA_HostApi, ui_view_get_viewport),
+               "GAL VIEW refresh must follow read-only state queries");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

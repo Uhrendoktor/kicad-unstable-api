@@ -2973,6 +2973,11 @@ uint64_t ui_property_grid_bind_event(uint64_t, uint32_t, KUA_UiPropertyGridEvent
 int32_t ui_property_grid_unbind_event(uint64_t) { return -1; }
 int32_t ui_view_to_world(uint64_t, int32_t, double, double, double*, double*) { return -1; }
 int32_t ui_view_to_screen(uint64_t, int32_t, double, double, double*, double*) { return -1; }
+int32_t ui_view_get_scale(uint64_t, double*) { return -1; }
+int32_t ui_view_get_center(uint64_t, double*, double*) { return -1; }
+int32_t ui_view_get_screen_pixel_size(uint64_t, int32_t*, int32_t*) { return -1; }
+int32_t ui_view_get_viewport(uint64_t, double*, double*, double*, double*) { return -1; }
+int32_t ui_view_refresh(uint64_t) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -3080,7 +3085,8 @@ int32_t overlay_rectangle(uint64_t handle, double x1, double y1, double x2, doub
     return 1;
 }
 
-bool find_editor_view(uint64_t editor_frame_handle, KIGFX::VIEW** view)
+bool find_editor_view(uint64_t editor_frame_handle, KIGFX::VIEW** view,
+                      EDA_DRAW_PANEL_GAL** canvas = nullptr)
 {
     if (!view)
         return false;
@@ -3098,6 +3104,8 @@ bool find_editor_view(uint64_t editor_frame_handle, KIGFX::VIEW** view)
         return false;
 
     *view = frame_state->second.view;
+    if (canvas)
+        *canvas = frame_state->second.canvas;
     return true;
 }
 
@@ -3142,6 +3150,103 @@ int32_t ui_view_to_screen(uint64_t editor_frame_handle, int32_t absolute,
 
     *screen_x = screen.x;
     *screen_y = screen.y;
+    return 1;
+}
+
+int32_t ui_view_get_scale(uint64_t editor_frame_handle, double* scale)
+{
+    if (!on_gui_thread() || !scale)
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view))
+        return -1;
+
+    const double value = view->GetScale();
+    if (!std::isfinite(value) || value <= 0.0)
+        return -1;
+
+    *scale = value;
+    return 1;
+}
+
+int32_t ui_view_get_center(uint64_t editor_frame_handle, double* center_x,
+                           double* center_y)
+{
+    if (!on_gui_thread() || !center_x || !center_y || center_x == center_y)
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view))
+        return -1;
+
+    const VECTOR2D center = view->GetCenter();
+    if (!std::isfinite(center.x) || !std::isfinite(center.y))
+        return -1;
+
+    *center_x = center.x;
+    *center_y = center.y;
+    return 1;
+}
+
+int32_t ui_view_get_screen_pixel_size(uint64_t editor_frame_handle,
+                                      int32_t* width, int32_t* height)
+{
+    if (!on_gui_thread() || !width || !height || width == height)
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view))
+        return -1;
+
+    const VECTOR2I size = view->GetScreenPixelSize();
+    if (size.x < 0 || size.y < 0)
+        return -1;
+
+    *width = size.x;
+    *height = size.y;
+    return 1;
+}
+
+int32_t ui_view_get_viewport(uint64_t editor_frame_handle, double* left,
+                             double* top, double* right, double* bottom)
+{
+    if (!on_gui_thread() || !left || !top || !right || !bottom ||
+        left == top || left == right || left == bottom ||
+        top == right || top == bottom || right == bottom)
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view))
+        return -1;
+
+    const BOX2D viewport = view->GetViewport();
+    const double l = viewport.GetLeft();
+    const double t = viewport.GetTop();
+    const double r = viewport.GetRight();
+    const double b = viewport.GetBottom();
+    if (!std::isfinite(l) || !std::isfinite(t) ||
+        !std::isfinite(r) || !std::isfinite(b) || r < l || b < t)
+        return -1;
+
+    *left = l;
+    *top = t;
+    *right = r;
+    *bottom = b;
+    return 1;
+}
+
+int32_t ui_view_refresh(uint64_t editor_frame_handle)
+{
+    if (!on_gui_thread())
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    EDA_DRAW_PANEL_GAL* canvas = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
+        return -1;
+
+    canvas->Refresh(false);
     return 1;
 }
 #endif
@@ -3284,6 +3389,11 @@ KUA_HostApi make_host_api()
     host.ui_notebook_delete_page = &ui_notebook_delete_page;
     host.ui_view_to_world = &ui_view_to_world;
     host.ui_view_to_screen = &ui_view_to_screen;
+    host.ui_view_get_scale = &ui_view_get_scale;
+    host.ui_view_get_center = &ui_view_get_center;
+    host.ui_view_get_screen_pixel_size = &ui_view_get_screen_pixel_size;
+    host.ui_view_get_viewport = &ui_view_get_viewport;
+    host.ui_view_refresh = &ui_view_refresh;
     return host;
 }
 
