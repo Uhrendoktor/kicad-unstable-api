@@ -358,8 +358,8 @@ are ignored by those native methods. Segment/arc/polygon/text inputs are transla
 `VIEW_OVERLAY` calls. KUA polyline uses the equivalent sequence of `VIEW_OVERLAY::Line` calls
 because KiCad's `Polyline` signature accepts integer `SHAPE_LINE_CHAIN` coordinates, while KUA
 preserves the double-IU precision of its other overlay geometry. Polygon and polyline inputs are
-bounded to 4096 points; their coordinates are interleaved x,y pairs. Arc angles use degrees.
-Bitmap-text positions and glyph size use integer IU. These calls are GUI-thread-only and reject
+bounded to 4096 points; their coordinates are interleaved x,y pairs. Arc angles use degrees. Bitmap-text positions are integer world coordinates and glyph
+dimensions use native GAL glyph-size units. These calls are GUI-thread-only and reject
 stale/foreign handles, invalid arguments and non-finite coordinates. Native `VIEW` and
 `VIEW_OVERLAY` pointers remain host-owned and never cross the C ABI. Overlays are view-owned
 transient drawing; plugins decide what and when to draw.

@@ -441,7 +441,8 @@ typedef struct KUA_HostApi
     /* Additional GAL overlay primitives. Geometry uses world-space IU.
        Polygon/polyline coordinates are interleaved x,y doubles, with 3..4096
        polygon points and 2..4096 polyline points. Arc angles are degrees.
-       Bitmap text positions and glyph dimensions are integer IU. */
+       Bitmap-text positions are integer world coordinates; glyph dimensions use
+       native GAL glyph-size units. */
     int32_t (*overlay_segment)(uint64_t overlay, double x1, double y1,
                                double x2, double y2, double width);
     int32_t (*overlay_arc)(uint64_t overlay, double center_x, double center_y,
