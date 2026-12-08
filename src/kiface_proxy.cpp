@@ -1704,7 +1704,22 @@ int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle,
         .Movable((options->flags & KUA_AUI_MOVABLE) != 0)
         .Resizable((options->flags & KUA_AUI_RESIZABLE) != 0)
         .Floatable((options->flags & KUA_AUI_FLOATABLE) != 0)
-        .Dockable((options->flags & KUA_AUI_DOCKABLE) != 0);
+        .Dockable((options->flags & KUA_AUI_DOCKABLE) != 0)
+        .MaximizeButton((options->flags & KUA_AUI_MAXIMIZE_BUTTON) != 0)
+        .MinimizeButton((options->flags & KUA_AUI_MINIMIZE_BUTTON) != 0)
+        .Gripper((options->flags & KUA_AUI_GRIPPER) != 0)
+        .GripperTop((options->flags & KUA_AUI_GRIPPER_TOP) != 0)
+        .DestroyOnClose((options->flags & KUA_AUI_DESTROY_ON_CLOSE) != 0)
+        .DockFixed((options->flags & KUA_AUI_DOCK_FIXED) != 0);
+
+    if (options->flags & KUA_AUI_TOP_DOCKABLE)
+        pane.TopDockable();
+    if (options->flags & KUA_AUI_BOTTOM_DOCKABLE)
+        pane.BottomDockable();
+    if (options->flags & KUA_AUI_LEFT_DOCKABLE)
+        pane.LeftDockable();
+    if (options->flags & KUA_AUI_RIGHT_DOCKABLE)
+        pane.RightDockable();
 
     return static_cast<wxAuiManager*>(manager_entry->pointer)->AddPane(window, pane) ? 1 : 0;
 }
@@ -1785,6 +1800,214 @@ int32_t ui_aui_get_pane_state(uint64_t manager_handle, uint64_t window_handle,
     state->layer = pane.dock_layer;
     state->row = pane.dock_row;
     state->position = pane.dock_pos;
+    return 1;
+}
+
+int32_t find_aui_pane(uint64_t manager_handle, uint64_t window_handle,
+                      wxAuiPaneInfo** pane_out)
+{
+    if (!on_gui_thread() || !pane_out)
+        return -1;
+
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
+    wxWindow* window = find_ui_window(window_handle);
+    auto* manager = manager_entry
+        ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
+    auto* managed_window = manager_entry
+        ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
+    auto* editor_frame = manager_entry
+        ? static_cast<wxWindow*>(manager_entry->frame) : nullptr;
+
+    if (!manager_entry || !window_entry || !window || !manager ||
+        !managed_window || !editor_frame ||
+        manager_entry->frame != window_entry->frame ||
+        manager->GetManagedWindow() != managed_window ||
+        !window_belongs_to_editor(managed_window, editor_frame))
+        return -1;
+
+    wxAuiPaneInfo& pane = manager->GetPane(window);
+    if (!pane.IsOk())
+        return 0;
+
+    *pane_out = &pane;
+    return 1;
+}
+
+int32_t valid_aui_size_pair(int32_t width, int32_t height)
+{
+    return (width == -1 && height == -1) || (width >= 0 && height >= 0);
+}
+
+int32_t ui_aui_pane_get_details(uint64_t manager_handle, uint64_t window_handle,
+                                KUA_AuiPaneDetails* details)
+{
+    if (!details || details->struct_size < sizeof(KUA_AuiPaneDetails))
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    details->best_width = pane->best_size.GetWidth();
+    details->best_height = pane->best_size.GetHeight();
+    details->min_width = pane->min_size.GetWidth();
+    details->min_height = pane->min_size.GetHeight();
+    details->max_width = pane->max_size.GetWidth();
+    details->max_height = pane->max_size.GetHeight();
+    details->floating_x = pane->floating_pos.x;
+    details->floating_y = pane->floating_pos.y;
+    details->floating_width = pane->floating_size.GetWidth();
+    details->floating_height = pane->floating_size.GetHeight();
+    details->is_maximized = pane->IsMaximized() ? 1 : 0;
+    details->caption_visible = pane->HasCaption() ? 1 : 0;
+    details->has_gripper = pane->HasGripper() ? 1 : 0;
+    details->gripper_top = pane->HasGripperTop() ? 1 : 0;
+    details->pane_border = pane->HasBorder() ? 1 : 0;
+    details->close_button = pane->HasCloseButton() ? 1 : 0;
+    details->maximize_button = pane->HasMaximizeButton() ? 1 : 0;
+    details->minimize_button = pane->HasMinimizeButton() ? 1 : 0;
+    details->pin_button = pane->HasPinButton() ? 1 : 0;
+    details->destroy_on_close = pane->IsDestroyOnClose() ? 1 : 0;
+    details->dock_fixed = pane->HasFlag(wxAuiPaneInfo::optionDockFixed) ? 1 : 0;
+    details->top_dockable = pane->IsTopDockable() ? 1 : 0;
+    details->bottom_dockable = pane->IsBottomDockable() ? 1 : 0;
+    details->left_dockable = pane->IsLeftDockable() ? 1 : 0;
+    details->right_dockable = pane->IsRightDockable() ? 1 : 0;
+    return 1;
+}
+
+int32_t ui_aui_pane_get_caption(uint64_t manager_handle, uint64_t window_handle,
+                                char* buffer, uint32_t capacity)
+{
+    if (!buffer && capacity != 0)
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    const wxScopedCharBuffer utf8 = pane->caption.utf8_str();
+    const char* source = utf8.data();
+    const size_t length = source ? std::strlen(source) : 0;
+    if (length > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return -1;
+
+    if (buffer && capacity > 0)
+    {
+        const size_t copied = std::min(length, static_cast<size_t>(capacity - 1));
+        if (copied)
+            std::memcpy(buffer, source, copied);
+        buffer[copied] = '\0';
+    }
+    return static_cast<int32_t>(length);
+}
+
+int32_t ui_aui_pane_set_caption(uint64_t manager_handle, uint64_t window_handle,
+                                const char* caption)
+{
+    constexpr size_t kMaxCaptionBytes = 4096;
+    if (!caption || std::strlen(caption) > kMaxCaptionBytes)
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    pane->Caption(wxString::FromUTF8(caption));
+    return 1;
+}
+
+int32_t ui_aui_pane_set_sizes(uint64_t manager_handle, uint64_t window_handle,
+                              int32_t best_width, int32_t best_height,
+                              int32_t min_width, int32_t min_height,
+                              int32_t max_width, int32_t max_height)
+{
+    if (!valid_aui_size_pair(best_width, best_height) ||
+        !valid_aui_size_pair(min_width, min_height) ||
+        !valid_aui_size_pair(max_width, max_height))
+        return -1;
+
+    if (min_width >= 0 && max_width >= 0 &&
+        (min_width > max_width || min_height > max_height))
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    pane->BestSize(best_width, best_height)
+        .MinSize(min_width, min_height)
+        .MaxSize(max_width, max_height);
+    return 1;
+}
+
+int32_t ui_aui_pane_set_floating_geometry(uint64_t manager_handle, uint64_t window_handle,
+                                          int32_t x, int32_t y,
+                                          int32_t width, int32_t height)
+{
+    if (!valid_aui_size_pair(width, height))
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    pane->FloatingPosition(x, y).FloatingSize(width, height);
+    return 1;
+}
+
+int32_t ui_aui_pane_set_flags(uint64_t manager_handle, uint64_t window_handle,
+                              uint32_t flag_mask, uint32_t flag_values)
+{
+    constexpr uint32_t kKnownFlags =
+        KUA_AUI_CLOSE_BUTTON | KUA_AUI_PIN_BUTTON | KUA_AUI_CAPTION_VISIBLE |
+        KUA_AUI_PANE_BORDER | KUA_AUI_MOVABLE | KUA_AUI_RESIZABLE |
+        KUA_AUI_FLOATABLE | KUA_AUI_DOCKABLE | KUA_AUI_MAXIMIZE_BUTTON |
+        KUA_AUI_MINIMIZE_BUTTON | KUA_AUI_GRIPPER | KUA_AUI_GRIPPER_TOP |
+        KUA_AUI_DESTROY_ON_CLOSE | KUA_AUI_DOCK_FIXED | KUA_AUI_TOP_DOCKABLE |
+        KUA_AUI_BOTTOM_DOCKABLE | KUA_AUI_LEFT_DOCKABLE | KUA_AUI_RIGHT_DOCKABLE;
+
+    if ((flag_mask & ~kKnownFlags) != 0 || (flag_values & ~flag_mask) != 0)
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    auto set = [&](uint32_t flag, auto method)
+    {
+        if (flag_mask & flag)
+            (pane->*method)((flag_values & flag) != 0);
+    };
+
+    set(KUA_AUI_CLOSE_BUTTON, &wxAuiPaneInfo::CloseButton);
+    set(KUA_AUI_PIN_BUTTON, &wxAuiPaneInfo::PinButton);
+    set(KUA_AUI_CAPTION_VISIBLE, &wxAuiPaneInfo::CaptionVisible);
+    set(KUA_AUI_PANE_BORDER, &wxAuiPaneInfo::PaneBorder);
+    set(KUA_AUI_MOVABLE, &wxAuiPaneInfo::Movable);
+    set(KUA_AUI_RESIZABLE, &wxAuiPaneInfo::Resizable);
+    set(KUA_AUI_FLOATABLE, &wxAuiPaneInfo::Floatable);
+    set(KUA_AUI_MAXIMIZE_BUTTON, &wxAuiPaneInfo::MaximizeButton);
+    set(KUA_AUI_MINIMIZE_BUTTON, &wxAuiPaneInfo::MinimizeButton);
+    set(KUA_AUI_GRIPPER, &wxAuiPaneInfo::Gripper);
+    set(KUA_AUI_GRIPPER_TOP, &wxAuiPaneInfo::GripperTop);
+    set(KUA_AUI_DESTROY_ON_CLOSE, &wxAuiPaneInfo::DestroyOnClose);
+    set(KUA_AUI_DOCK_FIXED, &wxAuiPaneInfo::DockFixed);
+
+    if (flag_mask & KUA_AUI_DOCKABLE)
+        pane->Dockable((flag_values & KUA_AUI_DOCKABLE) != 0);
+
+    set(KUA_AUI_TOP_DOCKABLE, &wxAuiPaneInfo::TopDockable);
+    set(KUA_AUI_BOTTOM_DOCKABLE, &wxAuiPaneInfo::BottomDockable);
+    set(KUA_AUI_LEFT_DOCKABLE, &wxAuiPaneInfo::LeftDockable);
+    set(KUA_AUI_RIGHT_DOCKABLE, &wxAUI_RIGHT_DOCKABLE);
     return 1;
 }
 
@@ -2934,6 +3157,12 @@ int32_t ui_aui_update(uint64_t) { return -1; }
 int32_t ui_aui_get_pane_state(uint64_t, uint64_t, KUA_AuiPaneState*) { return -1; }
 int32_t ui_aui_insert_pane(uint64_t, uint64_t, uint64_t, uint32_t) { return -1; }
 int32_t ui_aui_pane_show(uint64_t, uint64_t, int32_t) { return -1; }
+int32_t ui_aui_pane_get_details(uint64_t, uint64_t, KUA_AuiPaneDetails*) { return -1; }
+int32_t ui_aui_pane_get_caption(uint64_t, uint64_t, char*, uint32_t) { return -1; }
+int32_t ui_aui_pane_set_caption(uint64_t, uint64_t, const char*) { return -1; }
+int32_t ui_aui_pane_set_sizes(uint64_t, uint64_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t) { return -1; }
+int32_t ui_aui_pane_set_floating_geometry(uint64_t, uint64_t, int32_t, int32_t, int32_t, int32_t) { return -1; }
+int32_t ui_aui_pane_set_flags(uint64_t, uint64_t, uint32_t, uint32_t) { return -1; }
 int32_t ui_aui_save_perspective(uint64_t, char*, uint32_t) { return -1; }
 int32_t ui_aui_load_perspective(uint64_t, const char*, int32_t) { return -1; }
 int32_t ui_aui_get_pane_count(uint64_t) { return -1; }
@@ -3561,6 +3790,12 @@ KUA_HostApi make_host_api()
     host.overlay_bitmap_text = &overlay_bitmap_text;
     host.ui_view_set_layer_visible = &ui_view_set_layer_visible;
     host.ui_view_set_layer_display_only = &ui_view_set_layer_display_only;
+    host.ui_aui_pane_get_details = &ui_aui_pane_get_details;
+    host.ui_aui_pane_get_caption = &ui_aui_pane_get_caption;
+    host.ui_aui_pane_set_caption = &ui_aui_pane_set_caption;
+    host.ui_aui_pane_set_sizes = &ui_aui_pane_set_sizes;
+    host.ui_aui_pane_set_floating_geometry = &ui_aui_pane_set_floating_geometry;
+    host.ui_aui_pane_set_flags = &ui_aui_pane_set_flags;
     return host;
 }
 
