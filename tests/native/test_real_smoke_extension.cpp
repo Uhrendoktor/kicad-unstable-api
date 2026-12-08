@@ -335,6 +335,7 @@ int initialize(const KUA_HostApi* host)
     g_editor_kind = host->editor_kind;
     g_shutdown_attached_menu = 0;
     g_shutdown_detached_menu = 0;
+    g_shutdown_attached_submenu = 0;
     record("initialize", host->editor_kind, host->host_build_tag ? host->host_build_tag : "");
     return 1;
 }
@@ -1278,16 +1279,26 @@ void on_window(const KUA_EditorContext* context)
     const int32_t submenu_parent_attach = submenu_child_destroy_item > 0
         ? g_host->ui_menu_append_submenu(submenu_parent_destroy, submenu_child_destroy,
                                          61054, "Nested parent", "") : -1;
+    const int32_t submenu_cycle_rejected = submenu_parent_attach > 0
+        ? g_host->ui_menu_append_submenu(submenu_child_destroy, submenu_parent_destroy,
+                                         61056, "cycle", "") : -2;
     const int32_t submenu_parent_destroy_result = submenu_parent_attach > 0
         ? g_host->ui_menu_destroy(submenu_parent_destroy) : -1;
     const int32_t submenu_parent_child_stale =
         g_host->ui_menu_get_item_count(submenu_child_destroy);
 
+    const uint64_t submenu_invalid_candidate = g_host->ui_menu_create(frame_window);
     const bool submenu_invalids_ok =
-        g_host->ui_menu_append_submenu(0, append_submenu, 61056, "bad", "") == -1 &&
-        g_host->ui_menu_insert_submenu(menu, 9999, insert_submenu, 61057, "bad", "") == -1 &&
-        g_host->ui_menu_append_submenu(menu, menu, 61058, "cycle", "") == -1 &&
-        g_host->ui_menu_append_submenu(menu, append_submenu, wxID_ANY, "bad id", "") == -1;
+        submenu_invalid_candidate != 0 &&
+        g_host->ui_menu_append_submenu(0, submenu_invalid_candidate, 61057, "bad parent", "") == -1 &&
+        g_host->ui_menu_insert_submenu(menu, 9999, submenu_invalid_candidate,
+                                       61058, "bad index", "") == -1 &&
+        g_host->ui_menu_append_submenu(menu, menu, 61059, "self", "") == -1 &&
+        g_host->ui_menu_append_submenu(menu, submenu_invalid_candidate,
+                                       wxID_ANY, "bad id", "") == -1 &&
+        submenu_cycle_rejected == -1;
+    const int32_t submenu_invalid_candidate_destroy = submenu_invalid_candidate
+        ? g_host->ui_menu_destroy(submenu_invalid_candidate) : -1;
 
     const bool submenu_ops_ok =
         append_submenu_result > 0 && append_submenu_destroy_rejected == -1 &&
@@ -1296,7 +1307,8 @@ void on_window(const KUA_EditorContext* context)
         insert_submenu_result > 0 && insert_submenu_delete > 0 &&
         insert_submenu_destroy > 0 && insert_submenu_stale == -1 &&
         submenu_parent_attach > 0 && submenu_parent_destroy_result > 0 &&
-        submenu_parent_child_stale == -1 && submenu_invalids_ok;
+        submenu_parent_child_stale == -1 && submenu_invalids_ok &&
+        submenu_invalid_candidate_destroy > 0;
     char submenu_details[384]{};
     std::snprintf(submenu_details, sizeof(submenu_details),
                   "append=%d|insert=%d|delete=%d|parent_destroy=%d|owner_destroy=%d|invalids=%d",

@@ -1439,6 +1439,20 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
         submenu_entry->menu_parent != 0)
         return -1;
 
+    // Walk the tracked parent chain so a root cannot be attached beneath one
+    // of its own descendants (which would create a native menu ownership cycle).
+    for (uint64_t ancestor = parent_menu_handle; ancestor != 0;)
+    {
+        if (ancestor == submenu_handle)
+            return -1;
+
+        auto ancestor_it = g_ui_handles.find(ancestor);
+        if (ancestor_it == g_ui_handles.end())
+            break;
+
+        ancestor = ancestor_it->second.menu_parent;
+    }
+
     auto* parent_menu = static_cast<wxMenu*>(parent_entry->pointer);
     auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
     if (parent_menu == submenu || submenu->IsAttached() || submenu->GetParent() ||
