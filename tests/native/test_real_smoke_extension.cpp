@@ -1295,7 +1295,7 @@ void on_window(const KUA_EditorContext* context)
                                        61058, "bad index", "") == -1 &&
         g_host->ui_menu_append_submenu(menu, menu, 61059, "self", "") == -1 &&
         g_host->ui_menu_append_submenu(menu, submenu_invalid_candidate,
-                                       wxID_ANY, "bad id", "") == -1 &&
+                                       -1, "bad id", "") == -1 &&
         submenu_cycle_rejected == -1;
     const int32_t submenu_invalid_candidate_destroy = submenu_invalid_candidate
         ? g_host->ui_menu_destroy(submenu_invalid_candidate) : -1;

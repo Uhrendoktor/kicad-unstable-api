@@ -1441,9 +1441,10 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
 
     // Walk the tracked parent chain so a root cannot be attached beneath one
     // of its own descendants (which would create a native menu ownership cycle).
+    size_t nesting_depth = 0;
     for (uint64_t ancestor = parent_menu_handle; ancestor != 0;)
     {
-        if (ancestor == submenu_handle)
+        if (ancestor == submenu_handle || ++nesting_depth > 64)
             return -1;
 
         auto ancestor_it = g_ui_handles.find(ancestor);
@@ -1506,12 +1507,8 @@ int32_t ui_menu_insert_submenu(uint64_t parent_menu_handle, uint32_t index,
         return -1;
 
     auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
-    wxMenuItem* item = wxMenuItem::New(parent_menu, id, wxString::FromUTF8(label),
-                                       wxString::FromUTF8(help ? help : ""),
-                                       wxITEM_NORMAL, submenu);
-    if (!item)
-        return 0;
-    item = parent_menu->Insert(index, item);
+    wxMenuItem* item = parent_menu->Insert(index, id, wxString::FromUTF8(label),
+                                           submenu, wxString::FromUTF8(help ? help : ""));
     if (!item)
         return 0;
 
