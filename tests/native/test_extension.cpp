@@ -48,7 +48,10 @@ int initialize(const KUA_HostApi* host)
         !host->ui_aui_get_manager || !host->ui_aui_add_pane ||
         !host->ui_aui_get_pane_state || !host->ui_aui_insert_pane ||
         !host->ui_aui_pane_show || !host->ui_aui_save_perspective ||
-        !host->ui_aui_load_perspective ||
+        !host->ui_aui_load_perspective || !host->ui_aui_pane_get_details ||
+        !host->ui_aui_pane_get_caption || !host->ui_aui_pane_set_caption ||
+        !host->ui_aui_pane_set_sizes || !host->ui_aui_pane_set_floating_geometry ||
+        !host->ui_aui_pane_set_flags ||
         !host->ui_properties_get_panel || !host->ui_properties_get_grid ||
         !host->ui_property_grid_append_string || !host->ui_property_grid_delete ||
         !host->ui_view_to_world || !host->ui_view_to_screen ||
@@ -120,6 +123,12 @@ int initialize(const KUA_HostApi* host)
         host->ui_aui_get_pane_state(0, 0, nullptr) != -1 ||
         host->ui_aui_insert_pane(0, 0, 0, KUA_AUI_INSERT_PANE) != -1 ||
         host->ui_aui_pane_show(0, 0, 1) != -1 ||
+        host->ui_aui_pane_get_details(0, 0, nullptr) != -1 ||
+        host->ui_aui_pane_get_caption(0, 0, nullptr, 0) != -1 ||
+        host->ui_aui_pane_set_caption(0, 0, "caption") != -1 ||
+        host->ui_aui_pane_set_sizes(0, 0, 100, 100, 10, 10, 200, 200) != -1 ||
+        host->ui_aui_pane_set_floating_geometry(0, 0, 10, 20, 300, 200) != -1 ||
+        host->ui_aui_pane_set_flags(0, 0, KUA_AUI_CLOSE_BUTTON, KUA_AUI_CLOSE_BUTTON) != -1 ||
         host->ui_aui_save_perspective(0, nullptr, 0) != -1 ||
         host->ui_aui_load_perspective(0, "", 1) != -1 ||
         host->ui_properties_get_panel(0) != 0 ||

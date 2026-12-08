@@ -315,6 +315,9 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_circle || !host->overlay_rectangle ||
         !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
         !host->ui_window_unobserve || !host->ui_view_get_scale ||
+        !host->ui_aui_pane_get_details || !host->ui_aui_pane_get_caption ||
+        !host->ui_aui_pane_set_caption || !host->ui_aui_pane_set_sizes ||
+        !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags ||
         !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
         !host->ui_view_get_viewport || !host->ui_view_refresh ||
         !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon ||
@@ -1001,6 +1004,84 @@ void on_window(const KUA_EditorContext* context)
         ? g_host->ui_aui_insert_pane(manager, insert_panel, panel, KUA_AUI_INSERT_ROW) : -1;
     const int32_t reposition_update = pane_repositioned > 0
         ? g_host->ui_aui_update(manager) : -1;
+
+    const char* configured_pane_caption = "KUA AUI configured caption";
+    const int32_t caption_set = pane_repositioned > 0
+        ? g_host->ui_aui_pane_set_caption(manager, insert_panel, configured_pane_caption) : -1;
+    const int32_t caption_required = caption_set > 0
+        ? g_host->ui_aui_pane_get_caption(manager, insert_panel, nullptr, 0) : -1;
+    char configured_caption[128]{};
+    const int32_t caption_written = caption_required >= 0
+        ? g_host->ui_aui_pane_get_caption(manager, insert_panel,
+                                          configured_caption, sizeof(configured_caption)) : -1;
+    const bool pane_caption_ok =
+        caption_set > 0 && caption_required == static_cast<int32_t>(std::strlen(configured_pane_caption)) &&
+        caption_written == caption_required &&
+        std::strcmp(configured_caption, configured_pane_caption) == 0;
+
+    const int32_t pane_sizes_set = pane_repositioned > 0
+        ? g_host->ui_aui_pane_set_sizes(manager, insert_panel,
+                                        230, 180, 110, 90, 510, 420) : -1;
+    const int32_t pane_floating_geometry_set = pane_repositioned > 0
+        ? g_host->ui_aui_pane_set_floating_geometry(manager, insert_panel,
+                                                    35, 45, 700, 500) : -1;
+    const uint32_t pane_config_flag_mask =
+        KUA_AUI_MAXIMIZE_BUTTON | KUA_AUI_MINIMIZE_BUTTON |
+        KUA_AUI_GRIPPER | KUA_AUI_GRIPPER_TOP | KUA_AUI_DESTROY_ON_CLOSE |
+        KUA_AUI_DOCK_FIXED | KUA_AUI_TOP_DOCKABLE | KUA_AUI_BOTTOM_DOCKABLE |
+        KUA_AUI_LEFT_DOCKABLE | KUA_AUI_RIGHT_DOCKABLE;
+    const uint32_t pane_config_flags =
+        KUA_AUI_MAXIMIZE_BUTTON | KUA_AUI_GRIPPER |
+        KUA_AUI_DESTROY_ON_CLOSE | KUA_AUI_DOCK_FIXED |
+        KUA_AUI_TOP_DOCKABLE | KUA_AUI_RIGHT_DOCKABLE;
+    const int32_t pane_flags_set = pane_repositioned > 0
+        ? g_host->ui_aui_pane_set_flags(manager, insert_panel,
+                                        pane_config_flag_mask, pane_config_flags) : -1;
+    const int32_t pane_config_update =
+        pane_flags_set > 0 ? g_host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneDetails pane_details{};
+    pane_details.struct_size = sizeof(pane_details);
+    const int32_t pane_details_read = pane_config_update > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &pane_details) : -1;
+    const bool pane_details_ok =
+        pane_details_read > 0 &&
+        pane_details.best_width == 230 && pane_details.best_height == 180 &&
+        pane_details.min_width == 110 && pane_details.min_height == 90 &&
+        pane_details.max_width == 510 && pane_details.max_height == 420 &&
+        pane_details.floating_x == 35 && pane_details.floating_y == 45 &&
+        pane_details.floating_width == 700 && pane_details.floating_height == 500 &&
+        pane_details.is_maximized == 0 &&
+        pane_details.maximize_button == 1 && pane_details.minimize_button == 0 &&
+        pane_details.has_gripper == 1 && pane_details.gripper_top == 0 &&
+        pane_details.destroy_on_close == 1 && pane_details.dock_fixed == 1 &&
+        pane_details.top_dockable == 1 && pane_details.bottom_dockable == 0 &&
+        pane_details.left_dockable == 0 && pane_details.right_dockable == 1;
+    const bool pane_config_ok = pane_caption_ok && pane_sizes_set > 0 &&
+                                pane_floating_geometry_set > 0 &&
+                                pane_flags_set > 0 && pane_config_update > 0 &&
+                                pane_details_ok;
+    const bool pane_config_invalids_ok =
+        g_host->ui_aui_pane_get_details(0, insert_panel, &pane_details) == -1 &&
+        g_host->ui_aui_pane_get_caption(0, insert_panel, nullptr, 0) == -1 &&
+        g_host->ui_aui_pane_set_caption(0, insert_panel, "invalid") == -1 &&
+        g_host->ui_aui_pane_set_sizes(manager, insert_panel,
+                                      -2, -2, -1, -1, -1, -1) == -1 &&
+        g_host->ui_aui_pane_set_floating_geometry(manager, insert_panel,
+                                                  0, 0, -2, -2) == -1 &&
+        g_host->ui_aui_pane_set_flags(manager, insert_panel, 0x80000000u, 0) == -1 &&
+        g_host->ui_aui_pane_set_flags(manager, insert_panel,
+                                      KUA_AUI_CLOSE_BUTTON, KUA_AUI_PIN_BUTTON) == -1;
+    char pane_config_details[512]{};
+    std::snprintf(pane_config_details, sizeof(pane_config_details),
+                  "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|invalids=%d",
+                  pane_caption_ok ? 1 : 0, pane_sizes_set > 0 ? 1 : 0,
+                  pane_floating_geometry_set > 0 ? 1 : 0,
+                  pane_flags_set > 0 ? 1 : 0, pane_details_ok ? 1 : 0,
+                  pane_config_invalids_ok ? 1 : 0);
+    record(pane_config_ok && pane_config_invalids_ok
+               ? "aui-config-ready" : "aui-config-failed",
+           context->editor_kind, pane_config_details);
+
     const int32_t invalid_insert_level = pane_repositioned > 0
         ? g_host->ui_aui_insert_pane(manager, insert_panel, panel, 99u) : 0;
     const int32_t insert_panel_detached = pane_inserted > 0
@@ -1039,6 +1120,7 @@ void on_window(const KUA_EditorContext* context)
         inserted_pane_state_read > 0 && inserted_pane_state.is_ok == 1 &&
         inserted_pane_state.direction == KUA_AUI_RIGHT &&
         pane_repositioned > 0 && reposition_update > 0 &&
+        pane_config_ok && pane_config_invalids_ok &&
         invalid_insert_level == -1 &&
         insert_panel_detached > 0 && insert_panel_destroyed > 0 &&
         insert_panel_stale == -1;

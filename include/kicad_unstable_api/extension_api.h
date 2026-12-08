@@ -111,7 +111,17 @@ enum
     KUA_AUI_MOVABLE = 1u << 4,
     KUA_AUI_RESIZABLE = 1u << 5,
     KUA_AUI_FLOATABLE = 1u << 6,
-    KUA_AUI_DOCKABLE = 1u << 7
+    KUA_AUI_DOCKABLE = 1u << 7,
+    KUA_AUI_MAXIMIZE_BUTTON = 1u << 8,
+    KUA_AUI_MINIMIZE_BUTTON = 1u << 9,
+    KUA_AUI_GRIPPER = 1u << 10,
+    KUA_AUI_GRIPPER_TOP = 1u << 11,
+    KUA_AUI_DESTROY_ON_CLOSE = 1u << 12,
+    KUA_AUI_DOCK_FIXED = 1u << 13,
+    KUA_AUI_TOP_DOCKABLE = 1u << 14,
+    KUA_AUI_BOTTOM_DOCKABLE = 1u << 15,
+    KUA_AUI_LEFT_DOCKABLE = 1u << 16,
+    KUA_AUI_RIGHT_DOCKABLE = 1u << 17
 };
 
 typedef struct KUA_AuiPaneOptions
@@ -156,6 +166,38 @@ typedef struct KUA_AuiPaneState
     int32_t row;
     int32_t position;
 } KUA_AuiPaneState;
+
+/* Extended value snapshot of wxAuiPaneInfo. Size pairs may be (-1,-1), which
+   denotes wxDefaultSize. Floating position is in screen pixels. */
+typedef struct KUA_AuiPaneDetails
+{
+    uint32_t struct_size;
+    int32_t best_width;
+    int32_t best_height;
+    int32_t min_width;
+    int32_t min_height;
+    int32_t max_width;
+    int32_t max_height;
+    int32_t floating_x;
+    int32_t floating_y;
+    int32_t floating_width;
+    int32_t floating_height;
+    int32_t is_maximized;
+    int32_t caption_visible;
+    int32_t has_gripper;
+    int32_t gripper_top;
+    int32_t pane_border;
+    int32_t close_button;
+    int32_t maximize_button;
+    int32_t minimize_button;
+    int32_t pin_button;
+    int32_t destroy_on_close;
+    int32_t dock_fixed;
+    int32_t top_dockable;
+    int32_t bottom_dockable;
+    int32_t left_dockable;
+    int32_t right_dockable;
+} KUA_AuiPaneDetails;
 
 /*
  * Overlay coordinates are KiCad world coordinates (internal units), not pixels.
@@ -462,6 +504,30 @@ typedef struct KUA_HostApi
                                          int32_t visible);
     int32_t (*ui_view_set_layer_display_only)(uint64_t editor_frame, int32_t layer,
                                               int32_t display_only);
+
+    /* AUI pane configuration. Mutators change wxAuiPaneInfo only; call
+       ui_aui_update(manager) to apply the layout. No native pane reference escapes.
+       Size pairs accept (-1,-1) for wxDefaultSize or non-negative dimensions.
+       Caption getters return required UTF-8 bytes excluding NUL, with the same
+       query/copy semantics as ui_aui_save_perspective. */
+    int32_t (*ui_aui_pane_get_details)(uint64_t manager, uint64_t window,
+                                       KUA_AuiPaneDetails* details);
+    int32_t (*ui_aui_pane_get_caption)(uint64_t manager, uint64_t window,
+                                       char* buffer, uint32_t capacity);
+    int32_t (*ui_aui_pane_set_caption)(uint64_t manager, uint64_t window,
+                                       const char* caption);
+    int32_t (*ui_aui_pane_set_sizes)(uint64_t manager, uint64_t window,
+                                     int32_t best_width, int32_t best_height,
+                                     int32_t min_width, int32_t min_height,
+                                     int32_t max_width, int32_t max_height);
+    int32_t (*ui_aui_pane_set_floating_geometry)(uint64_t manager, uint64_t window,
+                                                 int32_t x, int32_t y,
+                                                 int32_t width, int32_t height);
+    /* flag_mask selects which flags to change; flag_values selects their new
+       state and must be a subset of flag_mask. KUA_AUI_DOCKABLE sets all four
+       directional dockability bits; explicit directional bits override it. */
+    int32_t (*ui_aui_pane_set_flags)(uint64_t manager, uint64_t window,
+                                     uint32_t flag_mask, uint32_t flag_values);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

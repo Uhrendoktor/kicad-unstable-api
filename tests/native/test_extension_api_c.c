@@ -246,6 +246,24 @@ _Static_assert(offsetof(KUA_HostApi, ui_view_set_layer_visible) >
 _Static_assert(offsetof(KUA_HostApi, ui_view_set_layer_display_only) >
                    offsetof(KUA_HostApi, ui_view_set_layer_visible),
                "GAL VIEW display-only setter must follow visibility setter");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_get_details) >
+                   offsetof(KUA_HostApi, ui_view_set_layer_display_only),
+               "AUI pane details must append after existing GAL APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_get_caption) >
+                   offsetof(KUA_HostApi, ui_aui_pane_get_details),
+               "AUI caption getter must follow pane details");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_caption) >
+                   offsetof(KUA_HostApi, ui_aui_pane_get_caption),
+               "AUI caption setter must follow getter");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_sizes) >
+                   offsetof(KUA_HostApi, ui_aui_pane_set_caption),
+               "AUI size setter must follow caption setter");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_floating_geometry) >
+                   offsetof(KUA_HostApi, ui_aui_pane_set_sizes),
+               "AUI floating geometry setter must follow size setter");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_flags) >
+                   offsetof(KUA_HostApi, ui_aui_pane_set_floating_geometry),
+               "AUI flag setter must follow floating geometry setter");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
