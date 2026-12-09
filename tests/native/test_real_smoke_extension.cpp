@@ -324,7 +324,8 @@ int initialize(const KUA_HostApi* host)
         !host->ui_view_get_viewport || !host->ui_view_refresh ||
         !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon ||
         !host->overlay_polyline || !host->overlay_bitmap_text ||
-        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only)
+        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
+         !host->ui_document_is_modified)
     {
         record("initialize-rejected", host ? host->editor_kind : KUA_EDITOR_UNKNOWN,
                "invalid-host-api-descriptor");
@@ -408,6 +409,28 @@ void on_window(const KUA_EditorContext* context)
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
     const uint64_t frame_window = g_host->ui_window_get_handle(context->frame);
 
+    char document_path[1024]{};
+    const int32_t document_path_length = frame_window
+        ? g_host->ui_document_get_path(frame_window, nullptr, 0) : -1;
+    const int32_t document_path_read = frame_window
+        ? g_host->ui_document_get_path(frame_window, document_path, sizeof(document_path)) : -1;
+    char short_document_path[2] = {'x', 'x'};
+    const int32_t document_path_truncated = frame_window
+        ? g_host->ui_document_get_path(frame_window, short_document_path,
+                                       sizeof(short_document_path)) : -1;
+    const int32_t document_modified = frame_window
+        ? g_host->ui_document_is_modified(frame_window) : -1;
+    const size_t expected_document_bytes = document_path_length < 0 ? 0 :
+        (document_path_length >= static_cast<int32_t>(sizeof(document_path))
+            ? sizeof(document_path) - 1 : static_cast<size_t>(document_path_length));
+    const bool document_ops_ok = frame_window && document_path_length >= 0 &&
+        document_path_read == document_path_length &&
+        std::strlen(document_path) == expected_document_bytes &&
+        document_path_truncated == document_path_length && short_document_path[1] == '\0' &&
+        (document_modified == 0 || document_modified == 1) &&
+        g_host->ui_document_get_path(0, nullptr, 0) == -1 &&
+        g_host->ui_document_get_path(frame_window, nullptr, 1) == -1 &&
+        g_host->ui_document_is_modified(0) == -1;
     // KiCad VIEW transforms screen pixels to internal world units and back.
     // Test both absolute points (translation included) and relative vectors.
     constexpr double test_screen_x = 123.25;
@@ -1815,10 +1838,10 @@ void on_window(const KUA_EditorContext* context)
                                late_sizer_stale == -1;
 #endif
 
-    char ui_details[2048]{};
+    char ui_details[3072]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
-                  frame_window != 0, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
+                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
+                  frame_window != 0, document_ops_ok ? 1 : 0, document_path_length, document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   view_layer_ops_ok ? 1 : 0, view_layer_invalids_ok ? 1 : 0,
                   top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
@@ -1845,7 +1868,7 @@ void on_window(const KUA_EditorContext* context)
                   property_grid_owner_binding,
                   g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
                   g_property_grid_event_property);
-    const bool ui_ok = frame_window && view_coordinates_ok && view_invalids_ok &&
+    const bool ui_ok = frame_window && document_ops_ok && view_coordinates_ok && view_invalids_ok &&
                        view_state_ok && view_state_invalids_ok &&
                        view_layer_ops_ok && view_layer_invalids_ok &&
                        top_level_initial > 0 && window_observer &&
