@@ -60,6 +60,7 @@ Each KUA call should map to an existing native method/event or a mechanical sequ
 | `overlay_line/circle/rectangle` | Initial GAL primitives | Implemented |
 | `ui_view_to_world/ui_view_to_screen` | Convert between GAL screen-space pixels and KiCad world coordinates using an editor-frame handle; supports point and vector transforms | Implemented; exact-source live smoke covers inverse round-trips and invalid inputs in Eeschema and PCB Editor (run 48098279259) |
 | `ui_view_get_scale/get_center/get_screen_pixel_size/get_viewport/refresh` | Read native VIEW scale, world center, screen pixel size and world viewport bounds; refresh the owning GAL canvas | Implemented; exact-source live smoke covers all getters, refresh and invalid arguments in Eeschema and PCB Editor |
+| `ui_view_set_scale/set_center` | Set native GAL VIEW scale and world-space center; retain KiCad's native scale/boundary clamping and refresh the owning canvas | Implemented in the extension binding; synthetic invalid-input checks and exact-source Eeschema/PCB smoke are pending |
 | `overlay_segment/arc/polygon/polyline/bitmap_text` | Expose native GAL segment, arc, polygon and bitmap text primitives; polyline is an equivalent sequence of native line calls to retain double-IU precision | Implemented; exact-source smoke checks every primitive and invalid inputs in both editors |
 | `ui_view_set_layer_visible/set_layer_display_only` | Call native VIEW layer visibility/display-only setters for an editor-frame layer ID | Implemented; exact-source smoke covers both setters and invalid handles/flags in both editors |
 | `KUA_EditorContext.frame/canvas/view` | Borrowed editor handles | Implemented |
@@ -72,7 +73,7 @@ Each KUA call should map to an existing native method/event or a mechanical sequ
 | `ui_document_get_path/is_modified` | Read the active schematic screen or PCB board native file name and the `BASE_SCREEN` modified flag; UTF-8 path output supports length queries, bounded NUL-terminated copies and unsaved documents | Implemented; exact-source smoke in both editors verifies path length/copy/truncation, modified flag and invalid-handle rejection |
 | `ui_schematic_get_current_sheet_path` | Read the active hierarchical `SCH_SHEET_PATH::PathRef().AsString()` in Eeschema; same length-query and bounded UTF-8 copy semantics as document paths | Implemented; exact-source smoke checks the active Eeschema sheet path and rejects PCB Editor use |
 | `ui_board_get_item_counts` | Read native PCB `BOARD` collection sizes for footprints, tracks/vias, drawings and zones into distinct 64-bit outputs | Implemented; exact-source smoke checks PCB Editor output writes and rejects Eeschema/wrong handles |
-| `ui_selection_get_count/get_item_identity` | Copy active selection count and selected item KIID, runtime class, root document UUID and uniquely-instanced Eeschema sheet path into caller buffers; no KiCad pointers escape | Implemented; exact-source live smoke temporarily inserts a native test EDA_ITEM, validates full identity and buffer/index/handle rejection, then restores the selection in both editors |
+| `ui_selection_get_count/get_item_identity` | Copy active selection count and selected item KIID, runtime class, root document UUID and uniquely-instanced Eeschema sheet path into caller buffers; no KiCad pointers escape | Implemented; exact-source smoke temporarily adds an editor-owned `SCH_SCREEN` or `BOARD` to the native selection, validates copied identity and invalid-input handling, then restores the selection |
 | menu-bar insert/list/label | Query and insert top-level menus and read/change their titles | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | menu item insert/separator/state/label | Insert normal/check/radio items, separators, enable/check them and read/write labels | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | KUA menu ownership/disposal | Explicitly destroy detached KUA menus; reject attached/borrowed handles; reclaim detached menus when their editor-owned window is destroyed and defer attached menus to wxMenuBar ownership | Implemented; exact-head live-editor smoke passed with `menu_owner_destroy=1` and `menu_lifetime=1` in both editors (run 45491972521). Process-level `KIFACE_PROXY::OnKifaceEnd` cleanup is implemented but not directly smoke-tested because the harness terminates KiCad with SIGTERM. |
@@ -367,7 +368,10 @@ registered editor-frame handle returned by `ui_window_get_handle`. Set `absolute
 (translations included) or `absolute=0` for direction vectors (translation excluded).
 `ui_view_get_scale`, `ui_view_get_center`, `ui_view_get_screen_pixel_size` and
 `ui_view_get_viewport` return native VIEW state as fixed-width scalar outputs; world positions
-and bounds are in IU, while pixel dimensions are screen pixels. `ui_view_refresh` refreshes the
+and bounds are in IU, while pixel dimensions are screen pixels. `ui_view_set_scale` and
+`ui_view_set_center` call the corresponding native VIEW methods, preserve KiCad's scale and
+drawing-boundary clamps, and refresh the canvas after the camera update. Scale must be positive
+and finite; center coordinates are finite world-space IU. `ui_view_refresh` refreshes the
 owning GAL canvas. The appended layer setters call the native void
 `VIEW::SetLayerVisible` and `VIEW::SetLayerDisplayOnly` methods; as in KiCad, unknown layer IDs
 are ignored by those native methods. Segment/arc/polygon/text inputs are translated to the matching
