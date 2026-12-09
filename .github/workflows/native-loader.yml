@@ -200,8 +200,8 @@ jobs:
         run: |
           start="$(date +%s)"
           # Reuse the pinned Eeschema translation unit's source/generated include
-          # search paths so the fixture can inspect the native EDA_DRAW_FRAME and
-          # SELECTION types without guessing KiCad's platform-specific include tree.
+          # paths and add the PCB source directory so the fixture can inspect both
+          # editor-owned document types without guessing KiCad's include tree.
           KUA_KICAD_INCLUDE_DIRS="$(python3 - <<'PY'
           import json
           import sys
@@ -243,6 +243,11 @@ jobs:
               raise SystemExit(f"Pinned KiCad source include directory is missing: {source_include}")
           if source_include not in includes:
               includes.insert(0, source_include)
+          pcbnew_include = str(Path(".cache/kicad-source/pcbnew").resolve())
+          if not Path(pcbnew_include).is_dir():
+              raise SystemExit(f"Pinned KiCad PCB source include directory is missing: {pcbnew_include}")
+          if pcbnew_include not in includes:
+              includes.append(pcbnew_include)
           missing = [item for item in includes if not Path(item).is_dir()]
           includes = [item for item in includes if Path(item).is_dir()]
           if not includes:
