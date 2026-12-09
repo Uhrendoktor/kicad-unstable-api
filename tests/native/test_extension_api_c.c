@@ -288,6 +288,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_selection_get_count) >
 _Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_identity) >
                    offsetof(KUA_HostApi, ui_selection_get_count),
                "Selection item identity must follow selection count");
+_Static_assert(offsetof(KUA_HostApi, ui_view_set_scale) >
+                   offsetof(KUA_HostApi, ui_selection_get_item_identity),
+               "View scale setter must append after selection identity");
+_Static_assert(offsetof(KUA_HostApi, ui_view_set_center) >
+                   offsetof(KUA_HostApi, ui_view_set_scale),
+               "View center setter must follow view scale setter");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
