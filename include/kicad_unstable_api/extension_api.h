@@ -538,6 +538,12 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_insert_submenu)(uint64_t parent_menu, uint32_t index,
                                       uint64_t submenu, int32_t id,
                                       const char* label, const char* help);
+    /* Read-only active-document snapshot. Path returns the required UTF-8 byte
+       count (excluding NUL); NULL with capacity 0 queries length, and a supplied
+       buffer is NUL-terminated even when truncated. Unsaved documents return an
+       empty path. Modified returns 1/0, or -1 for an invalid frame/thread. */
+    int32_t (*ui_document_get_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
+    int32_t (*ui_document_is_modified)(uint64_t editor_frame);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
