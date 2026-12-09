@@ -203,8 +203,9 @@ jobs:
           # search paths so the fixture can inspect the native EDA_DRAW_FRAME and
           # SELECTION types without guessing KiCad's platform-specific include tree.
           python3 - <<'PY'
+          KUA_KICAD_INCLUDE_DIRS="$(python3 - <<'PY'
           import json
-          import os
+          import sys
           import shlex
           from pathlib import Path
 
@@ -239,16 +240,19 @@ jobs:
                       includes.append(resolved)
               index += 1
           source_include = str(Path(".cache/kicad-source/include").resolve())
+          if not Path(source_include).is_dir():
+              raise SystemExit(f"Pinned KiCad source include directory is missing: {source_include}")
           if source_include not in includes:
               includes.insert(0, source_include)
           missing = [item for item in includes if not Path(item).is_dir()]
           includes = [item for item in includes if Path(item).is_dir()]
           if not includes:
               raise SystemExit("Pinned KiCad include extraction found no existing directories")
-          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
-              env.write("KUA_KICAD_INCLUDE_DIRS=" + ";".join(includes) + "\n")
-          print(f"Using {len(includes)} existing include directories from pinned Eeschema compile flags; skipped {len(missing)} unavailable entries")
+          print(f"Using {len(includes)} existing include directories from pinned Eeschema compile flags; skipped {len(missing)} unavailable entries", file=sys.stderr)
+          print(";".join(includes))
           PY
+          )"
+          echo "KUA_KICAD_INCLUDE_DIRS=${KUA_KICAD_INCLUDE_DIRS}" >> "$GITHUB_ENV"
           cmake -S . -B build/smoke-extension -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKUA_SMOKE_WITH_WX=ON -DKUA_KICAD_INCLUDE_DIRS="${KUA_KICAD_INCLUDE_DIRS}"
           cmake --build build/smoke-extension --target kua_real_smoke_extension --parallel
           echo "Smoke extension compilation seconds: $(($(date +%s) - start))"
