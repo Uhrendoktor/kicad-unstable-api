@@ -126,10 +126,15 @@ def make_link_command(
     editor: str,
     abi_tag: str,
     gal_library: Path,
+    pcbnew_include_dir: Path,
 ) -> list[str]:
     compiler, flags = compiler_and_flags(entry)
     project_include = Path(__file__).resolve().parents[1] / "include"
     flags.extend(["-I", str(project_include)])
+    # The proxy is a shared translation unit compiled with each editor's own
+    # compile command. Some transitive native headers referenced by common
+    # KiCad types live under pcbnew/ even for the Eeschema build.
+    flags.extend(["-I", str(pcbnew_include_dir)])
     if not any(flag.startswith("-std=") for flag in flags):
         flags.append("-std=c++20")
     if "-fPIC" not in flags:
@@ -214,7 +219,12 @@ def main() -> int:
         for editor, relative_source in EDITOR_SOURCES.items():
             entry = resolve_entry(entries, relative_source)
             output = output_dir / f"_{editor}.kiface"
-            command = make_link_command(entry, proxy_source, output, editor, head, gal_library)
+            pcbnew_include_dir = source_root / "pcbnew"
+            if not pcbnew_include_dir.is_dir():
+                raise ValueError(f"KiCad PCB source include directory is missing: {pcbnew_include_dir}")
+            command = make_link_command(
+                entry, proxy_source, output, editor, head, gal_library, pcbnew_include_dir
+            )
             print(f"[{editor}] compiler command from {relative_source}")
             if args.dry_run:
                 print(shlex.join(command))
