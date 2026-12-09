@@ -60,7 +60,8 @@ int initialize(const KUA_HostApi* host)
         !host->ui_view_get_screen_pixel_size || !host->ui_view_get_viewport ||
         !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
-        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only)
+        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only ||
+         !host->ui_document_get_path || !host->ui_document_is_modified)
         return 0;
     if (host->overlay_create(nullptr, nullptr, nullptr) != 0 ||
         host->overlay_destroy(0) != -1 || host->overlay_clear(0) != -1 ||
@@ -145,7 +146,10 @@ int initialize(const KUA_HostApi* host)
         host->ui_view_get_viewport(0, nullptr, nullptr, nullptr, nullptr) != -1 ||
         host->ui_view_refresh(0) != -1 ||
         host->ui_view_set_layer_visible(0, 0, 1) != -1 ||
-        host->ui_view_set_layer_display_only(0, 0, 1) != -1)
+        host->ui_view_set_layer_display_only(0, 0, 1) != -1 ||
+         host->ui_document_get_path(0, nullptr, 0) != -1 ||
+         host->ui_document_get_path(0, nullptr, 1) != -1 ||
+         host->ui_document_is_modified(0) != -1)
         return 0;
     metrics[OverlayApi] = 1;
     metrics[EditorKind] = static_cast<int>(host->editor_kind);
