@@ -553,16 +553,26 @@ void on_window(const KUA_EditorContext* context)
         selection_after_add == selection_before + 1 &&
         selection_count == selection_after_add && identity_ok &&
         selection_invalids_ok && selection_restored;
-    char selection_details[512]{};
+    char selection_details[1024]{};
+    size_t expected_sheet_instances = 0;
+#if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
+    if (context->editor_kind == KUA_EDITOR_EESCHEMA)
+    {
+        auto* screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+        if (screen)
+            expected_sheet_instances = screen->GetSheetInstances().size();
+    }
+#endif
     std::snprintf(selection_details, sizeof(selection_details),
-                  "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d",
+                  "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d|sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
                   selection_count, selection_count >= 0 ? 1 : 0, selection_count,
                   identity_ok ? 1 : 0,
                   std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0,
                   item_uuid_matches ? 1 : 0,
                   document_uuid_matches ? 1 : 0,
                   sheet_path_matches ? 1 : 0,
-                  selection_invalids_ok ? 1 : 0, selection_restored ? 1 : 0);
+                  selection_invalids_ok ? 1 : 0, selection_restored ? 1 : 0,
+                  expected_sheet_instances, expected_sheet_path.c_str(), selected_sheet_path);
     record(selection_ok ? "selection-ready" : "selection-failed",
            context->editor_kind, selection_details);
 
