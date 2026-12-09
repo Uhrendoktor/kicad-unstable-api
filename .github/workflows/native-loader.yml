@@ -1,3 +1,4 @@
+# Exact-source gate for native ACTION_MANAGER metadata discovery.
 name: Native loader prototype
 
 on:
