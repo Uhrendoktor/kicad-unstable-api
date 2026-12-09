@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/editor-document-info]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -64,7 +64,8 @@ jobs:
          github.ref == 'refs/heads/feature/gal-view-state' ||
          github.ref == 'refs/heads/feature/gal-overlay-primitives' ||
          github.ref == 'refs/heads/feature/aui-pane-configuration' ||
-         github.ref == 'refs/heads/feature/menu-submenus'
+         github.ref == 'refs/heads/feature/menu-submenus' ||
+         github.ref == 'refs/heads/feature/editor-document-info'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
@@ -241,6 +242,19 @@ jobs:
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in submenu_lines):
                       raise SystemExit(f"{editor} submenu record lacks {field}")
+              editor_kind = 1 if editor == "eeschema" else 2
+              document_prefix = f"document-ready|editor={editor_kind}|"
+              document_lines = [line for line in path.read_text(errors="replace").splitlines()
+                                if line.startswith(document_prefix)]
+              if not document_lines:
+                  raise SystemExit(f"{editor} did not record {document_prefix}")
+              document_fields = ("path=1", "modified=1", "invalids=1",
+                                 "sheet_path=1" if editor == "eeschema" else "sheet_path=-1",
+                                 "board_counts=1" if editor == "pcbnew" else "board_counts=-1")
+              for field in document_fields:
+                  if not any(re.search(rf"(?:^|\\|){re.escape(field)}(?:\\||$)", line)
+                             for line in document_lines):
+                      raise SystemExit(f"{editor} document record lacks {field}")
               aui_config_prefix = f"aui-config-ready|editor={1 if editor == 'eeschema' else 2}|"
               aui_config_lines = [line for line in path.read_text(errors="replace").splitlines()
                                   if line.startswith(aui_config_prefix)]
