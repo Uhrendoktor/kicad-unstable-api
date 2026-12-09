@@ -69,6 +69,7 @@ Each KUA call should map to an existing native method/event or a mechanical sequ
 | native window destroy tracking | Invalidate window and owned sizer/property handles when the wxWindow is destroyed | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | precise menu callback unbind | Remove only KUA's own `wxEVT_MENU` handler for its ID | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | wxMenu submenu composition | Append/insert KUA-owned detached submenus, transfer ownership to the parent, return ownership on Delete, and revoke descendant handles on parent/owner destruction or KIFACE shutdown (maximum nesting depth 64) | Implemented; exact-source live smoke covers append/insert/detach, cycle rejection, nested-parent destruction and owner teardown in both editors |
+| `ui_document_get_path/is_modified` | Read the active schematic screen or PCB board native file name and the `BASE_SCREEN` modified flag; UTF-8 path output supports length queries, bounded NUL-terminated copies and unsaved documents | Implemented; exact-source smoke in both editors verifies path length/copy/truncation, modified flag and invalid-handle rejection |
 | menu-bar insert/list/label | Query and insert top-level menus and read/change their titles | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | menu item insert/separator/state/label | Insert normal/check/radio items, separators, enable/check them and read/write labels | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | KUA menu ownership/disposal | Explicitly destroy detached KUA menus; reject attached/borrowed handles; reclaim detached menus when their editor-owned window is destroyed and defer attached menus to wxMenuBar ownership | Implemented; exact-head live-editor smoke passed with `menu_owner_destroy=1` and `menu_lifetime=1` in both editors (run 45491972521). Process-level `KIFACE_PROXY::OnKifaceEnd` cleanup is implemented but not directly smoke-tested because the harness terminates KiCad with SIGTERM. |
@@ -284,6 +285,12 @@ The modal Eeschema Symbol Properties and PCB Footprint Properties dialogs alread
 Expose KiCad accessors through typed requests and opaque handles.
 
 ### Editor/document
+
+Implemented read-only baseline:
+- `ui_document_get_path(frame, buffer, capacity)` reads `SCH_SCREEN::GetFileName()` in Eeschema or `BOARD::GetFileName()` in PCB Editor. It returns the required UTF-8 byte count, supports a NULL/zero-capacity length query, NUL-terminates truncated buffers, and returns an empty path for a new unsaved document.
+- `ui_document_is_modified(frame)` reads the active `BASE_SCREEN::IsContentModified()` flag.
+
+Remaining editor/document work:
 - `Editor.GetContext/GetActiveDocument/GetActiveTool/Activate()`
 - `Document.GetIdentity/GetPath/GetKind/GetProject/GetModifiedState(document)`
 - `Document.Save/Reload/Close(document, policy)`
