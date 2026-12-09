@@ -289,6 +289,7 @@ Expose KiCad accessors through typed requests and opaque handles.
 Implemented read-only baseline:
 - `ui_document_get_path(frame, buffer, capacity)` reads `SCH_SCREEN::GetFileName()` in Eeschema or `BOARD::GetFileName()` in PCB Editor. It returns the required UTF-8 byte count, supports a NULL/zero-capacity length query, NUL-terminates truncated buffers, and returns an empty path for a new unsaved document.
 - `ui_document_is_modified(frame)` reads the active `BASE_SCREEN::IsContentModified()` flag.
+- This is intentionally a first read-only slice: it does not yet expose project/document identity, schematic sheet-instance paths, hierarchy traversal, or object handles. Those require generation-bound document handles plus sheet-path/UUID-qualified lookups and remain open.
 
 Remaining editor/document work:
 - `Editor.GetContext/GetActiveDocument/GetActiveTool/Activate()`
