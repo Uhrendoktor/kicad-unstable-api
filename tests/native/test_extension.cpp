@@ -64,7 +64,7 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only)
         return 0;
-    if (host->overlay_create(nullptr, nullptr, nullptr) != 0 ||    uint64_t invalid_footprints = 0;
+    uint64_t invalid_footprints = 0;
     uint64_t invalid_tracks = 0;
     uint64_t invalid_drawings = 0;
     uint64_t invalid_zones = 0;
@@ -74,7 +74,7 @@ int initialize(const KUA_HostApi* host)
         host->ui_board_get_item_counts(0, &invalid_footprints, &invalid_tracks,
                                        &invalid_drawings, &invalid_zones) != -1)
         return 0;
-
+    if (host->overlay_create(nullptr, nullptr, nullptr) != 0 ||
         host->overlay_destroy(0) != -1 || host->overlay_clear(0) != -1 ||
         host->overlay_set_style(0, 0,0,0,1, 0,0,0,1, 1, 1,0) != -1 ||
         host->overlay_line(0, 0,0,1,1) != -1 ||
