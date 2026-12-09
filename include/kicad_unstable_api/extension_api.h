@@ -576,6 +576,19 @@ typedef struct KUA_HostApi
     int32_t (*ui_view_set_scale)(uint64_t editor_frame, double scale);
     int32_t (*ui_view_set_center)(uint64_t editor_frame, double center_x,
                                   double center_y);
+
+    /* Read-only ACTION_MANAGER discovery. Count returns the registered action
+       count. Details returns copied action name, menu label and tooltip plus UI
+       ID/hotkeys for the zero-based sorted action index. All strings are UTF-8,
+       NUL-terminated, and caller buffers must be distinct and large enough.
+       No native TOOL_ACTION pointer crosses the ABI; this does not dispatch. */
+    int32_t (*ui_action_get_count)(uint64_t editor_frame);
+    int32_t (*ui_action_get_details)(
+        uint64_t editor_frame, uint32_t index,
+        char* action_name, uint32_t action_name_capacity,
+        char* menu_label, uint32_t menu_label_capacity,
+        char* tooltip, uint32_t tooltip_capacity,
+        int32_t* ui_id, int32_t* hotkey, int32_t* hotkey_alt);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

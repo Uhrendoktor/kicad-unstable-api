@@ -332,7 +332,8 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
          !host->ui_document_is_modified || !host->ui_view_set_scale ||
-         !host->ui_view_set_center)
+         !host->ui_view_set_center || !host->ui_action_get_count ||
+         !host->ui_action_get_details)
     {
         record("initialize-rejected", host ? host->editor_kind : KUA_EDITOR_UNKNOWN,
                "invalid-host-api-descriptor");
@@ -415,6 +416,71 @@ void on_window(const KUA_EditorContext* context)
     // Exercise native wxWidgets UI bindings through KUA: child windows,
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
     const uint64_t frame_window = g_host->ui_window_get_handle(context->frame);
+
+    // Enumerate the native editor's registered actions as copied metadata only.
+    // Action execution is intentionally not exposed without a typed parameter ABI.
+    const int32_t action_count = frame_window
+        ? g_host->ui_action_get_count(frame_window) : -1;
+    char action_name[256]{};
+    char action_menu_label[256]{};
+    char action_tooltip[512]{};
+    int32_t action_ui_id = 0;
+    int32_t action_hotkey = 0;
+    int32_t action_hotkey_alt = 0;
+    const int32_t action_details_result = action_count > 0
+        ? g_host->ui_action_get_details(
+              frame_window, 0,
+              action_name, sizeof(action_name),
+              action_menu_label, sizeof(action_menu_label),
+              action_tooltip, sizeof(action_tooltip),
+              &action_ui_id, &action_hotkey, &action_hotkey_alt)
+        : -1;
+    const bool action_catalog_ok =
+        action_count > 0 && action_details_result > 0 && action_name[0] != '\0';
+
+    char short_action_name[64] = "name-sentinel";
+    char short_action_label[64] = "label-sentinel";
+    char short_action_tooltip[64] = "tooltip-sentinel";
+    int32_t short_action_ui_id = 111;
+    int32_t short_action_hotkey = 222;
+    int32_t short_action_hotkey_alt = 333;
+    const int32_t action_short_buffer_result = action_count > 0
+        ? g_host->ui_action_get_details(
+              frame_window, 0, short_action_name, 1,
+              short_action_label, sizeof(short_action_label),
+              short_action_tooltip, sizeof(short_action_tooltip),
+              &short_action_ui_id, &short_action_hotkey, &short_action_hotkey_alt)
+        : 1;
+    const bool action_short_buffer_rejected = action_short_buffer_result == -1 &&
+        std::strcmp(short_action_name, "name-sentinel") == 0 &&
+        std::strcmp(short_action_label, "label-sentinel") == 0 &&
+        std::strcmp(short_action_tooltip, "tooltip-sentinel") == 0 &&
+        short_action_ui_id == 111 && short_action_hotkey == 222 &&
+        short_action_hotkey_alt == 333;
+    const int32_t action_invalid_handle = g_host->ui_action_get_count(0);
+    const int32_t action_invalid_arguments =
+        g_host->ui_action_get_details(0, 0, nullptr, 0, nullptr, 0, nullptr, 0,
+                                      nullptr, nullptr, nullptr);
+    const int32_t action_invalid_index = action_count > 0
+        ? g_host->ui_action_get_details(
+              frame_window, static_cast<uint32_t>(action_count),
+              action_name, sizeof(action_name),
+              action_menu_label, sizeof(action_menu_label),
+              action_tooltip, sizeof(action_tooltip),
+              &action_ui_id, &action_hotkey, &action_hotkey_alt)
+        : 1;
+    const bool action_catalog_invalids_ok =
+        action_invalid_handle == -1 && action_invalid_arguments == -1 &&
+        action_invalid_index == -1 && action_short_buffer_rejected;
+    char action_details[512]{};
+    std::snprintf(action_details, sizeof(action_details),
+                  "count=%d|catalog=%d|invalids=%d|name=%s",
+                  action_count, action_catalog_ok ? 1 : 0,
+                  action_catalog_invalids_ok ? 1 : 0, action_name);
+    record(action_catalog_ok && action_catalog_invalids_ok
+               ? "action-catalog-ready" : "action-catalog-failed",
+           context->editor_kind, action_details);
+
 
     // Seed a temporary editor-native selection member so the copied identity path
     // is exercised even when the editor starts with an empty document.
@@ -2068,11 +2134,12 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[3072]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
+                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|action_catalog=%d|action_catalog_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, document_ops_ok ? 1 : 0, document_path_length, document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   view_navigation_ok ? 1 : 0, view_navigation_invalids_ok ? 1 : 0,
                   view_layer_ops_ok ? 1 : 0, view_layer_invalids_ok ? 1 : 0,
+                  action_catalog_ok ? 1 : 0, action_catalog_invalids_ok ? 1 : 0,
                   selection_ok ? 1 : 0,
                   top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
@@ -2101,7 +2168,8 @@ void on_window(const KUA_EditorContext* context)
     const bool ui_ok = frame_window && document_ops_ok && document_summary_ok && view_coordinates_ok && view_invalids_ok &&
                        view_state_ok && view_state_invalids_ok &&
                        view_navigation_ok && view_navigation_invalids_ok &&
-                       view_layer_ops_ok && view_layer_invalids_ok && selection_ok &&
+                       view_layer_ops_ok && view_layer_invalids_ok &&
+                       action_catalog_ok && action_catalog_invalids_ok && selection_ok &&
                        top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
                        notebook_ops_ok &&

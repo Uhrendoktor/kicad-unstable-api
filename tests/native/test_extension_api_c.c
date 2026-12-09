@@ -294,6 +294,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_view_set_scale) >
 _Static_assert(offsetof(KUA_HostApi, ui_view_set_center) >
                    offsetof(KUA_HostApi, ui_view_set_scale),
                "View center setter must follow view scale setter");
+_Static_assert(offsetof(KUA_HostApi, ui_action_get_count) >
+                   offsetof(KUA_HostApi, ui_view_set_center),
+               "Action count must append after view navigation");
+_Static_assert(offsetof(KUA_HostApi, ui_action_get_details) >
+                   offsetof(KUA_HostApi, ui_action_get_count),
+               "Action details must follow action count");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

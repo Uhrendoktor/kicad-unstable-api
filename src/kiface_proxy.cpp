@@ -41,6 +41,9 @@
 #  include <wx/string.h>
 #  include <tool/selection.h>
 #  include <tool/tools_holder.h>
+#  include <tool/tool_action.h>
+#  include <tool/tool_manager.h>
+#  include <tool/action_manager.h>
 #  include <eda_item.h>
 #endif
 
@@ -53,6 +56,7 @@
 #include <cstring>
 #include <cmath>
 #include <limits>
+#include <iterator>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -3272,6 +3276,80 @@ int32_t ui_selection_get_item_identity(
     return 1;
 }
 
+ACTION_MANAGER* resolve_editor_action_manager(uint64_t editor_frame_handle)
+{
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return nullptr;
+
+    TOOL_MANAGER* tool_manager = draw_frame->GetToolManager();
+    return tool_manager ? tool_manager->GetActionManager() : nullptr;
+}
+
+int32_t ui_action_get_count(uint64_t editor_frame_handle)
+{
+    ACTION_MANAGER* manager = resolve_editor_action_manager(editor_frame_handle);
+    if (!manager)
+        return -1;
+
+    const size_t count = manager->GetActions().size();
+    if (count > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return -1;
+
+    return static_cast<int32_t>(count);
+}
+
+int32_t ui_action_get_details(
+    uint64_t editor_frame_handle, uint32_t index,
+    char* action_name, uint32_t action_name_capacity,
+    char* menu_label, uint32_t menu_label_capacity,
+    char* tooltip, uint32_t tooltip_capacity,
+    int32_t* ui_id, int32_t* hotkey, int32_t* hotkey_alt)
+{
+    if (!on_gui_thread() ||
+        !action_name || action_name_capacity == 0 ||
+        !menu_label || menu_label_capacity == 0 ||
+        !tooltip || tooltip_capacity == 0 ||
+        !ui_id || !hotkey || !hotkey_alt ||
+        ui_id == hotkey || ui_id == hotkey_alt || hotkey == hotkey_alt ||
+        action_name == menu_label || action_name == tooltip || menu_label == tooltip)
+        return -1;
+
+    ACTION_MANAGER* manager = resolve_editor_action_manager(editor_frame_handle);
+    if (!manager)
+        return -1;
+
+    const auto& actions = manager->GetActions();
+    if (index >= actions.size())
+        return -1;
+
+    auto it = actions.begin();
+    std::advance(it, index);
+    const TOOL_ACTION* action = it->second;
+    if (!action)
+        return -1;
+
+    const std::string name = it->first;
+    const std::string label = wx_string_to_utf8(action->GetMenuItem());
+    const std::string action_tooltip = wx_string_to_utf8(action->GetTooltip(false));
+
+    // Preflight every capacity before writing any output field.
+    if (name.empty() || name.size() >= action_name_capacity ||
+        label.size() >= menu_label_capacity ||
+        action_tooltip.size() >= tooltip_capacity)
+        return -1;
+
+    if (!copy_string_exact(name, action_name, action_name_capacity) ||
+        !copy_string_exact(label, menu_label, menu_label_capacity) ||
+        !copy_string_exact(action_tooltip, tooltip, tooltip_capacity))
+        return -1;
+
+    *ui_id = action->GetUIId();
+    *hotkey = action->GetHotKey();
+    *hotkey_alt = action->GetHotKeyAlt();
+    return 1;
+}
+
 bool on_gui_thread()
 {
     return wxIsMainThread() && g_gui_callbacks_enabled.load(std::memory_order_acquire);
@@ -3648,6 +3726,9 @@ int32_t ui_selection_get_item_identity(uint64_t, uint32_t, char*, uint32_t,
                                         char*, uint32_t) { return -1; }
 int32_t ui_view_set_scale(uint64_t, double) { return -1; }
 int32_t ui_view_set_center(uint64_t, double, double) { return -1; }
+int32_t ui_action_get_count(uint64_t) { return -1; }
+int32_t ui_action_get_details(uint64_t, uint32_t, char*, uint32_t, char*, uint32_t,
+                              char*, uint32_t, int32_t*, int32_t*, int32_t*) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -4422,6 +4503,8 @@ KUA_HostApi make_host_api()
     host.ui_selection_get_item_identity = &ui_selection_get_item_identity;
     host.ui_view_set_scale = &ui_view_set_scale;
     host.ui_view_set_center = &ui_view_set_center;
+    host.ui_action_get_count = &ui_action_get_count;
+    host.ui_action_get_details = &ui_action_get_details;
     return host;
 }
 
