@@ -2218,6 +2218,139 @@ int32_t ui_aui_pane_set_flags(uint64_t manager_handle, uint64_t window_handle,
     return 1;
 }
 
+int32_t ui_aui_save_pane_info(uint64_t manager_handle, uint64_t window_handle,
+                               char* buffer, uint32_t capacity)
+{
+    if (!on_gui_thread() || (!buffer && capacity != 0))
+        return -1;
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    auto* manager = manager_entry ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
+    if (!manager)
+        return -1;
+    const wxString serialized = manager->SavePaneInfo(*pane);
+    const wxScopedCharBuffer utf8 = serialized.utf8_str();
+    const char* source = utf8.data();
+    const size_t length = source ? std::strlen(source) : 0;
+    if (length > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return -1;
+    if (buffer && capacity > 0)
+    {
+        const size_t copied = std::min(length, static_cast<size_t>(capacity - 1));
+        if (copied)
+            std::memcpy(buffer, source, copied);
+        buffer[copied] = '\0';
+    }
+    return static_cast<int32_t>(length);
+}
+
+int32_t ui_aui_load_pane_info(uint64_t manager_handle, uint64_t window_handle,
+                              const char* serialized_info)
+{
+    constexpr size_t kMaxSerializedPaneInfoBytes = 16384;
+    if (!on_gui_thread() || !serialized_info)
+        return -1;
+    size_t length = 0;
+    while (length <= kMaxSerializedPaneInfoBytes && serialized_info[length] != '\0')
+        ++length;
+    if (length == 0 || length > kMaxSerializedPaneInfoBytes)
+        return -1;
+    const std::string serialized_bytes(serialized_info, length);
+    // Validate the full key set emitted by wxAuiManager::SavePaneInfo before
+    // calling LoadPaneInfo, which has no error return.
+    if (serialized_bytes.rfind("name=", 0) != 0)
+        return -1;
+    const char* required_fields[] = {
+        "caption=", "state=", "dir=", "layer=", "row=", "pos=", "prop=",
+        "bestw=", "besth=", "minw=", "minh=", "maxw=", "maxh=",
+        "floatx=", "floaty=", "floatw=", "floath="
+    };
+    for (const char* field : required_fields)
+    {
+        const std::string marker = std::string(";") + field;
+        if (serialized_bytes.find(marker) == std::string::npos)
+            return -1;
+    }
+    const wxString serialized = wxString::FromUTF8(serialized_info);
+    if (serialized.empty())
+        return -1;
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    auto* manager = manager_entry ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
+    if (!manager)
+        return -1;
+    // Load into a value copy first. Native LoadPaneInfo preserves the window
+    // pointer but may change the pane name, which must remain unique per manager.
+    wxAuiPaneInfo candidate = *pane;
+    wxWindow* const original_window = pane->window;
+    manager->LoadPaneInfo(serialized, candidate);
+    if (!candidate.IsOk() || candidate.window != original_window || candidate.name.empty())
+        return -1;
+    const wxAuiPaneInfoArray& all_panes = manager->GetAllPanes();
+    for (size_t i = 0; i < all_panes.GetCount(); ++i)
+    {
+        const wxAuiPaneInfo& other = all_panes.Item(i);
+        if (other.IsOk() && other.window != original_window && other.name == candidate.name)
+            return -1;
+    }
+    *pane = candidate;
+    manager->Update();
+    return 1;
+}
+
+int32_t ui_aui_maximize_pane(uint64_t manager_handle, uint64_t window_handle)
+{
+    if (!on_gui_thread())
+        return -1;
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    auto* manager = manager_entry ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
+    if (!manager)
+        return -1;
+    manager->MaximizePane(*pane);
+    manager->Update();
+    return 1;
+}
+
+int32_t ui_aui_restore_pane(uint64_t manager_handle, uint64_t window_handle)
+{
+    if (!on_gui_thread())
+        return -1;
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    auto* manager = manager_entry ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
+    if (!manager)
+        return -1;
+    manager->RestorePane(*pane);
+    manager->Update();
+    return 1;
+}
+
+int32_t ui_aui_restore_maximized_pane(uint64_t manager_handle)
+{
+    if (!on_gui_thread())
+        return -1;
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    auto* manager = manager_entry ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
+    if (!manager)
+        return -1;
+    manager->RestoreMaximizedPane();
+    manager->Update();
+    return 1;
+}
+
 int32_t ui_aui_get_pane_count(uint64_t manager_handle)
 {
     if (!on_gui_thread())
@@ -3585,6 +3718,11 @@ int32_t ui_aui_pane_set_caption(uint64_t, uint64_t, const char*) { return -1; }
 int32_t ui_aui_pane_set_sizes(uint64_t, uint64_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t) { return -1; }
 int32_t ui_aui_pane_set_floating_geometry(uint64_t, uint64_t, int32_t, int32_t, int32_t, int32_t) { return -1; }
 int32_t ui_aui_pane_set_flags(uint64_t, uint64_t, uint32_t, uint32_t) { return -1; }
+int32_t ui_aui_save_pane_info(uint64_t, uint64_t, char*, uint32_t) { return -1; }
+int32_t ui_aui_load_pane_info(uint64_t, uint64_t, const char*) { return -1; }
+int32_t ui_aui_maximize_pane(uint64_t, uint64_t) { return -1; }
+int32_t ui_aui_restore_pane(uint64_t, uint64_t) { return -1; }
+int32_t ui_aui_restore_maximized_pane(uint64_t) { return -1; }
 int32_t ui_aui_save_perspective(uint64_t, char*, uint32_t) { return -1; }
 int32_t ui_aui_load_perspective(uint64_t, const char*, int32_t) { return -1; }
 int32_t ui_aui_get_pane_count(uint64_t) { return -1; }
@@ -4412,6 +4550,11 @@ KUA_HostApi make_host_api()
     host.ui_aui_pane_set_sizes = &ui_aui_pane_set_sizes;
     host.ui_aui_pane_set_floating_geometry = &ui_aui_pane_set_floating_geometry;
     host.ui_aui_pane_set_flags = &ui_aui_pane_set_flags;
+    host.ui_aui_save_pane_info = &ui_aui_save_pane_info;
+    host.ui_aui_load_pane_info = &ui_aui_load_pane_info;
+    host.ui_aui_maximize_pane = &ui_aui_maximize_pane;
+    host.ui_aui_restore_pane = &ui_aui_restore_pane;
+    host.ui_aui_restore_maximized_pane = &ui_aui_restore_maximized_pane;
     host.ui_menu_append_submenu = &ui_menu_append_submenu;
     host.ui_menu_insert_submenu = &ui_menu_insert_submenu;
     host.ui_document_get_path = &ui_document_get_path;

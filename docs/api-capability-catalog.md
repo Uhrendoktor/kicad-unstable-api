@@ -83,7 +83,7 @@ Each KUA call should map to an existing native method/event or a mechanical sequ
 | `ui_window_enable/raise/set_focus` | Direct native window enable, raise and focus calls | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | `ui_window_set/get_size/position` | Read/write native window geometry | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | AUI manager owner tracking | Invalidate manager handles with `wxAuiManager::GetManagedWindow()` | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
-| AUI pane state/insert/visibility/perspective | Return stable pane-state snapshots, insert/reposition via wxAuiManager::InsertPane, show/hide, save/load native perspectives | Implemented; exact-head live-editor smoke passed with `aui_ops=1` in both Eeschema and PCB Editor (run 45488120370). |
+| AUI pane state/insert/visibility/perspective | Return stable pane-state snapshots, insert/reposition via wxAuiManager::InsertPane, show/hide, save/load native perspectives and per-pane SavePaneInfo/LoadPaneInfo | Implemented; exact-source smoke checks per-pane serialization round-trip and invalid-input handling in both editors |
 | AUI pane configuration | Read caption, best/min/max size, floating position/size and extended wxAuiPaneInfo flags; set caption, sizes, floating geometry and button/gripper/dock flags without exposing mutable native references | Implemented; exact-source live-editor smoke covers round-trips and invalid inputs in both editors |
 | Notebook page lifecycle | Retrieve page handles, query selection, update labels, remove pages without destroying them and explicitly delete pages | Implemented; exact-head Eeschema/PCB Editor smoke passed with `notebook_ops=1` in both editors (run 45484673610). |
 
@@ -219,7 +219,8 @@ Expose wxAuiManager and wxAuiPaneInfo directly:
 - `UI.Aui.InsertPane(manager, window, pane_info, insert_level)`
 - `UI.Aui.DetachPane(manager, window)`, `UI.Aui.Update(manager)`
 - `UI.Aui.SavePerspective/LoadPerspective(manager, perspective, update)`
-- `UI.Aui.SavePaneInfo/LoadPaneInfo(...)`
+- `UI.Aui.SavePaneInfo/LoadPaneInfo(manager, pane, serialized_info)` with copied UTF-8 state and preservation of the live pane window pointer.
+- `UI.Aui.MaximizePane/RestorePane/RestoreMaximizedPane(manager, pane)` with native pane-state snapshots and explicit manager updates.
 - `UI.AuiPaneInfo.Get/Set(pane, property, value)`
 
 The append-only C ABI exposes safe pane enumeration as `ui_aui_get_pane_count(manager)` plus

@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/document-snapshot, feature/schematic-board-summary, feature/selection-identity, feature/native-view-zoom-pan, feature/selection-identity-validation]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/document-snapshot, feature/schematic-board-summary, feature/selection-identity, feature/native-view-zoom-pan, feature/selection-identity-validation, feature/aui-pane-serialization-maximize]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -69,7 +69,8 @@ jobs:
          github.ref == 'refs/heads/feature/schematic-board-summary' ||
          github.ref == 'refs/heads/feature/selection-identity' ||
          github.ref == 'refs/heads/feature/native-view-zoom-pan' ||
-         github.ref == 'refs/heads/feature/selection-identity-validation'
+         github.ref == 'refs/heads/feature/selection-identity-validation' ||
+         github.ref == 'refs/heads/feature/aui-pane-serialization-maximize'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
@@ -357,7 +358,7 @@ jobs:
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in overlay_lines):
                       raise SystemExit(f"{editor} overlay-ready record lacks {field}")
-              for field in ("document=1", "menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1", "property_grid_categories=1", "property_grid_events=1", "property_grid_event_owner_cleanup_armed=1", "view_coordinates=1", "view_invalids=1", "view_state=1", "view_state_invalids=1", "view_navigation=1", "view_navigation_invalids=1", "view_layer_ops=1", "view_layer_invalids=1"):
+              for field in ("document=1", "menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1", "property_grid_categories=1", "property_grid_events=1", "property_grid_event_owner_cleanup_armed=1", "view_coordinates=1", "view_invalids=1", "view_state=1", "view_state_invalids=1", "view_navigation=1", "view_navigation_invalids=1", "view_layer_ops=1", "view_layer_invalids=1", "aui_pane_serialization=1", "aui_pane_maximize=1", "aui_pane_invalids=1"):
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")

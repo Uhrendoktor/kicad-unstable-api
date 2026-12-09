@@ -576,6 +576,18 @@ typedef struct KUA_HostApi
     int32_t (*ui_view_set_scale)(uint64_t editor_frame, double scale);
     int32_t (*ui_view_set_center)(uint64_t editor_frame, double center_x,
                                   double center_y);
+
+    /* AUI pane-info persistence and maximize/restore operations. Save returns
+       required UTF-8 bytes (excluding NUL) and supports NULL/0 length queries.
+       Load preserves the live pane window pointer, rejects duplicate names,
+       and applies the layout. Maximize/restore calls apply Update(). */
+    int32_t (*ui_aui_save_pane_info)(uint64_t manager, uint64_t window,
+                                     char* buffer, uint32_t capacity);
+    int32_t (*ui_aui_load_pane_info)(uint64_t manager, uint64_t window,
+                                     const char* serialized_info);
+    int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
+    int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
+    int32_t (*ui_aui_restore_maximized_pane)(uint64_t manager);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

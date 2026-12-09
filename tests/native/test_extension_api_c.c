@@ -294,6 +294,21 @@ _Static_assert(offsetof(KUA_HostApi, ui_view_set_scale) >
 _Static_assert(offsetof(KUA_HostApi, ui_view_set_center) >
                    offsetof(KUA_HostApi, ui_view_set_scale),
                "View center setter must follow view scale setter");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_save_pane_info) >
+                   offsetof(KUA_HostApi, ui_view_set_center),
+               "AUI pane-info save must append after view navigation");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_load_pane_info) >
+                   offsetof(KUA_HostApi, ui_aui_save_pane_info),
+               "AUI pane-info load must follow save");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_maximize_pane) >
+                   offsetof(KUA_HostApi, ui_aui_load_pane_info),
+               "AUI pane maximize must follow pane-info load");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_restore_pane) >
+                   offsetof(KUA_HostApi, ui_aui_maximize_pane),
+               "AUI pane restore must follow maximize");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_restore_maximized_pane) >
+                   offsetof(KUA_HostApi, ui_aui_restore_pane),
+               "AUI restore-maximized must follow pane restore");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
