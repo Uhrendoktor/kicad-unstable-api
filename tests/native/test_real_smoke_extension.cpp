@@ -23,19 +23,14 @@
 #include <wx/propgrid/propgrid.h>
 #include <eda_draw_frame.h>
 #include <eda_item.h>
+#include <pcb_base_frame.h>
+#include <board.h>
+#include <sch_screen.h>
 #include <tool/selection.h>
 #endif
 
 namespace
 {
-#if defined(KUA_SMOKE_WITH_WX)
-class KuaSmokeSelectionItem final : public EDA_ITEM
-{
-public:
-    KuaSmokeSelectionItem() : EDA_ITEM(nullptr, NOT_USED) {}
-    wxString GetClass() const override { return wxS("KUA_SMOKE_SELECTION_ITEM"); }
-};
-#endif
 const KUA_HostApi* g_host{};
 int g_window_shown_events = 0;
 int g_window_hidden_events = 0;
@@ -426,13 +421,20 @@ void on_window(const KUA_EditorContext* context)
     auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     SELECTION& native_selection = draw_frame->GetCurrentSelection();
     const int32_t selection_before = static_cast<int32_t>(native_selection.GetSize());
-    KuaSmokeSelectionItem selection_probe;
-    native_selection.Add(&selection_probe);
+    // Reuse a live editor-owned document object. This avoids adding a foreign
+    // EDA_ITEM subclass whose RTTI is not exported across KiCad's KIFACE DSO.
+    EDA_ITEM* selection_probe = nullptr;
+    if (context->editor_kind == KUA_EDITOR_PCB)
+        selection_probe = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
+    else
+        selection_probe = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    if (selection_probe)
+        native_selection.Add(selection_probe);
     const int32_t selection_after_add = static_cast<int32_t>(native_selection.GetSize());
     int32_t selection_probe_index = -1;
     for (uint32_t i = 0; i < native_selection.GetSize(); ++i)
     {
-        if (native_selection[i] == &selection_probe)
+        if (native_selection[i] == selection_probe)
         {
             selection_probe_index = static_cast<int32_t>(i);
             break;
@@ -457,9 +459,11 @@ void on_window(const KUA_EditorContext* context)
               selected_document_uuid, sizeof(selected_document_uuid),
               selected_sheet_path, sizeof(selected_sheet_path))
         : -1;
+    const char* expected_selection_class =
+        context->editor_kind == KUA_EDITOR_PCB ? "BOARD" : "SCH_SCREEN";
     const bool identity_ok = selection_identity_result > 0 &&
         std::string(selected_item_uuid).size() == 36 &&
-        std::string(selected_item_class) == "KUA_SMOKE_SELECTION_ITEM" &&
+        std::string(selected_item_class) == expected_selection_class &&
         std::string(selected_document_uuid).size() == 36 &&
         (context->editor_kind == KUA_EDITOR_PCB || selected_sheet_path[0] != '\0');
     char untouched_uuid[64] = "uuid-sentinel";
@@ -489,7 +493,8 @@ void on_window(const KUA_EditorContext* context)
             0, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0) == -1 &&
         short_buffer_rejected && selection_index_invalid;
 #if defined(KUA_SMOKE_WITH_WX)
-    native_selection.Remove(&selection_probe);
+    if (selection_probe)
+        native_selection.Remove(selection_probe);
     const bool selection_restored =
         static_cast<int32_t>(native_selection.GetSize()) == selection_before;
 #else
@@ -504,7 +509,7 @@ void on_window(const KUA_EditorContext* context)
                   "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d",
                   selection_count, selection_count >= 0 ? 1 : 0, selection_count,
                   identity_ok ? 1 : 0,
-                  std::strcmp(selected_item_class, "KUA_SMOKE_SELECTION_ITEM") == 0 ? 1 : 0,
+                  std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0,
                   std::strlen(selected_item_uuid) == 36 ? 1 : 0,
                   std::strlen(selected_document_uuid) == 36 ? 1 : 0,
                   context->editor_kind == KUA_EDITOR_PCB || selected_sheet_path[0] != '\0' ? 1 : 0,
