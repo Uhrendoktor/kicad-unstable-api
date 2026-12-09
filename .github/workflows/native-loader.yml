@@ -71,7 +71,7 @@ jobs:
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
       KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
@@ -85,9 +85,9 @@ jobs:
             -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
 
       - name: Install compiler, CMake and KiCad build prerequisites
-        timeout-minutes: 7
+        timeout-minutes: 12
         run: |
-          timeout 390s env DEBIAN_FRONTEND=noninteractive apt-get \
+          timeout 690s env DEBIAN_FRONTEND=noninteractive apt-get \
             -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 \
             -o Acquire::Retries=2 -o Dpkg::Use-Pty=0 install -y --no-install-recommends \
             ca-certificates curl build-essential cmake ninja-build git \
