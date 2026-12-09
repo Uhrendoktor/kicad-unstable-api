@@ -252,7 +252,7 @@ jobs:
                                  "sheet_path=1" if editor == "eeschema" else "sheet_path=-1",
                                  "board_counts=1" if editor == "pcbnew" else "board_counts=-1")
               for field in document_fields:
-                  if not any(re.search(rf"(?:^|\\|){re.escape(field)}(?:\\||$)", line)
+                  if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in document_lines):
                       raise SystemExit(f"{editor} document record lacks {field}")
               aui_config_prefix = f"aui-config-ready|editor={1 if editor == 'eeschema' else 2}|"
