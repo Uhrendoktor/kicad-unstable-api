@@ -750,7 +750,8 @@ void on_window(const KUA_EditorContext* context)
     const bool view_state_invalids_ok =
         invalid_view_scale_handle == -1 && invalid_view_center_output == -1 &&
         invalid_view_pixel_output == -1 && invalid_viewport_output == -1 &&
-        invalid_view_refresh_handle == -1 &&
+        invalid_view_refresh_handle == -1;
+    const bool view_navigation_invalids_ok =
         invalid_view_set_scale_handle == -1 && invalid_view_set_scale_zero == -1 &&
         invalid_view_set_scale_non_finite == -1 && invalid_view_set_center_handle == -1 &&
         invalid_view_set_center_non_finite == -1;
@@ -2057,6 +2058,7 @@ void on_window(const KUA_EditorContext* context)
                   "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, document_ops_ok ? 1 : 0, document_path_length, document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
+                  view_navigation_ok ? 1 : 0, view_navigation_invalids_ok ? 1 : 0,
                   view_layer_ops_ok ? 1 : 0, view_layer_invalids_ok ? 1 : 0,
                   selection_ok ? 1 : 0,
                   top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
@@ -2084,12 +2086,8 @@ void on_window(const KUA_EditorContext* context)
                   g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
                   g_property_grid_event_property);
     const bool ui_ok = frame_window && document_ops_ok && document_summary_ok && view_coordinates_ok && view_invalids_ok &&
-                       view_state_ok && view_state_invalids_ok && view_navigation_ok &&
-                       invalid_view_set_scale_handle == -1 &&
-                       invalid_view_set_scale_zero == -1 &&
-                       invalid_view_set_scale_non_finite == -1 &&
-                       invalid_view_set_center_handle == -1 &&
-                       invalid_view_set_center_non_finite == -1 &&
+                       view_state_ok && view_state_invalids_ok &&
+                       view_navigation_ok && view_navigation_invalids_ok &&
                        view_layer_ops_ok && view_layer_invalids_ok && selection_ok &&
                        top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
