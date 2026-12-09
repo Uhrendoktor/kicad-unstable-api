@@ -291,7 +291,7 @@ Expose KiCad accessors through typed requests and opaque handles.
 Implemented read-only baseline:
 - `ui_document_get_path(frame, buffer, capacity)` reads `SCH_SCREEN::GetFileName()` in Eeschema or `BOARD::GetFileName()` in PCB Editor. It returns the required UTF-8 byte count, supports a NULL/zero-capacity length query, NUL-terminates truncated buffers, and returns an empty path for a new unsaved document.
 - `ui_document_is_modified(frame)` reads the active `BASE_SCREEN::IsContentModified()` flag.
-- `ui_schematic_get_current_sheet_path(frame, buffer, capacity)` reads the active Eeschema `SCH_SHEET_PATH` through `PathRef().AsString()` (the exported `KIID_PATH` conversion); it uses the same required-byte-count and bounded NUL-terminated UTF-8 buffer contract as the document path getter and returns `-1` in PCB Editor.
+- `ui_schematic_get_current_sheet_path(frame, buffer, capacity)` reads the active Eeschema screen's unique `SCH_SHEET_INSTANCE::m_Path` using the exported `KIID_PATH::AsString()` conversion. It uses the same required-byte-count and bounded NUL-terminated UTF-8 buffer contract as the document path getter. A shared `SCH_SCREEN` with zero or multiple sheet instances is rejected as ambiguous; PCB Editor also returns `-1`.
 - `ui_board_get_item_counts(frame, footprints, tracks, drawings, zones)` snapshots four native PCB `BOARD` collection sizes into distinct 64-bit output pointers and returns `-1` in Eeschema.
 - These are read-only snapshots, not stable document or object handles. Project/document generation identity, complete schematic hierarchy enumeration, UUID-qualified object lookup and mutable item operations remain open.
 
