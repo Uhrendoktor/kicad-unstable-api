@@ -2267,10 +2267,18 @@ int32_t ui_aui_pane_set_maximized(uint64_t manager_handle, uint64_t window_handl
     if (found <= 0)
         return found;
 
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    auto* manager = manager_entry
+        ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
+    if (!manager)
+        return -1;
+
+    // Use manager operations, not just the pane option bit. These also preserve
+    // wxAUI's hidden-state bookkeeping and restore sibling panes correctly.
     if (maximized)
-        pane->Maximize();
+        manager->MaximizePane(*pane);
     else
-        pane->Restore();
+        manager->RestorePane(*pane);
 
     return 1;
 }
