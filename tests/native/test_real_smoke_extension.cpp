@@ -327,6 +327,9 @@ int initialize(const KUA_HostApi* host)
         !host->ui_aui_pane_get_details || !host->ui_aui_pane_get_caption ||
         !host->ui_aui_pane_set_caption || !host->ui_aui_pane_set_sizes ||
         !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags ||
+        !host->ui_aui_save_pane_info || !host->ui_aui_load_pane_info ||
+        !host->ui_aui_maximize_pane || !host->ui_aui_restore_pane ||
+        !host->ui_aui_restore_maximized_pane ||
         !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
         !host->ui_view_get_viewport || !host->ui_view_refresh ||
         !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon ||
@@ -1376,6 +1379,85 @@ void on_window(const KUA_EditorContext* context)
                                 pane_floating_geometry_set > 0 &&
                                 pane_flags_set > 0 && pane_config_update > 0 &&
                                 pane_details_ok;
+
+    // Save and restore native pane state without replacing the editor-owned window.
+    const int32_t pane_info_required = pane_config_ok
+        ? g_host->ui_aui_save_pane_info(manager, insert_panel, nullptr, 0) : -1;
+    char saved_pane_info[4096]{};
+    const int32_t pane_info_written =
+        pane_info_required > 0 && pane_info_required < static_cast<int32_t>(sizeof(saved_pane_info))
+            ? g_host->ui_aui_save_pane_info(manager, insert_panel,
+                                             saved_pane_info, sizeof(saved_pane_info)) : -1;
+    const bool pane_info_saved = pane_info_written == pane_info_required &&
+        pane_info_written > 0 &&
+        pane_info_written < static_cast<int32_t>(sizeof(saved_pane_info)) &&
+        std::strlen(saved_pane_info) == static_cast<size_t>(pane_info_written);
+    const int32_t pane_caption_overwritten = pane_info_saved
+        ? g_host->ui_aui_pane_set_caption(manager, insert_panel, "KUA temporary pane caption")
+        : -1;
+    const int32_t pane_caption_overwrite_update = pane_caption_overwritten > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    const int32_t pane_info_loaded = pane_caption_overwrite_update > 0
+        ? g_host->ui_aui_load_pane_info(manager, insert_panel, saved_pane_info) : -1;
+    char restored_pane_caption[128]{};
+    const int32_t restored_pane_caption_read = pane_info_loaded > 0
+        ? g_host->ui_aui_pane_get_caption(manager, insert_panel,
+                                           restored_pane_caption, sizeof(restored_pane_caption)) : -1;
+    KUA_AuiPaneDetails restored_pane_details{};
+    restored_pane_details.struct_size = sizeof(restored_pane_details);
+    const int32_t restored_pane_details_read = pane_info_loaded > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &restored_pane_details) : -1;
+    const bool pane_serialization_ok =
+        pane_info_saved && pane_caption_overwritten > 0 &&
+        pane_caption_overwrite_update > 0 && pane_info_loaded > 0 &&
+        restored_pane_caption_read == static_cast<int32_t>(std::strlen(configured_pane_caption)) &&
+        std::strcmp(restored_pane_caption, configured_pane_caption) == 0 &&
+        restored_pane_details_read > 0 &&
+        restored_pane_details.best_width == 230 && restored_pane_details.best_height == 180 &&
+        restored_pane_details.min_width == 110 && restored_pane_details.min_height == 90 &&
+        restored_pane_details.max_width == 510 && restored_pane_details.max_height == 420 &&
+        restored_pane_details.floating_x == 35 && restored_pane_details.floating_y == 45 &&
+        restored_pane_details.floating_width == 700 && restored_pane_details.floating_height == 500 &&
+        restored_pane_details.maximize_button == 1 && restored_pane_details.has_gripper == 1;
+
+    const int32_t pane_maximized = pane_serialization_ok
+        ? g_host->ui_aui_maximize_pane(manager, insert_panel) : -1;
+    KUA_AuiPaneDetails maximized_pane_details{};
+    maximized_pane_details.struct_size = sizeof(maximized_pane_details);
+    const int32_t maximized_pane_details_read = pane_maximized > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &maximized_pane_details) : -1;
+    const int32_t pane_restored = maximized_pane_details_read > 0
+        ? g_host->ui_aui_restore_pane(manager, insert_panel) : -1;
+    KUA_AuiPaneDetails restored_maximize_details{};
+    restored_maximize_details.struct_size = sizeof(restored_maximize_details);
+    const int32_t restored_maximize_details_read = pane_restored > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &restored_maximize_details) : -1;
+    const int32_t pane_maximized_again = restored_maximize_details_read > 0
+        ? g_host->ui_aui_maximize_pane(manager, insert_panel) : -1;
+    const int32_t pane_restore_maximized = pane_maximized_again > 0
+        ? g_host->ui_aui_restore_maximized_pane(manager) : -1;
+    KUA_AuiPaneDetails restore_maximized_details{};
+    restore_maximized_details.struct_size = sizeof(restore_maximized_details);
+    const int32_t restore_maximized_details_read = pane_restore_maximized > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &restore_maximized_details) : -1;
+    const bool pane_maximize_ok =
+        pane_maximized > 0 && maximized_pane_details_read > 0 &&
+        maximized_pane_details.is_maximized == 1 &&
+        pane_restored > 0 && restored_maximize_details_read > 0 &&
+        restored_maximize_details.is_maximized == 0 &&
+        pane_maximized_again > 0 && pane_restore_maximized > 0 &&
+        restore_maximized_details_read > 0 &&
+        restore_maximized_details.is_maximized == 0;
+
+    const bool pane_advanced_invalids_ok =
+        g_host->ui_aui_save_pane_info(0, insert_panel, nullptr, 0) == -1 &&
+        g_host->ui_aui_save_pane_info(manager, insert_panel, nullptr, 1) == -1 &&
+        g_host->ui_aui_load_pane_info(0, insert_panel, saved_pane_info) == -1 &&
+        g_host->ui_aui_load_pane_info(manager, insert_panel, nullptr) == -1 &&
+        g_host->ui_aui_load_pane_info(manager, insert_panel, "not-pane-info") == -1 &&
+        g_host->ui_aui_maximize_pane(0, insert_panel) == -1 &&
+        g_host->ui_aui_restore_pane(0, insert_panel) == -1 &&
+        g_host->ui_aui_restore_maximized_pane(0) == -1;
     const bool pane_config_invalids_ok =
         g_host->ui_aui_pane_get_details(0, insert_panel, &pane_details) == -1 &&
         g_host->ui_aui_pane_get_caption(0, insert_panel, nullptr, 0) == -1 &&
@@ -1423,6 +1505,7 @@ void on_window(const KUA_EditorContext* context)
 
     const int aui_ops_ok =
         aui_enumeration_ok && aui_floating_ok &&
+        pane_serialization_ok && pane_maximize_ok && pane_advanced_invalids_ok &&
         pane_state_read > 0 && pane_state.is_ok == 1 && pane_state.is_shown == 1 &&
         pane_state.direction == KUA_AUI_RIGHT && pane_state.layer == 1 &&
         pane_state.is_movable == 1 && pane_state.is_resizable == 1 &&
@@ -2130,7 +2213,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[3072]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
+                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, document_ops_ok ? 1 : 0, document_path_length, document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   view_navigation_ok ? 1 : 0, view_navigation_invalids_ok ? 1 : 0,
@@ -2146,7 +2229,9 @@ void on_window(const KUA_EditorContext* context)
                   common_window_ops_ok, sizer_replacement_ok, sizer_owner_destroyed_ok,
                   sizer_ownership_ok, manager != 0, aui_owner_lifetime_ok, pane_added,
                   aui_updated, aui_enumeration_ok, pane_count, enumerated_panes,
-                  aui_floating_ok, pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
+                  aui_floating_ok, pane_serialization_ok ? 1 : 0,
+                   pane_maximize_ok ? 1 : 0, pane_advanced_invalids_ok ? 1 : 0,
+                   pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
                   menu_callback_count, menu_unbound, property_result, property_typed_result > 0 ? 1 : 0,
                   property_attributes_result > 0 ? 1 : 0,
                   property_categories_result > 0 ? 1 : 0,
