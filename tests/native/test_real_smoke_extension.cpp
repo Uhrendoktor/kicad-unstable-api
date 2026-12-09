@@ -445,6 +445,50 @@ void on_window(const KUA_EditorContext* context)
     const int32_t selection_after_add = -1;
     const int32_t selection_probe_index = -1;
 #endif
+    std::string expected_item_uuid;
+    std::string expected_document_uuid;
+    std::string expected_sheet_path;
+#if defined(KUA_SMOKE_WITH_WX)
+    if (selection_probe)
+        expected_item_uuid = selection_probe->m_Uuid.AsStdString();
+
+    if (context->editor_kind == KUA_EDITOR_PCB)
+    {
+        auto* board = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
+        if (board)
+            expected_document_uuid = board->m_Uuid.AsStdString();
+    }
+    else
+    {
+        auto* screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+        if (screen)
+        {
+            const auto& sheet_instances = screen->GetSheetInstances();
+            if (sheet_instances.empty())
+            {
+                const KIID& root_uuid = screen->GetUuid();
+                expected_document_uuid = root_uuid.AsStdString();
+                KIID_PATH root_path;
+                root_path.push_back(root_uuid);
+                const auto path_utf8 = root_path.AsString().utf8_str();
+                expected_sheet_path = path_utf8.data() ? path_utf8.data() : "";
+            }
+            else
+            {
+                const KIID_PATH& path = sheet_instances.front().m_Path;
+                if (!path.empty())
+                {
+                    expected_document_uuid = path.front().AsStdString();
+                    if (sheet_instances.size() == 1)
+                    {
+                        const auto path_utf8 = path.AsString().utf8_str();
+                        expected_sheet_path = path_utf8.data() ? path_utf8.data() : "";
+                    }
+                }
+            }
+        }
+    }
+#endif
     char selected_item_uuid[64]{};
     char selected_item_class[128]{};
     char selected_document_uuid[64]{};
@@ -461,11 +505,16 @@ void on_window(const KUA_EditorContext* context)
         : -1;
     const char* expected_selection_class =
         context->editor_kind == KUA_EDITOR_PCB ? "BOARD" : "SCH_SCREEN";
+    const bool item_uuid_matches = expected_item_uuid.size() == 36 &&
+        std::string(selected_item_uuid) == expected_item_uuid;
+    const bool document_uuid_matches = expected_document_uuid.size() == 36 &&
+        std::string(selected_document_uuid) == expected_document_uuid;
+    const bool sheet_path_matches =
+        std::string(selected_sheet_path) == expected_sheet_path;
     const bool identity_ok = selection_identity_result > 0 &&
-        std::string(selected_item_uuid).size() == 36 &&
+        item_uuid_matches &&
         std::string(selected_item_class) == expected_selection_class &&
-        std::string(selected_document_uuid).size() == 36 &&
-        (context->editor_kind == KUA_EDITOR_PCB || selected_sheet_path[0] != '\0');
+        document_uuid_matches && sheet_path_matches;
     char untouched_uuid[64] = "uuid-sentinel";
     char untouched_class[128] = "class-sentinel";
     char untouched_document[64] = "document-sentinel";
@@ -510,9 +559,9 @@ void on_window(const KUA_EditorContext* context)
                   selection_count, selection_count >= 0 ? 1 : 0, selection_count,
                   identity_ok ? 1 : 0,
                   std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0,
-                  std::strlen(selected_item_uuid) == 36 ? 1 : 0,
-                  std::strlen(selected_document_uuid) == 36 ? 1 : 0,
-                  context->editor_kind == KUA_EDITOR_PCB || selected_sheet_path[0] != '\0' ? 1 : 0,
+                  item_uuid_matches ? 1 : 0,
+                  document_uuid_matches ? 1 : 0,
+                  sheet_path_matches ? 1 : 0,
                   selection_invalids_ok ? 1 : 0, selection_restored ? 1 : 0);
     record(selection_ok ? "selection-ready" : "selection-failed",
            context->editor_kind, selection_details);
