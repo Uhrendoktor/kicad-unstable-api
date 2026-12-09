@@ -3646,6 +3646,8 @@ int32_t ui_selection_get_count(uint64_t) { return -1; }
 int32_t ui_selection_get_item_identity(uint64_t, uint32_t, char*, uint32_t,
                                         char*, uint32_t, char*, uint32_t,
                                         char*, uint32_t) { return -1; }
+int32_t ui_view_set_scale(uint64_t, double) { return -1; }
+int32_t ui_view_set_center(uint64_t, double, double) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -4187,6 +4189,38 @@ int32_t ui_view_refresh(uint64_t editor_frame_handle)
     return 1;
 }
 
+int32_t ui_view_set_scale(uint64_t editor_frame_handle, double scale)
+{
+    if (!on_gui_thread() || !std::isfinite(scale) || scale <= 0.0)
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    EDA_DRAW_PANEL_GAL* canvas = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
+        return -1;
+
+    // Preserve native VIEW min/max scale clamping and anchor-at-center behavior.
+    view->SetScale(scale);
+    canvas->Refresh(false);
+    return 1;
+}
+
+int32_t ui_view_set_center(uint64_t editor_frame_handle, double center_x, double center_y)
+{
+    if (!on_gui_thread() || !std::isfinite(center_x) || !std::isfinite(center_y))
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    EDA_DRAW_PANEL_GAL* canvas = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
+        return -1;
+
+    // VIEW applies its native drawing-boundary clamping.
+    view->SetCenter(VECTOR2D(center_x, center_y));
+    canvas->Refresh(false);
+    return 1;
+}
+
 int32_t ui_view_set_layer_visible(uint64_t editor_frame_handle, int32_t layer,
                                   int32_t visible)
 {
@@ -4386,6 +4420,8 @@ KUA_HostApi make_host_api()
     host.ui_board_get_item_counts = &ui_board_get_item_counts;
     host.ui_selection_get_count = &ui_selection_get_count;
     host.ui_selection_get_item_identity = &ui_selection_get_item_identity;
+    host.ui_view_set_scale = &ui_view_set_scale;
+    host.ui_view_set_center = &ui_view_set_center;
     return host;
 }
 
