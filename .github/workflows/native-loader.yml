@@ -349,7 +349,7 @@ jobs:
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in overlay_lines):
                       raise SystemExit(f"{editor} overlay-ready record lacks {field}")
-              for field in ("document=1", "menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1", "property_grid_categories=1", "property_grid_events=1", "property_grid_event_owner_cleanup_armed=1", "view_coordinates=1", "view_invalids=1", "view_state=1", "view_state_invalids=1", "view_layer_ops=1", "view_layer_invalids=1"):
+              for field in ("document=1", "menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1", "property_grid_categories=1", "property_grid_events=1", "property_grid_event_owner_cleanup_armed=1", "view_coordinates=1", "view_invalids=1", "view_state=1", "view_state_invalids=1", "view_navigation=1", "view_navigation_invalids=1", "view_layer_ops=1", "view_layer_invalids=1"):
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")
