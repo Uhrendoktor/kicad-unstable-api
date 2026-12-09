@@ -47,6 +47,9 @@ if(KUA_SMOKE_WITH_WX)
             ${KUA_KICAD_INCLUDE_DIRS})
     endif()
 
+    # The pinned KiCad headers are compiled as C++20 (for example
+    # EDA_DRAW_FRAME uses std::ranges and std::set::contains).
+    target_compile_features(kua_real_smoke_extension PRIVATE cxx_std_20)
     target_compile_definitions(kua_real_smoke_extension PRIVATE KUA_SMOKE_WITH_WX=1)
     target_link_libraries(kua_real_smoke_extension PRIVATE ${wxWidgets_LIBRARIES})
 endif()
