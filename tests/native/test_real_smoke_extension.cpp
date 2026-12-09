@@ -719,13 +719,26 @@ void on_window(const KUA_EditorContext* context)
         ? g_host->ui_view_set_scale(frame_window, view_scale) : -1;
     const int32_t view_restore_refresh_result = frame_window
         ? g_host->ui_view_refresh(frame_window) : -1;
+    double restored_view_scale = 0.0;
+    double restored_view_center_x = 0.0;
+    double restored_view_center_y = 0.0;
+    const int32_t restored_view_scale_result = frame_window
+        ? g_host->ui_view_get_scale(frame_window, &restored_view_scale) : -1;
+    const int32_t restored_view_center_result = frame_window
+        ? g_host->ui_view_get_center(frame_window, &restored_view_center_x,
+                                     &restored_view_center_y) : -1;
+    const bool view_restore_matches =
+        restored_view_scale_result > 0 && restored_view_center_result > 0 &&
+        std::fabs(restored_view_scale - view_scale) <= (std::fabs(view_scale) + 1.0) * 1e-9 &&
+        std::fabs(restored_view_center_x - view_center_x) <= (std::fabs(view_center_x) + 1.0) * 1e-9 &&
+        std::fabs(restored_view_center_y - view_center_y) <= (std::fabs(view_center_y) + 1.0) * 1e-9;
     const bool view_navigation_ok =
         view_set_scale_result > 0 && view_scale_after_set_result > 0 &&
         std::isfinite(view_scale_after_set) && view_scale_after_set > 0.0 &&
         view_set_center_result > 0 && view_center_after_set_result > 0 &&
         std::isfinite(view_center_x_after_set) && std::isfinite(view_center_y_after_set) &&
         view_restore_center_result > 0 && view_restore_scale_result > 0 &&
-        view_restore_refresh_result > 0;
+        view_restore_refresh_result > 0 && view_restore_matches;
 
     const int32_t invalid_view_set_scale_handle =
         g_host->ui_view_set_scale(0, 1.0);
