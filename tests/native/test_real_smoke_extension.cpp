@@ -21,6 +21,7 @@
 #include <wx/weakref.h>
 #include <wx/timer.h>
 #include <wx/propgrid/propgrid.h>
+#include <wx/string.h>
 #include <eda_draw_frame.h>
 #include <eda_item.h>
 #include <pcb_base_frame.h>
@@ -470,7 +471,8 @@ void on_window(const KUA_EditorContext* context)
                 expected_document_uuid = root_uuid.AsStdString();
                 KIID_PATH root_path;
                 root_path.push_back(root_uuid);
-                const auto path_utf8 = root_path.AsString().utf8_str();
+                const wxString root_path_string = root_path.AsString();
+                const auto path_utf8 = root_path_string.utf8_str();
                 expected_sheet_path = path_utf8.data() ? path_utf8.data() : "";
             }
             else
@@ -481,7 +483,8 @@ void on_window(const KUA_EditorContext* context)
                     expected_document_uuid = path.front().AsStdString();
                     if (sheet_instances.size() == 1)
                     {
-                        const auto path_utf8 = path.AsString().utf8_str();
+                        const wxString sheet_path_string = path.AsString();
+                        const auto path_utf8 = sheet_path_string.utf8_str();
                         expected_sheet_path = path_utf8.data() ? path_utf8.data() : "";
                     }
                 }
