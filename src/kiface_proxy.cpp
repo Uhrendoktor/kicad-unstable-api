@@ -3823,7 +3823,7 @@ int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* 
     return -1;
 #else
     auto* schematic_frame = static_cast<SCH_EDIT_FRAME*>(frame);
-    const wxString path = schematic_frame->GetCurrentSheet().PathAsString();
+    const wxString path = schematic_frame->GetCurrentSheet().PathRef().AsString();
     return copy_utf8_with_length(path, buffer, capacity);
 #endif
 }
