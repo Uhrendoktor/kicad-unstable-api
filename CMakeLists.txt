@@ -36,6 +36,17 @@ option(KUA_SMOKE_WITH_WX "Build the real-editor smoke extension against wxWidget
 if(KUA_SMOKE_WITH_WX)
     find_package(wxWidgets REQUIRED COMPONENTS core base aui)
     include(${wxWidgets_USE_FILE})
+
+    # The live smoke fixture may include KiCad-owned headers to seed a native
+    # SELECTION with a temporary EDA_ITEM. The exact-source workflow passes the
+    # source translation-unit include paths from KiCad's compile_commands.json.
+    set(KUA_KICAD_INCLUDE_DIRS "" CACHE STRING
+        "Semicolon-separated KiCad include directories for the live smoke fixture")
+    if(KUA_KICAD_INCLUDE_DIRS)
+        target_include_directories(kua_real_smoke_extension SYSTEM PRIVATE
+            ${KUA_KICAD_INCLUDE_DIRS})
+    endif()
+
     target_compile_definitions(kua_real_smoke_extension PRIVATE KUA_SMOKE_WITH_WX=1)
     target_link_libraries(kua_real_smoke_extension PRIVATE ${wxWidgets_LIBRARIES})
 endif()
