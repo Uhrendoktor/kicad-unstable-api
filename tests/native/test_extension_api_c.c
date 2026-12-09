@@ -309,6 +309,15 @@ _Static_assert(offsetof(KUA_HostApi, ui_aui_restore_pane) >
 _Static_assert(offsetof(KUA_HostApi, ui_aui_restore_maximized_pane) >
                    offsetof(KUA_HostApi, ui_aui_restore_pane),
                "AUI restore-maximized must follow pane restore");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_apply_preset) >
+                   offsetof(KUA_HostApi, ui_aui_restore_maximized_pane),
+               "AUI preset must append after existing manager methods");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_icon) >
+                   offsetof(KUA_HostApi, ui_aui_pane_apply_preset),
+               "AUI icon setter must follow preset");
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_clear_icon) >
+                   offsetof(KUA_HostApi, ui_aui_pane_set_icon),
+               "AUI icon clear must follow icon setter");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

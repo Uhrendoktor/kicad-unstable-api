@@ -330,6 +330,8 @@ int initialize(const KUA_HostApi* host)
         !host->ui_aui_save_pane_info || !host->ui_aui_load_pane_info ||
         !host->ui_aui_maximize_pane || !host->ui_aui_restore_pane ||
         !host->ui_aui_restore_maximized_pane ||
+        !host->ui_aui_pane_apply_preset || !host->ui_aui_pane_set_icon ||
+        !host->ui_aui_pane_clear_icon ||
         !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
         !host->ui_view_get_viewport || !host->ui_view_refresh ||
         !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon ||
@@ -1375,6 +1377,19 @@ void on_window(const KUA_EditorContext* context)
         pane_details.destroy_on_close == 1 && pane_details.dock_fixed == 1 &&
         pane_details.top_dockable == 1 && pane_details.bottom_dockable == 0 &&
         pane_details.left_dockable == 0 && pane_details.right_dockable == 1;
+
+    // Older extensions may provide only the original pane-details prefix.
+    // The getter must accept that size and leave appended fields untouched.
+    KUA_AuiPaneDetails legacy_pane_details{};
+    legacy_pane_details.struct_size = offsetof(KUA_AuiPaneDetails, is_toolbar);
+    legacy_pane_details.is_toolbar = 12345;
+    legacy_pane_details.has_icon = 23456;
+    const int32_t legacy_pane_read =
+        g_host->ui_aui_pane_get_details(manager, insert_panel, &legacy_pane_details);
+    const bool pane_details_prefix_compat =
+        legacy_pane_read > 0 && legacy_pane_details.is_toolbar == 12345 &&
+        legacy_pane_details.has_icon == 23456;
+
     const bool pane_config_ok = pane_caption_ok && pane_sizes_set > 0 &&
                                 pane_floating_geometry_set > 0 &&
                                 pane_flags_set > 0 && pane_config_update > 0 &&
@@ -1449,6 +1464,109 @@ void on_window(const KUA_EditorContext* context)
         restore_maximized_details_read > 0 &&
         restore_maximized_details.is_maximized == 0;
 
+    // Exercise native wxAuiPaneInfo presets, maximize/restore and a caller-owned
+    // RGBA icon. Each mutation is committed through wxAuiManager::Update.
+    const int32_t toolbar_preset = pane_details_read > 0
+        ? g_host->ui_aui_pane_apply_preset(manager, insert_panel,
+                                           KUA_AUI_PANE_PRESET_TOOLBAR) : -1;
+    const int32_t toolbar_update = toolbar_preset > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneDetails toolbar_details{};
+    toolbar_details.struct_size = sizeof(toolbar_details);
+    const int32_t toolbar_read = toolbar_update > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &toolbar_details) : -1;
+    const bool toolbar_preset_ok = toolbar_read > 0 && toolbar_details.is_toolbar == 1;
+
+    // wxAuiPaneInfo::DefaultPane() is additive: it preserves the toolbar
+    // option when called after ToolbarPane(). Verify that native behavior.
+    const int32_t default_after_toolbar = toolbar_read > 0
+        ? g_host->ui_aui_pane_apply_preset(manager, insert_panel,
+                                           KUA_AUI_PANE_PRESET_DEFAULT) : -1;
+    const int32_t default_toolbar_update = default_after_toolbar > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneDetails default_toolbar_details{};
+    default_toolbar_details.struct_size = sizeof(default_toolbar_details);
+    const int32_t default_toolbar_read = default_toolbar_update > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel,
+                                          &default_toolbar_details) : -1;
+    const bool default_preserves_toolbar_ok =
+        default_toolbar_read > 0 && default_toolbar_details.is_toolbar == 1;
+
+    const int32_t center_preset = default_toolbar_read > 0
+        ? g_host->ui_aui_pane_apply_preset(manager, insert_panel,
+                                           KUA_AUI_PANE_PRESET_CENTER) : -1;
+    const int32_t center_update = center_preset > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneState center_state{};
+    center_state.struct_size = sizeof(center_state);
+    const int32_t center_read = center_update > 0
+        ? g_host->ui_aui_get_pane_state(manager, insert_panel, &center_state) : -1;
+    KUA_AuiPaneDetails center_details{};
+    center_details.struct_size = sizeof(center_details);
+    const int32_t center_details_read = center_read > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &center_details) : -1;
+    const bool center_preset_ok = center_read > 0 && center_details_read > 0 &&
+        center_state.direction == KUA_AUI_CENTER && center_details.is_toolbar == 0;
+
+    const int32_t default_preset = center_details_read > 0
+        ? g_host->ui_aui_pane_apply_preset(manager, insert_panel,
+                                           KUA_AUI_PANE_PRESET_DEFAULT) : -1;
+    const int32_t default_update = default_preset > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneDetails default_details{};
+    default_details.struct_size = sizeof(default_details);
+    const int32_t default_read = default_update > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &default_details) : -1;
+    const bool default_preset_ok = default_read > 0 &&
+        default_details.is_toolbar == 0 && default_details.caption_visible == 1 &&
+        default_details.pane_border == 1 && default_details.close_button == 1;
+
+    const bool maximize_ok = pane_maximize_ok;
+    const bool restore_ok = pane_maximize_ok;
+
+    const uint8_t pane_icon_rgba[16] = {
+        255, 0, 0, 255, 0, 255, 0, 255,
+        0, 0, 255, 255, 255, 255, 0, 128
+    };
+    const int32_t icon_set = default_read > 0
+        ? g_host->ui_aui_pane_set_icon(manager, insert_panel,
+                                       pane_icon_rgba, 2, 2, sizeof(pane_icon_rgba)) : -1;
+    const int32_t icon_update = icon_set > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneDetails icon_details{};
+    icon_details.struct_size = sizeof(icon_details);
+    const int32_t icon_read = icon_update > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &icon_details) : -1;
+    const bool icon_set_ok = icon_read > 0 && icon_details.has_icon == 1;
+
+    const int32_t icon_clear = icon_read > 0
+        ? g_host->ui_aui_pane_clear_icon(manager, insert_panel) : -1;
+    const int32_t icon_clear_update = icon_clear > 0
+        ? g_host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneDetails no_icon_details{};
+    no_icon_details.struct_size = sizeof(no_icon_details);
+    const int32_t no_icon_read = icon_clear_update > 0
+        ? g_host->ui_aui_pane_get_details(manager, insert_panel, &no_icon_details) : -1;
+    const bool icon_clear_ok = no_icon_read > 0 && no_icon_details.has_icon == 0;
+
+    const bool pane_advanced_ok =
+        toolbar_preset_ok && default_preserves_toolbar_ok &&
+        center_preset_ok && default_preset_ok &&
+        maximize_ok && restore_ok && icon_set_ok && icon_clear_ok &&
+        pane_details_prefix_compat;
+
+    const uint8_t invalid_icon_rgba[4] = {0, 0, 0, 255};
+    const bool pane_presets_icons_invalids_ok =
+        g_host->ui_aui_pane_apply_preset(0, insert_panel,
+                                         KUA_AUI_PANE_PRESET_DEFAULT) == -1 &&
+        g_host->ui_aui_pane_apply_preset(manager, insert_panel, 99u) == -1 &&
+        g_host->ui_aui_pane_set_icon(0, insert_panel, invalid_icon_rgba, 1, 1, 4) == -1 &&
+        g_host->ui_aui_pane_set_icon(manager, insert_panel, nullptr, 1, 1, 4) == -1 &&
+        g_host->ui_aui_pane_set_icon(manager, insert_panel, invalid_icon_rgba, 1, 1, 3) == -1 &&
+        g_host->ui_aui_pane_set_icon(manager, insert_panel, invalid_icon_rgba, 0, 1, 4) == -1 &&
+        g_host->ui_aui_pane_set_icon(manager, insert_panel, invalid_icon_rgba, 257, 1, 1028) == -1 &&
+        g_host->ui_aui_pane_clear_icon(0, insert_panel) == -1;
+
     const bool pane_advanced_invalids_ok =
         g_host->ui_aui_save_pane_info(0, insert_panel, nullptr, 0) == -1 &&
         g_host->ui_aui_save_pane_info(manager, insert_panel, nullptr, 1) == -1 &&
@@ -1468,15 +1586,23 @@ void on_window(const KUA_EditorContext* context)
                                                   0, 0, -2, -2) == -1 &&
         g_host->ui_aui_pane_set_flags(manager, insert_panel, 0x80000000u, 0) == -1 &&
         g_host->ui_aui_pane_set_flags(manager, insert_panel,
-                                      KUA_AUI_CLOSE_BUTTON, KUA_AUI_PIN_BUTTON) == -1;
-    char pane_config_details[512]{};
+                                      KUA_AUI_CLOSE_BUTTON, KUA_AUI_PIN_BUTTON) == -1 &&
+        pane_presets_icons_invalids_ok;
+    char pane_config_details[1024]{};
     std::snprintf(pane_config_details, sizeof(pane_config_details),
-                  "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|invalids=%d",
+                  "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|compat=%d|toolbar=%d|default_preserves_toolbar=%d|center=%d|default=%d|maximize=%d|restore=%d|icon_set=%d|icon_clear=%d|advanced=%d|advanced_invalids=%d|serialization_invalids=%d|invalids=%d",
                   pane_caption_ok ? 1 : 0, pane_sizes_set > 0 ? 1 : 0,
                   pane_floating_geometry_set > 0 ? 1 : 0,
                   pane_flags_set > 0 ? 1 : 0, pane_details_ok ? 1 : 0,
-                  pane_config_invalids_ok ? 1 : 0);
-    record(pane_config_ok && pane_config_invalids_ok
+                  pane_details_prefix_compat ? 1 : 0,
+                  toolbar_preset_ok ? 1 : 0, default_preserves_toolbar_ok ? 1 : 0,
+                  center_preset_ok ? 1 : 0, default_preset_ok ? 1 : 0,
+                  pane_maximize_ok ? 1 : 0, pane_maximize_ok ? 1 : 0,
+                  icon_set_ok ? 1 : 0, icon_clear_ok ? 1 : 0,
+                  pane_advanced_ok ? 1 : 0, pane_presets_icons_invalids_ok ? 1 : 0,
+                  pane_advanced_invalids_ok ? 1 : 0, pane_config_invalids_ok ? 1 : 0);
+    record(pane_config_ok && pane_config_invalids_ok && pane_advanced_ok &&
+               pane_presets_icons_invalids_ok && pane_advanced_invalids_ok
                ? "aui-config-ready" : "aui-config-failed",
            context->editor_kind, pane_config_details);
 
@@ -1519,7 +1645,8 @@ void on_window(const KUA_EditorContext* context)
         inserted_pane_state_read > 0 && inserted_pane_state.is_ok == 1 &&
         inserted_pane_state.direction == KUA_AUI_RIGHT &&
         pane_repositioned > 0 && reposition_update > 0 &&
-        pane_config_ok && pane_config_invalids_ok &&
+        pane_config_ok && pane_config_invalids_ok && pane_advanced_ok &&
+        pane_presets_icons_invalids_ok &&
         invalid_insert_level == -1 &&
         insert_panel_detached > 0 && insert_panel_destroyed > 0 &&
         insert_panel_stale == -1;

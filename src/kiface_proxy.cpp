@@ -39,6 +39,8 @@
 #  include <geometry/eda_angle.h>
 #  include <gal/color4d.h>
 #  include <wx/string.h>
+#  include <wx/image.h>
+#  include <wx/bitmap.h>
 #  include <tool/selection.h>
 #  include <tool/tools_holder.h>
 #  include <eda_item.h>
@@ -2049,7 +2051,8 @@ int32_t valid_aui_size_pair(int32_t width, int32_t height)
 int32_t ui_aui_pane_get_details(uint64_t manager_handle, uint64_t window_handle,
                                 KUA_AuiPaneDetails* details)
 {
-    if (!details || details->struct_size < sizeof(KUA_AuiPaneDetails))
+    constexpr uint32_t kBaseDetailsSize = offsetof(KUA_AuiPaneDetails, is_toolbar);
+    if (!details || details->struct_size < kBaseDetailsSize)
         return -1;
 
     wxAuiPaneInfo* pane = nullptr;
@@ -2082,6 +2085,12 @@ int32_t ui_aui_pane_get_details(uint64_t manager_handle, uint64_t window_handle,
     details->bottom_dockable = pane->IsBottomDockable() ? 1 : 0;
     details->left_dockable = pane->IsLeftDockable() ? 1 : 0;
     details->right_dockable = pane->IsRightDockable() ? 1 : 0;
+    if (details->struct_size >=
+        offsetof(KUA_AuiPaneDetails, is_toolbar) + sizeof(details->is_toolbar))
+        details->is_toolbar = pane->IsToolbar() ? 1 : 0;
+    if (details->struct_size >=
+        offsetof(KUA_AuiPaneDetails, has_icon) + sizeof(details->has_icon))
+        details->has_icon = pane->icon.IsOk() ? 1 : 0;
     return 1;
 }
 
@@ -2348,6 +2357,99 @@ int32_t ui_aui_restore_maximized_pane(uint64_t manager_handle)
         return -1;
     manager->RestoreMaximizedPane();
     manager->Update();
+    return 1;
+}
+
+int32_t ui_aui_pane_apply_preset(uint64_t manager_handle, uint64_t window_handle,
+                                        uint32_t preset)
+{
+    if (preset > KUA_AUI_PANE_PRESET_CENTER)
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    switch (preset)
+    {
+    case KUA_AUI_PANE_PRESET_DEFAULT:
+        pane->DefaultPane();
+        break;
+    case KUA_AUI_PANE_PRESET_TOOLBAR:
+        pane->ToolbarPane();
+        break;
+    case KUA_AUI_PANE_PRESET_CENTER:
+        pane->CenterPane();
+        break;
+    default:
+        return -1;
+    }
+
+    return 1;
+}
+
+int32_t ui_aui_pane_set_icon(uint64_t manager_handle, uint64_t window_handle,
+                             const uint8_t* rgba_pixels, uint32_t width,
+                             uint32_t height, uint32_t byte_count)
+{
+    if (!on_gui_thread() || !rgba_pixels || width == 0 || height == 0 ||
+        width > 256 || height > 256)
+        return -1;
+
+    const uint64_t expected_bytes = static_cast<uint64_t>(width) *
+                                    static_cast<uint64_t>(height) * 4u;
+    if (expected_bytes > 256u * 256u * 4u || expected_bytes != byte_count)
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    wxImage image(static_cast<int>(width), static_cast<int>(height), false);
+    if (!image.IsOk())
+        return -1;
+
+    unsigned char* rgb = image.GetData();
+    if (!rgb)
+        return -1;
+
+    image.InitAlpha();
+    unsigned char* alpha = image.GetAlpha();
+    if (!alpha)
+        return -1;
+
+    for (uint64_t pixel = 0; pixel < static_cast<uint64_t>(width) * height; ++pixel)
+    {
+        const uint64_t source = pixel * 4u;
+        const uint64_t destination = pixel * 3u;
+        rgb[destination] = rgba_pixels[source];
+        rgb[destination + 1] = rgba_pixels[source + 1];
+        rgb[destination + 2] = rgba_pixels[source + 2];
+        alpha[pixel] = rgba_pixels[source + 3];
+    }
+
+    wxBitmap bitmap(image);
+    if (!bitmap.IsOk())
+        return -1;
+
+    const wxBitmapBundle bundle = wxBitmapBundle::FromBitmap(bitmap);
+    if (!bundle.IsOk())
+        return -1;
+
+    pane->Icon(bundle);
+    return 1;
+}
+
+int32_t ui_aui_pane_clear_icon(uint64_t manager_handle, uint64_t window_handle)
+{
+    wxAuiPaneInfo* pane = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane);
+    if (found <= 0)
+        return found;
+
+    pane->Icon(wxBitmapBundle());
     return 1;
 }
 
@@ -3718,6 +3820,10 @@ int32_t ui_aui_pane_set_caption(uint64_t, uint64_t, const char*) { return -1; }
 int32_t ui_aui_pane_set_sizes(uint64_t, uint64_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t) { return -1; }
 int32_t ui_aui_pane_set_floating_geometry(uint64_t, uint64_t, int32_t, int32_t, int32_t, int32_t) { return -1; }
 int32_t ui_aui_pane_set_flags(uint64_t, uint64_t, uint32_t, uint32_t) { return -1; }
+int32_t ui_aui_pane_apply_preset(uint64_t, uint64_t, uint32_t) { return -1; }
+int32_t ui_aui_pane_set_icon(uint64_t, uint64_t, const uint8_t*, uint32_t,
+                             uint32_t, uint32_t) { return -1; }
+int32_t ui_aui_pane_clear_icon(uint64_t, uint64_t) { return -1;}
 int32_t ui_aui_save_pane_info(uint64_t, uint64_t, char*, uint32_t) { return -1; }
 int32_t ui_aui_load_pane_info(uint64_t, uint64_t, const char*) { return -1; }
 int32_t ui_aui_maximize_pane(uint64_t, uint64_t) { return -1; }
@@ -4550,6 +4656,9 @@ KUA_HostApi make_host_api()
     host.ui_aui_pane_set_sizes = &ui_aui_pane_set_sizes;
     host.ui_aui_pane_set_floating_geometry = &ui_aui_pane_set_floating_geometry;
     host.ui_aui_pane_set_flags = &ui_aui_pane_set_flags;
+    host.ui_aui_pane_apply_preset = &ui_aui_pane_apply_preset;
+    host.ui_aui_pane_set_icon = &ui_aui_pane_set_icon;
+    host.ui_aui_pane_clear_icon = &ui_aui_pane_clear_icon;
     host.ui_aui_save_pane_info = &ui_aui_save_pane_info;
     host.ui_aui_load_pane_info = &ui_aui_load_pane_info;
     host.ui_aui_maximize_pane = &ui_aui_maximize_pane;

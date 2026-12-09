@@ -56,6 +56,8 @@ int initialize(const KUA_HostApi* host)
         !host->ui_aui_save_pane_info || !host->ui_aui_load_pane_info ||
         !host->ui_aui_maximize_pane || !host->ui_aui_restore_pane ||
         !host->ui_aui_restore_maximized_pane ||
+        !host->ui_aui_pane_apply_preset || !host->ui_aui_pane_set_icon ||
+        !host->ui_aui_pane_clear_icon ||
         !host->ui_properties_get_panel || !host->ui_properties_get_grid ||
         !host->ui_property_grid_append_string || !host->ui_property_grid_delete ||
         !host->ui_view_to_world || !host->ui_view_to_screen ||
@@ -157,6 +159,13 @@ int initialize(const KUA_HostApi* host)
         host->ui_aui_maximize_pane(0, 0) != -1 ||
         host->ui_aui_restore_pane(0, 0) != -1 ||
         host->ui_aui_restore_maximized_pane(0) != -1 ||
+        host->ui_aui_pane_apply_preset(0, 0, KUA_AUI_PANE_PRESET_DEFAULT) != -1 ||
+        host->ui_aui_pane_apply_preset(0, 0, 99u) != -1 ||
+        host->ui_aui_pane_set_icon(0, 0, nullptr, 1, 1, 4) != -1 ||
+        host->ui_aui_pane_set_icon(0, 0, reinterpret_cast<const uint8_t*>("1234"), 1, 1, 3) != -1 ||
+        host->ui_aui_pane_set_icon(0, 0, reinterpret_cast<const uint8_t*>("1234"), 0, 1, 4) != -1 ||
+        host->ui_aui_pane_set_icon(0, 0, reinterpret_cast<const uint8_t*>("1234"), 257, 1, 1028) != -1 ||
+        host->ui_aui_pane_clear_icon(0, 0) != -1 ||
         host->ui_aui_save_perspective(0, nullptr, 0) != -1 ||
         host->ui_aui_load_perspective(0, "", 1) != -1 ||
         host->ui_properties_get_panel(0) != 0 ||
