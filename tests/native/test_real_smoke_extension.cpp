@@ -556,7 +556,7 @@ void on_window(const KUA_EditorContext* context)
     char selection_details[1024]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
-    if (context->editor_kind == KUA_EDITOR_EESCHEMA)
+    if (context->editor_kind == KUA_EDITOR_SCHEMATIC)
     {
         auto* screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
         if (screen)
