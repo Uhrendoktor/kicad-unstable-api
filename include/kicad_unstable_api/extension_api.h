@@ -567,6 +567,15 @@ typedef struct KUA_HostApi
         char* item_class, uint32_t item_class_capacity,
         char* document_uuid, uint32_t document_uuid_capacity,
         char* sheet_path, uint32_t sheet_path_capacity);
+
+    /* Change GAL VIEW zoom and world-space center. Scale must be positive and
+       finite; KiCad applies its native min/max scale clamp. Center is expressed
+       in world-space IU and is clamped by the native VIEW drawing boundary.
+       Calls are GUI-thread only, refresh the owning canvas, and return 1 on
+       dispatch or -1 for invalid handles/arguments. */
+    int32_t (*ui_view_set_scale)(uint64_t editor_frame, double scale);
+    int32_t (*ui_view_set_center)(uint64_t editor_frame, double center_x,
+                                  double center_y);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
