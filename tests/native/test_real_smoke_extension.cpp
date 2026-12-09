@@ -408,6 +408,59 @@ void on_window(const KUA_EditorContext* context)
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
     const uint64_t frame_window = g_host->ui_window_get_handle(context->frame);
 
+    // Read-only active-document queries must use the live editor frame and native
+    // document model; neither path exposes a KiCad object pointer to the extension.
+    char document_path[4096]{};
+    const int32_t document_path_bytes = frame_window
+        ? g_host->ui_editor_get_document_path(frame_window, document_path, sizeof(document_path))
+        : -1;
+    const int32_t document_modified = frame_window
+        ? g_host->ui_editor_is_document_modified(frame_window) : -1;
+    const bool document_path_ok = document_path_bytes >= 0 &&
+        static_cast<size_t>(document_path_bytes) < sizeof(document_path) &&
+        std::strlen(document_path) == static_cast<size_t>(document_path_bytes);
+    const bool document_modified_ok = document_modified == 0 || document_modified == 1;
+
+    char current_sheet_path[4096]{};
+    const int32_t current_sheet_path_bytes = frame_window
+        ? g_host->ui_schematic_get_current_sheet_path(frame_window, current_sheet_path,
+                                                       sizeof(current_sheet_path)) : -1;
+    const bool current_sheet_path_ok = g_editor_kind == KUA_EDITOR_SCHEMATIC
+        ? (current_sheet_path_bytes >= 0 &&
+           static_cast<size_t>(current_sheet_path_bytes) < sizeof(current_sheet_path) &&
+           std::strlen(current_sheet_path) == static_cast<size_t>(current_sheet_path_bytes))
+        : current_sheet_path_bytes == -1;
+
+    uint64_t footprint_count = 0;
+    uint64_t track_item_count = 0;
+    uint64_t drawing_count = 0;
+    uint64_t zone_count = 0;
+    const int32_t board_counts_result = frame_window
+        ? g_host->ui_board_get_item_counts(frame_window, &footprint_count, &track_item_count,
+                                           &drawing_count, &zone_count) : -1;
+    const bool board_counts_ok = g_editor_kind == KUA_EDITOR_PCB
+        ? board_counts_result == 1 : board_counts_result == -1;
+    const bool document_invalids_ok =
+        g_host->ui_editor_get_document_path(0, nullptr, 0) == -1 &&
+        g_host->ui_editor_is_document_modified(0) == -1 &&
+        g_host->ui_schematic_get_current_sheet_path(0, nullptr, 0) == -1 &&
+        g_host->ui_board_get_item_counts(0, &footprint_count, &track_item_count,
+                                         &drawing_count, &zone_count) == -1 &&
+        g_host->ui_editor_get_document_path(frame_window, nullptr, 1) == -1 &&
+        g_host->ui_board_get_item_counts(frame_window, nullptr, &track_item_count,
+                                         &drawing_count, &zone_count) == -1;
+    const bool document_ok = frame_window && document_path_ok && document_modified_ok &&
+                             current_sheet_path_ok && board_counts_ok && document_invalids_ok;
+    char document_details[384]{};
+    std::snprintf(document_details, sizeof(document_details),
+                  "path=%d|modified=%d|sheet_path=%d|board_counts=%d|invalids=%d",
+                  document_path_ok ? 1 : 0, document_modified_ok ? 1 : 0,
+                  g_editor_kind == KUA_EDITOR_SCHEMATIC ? (current_sheet_path_ok ? 1 : 0) : -1,
+                  g_editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1,
+                  document_invalids_ok ? 1 : 0);
+    record(document_ok ? "document-ready" : "document-failed", context->editor_kind,
+           document_details);
+
     // KiCad VIEW transforms screen pixels to internal world units and back.
     // Test both absolute points (translation included) and relative vectors.
     constexpr double test_screen_x = 123.25;
@@ -1845,7 +1898,7 @@ void on_window(const KUA_EditorContext* context)
                   property_grid_owner_binding,
                   g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
                   g_property_grid_event_property);
-    const bool ui_ok = frame_window && view_coordinates_ok && view_invalids_ok &&
+    const bool ui_ok = frame_window && document_ok && view_coordinates_ok && view_invalids_ok &&
                        view_state_ok && view_state_invalids_ok &&
                        view_layer_ops_ok && view_layer_invalids_ok &&
                        top_level_initial > 0 && window_observer &&
