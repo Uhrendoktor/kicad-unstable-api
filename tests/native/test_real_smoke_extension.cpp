@@ -1375,6 +1375,18 @@ void on_window(const KUA_EditorContext* context)
         pane_details.top_dockable == 1 && pane_details.bottom_dockable == 0 &&
         pane_details.left_dockable == 0 && pane_details.right_dockable == 1;
 
+    // Older extensions may provide only the original pane-details prefix.
+    // The getter must accept that size and leave appended fields untouched.
+    KUA_AuiPaneDetails legacy_pane_details{};
+    legacy_pane_details.struct_size = offsetof(KUA_AuiPaneDetails, is_toolbar);
+    legacy_pane_details.is_toolbar = 12345;
+    legacy_pane_details.has_icon = 23456;
+    const int32_t legacy_pane_read =
+        g_host->ui_aui_pane_get_details(manager, insert_panel, &legacy_pane_details);
+    const bool pane_details_prefix_compat =
+        legacy_pane_read > 0 && legacy_pane_details.is_toolbar == 12345 &&
+        legacy_pane_details.has_icon == 23456;
+
     // Exercise native wxAuiPaneInfo presets, maximize/restore and a caller-owned
     // RGBA icon. Each mutation is committed through wxAuiManager::Update.
     const int32_t toolbar_preset = pane_details_read > 0
@@ -1464,7 +1476,8 @@ void on_window(const KUA_EditorContext* context)
 
     const bool pane_advanced_ok =
         toolbar_preset_ok && default_preset_ok && center_preset_ok &&
-        maximize_ok && restore_ok && icon_set_ok && icon_clear_ok;
+        maximize_ok && restore_ok && icon_set_ok && icon_clear_ok &&
+        pane_details_prefix_compat;
 
     const uint8_t invalid_icon_rgba[4] = {0, 0, 0, 255};
     const bool pane_advanced_invalids_ok =
@@ -1498,11 +1511,12 @@ void on_window(const KUA_EditorContext* context)
         pane_advanced_invalids_ok;
     char pane_config_details[768]{};
     std::snprintf(pane_config_details, sizeof(pane_config_details),
-                  "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|advanced=%d|advanced_invalids=%d|invalids=%d",
+                  "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|compat=%d|advanced=%d|advanced_invalids=%d|invalids=%d",
                   pane_caption_ok ? 1 : 0, pane_sizes_set > 0 ? 1 : 0,
                   pane_floating_geometry_set > 0 ? 1 : 0,
                   pane_flags_set > 0 ? 1 : 0, pane_details_ok ? 1 : 0,
-                  pane_advanced_ok ? 1 : 0, pane_advanced_invalids_ok ? 1 : 0,
+                  pane_details_prefix_compat ? 1 : 0, pane_advanced_ok ? 1 : 0,
+                  pane_advanced_invalids_ok ? 1 : 0,
                   pane_config_invalids_ok ? 1 : 0);
     record(pane_config_ok && pane_config_invalids_ok
                ? "aui-config-ready" : "aui-config-failed",
