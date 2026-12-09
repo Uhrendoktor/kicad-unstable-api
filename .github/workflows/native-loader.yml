@@ -202,7 +202,6 @@ jobs:
           # Reuse the pinned Eeschema translation unit's source/generated include
           # search paths so the fixture can inspect the native EDA_DRAW_FRAME and
           # SELECTION types without guessing KiCad's platform-specific include tree.
-          python3 - <<'PY'
           KUA_KICAD_INCLUDE_DIRS="$(python3 - <<'PY'
           import json
           import sys
