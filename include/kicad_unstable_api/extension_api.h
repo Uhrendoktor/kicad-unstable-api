@@ -544,6 +544,18 @@ typedef struct KUA_HostApi
        empty path. Modified returns 1/0, or -1 for an invalid frame/thread. */
     int32_t (*ui_document_get_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     int32_t (*ui_document_is_modified)(uint64_t editor_frame);
+    /* Eeschema only: return the unique hierarchy path for the active SCH_SCREEN.
+       Shared screens with multiple sheet instances are ambiguous and return -1.
+       UTF-8 length/copy semantics match ui_document_get_path(); PCB returns -1. */
+    int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer,
+                                                    uint32_t capacity);
+    /* PCB Editor only: counts native BOARD collections. All four output pointers
+       must be non-NULL and distinct. Returns 1 on success, -1 otherwise. */
+    int32_t (*ui_board_get_item_counts)(uint64_t editor_frame,
+                                        uint64_t* footprint_count,
+                                        uint64_t* track_item_count,
+                                        uint64_t* drawing_count,
+                                        uint64_t* zone_count);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

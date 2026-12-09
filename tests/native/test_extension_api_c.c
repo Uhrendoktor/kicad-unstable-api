@@ -276,6 +276,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_menu_insert_submenu) >
  _Static_assert(offsetof(KUA_HostApi, ui_document_is_modified) >
                    offsetof(KUA_HostApi, ui_document_get_path),
                "Document modified query must follow path query");
+_Static_assert(offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path) >
+                   offsetof(KUA_HostApi, ui_document_is_modified),
+               "Schematic sheet-path query must append after document state");
+_Static_assert(offsetof(KUA_HostApi, ui_board_get_item_counts) >
+                   offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path),
+               "PCB board counts must follow schematic sheet-path query");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
