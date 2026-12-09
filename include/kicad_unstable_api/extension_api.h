@@ -102,6 +102,13 @@ typedef enum KUA_AuiDirection
     KUA_AUI_FLOATING = 5
 } KUA_AuiDirection;
 
+typedef enum KUA_AuiPanePreset
+{
+    KUA_AUI_PANE_PRESET_DEFAULT = 0,
+    KUA_AUI_PANE_PRESET_TOOLBAR = 1,
+    KUA_AUI_PANE_PRESET_CENTER = 2
+} KUA_AuiPanePreset;
+
 enum
 {
     KUA_AUI_CLOSE_BUTTON = 1u << 0,
@@ -197,6 +204,9 @@ typedef struct KUA_AuiPaneDetails
     int32_t bottom_dockable;
     int32_t left_dockable;
     int32_t right_dockable;
+    /* Appended fields; older callers may pass the original prefix struct_size. */
+    int32_t is_toolbar;
+    int32_t has_icon;
 } KUA_AuiPaneDetails;
 
 /*
@@ -588,6 +598,16 @@ typedef struct KUA_HostApi
     int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
     int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
     int32_t (*ui_aui_restore_maximized_pane)(uint64_t manager);
+
+    /* Apply native wxAuiPaneInfo presets; call ui_aui_update() after mutation. */
+    int32_t (*ui_aui_pane_apply_preset)(uint64_t manager, uint64_t window,
+                                        uint32_t preset);
+    /* Copy an RGBA8 icon (1..256 pixels in each dimension) into native pane
+       state. byte_count must equal width*height*4; no caller buffer is retained. */
+    int32_t (*ui_aui_pane_set_icon)(uint64_t manager, uint64_t window,
+                                    const uint8_t* rgba_pixels, uint32_t width,
+                                    uint32_t height, uint32_t byte_count);
+    int32_t (*ui_aui_pane_clear_icon)(uint64_t manager, uint64_t window);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
