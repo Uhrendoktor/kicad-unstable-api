@@ -426,7 +426,7 @@ void on_window(const KUA_EditorContext* context)
     const bool document_ops_ok = frame_window && document_path_length >= 0 &&
         document_path_read == document_path_length &&
         std::strlen(document_path) == expected_document_bytes &&
-        document_path_truncated == document_path_length && short_document_path[1] == '\0' &&
+        document_path_truncated == document_path_length && short_document_path[document_path_length > 0 ? 1 : 0] == '\0' &&
         (document_modified == 0 || document_modified == 1) &&
         g_host->ui_document_get_path(0, nullptr, 0) == -1 &&
         g_host->ui_document_get_path(frame_window, nullptr, 1) == -1 &&
