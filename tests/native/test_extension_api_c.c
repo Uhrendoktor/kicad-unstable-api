@@ -270,6 +270,18 @@ _Static_assert(offsetof(KUA_HostApi, ui_menu_append_submenu) >
 _Static_assert(offsetof(KUA_HostApi, ui_menu_insert_submenu) >
                    offsetof(KUA_HostApi, ui_menu_append_submenu),
                "Menu insert-submenu must follow append-submenu");
+_Static_assert(offsetof(KUA_HostApi, ui_editor_get_document_path) >
+                   offsetof(KUA_HostApi, ui_menu_insert_submenu),
+               "Document path getter must append after submenu methods");
+_Static_assert(offsetof(KUA_HostApi, ui_editor_is_document_modified) >
+                   offsetof(KUA_HostApi, ui_editor_get_document_path),
+               "Document modified getter must follow document path");
+_Static_assert(offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path) >
+                   offsetof(KUA_HostApi, ui_editor_is_document_modified),
+               "Schematic sheet path getter must follow document state");
+_Static_assert(offsetof(KUA_HostApi, ui_board_get_item_counts) >
+                   offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path),
+               "Board item counts must follow schematic sheet path");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
