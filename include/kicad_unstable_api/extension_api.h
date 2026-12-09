@@ -538,6 +538,23 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_insert_submenu)(uint64_t parent_menu, uint32_t index,
                                       uint64_t submenu, int32_t id,
                                       const char* label, const char* help);
+
+    /* Read-only active-document metadata. String getters return the required UTF-8 byte
+       count excluding NUL; pass (NULL, 0) to query size. A supplied buffer is NUL-terminated
+       and may receive a truncated value when capacity is too small. */
+    int32_t (*ui_editor_get_document_path)(uint64_t editor_frame, char* buffer,
+                                           uint32_t capacity);
+    /* Returns 1 when modified, 0 when clean, or -1 for an invalid frame/thread. */
+    int32_t (*ui_editor_is_document_modified)(uint64_t editor_frame);
+    /* Eeschema only: hierarchical SCH_SHEET_PATH::PathAsString(). */
+    int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer,
+                                                    uint32_t capacity);
+    /* PCB Editor only: counts from the native BOARD collections; returns 1 or -1. */
+    int32_t (*ui_board_get_item_counts)(uint64_t editor_frame,
+                                        uint64_t* footprint_count,
+                                        uint64_t* track_item_count,
+                                        uint64_t* drawing_count,
+                                        uint64_t* zone_count);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
