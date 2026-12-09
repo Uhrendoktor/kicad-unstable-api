@@ -1,3 +1,4 @@
+# Exact-source check for native selection UUID and sheet-path equality.
 name: Native loader prototype
 
 on:
