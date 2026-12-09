@@ -288,6 +288,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_selection_get_count) >
 _Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_identity) >
                    offsetof(KUA_HostApi, ui_selection_get_count),
                "Selection item identity must follow selection count");
+_Static_assert(offsetof(KUA_HostApi, ui_action_get_count) >
+                   offsetof(KUA_HostApi, ui_selection_get_item_identity),
+               "Action count must append after selection identity");
+_Static_assert(offsetof(KUA_HostApi, ui_action_get_details) >
+                   offsetof(KUA_HostApi, ui_action_get_count),
+               "Action details must follow action count");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
