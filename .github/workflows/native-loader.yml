@@ -87,7 +87,7 @@ jobs:
             -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
 
       - name: Install compiler, CMake and KiCad build prerequisites
-        timeout-minutes: 14
+        timeout-minutes: 24
         run: |
           set -eu
           packages="
@@ -110,11 +110,17 @@ jobs:
               exit 0
             fi
             if [ "$attempt" -eq 1 ]; then
-              echo "Package archive mismatch or transient apt failure; refreshing indexes before retry"
+              echo "Recovering dpkg state after interrupted prerequisite installation"
+              if ! timeout 240s env DEBIAN_FRONTEND=noninteractive dpkg --configure -a; then
+                echo "Completing interrupted dependencies before retry"
+                timeout 180s env DEBIAN_FRONTEND=noninteractive apt-get $apt_options --fix-broken install -y --no-install-recommends
+                timeout 180s env DEBIAN_FRONTEND=noninteractive dpkg --configure -a
+              fi
+              echo "Refreshing Ubuntu package indexes before retry"
               timeout 90s apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 update
             fi
           done
-          echo "::error::Could not install pinned KiCad build prerequisites after refreshing the package index"
+          echo "::error::Could not install pinned KiCad build prerequisites after dpkg recovery and package-index refresh"
           exit 1
 
       - name: Fetch and install exact pinned KiCad nightly binary package
