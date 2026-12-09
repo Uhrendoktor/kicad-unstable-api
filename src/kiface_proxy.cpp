@@ -11,6 +11,8 @@
 #    include <pcb_base_frame.h>
 #  else
 #    include <sch_screen.h>
+#    include <sch_edit_frame.h>
+#    include <sch_sheet_path.h>
 #  endif
 #  include <wx/app.h>
 #  include <wx/thread.h>
@@ -3489,6 +3491,8 @@ int32_t ui_view_set_layer_visible(uint64_t, int32_t, int32_t) { return -1; }
 int32_t ui_view_set_layer_display_only(uint64_t, int32_t, int32_t) { return -1; }
 int32_t ui_document_get_path(uint64_t, char*, uint32_t) { return -1; }
 int32_t ui_document_is_modified(uint64_t) { return -1; }
+int32_t ui_schematic_get_current_sheet_path(uint64_t, char*, uint32_t) { return -1; }
+int32_t ui_board_get_item_counts(uint64_t, uint64_t*, uint64_t*, uint64_t*, uint64_t*) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -3799,6 +3803,71 @@ int32_t ui_document_is_modified(uint64_t editor_frame_handle)
 
     (void) frame;
     return screen->IsContentModified() ? 1 : 0;
+}
+
+
+int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer,
+                                            uint32_t capacity)
+{
+    if (!on_gui_thread() || (!buffer && capacity != 0))
+        return -1;
+
+    EDA_DRAW_FRAME* frame = nullptr;
+    BASE_SCREEN* screen = nullptr;
+    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
+        return -1;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    (void) frame;
+    (void) screen;
+    return -1;
+#else
+    auto* schematic_frame = static_cast<SCH_EDIT_FRAME*>(frame);
+    const wxString path = schematic_frame->GetCurrentSheet().PathAsString();
+    return copy_utf8_with_length(path, buffer, capacity);
+#endif
+}
+
+int32_t ui_board_get_item_counts(uint64_t editor_frame_handle,
+                                 uint64_t* footprint_count,
+                                 uint64_t* track_item_count,
+                                 uint64_t* drawing_count,
+                                 uint64_t* zone_count)
+{
+    if (!on_gui_thread() || !footprint_count || !track_item_count || !drawing_count ||
+        !zone_count || footprint_count == track_item_count ||
+        footprint_count == drawing_count || footprint_count == zone_count ||
+        track_item_count == drawing_count || track_item_count == zone_count ||
+        drawing_count == zone_count)
+        return -1;
+
+    EDA_DRAW_FRAME* frame = nullptr;
+    BASE_SCREEN* screen = nullptr;
+    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
+        return -1;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    (void) screen;
+    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(frame);
+    BOARD* board = pcb_frame->GetBoard();
+    if (!board)
+        return -1;
+
+    const uint64_t footprints = static_cast<uint64_t>(board->Footprints().size());
+    const uint64_t tracks = static_cast<uint64_t>(board->Tracks().size());
+    const uint64_t drawings = static_cast<uint64_t>(board->Drawings().size());
+    const uint64_t zones = static_cast<uint64_t>(board->Zones().size());
+
+    *footprint_count = footprints;
+    *track_item_count = tracks;
+    *drawing_count = drawings;
+    *zone_count = zones;
+    return 1;
+#else
+    (void) frame;
+    (void) screen;
+    return -1;
+#endif
 }
 
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute,
@@ -4137,6 +4206,8 @@ KUA_HostApi make_host_api()
     host.ui_menu_insert_submenu = &ui_menu_insert_submenu;
     host.ui_document_get_path = &ui_document_get_path;
     host.ui_document_is_modified = &ui_document_is_modified;
+    host.ui_schematic_get_current_sheet_path = &ui_schematic_get_current_sheet_path;
+    host.ui_board_get_item_counts = &ui_board_get_item_counts;
     return host;
 }
 

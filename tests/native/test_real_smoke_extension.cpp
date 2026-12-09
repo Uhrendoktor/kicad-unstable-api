@@ -431,6 +431,64 @@ void on_window(const KUA_EditorContext* context)
         g_host->ui_document_get_path(0, nullptr, 0) == -1 &&
         g_host->ui_document_get_path(frame_window, nullptr, 1) == -1 &&
         g_host->ui_document_is_modified(0) == -1;
+
+    char current_sheet_path[4096]{};
+    const int32_t sheet_path_length = frame_window
+        ? g_host->ui_schematic_get_current_sheet_path(frame_window, nullptr, 0) : -1;
+    const int32_t sheet_path_read = frame_window
+        ? g_host->ui_schematic_get_current_sheet_path(frame_window, current_sheet_path,
+                                                       sizeof(current_sheet_path)) : -1;
+    char short_sheet_path[2] = {'x', 'x'};
+    const int32_t sheet_path_truncated = frame_window
+        ? g_host->ui_schematic_get_current_sheet_path(frame_window, short_sheet_path,
+                                                       sizeof(short_sheet_path)) : -1;
+    const bool sheet_path_ok = g_editor_kind == KUA_EDITOR_SCHEMATIC
+        ? (sheet_path_length >= 0 && sheet_path_read == sheet_path_length &&
+           std::strlen(current_sheet_path) == static_cast<size_t>(sheet_path_length) &&
+           sheet_path_truncated == sheet_path_length &&
+           short_sheet_path[sheet_path_length > 0 ? 1 : 0] == '\0')
+        : (sheet_path_length == -1 && sheet_path_read == -1 && sheet_path_truncated == -1);
+
+    constexpr uint64_t kCountSentinel = std::numeric_limits<uint64_t>::max();
+    uint64_t footprint_count = kCountSentinel;
+    uint64_t track_item_count = kCountSentinel;
+    uint64_t drawing_count = kCountSentinel;
+    uint64_t zone_count = kCountSentinel;
+    const int32_t board_counts_result = frame_window
+        ? g_host->ui_board_get_item_counts(frame_window, &footprint_count, &track_item_count,
+                                           &drawing_count, &zone_count) : -1;
+    const bool board_values_written = footprint_count != kCountSentinel &&
+        track_item_count != kCountSentinel && drawing_count != kCountSentinel &&
+        zone_count != kCountSentinel;
+    const bool board_values_untouched = footprint_count == kCountSentinel &&
+        track_item_count == kCountSentinel && drawing_count == kCountSentinel &&
+        zone_count == kCountSentinel;
+    const bool board_counts_ok = g_editor_kind == KUA_EDITOR_PCB
+        ? (board_counts_result == 1 && board_values_written)
+        : (board_counts_result == -1 && board_values_untouched);
+
+    uint64_t invalid_board_counts[4]{};
+    const bool document_summary_invalids_ok =
+        g_host->ui_schematic_get_current_sheet_path(0, nullptr, 0) == -1 &&
+        g_host->ui_schematic_get_current_sheet_path(frame_window, nullptr, 1) == -1 &&
+        g_host->ui_board_get_item_counts(0, &invalid_board_counts[0], &invalid_board_counts[1],
+                                         &invalid_board_counts[2], &invalid_board_counts[3]) == -1 &&
+        g_host->ui_board_get_item_counts(frame_window, nullptr, &invalid_board_counts[1],
+                                         &invalid_board_counts[2], &invalid_board_counts[3]) == -1 &&
+        g_host->ui_board_get_item_counts(frame_window, &invalid_board_counts[0],
+                                         &invalid_board_counts[0], &invalid_board_counts[2],
+                                         &invalid_board_counts[3]) == -1;
+    const bool document_summary_ok = frame_window && sheet_path_ok &&
+                                     board_counts_ok && document_summary_invalids_ok;
+    char document_summary_details[256]{};
+    std::snprintf(document_summary_details, sizeof(document_summary_details),
+                  "sheet_path=%d|board_counts=%d|invalids=%d",
+                  g_editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
+                  g_editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1,
+                  document_summary_invalids_ok ? 1 : 0);
+    record(document_summary_ok ? "document-summary-ready" : "document-summary-failed",
+           context->editor_kind, document_summary_details);
+
     // KiCad VIEW transforms screen pixels to internal world units and back.
     // Test both absolute points (translation included) and relative vectors.
     constexpr double test_screen_x = 123.25;
@@ -1868,7 +1926,7 @@ void on_window(const KUA_EditorContext* context)
                   property_grid_owner_binding,
                   g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
                   g_property_grid_event_property);
-    const bool ui_ok = frame_window && document_ops_ok && view_coordinates_ok && view_invalids_ok &&
+    const bool ui_ok = frame_window && document_ops_ok && document_summary_ok && view_coordinates_ok && view_invalids_ok &&
                        view_state_ok && view_state_invalids_ok &&
                        view_layer_ops_ok && view_layer_invalids_ok &&
                        top_level_initial > 0 && window_observer &&

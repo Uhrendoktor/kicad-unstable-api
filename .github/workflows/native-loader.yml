@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/document-snapshot]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/document-snapshot, feature/schematic-board-summary]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -65,7 +65,8 @@ jobs:
          github.ref == 'refs/heads/feature/gal-overlay-primitives' ||
          github.ref == 'refs/heads/feature/aui-pane-configuration' ||
          github.ref == 'refs/heads/feature/menu-submenus' ||
-          github.ref == 'refs/heads/feature/document-snapshot'
+         github.ref == 'refs/heads/feature/document-snapshot' ||
+         github.ref == 'refs/heads/feature/schematic-board-summary'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
@@ -266,6 +267,19 @@ jobs:
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")
+
+              summary_prefix = f"document-summary-ready|editor={editor_kind}|"
+              summary_lines = [line for line in path.read_text(errors="replace").splitlines()
+                               if line.startswith(summary_prefix)]
+              if not summary_lines:
+                  raise SystemExit(f"{editor} did not record {summary_prefix}")
+              summary_fields = ("sheet_path=1" if editor == "eeschema" else "sheet_path=-1",
+                                "board_counts=1" if editor == "pcbnew" else "board_counts=-1",
+                                "invalids=1")
+              for field in summary_fields:
+                  if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
+                             for line in summary_lines):
+                      raise SystemExit(f"{editor} document summary record lacks {field}")
               shutdown_path = Path("build/real-kicad-diagnostics") / f"{editor}-extension.log"
               editor_kind = 1 if editor == "eeschema" else 2
               shutdown_lines = [line for line in shutdown_path.read_text(errors="replace").splitlines()
