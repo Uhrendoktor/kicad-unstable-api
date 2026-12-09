@@ -270,6 +270,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_menu_append_submenu) >
 _Static_assert(offsetof(KUA_HostApi, ui_menu_insert_submenu) >
                    offsetof(KUA_HostApi, ui_menu_append_submenu),
                "Menu insert-submenu must follow append-submenu");
+ _Static_assert(offsetof(KUA_HostApi, ui_document_get_path) >
+                   offsetof(KUA_HostApi, ui_menu_insert_submenu),
+               "Document path query must append after menu operations");
+ _Static_assert(offsetof(KUA_HostApi, ui_document_is_modified) >
+                   offsetof(KUA_HostApi, ui_document_get_path),
+               "Document modified query must follow path query");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

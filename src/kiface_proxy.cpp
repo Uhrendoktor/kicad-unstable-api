@@ -5,6 +5,13 @@
 #else
 #  include <kiway.h>
 #  include <eda_draw_frame.h>
+#  include <base_screen.h>
+#  if defined(KUA_BUILD_EDITOR_PCB)
+#    include <board.h>
+#    include <pcb_base_frame.h>
+#  else
+#    include <sch_screen.h>
+#  endif
 #  include <wx/app.h>
 #  include <wx/thread.h>
 #  include <wx/weakref.h>
@@ -590,6 +597,25 @@ void copy_utf8_to_buffer(const wxString& value, char* buffer, uint32_t capacity)
     if (count)
         std::memcpy(buffer, source, count);
     buffer[count] = '\0';
+}
+
+int32_t copy_utf8_with_length(const wxString& value, char* buffer, uint32_t capacity)
+{
+    const wxScopedCharBuffer utf8 = value.utf8_str();
+    const char* source = utf8.data();
+    const size_t length = source ? std::strlen(source) : 0;
+    if (length > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return -1;
+
+    if (buffer && capacity > 0)
+    {
+        const size_t copied = std::min(length, static_cast<size_t>(capacity - 1));
+        if (copied)
+            std::memcpy(buffer, source, copied);
+        buffer[copied] = '\0';
+    }
+
+    return static_cast<int32_t>(length);
 }
 
 uint64_t ui_window_get_handle(void* borrowed_window)
@@ -3461,6 +3487,8 @@ int32_t ui_view_get_viewport(uint64_t, double*, double*, double*, double*) { ret
 int32_t ui_view_refresh(uint64_t) { return -1; }
 int32_t ui_view_set_layer_visible(uint64_t, int32_t, int32_t) { return -1; }
 int32_t ui_view_set_layer_display_only(uint64_t, int32_t, int32_t) { return -1; }
+int32_t ui_document_get_path(uint64_t, char*, uint32_t) { return -1; }
+int32_t ui_document_is_modified(uint64_t) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -3707,6 +3735,70 @@ bool find_editor_view(uint64_t editor_frame_handle, KIGFX::VIEW** view,
     if (canvas)
         *canvas = frame_state->second.canvas;
     return true;
+}
+
+bool find_editor_screen(uint64_t editor_frame_handle, EDA_DRAW_FRAME** draw_frame,
+                        BASE_SCREEN** screen)
+{
+    if (!draw_frame || !screen)
+        return false;
+
+    UiHandleEntry* frame_entry =
+        find_ui_handle(editor_frame_handle, UiHandleKind::Window);
+    auto* frame = frame_entry ? static_cast<wxWindow*>(frame_entry->pointer) : nullptr;
+    if (!frame || frame_entry->frame != frame || frame_entry->owner_window != frame ||
+        g_editor_frames.find(frame) == g_editor_frames.end())
+        return false;
+
+    auto* native_frame = static_cast<EDA_DRAW_FRAME*>(frame);
+    BASE_SCREEN* native_screen = native_frame->GetScreen();
+    if (!native_screen)
+        return false;
+
+    *draw_frame = native_frame;
+    *screen = native_screen;
+    return true;
+}
+
+int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+{
+    if (!on_gui_thread() || (!buffer && capacity != 0))
+        return -1;
+
+    EDA_DRAW_FRAME* frame = nullptr;
+    BASE_SCREEN* screen = nullptr;
+    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
+        return -1;
+
+    wxString path;
+#if defined(KUA_BUILD_EDITOR_PCB)
+    // The PCB editor class ID proves this native frame type.
+    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(frame);
+    BOARD* board = pcb_frame->GetBoard();
+    if (board)
+        path = board->GetFileName();
+#else
+    // The active schematic screen owns the current schematic file name.
+    auto* schematic_screen = static_cast<SCH_SCREEN*>(screen);
+    path = schematic_screen->GetFileName();
+#endif
+
+    // An empty path is valid for a new, unsaved document.
+    return copy_utf8_with_length(path, buffer, capacity);
+}
+
+int32_t ui_document_is_modified(uint64_t editor_frame_handle)
+{
+    if (!on_gui_thread())
+        return -1;
+
+    EDA_DRAW_FRAME* frame = nullptr;
+    BASE_SCREEN* screen = nullptr;
+    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
+        return -1;
+
+    (void) frame;
+    return screen->IsContentModified() ? 1 : 0;
 }
 
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute,
@@ -4043,6 +4135,8 @@ KUA_HostApi make_host_api()
     host.ui_aui_pane_set_flags = &ui_aui_pane_set_flags;
     host.ui_menu_append_submenu = &ui_menu_append_submenu;
     host.ui_menu_insert_submenu = &ui_menu_insert_submenu;
+    host.ui_document_get_path = &ui_document_get_path;
+    host.ui_document_is_modified = &ui_document_is_modified;
     return host;
 }
 
