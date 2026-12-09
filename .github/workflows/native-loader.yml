@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/document-snapshot, feature/schematic-board-summary, feature/selection-identity, feature/native-view-zoom-pan]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/document-snapshot, feature/schematic-board-summary, feature/selection-identity, feature/native-view-zoom-pan, feature/selection-identity-validation]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -69,12 +69,13 @@ jobs:
          github.ref == 'refs/heads/feature/schematic-board-summary' ||
          github.ref == 'refs/heads/feature/selection-identity' ||
          github.ref == 'refs/heads/feature/native-view-zoom-pan'
+         github.ref == 'refs/heads/feature/selection-identity-validation' ||
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
       KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
@@ -88,7 +89,7 @@ jobs:
             -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
 
       - name: Install compiler, CMake and KiCad build prerequisites
-        timeout-minutes: 14
+        timeout-minutes: 24
         run: |
           set -eu
           packages="
@@ -111,11 +112,17 @@ jobs:
               exit 0
             fi
             if [ "$attempt" -eq 1 ]; then
-              echo "Package archive mismatch or transient apt failure; refreshing indexes before retry"
+              echo "Recovering dpkg state after interrupted prerequisite installation"
+              if ! timeout 240s env DEBIAN_FRONTEND=noninteractive dpkg --configure -a; then
+                echo "Completing interrupted dependencies before retry"
+                timeout 180s env DEBIAN_FRONTEND=noninteractive apt-get $apt_options --fix-broken install -y --no-install-recommends
+                timeout 180s env DEBIAN_FRONTEND=noninteractive dpkg --configure -a
+              fi
+              echo "Refreshing Ubuntu package indexes before retry"
               timeout 90s apt-get -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 -o Acquire::Retries=3 update
             fi
           done
-          echo "::error::Could not install pinned KiCad build prerequisites after refreshing the package index"
+          echo "::error::Could not install pinned KiCad build prerequisites after dpkg recovery and package-index refresh"
           exit 1
 
       - name: Fetch and install exact pinned KiCad nightly binary package
