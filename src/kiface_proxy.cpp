@@ -39,6 +39,9 @@
 #  include <geometry/eda_angle.h>
 #  include <gal/color4d.h>
 #  include <wx/string.h>
+#  include <tool/selection.h>
+#  include <tool/tools_holder.h>
+#  include <eda_item.h>
 #endif
 
 #include <algorithm>
@@ -3123,6 +3126,152 @@ int32_t ui_property_grid_insert_float_before(uint64_t grid_handle, const char* b
     return inserted ? 1 : -1;
 }
 
+std::string wx_string_to_utf8(const wxString& value)
+{
+    const wxScopedCharBuffer utf8 = value.utf8_str();
+    return utf8.data() ? std::string(utf8.data()) : std::string();
+}
+
+bool copy_string_exact(const std::string& value, char* buffer, uint32_t capacity)
+{
+    if (!buffer || capacity == 0 || value.size() >= capacity)
+        return false;
+    if (!value.empty())
+        std::memcpy(buffer, value.data(), value.size());
+    buffer[value.size()] = '\0';
+    return true;
+}
+
+
+bool resolve_selection_editor_frame(uint64_t editor_frame_handle, EDA_DRAW_FRAME** frame_out)
+{
+    if (!on_gui_thread() || !frame_out)
+        return false;
+
+    UiHandleEntry* entry = find_ui_handle(editor_frame_handle, UiHandleKind::Window);
+    if (!entry || !entry->pointer || entry->pointer != entry->frame ||
+        g_editor_frames.find(entry->frame) == g_editor_frames.end())
+        return false;
+
+    *frame_out = static_cast<EDA_DRAW_FRAME*>(static_cast<wxWindow*>(entry->pointer));
+    return *frame_out != nullptr;
+}
+
+bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame,
+                                     std::string* document_uuid,
+                                     std::string* sheet_path)
+{
+    if (!draw_frame || !document_uuid || !sheet_path)
+        return false;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    auto* editor_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
+    BOARD* board = editor_frame->GetBoard();
+    if (!board)
+        return false;
+    *document_uuid = board->m_Uuid.AsStdString();
+    sheet_path->clear();
+#else
+    auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    if (!schematic_screen)
+        return false;
+
+    const auto& sheet_instances = schematic_screen->GetSheetInstances();
+
+    // The root sheet has no serialized instance entry; its screen UUID is the
+    // root document UUID and the complete one-element KIID path.
+    if (sheet_instances.empty())
+    {
+        const KIID& root_uuid = schematic_screen->GetUuid();
+        *document_uuid = wx_string_to_utf8(root_uuid.AsString());
+        KIID_PATH root_path;
+        root_path.push_back(root_uuid);
+        *sheet_path = wx_string_to_utf8(root_path.AsString());
+        return !document_uuid->empty();
+    }
+
+    const KIID_PATH& first_path = sheet_instances.front().m_Path;
+    if (first_path.empty())
+        return false;
+
+    // The first KIID in each stored sheet-instance path is the root UUID.
+    *document_uuid = wx_string_to_utf8(first_path.front().AsString());
+
+    // A shared screen may have several valid sheet-instance paths. Report an
+    // empty sheet path instead of returning an arbitrary instance.
+    if (sheet_instances.size() == 1)
+        *sheet_path = wx_string_to_utf8(first_path.AsString());
+    else
+        sheet_path->clear();
+#endif
+
+    return !document_uuid->empty();
+}
+
+int32_t ui_selection_get_count(uint64_t editor_frame_handle)
+{
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    std::string document_uuid;
+    std::string sheet_path;
+    if (!get_selection_document_identity(draw_frame, &document_uuid, &sheet_path))
+        return -1;
+
+    const size_t count = draw_frame->GetCurrentSelection().GetSize();
+    if (count > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return -1;
+    return static_cast<int32_t>(count);
+}
+
+int32_t ui_selection_get_item_identity(
+    uint64_t editor_frame_handle, uint32_t index,
+    char* item_uuid, uint32_t item_uuid_capacity,
+    char* item_class, uint32_t item_class_capacity,
+    char* document_uuid, uint32_t document_uuid_capacity,
+    char* sheet_path, uint32_t sheet_path_capacity)
+{
+    if (!on_gui_thread() || !item_uuid || item_uuid_capacity == 0 ||
+        !item_class || item_class_capacity == 0 ||
+        !document_uuid || document_uuid_capacity == 0 ||
+        !sheet_path || sheet_path_capacity == 0)
+        return -1;
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    SELECTION& selection = draw_frame->GetCurrentSelection();
+    if (index >= selection.GetSize())
+        return -1;
+    EDA_ITEM* item = selection[index];
+    if (!item)
+        return -1;
+
+    std::string document_uuid_value;
+    std::string sheet_path_value;
+    if (!get_selection_document_identity(draw_frame, &document_uuid_value, &sheet_path_value))
+        return -1;
+
+    const std::string item_uuid_value = item->m_Uuid.AsStdString();
+    const std::string item_class_value = wx_string_to_utf8(item->GetClass());
+    // Preflight every capacity before writing any output field.
+    if (item_uuid_value.empty() || item_class_value.empty() ||
+        item_uuid_value.size() >= item_uuid_capacity ||
+        item_class_value.size() >= item_class_capacity ||
+        document_uuid_value.size() >= document_uuid_capacity ||
+        sheet_path_value.size() >= sheet_path_capacity)
+        return -1;
+
+    if (!copy_string_exact(item_uuid_value, item_uuid, item_uuid_capacity) ||
+        !copy_string_exact(item_class_value, item_class, item_class_capacity) ||
+        !copy_string_exact(document_uuid_value, document_uuid, document_uuid_capacity) ||
+        !copy_string_exact(sheet_path_value, sheet_path, sheet_path_capacity))
+        return -1;
+    return 1;
+}
+
 bool on_gui_thread()
 {
     return wxIsMainThread() && g_gui_callbacks_enabled.load(std::memory_order_acquire);
@@ -3493,6 +3642,10 @@ int32_t ui_document_get_path(uint64_t, char*, uint32_t) { return -1; }
 int32_t ui_document_is_modified(uint64_t) { return -1; }
 int32_t ui_schematic_get_current_sheet_path(uint64_t, char*, uint32_t) { return -1; }
 int32_t ui_board_get_item_counts(uint64_t, uint64_t*, uint64_t*, uint64_t*, uint64_t*) { return -1; }
+int32_t ui_selection_get_count(uint64_t) { return -1; }
+int32_t ui_selection_get_item_identity(uint64_t, uint32_t, char*, uint32_t,
+                                        char*, uint32_t, char*, uint32_t,
+                                        char*, uint32_t) { return -1; }
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -4231,6 +4384,8 @@ KUA_HostApi make_host_api()
     host.ui_document_is_modified = &ui_document_is_modified;
     host.ui_schematic_get_current_sheet_path = &ui_schematic_get_current_sheet_path;
     host.ui_board_get_item_counts = &ui_board_get_item_counts;
+    host.ui_selection_get_count = &ui_selection_get_count;
+    host.ui_selection_get_item_identity = &ui_selection_get_item_identity;
     return host;
 }
 

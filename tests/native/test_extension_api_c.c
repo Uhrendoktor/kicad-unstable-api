@@ -282,6 +282,12 @@ _Static_assert(offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path) >
 _Static_assert(offsetof(KUA_HostApi, ui_board_get_item_counts) >
                    offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path),
                "PCB board counts must follow schematic sheet-path query");
+_Static_assert(offsetof(KUA_HostApi, ui_selection_get_count) >
+                   offsetof(KUA_HostApi, ui_menu_insert_submenu),
+               "Selection count must append after all prior host APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_identity) >
+                   offsetof(KUA_HostApi, ui_selection_get_count),
+               "Selection item identity must follow selection count");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

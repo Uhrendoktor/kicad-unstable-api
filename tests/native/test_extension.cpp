@@ -62,7 +62,8 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only ||
          !host->ui_document_get_path || !host->ui_document_is_modified ||
-        !host->ui_schematic_get_current_sheet_path || !host->ui_board_get_item_counts)
+        !host->ui_schematic_get_current_sheet_path || !host->ui_board_get_item_counts ||
+        !host->ui_selection_get_count || !host->ui_selection_get_item_identity
         return 0;
     uint64_t invalid_counts[4]{};
     if (host->ui_schematic_get_current_sheet_path(0, nullptr, 0) != -1 ||
@@ -70,7 +71,10 @@ int initialize(const KUA_HostApi* host)
         host->ui_board_get_item_counts(0, &invalid_counts[0], &invalid_counts[1],
                                       &invalid_counts[2], &invalid_counts[3]) != -1 ||
         host->ui_board_get_item_counts(0, nullptr, &invalid_counts[1],
-                                      &invalid_counts[2], &invalid_counts[3]) != -1)
+                                      &invalid_counts[2], &invalid_counts[3]) != -1 ||
+        host->ui_selection_get_count(0) != -1 ||
+        host->ui_selection_get_item_identity(0, 0, nullptr, 0, nullptr, 0,
+                                             nullptr, 0, nullptr, 0) != -1)
         return 0;
     if (host->overlay_create(nullptr, nullptr, nullptr) != 0 ||
         host->overlay_destroy(0) != -1 || host->overlay_clear(0) != -1 ||
