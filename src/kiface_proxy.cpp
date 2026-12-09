@@ -3826,13 +3826,27 @@ int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* 
     auto* schematic_screen = static_cast<SCH_SCREEN*>(screen);
     const auto& sheet_instances = schematic_screen->GetSheetInstances();
 
-    // SCH_EDIT_FRAME::GetCurrentSheet() is not exported by the packaged KIFACE.
-    // The active screen exposes its hierarchy instances inline. A shared screen
-    // can represent several paths, so do not claim one is the active path.
-    if (sheet_instances.size() != 1 || sheet_instances.front().m_Path.empty())
+    // The root sheet's empty instance is intentionally omitted by the file
+    // parser. Its stable KIID path is the root screen UUID by itself.
+    // Non-root shared screens can represent several paths, so do not guess.
+    KIID_PATH unique_path;
+    if (sheet_instances.empty())
+    {
+        unique_path.push_back(schematic_screen->GetUuid());
+    }
+    else if (sheet_instances.size() == 1)
+    {
+        unique_path = sheet_instances.front().m_Path;
+    }
+    else
+    {
+        return -1;
+    }
+
+    if (unique_path.empty())
         return -1;
 
-    const wxString path = sheet_instances.front().m_Path.AsString();
+    const wxString path = unique_path.AsString();
     return copy_utf8_with_length(path, buffer, capacity);
 #endif
 }
