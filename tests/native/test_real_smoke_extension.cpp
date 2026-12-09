@@ -1528,7 +1528,7 @@ void on_window(const KUA_EditorContext* context)
         255, 0, 0, 255, 0, 255, 0, 255,
         0, 0, 255, 255, 255, 255, 0, 128
     };
-    const int32_t icon_set = restored_read > 0
+    const int32_t icon_set = default_read > 0
         ? g_host->ui_aui_pane_set_icon(manager, insert_panel,
                                        pane_icon_rgba, 2, 2, sizeof(pane_icon_rgba)) : -1;
     const int32_t icon_update = icon_set > 0
@@ -1567,11 +1567,6 @@ void on_window(const KUA_EditorContext* context)
         g_host->ui_aui_pane_set_icon(manager, insert_panel, invalid_icon_rgba, 257, 1, 1028) == -1 &&
         g_host->ui_aui_pane_clear_icon(0, insert_panel) == -1;
 
-
-    const bool pane_advanced_ok =
-        toolbar_preset_ok && default_preserves_toolbar_ok &&
-        center_preset_ok && default_preset_ok && icon_set_ok && icon_clear_ok &&
-        pane_details_prefix_compat && pane_maximize_ok;
     const bool pane_advanced_invalids_ok =
         g_host->ui_aui_save_pane_info(0, insert_panel, nullptr, 0) == -1 &&
         g_host->ui_aui_save_pane_info(manager, insert_panel, nullptr, 1) == -1 &&
