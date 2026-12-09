@@ -268,6 +268,7 @@ jobs:
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")
 
+              editor_kind = 1 if editor == "eeschema" else 2
               summary_prefix = f"document-summary-ready|editor={editor_kind}|"
               summary_lines = [line for line in path.read_text(errors="replace").splitlines()
                                if line.startswith(summary_prefix)]
@@ -281,7 +282,6 @@ jobs:
                              for line in summary_lines):
                       raise SystemExit(f"{editor} document summary record lacks {field}")
               shutdown_path = Path("build/real-kicad-diagnostics") / f"{editor}-extension.log"
-              editor_kind = 1 if editor == "eeschema" else 2
               shutdown_lines = [line for line in shutdown_path.read_text(errors="replace").splitlines()
                                 if line.startswith(f"shutdown|editor={editor_kind}|")]
               if not shutdown_lines:
