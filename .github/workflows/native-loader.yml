@@ -345,7 +345,10 @@ jobs:
               if not aui_config_lines:
                   raise SystemExit(f"{editor} did not record {aui_config_prefix}")
               for field in ("caption=1", "sizes=1", "floating=1", "flags=1",
-                            "snapshot=1", "compat=1", "advanced=1", "advanced_invalids=1", "invalids=1"):
+                            "snapshot=1", "compat=1", "toolbar=1",
+                            "default_preserves_toolbar=1", "center=1", "default=1",
+                            "maximize=1", "restore=1", "icon_set=1", "icon_clear=1",
+                            "advanced=1", "advanced_invalids=1", "invalids=1"):
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in aui_config_lines):
                       raise SystemExit(f"{editor} AUI config record lacks {field}")
