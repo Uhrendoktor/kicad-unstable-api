@@ -70,7 +70,6 @@ jobs:
          github.ref == 'refs/heads/feature/selection-identity' ||
          github.ref == 'refs/heads/feature/native-view-zoom-pan'
        ) &&
-       # Keep exact-source smoke opt-in to explicitly tagged feature commits.
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
