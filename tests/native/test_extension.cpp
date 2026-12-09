@@ -52,7 +52,9 @@ int initialize(const KUA_HostApi* host)
         !host->ui_aui_load_perspective || !host->ui_aui_pane_get_details ||
         !host->ui_aui_pane_get_caption || !host->ui_aui_pane_set_caption ||
         !host->ui_aui_pane_set_sizes || !host->ui_aui_pane_set_floating_geometry ||
-        !host->ui_aui_pane_set_flags ||
+        !host->ui_aui_pane_set_flags || !host->ui_aui_pane_apply_preset ||
+        !host->ui_aui_pane_set_maximized || !host->ui_aui_pane_set_icon ||
+        !host->ui_aui_pane_clear_icon ||
         !host->ui_properties_get_panel || !host->ui_properties_get_grid ||
         !host->ui_property_grid_append_string || !host->ui_property_grid_delete ||
         !host->ui_view_to_world || !host->ui_view_to_screen ||
@@ -149,6 +151,15 @@ int initialize(const KUA_HostApi* host)
         host->ui_aui_pane_set_sizes(0, 0, 100, 100, 10, 10, 200, 200) != -1 ||
         host->ui_aui_pane_set_floating_geometry(0, 0, 10, 20, 300, 200) != -1 ||
         host->ui_aui_pane_set_flags(0, 0, KUA_AUI_CLOSE_BUTTON, KUA_AUI_CLOSE_BUTTON) != -1 ||
+        host->ui_aui_pane_apply_preset(0, 0, KUA_AUI_PANE_PRESET_DEFAULT) != -1 ||
+        host->ui_aui_pane_apply_preset(0, 0, 99u) != -1 ||
+        host->ui_aui_pane_set_maximized(0, 0, 1) != -1 ||
+        host->ui_aui_pane_set_maximized(0, 0, 2) != -1 ||
+        host->ui_aui_pane_set_icon(0, 0, nullptr, 1, 1, 4) != -1 ||
+        host->ui_aui_pane_set_icon(0, 0, reinterpret_cast<const uint8_t*>("1234"), 1, 1, 3) != -1 ||
+        host->ui_aui_pane_set_icon(0, 0, reinterpret_cast<const uint8_t*>("1234"), 0, 1, 4) != -1 ||
+        host->ui_aui_pane_set_icon(0, 0, reinterpret_cast<const uint8_t*>("1234"), 257, 1, 1028) != -1 ||
+        host->ui_aui_pane_clear_icon(0, 0) != -1 ||
         host->ui_aui_save_perspective(0, nullptr, 0) != -1 ||
         host->ui_aui_load_perspective(0, "", 1) != -1 ||
         host->ui_properties_get_panel(0) != 0 ||
