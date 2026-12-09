@@ -75,6 +75,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         command = build_proxy.make_link_command(
             entry, proxy_source, output, "pcbnew", "b7066f886375b186ca8fa469de3a6382f6bba400",
             self.root / "libkigal.so.9.0.0",
+            self.root / "pcbnew",
         )
 
         self.assertEqual(command[0], "/usr/bin/c++")

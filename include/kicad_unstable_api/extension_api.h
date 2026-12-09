@@ -556,6 +556,17 @@ typedef struct KUA_HostApi
                                         uint64_t* track_item_count,
                                         uint64_t* drawing_count,
                                         uint64_t* zone_count);
+    /* Read the active editor selection as copied value snapshots. Only a primary
+       editor-frame window handle is accepted. Buffer capacities include the NUL;
+       all buffers must fit before any output is written. PCB sheet_path is empty;
+       Eeschema sheet_path is empty when a shared screen has multiple instances. */
+    int32_t (*ui_selection_get_count)(uint64_t editor_frame);
+    int32_t (*ui_selection_get_item_identity)(
+        uint64_t editor_frame, uint32_t index,
+        char* item_uuid, uint32_t item_uuid_capacity,
+        char* item_class, uint32_t item_class_capacity,
+        char* document_uuid, uint32_t document_uuid_capacity,
+        char* sheet_path, uint32_t sheet_path_capacity);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

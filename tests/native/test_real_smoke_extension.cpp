@@ -21,6 +21,12 @@
 #include <wx/weakref.h>
 #include <wx/timer.h>
 #include <wx/propgrid/propgrid.h>
+#include <eda_draw_frame.h>
+#include <eda_item.h>
+#include <pcb_base_frame.h>
+#include <board.h>
+#include <sch_screen.h>
+#include <tool/selection.h>
 #endif
 
 namespace
@@ -408,6 +414,108 @@ void on_window(const KUA_EditorContext* context)
     // Exercise native wxWidgets UI bindings through KUA: child windows,
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
     const uint64_t frame_window = g_host->ui_window_get_handle(context->frame);
+
+    // Seed a temporary editor-native selection member so the copied identity path
+    // is exercised even when the editor starts with an empty document.
+#if defined(KUA_SMOKE_WITH_WX)
+    auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
+    SELECTION& native_selection = draw_frame->GetCurrentSelection();
+    const int32_t selection_before = static_cast<int32_t>(native_selection.GetSize());
+    // Reuse a live editor-owned document object. This avoids adding a foreign
+    // EDA_ITEM subclass whose RTTI is not exported across KiCad's KIFACE DSO.
+    EDA_ITEM* selection_probe = nullptr;
+    if (context->editor_kind == KUA_EDITOR_PCB)
+        selection_probe = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
+    else
+        selection_probe = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    if (selection_probe)
+        native_selection.Add(selection_probe);
+    const int32_t selection_after_add = static_cast<int32_t>(native_selection.GetSize());
+    int32_t selection_probe_index = -1;
+    for (uint32_t i = 0; i < native_selection.GetSize(); ++i)
+    {
+        if (native_selection[i] == selection_probe)
+        {
+            selection_probe_index = static_cast<int32_t>(i);
+            break;
+        }
+    }
+#else
+    const int32_t selection_before = 0;
+    const int32_t selection_after_add = -1;
+    const int32_t selection_probe_index = -1;
+#endif
+    char selected_item_uuid[64]{};
+    char selected_item_class[128]{};
+    char selected_document_uuid[64]{};
+    char selected_sheet_path[4096]{};
+    const int32_t selection_count = frame_window
+        ? g_host->ui_selection_get_count(frame_window) : -1;
+    const int32_t selection_identity_result = selection_probe_index >= 0
+        ? g_host->ui_selection_get_item_identity(
+              frame_window, static_cast<uint32_t>(selection_probe_index),
+              selected_item_uuid, sizeof(selected_item_uuid),
+              selected_item_class, sizeof(selected_item_class),
+              selected_document_uuid, sizeof(selected_document_uuid),
+              selected_sheet_path, sizeof(selected_sheet_path))
+        : -1;
+    const char* expected_selection_class =
+        context->editor_kind == KUA_EDITOR_PCB ? "BOARD" : "SCH_SCREEN";
+    const bool identity_ok = selection_identity_result > 0 &&
+        std::string(selected_item_uuid).size() == 36 &&
+        std::string(selected_item_class) == expected_selection_class &&
+        std::string(selected_document_uuid).size() == 36 &&
+        (context->editor_kind == KUA_EDITOR_PCB || selected_sheet_path[0] != '\0');
+    char untouched_uuid[64] = "uuid-sentinel";
+    char untouched_class[128] = "class-sentinel";
+    char untouched_document[64] = "document-sentinel";
+    char untouched_sheet[4096] = "sheet-sentinel";
+    const bool short_buffer_rejected =
+        g_host->ui_selection_get_item_identity(
+            frame_window, selection_probe_index < 0 ? 0u : static_cast<uint32_t>(selection_probe_index),
+            untouched_uuid, 1, untouched_class, sizeof(untouched_class),
+            untouched_document, sizeof(untouched_document),
+            untouched_sheet, sizeof(untouched_sheet)) == -1 &&
+        std::strcmp(untouched_uuid, "uuid-sentinel") == 0 &&
+        std::strcmp(untouched_class, "class-sentinel") == 0 &&
+        std::strcmp(untouched_document, "document-sentinel") == 0 &&
+        std::strcmp(untouched_sheet, "sheet-sentinel") == 0;
+    const bool selection_index_invalid = selection_count > 0 &&
+        g_host->ui_selection_get_item_identity(
+            frame_window, static_cast<uint32_t>(selection_count),
+            selected_item_uuid, sizeof(selected_item_uuid),
+            selected_item_class, sizeof(selected_item_class),
+            selected_document_uuid, sizeof(selected_document_uuid),
+            selected_sheet_path, sizeof(selected_sheet_path)) == -1;
+    const bool selection_invalids_ok =
+        g_host->ui_selection_get_count(0) == -1 &&
+        g_host->ui_selection_get_item_identity(
+            0, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0) == -1 &&
+        short_buffer_rejected && selection_index_invalid;
+#if defined(KUA_SMOKE_WITH_WX)
+    if (selection_probe)
+        native_selection.Remove(selection_probe);
+    const bool selection_restored =
+        static_cast<int32_t>(native_selection.GetSize()) == selection_before;
+#else
+    const bool selection_restored = false;
+#endif
+    const bool selection_ok = frame_window && selection_before >= 0 &&
+        selection_after_add == selection_before + 1 &&
+        selection_count == selection_after_add && identity_ok &&
+        selection_invalids_ok && selection_restored;
+    char selection_details[512]{};
+    std::snprintf(selection_details, sizeof(selection_details),
+                  "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d",
+                  selection_count, selection_count >= 0 ? 1 : 0, selection_count,
+                  identity_ok ? 1 : 0,
+                  std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0,
+                  std::strlen(selected_item_uuid) == 36 ? 1 : 0,
+                  std::strlen(selected_document_uuid) == 36 ? 1 : 0,
+                  context->editor_kind == KUA_EDITOR_PCB || selected_sheet_path[0] != '\0' ? 1 : 0,
+                  selection_invalids_ok ? 1 : 0, selection_restored ? 1 : 0);
+    record(selection_ok ? "selection-ready" : "selection-failed",
+           context->editor_kind, selection_details);
 
     char document_path[1024]{};
     const int32_t document_path_length = frame_window
@@ -1898,10 +2006,11 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[3072]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
+                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, document_ops_ok ? 1 : 0, document_path_length, document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   view_layer_ops_ok ? 1 : 0, view_layer_invalids_ok ? 1 : 0,
+                  selection_ok ? 1 : 0,
                   top_level_initial, dialog != 0, dialog_shown, dialog_hidden,
                   dialog_enumerated, dialog_destroyed, stale_dialog_handle, destroy_probe != 0,
                   destroy_probe_result, stale_destroy_probe, g_destroy_event_handle_valid,
@@ -1928,7 +2037,7 @@ void on_window(const KUA_EditorContext* context)
                   g_property_grid_event_property);
     const bool ui_ok = frame_window && document_ops_ok && document_summary_ok && view_coordinates_ok && view_invalids_ok &&
                        view_state_ok && view_state_invalids_ok &&
-                       view_layer_ops_ok && view_layer_invalids_ok &&
+                       view_layer_ops_ok && view_layer_invalids_ok && selection_ok &&
                        top_level_initial > 0 && window_observer &&
                        dialog && dialog_shown > 0 && dialog_hidden > 0 && dialog_enumerated &&
                        notebook_ops_ok &&

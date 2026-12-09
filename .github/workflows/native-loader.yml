@@ -2,7 +2,7 @@ name: Native loader prototype
 
 on:
   push:
-    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/document-snapshot, feature/schematic-board-summary]
+    branches: [main, test/graceful-kiface-shutdown, feature/aui-pane-enumeration, feature/property-grid-typed-values, feature/property-grid-attributes, feature/property-grid-categories, feature/property-grid-insert-before, feature/property-grid-events, feature/gal-view-coordinate-conversion, feature/gal-view-state, feature/gal-overlay-primitives, feature/aui-pane-configuration, feature/menu-submenus, feature/document-snapshot, feature/schematic-board-summary, feature/selection-identity]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -66,7 +66,8 @@ jobs:
          github.ref == 'refs/heads/feature/aui-pane-configuration' ||
          github.ref == 'refs/heads/feature/menu-submenus' ||
          github.ref == 'refs/heads/feature/document-snapshot' ||
-         github.ref == 'refs/heads/feature/schematic-board-summary'
+         github.ref == 'refs/heads/feature/schematic-board-summary' ||
+         github.ref == 'refs/heads/feature/selection-identity'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
@@ -198,7 +199,65 @@ jobs:
       - name: Build live-editor GAL smoke extension
         run: |
           start="$(date +%s)"
-          cmake -S . -B build/smoke-extension -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKUA_SMOKE_WITH_WX=ON
+          # Reuse the pinned Eeschema translation unit's source/generated include
+          # paths and add the PCB source directory so the fixture can inspect both
+          # editor-owned document types without guessing KiCad's include tree.
+          KUA_KICAD_INCLUDE_DIRS="$(python3 - <<'PY'
+          import json
+          import sys
+          import shlex
+          from pathlib import Path
+
+          build = Path(".cache/kicad-build").resolve()
+          entries = json.loads((build / "compile_commands.json").read_text())
+          matches = [entry for entry in entries
+                     if Path(entry["file"]).as_posix().endswith("eeschema/eeschema.cpp")]
+          if len(matches) != 1:
+              raise SystemExit(f"Expected one pinned Eeschema compile command, found {len(matches)}")
+          entry = matches[0]
+          args = entry.get("arguments") or shlex.split(entry["command"])
+          directory = Path(entry["directory"])
+          includes = []
+          index = 0
+          while index < len(args):
+              arg = args[index]
+              value = None
+              if arg in ("-I", "-isystem", "-iquote"):
+                  index += 1
+                  if index < len(args):
+                      value = args[index]
+              elif arg.startswith("-I") and len(arg) > 2:
+                  value = arg[2:]
+              elif arg.startswith("-isystem") and len(arg) > len("-isystem"):
+                  value = arg[len("-isystem"):]
+              if value:
+                  candidate = Path(value)
+                  if not candidate.is_absolute():
+                      candidate = directory / candidate
+                  resolved = str(candidate.resolve())
+                  if resolved not in includes:
+                      includes.append(resolved)
+              index += 1
+          source_include = str(Path(".cache/kicad-source/include").resolve())
+          if not Path(source_include).is_dir():
+              raise SystemExit(f"Pinned KiCad source include directory is missing: {source_include}")
+          if source_include not in includes:
+              includes.insert(0, source_include)
+          pcbnew_include = str(Path(".cache/kicad-source/pcbnew").resolve())
+          if not Path(pcbnew_include).is_dir():
+              raise SystemExit(f"Pinned KiCad PCB source include directory is missing: {pcbnew_include}")
+          if pcbnew_include not in includes:
+              includes.append(pcbnew_include)
+          missing = [item for item in includes if not Path(item).is_dir()]
+          includes = [item for item in includes if Path(item).is_dir()]
+          if not includes:
+              raise SystemExit("Pinned KiCad include extraction found no existing directories")
+          print(f"Using {len(includes)} existing include directories from pinned Eeschema compile flags; skipped {len(missing)} unavailable entries", file=sys.stderr)
+          print(";".join(includes))
+          PY
+          )"
+          echo "KUA_KICAD_INCLUDE_DIRS=${KUA_KICAD_INCLUDE_DIRS}" >> "$GITHUB_ENV"
+          cmake -S . -B build/smoke-extension -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DKUA_SMOKE_WITH_WX=ON -DKUA_KICAD_INCLUDE_DIRS="${KUA_KICAD_INCLUDE_DIRS}"
           cmake --build build/smoke-extension --target kua_real_smoke_extension --parallel
           echo "Smoke extension compilation seconds: $(($(date +%s) - start))"
 
@@ -256,6 +315,20 @@ jobs:
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in submenu_lines):
                       raise SystemExit(f"{editor} submenu record lacks {field}")
+              selection_prefix = f"selection-ready|editor={1 if editor == 'eeschema' else 2}|"
+              selection_lines = [line for line in path.read_text(errors="replace").splitlines()
+                                 if line.startswith(selection_prefix)]
+              if not selection_lines:
+                  raise SystemExit(f"{editor} did not record {selection_prefix}")
+              selection_line = selection_lines[-1]
+              for field in ("count_nonnegative=1", "identity=1", "class_match=1",
+                            "uuid_match=1", "document_uuid=1", "sheet_path=1",
+                            "invalids=1", "restore=1"):
+                  if not re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", selection_line):
+                      raise SystemExit(f"{editor} selection record lacks {field}")
+              if re.search(r"(?:^|\|)items=0(?:\||$)", selection_line):
+                  raise SystemExit(f"{editor} smoke did not exercise a non-empty selection")
+
               aui_config_prefix = f"aui-config-ready|editor={1 if editor == 'eeschema' else 2}|"
               aui_config_lines = [line for line in path.read_text(errors="replace").splitlines()
                                   if line.startswith(aui_config_prefix)]
@@ -276,7 +349,7 @@ jobs:
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in overlay_lines):
                       raise SystemExit(f"{editor} overlay-ready record lacks {field}")
-              for field in ("document=1", "menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1", "property_grid_categories=1", "property_grid_events=1", "property_grid_event_owner_cleanup_armed=1", "view_coordinates=1", "view_invalids=1", "view_state=1", "view_state_invalids=1", "view_layer_ops=1", "view_layer_invalids=1"):
+              for field in ("document=1", "menu_ops=1", "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1", "property_grid_attributes=1", "property_grid_categories=1", "property_grid_events=1", "property_grid_event_owner_cleanup_armed=1", "view_coordinates=1", "view_invalids=1", "view_state=1", "view_state_invalids=1", "view_layer_ops=1", "view_layer_invalids=1"):
                   if not any(re.search(rf"(?:^|\|){re.escape(field)}(?:\||$)", line)
                              for line in matching):
                       raise SystemExit(f"{editor} native-ui-ready record lacks {field}")
