@@ -6,6 +6,8 @@ This document turns the use-case matrix into an implementation and verification 
 
 The target is a capability-oriented binding layer over existing KiCad and wxWidgets behavior. The current prototype exposes native calls through a versioned, in-process C ABI (`KUA_HostApi`) consumed by native extension modules loaded into KiCad. The per-build C++ adapter maps those calls to native methods/events, validates opaque handles and dispatches GUI operations on the editor thread.
 
+The adapter runtime isolates OS-specific dynamic-library operations behind a move-only `NativeModule` owner. Candidate modules rejected for a missing entry point, incompatible descriptor or failed initialization are unloaded immediately. Successfully initialized extensions and the preserved KiCad KIFACE are retained until process teardown, since native code and RTTI references may outlive the extension shutdown callback.
+
 The C ABI is not an IPC/RPC transport. The repository does not yet implement an external server/client, socket or message transport, or typed wire conversion for out-of-process Python/Rust clients. That transport is a separate future layer and must not be described as already implemented. Plugins retain their own UI composition, workflows, data models, metadata, persistence and business logic.
 
 ```text
