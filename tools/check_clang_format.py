@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check changed C/C++ files with the repository-pinned clang-format version."""
+"""Check changed C/C++ line ranges with the repository-pinned clang-format version."""
 
 from __future__ import annotations
 
@@ -94,6 +94,68 @@ def changed_cpp_files(
     return sorted(path for path in paths if is_cpp_source(path))
 
 
+
+def changed_cpp_line_ranges(
+    base: str,
+    head: str,
+    repository_root: Path,
+) -> dict[Path, list[tuple[int, int]]]:
+    """Return added/modified C/C++ line ranges from the base-to-head diff."""
+    resolved_base = resolve_diff_base(base, head, repository_root)
+    if resolved_base is None or resolved_base == head:
+        return {}
+
+    output = _git_output(
+        [
+            "diff",
+            "--no-ext-diff",
+            "--no-color",
+            "--unified=0",
+            "--no-renames",
+            f"{resolved_base}...{head}",
+        ],
+        repository_root,
+    )
+    ranges: dict[Path, list[tuple[int, int]]] = {}
+    current_path: Path | None = None
+
+    for line in output.decode("utf-8", errors="surrogateescape").splitlines():
+        # Zero-context hunks keep formatter enforcement scoped to authored lines.
+        if line.startswith("+++ "):
+            new_path = line[4:]
+            if new_path == "/dev/null" or not new_path.startswith("b/"):
+                current_path = None
+                continue
+            path = Path(new_path[2:])
+            current_path = path if is_cpp_source(path) else None
+            continue
+
+        if current_path is None or not line.startswith("@@"):
+            continue
+
+        match = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
+        if not match:
+            continue
+
+        start = int(match.group(1))
+        count = int(match.group(2) or "1")
+        if count == 0:
+            continue
+        ranges.setdefault(current_path, []).append((start, start + count - 1))
+
+    merged: dict[Path, list[tuple[int, int]]] = {}
+    for path, path_ranges in ranges.items():
+        combined: list[tuple[int, int]] = []
+        for start, end in sorted(path_ranges):
+            if combined and start <= combined[-1][1] + 1:
+                previous_start, previous_end = combined[-1]
+                combined[-1] = (previous_start, max(previous_end, end))
+            else:
+                combined.append((start, end))
+        merged[path] = combined
+
+    return dict(sorted(merged.items()))
+
 def _clang_format_executable() -> str:
     """Prefer the pinned per-user install over older runner-provided executables."""
     executable_name = "clang-format.exe" if os.name == "nt" else "clang-format"
@@ -163,20 +225,17 @@ def validate_formatter(executable: str, repository_root: Path) -> None:
 
 def check_files(
     executable: str,
-    files: Sequence[Path],
+    changed_ranges: dict[Path, list[tuple[int, int]]],
     repository_root: Path,
 ) -> list[Path]:
-    """Return files that fail clang-format's non-mutating check."""
+    """Return changed files whose added/modified lines fail clang-format."""
     failed: list[Path] = []
-    for path in files:
+    for path, ranges in changed_ranges.items():
+        command = [executable, "--style=file", "--dry-run", "--Werror"]
+        command.extend(f"--lines={start}:{end}" for start, end in ranges)
+        command.append(path.as_posix())
         result = subprocess.run(
-            [
-                executable,
-                "--style=file",
-                "--dry-run",
-                "--Werror",
-                str(path),
-            ],
+            command,
             cwd=repository_root,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -186,7 +245,8 @@ def check_files(
         if result.returncode != 0:
             failed.append(path)
             detail = result.stderr.strip() or result.stdout.strip()
-            print(f"format check failed: {path}", file=sys.stderr)
+            range_summary = ", ".join(f"{start}-{end}" for start, end in ranges)
+            print(f"format check failed: {path} (changed lines {range_summary})", file=sys.stderr)
             if detail:
                 print(detail, file=sys.stderr)
     return failed
@@ -214,24 +274,24 @@ def main() -> int:
     try:
         executable = _clang_format_executable()
         validate_formatter(executable, repository_root)
-        files = changed_cpp_files(base, head, repository_root)
-        if not files:
-            print("clang-format configuration valid; no changed C/C++ files to check")
+        changed_ranges = changed_cpp_line_ranges(base, head, repository_root)
+        if not changed_ranges:
+            print("clang-format configuration valid; no added or modified C/C++ lines to check")
             return 0
 
-        failed = check_files(executable, files, repository_root)
+        failed = check_files(executable, changed_ranges, repository_root)
     except FormatCheckError as error:
         print(f"clang-format check could not run: {error}", file=sys.stderr)
         return 2
 
     if failed:
         print(
-            f"{len(failed)} of {len(files)} changed C/C++ files need formatting.",
+            f"{len(failed)} of {len(changed_ranges)} changed C/C++ files need formatting.",
             file=sys.stderr,
         )
         return 1
 
-    print(f"clang-format {REQUIRED_CLANG_FORMAT_VERSION}: {len(files)} changed C/C++ files passed")
+    print(f"clang-format {REQUIRED_CLANG_FORMAT_VERSION}: {len(changed_ranges)} changed C/C++ files passed")
     return 0
 
 
