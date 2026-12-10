@@ -14,7 +14,8 @@ struct EditorFrameAccess
 
 // The proxy runtime remains the owner of the handle registry and shutdown gate.
 // Other internal translation units may only obtain a validated, borrowed frame
-// snapshot through this accessor.
+// snapshot through this accessor. The snapshot is valid only on the GUI thread;
+// callers must not retain its native pointers beyond the synchronous API call.
 bool gui_thread_callbacks_enabled();
 bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess* access);
 
