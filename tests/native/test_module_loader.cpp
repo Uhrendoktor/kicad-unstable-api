@@ -58,9 +58,9 @@ int main(int argc, char** argv)
     check(kua::proxy_internal::original_module_path(module_path) == expected_original,
           "preserved-module path mapping mismatch");
 
-    const auto marker_base = std::filesystem::temp_directory_path() /
-                             ("kua-module-loader-" +
-                              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto marker_base =
+        std::filesystem::temp_directory_path() /
+        ("kua-module-loader-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
     const auto rejected_marker = marker_base.string() + ".rejected";
     const auto reset_marker = marker_base.string() + ".reset";
 
@@ -107,6 +107,7 @@ int main(int argc, char** argv)
     void* retained_handle = retained.release();
     check(!retained && retained_handle != nullptr, "release did not transfer the process-lifetime module reference");
 
-    std::cout << "PASS: native module path resolution, loading, symbol lookup, rejected-candidate cleanup and RAII ownership.\n";
+    std::cout << "PASS: native module path resolution, loading, symbol lookup, rejected-candidate cleanup and RAII "
+                 "ownership.\n";
     return 0;
 }
