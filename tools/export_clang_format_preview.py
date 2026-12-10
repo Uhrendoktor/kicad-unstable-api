@@ -62,6 +62,7 @@ def main() -> int:
             print(result.stderr.strip() or f"clang-format failed for {path}", file=sys.stderr)
             return result.returncode
 
+        # Export to a side directory; never rewrite the checked-out sources.
         destination = output_dir / path
         destination.parent.mkdir(parents=True, exist_ok=True)
         destination.write_text(result.stdout, encoding="utf-8")
