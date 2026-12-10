@@ -176,16 +176,13 @@ bool g_window_event_filter_installed = false;
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
 
-uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame,
-                            wxWindow* owner_window = nullptr)
+uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame, wxWindow* owner_window = nullptr)
 {
     if (!pointer)
         return 0;
 
-    for (auto& [handle, entry] : g_ui_handles)
-    {
-        if (entry.pointer == pointer && entry.kind == kind)
-        {
+    for (auto& [handle, entry] : g_ui_handles) {
+        if (entry.pointer == pointer && entry.kind == kind) {
             if (!entry.frame)
                 entry.frame = frame;
             if (!entry.owner_window)
@@ -360,12 +357,10 @@ void forget_ui_handles_for_frame(void* frame)
     clear_window_observers_for_frame(static_cast<wxWindow*>(frame));
 
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
-        if (it->second.frame == frame)
-        {
+        if (it->second.frame == frame) {
             destroy_owned_detached_menu(it->first, it->second);
             it = g_ui_handles.erase(it);
-        }
-        else
+        } else
             ++it;
     }
 }
@@ -1217,10 +1212,8 @@ int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
     void* owning_frame = bar_entry->frame;
     wxWindow* owner_window = bar_entry->owner_window;
     const uint64_t displaced_handle =
-        register_ui_handle(displaced_menu, UiHandleKind::Menu,
-                           owning_frame, owner_window);
-    UiHandleEntry* displaced_entry =
-        find_ui_handle(displaced_handle, UiHandleKind::Menu);
+        register_ui_handle(displaced_menu, UiHandleKind::Menu, owning_frame, owner_window);
+    UiHandleEntry* displaced_entry = find_ui_handle(displaced_handle, UiHandleKind::Menu);
     if (!displaced_handle || !displaced_entry)
         return -1;
 
@@ -1801,8 +1794,7 @@ void destroy_all_overlays()
     g_property_grid_bindings.clear();
 
     std::unordered_set<wxWindow*> menu_frames;
-    for (const auto& [binding, entry] : g_menu_bindings)
-    {
+    for (const auto& [binding, entry] : g_menu_bindings) {
         (void)binding;
         menu_frames.insert(entry.frame);
     }
