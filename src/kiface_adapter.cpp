@@ -48,7 +48,8 @@ public:
             kua::proxy_internal::log_runtime_message(1, "Smoke: KIFACE_PROXY::OnKifaceEnd entered.");
         kua::proxy_internal::shutdown_extensions();
         if (kua::proxy_internal::smoke_logging_enabled())
-            kua::proxy_internal::log_runtime_message(1, "Smoke: KIFACE_PROXY::OnKifaceEnd extension shutdown completed.");
+            kua::proxy_internal::log_runtime_message(
+                1, "Smoke: KIFACE_PROXY::OnKifaceEnd extension shutdown completed.");
         if (m_original)
             m_original->OnKifaceEnd();
     }
@@ -149,8 +150,6 @@ private:
     KIFACE* m_original{};
     PGM_BASE* m_program{};
 };
-
-
 
 namespace
 {
