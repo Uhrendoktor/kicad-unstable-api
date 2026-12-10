@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check KIFACE virtual-method order against a pinned KiCad source header.
+"""Check KIFACE adapter forwarding order against a pinned KiCad source header.
 
 This is a vtable-order guard, not a substitute for compiling the production
 proxy against the exact KiCad headers and matching toolchain.
@@ -103,7 +103,7 @@ def verify(kicad_header: str) -> str:
 
     return (
         f"PASS: {len(upstream)} KIFACE virtual entries (including destructor); "
-        f"{len(required)} proxy overrides and test dispatches match KiCad "
+        f"{len(required)} adapter overrides and test dispatches match KiCad "
         f"{KICAD_SOURCE_SHA}."
     )
 
