@@ -1441,8 +1441,6 @@ int32_t ui_menu_destroy(uint64_t menu_handle)
     return 1;
 }
 
-
-
 int32_t ui_menu_delete(uint64_t menu_handle, int32_t id)
 {
     if (!on_gui_thread())
@@ -1625,8 +1623,6 @@ int32_t ui_menu_bar_remove(uint64_t menu_bar_handle, uint32_t index)
     return 1;
 }
 
-
-
 uint64_t ui_menu_bar_get_menu(uint64_t menu_bar_handle, uint32_t index)
 {
     if (!on_gui_thread())
@@ -1713,30 +1709,6 @@ int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
     *replaced_menu_handle = displaced_handle;
     return 1;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 uint64_t ui_menu_bind(uint64_t frame_handle, int32_t id, KUA_GuiCallback callback, void* user_data)
 {
@@ -2465,17 +2437,6 @@ uint64_t ui_menu_bar_get_menu(uint64_t, uint32_t) { return 0; }
 int32_t ui_menu_bar_insert(uint64_t, uint32_t, uint64_t, const char*) { return -1; }
 int32_t ui_menu_bar_replace(uint64_t, uint32_t, uint64_t, const char*,
                             uint64_t*) { return -1; }
-
-
-
-
-
-
-
-
-
-
-
 
 uint64_t ui_menu_bind(uint64_t, int32_t, KUA_GuiCallback, void*) { return 0; }
 int32_t ui_menu_unbind(uint64_t) { return -1; }
