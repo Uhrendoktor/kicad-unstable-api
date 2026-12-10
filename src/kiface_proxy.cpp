@@ -762,8 +762,6 @@ int32_t ui_window_destroy(uint64_t handle)
     return window->Destroy() ? 1 : 0;
 }
 
-
-
 int32_t ui_window_get_children(uint64_t parent_handle, uint64_t* handles, uint32_t capacity)
 {
     if (!on_gui_thread())
@@ -839,43 +837,6 @@ int32_t ui_window_unobserve(uint64_t observer)
     // The filter remains installed and becomes a no-op until host shutdown.
     return 1;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 uint64_t ui_sizer_create(uint32_t kind, int32_t orientation,
                          int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
@@ -1090,8 +1051,6 @@ int32_t ui_window_set_sizer(uint64_t window_handle, uint64_t sizer_handle)
     return 1;
 }
 
-
-
 int32_t ui_notebook_add_page(uint64_t notebook_handle, uint64_t page_handle,
                              const char* label, int32_t select)
 {
@@ -1124,12 +1083,6 @@ int32_t ui_notebook_remove_page(uint64_t notebook_handle, uint32_t index)
     return notebook ? (notebook->RemovePage(index) ? 1 : 0) : -1;
 }
 
-
-
-
-
-
-
 uint64_t ui_notebook_get_page(uint64_t notebook_handle, uint32_t index)
 {
     if (!on_gui_thread())
@@ -1140,10 +1093,6 @@ uint64_t ui_notebook_get_page(uint64_t notebook_handle, uint32_t index)
         return 0;
     return register_ui_window(notebook->GetPage(index), entry->frame);
 }
-
-
-
-
 
 int32_t ui_notebook_delete_page(uint64_t notebook_handle, uint32_t index)
 {
@@ -2167,24 +2116,6 @@ int32_t ui_window_destroy(uint64_t) { return -1; }
 
 int32_t ui_window_get_children(uint64_t, uint64_t*, uint32_t) { return -1; }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 uint64_t ui_sizer_create(uint32_t, int32_t, int32_t, int32_t, int32_t, int32_t) { return 0; }
 int32_t ui_sizer_add(uint64_t, uint64_t, int32_t, int32_t, int32_t) { return -1; }
 int32_t ui_window_set_sizer(uint64_t, uint64_t) { return -1; }
@@ -2193,10 +2124,7 @@ int32_t ui_notebook_add_page(uint64_t, uint64_t, const char*, int32_t) { return 
 int32_t ui_notebook_insert_page(uint64_t, uint32_t, uint64_t, const char*, int32_t) { return -1; }
 int32_t ui_notebook_remove_page(uint64_t, uint32_t) { return -1; }
 
-
-
 uint64_t ui_notebook_get_page(uint64_t, uint32_t) { return 0; }
-
 
 int32_t ui_notebook_delete_page(uint64_t, uint32_t) { return -1; }
 uint64_t ui_menu_bar_get(uint64_t) { return 0; }

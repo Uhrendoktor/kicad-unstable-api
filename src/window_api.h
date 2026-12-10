@@ -55,12 +55,10 @@ int32_t ui_notebook_get_page_count(uint64_t notebook_handle);
 
 int32_t ui_notebook_set_selection(uint64_t notebook_handle, int32_t index);
 
-int32_t ui_notebook_get_page_text(uint64_t notebook_handle, uint32_t index,
-                                  char* buffer, uint32_t capacity);
+int32_t ui_notebook_get_page_text(uint64_t notebook_handle, uint32_t index, char* buffer, uint32_t capacity);
 
 int32_t ui_notebook_get_selection(uint64_t notebook_handle);
 
-int32_t ui_notebook_set_page_text(uint64_t notebook_handle, uint32_t index,
-                                  const char* text);
+int32_t ui_notebook_set_page_text(uint64_t notebook_handle, uint32_t index, const char* text);
 
 } // namespace kua::proxy_internal
