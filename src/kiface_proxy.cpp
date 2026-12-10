@@ -29,15 +29,15 @@
 #include <wx/event.h>
 #include <wx/aui/aui.h>
 #include <wx/propgrid/propgrid.h>
-#  include <wx/propgrid/advprops.h>
-#  include <widgets/properties_panel.h>
-#  include <view/view.h>
-#  include <view/view_overlay.h>
-#  include <geometry/eda_angle.h>
-#  include <gal/color4d.h>
-#  include <wx/string.h>
-#  include <wx/image.h>
-#  include <wx/bitmap.h>
+#include <wx/propgrid/advprops.h>
+#include <widgets/properties_panel.h>
+#include <view/view.h>
+#include <view/view_overlay.h>
+#include <geometry/eda_angle.h>
+#include <gal/color4d.h>
+#include <wx/string.h>
+#include <wx/image.h>
+#include <wx/bitmap.h>
 #endif
 
 #include <algorithm>
@@ -56,10 +56,10 @@
 
 #if defined(_WIN32)
 #  define NOMINMAX
-#  include <windows.h>
+#include <windows.h>
 using KUA_ModuleHandle = HMODULE;
 #else
-#  include <dlfcn.h>
+#include <dlfcn.h>
 using KUA_ModuleHandle = void*;
 #endif
 
@@ -2469,12 +2469,10 @@ std::filesystem::path original_module_path(const std::filesystem::path& proxy_pa
     return parent / (stem + ".original" + extension.string());
 }
 
-bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_version,
-                   PGM_BASE* program)
+bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_version, PGM_BASE* program)
 {
     const auto proxy_path = current_module_path();
-    if (proxy_path.empty())
-    {
+    if (proxy_path.empty()) {
         log_message(3, "Cannot resolve the loaded proxy module path.");
         return false;
     }
