@@ -180,6 +180,7 @@ def main() -> int:
             repository_src / "property_grid_api.cpp",
             repository_src / "aui_api.cpp",
             repository_src / "menu_api.cpp",
+            repository_src / "window_api.cpp",
         ]
         compile_db = build_root / "compile_commands.json"
         header = source_root / "include" / "kiway.h"
