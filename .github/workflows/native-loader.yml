@@ -136,7 +136,10 @@ jobs:
             libprotobuf-dev protobuf-compiler swig python3-pip python3-venv
             libzstd-dev libspnav-dev libpoppler-glib-dev libsqlite3-dev xvfb xauth strace
           "
-          apt_options="-o Acquire::http::Timeout=30 "          "-o Acquire::https::Timeout=30 "          "-o Acquire::Retries=3 "          "-o Dpkg::Use-Pty=0"
+          apt_options="-o Acquire::http::Timeout=30
+            -o Acquire::https::Timeout=30
+            -o Acquire::Retries=3
+            -o Dpkg::Use-Pty=0"
           for attempt in 1 2; do
             echo "Installing KiCad proxy prerequisites (attempt $attempt/2)"
             if timeout 330s env DEBIAN_FRONTEND=noninteractive \
