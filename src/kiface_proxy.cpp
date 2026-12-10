@@ -256,8 +256,7 @@ void remove_property_grid_bindings_for_window(wxWindow* window)
         {
             unbind_property_grid_event(binding.owner_window, binding.event_kind, binding.handler.get());
             it = g_property_grid_bindings.erase(it);
-        }
-        else
+        } else
             ++it;
     }
 }
@@ -283,13 +282,11 @@ void erase_menu_descendant_handles(uint64_t parent_menu_handle)
 
 void destroy_owned_detached_menu(uint64_t menu_handle, UiHandleEntry& entry)
 {
-    if (entry.kind != UiHandleKind::Menu || !entry.menu_owned ||
-        entry.menu_attached || !entry.pointer)
+    if (entry.kind != UiHandleKind::Menu || !entry.menu_owned || entry.menu_attached || !entry.pointer)
         return;
 
     auto* menu = static_cast<wxMenu*>(entry.pointer);
-    if (!menu->IsAttached() && !menu->GetParent())
-    {
+    if (!menu->IsAttached() && !menu->GetParent()) {
         erase_menu_descendant_handles(menu_handle);
         delete menu;
     }
@@ -308,11 +305,9 @@ void invalidate_ui_owner_handles(wxWindow* owner_window)
     // DESTROYING callback can inspect the native window itself.
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         const bool is_owner_window_handle =
-            it->second.kind == UiHandleKind::Window &&
-            it->second.pointer == owner_window;
+            it->second.kind == UiHandleKind::Window && it->second.pointer == owner_window;
 
-        if (it->second.owner_window == owner_window && !is_owner_window_handle)
-        {
+        if (it->second.owner_window == owner_window && !is_owner_window_handle) {
             destroy_owned_detached_menu(it->first, it->second);
             it = g_ui_handles.erase(it);
         }
@@ -327,12 +322,10 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
         return;
 
     remove_property_grid_bindings_for_window(window);
-    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();)
-    {
+    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if ((it->second.kind == UiHandleKind::Window && it->second.pointer == window) ||
             (it->second.kind == UiHandleKind::PropertyGrid && it->second.pointer == window) ||
-            it->second.owner_window == window)
-        {
+            it->second.owner_window == window) {
             destroy_owned_detached_menu(it->first, it->second);
             it = g_ui_handles.erase(it);
         }
@@ -1790,11 +1783,9 @@ void destroy_owned_submenus_for_shutdown()
 void destroy_owned_menus_for_shutdown()
 {
     destroy_owned_submenus_for_shutdown();
-    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();)
-    {
+    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         UiHandleEntry& entry = it->second;
-        if (entry.kind != UiHandleKind::Menu || !entry.menu_owned)
-        {
+        if (entry.kind != UiHandleKind::Menu || !entry.menu_owned) {
             ++it;
             continue;
         }
