@@ -1758,23 +1758,19 @@ void destroy_owned_submenus_for_shutdown()
         const uint64_t parent_handle = submenu_it->second.menu_parent;
         auto parent_it = g_ui_handles.find(parent_handle);
         auto* frame = static_cast<wxWindow*>(submenu_it->second.frame);
-        const bool frame_is_live = frame &&
-                                   g_editor_frames.find(frame) != g_editor_frames.end() &&
-                                   !frame->IsBeingDeleted();
-        auto* parent_menu = parent_it != g_ui_handles.end() &&
-                            parent_it->second.kind == UiHandleKind::Menu &&
-                            parent_it->second.pointer && frame_is_live
-            ? static_cast<wxMenu*>(parent_it->second.pointer) : nullptr;
+        const bool frame_is_live =
+            frame && g_editor_frames.find(frame) != g_editor_frames.end() && !frame->IsBeingDeleted();
+        auto* parent_menu = parent_it != g_ui_handles.end() && parent_it->second.kind == UiHandleKind::Menu &&
+                                    parent_it->second.pointer && frame_is_live
+                                ? static_cast<wxMenu*>(parent_it->second.pointer)
+                                : nullptr;
         auto* submenu = static_cast<wxMenu*>(submenu_it->second.pointer);
 
-        if (parent_menu && submenu)
-        {
+        if (parent_menu && submenu) {
             wxMenuItem* submenu_item = nullptr;
-            for (size_t index = 0; index < parent_menu->GetMenuItemCount(); ++index)
-            {
+            for (size_t index = 0; index < parent_menu->GetMenuItemCount(); ++index) {
                 wxMenuItem* item = parent_menu->FindItemByPosition(index);
-                if (item && item->GetSubMenu() == submenu)
-                {
+                if (item && item->GetSubMenu() == submenu) {
                     submenu_item = item;
                     break;
                 }
