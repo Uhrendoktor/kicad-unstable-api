@@ -31,6 +31,7 @@ on:
       - refactor/aui-pane-api-translation-unit
       - refactor/menu-item-api-translation-unit
       - refactor/window-control-api-translation-unit
+      - fix/reject-negative-window-dimensions
       - refactor/split-live-smoke-fixtures
       - refactor/extract-live-diagnostic-validator
   pull_request:
@@ -135,6 +136,7 @@ jobs:
          github.ref == 'refs/heads/refactor/aui-pane-api-translation-unit' ||
          github.ref == 'refs/heads/refactor/menu-item-api-translation-unit' ||
          github.ref == 'refs/heads/refactor/window-control-api-translation-unit' ||
+         github.ref == 'refs/heads/fix/reject-negative-window-dimensions' ||
          github.ref == 'refs/heads/refactor/split-live-smoke-fixtures'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
