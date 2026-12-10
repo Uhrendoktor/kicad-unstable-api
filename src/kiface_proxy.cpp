@@ -2506,6 +2506,8 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
     return true;
 }
 
+} // namespace
+
 namespace kua::proxy_internal
 {
 KIFACE* load_original_kiface(int* version, int kiway_version, PGM_BASE* program)
