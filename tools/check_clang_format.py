@@ -233,7 +233,7 @@ def check_files(
     for path, ranges in changed_ranges.items():
         command = [executable, "--style=file", "--dry-run", "--Werror"]
         command.extend(f"--lines={start}:{end}" for start, end in ranges)
-        command.append(str(path))
+        command.append(path.as_posix())
         result = subprocess.run(
             command,
             cwd=repository_root,
