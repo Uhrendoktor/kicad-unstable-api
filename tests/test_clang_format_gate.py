@@ -14,6 +14,7 @@ if str(REPOSITORY_ROOT) not in sys.path:
 
 from tools.check_clang_format import (
     FormatCheckError,
+    _clang_format_executable,
     changed_cpp_files,
     is_cpp_source,
     resolve_diff_base,
@@ -71,6 +72,22 @@ class ClangFormatGateTests(unittest.TestCase):
             changed_cpp_files("0" * 40, "head-sha", self.repository_root),
             [],
         )
+
+    def test_user_scripts_directory_precedes_system_path(self) -> None:
+        formatter = self.repository_root / "clang-format"
+        formatter.write_text("pinned formatter", encoding="utf-8")
+
+        with (
+            patch("tools.check_clang_format.os.name", "nt"),
+            patch(
+                "tools.check_clang_format.sysconfig.get_path",
+                side_effect=lambda name, scheme=None: (
+                    str(self.repository_root) if scheme == "nt_user" else str(self.repository_root)
+                ),
+            ),
+            patch("tools.check_clang_format.shutil.which", return_value="system-clang-format"),
+        ):
+            self.assertEqual(_clang_format_executable(), str(formatter))
 
     @patch("tools.check_clang_format.subprocess.run")
     def test_git_diff_failure_is_reported(self, run) -> None:
