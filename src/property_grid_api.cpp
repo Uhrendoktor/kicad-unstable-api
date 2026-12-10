@@ -122,6 +122,7 @@ void PropertyGridEventHandler::on_property_grid_changing_event(wxPropertyGridEve
     (void)keep_alive;
 }
 
+// The proxy passes the panel event target only after validating the grid, owner and editor frame.
 bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
                               PropertyGridEventHandler* handler)
 {
