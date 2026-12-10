@@ -47,6 +47,30 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("void notify_editor_window_created(", proxy)
         self.assertIn("notify_extensions_window_created(live_context)", proxy)
 
+    def test_aui_mutation_operations_live_in_the_aui_api_module(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "aui_api.cpp").read_text(encoding="utf-8")
+        header = (SRC / "aui_api.h").read_text(encoding="utf-8")
+
+        for signature in (
+            "int32_t ui_aui_add_pane(",
+            "int32_t ui_aui_detach_pane(",
+            "int32_t ui_aui_insert_pane(",
+            "int32_t ui_aui_pane_show(",
+        ):
+            with self.subTest(signature=signature):
+                self.assertNotIn(signature, proxy)
+                self.assertIn(signature, api)
+                self.assertIn(signature, header)
+
+        # The proxy retains handle/lifetime state. The API module receives only
+        # borrowed native pointers from typed resolvers, which own GUI-thread and
+        # editor-frame validation.
+        self.assertIn("resolve_aui_window_access", proxy)
+        self.assertIn("resolve_aui_window_pair_access", proxy)
+        self.assertIn("resolve_aui_pane_access", api)
+        self.assertNotIn("on_gui_thread()", api)
+
     def test_runtime_translation_unit_stays_below_the_size_budget(self) -> None:
         runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
         self.assertLessEqual(len(runtime.splitlines()), 400)

@@ -525,5 +525,138 @@ int32_t ui_aui_load_perspective(uint64_t manager_handle, const char* perspective
     return manager->LoadPerspective(wxString::FromUTF8(perspective), update != 0) ? 1 : 0;
 }
 
+int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle,
+                        const KUA_AuiPaneOptions* options)
+{
+    if (!options || options->struct_size < sizeof(KUA_AuiPaneOptions) || !options->name)
+        return -1;
+
+    void* manager_pointer = nullptr;
+    void* window_pointer = nullptr;
+    if (resolve_aui_window_access(manager_handle, window_handle,
+                                  &manager_pointer, &window_pointer) < 0)
+        return -1;
+
+    auto* manager = static_cast<wxAuiManager*>(manager_pointer);
+    auto* window = static_cast<wxWindow*>(window_pointer);
+
+    wxAuiPaneInfo pane;
+    pane.Name(wxString::FromUTF8(options->name))
+        .Caption(wxString::FromUTF8(options->caption ? options->caption : options->name))
+        .Layer(options->layer).Row(options->row).Position(options->position);
+
+    switch (options->direction)
+    {
+    case KUA_AUI_LEFT: pane.Left(); break;
+    case KUA_AUI_RIGHT: pane.Right(); break;
+    case KUA_AUI_TOP: pane.Top(); break;
+    case KUA_AUI_BOTTOM: pane.Bottom(); break;
+    case KUA_AUI_CENTER: pane.CenterPane(); break;
+    case KUA_AUI_FLOATING: pane.Float(); break;
+    default: return -1;
+    }
+
+    if (options->best_width > 0 && options->best_height > 0)
+        pane.BestSize(options->best_width, options->best_height);
+    if (options->min_width > 0 && options->min_height > 0)
+        pane.MinSize(options->min_width, options->min_height);
+
+    pane.CloseButton((options->flags & KUA_AUI_CLOSE_BUTTON) != 0)
+        .PinButton((options->flags & KUA_AUI_PIN_BUTTON) != 0)
+        .CaptionVisible((options->flags & KUA_AUI_CAPTION_VISIBLE) != 0)
+        .PaneBorder((options->flags & KUA_AUI_PANE_BORDER) != 0)
+        .Movable((options->flags & KUA_AUI_MOVABLE) != 0)
+        .Resizable((options->flags & KUA_AUI_RESIZABLE) != 0)
+        .Floatable((options->flags & KUA_AUI_FLOATABLE) != 0)
+        .Dockable((options->flags & KUA_AUI_DOCKABLE) != 0)
+        .MaximizeButton((options->flags & KUA_AUI_MAXIMIZE_BUTTON) != 0)
+        .MinimizeButton((options->flags & KUA_AUI_MINIMIZE_BUTTON) != 0)
+        .Gripper((options->flags & KUA_AUI_GRIPPER) != 0)
+        .GripperTop((options->flags & KUA_AUI_GRIPPER_TOP) != 0)
+        .DestroyOnClose((options->flags & KUA_AUI_DESTROY_ON_CLOSE) != 0)
+        .DockFixed((options->flags & KUA_AUI_DOCK_FIXED) != 0);
+
+    if (options->flags & KUA_AUI_TOP_DOCKABLE)
+        pane.TopDockable();
+    if (options->flags & KUA_AUI_BOTTOM_DOCKABLE)
+        pane.BottomDockable();
+    if (options->flags & KUA_AUI_LEFT_DOCKABLE)
+        pane.LeftDockable();
+    if (options->flags & KUA_AUI_RIGHT_DOCKABLE)
+        pane.RightDockable();
+
+    return manager->AddPane(window, pane) ? 1 : 0;
+}
+
+int32_t ui_aui_detach_pane(uint64_t manager_handle, uint64_t window_handle)
+{
+    void* manager_pointer = nullptr;
+    void* window_pointer = nullptr;
+    if (resolve_aui_window_access(manager_handle, window_handle,
+                                  &manager_pointer, &window_pointer) < 0)
+        return -1;
+
+    return static_cast<wxAuiManager*>(manager_pointer)->DetachPane(
+        static_cast<wxWindow*>(window_pointer)) ? 1 : 0;
+}
+
+int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle,
+                           uint64_t insert_location_window_handle, uint32_t insert_level)
+{
+    void* manager_pointer = nullptr;
+    void* window_pointer = nullptr;
+    void* location_pointer = nullptr;
+    if (resolve_aui_window_pair_access(manager_handle, window_handle,
+                                       insert_location_window_handle,
+                                       &manager_pointer, &window_pointer,
+                                       &location_pointer) < 0)
+        return -1;
+
+    auto* manager = static_cast<wxAuiManager*>(manager_pointer);
+    auto* window = static_cast<wxWindow*>(window_pointer);
+    auto* location = static_cast<wxWindow*>(location_pointer);
+
+    int native_insert_level = wxAUI_INSERT_PANE;
+    switch (insert_level)
+    {
+    case KUA_AUI_INSERT_PANE: native_insert_level = wxAUI_INSERT_PANE; break;
+    case KUA_AUI_INSERT_ROW: native_insert_level = wxAUI_INSERT_ROW; break;
+    case KUA_AUI_INSERT_DOCK: native_insert_level = wxAUI_INSERT_DOCK; break;
+    default: return -1;
+    }
+
+    const wxAuiPaneInfo& insert_location = manager->GetPane(location);
+    if (!insert_location.IsOk())
+        return -1;
+
+    // InsertPane adjusts the manager's internal pane array and may reallocate it.
+    // Pass a value copy rather than a reference into that array: wxAuiManager
+    // reads the location again after shifting panes.
+    wxAuiPaneInfo insert_location_snapshot = insert_location;
+    // wxAuiManager::InsertPane uses the copied PaneInfo in AddPane when the
+    // destination window is not already managed. Point that copy at the
+    // destination (not the reference pane) and supply a manager-unique name;
+    // otherwise AddPane sees the reference pane's existing window/name and
+    // rejects the new pane as a duplicate. For an existing destination pane,
+    // InsertPane uses this same snapshot only for its docking coordinates.
+    insert_location_snapshot.window = window;
+    insert_location_snapshot.name =
+        wxString::Format("KUA_AuiPane_%llx",
+                         static_cast<unsigned long long>(window_handle));
+    return manager->InsertPane(window, insert_location_snapshot, native_insert_level) ? 1 : 0;
+}
+
+int32_t ui_aui_pane_show(uint64_t manager_handle, uint64_t window_handle, int32_t shown)
+{
+    void* manager_pointer = nullptr;
+    void* pane_pointer = nullptr;
+    if (resolve_aui_pane_access(manager_handle, window_handle,
+                                &manager_pointer, &pane_pointer) <= 0)
+        return -1;
+
+    static_cast<wxAuiPaneInfo*>(pane_pointer)->Show(shown != 0);
+    return 1;
+}
+
 } // namespace kua::proxy_internal
 
