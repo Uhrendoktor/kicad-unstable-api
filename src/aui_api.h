@@ -11,6 +11,8 @@ namespace kua::proxy_internal
 bool resolve_aui_manager_access(uint64_t manager_handle, void** manager);
 int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,
                                 void** manager, void** pane);
+// Resolve borrowed windows associated with an AUI manager; the pair form also requires
+// both windows to be descendants of that manager's managed window.
 int32_t resolve_aui_window_access(uint64_t manager_handle, uint64_t window_handle, void** manager, void** window);
 int32_t resolve_aui_window_pair_access(uint64_t manager_handle, uint64_t window_handle,
                                        uint64_t reference_window_handle, void** manager, void** window,
