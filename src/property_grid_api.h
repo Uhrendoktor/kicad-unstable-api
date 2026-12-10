@@ -25,6 +25,8 @@ class PropertyGridEventHandler : public wxEvtHandler,
                                  public std::enable_shared_from_this<PropertyGridEventHandler>
 {
 public:
+    PropertyGridEventHandler() = default;
+
     uint64_t grid_handle{};
     uint32_t event_kind{};
     KUA_UiPropertyGridEventCallback callback{};
