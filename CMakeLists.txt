@@ -147,6 +147,9 @@ add_test(NAME python_real_kicad_smoke_runner_unit
 add_test(NAME python_real_kicad_diagnostics_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_real_kicad_diagnostics.py" -v)
+add_test(NAME python_kiface_abi_unit
+    COMMAND ${Python3_EXECUTABLE} -m unittest discover
+        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_kiface_abi.py" -v)
 add_test(NAME python_clang_format_gate_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_clang_format_gate.py" -v)
