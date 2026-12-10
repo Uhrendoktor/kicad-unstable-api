@@ -161,7 +161,7 @@ The CI fixture in this repository validates:
 - resolution of the original KIFACE_1 symbol from the original module handle;
 - preservation of the version output and forwarding of the full KIFACE virtual interface;
 - native extension discovery and lifecycle callbacks;
-- reversible installer backup and restore using synthetic installation directories.
+- reversible installer backup and restore using temporary test installation directories.
 
 It does not yet validate:
 - ABI compatibility with an official KiCad 11 binary;
@@ -172,4 +172,4 @@ It does not yet validate:
 - actual Eeschema cursor-attached move/commit behavior;
 - macOS Gatekeeper behavior of a modified KiCad.app.
 
-Those are explicit next-stage integration tests, not implied by the synthetic host suite.
+Those are explicit next-stage integration tests, not implied by the KIFACE adapter unit suite.

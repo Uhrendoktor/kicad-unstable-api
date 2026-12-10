@@ -78,7 +78,7 @@ The in-process native extension ABI exposes these groups using versioned structs
 - Geometry uses KiCad world coordinates (internal units), not pixels. Unit conversion helpers are a future capability.
 - All overlay operations are GUI-thread-only; extensions marshal calls through `post_to_gui`.
 - The host owns `VIEW_OVERLAY` shared pointers, calls `VIEW::Remove` before releasing them, and refreshes the canvas after mutations.
-- The host removes per-frame overlays on the primary frame close event and remaining overlays before KIFACE shutdown. Synthetic tests validate ABI presence and invalid-handle behavior only; they do not exercise GAL rendering or close ordering.
+- The host removes per-frame overlays on the primary frame close event and remaining overlays before KIFACE shutdown. These native rendering and close-ordering guarantees are exercised by the pinned real KiCad live-editor smoke; the cross-platform unit test is limited to KIFACE forwarding.
 
 ### 4. Interaction and tool service
 - Register native tool actions and event observers per editor.

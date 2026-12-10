@@ -82,8 +82,11 @@ jobs:
           git push origin "HEAD:$GITHUB_REF_NAME"
 
   native-loader:
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
-    name: ${{ matrix.os }} KIFACE proxy harness
+    if: >-
+      github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+      (github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' &&
+       startsWith(github.event.head_commit.message, '[full-editor-validation]'))
+    name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -113,7 +116,7 @@ jobs:
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
-      # The adapter is compiled as production code against a narrow KIFACE test projection. All HostApi implementation code is compiled only against pinned real KiCad headers in the exact-source job.
+      # The adapter is compiled as production code against a narrow KIFACE test projection. The full HostApi implementation is compiled only against pinned real KiCad headers in the exact-source job.
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure

@@ -55,7 +55,7 @@ The proxy source overrides all KIFACE slots in the inspected source revision. Th
 
 ## What CI proves
 
-The cross-platform unit test compiles the production `KIFACE_PROXY` adapter against a narrow test-only projection of KiCad's KIFACE signatures. It does not build a synthetic KUA proxy or fake native API implementation. On Windows, macOS and Linux it tests:
+The cross-platform unit test compiles the production `KIFACE_PROXY` adapter against a narrow test-only projection of KiCad's KIFACE signatures. It does not build a separate fake KUA proxy or stand-in native API implementation. On Windows, macOS and Linux it tests:
 - forwarding every KIFACE virtual slot through the production adapter implementation;
 - propagating original-module load and `OnKifaceStart` failures;
 - forwarding lifecycle callbacks and preserving their KiCad context/arguments;
