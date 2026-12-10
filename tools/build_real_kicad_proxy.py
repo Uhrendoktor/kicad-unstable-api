@@ -181,6 +181,7 @@ def main() -> int:
             repository_src / "module_loader.cpp",
             repository_src / "editor_api.cpp",
             repository_src / "property_grid_api.cpp",
+            repository_src / "property_grid_event_api.cpp",
             repository_src / "aui_api.cpp",
             repository_src / "menu_api.cpp",
             repository_src / "window_api.cpp",
