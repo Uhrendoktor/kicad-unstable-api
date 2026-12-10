@@ -58,6 +58,8 @@ jobs:
   native-loader:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE proxy harness
+    permissions:
+      contents: write
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -87,6 +89,27 @@ jobs:
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
+      - name: Apply changed-line formatter output to the PR branch
+        if: >-
+          failure() && matrix.os == 'ubuntu-latest' &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -eu
+          git fetch origin "$GITHUB_HEAD_REF"
+          git checkout -B "$GITHUB_HEAD_REF" "origin/$GITHUB_HEAD_REF"
+          cp build/clang-format-preview/src/kiface_adapter.cpp src/kiface_adapter.cpp
+          cp build/clang-format-preview/src/kiface_adapter.h src/kiface_adapter.h
+          cp build/clang-format-preview/src/kiface_proxy.cpp src/kiface_proxy.cpp
+          git add src/kiface_adapter.cpp src/kiface_adapter.h src/kiface_proxy.cpp
+          if git diff --cached --quiet; then
+            echo "Formatter preview contains no changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "[full-editor-validation] Normalize remaining KIFACE proxy formatting"
+          git push origin "HEAD:refs/heads/$GITHUB_HEAD_REF"
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure
