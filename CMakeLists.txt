@@ -27,7 +27,14 @@ set_target_properties(kua_test_extension PROPERTIES
 
 # Probe module used by tools/smoke_real_kicad.py. It remains separate from
 # the synthetic test extension so a real editor can exercise its actual GAL.
-add_library(kua_real_smoke_extension MODULE tests/native/test_real_smoke_extension.cpp)
+add_library(kua_real_smoke_extension MODULE
+    tests/native/test_real_smoke_extension.cpp
+    tests/native/real_smoke_test_support.cpp
+    tests/native/real_smoke_document_view.cpp
+    tests/native/real_smoke_windows.cpp
+    tests/native/real_smoke_aui.cpp
+    tests/native/real_smoke_menus.cpp
+    tests/native/real_smoke_property_grid.cpp)
 target_include_directories(kua_real_smoke_extension PRIVATE include)
 set_target_properties(kua_real_smoke_extension PROPERTIES
     PREFIX "" OUTPUT_NAME "kua_real_smoke_extension")
