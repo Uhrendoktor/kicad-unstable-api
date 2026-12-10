@@ -57,7 +57,7 @@ def virtual_method_names(source: str) -> list[str]:
     return names
 
 
-def proxy_override_names(source: str) -> list[str]:
+def adapter_override_names(source: str) -> list[str]:
     block = extract_block(source, "class KIFACE_PROXY")
     return re.findall(
         r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?override\b",
@@ -84,13 +84,13 @@ def verify(kicad_header: str) -> str:
 
     required = [name for name in upstream if name != "~KIFACE"]
     overrides = proxy_override_names(
-        (ROOT / "src/kiface_proxy.cpp").read_text(encoding="utf-8")
+        (ROOT / "src/kiface_adapter.cpp").read_text(encoding="utf-8")
     )
     missing_overrides = sorted(set(required) - set(overrides))
     unexpected_overrides = sorted(set(overrides) - set(required))
     if missing_overrides or unexpected_overrides:
         raise ValueError(
-            f"Proxy KIFACE overrides mismatch; missing={missing_overrides}, "
+            f"KIFACE adapter overrides mismatch; missing={missing_overrides}, "
             f"unexpected={unexpected_overrides}"
         )
 
