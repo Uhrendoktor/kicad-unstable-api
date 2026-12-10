@@ -1,4 +1,5 @@
 #include "editor_api.h"
+#include "utf8_buffer.h"
 
 #include "kicad_unstable_api/extension_api.h"
 
@@ -72,39 +73,10 @@ bool find_editor_screen(uint64_t editor_frame_handle, EDA_DRAW_FRAME** draw_fram
     return true;
 }
 
-int32_t copy_utf8_with_length(const wxString& value, char* buffer, uint32_t capacity)
-{
-    const wxScopedCharBuffer utf8 = value.utf8_str();
-    const char* source = utf8.data();
-    const size_t length = source ? std::strlen(source) : 0;
-    if (length > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
-        return -1;
-
-    if (buffer && capacity > 0)
-    {
-        const size_t copied = std::min(length, static_cast<size_t>(capacity - 1));
-        if (copied)
-            std::memcpy(buffer, source, copied);
-        buffer[copied] = '\0';
-    }
-
-    return static_cast<int32_t>(length);
-}
-
 std::string wx_string_to_utf8(const wxString& value)
 {
     const wxScopedCharBuffer utf8 = value.utf8_str();
     return utf8.data() ? std::string(utf8.data()) : std::string();
-}
-
-bool copy_string_exact(const std::string& value, char* buffer, uint32_t capacity)
-{
-    if (!buffer || capacity == 0 || value.size() >= capacity)
-        return false;
-    if (!value.empty())
-        std::memcpy(buffer, value.data(), value.size());
-    buffer[value.size()] = '\0';
-    return true;
 }
 
 bool resolve_selection_editor_frame(uint64_t editor_frame_handle,
@@ -195,7 +167,7 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
     auto* schematic_screen = static_cast<SCH_SCREEN*>(screen);
     path = schematic_screen->GetFileName();
 #endif
-    return copy_utf8_with_length(path, buffer, capacity);
+    return detail::write_utf8_with_length(path, buffer, capacity);
 }
 
 int32_t ui_document_is_modified(uint64_t editor_frame_handle)
@@ -252,7 +224,7 @@ int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* 
     if (unique_path.empty())
         return -1;
 
-    return copy_utf8_with_length(unique_path.AsString(), buffer, capacity);
+    return detail::write_utf8_with_length(unique_path.AsString(), buffer, capacity);
 #endif
 }
 
@@ -353,10 +325,10 @@ int32_t ui_selection_get_item_identity(
         sheet_path_value.size() >= sheet_path_capacity)
         return -1;
 
-    if (!copy_string_exact(item_uuid_value, item_uuid, item_uuid_capacity) ||
-        !copy_string_exact(item_class_value, item_class, item_class_capacity) ||
-        !copy_string_exact(document_uuid_value, document_uuid, document_uuid_capacity) ||
-        !copy_string_exact(sheet_path_value, sheet_path, sheet_path_capacity))
+    if (!detail::write_string_exact(item_uuid_value, item_uuid, item_uuid_capacity) ||
+        !detail::write_string_exact(item_class_value, item_class, item_class_capacity) ||
+        !detail::write_string_exact(document_uuid_value, document_uuid, document_uuid_capacity) ||
+        !detail::write_string_exact(sheet_path_value, sheet_path, sheet_path_capacity))
         return -1;
     return 1;
 }

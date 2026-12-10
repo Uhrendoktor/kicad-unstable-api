@@ -1,4 +1,5 @@
 #include "menu_api.h"
+#include "utf8_buffer.h"
 
 #include "kicad_unstable_api/extension_api.h"
 
@@ -21,19 +22,6 @@ wxMenu* find_menu(uint64_t menu_handle) { return static_cast<wxMenu*>(resolve_me
 wxMenuBar* find_menu_bar(uint64_t menu_bar_handle)
 {
     return static_cast<wxMenuBar*>(resolve_menu_bar_handle(menu_bar_handle));
-}
-
-void copy_utf8_to_buffer(const wxString& value, char* buffer, uint32_t capacity)
-{
-    if (!buffer || capacity == 0)
-        return;
-
-    const wxScopedCharBuffer utf8 = value.utf8_str();
-    const char* source = utf8.data();
-    const size_t count = source ? std::min<size_t>(std::strlen(source), capacity - 1) : 0;
-    if (count)
-        std::memcpy(buffer, source, count);
-    buffer[count] = '\0';
 }
 
 } // namespace
@@ -89,7 +77,7 @@ int32_t ui_menu_bar_get_label(uint64_t menu_bar_handle, uint32_t index, char* bu
 
     if (index >= bar->GetMenuCount())
         return -1;
-    copy_utf8_to_buffer(bar->GetMenuLabel(index), buffer, capacity);
+    detail::write_utf8_truncated(bar->GetMenuLabel(index), buffer, capacity);
     return 1;
 }
 
@@ -210,7 +198,7 @@ int32_t ui_menu_get_label(uint64_t menu_handle, int32_t id, char* buffer, uint32
 
     if (!menu->FindItem(id))
         return -1;
-    copy_utf8_to_buffer(menu->GetLabel(id), buffer, capacity);
+    detail::write_utf8_truncated(menu->GetLabel(id), buffer, capacity);
     return 1;
 }
 
