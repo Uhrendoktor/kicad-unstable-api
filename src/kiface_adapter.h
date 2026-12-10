@@ -1,6 +1,6 @@
 #pragma once
 
-class KIFACE;
+struct KIFACE;
 class PGM_BASE;
 class KIWAY;
 class wxWindow;
