@@ -47,6 +47,11 @@ uint64_t g_shutdown_detached_menu = 0;
 uint64_t g_shutdown_attached_submenu = 0;
 int g_property_grid_event_calls = 0;
 uint64_t g_property_grid_event_grid = 0;
+int g_property_grid_changing_calls = 0;
+uint64_t g_property_grid_changing_grid = 0;
+int32_t g_property_grid_changing_decision = 1;
+char g_property_grid_changing_property[128]{};
+char g_property_grid_changing_value[128]{};
 uint32_t g_property_grid_event_kind = 0;
 char g_property_grid_event_property[128]{};
 uint64_t g_property_grid_event_owner_cleanup_panel = 0;
@@ -91,6 +96,20 @@ void on_native_property_grid_event(uint64_t grid, uint32_t event_kind,
     g_property_grid_event_kind = event_kind;
     std::snprintf(g_property_grid_event_property, sizeof(g_property_grid_event_property),
                   "%s", property_name ? property_name : "");
+}
+
+int32_t on_native_property_grid_changing_event(
+    uint64_t grid, const char* property_name, const char* proposed_value, void*)
+{
+    ++g_property_grid_changing_calls;
+    g_property_grid_changing_grid = grid;
+    std::snprintf(g_property_grid_changing_property,
+                  sizeof(g_property_grid_changing_property), "%s",
+                  property_name ? property_name : "");
+    std::snprintf(g_property_grid_changing_value,
+                  sizeof(g_property_grid_changing_value), "%s",
+                  proposed_value ? proposed_value : "");
+    return g_property_grid_changing_decision;
 }
 
 void on_native_window_event(uint64_t window, uint32_t event_kind, void*)
@@ -338,12 +357,15 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
          !host->ui_document_is_modified || !host->ui_view_set_scale ||
-         !host->ui_view_set_center)
+         !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event)
     {
         record("initialize-rejected", host ? host->editor_kind : KUA_EDITOR_UNKNOWN,
                "invalid-host-api-descriptor");
         return 0;
     }
+
+    if (host->ui_property_grid_bind_changing_event(0, nullptr, nullptr) != 0)
+        return 0;
 
     g_host = host;
     g_editor_kind = host->editor_kind;
@@ -2120,6 +2142,7 @@ void on_window(const KUA_EditorContext* context)
     int32_t property_attributes_result = 0;
     int32_t property_categories_result = 0;
     int32_t property_grid_events_result = 0;
+    int32_t property_grid_changing_result = 0;
     int32_t property_grid_event_bind_valid = 0;
     int32_t property_grid_native_grid_found = 0;
     int32_t property_grid_event_target_found = 0;
@@ -2332,6 +2355,8 @@ void on_window(const KUA_EditorContext* context)
         // the native event so the test is deterministic and does not need mouse input.
         const uint64_t changed_event_binding = g_host->ui_property_grid_bind_event(
             property_grid, KUA_UI_PROPERTY_GRID_CHANGED, &on_native_property_grid_event, nullptr);
+        const uint64_t changing_event_binding = g_host->ui_property_grid_bind_changing_event(
+            property_grid, &on_native_property_grid_changing_event, nullptr);
         const uint64_t invalid_event_binding = g_host->ui_property_grid_bind_event(
             property_grid, UINT32_MAX, &on_native_property_grid_event, nullptr);
         property_grid_event_bind_valid = changed_event_binding != 0 ? 1 : 0;
@@ -2395,6 +2420,68 @@ void on_window(const KUA_EditorContext* context)
             native_property_grid_event_target->HandleWindowEvent(second_event);
         }
 #endif
+        int32_t changing_dispatch_ok = 0;
+        int32_t changing_unbound = -1;
+        int32_t changing_callbacks_stopped = 0;
+#if defined(KUA_SMOKE_WITH_WX)
+        if (native_property_grid && native_property_grid_event_target &&
+            event_property && changing_event_binding)
+        {
+            const int initial_changing_calls = g_property_grid_changing_calls;
+            g_property_grid_changing_decision = 0;
+            wxPropertyGridEvent rejected_event(wxEVT_PG_CHANGING,
+                                                native_property_grid_event_target->GetId());
+            rejected_event.SetPropertyGrid(native_property_grid);
+            rejected_event.SetEventObject(native_property_grid_event_target);
+            rejected_event.SetProperty(event_property);
+            rejected_event.SetColumn(1);
+            rejected_event.SetPropertyValue(wxVariant(wxString::FromUTF8("rejected")));
+            rejected_event.SetCanVeto(true);
+            native_property_grid_event_target->HandleWindowEvent(rejected_event);
+
+            g_property_grid_changing_decision = 1;
+            wxPropertyGridEvent accepted_event(wxEVT_PG_CHANGING,
+                                               native_property_grid_event_target->GetId());
+            accepted_event.SetPropertyGrid(native_property_grid);
+            accepted_event.SetEventObject(native_property_grid_event_target);
+            accepted_event.SetProperty(event_property);
+            accepted_event.SetColumn(1);
+            accepted_event.SetPropertyValue(wxVariant(wxString::FromUTF8("accepted")));
+            accepted_event.SetCanVeto(true);
+            native_property_grid_event_target->HandleWindowEvent(accepted_event);
+
+            changing_dispatch_ok =
+                rejected_event.WasVetoed() && !accepted_event.WasVetoed() &&
+                g_property_grid_changing_calls == initial_changing_calls + 2 &&
+                g_property_grid_changing_grid == property_grid &&
+                std::strcmp(g_property_grid_changing_property, string_name) == 0 &&
+                std::strcmp(g_property_grid_changing_value, "accepted") == 0 ? 1 : 0;
+        }
+#endif
+        changing_unbound = changing_event_binding
+            ? g_host->ui_property_grid_unbind_event(changing_event_binding) : -1;
+#if defined(KUA_SMOKE_WITH_WX)
+        if (native_property_grid && native_property_grid_event_target &&
+            event_property && changing_unbound > 0)
+        {
+            const int calls_before_stale_event = g_property_grid_changing_calls;
+            wxPropertyGridEvent stale_event(wxEVT_PG_CHANGING,
+                                            native_property_grid_event_target->GetId());
+            stale_event.SetPropertyGrid(native_property_grid);
+            stale_event.SetEventObject(native_property_grid_event_target);
+            stale_event.SetProperty(event_property);
+            stale_event.SetColumn(1);
+            stale_event.SetPropertyValue(wxVariant(wxString::FromUTF8("stale")));
+            stale_event.SetCanVeto(true);
+            native_property_grid_event_target->HandleWindowEvent(stale_event);
+            changing_callbacks_stopped =
+                g_property_grid_changing_calls == calls_before_stale_event ? 1 : 0;
+        }
+#endif
+        property_grid_changing_result =
+            changing_dispatch_ok == 1 && changing_unbound > 0 &&
+            changing_callbacks_stopped == 1 ? 1 : -1;
+
         const int callbacks_stopped = g_property_grid_event_calls == initial_event_calls + 1 ? 1 : 0;
         property_grid_event_callbacks_stopped = callbacks_stopped;
         // Keep a second binding alive and observe the native Properties panel.
@@ -2409,6 +2496,7 @@ void on_window(const KUA_EditorContext* context)
         property_grid_events_result =
             event_dispatch_ok == 1 && changed_event_unbound > 0 &&
             invalid_event_binding == 0 && callbacks_stopped == 1 &&
+            property_grid_changing_result == 1 &&
             properties_panel_observer != 0 &&
             g_property_grid_event_owner_cleanup_binding != 0 ? 1 : -1;
 
@@ -2439,7 +2527,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[3072]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_replace=%d|menu_replace_invalids=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
+                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_replace=%d|menu_replace_invalids=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_changing=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, document_ops_ok ? 1 : 0, document_path_length, document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   view_navigation_ok ? 1 : 0, view_navigation_invalids_ok ? 1 : 0,
@@ -2462,6 +2550,7 @@ void on_window(const KUA_EditorContext* context)
                   property_attributes_result > 0 ? 1 : 0,
                   property_categories_result > 0 ? 1 : 0,
                   property_grid_events_result > 0 ? 1 : 0,
+                  property_grid_changing_result,
                   property_grid_event_bind_valid, property_grid_native_grid_found,
                   property_grid_event_target_found, property_grid_event_property_found,
                   property_grid_event_process_result, property_grid_event_callback_count_delta,
