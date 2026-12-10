@@ -71,6 +71,9 @@ bool find_editor_view(uint64_t editor_frame_handle, KIGFX::VIEW** view,
 
     auto* native_view = static_cast<KIGFX::VIEW*>(access.view);
     auto* native_canvas = static_cast<EDA_DRAW_PANEL_GAL*>(access.canvas);
+    if (native_canvas->GetView() != native_view)
+        return false;
+
     *view = native_view;
     if (canvas)
         *canvas = native_canvas;
