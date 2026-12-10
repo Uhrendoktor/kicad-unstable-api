@@ -2,9 +2,13 @@
 
 ## Scope and boundary
 
-The current prototype exposes existing KiCad and wxWidgets behavior through `KUA_HostApi`, an in-process C ABI consumed by native extension modules loaded into KiCad. It does not implement an external IPC/RPC server/client or wire transport. This catalogue describes the native binding surface; an eventual out-of-process transport and typed conversion layer are separate future work.
+The current prototype exposes existing KiCad and wxWidgets behavior through `KUA_HostApi`, an
+in-process C ABI consumed by native extension modules loaded into KiCad. It does not implement an
+external IPC/RPC server/client or wire transport. This catalogue describes the native binding
+surface; an eventual out-of-process transport and typed conversion layer are separate future work.
 
-KUA does not implement Blocks, JLCPCB or Clippy features, workflows, business logic, metadata schemas or plugin UI.
+KUA does not implement Blocks, JLCPCB or Clippy features, workflows, business logic, metadata
+schemas or plugin UI.
 
 ```
 Native extension module (inside KiCad)
@@ -24,7 +28,8 @@ Existing KiCad / wxWidgets
   SCH_COMMIT / BOARD_COMMIT / GAL / VIEW / VIEW_OVERLAY / libraries
 ```
 
-Each KUA call should map to an existing native method/event or a mechanical sequence needed to invoke it. Plugins decide what to create, when to show it, what it means and how to persist it.
+Each KUA call should map to an existing native method/event or a mechanical sequence needed to
+invoke it. Plugins decide what to create, when to show it, what it means and how to persist it.
 
 ## Status vocabulary
 
@@ -38,14 +43,18 @@ Each KUA call should map to an existing native method/event or a mechanical sequ
 
 ## 1. Binding requirements
 
-- The current native extension boundary is a C-compatible/versioned in-process ABI with opaque native handles and fixed-width values. Any future IPC/RPC wire contract must be separately versioned and must not expose pointers or native object layout.
+- The current native extension boundary is a C-compatible/versioned in-process ABI with opaque native
+  handles and fixed-width values. Any future IPC/RPC wire contract must be separately versioned and
+  must not expose pointers or native object layout.
 - Never expose raw C++ pointer values or native object layout to external clients.
 - Bind handles to editor/document generation; reject after close/reload/project switch.
-- Schematic identity includes document, sheet-instance path and item UUID/KIID. PCB identity includes board/document and UUID/KIID.
+- Schematic identity includes document, sheet-instance path and item UUID/KIID. PCB identity includes
+  board/document and UUID/KIID.
 - Marshal wxWidgets/AUI/GAL/tool operations to the owning editor GUI thread.
 - Preserve native ownership, focus, modal scope, event routing, selection, snapping, undo and cancel.
 - Each plugin owns its own windows, pages, menus, panes and property content.
-- Do not add a shared workspace, page/provider registry, plugin metadata model, workflow manager, job framework or feature-specific widgets.
+- Do not add a shared workspace, page/provider registry, plugin metadata model, workflow manager, job
+  framework or feature-specific widgets.
 
 ## 2. Existing KUA API slice
 
@@ -93,35 +102,100 @@ Each KUA call should map to an existing native method/event or a mechanical sequ
 
 ### PR #8 exact-build live-editor evidence
 
-The append-only menu-bar/menu-item binding slice was merged in [PR #8](https://github.com/Uhrendoktor/kicad-unstable-api/pull/8) at commit `73606aa16af0631f0f81114281e49186b6f5a1b3`. Exact-head fast validation [45478202553](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478202553) passed on Ubuntu, Windows and macOS. Package-backed real-editor validation [45478187892](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478187892) passed against KiCad nightly package `202611231147+b7066f8863~190~ubuntu26.04.1`, which matched pinned source SHA `b7066f886375b186ca8fa469de3a6382f6bba400`.
+The append-only menu-bar/menu-item binding slice was merged in [PR
+#8](https://github.com/Uhrendoktor/kicad-unstable-api/pull/8) at commit
+`73606aa16af0631f0f81114281e49186b6f5a1b3`. Exact-head fast validation
+[45478202553](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478202553) passed on
+Ubuntu, Windows and macOS. Package-backed real-editor validation
+[45478187892](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478187892) passed
+against KiCad nightly package `202611231147+b7066f8863~190~ubuntu26.04.1`, which matched pinned
+source SHA `b7066f886375b186ca8fa469de3a6382f6bba400`.
 
-Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `menu_ops=1`, `menu_dispatch=1`, `unbind=1`, `window_ops=1`, `aui_owner_lifetime=1` and `property=1`. The diagnostic artifact is [14961087054](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478187892/artifacts/14961087054). KiCad and GAL were not compiled in this validation: only the two KUA production proxies (~10.4 seconds) and smoke extension (~1.8 seconds) were compiled. The default three-platform PR matrix is capped at five minutes per platform and never builds KiCad.
+Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `menu_ops=1`,
+`menu_dispatch=1`, `unbind=1`, `window_ops=1`, `aui_owner_lifetime=1` and `property=1`. The
+diagnostic artifact is
+[14961087054](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478187892/artifacts/14961087054).
+KiCad and GAL were not compiled in this validation: only the two KUA production proxies (~10.4
+seconds) and smoke extension (~1.8 seconds) were compiled. The default three-platform PR matrix is
+capped at five minutes per platform and never builds KiCad.
 
 ### PR #9 notebook page lifecycle evidence
 
-The append-only notebook page operations were merged in [PR #9](https://github.com/Uhrendoktor/kicad-unstable-api/pull/9) at commit `17d9c2a5fb087aa1580d580dc8a53ae106dbbfbb`. Exact-head Linux, Windows and macOS fast validation [run 45484687798](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484687798) passed. Exact-source live validation [run 45484673610](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484673610) passed using the archived official KiCad nightly package matching the pinned source revision. Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `notebook_ops=1`, `menu_ops=1`, and `menu_dispatch=1`. The smoke proved page lookup/identity, selection, page-label round-trip, remove-without-destroy, reinsertion, delete and stale-handle invalidation. The diagnostics are in [artifact 14963222092](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484673610/artifacts/14963222092). The full job took 194 seconds end-to-end including prerequisite installation; the KUA proxy compilation step took 15 seconds and the smoke-extension build step 3 seconds. No KiCad or GAL source build was run.
+The append-only notebook page operations were merged in [PR
+#9](https://github.com/Uhrendoktor/kicad-unstable-api/pull/9) at commit
+`17d9c2a5fb087aa1580d580dc8a53ae106dbbfbb`. Exact-head Linux, Windows and macOS fast validation [run
+45484687798](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484687798) passed.
+Exact-source live validation [run
+45484673610](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484673610) passed
+using the archived official KiCad nightly package matching the pinned source revision. Both Eeschema
+(`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `notebook_ops=1`,
+`menu_ops=1`, and `menu_dispatch=1`. The smoke proved page lookup/identity, selection, page-label
+round-trip, remove-without-destroy, reinsertion, delete and stale-handle invalidation. The
+diagnostics are in [artifact
+14963222092](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484673610/artifacts/14963222092).
+The full job took 194 seconds end-to-end including prerequisite installation; the KUA proxy
+compilation step took 15 seconds and the smoke-extension build step 3 seconds. No KiCad or GAL
+source build was run.
 
 ### PR #10 AUI pane state and perspective evidence
 
-[PR #10](https://github.com/Uhrendoktor/kicad-unstable-api/pull/10) merged as commit `b95e4929790d32b3635c6be094a9547e1c9bb148`. The append-only ABI exposes a value snapshot of `wxAuiPaneInfo`, relative `InsertPane` for new or existing windows, pane visibility changes, and native `SavePerspective/LoadPerspective`.
+[PR #10](https://github.com/Uhrendoktor/kicad-unstable-api/pull/10) merged as commit
+`b95e4929790d32b3635c6be094a9547e1c9bb148`. The append-only ABI exposes a value snapshot of
+`wxAuiPaneInfo`, relative `InsertPane` for new or existing windows, pane visibility changes, and
+native `SavePerspective/LoadPerspective`.
 
-Exact-head Linux, Windows and macOS fast validation [run 45488137860](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488137860) passed. Exact-source live-editor validation [run 45488120370](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488120370) passed. Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `aui_ops=1`, `notebook_ops=1`, `menu_ops=1` and `menu_dispatch=1`; AUI owner-lifetime, sizer, window/control, property-grid and event binding checks also passed.
+Exact-head Linux, Windows and macOS fast validation [run
+45488137860](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488137860) passed.
+Exact-source live-editor validation [run
+45488120370](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488120370) passed.
+Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `aui_ops=1`,
+`notebook_ops=1`, `menu_ops=1` and `menu_dispatch=1`; AUI owner-lifetime, sizer, window/control,
+property-grid and event binding checks also passed.
 
-The smoke covers `GetPane` state/direction/layer/flags, hide/show, perspective size-query and save/load round-trip, inserting a previously unmanaged window, repositioning an already-managed pane, invalid insert-level rejection, detach/destruction and stale-handle invalidation. The artifact [14964718370](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488120370/artifacts/14964718370) contains both KIFACE proxies, the smoke extension and the two editor logs. The job completed in 168 seconds; KUA proxy and smoke-extension compilation took 11 and 2 seconds respectively. The exact-source official KiCad nightly package was used; no KiCad or GAL source build was run.
+The smoke covers `GetPane` state/direction/layer/flags, hide/show, perspective size-query and
+save/load round-trip, inserting a previously unmanaged window, repositioning an already-managed
+pane, invalid insert-level rejection, detach/destruction and stale-handle invalidation. The artifact
+[14964718370](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488120370/artifacts/14964718370)
+contains both KIFACE proxies, the smoke extension and the two editor logs. The job completed in 168
+seconds; KUA proxy and smoke-extension compilation took 11 and 2 seconds respectively. The
+exact-source official KiCad nightly package was used; no KiCad or GAL source build was run.
 
 ### PR #11 menu ownership and disposal evidence
 
-[PR #11](https://github.com/Uhrendoktor/kicad-unstable-api/pull/11) merged as [commit `a669be9`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/a669be93b31a06abfddfe48ef333afcd3e0d887e). It adds an append-only `ui_menu_destroy` call and tracks whether a menu was created/transferred to KUA or is still attached to its wxMenuBar. Destruction is rejected for attached or borrowed menus. `wxMenuBar::Remove` detaches the menu and transfers ownership back to KUA.
+[PR #11](https://github.com/Uhrendoktor/kicad-unstable-api/pull/11) merged as [commit
+`a669be9`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/a669be93b31a06abfddfe48ef333afcd3e0d887e).
+It adds an append-only `ui_menu_destroy` call and tracks whether a menu was created/transferred to
+KUA or is still attached to its wxMenuBar. Destruction is rejected for attached or borrowed menus.
+`wxMenuBar::Remove` detaches the menu and transfers ownership back to KUA.
 
-Exact-head Linux, Windows and macOS fast validation [run 45491984432](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491984432) passed. Exact-source live-editor validation [run 45491972521](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491972521) passed. Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `menu_owner_destroy=1`, `menu_lifetime=1`, `menu_ops=1`, `menu_dispatch=1`, and the existing notebook/AUI/window/control/property-grid tests passing. The smoke covers explicit disposal of an unattached menu, rejection of destroy while attached, Remove then destroy, and destruction of an editor-owned child frame containing one detached and one attached KUA menu. The detached handle is invalidated by KUA's destroy hook, while the attached menu is left to the wxMenuBar destructor. Artifact [14965339877](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491972521/artifacts/14965339877) contains both production proxies, the smoke extension and editor diagnostics.
+Exact-head Linux, Windows and macOS fast validation [run
+45491984432](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491984432) passed.
+Exact-source live-editor validation [run
+45491972521](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491972521) passed.
+Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with
+`menu_owner_destroy=1`, `menu_lifetime=1`, `menu_ops=1`, `menu_dispatch=1`, and the existing
+notebook/AUI/window/control/property-grid tests passing. The smoke covers explicit disposal of an
+unattached menu, rejection of destroy while attached, Remove then destroy, and destruction of an
+editor-owned child frame containing one detached and one attached KUA menu. The detached handle is
+invalidated by KUA's destroy hook, while the attached menu is left to the wxMenuBar destructor.
+Artifact
+[14965339877](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491972521/artifacts/14965339877)
+contains both production proxies, the smoke extension and editor diagnostics.
 
-The pinned official nightly package version was `202611231147+b7066f8863~190~ubuntu26.04.1`, matching source SHA `b7066f886375b186ca8fa469de3a6382f6bba400`. The live job compiled only the KUA proxies and smoke extension (15 and 3 seconds); it did not compile KiCad or GAL.
+The pinned official nightly package version was `202611231147+b7066f8863~190~ubuntu26.04.1`,
+matching source SHA `b7066f886375b186ca8fa469de3a6382f6bba400`. The live job compiled only the KUA
+proxies and smoke extension (15 and 3 seconds); it did not compile KiCad or GAL.
 
-Teardown boundary: `destroy_owned_menus_for_shutdown()` is implemented to remove and release KUA-owned menus still attached to a live bar before the proxy clears its state. However, the smoke runner stops the editor with SIGTERM after `native-ui-ready`; it does not exercise graceful process-level `KIFACE_PROXY::OnKifaceEnd`. Keep a dedicated graceful application-exit test in the remaining lifecycle validation scope.
+Teardown boundary: `destroy_owned_menus_for_shutdown()` is implemented to remove and release
+KUA-owned menus still attached to a live bar before the proxy clears its state. However, the smoke
+runner stops the editor with SIGTERM after `native-ui-ready`; it does not exercise graceful
+process-level `KIFACE_PROXY::OnKifaceEnd`. Keep a dedicated graceful application-exit test in the
+remaining lifecycle validation scope.
 
 ## 3. Native windows and controls
 
-Expose wxWidgets windows and controls so plugins can create native subwindows inside KiCad and parent them to the invoking editor.
+Expose wxWidgets windows and controls so plugins can create native subwindows inside KiCad and
+parent them to the invoking editor.
 
 ### Window APIs
 
@@ -139,17 +213,42 @@ Expose wxWidgets windows and controls so plugins can create native subwindows in
 - `UI.Window.GetState(handle)` (shown, enabled, focused, iconized, geometry)
 - `UI.Window.BindEvent/UnbindEvent(handle, event_type, callback_id)`
 
-The current native binding slice adds `ui_window_get_top_level_windows(editor_frame, handles, capacity)`, which lists top-level wxWindows whose parent chain leads to the given editor. This includes native modal Properties dialogs parented to that editor. It also adds `ui_window_observe(editor_frame, callback, user_data)` / `ui_window_unobserve(observer)`. Observers receive opaque handles and one of `KUA_UI_WINDOW_SHOWN`, `KUA_UI_WINDOW_HIDDEN` or `KUA_UI_WINDOW_DESTROYING`. The observer is a thin `wxEventFilter` over existing wxWidgets events; it always returns `Event_Skip` so KiCad continues processing them normally. Notifications run on the GUI thread. A handle received for `DESTROYING` is valid only during that callback.
+The current native binding slice adds `ui_window_get_top_level_windows(editor_frame, handles,
+capacity)`, which lists top-level wxWindows whose parent chain leads to the given editor. This
+includes native modal Properties dialogs parented to that editor. It also adds
+`ui_window_observe(editor_frame, callback, user_data)` / `ui_window_unobserve(observer)`. Observers
+receive opaque handles and one of `KUA_UI_WINDOW_SHOWN`, `KUA_UI_WINDOW_HIDDEN` or
+`KUA_UI_WINDOW_DESTROYING`. The observer is a thin `wxEventFilter` over existing wxWidgets events;
+it always returns `Event_Skip` so KiCad continues processing them normally. Notifications run on the
+GUI thread. A handle received for `DESTROYING` is valid only during that callback.
 
-Every registered native window has a `wxEVT_DESTROY` cleanup hook. Destroying a window invalidates its window handle and handles for resources owned by that window, including an attached sizer or property grid. Owner-bound native handles are revoked before `DESTROYING` observers run: wxWidgets emits `wxEVT_DESTROY` from the base window destructor, after derived members such as a member-owned `wxAuiManager` have already been destroyed. The temporary window handle remains valid only for the callback; owned manager/sizer/menu handles do not. Destroying the editor invalidates all remaining handles and removes its observers. These lifetime rules apply to native windows destroyed by KiCad as well as windows explicitly destroyed through KUA. `ui_window_get_handle()` can wrap a borrowed native window only when its parent chain belongs to a registered KiCad editor frame.
+Every registered native window has a `wxEVT_DESTROY` cleanup hook. Destroying a window invalidates
+its window handle and handles for resources owned by that window, including an attached sizer or
+property grid. Owner-bound native handles are revoked before `DESTROYING` observers run: wxWidgets
+emits `wxEVT_DESTROY` from the base window destructor, after derived members such as a member-owned
+`wxAuiManager` have already been destroyed. The temporary window handle remains valid only for the
+callback; owned manager/sizer/menu handles do not. Destroying the editor invalidates all remaining
+handles and removes its observers. These lifetime rules apply to native windows destroyed by KiCad
+as well as windows explicitly destroyed through KUA. `ui_window_get_handle()` can wrap a borrowed
+native window only when its parent chain belongs to a registered KiCad editor frame.
 
-The initial control operations are direct wxWidgets calls: `ui_text_ctrl_set/get_value`, `ui_check_box_set/get_value`, and `ui_choice_append/clear/get_count/set/get_selection/get_string_selection`. Common window operations expose enable, raise, focus, and size/position get/set. Wrong control classes and stale handles are rejected; these calls do not create KUA-owned widgets. The pinned live smoke round-trips text, checkbox and choice state, then reads back a requested window position and size.
+The initial control operations are direct wxWidgets calls: `ui_text_ctrl_set/get_value`,
+`ui_check_box_set/get_value`, and
+`ui_choice_append/clear/get_count/set/get_selection/get_string_selection`. Common window operations
+expose enable, raise, focus, and size/position get/set. Wrong control classes and stale handles are
+rejected; these calls do not create KUA-owned widgets. The pinned live smoke round-trips text,
+checkbox and choice state, then reads back a requested window position and size.
 
-AUI manager handles are associated with `wxAuiManager::GetManagedWindow()`, not merely the editor frame passed by the caller, so destroying a child managed window invalidates the manager handle.
+AUI manager handles are associated with `wxAuiManager::GetManagedWindow()`, not merely the editor
+frame passed by the caller, so destroying a child managed window invalidates the manager handle.
 
-Supported control kinds should include wxDialog, wxFrame, wxPanel, wxNotebook, wxButton, wxTextCtrl, wxChoice, wxCheckBox, wxStaticText, wxListCtrl, wxTreeCtrl, wxGrid and wxPropertyGrid. Add native wxWidgets control types as required; do not create feature-specific KUA widgets.
+Supported control kinds should include wxDialog, wxFrame, wxPanel, wxNotebook, wxButton, wxTextCtrl,
+wxChoice, wxCheckBox, wxStaticText, wxListCtrl, wxTreeCtrl, wxGrid and wxPropertyGrid. Add native
+wxWidgets control types as required; do not create feature-specific KUA widgets.
 
-A plugin-owned dialog should use the invoking KiCad editor frame as its wxWidgets parent/owner. wxWidgets supplies native platform ownership/transient behavior and window grouping. The plugin owns content, layout, controls, state and close behavior.
+A plugin-owned dialog should use the invoking KiCad editor frame as its wxWidgets parent/owner.
+wxWidgets supplies native platform ownership/transient behavior and window grouping. The plugin owns
+content, layout, controls, state and close behavior.
 
 ### Layout/sizers
 
@@ -158,9 +257,14 @@ A plugin-owned dialog should use the invoking KiCad editor frame as its wxWidget
 - `UI.Sizer.Detach(sizer, window_or_sizer)`
 - `UI.Window.SetSizer(window, sizer)`, `UI.Window.Layout(window)`, `UI.Window.Fit(window)`
 
-KUA tracks ownership recursively through nested sizers. Replacing a window's root sizer invalidates all registered handles in the old tree before wxWidgets deletes it; destroying the owning window invalidates the root and nested sizer handles. A registered sizer cannot be attached to more than one owner.
+KUA tracks ownership recursively through nested sizers. Replacing a window's root sizer invalidates
+all registered handles in the old tree before wxWidgets deletes it; destroying the owning window
+invalidates the root and nested sizer handles. A registered sizer cannot be attached to more than
+one owner.
 
-Expose common native control methods such as text get/set, button label/enabled, choice items/selection, checkbox value, list/tree items, grid cells and event binding as thin wrappers around wxWidgets.
+Expose common native control methods such as text get/set, button label/enabled, choice
+items/selection, checkbox value, list/tree items, grid cells and event binding as thin wrappers
+around wxWidgets.
 
 ## 4. Notebook/page operations
 
@@ -179,12 +283,21 @@ Expose wxNotebook directly:
 
 In pinned KiCad source `b7066f886375b186ca8fa469de3a6382f6bba400`:
 
-- Eeschema `DIALOG_SYMBOL_PROPERTIES_BASE` contains protected `wxNotebook* m_notebook1`. Existing pages include General, Pin Functions and Pin Map; the derived dialog may add Embedded Files.
-- PCB Editor `DIALOG_FOOTPRINT_PROPERTIES_BASE` contains protected `wxNotebook* m_NoteBook`. Existing pages include General and Clearance Overrides & Pad Connections; the derived dialog adds 3D Models and Embedded Files.
+- Eeschema `DIALOG_SYMBOL_PROPERTIES_BASE` contains protected `wxNotebook* m_notebook1`. Existing
+  pages include General, Pin Functions and Pin Map; the derived dialog may add Embedded Files.
+- PCB Editor `DIALOG_FOOTPRINT_PROPERTIES_BASE` contains protected `wxNotebook* m_NoteBook`. Existing
+  pages include General and Clearance Overrides & Pad Connections; the derived dialog adds 3D Models
+  and Embedded Files.
 
-The notebook fields are protected, but each notebook is an ordinary child in the dialog's wxWindow tree. A plugin can enumerate descendants, inspect runtime class/page labels, create a wxPanel parented to the matching notebook, and call AddPage/InsertPage. This is direct wxWindow/wxNotebook behavior, not a KUA page registry or a new KiCad feature.
+The notebook fields are protected, but each notebook is an ordinary child in the dialog's wxWindow
+tree. A plugin can enumerate descendants, inspect runtime class/page labels, create a wxPanel
+parented to the matching notebook, and call AddPage/InsertPage. This is direct wxWindow/wxNotebook
+behavior, not a KUA page registry or a new KiCad feature.
 
-The native page-changing handlers commit pending built-in grid edits. Plugin controls are not automatically persisted by KiCad's TransferDataFromWindow; the plugin must own its page validation and write its values through the relevant object/commit calls. Select the correct notebook by dialog type and page labels, never by blindly choosing the first notebook in an arbitrary window.
+The native page-changing handlers commit pending built-in grid edits. Plugin controls are not
+automatically persisted by KiCad's TransferDataFromWindow; the plugin must own its page validation
+and write its values through the relevant object/commit calls. Select the correct notebook by dialog
+type and page labels, never by blindly choosing the first notebook in an arbitrary window.
 
 ## 5. Menu and toolbar operations
 
@@ -203,13 +316,33 @@ Expose wxMenuBar/wxMenu methods and events so plugins can insert their own menu 
 - `UI.Menu.SetLabel(menu, id, label)`
 - `UI.Menu.BindEvent/UnbindEvent(frame, menu_id, callback_id)`
 
-Menu-bar bindings expose count/index lookup, insertion, replacement, title get/set, append and removal. `ui_menu_bar_replace` transfers the incoming detached KUA-owned menu to wxMenuBar ownership and returns the displaced detached menu under a KUA-owned handle; callers can continue editing or explicitly destroy the returned menu. The replacement title is applied explicitly because wxMenuBarBase::Replace does not consume its title parameter. Menu bindings expose item count, insertion of normal/check/radio items, separator append/insert, enable/check state get/set, and label get/set. Item operations validate IDs and checkability; menu-bar append/insert reject menus created for another editor or menus already attached to a menu bar. All calls execute on the editor GUI thread.
+Menu-bar bindings expose count/index lookup, insertion, replacement, title get/set, append and
+removal. `ui_menu_bar_replace` transfers the incoming detached KUA-owned menu to wxMenuBar ownership
+and returns the displaced detached menu under a KUA-owned handle; callers can continue editing or
+explicitly destroy the returned menu. The replacement title is applied explicitly because
+wxMenuBarBase::Replace does not consume its title parameter. Menu bindings expose item count,
+insertion of normal/check/radio items, separator append/insert, enable/check state get/set, and
+label get/set. Item operations validate IDs and checkability; menu-bar append/insert reject menus
+created for another editor or menus already attached to a menu bar. All calls execute on the editor
+GUI thread.
 
-Menu lifetime is explicit: `ui_menu_create` returns a KUA-owned detached menu. Append/Insert transfer it to wxMenuBar ownership. Remove detaches it and transfers ownership back to the KUA handle; extensions should retain the handle returned by Create or obtain it through GetMenu before removal. `ui_menu_destroy` accepts only detached owned menus and rejects attached/borrowed handles. Detached owned menus are reclaimed on editor destruction; KIFACE shutdown removes and destroys KUA-owned menus still attached to a live editor bar. Native KiCad menus returned by GetMenu are borrowed until Remove transfers ownership.
+Menu lifetime is explicit: `ui_menu_create` returns a KUA-owned detached menu. Append/Insert
+transfer it to wxMenuBar ownership. Remove detaches it and transfers ownership back to the KUA
+handle; extensions should retain the handle returned by Create or obtain it through GetMenu before
+removal. `ui_menu_destroy` accepts only detached owned menus and rejects attached/borrowed handles.
+Detached owned menus are reclaimed on editor destruction; KIFACE shutdown removes and destroys
+KUA-owned menus still attached to a live editor bar. Native KiCad menus returned by GetMenu are
+borrowed until Remove transfers ownership.
 
-Use unique IDs. Menu callbacks use a per-binding wxEvtHandler object attached to the target frame; dispatch is independent of wxCommandEvent::GetEventObject(), which wxWidgets sets to the source wxMenu. Unbinding removes only the matching handler object and ID, leaving unrelated KiCad or plugin handlers intact. Editor close and extension shutdown disconnect outstanding KUA menu handlers before their callback state is released.
+Use unique IDs. Menu callbacks use a per-binding wxEvtHandler object attached to the target frame;
+dispatch is independent of wxCommandEvent::GetEventObject(), which wxWidgets sets to the source
+wxMenu. Unbinding removes only the matching handler object and ID, leaving unrelated KiCad or plugin
+handlers intact. Editor close and extension shutdown disconnect outstanding KUA menu handlers before
+their callback state is released.
 
-Expose existing ACTION_MANAGER/toolbar methods where available: list/run registered actions, get a toolbar, add/delete/enable tool items and bind their native command events. Do not implement a new KUA action or hotkey framework.
+Expose existing ACTION_MANAGER/toolbar methods where available: list/run registered actions, get a
+toolbar, add/delete/enable tool items and bind their native command events. Do not implement a new
+KUA action or hotkey framework.
 
 ## 6. AUI docking
 
@@ -221,8 +354,10 @@ Expose wxAuiManager and wxAuiPaneInfo directly:
 - `UI.Aui.InsertPane(manager, window, pane_info, insert_level)`
 - `UI.Aui.DetachPane(manager, window)`, `UI.Aui.Update(manager)`
 - `UI.Aui.SavePerspective/LoadPerspective(manager, perspective, update)`
-- `UI.Aui.SavePaneInfo/LoadPaneInfo(manager, pane, serialized_info)` with copied UTF-8 state and preservation of the live pane window pointer.
-- `UI.Aui.MaximizePane/RestorePane/RestoreMaximizedPane(manager, pane)` with native pane-state snapshots and explicit manager updates.
+- `UI.Aui.SavePaneInfo/LoadPaneInfo(manager, pane, serialized_info)` with copied UTF-8 state and
+  preservation of the live pane window pointer.
+- `UI.Aui.MaximizePane/RestorePane/RestoreMaximizedPane(manager, pane)` with native pane-state
+  snapshots and explicit manager updates.
 - `UI.AuiPaneInfo.Get/Set(pane, property, value)`
 
 The append-only C ABI exposes safe pane enumeration as `ui_aui_get_pane_count(manager)` plus
@@ -235,9 +370,16 @@ membership, not by their current parent chain, because wxAuiManager reparents th
 floating frames. The live smoke checks enumeration, state lookup, detach, destruction and stale
 handle invalidation for an actual floating pane in both editors.
 
-Expose native pane properties: name, caption, left/right/top/bottom, center, floating position/size, best/min/max size, layer, row, position, show/hide, close/pin buttons, movable, resizable, dockable, toolbar and border flags.
+Expose native pane properties: name, caption, left/right/top/bottom, center, floating position/size,
+best/min/max size, layer, row, position, show/hide, close/pin buttons, movable, resizable, dockable,
+toolbar and border flags.
 
-wxWidgets `wxAuiManager::GetManager(wxWindow*)` accepts the managed frame or any child/grandchild. The pinned KiCad source calls it from a child pane. This avoids an Eeschema-only AUI accessor. A manager handle is borrowed and tied to `GetManagedWindow()`: it is invalidated before `DESTROYING` callbacks for that window, because a member-owned manager may already have been destructed before `wxEVT_DESTROY` is emitted. Plugins create their own wxPanel/window, add it to the existing manager and choose pane settings. Never call UnInit on KiCad's manager.
+wxWidgets `wxAuiManager::GetManager(wxWindow*)` accepts the managed frame or any child/grandchild.
+The pinned KiCad source calls it from a child pane. This avoids an Eeschema-only AUI accessor. A
+manager handle is borrowed and tied to `GetManagedWindow()`: it is invalidated before `DESTROYING`
+callbacks for that window, because a member-owned manager may already have been destructed before
+`wxEVT_DESTROY` is emitted. Plugins create their own wxPanel/window, add it to the existing manager
+and choose pane settings. Never call UnInit on KiCad's manager.
 
 ## 7. Existing Properties panel and property-grid operations
 
@@ -245,10 +387,14 @@ Two native controls must be distinguished.
 
 ### Persistent side Properties panel
 
-Pinned KiCad headers expose `EDA_DRAW_FRAME::GetPropertiesPanel()`, `PROPERTIES_PANEL::GetPropertyGrid()` and `PROPERTIES_PANEL::UpdateData()`. Bind these plus native wxPropertyGrid methods:
+Pinned KiCad headers expose `EDA_DRAW_FRAME::GetPropertiesPanel()`,
+`PROPERTIES_PANEL::GetPropertyGrid()` and `PROPERTIES_PANEL::UpdateData()`. Bind these plus native
+wxPropertyGrid methods:
 
 - `Properties.GetPanel/GetGrid/UpdateData(...)`
-- `PropertyGrid.CreateProperty(kind, label, name, initial_value)` (wxStringProperty, wxIntProperty, wxFloatProperty, wxBoolProperty, wxEnumProperty, wxFileProperty, wxDirProperty, wxDateProperty, wxColourProperty, wxFontProperty, etc.)
+- `PropertyGrid.CreateProperty(kind, label, name, initial_value)` (wxStringProperty, wxIntProperty,
+  wxFloatProperty, wxBoolProperty, wxEnumProperty, wxFileProperty, wxDirProperty, wxDateProperty,
+  wxColourProperty, wxFontProperty, etc.)
 - `PropertyGrid.Append/Insert/AppendIn(grid, property_spec)`
 - `PropertyGrid.DeleteProperty/Clear(grid, name)`
 - `PropertyGrid.GetValue/SetValue(grid, name, value)`
@@ -259,7 +405,8 @@ The current C ABI adds typed bool/int/float value getters and setters, property 
 help-string read/write operations, and generic typed string/bool/int/float attribute set/get/clear
 operations. Attribute getters return 0 when the attribute is absent or stored as another type;
 invalid handles, property names and output arguments return -1. Integer values follow the native
-`wxIntProperty` `long` range. The C ABI also exposes category creation and typed child-row append for string/bool/int/float
+`wxIntProperty` `long` range. The C ABI also exposes category creation and typed child-row append
+for string/bool/int/float
 properties. Category and child properties remain wxPropertyGrid-owned; category names are validated
 as actual category rows, duplicate property names are rejected, and deleting the category deletes
 its children. Category names are unique within a grid; attempting to create an existing name returns
@@ -286,11 +433,14 @@ destroy observer or, as a fallback, the extension shutdown callback. It also syn
 and vetoed `wxEVT_PG_CHANGING` events, verifies the proposed-value snapshot and confirms callbacks
 stop after explicit unbind.
 
-This side panel contains one wxPropertyGrid, not a notebook. Plugins add their own rows/categories, define values/editors and refresh them when native selection/grid content changes.
+This side panel contains one wxPropertyGrid, not a notebook. Plugins add their own rows/categories,
+define values/editors and refresh them when native selection/grid content changes.
 
 ### Modal Symbol/Footprint Properties
 
-The modal Eeschema Symbol Properties and PCB Footprint Properties dialogs already contain the wxNotebook controls described above. Plugins add an owned page through native wxNotebook calls. No KUA-managed provider registry is needed.
+The modal Eeschema Symbol Properties and PCB Footprint Properties dialogs already contain the
+wxNotebook controls described above. Plugins add an owned page through native wxNotebook calls. No
+KUA-managed provider registry is needed.
 
 ## 8. Existing editor/document/object operations
 
@@ -299,12 +449,27 @@ Expose KiCad accessors through typed requests and opaque handles.
 ### Editor/document
 
 Implemented read-only baseline:
-- `ui_document_get_path(frame, buffer, capacity)` reads `SCH_SCREEN::GetFileName()` in Eeschema or `BOARD::GetFileName()` in PCB Editor. It returns the required UTF-8 byte count, supports a NULL/zero-capacity length query, NUL-terminates truncated buffers, and returns an empty path for a new unsaved document.
+- `ui_document_get_path(frame, buffer, capacity)` reads `SCH_SCREEN::GetFileName()` in Eeschema or
+  `BOARD::GetFileName()` in PCB Editor. It returns the required UTF-8 byte count, supports a
+  NULL/zero-capacity length query, NUL-terminates truncated buffers, and returns an empty path for a
+  new unsaved document.
 - `ui_document_is_modified(frame)` reads the active `BASE_SCREEN::IsContentModified()` flag.
-- `ui_schematic_get_current_sheet_path(frame, buffer, capacity)` reads the active Eeschema screen's unique `SCH_SHEET_INSTANCE::m_Path` using the exported `KIID_PATH::AsString()` conversion. It uses the same required-byte-count and bounded NUL-terminated UTF-8 buffer contract as the document path getter. A shared `SCH_SCREEN` with zero or multiple sheet instances is rejected as ambiguous; PCB Editor also returns `-1`.
-- `ui_board_get_item_counts(frame, footprints, tracks, drawings, zones)` snapshots four native PCB `BOARD` collection sizes into distinct 64-bit output pointers and returns `-1` in Eeschema.
-- `ui_selection_get_count(frame)` reads the active `EDA_DRAW_FRAME::GetCurrentSelection()` count. `ui_selection_get_item_identity(...)` copies an item KIID, runtime class, root document UUID and, when unambiguous, Eeschema sheet-instance path. The live smoke temporarily adds an editor-owned `SCH_SCREEN` or `BOARD` to the selection, compares every returned identity value against the native source, checks no-partial-write buffer and invalid-index/handle behavior, then removes the same object and verifies the original selection count.
-- These are read-only snapshots, not stable document or object handles. Project/document generation identity, complete schematic hierarchy enumeration, UUID-qualified object lookup and mutable item operations remain open.
+- `ui_schematic_get_current_sheet_path(frame, buffer, capacity)` reads the active Eeschema screen's
+  unique `SCH_SHEET_INSTANCE::m_Path` using the exported `KIID_PATH::AsString()` conversion. It uses
+  the same required-byte-count and bounded NUL-terminated UTF-8 buffer contract as the document path
+  getter. A shared `SCH_SCREEN` with zero or multiple sheet instances is rejected as ambiguous; PCB
+  Editor also returns `-1`.
+- `ui_board_get_item_counts(frame, footprints, tracks, drawings, zones)` snapshots four native PCB
+  `BOARD` collection sizes into distinct 64-bit output pointers and returns `-1` in Eeschema.
+- `ui_selection_get_count(frame)` reads the active `EDA_DRAW_FRAME::GetCurrentSelection()` count.
+  `ui_selection_get_item_identity(...)` copies an item KIID, runtime class, root document UUID and,
+  when unambiguous, Eeschema sheet-instance path. The live smoke temporarily adds an editor-owned
+  `SCH_SCREEN` or `BOARD` to the selection, compares every returned identity value against the native
+  source, checks no-partial-write buffer and invalid-index/handle behavior, then removes the same
+  object and verifies the original selection count.
+- These are read-only snapshots, not stable document or object handles. Project/document generation
+  identity, complete schematic hierarchy enumeration, UUID-qualified object lookup and mutable item
+  operations remain open.
 
 Remaining editor/document work:
 - `Editor.GetContext/GetActiveDocument/GetActiveTool/Activate()`
@@ -338,7 +503,8 @@ Selection/navigation:
 - `Editor.FocusItems/ZoomToItems/ZoomToBounds`
 - `Editor.CrossProbeToSchematic/CrossProbeToBoard/HighlightNet/ClearHighlight`
 
-Preserve schematic sheet paths and PCB board identity. Do not add a second domain object model beyond typed native-extension wrappers.
+Preserve schematic sheet paths and PCB board identity. Do not add a second domain object model
+beyond typed native-extension wrappers.
 
 ## 9. Native tools, placement and transactions
 
@@ -349,7 +515,10 @@ Expose existing TOOL_MANAGER/ACTION_MANAGER:
 - `Tool.PostAPIAction(action_id, parameters, commit)`
 - `Input.GetCursorPosition/GetModifiers/Subscribe(...)`
 
-Eeschema already has `SCH_ACTIONS::move` and `TOOL_MANAGER::PostAPIAction()`. The binding gap is a call that lets a plugin hand an existing SCH_COMMIT and selection to that native action. KiCad's tool remains responsible for cursor, snapping, confirm, Escape and undo. KUA does not implement a move mode.
+Eeschema already has `SCH_ACTIONS::move` and `TOOL_MANAGER::PostAPIAction()`. The binding gap is a
+call that lets a plugin hand an existing SCH_COMMIT and selection to that native action. KiCad's
+tool remains responsible for cursor, snapping, confirm, Escape and undo. KUA does not implement a
+move mode.
 
 PCB already exposes `Board.interactive_move()` through IPC; bind it unchanged.
 
@@ -386,7 +555,8 @@ are ignored by those native methods. Segment/arc/polygon/text inputs are transla
 `VIEW_OVERLAY` calls. KUA polyline uses the equivalent sequence of `VIEW_OVERLAY::Line` calls
 because KiCad's `Polyline` signature accepts integer `SHAPE_LINE_CHAIN` coordinates, while KUA
 preserves the double-IU precision of its other overlay geometry. Polygon and polyline inputs are
-bounded to 4096 points; their coordinates are interleaved x,y pairs. Arc angles use degrees. Bitmap-text positions are integer world coordinates and glyph
+bounded to 4096 points; their coordinates are interleaved x,y pairs. Arc angles use degrees.
+Bitmap-text positions are integer world coordinates and glyph
 dimensions use native GAL glyph-size units. These calls are GUI-thread-only and reject
 stale/foreign handles, invalid arguments and non-finite coordinates. Native `VIEW` and
 `VIEW_OVERLAY` pointers remain host-owned and never cross the C ABI. Overlays are view-owned
@@ -429,14 +599,17 @@ Do not implement JLCPCB catalogue services, Clippy rules/diagnostics or Blocks l
 9. Remaining GAL, library and ERC/DRC bindings.
 10. Verify each call against supported KiCad builds/platforms.
 
-No shared workspace, plugin page registry, host property-provider system, metadata model, feature workflow engine, diagnostics/fix engine or central job framework is in scope.
+No shared workspace, plugin page registry, host property-provider system, metadata model, feature
+workflow engine, diagnostics/fix engine or central job framework is in scope.
 
 ## Source references
 
 - [EDA_DRAW_FRAME](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/eda_draw_frame.h)
 - [PROPERTIES_PANEL](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/widgets/properties_panel.h)
-- [Symbol Properties notebook](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/dialogs/dialog_symbol_properties_base.h)
-- [Footprint Properties notebook](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/dialogs/dialog_footprint_properties_base.h)
+- [Symbol Properties
+  notebook](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/dialogs/dialog_symbol_properties_base.h)
+- [Footprint Properties
+  notebook](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/dialogs/dialog_footprint_properties_base.h)
 - [TOOL_MANAGER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tool_manager.h)
 - [VIEW](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/view/view.h)
 - [VIEW_OVERLAY](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/view/view_overlay.h)
