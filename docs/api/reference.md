@@ -61,23 +61,23 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | `host->ui_window_get_top_level_windows` | Enumerate top-level windows associated with an editor frame; returns the total count and writes up to `capacity` handles. |
 | `host->ui_window_observe` | Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame. |
 | `host->ui_window_unobserve` | Remove a window lifecycle observer token. |
-| `host->ui_text_ctrl_set_value` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_text_ctrl_get_value` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_check_box_set_value` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_check_box_get_value` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_choice_append` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_choice_clear` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_choice_get_count` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_choice_set_selection` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_choice_get_selection` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_choice_get_string_selection` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_window_enable` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_window_raise` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_window_set_focus` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_window_set_size` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_window_get_size` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_window_set_position` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
-| `host->ui_window_get_position` | Native ${n.replace(/^ui_/,"").replaceAll("_"," ")} operation. |
+| `host->ui_text_ctrl_set_value` | Set the wxTextCtrl text value. |
+| `host->ui_text_ctrl_get_value` | Copy the wxTextCtrl text value to a bounded UTF-8 buffer; returns 1 on success and -1 for an invalid buffer/handle/type. |
+| `host->ui_check_box_set_value` | Set the checkbox state; any nonzero value means checked. |
+| `host->ui_check_box_get_value` | Return 1 when checked, 0 when unchecked, and -1 for an invalid handle/type. |
+| `host->ui_choice_append` | Append an item to a wxChoice; returns 1 on success and -1 on failure. |
+| `host->ui_choice_clear` | Remove all items from a wxChoice. |
+| `host->ui_choice_get_count` | Return the item count, or -1 for an invalid handle/type or count overflow. |
+| `host->ui_choice_set_selection` | Select an item by index; `-1` (`wxNOT_FOUND`) clears the selection. |
+| `host->ui_choice_get_selection` | Return the selected item index; `-1` means no selection or invalid handle/type. |
+| `host->ui_choice_get_string_selection` | Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string. |
+| `host->ui_window_enable` | Enable or disable the native wxWindow. |
+| `host->ui_window_raise` | Raise the native wxWindow above sibling windows. |
+| `host->ui_window_set_focus` | Set native keyboard focus to the wxWindow. |
+| `host->ui_window_set_size` | Set the native wxWindow size in pixels; negative dimensions are rejected. |
+| `host->ui_window_get_size` | Read the native wxWindow size in pixels into two required output pointers. |
+| `host->ui_window_set_position` | Move the native wxWindow to the supplied position in its parent's coordinate system. |
+| `host->ui_window_get_position` | Read the native wxWindow position in its parent's coordinate system into two required output pointers. |
 
 ### Sizers
 
