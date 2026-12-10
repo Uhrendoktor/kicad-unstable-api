@@ -76,7 +76,6 @@ class ClangFormatGateTests(unittest.TestCase):
 
     def test_user_scripts_directory_precedes_system_path(self) -> None:
         executable_name = "clang-format.exe" if os.name == "nt" else "clang-format"
-        user_scheme = "nt_user" if os.name == "nt" else "posix_user"
         formatter = self.repository_root / executable_name
         formatter.write_text("pinned formatter", encoding="utf-8")
 
