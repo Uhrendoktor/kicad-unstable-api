@@ -608,6 +608,13 @@ typedef struct KUA_HostApi
                                     const uint8_t* rgba_pixels, uint32_t width,
                                     uint32_t height, uint32_t byte_count);
     int32_t (*ui_aui_pane_clear_icon)(uint64_t manager, uint64_t window);
+
+    /* Replace a top-level menu. On success, returns 1 and writes a KUA-owned
+       detached handle for the displaced menu; the incoming menu transfers to
+       wxMenuBar ownership. The replacement title is applied explicitly. */
+    int32_t (*ui_menu_bar_replace)(uint64_t menu_bar, uint32_t index,
+                                  uint64_t menu, const char* title,
+                                  uint64_t* replaced_menu);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
