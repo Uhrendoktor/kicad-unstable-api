@@ -95,20 +95,32 @@ def changed_cpp_files(
 
 
 def _clang_format_executable() -> str:
-    """Find the pinned PyPI console script, including per-user installation paths."""
+    """Prefer the pinned per-user install over older runner-provided executables."""
     executable_name = "clang-format.exe" if os.name == "nt" else "clang-format"
-    located = shutil.which("clang-format")
-    candidates = [
-        Path(sysconfig.get_path("scripts")) / executable_name,
-        Path(site.getuserbase()) / "Scripts" / executable_name,
-        Path(site.getuserbase()) / "bin" / executable_name,
-    ]
-    if located:
-        return located
+    user_scheme = "nt_user" if os.name == "nt" else "posix_user"
+    candidates: list[Path] = []
 
+    try:
+        user_scripts = sysconfig.get_path("scripts", user_scheme)
+    except (KeyError, ValueError):
+        user_scripts = None
+    if user_scripts:
+        candidates.append(Path(user_scripts) / executable_name)
+
+    candidates.extend(
+        [
+            Path(site.getuserbase()) / "Scripts" / executable_name,
+            Path(site.getuserbase()) / "bin" / executable_name,
+            Path(sysconfig.get_path("scripts")) / executable_name,
+        ]
+    )
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate)
+
+    located = shutil.which("clang-format")
+    if located:
+        return located
 
     raise FormatCheckError(
         "clang-format was not found; install "
