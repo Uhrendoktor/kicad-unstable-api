@@ -221,8 +221,7 @@ void remove_menu_bindings_for_window(wxWindow* frame)
     if (!frame)
         return;
 
-    for (auto it = g_menu_bindings.begin(); it != g_menu_bindings.end();)
-    {
+    for (auto it = g_menu_bindings.begin(); it != g_menu_bindings.end();) {
         if (it->second.frame == frame) {
             frame->Unbind(wxEVT_MENU, &KuaMenuEventHandler::on_menu, it->second.handler.get(), it->second.id,
                           it->second.id);
@@ -337,8 +336,7 @@ void install_ui_window_destroy_hook(wxWindow* window)
         }
 
         invalidate_ui_window(window, true);
-        if (g_editor_frames.find(window) != g_editor_frames.end())
-        {
+        if (g_editor_frames.find(window) != g_editor_frames.end()) {
             g_editor_frames.erase(window);
             forget_ui_handles_for_frame(window);
         }
@@ -1788,8 +1786,7 @@ void destroy_owned_menus_for_shutdown()
 
 void destroy_all_overlays()
 {
-    for (auto& entry : g_overlays)
-    {
+    for (auto& entry : g_overlays) {
         OverlayState& state = *entry.second;
         if (state.view && state.overlay)
             state.view->Remove(state.overlay.get());
@@ -1798,8 +1795,7 @@ void destroy_all_overlays()
     }
     g_overlays.clear();
     std::unordered_set<wxWindow*> property_grid_frames;
-    for (const auto& [binding, entry] : g_property_grid_bindings)
-    {
+    for (const auto& [binding, entry] : g_property_grid_bindings) {
         (void)binding;
         property_grid_frames.insert(entry.frame);
     }
