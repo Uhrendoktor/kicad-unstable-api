@@ -228,7 +228,7 @@ void on_window(const KUA_EditorContext* context)
 
     auto& state = runtime();
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
-    const WindowSmokeResult window_result = run_window_controls_smoke(state, context, document_view.frame_window);
+    const WindowSmokeResult window_result = run_window_controls_smoke(state, document_view.frame_window);
     const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
     const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
     const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);

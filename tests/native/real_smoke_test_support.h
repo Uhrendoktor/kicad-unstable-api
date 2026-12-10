@@ -185,7 +185,7 @@ void on_native_window_event(uint64_t window, uint32_t event_kind, void* user_dat
 void on_menu_command(void* user_data);
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContext*);
-WindowSmokeResult run_window_controls_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
+WindowSmokeResult run_window_controls_smoke(SmokeRuntime&, uint64_t);
 AuiSmokeResult run_aui_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t, const WindowSmokeResult&);
 MenuSmokeResult run_menu_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);

@@ -479,19 +479,6 @@ void clear_window_observers_for_frame(wxWindow* frame)
     // native handle invalidation, but emits no plugin callbacks, until shutdown.
 }
 
-void copy_utf8_to_buffer(const wxString& value, char* buffer, uint32_t capacity)
-{
-    if (!buffer || capacity == 0)
-        return;
-
-    const wxScopedCharBuffer utf8 = value.utf8_str();
-    const char* source = utf8.data();
-    const size_t count = source ? std::min<size_t>(std::strlen(source), capacity - 1) : 0;
-    if (count)
-        std::memcpy(buffer, source, count);
-    buffer[count] = '\0';
-}
-
 uint64_t ui_window_get_handle(void* borrowed_window)
 {
     if (!on_gui_thread() || !borrowed_window)
