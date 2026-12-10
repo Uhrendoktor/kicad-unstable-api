@@ -8,6 +8,8 @@ namespace kua::proxy_internal
 struct EditorFrameAccess
 {
     void* frame{};
+    // A registered frame can be usable before its GAL canvas/view is initialized.
+    // View operations must check both pointers and validate canvas->GetView().
     void* canvas{};
     void* view{};
 };
