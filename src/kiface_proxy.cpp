@@ -6,15 +6,6 @@
 #else
 #  include <kiway.h>
 #  include <eda_draw_frame.h>
-#  include <base_screen.h>
-#  if defined(KUA_BUILD_EDITOR_PCB)
-#    include <board.h>
-#    include <pcb_base_frame.h>
-#  else
-#    include <sch_screen.h>
-#    include <sch_edit_frame.h>
-#    include <sch_sheet_path.h>
-#  endif
 #  include <wx/app.h>
 #  include <wx/thread.h>
 #  include <wx/weakref.h>
@@ -42,9 +33,6 @@
 #  include <wx/string.h>
 #  include <wx/image.h>
 #  include <wx/bitmap.h>
-#  include <tool/selection.h>
-#  include <tool/tools_holder.h>
-#  include <eda_item.h>
 #endif
 
 #include <algorithm>
