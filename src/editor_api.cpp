@@ -166,6 +166,9 @@ bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame,
         return false;
 
     const auto& sheet_instances = schematic_screen->GetSheetInstances();
+
+    // The root sheet has no serialized instance entry; its screen UUID is the
+    // root document UUID and the complete one-element KIID path.
     if (sheet_instances.empty())
     {
         const KIID& root_uuid = schematic_screen->GetUuid();
@@ -180,7 +183,11 @@ bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame,
     if (first_path.empty())
         return false;
 
+    // The first KIID in each stored sheet-instance path is the root UUID.
     *document_uuid = wx_string_to_utf8(first_path.front().AsString());
+
+    // A shared screen may have several valid sheet-instance paths. Do not pick
+    // an arbitrary instance; report an empty path for that ambiguous case.
     if (sheet_instances.size() == 1)
         *sheet_path = wx_string_to_utf8(first_path.AsString());
     else
@@ -204,6 +211,7 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
 
     wxString path;
 #if defined(KUA_BUILD_EDITOR_PCB)
+    // The primary PCB frame is validated by the runtime's editor-frame registry.
     auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(frame);
     BOARD* board = pcb_frame->GetBoard();
     if (board)
@@ -249,6 +257,9 @@ int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* 
     auto* schematic_screen = static_cast<SCH_SCREEN*>(screen);
     const auto& sheet_instances = schematic_screen->GetSheetInstances();
 
+    // The root sheet's empty instance is intentionally omitted by the file
+    // parser. Its stable KIID path is the root screen UUID by itself.
+    // Non-root shared screens can represent several paths, so do not guess.
     KIID_PATH unique_path;
     if (sheet_instances.empty())
     {
@@ -527,6 +538,7 @@ int32_t ui_view_set_scale(uint64_t editor_frame_handle, double scale)
     if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
         return -1;
 
+    // Preserve native VIEW min/max scale clamping and anchor-at-center behavior.
     view->SetScale(scale);
     canvas->Refresh(false);
     return 1;
@@ -542,6 +554,7 @@ int32_t ui_view_set_center(uint64_t editor_frame_handle, double center_x, double
     if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
         return -1;
 
+    // VIEW applies its native drawing-boundary clamping.
     view->SetCenter(VECTOR2D(center_x, center_y));
     canvas->Refresh(false);
     return 1;
@@ -558,6 +571,7 @@ int32_t ui_view_set_layer_visible(uint64_t editor_frame_handle, int32_t layer,
     if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
         return -1;
 
+    // KiCad intentionally ignores unknown layer IDs in this void setter.
     view->SetLayerVisible(layer, visible != 0);
     canvas->Refresh(false);
     return 1;
@@ -574,6 +588,7 @@ int32_t ui_view_set_layer_display_only(uint64_t editor_frame_handle, int32_t lay
     if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
         return -1;
 
+    // KiCad intentionally ignores unknown layer IDs in this void setter.
     view->SetLayerDisplayOnly(layer, display_only != 0);
     canvas->Refresh(false);
     return 1;
