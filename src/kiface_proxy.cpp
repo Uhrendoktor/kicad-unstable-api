@@ -215,11 +215,15 @@ struct KuaPropertyGridEventHandler : public wxEvtHandler,
             }
 
             if (decision == 1)
+            {
                 event.Skip();
+            }
             else if (event.CanVeto())
+            {
                 event.Veto();
-            else
-                event.Skip();
+            }
+            // Do not Skip a non-vetoable rejection: consume the event rather
+            // than allowing the property's default handler to commit the edit.
         }
         else
         {
@@ -322,54 +326,44 @@ bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
     if (!event_target || !handler)
         return false;
 
+#define KUA_BIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER) \
+    case KIND: \
+        event_target->Bind(WX_EVENT, &KuaPropertyGridEventHandler::HANDLER, handler); \
+        return true
     switch (event_kind)
     {
-        case KUA_UI_PROPERTY_GRID_SELECTED:
-            event_target->Bind(wxEVT_PG_SELECTED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_CHANGED:
-            event_target->Bind(wxEVT_PG_CHANGED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_HIGHLIGHTED:
-            event_target->Bind(wxEVT_PG_HIGHLIGHTED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_RIGHT_CLICK:
-            event_target->Bind(wxEVT_PG_RIGHT_CLICK, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_PAGE_CHANGED:
-            event_target->Bind(wxEVT_PG_PAGE_CHANGED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED:
-            event_target->Bind(wxEVT_PG_ITEM_COLLAPSED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_ITEM_EXPANDED:
-            event_target->Bind(wxEVT_PG_ITEM_EXPANDED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_DOUBLE_CLICK:
-            event_target->Bind(wxEVT_PG_DOUBLE_CLICK, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN:
-            event_target->Bind(wxEVT_PG_LABEL_EDIT_BEGIN, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING:
-            event_target->Bind(wxEVT_PG_LABEL_EDIT_ENDING, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG:
-            event_target->Bind(wxEVT_PG_COL_BEGIN_DRAG, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING:
-            event_target->Bind(wxEVT_PG_COL_DRAGGING, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG:
-            event_target->Bind(wxEVT_PG_COL_END_DRAG, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-            return true;
-        case kUiPropertyGridChangingEvent:
-            event_target->Bind(wxEVT_PG_CHANGING,
-                               &KuaPropertyGridEventHandler::on_property_grid_changing_event, handler);
-            return true;
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_CHANGED, wxEVT_PG_CHANGED,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_HIGHLIGHTED, wxEVT_PG_HIGHLIGHTED,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_RIGHT_CLICK, wxEVT_PG_RIGHT_CLICK,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_PAGE_CHANGED, wxEVT_PG_PAGE_CHANGED,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED, wxEVT_PG_ITEM_COLLAPSED,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_EXPANDED, wxEVT_PG_ITEM_EXPANDED,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_DOUBLE_CLICK, wxEVT_PG_DOUBLE_CLICK,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN, wxEVT_PG_LABEL_EDIT_BEGIN,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING, wxEVT_PG_LABEL_EDIT_ENDING,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG, wxEVT_PG_COL_BEGIN_DRAG,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING, wxEVT_PG_COL_DRAGGING,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG, wxEVT_PG_COL_END_DRAG,
+                                     on_property_grid_event);
+        KUA_BIND_PROPERTY_GRID_EVENT(kUiPropertyGridChangingEvent, wxEVT_PG_CHANGING,
+                                     on_property_grid_changing_event);
         default:
             return false;
     }
+#undef KUA_BIND_PROPERTY_GRID_EVENT
 }
 
 bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
@@ -378,40 +372,43 @@ bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
     if (!event_target || !handler)
         return false;
 
+#define KUA_UNBIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER) \
+    case KIND: \
+        return event_target->Unbind(WX_EVENT, &KuaPropertyGridEventHandler::HANDLER, handler)
     switch (event_kind)
     {
-        case KUA_UI_PROPERTY_GRID_SELECTED:
-            return event_target->Unbind(wxEVT_PG_SELECTED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_CHANGED:
-            return event_target->Unbind(wxEVT_PG_CHANGED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_HIGHLIGHTED:
-            return event_target->Unbind(wxEVT_PG_HIGHLIGHTED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_RIGHT_CLICK:
-            return event_target->Unbind(wxEVT_PG_RIGHT_CLICK, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_PAGE_CHANGED:
-            return event_target->Unbind(wxEVT_PG_PAGE_CHANGED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED:
-            return event_target->Unbind(wxEVT_PG_ITEM_COLLAPSED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_ITEM_EXPANDED:
-            return event_target->Unbind(wxEVT_PG_ITEM_EXPANDED, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_DOUBLE_CLICK:
-            return event_target->Unbind(wxEVT_PG_DOUBLE_CLICK, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN:
-            return event_target->Unbind(wxEVT_PG_LABEL_EDIT_BEGIN, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING:
-            return event_target->Unbind(wxEVT_PG_LABEL_EDIT_ENDING, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG:
-            return event_target->Unbind(wxEVT_PG_COL_BEGIN_DRAG, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING:
-            return event_target->Unbind(wxEVT_PG_COL_DRAGGING, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG:
-            return event_target->Unbind(wxEVT_PG_COL_END_DRAG, &KuaPropertyGridEventHandler::on_property_grid_event, handler);
-        case kUiPropertyGridChangingEvent:
-            return event_target->Unbind(wxEVT_PG_CHANGING,
-                                        &KuaPropertyGridEventHandler::on_property_grid_changing_event, handler);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_CHANGED, wxEVT_PG_CHANGED,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_HIGHLIGHTED, wxEVT_PG_HIGHLIGHTED,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_RIGHT_CLICK, wxEVT_PG_RIGHT_CLICK,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_PAGE_CHANGED, wxEVT_PG_PAGE_CHANGED,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED, wxEVT_PG_ITEM_COLLAPSED,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_EXPANDED, wxEVT_PG_ITEM_EXPANDED,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_DOUBLE_CLICK, wxEVT_PG_DOUBLE_CLICK,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN, wxEVT_PG_LABEL_EDIT_BEGIN,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING, wxEVT_PG_LABEL_EDIT_ENDING,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG, wxEVT_PG_COL_BEGIN_DRAG,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING, wxEVT_PG_COL_DRAGGING,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG, wxEVT_PG_COL_END_DRAG,
+                                       on_property_grid_event);
+        KUA_UNBIND_PROPERTY_GRID_EVENT(kUiPropertyGridChangingEvent, wxEVT_PG_CHANGING,
+                                       on_property_grid_changing_event);
         default:
             return false;
     }
+#undef KUA_UNBIND_PROPERTY_GRID_EVENT
 }
 
 void remove_property_grid_bindings_for_window(wxWindow* window)
