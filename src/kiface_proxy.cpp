@@ -2594,24 +2594,23 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             g_extensions.push_back({handle, api});
             log_message(1, ("Loaded extension: " +
                             std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
-        }
+    }
 
         (void)program;
         (void)kiway;
+}
+
+void notify_extensions_window_created(const KUA_EditorContext& context)
+{
+    for (const auto& extension : g_extensions) {
+        if (!extension.api || !extension.api->on_editor_window_created)
+            continue;
+
+        // Extensions are invoked synchronously on the GUI thread. Production
+        // callers defer this until initial frame UI setup has completed and
+        // retain a weak wxWindow reference for the duration of the callback.
+        extension.api->on_editor_window_created(&context);
     }
-
-    void notify_extensions_window_created(const KUA_EditorContext& context)
-    {
-        for (const auto& extension : g_extensions)
-        {
-            if (!extension.api || !extension.api->on_editor_window_created)
-                continue;
-
-            // Extensions are invoked synchronously on the GUI thread. Production
-            // callers defer this until initial frame UI setup has completed and
-            // retain a weak wxWindow reference for the duration of the callback.
-            extension.api->on_editor_window_created(&context);
-        }
     }
 
     void notify_extensions_reset()
