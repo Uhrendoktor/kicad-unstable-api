@@ -1,0 +1,447 @@
+#include "real_smoke_test_support.h"
+
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <string>
+
+namespace kua::smoke
+{
+
+DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
+{
+    DocumentViewResult result{};
+    char details[768]{};
+    std::snprintf(details, sizeof(details), "frame=%d|canvas=%d|view=%d", context->frame != nullptr,
+                  context->canvas != nullptr, context->view != nullptr);
+    record("window", context->editor_kind, details);
+
+    if (!state.host || !context->frame || !context->canvas || !context->view) {
+        record("overlay-failed", context->editor_kind, "missing-frame-canvas-or-view");
+        return result;
+    }
+
+    const uint64_t overlay = state.host->overlay_create(context->frame, context->canvas, context->view);
+    if (!overlay) {
+        record("overlay-failed", context->editor_kind, "overlay_create-returned-zero");
+        return result;
+    }
+
+    const int32_t styled =
+        state.host->overlay_set_style(overlay, 0.10, 0.85, 0.20, 1.0, 0.10, 0.85, 0.20, 0.15, 1.0, 1, 0);
+    const int32_t line = state.host->overlay_line(overlay, -200000.0, 0.0, 200000.0, 0.0);
+    const int32_t circle = state.host->overlay_circle(overlay, 0.0, 0.0, 50000.0);
+    const int32_t rectangle = state.host->overlay_rectangle(overlay, -100000.0, -100000.0, 100000.0, 100000.0);
+    const int32_t segment = state.host->overlay_segment(overlay, -150000.0, -80000.0, 150000.0, -80000.0, 2500.0);
+    const int32_t arc = state.host->overlay_arc(overlay, 0.0, 0.0, 40000.0, 0.0, 180.0);
+    constexpr double polygon_points[] = {-70000.0, -50000.0, -30000.0, -50000.0,
+                                         -30000.0, -10000.0, -70000.0, -10000.0};
+    constexpr double polyline_points[] = {30000.0, -50000.0, 70000.0, -30000.0, 110000.0, -50000.0, 150000.0, -30000.0};
+    const int32_t polygon = state.host->overlay_polygon(overlay, polygon_points, 4);
+    const int32_t polyline = state.host->overlay_polyline(overlay, polyline_points, 4);
+    const int32_t bitmap_text = state.host->overlay_bitmap_text(overlay, "KUA", -50000, 30000, 0.0, 20000, 30000);
+    const bool overlay_invalids_ok = state.host->overlay_segment(0, 0.0, 0.0, 1.0, 1.0, 1.0) == -1 &&
+                                     state.host->overlay_arc(0, 0.0, 0.0, 1.0, 0.0, 90.0) == -1 &&
+                                     state.host->overlay_polygon(overlay, nullptr, 4) == -1 &&
+                                     state.host->overlay_polyline(overlay, polyline_points, 1) == -1 &&
+                                     state.host->overlay_bitmap_text(overlay, nullptr, 0, 0, 0.0, 10, 10) == -1;
+
+    std::snprintf(details, sizeof(details),
+                  "handle=%llu|style=%d|line=%d|circle=%d|rectangle=%d|segment=%d|arc=%d|"
+                  "polygon=%d|polyline=%d|bitmap_text=%d|overlay_invalids=%d",
+                  static_cast<unsigned long long>(overlay), styled, line, circle, rectangle, segment, arc, polygon,
+                  polyline, bitmap_text, overlay_invalids_ok ? 1 : 0);
+    record((styled > 0 && line > 0 && circle > 0 && rectangle > 0 && segment > 0 && arc > 0 && polygon > 0 &&
+            polyline > 0 && bitmap_text > 0 && overlay_invalids_ok)
+               ? "overlay-ready"
+               : "overlay-failed",
+           context->editor_kind, details);
+
+    // Exercise native wxWidgets UI bindings through KUA: child windows,
+    // wxNotebook pages, the editor's existing AUI manager and menu bar.
+    const uint64_t frame_window = state.host->ui_window_get_handle(context->frame);
+
+    // Seed a temporary editor-native selection member so the copied identity path
+    // is exercised even when the editor starts with an empty document.
+#if defined(KUA_SMOKE_WITH_WX)
+    auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
+    SELECTION& native_selection = draw_frame->GetCurrentSelection();
+    const int32_t selection_before = static_cast<int32_t>(native_selection.GetSize());
+    // Reuse a live editor-owned document object. This avoids adding a foreign
+    // EDA_ITEM subclass whose RTTI is not exported across KiCad's KIFACE DSO.
+    EDA_ITEM* selection_probe = nullptr;
+    if (context->editor_kind == KUA_EDITOR_PCB)
+        selection_probe = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
+    else
+        selection_probe = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    if (selection_probe)
+        native_selection.Add(selection_probe);
+    const int32_t selection_after_add = static_cast<int32_t>(native_selection.GetSize());
+    int32_t selection_probe_index = -1;
+    for (uint32_t i = 0; i < native_selection.GetSize(); ++i) {
+        if (native_selection[i] == selection_probe) {
+            selection_probe_index = static_cast<int32_t>(i);
+            break;
+        }
+    }
+#else
+    const int32_t selection_before = 0;
+    const int32_t selection_after_add = -1;
+    const int32_t selection_probe_index = -1;
+#endif
+    std::string expected_item_uuid;
+    std::string expected_document_uuid;
+    std::string expected_sheet_path;
+#if defined(KUA_SMOKE_WITH_WX)
+    if (selection_probe)
+        expected_item_uuid = selection_probe->m_Uuid.AsStdString();
+
+    if (context->editor_kind == KUA_EDITOR_PCB) {
+        auto* board = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
+        if (board)
+            expected_document_uuid = board->m_Uuid.AsStdString();
+    } else {
+        auto* screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+        if (screen) {
+            const auto& sheet_instances = screen->GetSheetInstances();
+            if (sheet_instances.empty()) {
+                const KIID& root_uuid = screen->GetUuid();
+                expected_document_uuid = root_uuid.AsStdString();
+                KIID_PATH root_path;
+                root_path.push_back(root_uuid);
+                const wxString root_path_string = root_path.AsString();
+                const auto path_utf8 = root_path_string.utf8_str();
+                expected_sheet_path = path_utf8.data() ? path_utf8.data() : "";
+            } else {
+                const KIID_PATH& path = sheet_instances.front().m_Path;
+                if (!path.empty()) {
+                    expected_document_uuid = path.front().AsStdString();
+                    if (sheet_instances.size() == 1) {
+                        const wxString sheet_path_string = path.AsString();
+                        const auto path_utf8 = sheet_path_string.utf8_str();
+                        expected_sheet_path = path_utf8.data() ? path_utf8.data() : "";
+                    }
+                }
+            }
+        }
+    }
+#endif
+    char selected_item_uuid[64]{};
+    char selected_item_class[128]{};
+    char selected_document_uuid[64]{};
+    char selected_sheet_path[4096]{};
+    const int32_t selection_count = frame_window ? state.host->ui_selection_get_count(frame_window) : -1;
+    const int32_t selection_identity_result =
+        selection_probe_index >= 0
+            ? state.host->ui_selection_get_item_identity(
+                  frame_window, static_cast<uint32_t>(selection_probe_index), selected_item_uuid,
+                  sizeof(selected_item_uuid), selected_item_class, sizeof(selected_item_class), selected_document_uuid,
+                  sizeof(selected_document_uuid), selected_sheet_path, sizeof(selected_sheet_path))
+            : -1;
+    const char* expected_selection_class = context->editor_kind == KUA_EDITOR_PCB ? "BOARD" : "SCH_SCREEN";
+    const bool item_uuid_matches =
+        expected_item_uuid.size() == 36 && std::string(selected_item_uuid) == expected_item_uuid;
+    const bool document_uuid_matches =
+        expected_document_uuid.size() == 36 && std::string(selected_document_uuid) == expected_document_uuid;
+    const bool sheet_path_matches = std::string(selected_sheet_path) == expected_sheet_path;
+    const bool identity_ok = selection_identity_result > 0 && item_uuid_matches &&
+                             std::string(selected_item_class) == expected_selection_class && document_uuid_matches &&
+                             sheet_path_matches;
+    char untouched_uuid[64] = "uuid-sentinel";
+    char untouched_class[128] = "class-sentinel";
+    char untouched_document[64] = "document-sentinel";
+    char untouched_sheet[4096] = "sheet-sentinel";
+    const bool short_buffer_rejected =
+        state.host->ui_selection_get_item_identity(
+            frame_window, selection_probe_index < 0 ? 0u : static_cast<uint32_t>(selection_probe_index), untouched_uuid,
+            1, untouched_class, sizeof(untouched_class), untouched_document, sizeof(untouched_document),
+            untouched_sheet, sizeof(untouched_sheet)) == -1 &&
+        std::strcmp(untouched_uuid, "uuid-sentinel") == 0 && std::strcmp(untouched_class, "class-sentinel") == 0 &&
+        std::strcmp(untouched_document, "document-sentinel") == 0 &&
+        std::strcmp(untouched_sheet, "sheet-sentinel") == 0;
+    const bool selection_index_invalid =
+        selection_count > 0 &&
+        state.host->ui_selection_get_item_identity(
+            frame_window, static_cast<uint32_t>(selection_count), selected_item_uuid, sizeof(selected_item_uuid),
+            selected_item_class, sizeof(selected_item_class), selected_document_uuid, sizeof(selected_document_uuid),
+            selected_sheet_path, sizeof(selected_sheet_path)) == -1;
+    const bool selection_invalids_ok =
+        state.host->ui_selection_get_count(0) == -1 &&
+        state.host->ui_selection_get_item_identity(0, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0) == -1 &&
+        short_buffer_rejected && selection_index_invalid;
+#if defined(KUA_SMOKE_WITH_WX)
+    if (selection_probe)
+        native_selection.Remove(selection_probe);
+    const bool selection_restored = static_cast<int32_t>(native_selection.GetSize()) == selection_before;
+#else
+    const bool selection_restored = false;
+#endif
+    const bool selection_ok = frame_window && selection_before >= 0 && selection_after_add == selection_before + 1 &&
+                              selection_count == selection_after_add && identity_ok && selection_invalids_ok &&
+                              selection_restored;
+    char selection_details[1024]{};
+    size_t expected_sheet_instances = 0;
+#if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
+    if (context->editor_kind == KUA_EDITOR_SCHEMATIC) {
+        auto* screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+        if (screen)
+            expected_sheet_instances = screen->GetSheetInstances().size();
+    }
+#endif
+    std::snprintf(selection_details, sizeof(selection_details),
+                  "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|"
+                  "uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d|"
+                  "sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
+                  selection_count, selection_count >= 0 ? 1 : 0, selection_count, identity_ok ? 1 : 0,
+                  std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0, item_uuid_matches ? 1 : 0,
+                  document_uuid_matches ? 1 : 0, sheet_path_matches ? 1 : 0, selection_invalids_ok ? 1 : 0,
+                  selection_restored ? 1 : 0, expected_sheet_instances, expected_sheet_path.c_str(),
+                  selected_sheet_path);
+    record(selection_ok ? "selection-ready" : "selection-failed", context->editor_kind, selection_details);
+
+    char document_path[1024]{};
+    const int32_t document_path_length = frame_window ? state.host->ui_document_get_path(frame_window, nullptr, 0) : -1;
+    const int32_t document_path_read =
+        frame_window ? state.host->ui_document_get_path(frame_window, document_path, sizeof(document_path)) : -1;
+    char short_document_path[2] = {'x', 'x'};
+    const int32_t document_path_truncated =
+        frame_window ? state.host->ui_document_get_path(frame_window, short_document_path, sizeof(short_document_path))
+                     : -1;
+    const int32_t document_modified = frame_window ? state.host->ui_document_is_modified(frame_window) : -1;
+    const size_t expected_document_bytes = document_path_length < 0
+                                               ? 0
+                                               : (document_path_length >= static_cast<int32_t>(sizeof(document_path))
+                                                      ? sizeof(document_path) - 1
+                                                      : static_cast<size_t>(document_path_length));
+    const bool document_ops_ok =
+        frame_window && document_path_length >= 0 && document_path_read == document_path_length &&
+        std::strlen(document_path) == expected_document_bytes && document_path_truncated == document_path_length &&
+        short_document_path[document_path_length > 0 ? 1 : 0] == '\0' &&
+        (document_modified == 0 || document_modified == 1) && state.host->ui_document_get_path(0, nullptr, 0) == -1 &&
+        state.host->ui_document_get_path(frame_window, nullptr, 1) == -1 &&
+        state.host->ui_document_is_modified(0) == -1;
+
+    char current_sheet_path[4096]{};
+    const int32_t sheet_path_length =
+        frame_window ? state.host->ui_schematic_get_current_sheet_path(frame_window, nullptr, 0) : -1;
+    const int32_t sheet_path_read = frame_window ? state.host->ui_schematic_get_current_sheet_path(
+                                                       frame_window, current_sheet_path, sizeof(current_sheet_path))
+                                                 : -1;
+    char short_sheet_path[2] = {'x', 'x'};
+    const int32_t sheet_path_truncated =
+        frame_window
+            ? state.host->ui_schematic_get_current_sheet_path(frame_window, short_sheet_path, sizeof(short_sheet_path))
+            : -1;
+    const bool sheet_path_ok =
+        state.editor_kind == KUA_EDITOR_SCHEMATIC
+            ? (sheet_path_length >= 0 && sheet_path_read == sheet_path_length &&
+               std::strlen(current_sheet_path) == static_cast<size_t>(sheet_path_length) &&
+               sheet_path_truncated == sheet_path_length && short_sheet_path[sheet_path_length > 0 ? 1 : 0] == '\0')
+            : (sheet_path_length == -1 && sheet_path_read == -1 && sheet_path_truncated == -1);
+
+    constexpr uint64_t kCountSentinel = std::numeric_limits<uint64_t>::max();
+    uint64_t footprint_count = kCountSentinel;
+    uint64_t track_item_count = kCountSentinel;
+    uint64_t drawing_count = kCountSentinel;
+    uint64_t zone_count = kCountSentinel;
+    const int32_t board_counts_result =
+        frame_window ? state.host->ui_board_get_item_counts(frame_window, &footprint_count, &track_item_count,
+                                                            &drawing_count, &zone_count)
+                     : -1;
+    const bool board_values_written = footprint_count != kCountSentinel && track_item_count != kCountSentinel &&
+                                      drawing_count != kCountSentinel && zone_count != kCountSentinel;
+    const bool board_values_untouched = footprint_count == kCountSentinel && track_item_count == kCountSentinel &&
+                                        drawing_count == kCountSentinel && zone_count == kCountSentinel;
+    const bool board_counts_ok = state.editor_kind == KUA_EDITOR_PCB
+                                     ? (board_counts_result == 1 && board_values_written)
+                                     : (board_counts_result == -1 && board_values_untouched);
+
+    uint64_t invalid_board_counts[4]{};
+    const bool document_summary_invalids_ok =
+        state.host->ui_schematic_get_current_sheet_path(0, nullptr, 0) == -1 &&
+        state.host->ui_schematic_get_current_sheet_path(frame_window, nullptr, 1) == -1 &&
+        state.host->ui_board_get_item_counts(0, &invalid_board_counts[0], &invalid_board_counts[1],
+                                             &invalid_board_counts[2], &invalid_board_counts[3]) == -1 &&
+        state.host->ui_board_get_item_counts(frame_window, nullptr, &invalid_board_counts[1], &invalid_board_counts[2],
+                                             &invalid_board_counts[3]) == -1 &&
+        state.host->ui_board_get_item_counts(frame_window, &invalid_board_counts[0], &invalid_board_counts[0],
+                                             &invalid_board_counts[2], &invalid_board_counts[3]) == -1;
+    const bool document_summary_ok = frame_window && sheet_path_ok && board_counts_ok && document_summary_invalids_ok;
+    char document_summary_details[256]{};
+    std::snprintf(
+        document_summary_details, sizeof(document_summary_details), "sheet_path=%d|board_counts=%d|invalids=%d",
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
+        state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, document_summary_invalids_ok ? 1 : 0);
+    record(document_summary_ok ? "document-summary-ready" : "document-summary-failed", context->editor_kind,
+           document_summary_details);
+
+    // KiCad VIEW transforms screen pixels to internal world units and back.
+    // Test both absolute points (translation included) and relative vectors.
+    constexpr double test_screen_x = 123.25;
+    constexpr double test_screen_y = 87.5;
+    double point_world_x = 0.0;
+    double point_world_y = 0.0;
+    double point_screen_x = 0.0;
+    double point_screen_y = 0.0;
+    const int32_t point_to_world = frame_window
+                                       ? state.host->ui_view_to_world(frame_window, 1, test_screen_x, test_screen_y,
+                                                                      &point_world_x, &point_world_y)
+                                       : -1;
+    const int32_t point_to_screen = point_to_world > 0
+                                        ? state.host->ui_view_to_screen(frame_window, 1, point_world_x, point_world_y,
+                                                                        &point_screen_x, &point_screen_y)
+                                        : -1;
+
+    constexpr double test_vector_x = 12.5;
+    constexpr double test_vector_y = -7.75;
+    double vector_world_x = 0.0;
+    double vector_world_y = 0.0;
+    double vector_screen_x = 0.0;
+    double vector_screen_y = 0.0;
+    const int32_t vector_to_world = frame_window
+                                        ? state.host->ui_view_to_world(frame_window, 0, test_vector_x, test_vector_y,
+                                                                       &vector_world_x, &vector_world_y)
+                                        : -1;
+    const int32_t vector_to_screen =
+        vector_to_world > 0 ? state.host->ui_view_to_screen(frame_window, 0, vector_world_x, vector_world_y,
+                                                            &vector_screen_x, &vector_screen_y)
+                            : -1;
+    const int32_t invalid_view_handle =
+        state.host->ui_view_to_world(0, 1, test_screen_x, test_screen_y, &point_world_x, &point_world_y);
+    const int32_t invalid_absolute =
+        state.host->ui_view_to_world(frame_window, 2, test_screen_x, test_screen_y, &point_world_x, &point_world_y);
+    const int32_t invalid_non_finite = state.host->ui_view_to_world(
+        frame_window, 1, std::numeric_limits<double>::quiet_NaN(), test_screen_y, &point_world_x, &point_world_y);
+    const int32_t invalid_output =
+        state.host->ui_view_to_screen(frame_window, 1, point_world_x, point_world_y, nullptr, &point_screen_y);
+    const bool view_coordinates_ok =
+        point_to_world > 0 && point_to_screen > 0 && std::fabs(point_screen_x - test_screen_x) <= 1e-6 &&
+        std::fabs(point_screen_y - test_screen_y) <= 1e-6 && vector_to_world > 0 && vector_to_screen > 0 &&
+        std::fabs(vector_screen_x - test_vector_x) <= 1e-6 && std::fabs(vector_screen_y - test_vector_y) <= 1e-6;
+    const bool view_invalids_ok =
+        invalid_view_handle == -1 && invalid_absolute == -1 && invalid_non_finite == -1 && invalid_output == -1;
+
+    double view_scale = 0.0;
+    double view_center_x = 0.0;
+    double view_center_y = 0.0;
+    double viewport_left = 0.0;
+    double viewport_top = 0.0;
+    double viewport_right = 0.0;
+    double viewport_bottom = 0.0;
+    int32_t view_pixel_width = -1;
+    int32_t view_pixel_height = -1;
+    const int32_t view_scale_result = frame_window ? state.host->ui_view_get_scale(frame_window, &view_scale) : -1;
+    const int32_t view_center_result =
+        frame_window ? state.host->ui_view_get_center(frame_window, &view_center_x, &view_center_y) : -1;
+    const int32_t view_pixel_size_result =
+        frame_window ? state.host->ui_view_get_screen_pixel_size(frame_window, &view_pixel_width, &view_pixel_height)
+                     : -1;
+    const int32_t view_viewport_result =
+        frame_window ? state.host->ui_view_get_viewport(frame_window, &viewport_left, &viewport_top, &viewport_right,
+                                                        &viewport_bottom)
+                     : -1;
+    const int32_t view_refresh_result = frame_window ? state.host->ui_view_refresh(frame_window) : -1;
+    const int32_t layer_visible_on = frame_window ? state.host->ui_view_set_layer_visible(frame_window, 0, 1) : -1;
+    const int32_t layer_visible_off = frame_window ? state.host->ui_view_set_layer_visible(frame_window, 0, 0) : -1;
+    const int32_t layer_display_only_on =
+        frame_window ? state.host->ui_view_set_layer_display_only(frame_window, 0, 1) : -1;
+    const int32_t layer_display_only_off =
+        frame_window ? state.host->ui_view_set_layer_display_only(frame_window, 0, 0) : -1;
+    const bool view_layer_ops_ok =
+        layer_visible_on > 0 && layer_visible_off > 0 && layer_display_only_on > 0 && layer_display_only_off > 0;
+    const bool view_layer_invalids_ok = state.host->ui_view_set_layer_visible(0, 0, 1) == -1 &&
+                                        state.host->ui_view_set_layer_display_only(0, 0, 1) == -1 &&
+                                        state.host->ui_view_set_layer_visible(frame_window, 0, 2) == -1 &&
+                                        state.host->ui_view_set_layer_display_only(frame_window, 0, 2) == -1;
+    const bool view_state_ok =
+        view_scale_result > 0 && std::isfinite(view_scale) && view_scale > 0.0 && view_center_result > 0 &&
+        std::isfinite(view_center_x) && std::isfinite(view_center_y) && view_pixel_size_result > 0 &&
+        view_pixel_width > 0 && view_pixel_height > 0 && view_viewport_result > 0 && std::isfinite(viewport_left) &&
+        std::isfinite(viewport_top) && std::isfinite(viewport_right) && std::isfinite(viewport_bottom) &&
+        viewport_right >= viewport_left && viewport_bottom >= viewport_top && view_refresh_result > 0;
+
+    // Exercise native zoom and pan setters, then restore the original state so
+    // the smoke leaves the user's editor view unchanged.
+    const double requested_view_scale = view_scale * 0.95;
+    const int32_t view_set_scale_result =
+        frame_window ? state.host->ui_view_set_scale(frame_window, requested_view_scale) : -1;
+    double view_scale_after_set = 0.0;
+    const int32_t view_scale_after_set_result =
+        frame_window ? state.host->ui_view_get_scale(frame_window, &view_scale_after_set) : -1;
+    const double requested_center_x = view_center_x + 1000.0;
+    const double requested_center_y = view_center_y - 1000.0;
+    const int32_t view_set_center_result =
+        frame_window ? state.host->ui_view_set_center(frame_window, requested_center_x, requested_center_y) : -1;
+    double view_center_x_after_set = 0.0;
+    double view_center_y_after_set = 0.0;
+    const int32_t view_center_after_set_result =
+        frame_window ? state.host->ui_view_get_center(frame_window, &view_center_x_after_set, &view_center_y_after_set)
+                     : -1;
+    const int32_t view_restore_center_result =
+        frame_window ? state.host->ui_view_set_center(frame_window, view_center_x, view_center_y) : -1;
+    const int32_t view_restore_scale_result =
+        frame_window ? state.host->ui_view_set_scale(frame_window, view_scale) : -1;
+    const int32_t view_restore_refresh_result = frame_window ? state.host->ui_view_refresh(frame_window) : -1;
+    double restored_view_scale = 0.0;
+    double restored_view_center_x = 0.0;
+    double restored_view_center_y = 0.0;
+    const int32_t restored_view_scale_result =
+        frame_window ? state.host->ui_view_get_scale(frame_window, &restored_view_scale) : -1;
+    const int32_t restored_view_center_result =
+        frame_window ? state.host->ui_view_get_center(frame_window, &restored_view_center_x, &restored_view_center_y)
+                     : -1;
+    const bool view_restore_matches =
+        restored_view_scale_result > 0 && restored_view_center_result > 0 &&
+        std::fabs(restored_view_scale - view_scale) <= (std::fabs(view_scale) + 1.0) * 1e-9 &&
+        std::fabs(restored_view_center_x - view_center_x) <= (std::fabs(view_center_x) + 1.0) * 1e-9 &&
+        std::fabs(restored_view_center_y - view_center_y) <= (std::fabs(view_center_y) + 1.0) * 1e-9;
+    const bool view_navigation_ok = view_set_scale_result > 0 && view_scale_after_set_result > 0 &&
+                                    std::isfinite(view_scale_after_set) && view_scale_after_set > 0.0 &&
+                                    view_set_center_result > 0 && view_center_after_set_result > 0 &&
+                                    std::isfinite(view_center_x_after_set) && std::isfinite(view_center_y_after_set) &&
+                                    view_restore_center_result > 0 && view_restore_scale_result > 0 &&
+                                    view_restore_refresh_result > 0 && view_restore_matches;
+
+    const int32_t invalid_view_set_scale_handle = state.host->ui_view_set_scale(0, 1.0);
+    const int32_t invalid_view_set_scale_zero = state.host->ui_view_set_scale(frame_window, 0.0);
+    const int32_t invalid_view_set_scale_non_finite =
+        state.host->ui_view_set_scale(frame_window, std::numeric_limits<double>::quiet_NaN());
+    const int32_t invalid_view_set_center_handle = state.host->ui_view_set_center(0, 0.0, 0.0);
+    const int32_t invalid_view_set_center_non_finite =
+        state.host->ui_view_set_center(frame_window, std::numeric_limits<double>::infinity(), 0.0);
+    const int32_t invalid_view_scale_handle = state.host->ui_view_get_scale(0, &view_scale);
+    const int32_t invalid_view_center_output = state.host->ui_view_get_center(frame_window, nullptr, &view_center_y);
+    const int32_t invalid_view_pixel_output =
+        state.host->ui_view_get_screen_pixel_size(frame_window, &view_pixel_width, nullptr);
+    const int32_t invalid_viewport_output =
+        state.host->ui_view_get_viewport(frame_window, &viewport_left, nullptr, &viewport_right, &viewport_bottom);
+    const int32_t invalid_view_refresh_handle = state.host->ui_view_refresh(0);
+    const bool view_state_invalids_ok = invalid_view_scale_handle == -1 && invalid_view_center_output == -1 &&
+                                        invalid_view_pixel_output == -1 && invalid_viewport_output == -1 &&
+                                        invalid_view_refresh_handle == -1;
+    const bool view_navigation_invalids_ok = invalid_view_set_scale_handle == -1 && invalid_view_set_scale_zero == -1 &&
+                                             invalid_view_set_scale_non_finite == -1 &&
+                                             invalid_view_set_center_handle == -1 &&
+                                             invalid_view_set_center_non_finite == -1;
+
+    result.frame_window = frame_window;
+    result.document_path_length = document_path_length;
+    result.document_modified = document_modified;
+    result.selection_ok = selection_ok;
+    result.document_ops_ok = document_ops_ok;
+    result.document_summary_ok = document_summary_ok;
+    result.view_coordinates_ok = view_coordinates_ok;
+    result.view_invalids_ok = view_invalids_ok;
+    result.view_state_ok = view_state_ok;
+    result.view_state_invalids_ok = view_state_invalids_ok;
+    result.view_navigation_ok = view_navigation_ok;
+    result.view_navigation_invalids_ok = view_navigation_invalids_ok;
+    result.view_layer_ops_ok = view_layer_ops_ok;
+    result.view_layer_invalids_ok = view_layer_invalids_ok;
+    std::snprintf(result.selection_details, sizeof(result.selection_details), "%s", selection_details);
+    std::snprintf(result.document_summary_details, sizeof(result.document_summary_details), "%s",
+                  document_summary_details);
+    return result;
+}
+
+} // namespace kua::smoke

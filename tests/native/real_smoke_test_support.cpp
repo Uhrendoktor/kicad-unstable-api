@@ -1,0 +1,95 @@
+#include "real_smoke_test_support.h"
+
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+
+namespace kua::smoke
+{
+
+SmokeRuntime& runtime()
+{
+    static SmokeRuntime value;
+    return value;
+}
+
+void record(const char* event, uint32_t editor_kind, const char* details)
+{
+    const char* path = std::getenv("KUA_SMOKE_LOG");
+    if (!path || !*path)
+        return;
+
+    if (FILE* file = std::fopen(path, "a")) {
+        std::fprintf(file, "%s|editor=%u|%s\n", event, editor_kind, details);
+        std::fflush(file);
+        std::fclose(file);
+    }
+}
+
+void on_native_property_grid_event(uint64_t grid, uint32_t event_kind, const char* property_name, void*)
+{
+    auto& state = runtime();
+    ++state.property_grid_event_calls;
+    state.property_grid_event_grid = grid;
+    state.property_grid_event_kind = event_kind;
+    std::snprintf(state.property_grid_event_property, sizeof(state.property_grid_event_property), "%s",
+                  property_name ? property_name : "");
+}
+
+int32_t on_native_property_grid_changing_event(uint64_t grid, const char* property_name, const char* proposed_value,
+                                               void*)
+{
+    auto& state = runtime();
+    ++state.property_grid_changing_calls;
+    state.property_grid_changing_grid = grid;
+    std::snprintf(state.property_grid_changing_property, sizeof(state.property_grid_changing_property), "%s",
+                  property_name ? property_name : "");
+    std::snprintf(state.property_grid_changing_value, sizeof(state.property_grid_changing_value), "%s",
+                  proposed_value ? proposed_value : "");
+    return state.property_grid_changing_decision;
+}
+
+void on_native_window_event(uint64_t window, uint32_t event_kind, void*)
+{
+    auto& state = runtime();
+    if (!window)
+        return;
+    if (event_kind == KUA_UI_WINDOW_SHOWN)
+        ++state.window_shown_events;
+    else if (event_kind == KUA_UI_WINDOW_HIDDEN)
+        ++state.window_hidden_events;
+    else if (event_kind == KUA_UI_WINDOW_DESTROYING) {
+        ++state.window_destroying_events;
+        state.last_destroy_event_handle = window;
+        char class_name[64]{};
+        if (state.host && state.host->ui_window_get_class_name &&
+            state.host->ui_window_get_class_name(window, class_name, sizeof(class_name)) > 0)
+            ++state.destroy_event_handle_valid;
+
+        if (state.expect_aui_manager_destroy && state.managed_aui_manager_handle && state.host &&
+            state.host->ui_aui_update) {
+            // DESTROYING handles are callback-scoped tokens, not the earlier handle token.
+            state.aui_manager_destroy_callback_result =
+                state.host->ui_aui_update(state.managed_aui_manager_handle) == -1 ? 1 : -1;
+            state.expect_aui_manager_destroy = false;
+        }
+
+        // PropertyGrid bindings are revoked before DESTROYING reaches the owner observer.
+        if (window == state.property_grid_event_owner_cleanup_panel &&
+            state.property_grid_event_owner_cleanup_binding && state.host &&
+            state.host->ui_property_grid_unbind_event) {
+            state.property_grid_event_owner_cleanup_result =
+                state.host->ui_property_grid_unbind_event(state.property_grid_event_owner_cleanup_binding);
+        }
+    }
+}
+
+void on_menu_command(void* user_data)
+{
+    if (user_data)
+        ++*static_cast<int*>(user_data);
+    const auto& state = runtime();
+    record("menu-command", state.host ? state.host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN));
+}
+
+} // namespace kua::smoke

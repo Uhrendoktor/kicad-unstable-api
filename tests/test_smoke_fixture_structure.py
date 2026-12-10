@@ -1,0 +1,74 @@
+"""Guard the live-editor smoke extension's translation-unit boundaries."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+NATIVE = ROOT / "tests" / "native"
+MAX_TRANSLATION_UNIT_LINES = 800
+
+SMOKE_TRANSLATION_UNITS = (
+    "test_real_smoke_extension.cpp",
+    "real_smoke_test_support.cpp",
+    "real_smoke_document_view.cpp",
+    "real_smoke_windows.cpp",
+    "real_smoke_aui.cpp",
+    "real_smoke_menus.cpp",
+    "real_smoke_property_grid.cpp",
+)
+
+
+class SmokeFixtureStructureTests(unittest.TestCase):
+    def test_smoke_translation_units_stay_below_the_size_budget(self) -> None:
+        for filename in SMOKE_TRANSLATION_UNITS:
+            with self.subTest(filename=filename):
+                path = NATIVE / filename
+                self.assertTrue(path.is_file(), f"Missing smoke translation unit: {path}")
+                line_count = len(path.read_text(encoding="utf-8").splitlines())
+                self.assertLessEqual(
+                    line_count,
+                    MAX_TRANSLATION_UNIT_LINES,
+                    f"{filename} has {line_count} lines; keep each domain fixture "
+                    f"at or below {MAX_TRANSLATION_UNIT_LINES}",
+                )
+
+    def test_orchestrator_calls_typed_domain_fixtures(self) -> None:
+        source = (NATIVE / "test_real_smoke_extension.cpp").read_text(encoding="utf-8")
+        header = (NATIVE / "real_smoke_test_support.h").read_text(encoding="utf-8")
+
+        for function_name in (
+            "run_document_view_smoke",
+            "run_window_controls_smoke",
+            "run_aui_smoke",
+            "run_menu_smoke",
+            "run_property_grid_smoke",
+            "finish_window_smoke",
+        ):
+            with self.subTest(function_name=function_name):
+                self.assertIn(function_name, source)
+                self.assertIn(function_name, header)
+
+        for result_type in (
+            "DocumentViewResult",
+            "WindowSmokeResult",
+            "AuiSmokeResult",
+            "MenuSmokeResult",
+            "PropertyGridSmokeResult",
+        ):
+            with self.subTest(result_type=result_type):
+                self.assertIn(result_type, header)
+
+    def test_no_include_fragment_workaround_is_introduced(self) -> None:
+        fragments = (
+            list(NATIVE.glob("*real_smoke*.inc"))
+            + list(NATIVE.glob("*real_smoke*.ipp"))
+            + list(NATIVE.glob("*real_smoke*.inl"))
+        )
+        self.assertEqual(fragments, [], "Use independently compiled C++ domain fixtures")
+
+
+if __name__ == "__main__":
+    unittest.main()
