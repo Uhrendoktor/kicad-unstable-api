@@ -13,11 +13,10 @@ int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,
                                 void** manager, void** pane);
 
 // Stateful AUI operations use borrowed handles validated by the proxy registry.
-int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle,
-                        const KUA_AuiPaneOptions* options);
+int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle, const KUA_AuiPaneOptions* options);
 int32_t ui_aui_detach_pane(uint64_t manager_handle, uint64_t window_handle);
-int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle,
-                           uint64_t insert_location_window_handle, uint32_t insert_level);
+int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle, uint64_t insert_location_window_handle,
+                           uint32_t insert_level);
 int32_t ui_aui_pane_show(uint64_t manager_handle, uint64_t window_handle, int32_t shown);
 
 int32_t ui_aui_update(uint64_t manager_handle);

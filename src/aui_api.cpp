@@ -525,16 +525,14 @@ int32_t ui_aui_load_perspective(uint64_t manager_handle, const char* perspective
     return manager->LoadPerspective(wxString::FromUTF8(perspective), update != 0) ? 1 : 0;
 }
 
-int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle,
-                        const KUA_AuiPaneOptions* options)
+int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle, const KUA_AuiPaneOptions* options)
 {
     if (!options || options->struct_size < sizeof(KUA_AuiPaneOptions) || !options->name)
         return -1;
 
     void* manager_pointer = nullptr;
     void* window_pointer = nullptr;
-    if (resolve_aui_window_access(manager_handle, window_handle,
-                                  &manager_pointer, &window_pointer) < 0)
+    if (resolve_aui_window_access(manager_handle, window_handle, &manager_pointer, &window_pointer) < 0)
         return -1;
 
     auto* manager = static_cast<wxAuiManager*>(manager_pointer);
@@ -543,17 +541,31 @@ int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle,
     wxAuiPaneInfo pane;
     pane.Name(wxString::FromUTF8(options->name))
         .Caption(wxString::FromUTF8(options->caption ? options->caption : options->name))
-        .Layer(options->layer).Row(options->row).Position(options->position);
+        .Layer(options->layer)
+        .Row(options->row)
+        .Position(options->position);
 
-    switch (options->direction)
-    {
-    case KUA_AUI_LEFT: pane.Left(); break;
-    case KUA_AUI_RIGHT: pane.Right(); break;
-    case KUA_AUI_TOP: pane.Top(); break;
-    case KUA_AUI_BOTTOM: pane.Bottom(); break;
-    case KUA_AUI_CENTER: pane.CenterPane(); break;
-    case KUA_AUI_FLOATING: pane.Float(); break;
-    default: return -1;
+    switch (options->direction) {
+    case KUA_AUI_LEFT:
+        pane.Left();
+        break;
+    case KUA_AUI_RIGHT:
+        pane.Right();
+        break;
+    case KUA_AUI_TOP:
+        pane.Top();
+        break;
+    case KUA_AUI_BOTTOM:
+        pane.Bottom();
+        break;
+    case KUA_AUI_CENTER:
+        pane.CenterPane();
+        break;
+    case KUA_AUI_FLOATING:
+        pane.Float();
+        break;
+    default:
+        return -1;
     }
 
     if (options->best_width > 0 && options->best_height > 0)
@@ -592,24 +604,20 @@ int32_t ui_aui_detach_pane(uint64_t manager_handle, uint64_t window_handle)
 {
     void* manager_pointer = nullptr;
     void* window_pointer = nullptr;
-    if (resolve_aui_window_access(manager_handle, window_handle,
-                                  &manager_pointer, &window_pointer) < 0)
+    if (resolve_aui_window_access(manager_handle, window_handle, &manager_pointer, &window_pointer) < 0)
         return -1;
 
-    return static_cast<wxAuiManager*>(manager_pointer)->DetachPane(
-        static_cast<wxWindow*>(window_pointer)) ? 1 : 0;
+    return static_cast<wxAuiManager*>(manager_pointer)->DetachPane(static_cast<wxWindow*>(window_pointer)) ? 1 : 0;
 }
 
-int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle,
-                           uint64_t insert_location_window_handle, uint32_t insert_level)
+int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle, uint64_t insert_location_window_handle,
+                           uint32_t insert_level)
 {
     void* manager_pointer = nullptr;
     void* window_pointer = nullptr;
     void* location_pointer = nullptr;
-    if (resolve_aui_window_pair_access(manager_handle, window_handle,
-                                       insert_location_window_handle,
-                                       &manager_pointer, &window_pointer,
-                                       &location_pointer) < 0)
+    if (resolve_aui_window_pair_access(manager_handle, window_handle, insert_location_window_handle, &manager_pointer,
+                                       &window_pointer, &location_pointer) < 0)
         return -1;
 
     auto* manager = static_cast<wxAuiManager*>(manager_pointer);
@@ -617,12 +625,18 @@ int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle,
     auto* location = static_cast<wxWindow*>(location_pointer);
 
     int native_insert_level = wxAUI_INSERT_PANE;
-    switch (insert_level)
-    {
-    case KUA_AUI_INSERT_PANE: native_insert_level = wxAUI_INSERT_PANE; break;
-    case KUA_AUI_INSERT_ROW: native_insert_level = wxAUI_INSERT_ROW; break;
-    case KUA_AUI_INSERT_DOCK: native_insert_level = wxAUI_INSERT_DOCK; break;
-    default: return -1;
+    switch (insert_level) {
+    case KUA_AUI_INSERT_PANE:
+        native_insert_level = wxAUI_INSERT_PANE;
+        break;
+    case KUA_AUI_INSERT_ROW:
+        native_insert_level = wxAUI_INSERT_ROW;
+        break;
+    case KUA_AUI_INSERT_DOCK:
+        native_insert_level = wxAUI_INSERT_DOCK;
+        break;
+    default:
+        return -1;
     }
 
     const wxAuiPaneInfo& insert_location = manager->GetPane(location);
@@ -641,8 +655,7 @@ int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle,
     // InsertPane uses this same snapshot only for its docking coordinates.
     insert_location_snapshot.window = window;
     insert_location_snapshot.name =
-        wxString::Format("KUA_AuiPane_%llx",
-                         static_cast<unsigned long long>(window_handle));
+        wxString::Format("KUA_AuiPane_%llx", static_cast<unsigned long long>(window_handle));
     return manager->InsertPane(window, insert_location_snapshot, native_insert_level) ? 1 : 0;
 }
 
@@ -650,8 +663,7 @@ int32_t ui_aui_pane_show(uint64_t manager_handle, uint64_t window_handle, int32_
 {
     void* manager_pointer = nullptr;
     void* pane_pointer = nullptr;
-    if (resolve_aui_pane_access(manager_handle, window_handle,
-                                &manager_pointer, &pane_pointer) <= 0)
+    if (resolve_aui_pane_access(manager_handle, window_handle, &manager_pointer, &pane_pointer) <= 0)
         return -1;
 
     static_cast<wxAuiPaneInfo*>(pane_pointer)->Show(shown != 0);

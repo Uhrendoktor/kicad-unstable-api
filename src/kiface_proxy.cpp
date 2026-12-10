@@ -2038,8 +2038,7 @@ bool resolve_aui_manager_access(uint64_t manager_handle, void** manager)
     return true;
 }
 
-int32_t resolve_aui_window_access(uint64_t manager_handle, uint64_t window_handle,
-                                  void** manager, void** window)
+int32_t resolve_aui_window_access(uint64_t manager_handle, uint64_t window_handle, void** manager, void** window)
 {
     if (!manager || !window)
         return -1;
@@ -2051,8 +2050,7 @@ int32_t resolve_aui_window_access(uint64_t manager_handle, uint64_t window_handl
     UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
     UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
     auto* native_window = window_entry ? static_cast<wxWindow*>(window_entry->pointer) : nullptr;
-    if (!manager_entry || !window_entry || !native_window ||
-        manager_entry->frame != window_entry->frame)
+    if (!manager_entry || !window_entry || !native_window || manager_entry->frame != window_entry->frame)
         return -1;
 
     *manager = native_manager;
@@ -2061,8 +2059,8 @@ int32_t resolve_aui_window_access(uint64_t manager_handle, uint64_t window_handl
 }
 
 int32_t resolve_aui_window_pair_access(uint64_t manager_handle, uint64_t window_handle,
-                                       uint64_t reference_window_handle, void** manager,
-                                       void** window, void** reference_window)
+                                       uint64_t reference_window_handle, void** manager, void** window,
+                                       void** reference_window)
 {
     if (!manager || !window || !reference_window)
         return -1;
@@ -2074,18 +2072,13 @@ int32_t resolve_aui_window_pair_access(uint64_t manager_handle, uint64_t window_
     UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
     UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
     UiHandleEntry* reference_entry = find_ui_handle(reference_window_handle, UiHandleKind::Window);
-    auto* managed_window = manager_entry
-        ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
+    auto* managed_window = manager_entry ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
     auto* native_window = window_entry ? static_cast<wxWindow*>(window_entry->pointer) : nullptr;
-    auto* native_reference = reference_entry
-        ? static_cast<wxWindow*>(reference_entry->pointer) : nullptr;
+    auto* native_reference = reference_entry ? static_cast<wxWindow*>(reference_entry->pointer) : nullptr;
 
-    if (!manager_entry || !window_entry || !reference_entry || !managed_window ||
-        !native_window || !native_reference ||
-        manager_entry->frame != window_entry->frame ||
-        manager_entry->frame != reference_entry->frame ||
-        native_window == native_reference ||
-        !window_belongs_to_editor(native_window, managed_window) ||
+    if (!manager_entry || !window_entry || !reference_entry || !managed_window || !native_window || !native_reference ||
+        manager_entry->frame != window_entry->frame || manager_entry->frame != reference_entry->frame ||
+        native_window == native_reference || !window_belongs_to_editor(native_window, managed_window) ||
         !window_belongs_to_editor(native_reference, managed_window))
         return -1;
 
