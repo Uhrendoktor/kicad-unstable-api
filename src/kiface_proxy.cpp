@@ -2044,24 +2044,13 @@ KUA_HostApi make_host_api() { return make_host_api_internal(); }
 
 uint32_t current_editor_kind() { return kEditorKind; }
 
-void disable_gui_callbacks_for_shutdown()
-{
-    g_gui_callbacks_enabled.store(false, std::memory_order_release);
-}
+void disable_gui_callbacks_for_shutdown() { g_gui_callbacks_enabled.store(false, std::memory_order_release); }
 
-void destroy_all_overlays_for_shutdown()
-{
-    destroy_all_overlays();
-}
-
+void destroy_all_overlays_for_shutdown() { destroy_all_overlays(); }
 
 bool smoke_logging_enabled() { return std::getenv("KUA_SMOKE_LOG") != nullptr; }
 
 void log_runtime_message(int level, const char* message) { log_message(level, message); }
-
-
-
-
 
 void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway)
 {

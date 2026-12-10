@@ -41,11 +41,13 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
 
     const auto original_path = kua::proxy_internal::original_module_path(proxy_path);
     if (std::getenv("KUA_SMOKE_LOG"))
-        kua::proxy_internal::log_runtime_message(1, ("Opening preserved KiCad KIFACE: " + original_path.string()).c_str());
+        kua::proxy_internal::log_runtime_message(1,
+                                                 ("Opening preserved KiCad KIFACE: " + original_path.string()).c_str());
 
     kua::proxy_internal::NativeModule original_module(original_path);
     if (!original_module) {
-        kua::proxy_internal::log_runtime_message(3, ("Cannot load preserved original KIFACE: " + original_path.string()).c_str());
+        kua::proxy_internal::log_runtime_message(
+            3, ("Cannot load preserved original KIFACE: " + original_path.string()).c_str());
         return false;
     }
 
@@ -139,14 +141,14 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
 
         if (api->initialize(&g_host_api) == 0) {
             log_runtime_message(2, ("Extension initialization failed: " +
-                            std::string(api->extension_id ? api->extension_id : "<unnamed>"))
-                               .c_str());
+                                    std::string(api->extension_id ? api->extension_id : "<unnamed>"))
+                                       .c_str());
             continue;
         }
 
         g_extensions.push_back({module.release(), api});
-        log_runtime_message(1,
-                    ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
+        log_runtime_message(
+            1, ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
     }
 
     (void)program;
