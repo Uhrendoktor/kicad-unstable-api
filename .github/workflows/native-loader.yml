@@ -27,6 +27,7 @@ on:
       - feature/menu-bar-replace-ownership
       - feature/property-grid-veto-validation
       - refactor/split-editor-api-translation-unit
+      - refactor/extract-live-diagnostic-validator
   pull_request:
   workflow_dispatch:
     inputs:
@@ -102,7 +103,8 @@ jobs:
          github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
          github.ref == 'refs/heads/feature/menu-bar-replace-ownership' ||
          github.ref == 'refs/heads/feature/property-grid-veto-validation' ||
-         github.ref == 'refs/heads/refactor/split-editor-api-translation-unit'
+         github.ref == 'refs/heads/refactor/split-editor-api-translation-unit' ||
+         github.ref == 'refs/heads/refactor/extract-live-diagnostic-validator'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
