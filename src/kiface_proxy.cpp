@@ -7,28 +7,28 @@
 #include "kiface_adapter.h"
 
 #if defined(KUA_SYNTHETIC_ABI)
-#  include "synthetic_kiface.hpp"
+#include "synthetic_kiface.hpp"
 #else
-#  include <kiway.h>
-#  include <eda_draw_frame.h>
-#  include <wx/app.h>
-#  include <wx/thread.h>
-#  include <wx/weakref.h>
-#  include <wx/dialog.h>
-#  include <wx/frame.h>
-#  include <wx/panel.h>
-#  include <wx/notebook.h>
-#  include <wx/button.h>
-#  include <wx/textctrl.h>
-#  include <wx/checkbox.h>
-#  include <wx/choice.h>
-#  include <wx/stattext.h>
-#  include <wx/sizer.h>
-#  include <wx/menu.h>
-#  include <wx/eventfilter.h>
-#  include <wx/event.h>
-#  include <wx/aui/aui.h>
-#  include <wx/propgrid/propgrid.h>
+#include <kiway.h>
+#include <eda_draw_frame.h>
+#include <wx/app.h>
+#include <wx/thread.h>
+#include <wx/weakref.h>
+#include <wx/dialog.h>
+#include <wx/frame.h>
+#include <wx/panel.h>
+#include <wx/notebook.h>
+#include <wx/button.h>
+#include <wx/textctrl.h>
+#include <wx/checkbox.h>
+#include <wx/choice.h>
+#include <wx/stattext.h>
+#include <wx/sizer.h>
+#include <wx/menu.h>
+#include <wx/eventfilter.h>
+#include <wx/event.h>
+#include <wx/aui/aui.h>
+#include <wx/propgrid/propgrid.h>
 #  include <wx/propgrid/advprops.h>
 #  include <widgets/properties_panel.h>
 #  include <view/view.h>
@@ -2486,23 +2486,20 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
     if (std::getenv("KUA_SMOKE_LOG"))
         log_message(1, ("Opening preserved KiCad KIFACE: " + original_path.string()).c_str());
     g_original_handle = open_module(original_path);
-    if (!g_original_handle)
-    {
+    if (!g_original_handle) {
         log_message(3, ("Cannot load preserved original KIFACE: " + original_path.string()).c_str());
         return false;
     }
 
     auto* symbol = find_symbol(g_original_handle, "KIFACE_1");
-    if (!symbol)
-    {
+    if (!symbol) {
         log_message(3, "Preserved original module does not export KIFACE_1.");
         return false;
     }
 
     auto getter = reinterpret_cast<KIFACE_GETTER_FUNC*>(symbol);
     g_original_kiface = getter(version, kiway_version, program);
-    if (!g_original_kiface)
-    {
+    if (!g_original_kiface) {
         log_message(3, "Original KIFACE_1 returned a null interface.");
         return false;
     }
@@ -2552,52 +2549,48 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
 
         const auto extension = entry.path().extension().string();
 #if defined(_WIN32)
-            const bool candidate = extension == ".dll";
+        const bool candidate = extension == ".dll";
 #elif defined(__APPLE__)
-            const bool candidate = extension == ".dylib";
+        const bool candidate = extension == ".dylib";
 #else
-            const bool candidate = extension == ".so";
+        const bool candidate = extension == ".so";
 #endif
-            if (!candidate)
-                continue;
+        if (!candidate)
+            continue;
 
-            KUA_ModuleHandle handle = open_module(entry.path());
-            if (!handle)
-            {
-                log_message(2, ("Could not load extension " + entry.path().string()).c_str());
-                continue;
-            }
+        KUA_ModuleHandle handle = open_module(entry.path());
+        if (!handle) {
+            log_message(2, ("Could not load extension " + entry.path().string()).c_str());
+            continue;
+        }
 
-            auto get_api = reinterpret_cast<KUA_GetExtensionApi>(
-                find_symbol(handle, "KUA_GetExtension"));
-            if (!get_api)
-            {
-                log_message(2, "Extension is missing KUA_GetExtension.");
-                continue;
-            }
+        auto get_api = reinterpret_cast<KUA_GetExtensionApi>(find_symbol(handle, "KUA_GetExtension"));
+        if (!get_api) {
+            log_message(2, "Extension is missing KUA_GetExtension.");
+            continue;
+        }
 
-            const KUA_ExtensionApi* api = get_api(KUA_EXTENSION_ABI_V1);
-            if (!api || api->abi_version != KUA_EXTENSION_ABI_V1 ||
-                api->struct_size < sizeof(KUA_ExtensionApi) || !api->initialize)
-            {
-                log_message(2, "Extension ABI mismatch or incomplete descriptor.");
-                continue;
-            }
+        const KUA_ExtensionApi* api = get_api(KUA_EXTENSION_ABI_V1);
+        if (!api || api->abi_version != KUA_EXTENSION_ABI_V1 || api->struct_size < sizeof(KUA_ExtensionApi) ||
+            !api->initialize) {
+            log_message(2, "Extension ABI mismatch or incomplete descriptor.");
+            continue;
+        }
 
-            if (api->initialize(&g_host_api) == 0)
-            {
-                log_message(2, ("Extension initialization failed: " +
-                                std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
-                continue;
-            }
+        if (api->initialize(&g_host_api) == 0) {
+            log_message(2, ("Extension initialization failed: " +
+                            std::string(api->extension_id ? api->extension_id : "<unnamed>"))
+                               .c_str());
+            continue;
+        }
 
-            g_extensions.push_back({handle, api});
-            log_message(1, ("Loaded extension: " +
-                            std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
+        g_extensions.push_back({handle, api});
+        log_message(1,
+                    ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
     }
 
-        (void)program;
-        (void)kiway;
+    (void)program;
+    (void)kiway;
 }
 
 void notify_extensions_window_created(const KUA_EditorContext& context)
@@ -2619,88 +2612,86 @@ void notify_extensions_reset()
         if (extension.api && extension.api->on_editor_reset)
             extension.api->on_editor_reset(kEditorKind);
     }
-    }
+}
 
-    void shutdown_extensions()
-    {
-        if (g_extensions_shutdown)
-            return;
+void shutdown_extensions()
+{
+    if (g_extensions_shutdown)
+        return;
 
-        if (std::getenv("KUA_SMOKE_LOG"))
-            log_message(1, "Smoke: shutdown_extensions entered.");
+    if (std::getenv("KUA_SMOKE_LOG"))
+        log_message(1, "Smoke: shutdown_extensions entered.");
 #if !defined(KUA_SYNTHETIC_ABI)
-        destroy_all_overlays();
+    destroy_all_overlays();
 #endif
-        // Stop queued callbacks before extension-owned state is torn down. CallAfter
-        // callbacks check this flag on the GUI thread before entering extension code.
-        g_gui_callbacks_enabled.store(false, std::memory_order_release);
-        g_extensions_shutdown = true;
+    // Stop queued callbacks before extension-owned state is torn down. CallAfter
+    // callbacks check this flag on the GUI thread before entering extension code.
+    g_gui_callbacks_enabled.store(false, std::memory_order_release);
+    g_extensions_shutdown = true;
 
-        for (auto it = g_extensions.rbegin(); it != g_extensions.rend(); ++it)
-        {
-            if (it->api && it->api->shutdown)
-            {
-                if (std::getenv("KUA_SMOKE_LOG"))
-                    log_message(1, "Smoke: invoking extension shutdown callback.");
-                it->api->shutdown();
-                if (std::getenv("KUA_SMOKE_LOG"))
-                    log_message(1, "Smoke: extension shutdown callback returned.");
-            }
+    for (auto it = g_extensions.rbegin(); it != g_extensions.rend(); ++it) {
+        if (it->api && it->api->shutdown) {
+            if (std::getenv("KUA_SMOKE_LOG"))
+                log_message(1, "Smoke: invoking extension shutdown callback.");
+            it->api->shutdown();
+            if (std::getenv("KUA_SMOKE_LOG"))
+                log_message(1, "Smoke: extension shutdown callback returned.");
         }
-        // Keep native modules loaded until process exit. KiCad may still retain
-        // RTTI/vtable references originating in an extension.
     }
+    // Keep native modules loaded until process exit. KiCad may still retain
+    // RTTI/vtable references originating in an extension.
+}
 
-    void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway)
-    {
-        if (window && is_primary_editor_frame(class_id)) {
+void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway)
+{
+    if (window && is_primary_editor_frame(class_id)) {
 #if !defined(KUA_SYNTHETIC_ABI)
-            window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
-                destroy_overlays_for_frame(window);
-                event.Skip();
-            });
+        window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
+            destroy_overlays_for_frame(window);
+            event.Skip();
+        });
 #endif
-            KUA_EditorContext context{};
-            context.struct_size = sizeof(KUA_EditorContext);
-            context.editor_kind = kEditorKind;
-            context.class_id = class_id;
-            context.frame = window;
-            context.program = program;
-            context.kiway = kiway;
+        KUA_EditorContext context{};
+        context.struct_size = sizeof(KUA_EditorContext);
+        context.editor_kind = kEditorKind;
+        context.class_id = class_id;
+        context.frame = window;
+        context.program = program;
+        context.kiway = kiway;
 #if !defined(KUA_SYNTHETIC_ABI)
-            // The class ID filter above guarantees this is an EDA_DRAW_FRAME.
-            // These accessors are inline/virtual in the exact KiCad headers.
-            auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(window);
-            auto* canvas = draw_frame->GetCanvas();
-            context.canvas = canvas;
-            context.view = canvas ? canvas->GetView() : nullptr;
-            g_editor_frames[window] = {canvas, static_cast<KIGFX::VIEW*>(context.view)};
-            register_ui_window(window, window);
-            // EDA_BASE_FRAME creates its initial menu bar with CallAfter().
-            // Queue extensions after that setup, while guarding the borrowed frame
-            // against destruction before the callback runs.
-            wxWeakRef<wxWindow> weak_window(window);
-            window->CallAfter([weak_window, context]() {
-                wxWindow* live_window = weak_window.get();
-                if (!live_window || live_window->IsBeingDeleted() ||
-                    !g_gui_callbacks_enabled.load(std::memory_order_acquire))
-                    return;
+        // The class ID filter above guarantees this is an EDA_DRAW_FRAME.
+        // These accessors are inline/virtual in the exact KiCad headers.
+        auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(window);
+        auto* canvas = draw_frame->GetCanvas();
+        context.canvas = canvas;
+        context.view = canvas ? canvas->GetView() : nullptr;
+        g_editor_frames[window] = {canvas, static_cast<KIGFX::VIEW*>(context.view)};
+        register_ui_window(window, window);
+        // EDA_BASE_FRAME creates its initial menu bar with CallAfter().
+        // Queue extensions after that setup, while guarding the borrowed frame
+        // against destruction before the callback runs.
+        wxWeakRef<wxWindow> weak_window(window);
+        window->CallAfter([weak_window, context]() {
+            wxWindow* live_window = weak_window.get();
+            if (!live_window || live_window->IsBeingDeleted() ||
+                !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+                return;
 
-                const auto frame_state = g_editor_frames.find(live_window);
-                if (frame_state == g_editor_frames.end())
-                    return;
+            const auto frame_state = g_editor_frames.find(live_window);
+            if (frame_state == g_editor_frames.end())
+                return;
 
-                KUA_EditorContext live_context = context;
-                live_context.frame = live_window;
-                live_context.canvas = frame_state->second.canvas;
-                live_context.view = frame_state->second.view;
-                notify_extensions_window_created(live_context);
-            });
+            KUA_EditorContext live_context = context;
+            live_context.frame = live_window;
+            live_context.canvas = frame_state->second.canvas;
+            live_context.view = frame_state->second.view;
+            notify_extensions_window_created(live_context);
+        });
 #else
-            notify_extensions_window_created(context);
+        notify_extensions_window_created(context);
 #endif
-        }
     }
+}
 
 bool gui_thread_callbacks_enabled()
 {
