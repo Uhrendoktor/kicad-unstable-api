@@ -4,6 +4,7 @@
 #include "aui_api.h"
 #include "menu_api.h"
 #include "window_api.h"
+#include "kiface_adapter.h"
 
 #if defined(KUA_SYNTHETIC_ABI)
 #  include "synthetic_kiface.hpp"
@@ -2510,186 +2511,29 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
     return true;
 }
 
-class KIFACE_PROXY final : public KIFACE
+
+
+namespace kua::proxy_internal
 {
-public:
-    explicit KIFACE_PROXY(KIFACE* original) : m_original(original) {}
+KIFACE* load_original_kiface(int* version, int kiway_version, PGM_BASE* program)
+{
+    KIFACE_GETTER_FUNC* getter = nullptr;
+    if (!load_original(&getter, version, kiway_version, program))
+        return nullptr;
+    return g_original_kiface;
+}
 
-    bool OnKifaceStart(PGM_BASE* program, int control_bits, KIWAY* kiway) override
-    {
-        if (std::getenv("KUA_SMOKE_LOG"))
-            log_message(1, "Proxy OnKifaceStart entered.");
+bool smoke_logging_enabled()
+{
+    return std::getenv("KUA_SMOKE_LOG") != nullptr;
+}
 
-        if (!m_original || !m_original->OnKifaceStart(program, control_bits, kiway))
-        {
-            if (std::getenv("KUA_SMOKE_LOG"))
-                log_message(3, "Preserved original KIFACE OnKifaceStart failed.");
-            return false;
-        }
+void log_runtime_message(int level, const char* message)
+{
+    log_message(level, message);
+}
 
-        if (std::getenv("KUA_SMOKE_LOG"))
-            log_message(1, "Preserved original KIFACE OnKifaceStart succeeded.");
-
-        initialize_extensions(program, kiway);
-        return true;
-    }
-
-    void OnKifaceEnd() override
-    {
-        if (std::getenv("KUA_SMOKE_LOG"))
-            log_message(1, "Smoke: KIFACE_PROXY::OnKifaceEnd entered.");
-        shutdown_extensions();
-        if (std::getenv("KUA_SMOKE_LOG"))
-            log_message(1, "Smoke: KIFACE_PROXY::OnKifaceEnd extension shutdown completed.");
-        if (m_original)
-            m_original->OnKifaceEnd();
-    }
-
-    void Reset() override
-    {
-        if (m_original)
-            m_original->Reset();
-
-        for (const auto& extension : g_extensions)
-        {
-            if (extension.api && extension.api->on_editor_reset)
-                extension.api->on_editor_reset(kEditorKind);
-        }
-    }
-
-    wxWindow* CreateKiWindow(wxWindow* parent, int class_id, KIWAY* kiway,
-                             int control_bits = 0) override
-    {
-        if (!m_original)
-            return nullptr;
-
-        wxWindow* window = m_original->CreateKiWindow(parent, class_id, kiway, control_bits);
-        if (window && is_primary_editor_frame(class_id))
-        {
-#if !defined(KUA_SYNTHETIC_ABI)
-            window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
-                destroy_overlays_for_frame(window);
-                event.Skip();
-            });
-#endif
-            KUA_EditorContext context{};
-            context.struct_size = sizeof(KUA_EditorContext);
-            context.editor_kind = kEditorKind;
-            context.class_id = class_id;
-            context.frame = window;
-            context.program = m_program;
-            context.kiway = kiway;
-#if !defined(KUA_SYNTHETIC_ABI)
-            // The class ID filter above guarantees this is an EDA_DRAW_FRAME.
-            // These accessors are inline/virtual in the exact KiCad headers.
-            auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(window);
-            auto* canvas = draw_frame->GetCanvas();
-            context.canvas = canvas;
-            context.view = canvas ? canvas->GetView() : nullptr;
-            g_editor_frames[window] = {canvas, static_cast<KIGFX::VIEW*>(context.view)};
-            register_ui_window(window, window);
-            // EDA_BASE_FRAME creates its initial menu bar with CallAfter().
-            // Queue extensions after that setup, while guarding the borrowed frame
-            // against destruction before the callback runs.
-            wxWeakRef<wxWindow> weak_window(window);
-            window->CallAfter([this, weak_window, context]() {
-                wxWindow* live_window = weak_window.get();
-                if (!live_window || live_window->IsBeingDeleted() ||
-                    !g_gui_callbacks_enabled.load(std::memory_order_acquire))
-                    return;
-
-                const auto frame_state = g_editor_frames.find(live_window);
-                if (frame_state == g_editor_frames.end())
-                    return;
-
-                KUA_EditorContext live_context = context;
-                live_context.frame = live_window;
-                live_context.canvas = frame_state->second.canvas;
-                live_context.view = frame_state->second.view;
-                notify_window_created(live_context);
-            });
-#else
-            notify_window_created(context);
-#endif
-        }
-        return window;
-    }
-
-    void SaveFileAs(const wxString& source_project_base, const wxString& source_project_name,
-                    const wxString& target_project_base, const wxString& target_project_name,
-                    const wxString& source_file, wxString& errors) override
-    {
-        if (m_original)
-            m_original->SaveFileAs(source_project_base, source_project_name, target_project_base,
-                                   target_project_name, source_file, errors);
-    }
-
-    void* IfaceOrAddress(int data_id) override
-    {
-        return m_original ? m_original->IfaceOrAddress(data_id) : nullptr;
-    }
-
-    void GetActions(std::vector<TOOL_ACTION*>& actions) const override
-    {
-        if (m_original)
-            m_original->GetActions(actions);
-    }
-
-    int HandleJob(JOB* job, REPORTER* reporter, PROGRESS_REPORTER* progress) override
-    {
-        return m_original ? m_original->HandleJob(job, reporter, progress) : 0;
-    }
-
-    bool HandleJobConfig(JOB* job, wxWindow* parent) override
-    {
-        return m_original ? m_original->HandleJobConfig(job, parent) : false;
-    }
-
-    bool HandleApiOpenDocument(const DOCUMENT_SPEC& spec, KICAD_API_SERVER* server,
-                               wxString* error) override
-    {
-        return m_original ? m_original->HandleApiOpenDocument(spec, server, error) : false;
-    }
-
-    bool HandleApiCloseDocument(const DOCUMENT_SPEC& spec, KICAD_API_SERVER* server,
-                                wxString* error) override
-    {
-        return m_original ? m_original->HandleApiCloseDocument(spec, server, error) : false;
-    }
-
-    void PreloadLibraries(KIWAY* kiway) override
-    {
-        if (m_original)
-            m_original->PreloadLibraries(kiway);
-    }
-
-    void CancelPreload(bool block = true) override
-    {
-        if (m_original)
-            m_original->CancelPreload(block);
-    }
-
-    void ProjectChanged() override
-    {
-        if (m_original)
-            m_original->ProjectChanged();
-    }
-
-    void RegisterLibraryHandlers(KICAD_API_SERVER* server) override
-    {
-        if (m_original)
-            m_original->RegisterLibraryHandlers(server);
-    }
-
-    bool LoadAllLibraries() override
-    {
-        return m_original ? m_original->LoadAllLibraries() : false;
-    }
-
-    void set_program(PGM_BASE* program) { m_program = program; }
-
-private:
-    void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
+void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
     {
         if (g_extensions_initialized)
             return;
@@ -2766,7 +2610,7 @@ private:
         (void)kiway;
     }
 
-    void notify_window_created(const KUA_EditorContext& context)
+void notify_extensions_window_created(const KUA_EditorContext& context)
     {
         for (const auto& extension : g_extensions)
         {
@@ -2780,7 +2624,17 @@ private:
         }
     }
 
-    void shutdown_extensions()
+void notify_extensions_reset()
+{
+    for (const auto& extension : g_extensions)
+    {
+        if (extension.api && extension.api->on_editor_reset)
+            extension.api->on_editor_reset(kEditorKind);
+    }
+}
+
+
+void shutdown_extensions()
     {
         if (g_extensions_shutdown)
             return;
@@ -2810,15 +2664,60 @@ private:
         // RTTI/vtable references originating in an extension.
     }
 
-    KIFACE* m_original{};
-    PGM_BASE* m_program{};
-};
-
-KIFACE_PROXY* g_proxy{};
-} // namespace
-
-namespace kua::proxy_internal
+void notify_editor_window_created(wxWindow* window, int class_id,
+                                      PGM_BASE* program, KIWAY* kiway)
 {
+    if (window && is_primary_editor_frame(class_id))
+            {
+    #if !defined(KUA_SYNTHETIC_ABI)
+                window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
+                    destroy_overlays_for_frame(window);
+                    event.Skip();
+                });
+    #endif
+                KUA_EditorContext context{};
+                context.struct_size = sizeof(KUA_EditorContext);
+                context.editor_kind = kEditorKind;
+                context.class_id = class_id;
+                context.frame = window;
+                context.program = program;
+                context.kiway = kiway;
+    #if !defined(KUA_SYNTHETIC_ABI)
+                // The class ID filter above guarantees this is an EDA_DRAW_FRAME.
+                // These accessors are inline/virtual in the exact KiCad headers.
+                auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(window);
+                auto* canvas = draw_frame->GetCanvas();
+                context.canvas = canvas;
+                context.view = canvas ? canvas->GetView() : nullptr;
+                g_editor_frames[window] = {canvas, static_cast<KIGFX::VIEW*>(context.view)};
+                register_ui_window(window, window);
+                // EDA_BASE_FRAME creates its initial menu bar with CallAfter().
+                // Queue extensions after that setup, while guarding the borrowed frame
+                // against destruction before the callback runs.
+                wxWeakRef<wxWindow> weak_window(window);
+                window->CallAfter([weak_window, context]() {
+                    wxWindow* live_window = weak_window.get();
+                    if (!live_window || live_window->IsBeingDeleted() ||
+                        !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+                        return;
+    
+                    const auto frame_state = g_editor_frames.find(live_window);
+                    if (frame_state == g_editor_frames.end())
+                        return;
+    
+                    KUA_EditorContext live_context = context;
+                    live_context.frame = live_window;
+                    live_context.canvas = frame_state->second.canvas;
+                    live_context.view = frame_state->second.view;
+                    notify_extensions_window_created(live_context);
+                });
+    #else
+                notify_extensions_window_created(context);
+    #endif
+            }
+}
+
+
 
 bool gui_thread_callbacks_enabled()
 {
@@ -2971,17 +2870,3 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
 
 } // namespace kua::proxy_internal
 
-extern "C" KUA_EXPORT KIFACE* KIFACE_1(int* version, int kiway_version, PGM_BASE* program)
-{
-    if (std::getenv("KUA_SMOKE_LOG"))
-        log_message(1, "Proxy KIFACE_1 entry point was called.");
-
-    KIFACE_GETTER_FUNC* unused_getter = nullptr;
-    if (!load_original(&unused_getter, version, kiway_version, program))
-        return nullptr;
-
-    if (!g_proxy)
-        g_proxy = new KIFACE_PROXY(g_original_kiface);
-    g_proxy->set_program(program);
-    return g_proxy;
-}
