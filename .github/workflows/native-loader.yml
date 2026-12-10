@@ -30,6 +30,7 @@ on:
       - refactor/property-grid-api-translation-unit
       - refactor/aui-pane-api-translation-unit
       - refactor/menu-item-api-translation-unit
+      - refactor/property-grid-event-handler-module
       - refactor/window-control-api-translation-unit
       - refactor/split-live-smoke-fixtures
       - refactor/extract-live-diagnostic-validator
@@ -134,6 +135,7 @@ jobs:
          github.ref == 'refs/heads/refactor/property-grid-api-translation-unit' ||
          github.ref == 'refs/heads/refactor/aui-pane-api-translation-unit' ||
          github.ref == 'refs/heads/refactor/menu-item-api-translation-unit' ||
+         github.ref == 'refs/heads/refactor/property-grid-event-handler-module' ||
          github.ref == 'refs/heads/refactor/window-control-api-translation-unit' ||
          github.ref == 'refs/heads/refactor/split-live-smoke-fixtures'
        ) &&
