@@ -60,6 +60,15 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install pinned clang-format
+        run: python -m pip install --user --disable-pip-version-check clang-format==23.1.5
+      - name: Check formatting of changed C and C++ files
+        env:
+          KUA_FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '0000000000000000000000000000000000000000' }}
+          KUA_FORMAT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python tools/check_clang_format.py
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure
