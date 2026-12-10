@@ -430,7 +430,8 @@ void on_window(const KUA_EditorContext* context)
         g_host->overlay_bitmap_text(overlay, nullptr, 0, 0, 0.0, 10, 10) == -1;
 
     std::snprintf(details, sizeof(details),
-                  "handle=%llu|style=%d|line=%d|circle=%d|rectangle=%d|segment=%d|arc=%d|polygon=%d|polyline=%d|bitmap_text=%d|overlay_invalids=%d",
+                  "handle=%llu|style=%d|line=%d|circle=%d|rectangle=%d|segment=%d|arc=%d|"
+                  "polygon=%d|polyline=%d|bitmap_text=%d|overlay_invalids=%d",
                   static_cast<unsigned long long>(overlay), styled, line, circle, rectangle,
                   segment, arc, polygon, polyline, bitmap_text, overlay_invalids_ok ? 1 : 0);
     record((styled > 0 && line > 0 && circle > 0 && rectangle > 0 &&
@@ -595,7 +596,9 @@ void on_window(const KUA_EditorContext* context)
     }
 #endif
     std::snprintf(selection_details, sizeof(selection_details),
-                  "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d|sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
+                  "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|"
+                  "uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d|"
+                  "sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
                   selection_count, selection_count >= 0 ? 1 : 0, selection_count,
                   identity_ok ? 1 : 0,
                   std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0,
@@ -624,7 +627,8 @@ void on_window(const KUA_EditorContext* context)
     const bool document_ops_ok = frame_window && document_path_length >= 0 &&
         document_path_read == document_path_length &&
         std::strlen(document_path) == expected_document_bytes &&
-        document_path_truncated == document_path_length && short_document_path[document_path_length > 0 ? 1 : 0] == '\0' &&
+        document_path_truncated == document_path_length &&
+        short_document_path[document_path_length > 0 ? 1 : 0] == '\0' &&
         (document_modified == 0 || document_modified == 1) &&
         g_host->ui_document_get_path(0, nullptr, 0) == -1 &&
         g_host->ui_document_get_path(frame_window, nullptr, 1) == -1 &&
@@ -1612,7 +1616,10 @@ void on_window(const KUA_EditorContext* context)
         pane_presets_icons_invalids_ok;
     char pane_config_details[1024]{};
     std::snprintf(pane_config_details, sizeof(pane_config_details),
-                  "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|compat=%d|toolbar=%d|default_preserves_toolbar=%d|center=%d|default=%d|maximize=%d|restore=%d|icon_set=%d|icon_clear=%d|advanced=%d|advanced_invalids=%d|serialization_invalids=%d|invalids=%d",
+                  "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|compat=%d|toolbar=%d|"
+                  "default_preserves_toolbar=%d|center=%d|default=%d|maximize=%d|restore=%d|"
+                  "icon_set=%d|icon_clear=%d|advanced=%d|advanced_invalids=%d|"
+                  "serialization_invalids=%d|invalids=%d",
                   pane_caption_ok ? 1 : 0, pane_sizes_set > 0 ? 1 : 0,
                   pane_floating_geometry_set > 0 ? 1 : 0,
                   pane_flags_set > 0 ? 1 : 0, pane_details_ok ? 1 : 0,
@@ -2527,8 +2534,32 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[3072]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_replace=%d|menu_replace_invalids=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_changing=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
-                  frame_window != 0, document_ops_ok ? 1 : 0, document_path_length, document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
+                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|"
+                  "view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|"
+                  "view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|"
+                  "view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|"
+                  "enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|"
+                  "destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|"
+                  "hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|"
+                  "notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|"
+                  "window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|"
+                  "aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|"
+                  "enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|"
+                  "aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|"
+                  "menu_ops=%d|menu_replace=%d|menu_replace_invalids=%d|menu_owner_destroy=%d|"
+                  "menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|"
+                  "property_grid_typed=%d|property_grid_attributes=%d|"
+                  "property_grid_categories=%d|property_grid_events=%d|property_grid_changing=%d|"
+                  "property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|"
+                  "property_grid_event_target_found=%d|property_grid_event_property_found=%d|"
+                  "property_grid_event_process=%d|property_grid_event_count_delta=%d|"
+                  "property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|"
+                  "property_grid_event_property_match=%d|property_grid_event_unbound=%d|"
+                  "property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|"
+                  "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
+                  "property_grid_event_callback_property=%s",
+                  frame_window != 0, document_ops_ok ? 1 : 0, document_path_length,
+                  document_modified, document_ops_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   view_navigation_ok ? 1 : 0, view_navigation_invalids_ok ? 1 : 0,
                   view_layer_ops_ok ? 1 : 0, view_layer_invalids_ok ? 1 : 0,
@@ -2545,7 +2576,9 @@ void on_window(const KUA_EditorContext* context)
                   aui_updated, aui_enumeration_ok, pane_count, enumerated_panes,
                   aui_floating_ok, pane_serialization_ok ? 1 : 0,
                    pane_maximize_ok ? 1 : 0, pane_advanced_invalids_ok ? 1 : 0,
-                   pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_replace_ops_ok, menu_replace_invalids_ok && menu_replace_cleanup_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
+                   pane_detached, menu_attached, aui_ops_ok, menu_ops_ok,
+                   menu_replace_ops_ok, menu_replace_invalids_ok && menu_replace_cleanup_ok,
+                   menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
                   menu_callback_count, menu_unbound, property_result, property_typed_result > 0 ? 1 : 0,
                   property_attributes_result > 0 ? 1 : 0,
                   property_categories_result > 0 ? 1 : 0,
@@ -2560,7 +2593,8 @@ void on_window(const KUA_EditorContext* context)
                   property_grid_owner_binding,
                   g_property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
                   g_property_grid_event_property);
-    const bool ui_ok = frame_window && document_ops_ok && document_summary_ok && view_coordinates_ok && view_invalids_ok &&
+    const bool ui_ok = frame_window && document_ops_ok && document_summary_ok &&
+                       view_coordinates_ok && view_invalids_ok &&
                        view_state_ok && view_state_invalids_ok &&
                        view_navigation_ok && view_navigation_invalids_ok &&
                        view_layer_ops_ok && view_layer_invalids_ok && selection_ok &&
