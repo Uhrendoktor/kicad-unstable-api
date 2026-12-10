@@ -59,6 +59,8 @@ jobs:
   native-loader:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE proxy harness
+    permissions:
+      contents: write
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -89,6 +91,27 @@ jobs:
           name: clang-format-preview
           path: build/clang-format-preview/
       # The ABI guard reads KIFACE_PROXY from src/kiface_adapter.cpp. The exact-source run covers both editor KIFACEs. The runtime namespace boundary is checked by the production build. The formatter range fixtures are included in CTest. The adapter forward declaration matches struct KIFACE.
+      - name: Apply formatter preview to this PR branch
+        if: >-
+          failure() && matrix.os == 'ubuntu-latest' &&
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          set -eu
+          git fetch origin "$GITHUB_HEAD_REF"
+          git checkout -B "$GITHUB_HEAD_REF" "origin/$GITHUB_HEAD_REF"
+          cp build/clang-format-preview/src/kiface_proxy.cpp src/kiface_proxy.cpp
+          cp build/clang-format-preview/src/overlay_api.cpp src/overlay_api.cpp
+          cp build/clang-format-preview/src/overlay_api.h src/overlay_api.h
+          git add src/kiface_proxy.cpp src/overlay_api.cpp src/overlay_api.h
+          if git diff --cached --quiet; then
+            echo "Formatter preview contains no changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "[full-editor-validation] Apply clang-format to changed overlay code"
+          git push origin "HEAD:refs/heads/$GITHUB_HEAD_REF"
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure
