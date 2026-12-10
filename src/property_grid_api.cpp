@@ -128,9 +128,9 @@ bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
     if (!event_target || !handler)
         return false;
 
-#define KUA_BIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER) \\
+#define KUA_BIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER) \
     case KIND: \\
-        event_target->Bind(WX_EVENT, &PropertyGridEventHandler::HANDLER, handler); \\
+        event_target->Bind(WX_EVENT, &PropertyGridEventHandler::HANDLER, handler); \
         return true
     switch (event_kind)
     {
@@ -174,7 +174,7 @@ bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
     if (!event_target || !handler)
         return false;
 
-#define KUA_UNBIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER) \\
+#define KUA_UNBIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER) \
     case KIND: \\
         return event_target->Unbind(WX_EVENT, &PropertyGridEventHandler::HANDLER, handler)
     switch (event_kind)
@@ -243,7 +243,7 @@ int32_t ui_property_grid_append_string(uint64_t grid_handle, const char* label,
 {
     if (!gui_thread_callbacks_enabled() || !label || !name || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     grid->Append(new wxStringProperty(wxString::FromUTF8(label), wxString::FromUTF8(name),
@@ -256,7 +256,7 @@ int32_t ui_property_grid_append_bool(uint64_t grid_handle, const char* label,
 {
     if (!gui_thread_callbacks_enabled() || !label || !name)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     grid->Append(
@@ -270,7 +270,7 @@ int32_t ui_property_grid_append_int(uint64_t grid_handle, const char* label,
     if (!gui_thread_callbacks_enabled() || !label || !name ||
         value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     grid->Append(
@@ -284,7 +284,7 @@ int32_t ui_property_grid_append_float(uint64_t grid_handle, const char* label,
 {
     if (!gui_thread_callbacks_enabled() || !label || !name || !std::isfinite(value))
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     grid->Append(
@@ -296,7 +296,7 @@ int32_t ui_property_grid_set_string(uint64_t grid_handle, const char* name, cons
 {
     if (!gui_thread_callbacks_enabled() || !name || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     grid->SetPropertyValue(
@@ -309,7 +309,7 @@ int32_t ui_property_grid_get_string(uint64_t grid_handle, const char* name,
 {
     if (!gui_thread_callbacks_enabled() || !name || !buffer || capacity == 0)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -323,7 +323,7 @@ int32_t ui_property_grid_delete(uint64_t grid_handle, const char* name)
 {
     if (!gui_thread_callbacks_enabled() || !name)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     const wxString property_name = wxString::FromUTF8(name);
@@ -337,7 +337,7 @@ int32_t ui_property_grid_set_bool(uint64_t grid_handle, const char* name, int32_
 {
     if (!gui_thread_callbacks_enabled() || !name)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -354,7 +354,7 @@ int32_t ui_property_grid_get_bool(uint64_t grid_handle, const char* name, int32_
 {
     if (!gui_thread_callbacks_enabled() || !name || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -372,7 +372,7 @@ int32_t ui_property_grid_set_int(uint64_t grid_handle, const char* name, int64_t
     if (!gui_thread_callbacks_enabled() || !name ||
         value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -389,7 +389,7 @@ int32_t ui_property_grid_get_int(uint64_t grid_handle, const char* name, int64_t
 {
     if (!gui_thread_callbacks_enabled() || !name || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -406,7 +406,7 @@ int32_t ui_property_grid_set_float(uint64_t grid_handle, const char* name, doubl
 {
     if (!gui_thread_callbacks_enabled() || !name || !std::isfinite(value))
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -423,7 +423,7 @@ int32_t ui_property_grid_get_float(uint64_t grid_handle, const char* name, doubl
 {
     if (!gui_thread_callbacks_enabled() || !name || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -440,7 +440,7 @@ int32_t ui_property_grid_set_label(uint64_t grid_handle, const char* name, const
 {
     if (!gui_thread_callbacks_enabled() || !name || !label)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -455,7 +455,7 @@ int32_t ui_property_grid_get_label(uint64_t grid_handle, const char* name,
 {
     if (!gui_thread_callbacks_enabled() || !name || !buffer || capacity == 0)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -469,7 +469,7 @@ int32_t ui_property_grid_set_help(uint64_t grid_handle, const char* name, const 
 {
     if (!gui_thread_callbacks_enabled() || !name || !help)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -484,7 +484,7 @@ int32_t ui_property_grid_get_help(uint64_t grid_handle, const char* name,
 {
     if (!gui_thread_callbacks_enabled() || !name || !buffer || capacity == 0)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -499,7 +499,7 @@ int32_t ui_property_grid_set_attribute_string(uint64_t grid_handle, const char* 
 {
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -517,7 +517,7 @@ int32_t ui_property_grid_get_attribute_string(uint64_t grid_handle, const char* 
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute ||
         !buffer || capacity == 0)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -535,7 +535,7 @@ int32_t ui_property_grid_set_attribute_bool(uint64_t grid_handle, const char* na
 {
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -550,7 +550,7 @@ int32_t ui_property_grid_get_attribute_bool(uint64_t grid_handle, const char* na
 {
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -569,7 +569,7 @@ int32_t ui_property_grid_set_attribute_int(uint64_t grid_handle, const char* nam
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute ||
         value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -585,7 +585,7 @@ int32_t ui_property_grid_get_attribute_int(uint64_t grid_handle, const char* nam
 {
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -603,7 +603,7 @@ int32_t ui_property_grid_set_attribute_float(uint64_t grid_handle, const char* n
 {
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute || !std::isfinite(value))
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -618,7 +618,7 @@ int32_t ui_property_grid_get_attribute_float(uint64_t grid_handle, const char* n
 {
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -636,7 +636,7 @@ int32_t ui_property_grid_clear_attribute(uint64_t grid_handle, const char* name,
 {
     if (!gui_thread_callbacks_enabled() || !name || !*name || !attribute || !*attribute)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -651,7 +651,7 @@ int32_t ui_property_grid_append_category(uint64_t grid_handle, const char* label
 {
     if (!gui_thread_callbacks_enabled() || !label || !name || !*name)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     const wxString property_name = wxString::FromUTF8(name);
@@ -669,7 +669,7 @@ int32_t ui_property_grid_append_string_in_category(uint64_t grid_handle, const c
     if (!gui_thread_callbacks_enabled() || !category_name || !*category_name ||
         !label || !name || !*name || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* parent = grid->GetProperty(wxString::FromUTF8(category_name));
@@ -690,7 +690,7 @@ int32_t ui_property_grid_append_bool_in_category(uint64_t grid_handle, const cha
     if (!gui_thread_callbacks_enabled() || !category_name || !*category_name ||
         !label || !name || !*name)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* parent = grid->GetProperty(wxString::FromUTF8(category_name));
@@ -711,7 +711,7 @@ int32_t ui_property_grid_append_int_in_category(uint64_t grid_handle, const char
         !label || !name || !*name ||
         value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* parent = grid->GetProperty(wxString::FromUTF8(category_name));
@@ -732,7 +732,7 @@ int32_t ui_property_grid_append_float_in_category(uint64_t grid_handle, const ch
     if (!gui_thread_callbacks_enabled() || !category_name || !*category_name ||
         !label || !name || !*name || !std::isfinite(value))
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* parent = grid->GetProperty(wxString::FromUTF8(category_name));
@@ -750,7 +750,7 @@ int32_t ui_property_grid_get_property_index(uint64_t grid_handle, const char* na
 {
     if (!gui_thread_callbacks_enabled() || !name || !*name)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* property = grid->GetProperty(wxString::FromUTF8(name));
@@ -768,7 +768,7 @@ int32_t ui_property_grid_insert_string_before(uint64_t grid_handle, const char* 
     if (!gui_thread_callbacks_enabled() || !before_name || !*before_name ||
         !label || !name || !*name || !value)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* before = grid->GetProperty(wxString::FromUTF8(before_name));
@@ -786,7 +786,7 @@ int32_t ui_property_grid_insert_bool_before(uint64_t grid_handle, const char* be
     if (!gui_thread_callbacks_enabled() || !before_name || !*before_name ||
         !label || !name || !*name)
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* before = grid->GetProperty(wxString::FromUTF8(before_name));
@@ -804,7 +804,7 @@ int32_t ui_property_grid_insert_int_before(uint64_t grid_handle, const char* bef
         !label || !name || !*name ||
         value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* before = grid->GetProperty(wxString::FromUTF8(before_name));
@@ -822,7 +822,7 @@ int32_t ui_property_grid_insert_float_before(uint64_t grid_handle, const char* b
     if (!gui_thread_callbacks_enabled() || !before_name || !*before_name ||
         !label || !name || !*name || !std::isfinite(value))
         return -1;
-        auto* grid = find_grid(grid_handle);
+    auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
     wxPGProperty* before = grid->GetProperty(wxString::FromUTF8(before_name));
