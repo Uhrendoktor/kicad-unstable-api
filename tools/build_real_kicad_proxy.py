@@ -3,9 +3,10 @@
 
 KiCad does not publish a stable C++ ABI. This tool reuses the actual editor
 translation-unit compile flags from the matching KiCad compile_commands.json
-and compiles the proxy against those same source, generated and wxWidgets
-headers. It intentionally builds Linux ELF modules only; other platforms need
-their native build toolchain and packaging rules.
+and compiles all proxy translation units against those same source, generated
+and wxWidgets headers into one module. It intentionally builds Linux ELF
+modules only; other platforms need their native build toolchain and packaging
+rules.
 """
 from __future__ import annotations
 
@@ -121,7 +122,7 @@ def missing_gal_symbols(proxy_undefined: str, gal_defined: str) -> list[str]:
 
 def make_link_command(
     entry: dict[str, Any],
-    source_file: Path,
+    source_files: list[Path],
     output_file: Path,
     editor: str,
     abi_tag: str,
@@ -131,9 +132,9 @@ def make_link_command(
     compiler, flags = compiler_and_flags(entry)
     project_include = Path(__file__).resolve().parents[1] / "include"
     flags.extend(["-I", str(project_include)])
-    # The proxy is a shared translation unit compiled with each editor's own
-    # compile command. Some transitive native headers referenced by common
-    # KiCad types live under pcbnew/ even for the Eeschema build.
+    # All proxy translation units share the selected editor's compile flags.
+    # Some transitive native headers referenced by common KiCad types live
+    # under pcbnew/ even for the Eeschema build.
     flags.extend(["-I", str(pcbnew_include_dir)])
     if not any(flag.startswith("-std=") for flag in flags):
         flags.append("-std=c++20")
@@ -149,7 +150,7 @@ def make_link_command(
     # resolvable at dlopen(RTLD_NOW) time. GAL's VIEW/VIEW_OVERLAY methods live
     # in libkigal, which the editor launcher itself does not load.
     return [
-        compiler, *flags, "-shared", str(source_file),
+        compiler, *flags, "-shared", *(str(source_file) for source_file in source_files),
         str(gal_library),
         "-Wl,-rpath,$ORIGIN/../common/gal",
         "-ldl", "-o", str(output_file),
@@ -172,12 +173,21 @@ def main() -> int:
     try:
         source_root = args.kicad_source.resolve()
         build_root = args.kicad_build.resolve()
-        proxy_source = Path(__file__).resolve().parents[1] / "src" / "kiface_proxy.cpp"
+        repository_src = Path(__file__).resolve().parents[1] / "src"
+        proxy_sources = [
+            repository_src / "kiface_proxy.cpp",
+            repository_src / "editor_api.cpp",
+        ]
         compile_db = build_root / "compile_commands.json"
         header = source_root / "include" / "kiway.h"
 
-        if not header.is_file() or not proxy_source.is_file():
-            raise ValueError("KiCad include/kiway.h or this repository's src/kiface_proxy.cpp is missing.")
+        missing_sources = [path for path in proxy_sources if not path.is_file()]
+        if not header.is_file() or missing_sources:
+            missing = ", ".join(str(path) for path in missing_sources)
+            raise ValueError(
+                "KiCad include/kiway.h or a required KUA proxy source is missing: "
+                + (missing or str(header))
+            )
         if not compile_db.is_file():
             raise ValueError(
                 f"{compile_db} is missing. Configure KiCad with Ninja or Makefiles first."
@@ -223,7 +233,7 @@ def main() -> int:
             if not pcbnew_include_dir.is_dir():
                 raise ValueError(f"KiCad PCB source include directory is missing: {pcbnew_include_dir}")
             command = make_link_command(
-                entry, proxy_source, output, editor, head, gal_library, pcbnew_include_dir
+                entry, proxy_sources, output, editor, head, gal_library, pcbnew_include_dir
             )
             print(f"[{editor}] compiler command from {relative_source}")
             if args.dry_run:
