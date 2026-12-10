@@ -89,7 +89,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_rejects_shutdown_without_handle_invalidation(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace("submenu_stale=-1|", "")
+        content = path.read_text(encoding="utf-8").replace("|submenu_stale=-1", "")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "submenu_stale=-1"):
             validate_diagnostics(self.diagnostics_dir)
