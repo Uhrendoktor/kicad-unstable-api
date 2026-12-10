@@ -288,10 +288,12 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, const KUA_Edito
     result.sizer_replacement_ok = sizer_replacement_ok;
     result.sizer_owner_destroyed_ok = sizer_owner_destroyed_ok;
     result.sizer_ownership_ok = sizer_ownership_ok;
+#if defined(KUA_SMOKE_WITH_WX)
     result.new_root_sizer = new_root_sizer;
     result.new_nested_sizer = new_nested_sizer;
     result.new_deep_sizer = new_deep_sizer;
     result.late_sizer = late_sizer;
+#endif
     return result;
 }
 
