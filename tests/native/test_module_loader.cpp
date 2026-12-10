@@ -1,7 +1,9 @@
 #include "module_loader.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <utility>
@@ -21,6 +23,23 @@ void check(bool condition, const std::string& message)
     if (!condition)
         fail(message);
 }
+
+using SetUnloadMarker = void (*)(const char*);
+
+SetUnloadMarker marker_setter(kua::proxy_internal::NativeModule& module)
+{
+    return reinterpret_cast<SetUnloadMarker>(module.symbol("kua_test_set_unload_marker"));
+}
+
+void check_unloaded(const std::filesystem::path& marker_path, const std::string& context)
+{
+    check(std::filesystem::is_regular_file(marker_path), context + ": module destructor did not create its marker");
+
+    std::ifstream marker(marker_path);
+    std::string value;
+    std::getline(marker, value);
+    check(value == "unloaded", context + ": module destructor marker has an unexpected value");
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -39,8 +58,26 @@ int main(int argc, char** argv)
     check(kua::proxy_internal::original_module_path(module_path) == expected_original,
           "preserved-module path mapping mismatch");
 
+    const auto marker_base = std::filesystem::temp_directory_path() /
+                             ("kua-module-loader-" +
+                              std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const auto rejected_marker = marker_base.string() + ".rejected";
+    const auto reset_marker = marker_base.string() + ".reset";
+
     kua::proxy_internal::NativeModule missing;
     check(!missing.open(module_path.string() + ".missing"), "nonexistent native module unexpectedly loaded");
+
+    // Model an extension candidate rejected after loading because its entry point is absent.
+    {
+        kua::proxy_internal::NativeModule rejected(module_path);
+        check(static_cast<bool>(rejected), "rejected-candidate test module did not load");
+        auto set_marker = marker_setter(rejected);
+        check(set_marker != nullptr, "unload marker setter was not found");
+        set_marker(rejected_marker.c_str());
+        check(rejected.symbol("KUA_missing_extension_entry_point") == nullptr,
+              "missing extension entry point unexpectedly resolved");
+    }
+    check_unloaded(rejected_marker, "rejected candidate");
 
     kua::proxy_internal::NativeModule module(module_path);
     check(static_cast<bool>(module), "test native module did not load");
@@ -58,13 +95,18 @@ int main(int argc, char** argv)
     assigned = std::move(moved);
     check(!moved && assigned, "move assignment did not transfer module ownership");
 
+    auto set_marker = marker_setter(assigned);
+    check(set_marker != nullptr, "unload marker setter was not found after move assignment");
+    set_marker(reset_marker.c_str());
+
     assigned.reset();
-    check(!assigned, "reset did not unload the module handle");
+    check(!assigned, "reset did not clear the module handle");
+    check_unloaded(reset_marker, "explicit reset");
 
     kua::proxy_internal::NativeModule retained(module_path);
     void* retained_handle = retained.release();
     check(!retained && retained_handle != nullptr, "release did not transfer the process-lifetime module reference");
 
-    std::cout << "PASS: native module path resolution, loading, symbol lookup and RAII ownership.\n";
+    std::cout << "PASS: native module path resolution, loading, symbol lookup, rejected-candidate cleanup and RAII ownership.\n";
     return 0;
 }
