@@ -56,6 +56,13 @@ class ClangFormatGateTests(unittest.TestCase):
 
     @patch("tools.check_clang_format._git_output")
     def test_changed_cpp_line_ranges_checks_only_added_and_modified_hunks(self, git_output) -> None:
+        source = self.repository_root / "src" / "proxy.cpp"
+        source.parent.mkdir(parents=True)
+        source.write_text(
+            "\n".join(f"line {index}" for index in range(1, 121)),
+            encoding="utf-8",
+        )
+
         git_output.return_value = (
             b"diff --git a/src/proxy.cpp b/src/proxy.cpp\n"
             b"--- a/src/proxy.cpp\n"
@@ -83,15 +90,15 @@ class ClangFormatGateTests(unittest.TestCase):
     @patch("tools.check_clang_format._git_output")
     def test_changed_line_ranges_expand_context_and_merge_adjacent_hunks(self, git_output) -> None:
         git_output.return_value = (
-            b"diff --git a/src/proxy.cpp b/src/proxy.cpp\\n"
-            b"--- a/src/proxy.cpp\\n"
-            b"+++ b/src/proxy.cpp\\n"
-            b"@@ -40 +40,1 @@\\n"
-            b"@@ -70 +70,1 @@\\n"
+            b"diff --git a/src/proxy.cpp b/src/proxy.cpp\n"
+            b"--- a/src/proxy.cpp\n"
+            b"+++ b/src/proxy.cpp\n"
+            b"@@ -40 +40,1 @@\n"
+            b"@@ -70 +70,1 @@\n"
         )
         source = self.repository_root / "src" / "proxy.cpp"
         source.parent.mkdir(parents=True)
-        source.write_text("\\n".join(f"line {index}" for index in range(1, 120)), encoding="utf-8")
+        source.write_text("\n".join(f"line {index}" for index in range(1, 120)), encoding="utf-8")
 
         changed = changed_cpp_line_ranges("base-sha", "head-sha", self.repository_root)
 
