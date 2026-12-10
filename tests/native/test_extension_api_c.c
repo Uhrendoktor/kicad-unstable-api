@@ -321,6 +321,9 @@ _Static_assert(offsetof(KUA_HostApi, ui_aui_pane_clear_icon) >
 _Static_assert(offsetof(KUA_HostApi, ui_menu_bar_replace) >
                    offsetof(KUA_HostApi, ui_aui_pane_clear_icon),
                "Menu-bar replacement must append after current APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_bind_changing_event) >
+                   offsetof(KUA_HostApi, ui_menu_bar_replace),
+               "Vetoable property-grid callback must append to the host ABI");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
@@ -350,6 +353,23 @@ static uint64_t overlay_create(void* frame, void* canvas, void* view)
     return 7u;
 }
 
+static int32_t approve_property_grid_change(uint64_t grid, const char* property_name,
+                                             const char* proposed_value, void* user_data)
+{
+    (void) grid;
+    (void) property_name;
+    (void) proposed_value;
+    (void) user_data;
+    return 1;
+}
+
+static uint64_t bind_property_grid_changing_event(
+    uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data)
+{
+    (void) user_data;
+    return grid != 0 && callback != NULL ? grid : 0;
+}
+
 static void extension_shutdown(void)
 {
 }
@@ -364,6 +384,7 @@ int main(void)
     host.struct_size = (uint32_t) sizeof(host);
     host.post_to_gui = &post_to_gui;
     host.overlay_create = &overlay_create;
+    host.ui_property_grid_bind_changing_event = &bind_property_grid_changing_event;
 
     editor.struct_size = (uint32_t) sizeof(editor);
     editor.editor_kind = KUA_EDITOR_SCHEMATIC;
@@ -374,6 +395,10 @@ int main(void)
 
     if (host.overlay_create(NULL, NULL, NULL) != 7u)
         return 1;
+
+    if (host.ui_property_grid_bind_changing_event(
+            7u, &approve_property_grid_change, NULL) != 7u)
+        return 4;
 
     if (host.post_to_gui(&noop_callback, NULL) != 1)
         return 2;
