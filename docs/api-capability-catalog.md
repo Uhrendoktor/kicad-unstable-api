@@ -69,7 +69,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | `overlay_line/circle/rectangle` | Initial GAL primitives | Implemented |
 | `ui_view_to_world/ui_view_to_screen` | Convert between GAL screen-space pixels and KiCad world coordinates using an editor-frame handle; supports point and vector transforms | Implemented; exact-source live smoke covers inverse round-trips and invalid inputs in Eeschema and PCB Editor (run 48098279259) |
 | `ui_view_get_scale/get_center/get_screen_pixel_size/get_viewport/refresh` | Read native VIEW scale, world center, screen pixel size and world viewport bounds; refresh the owning GAL canvas | Implemented; exact-source live smoke covers all getters, refresh and invalid arguments in Eeschema and PCB Editor |
-| `ui_view_set_scale/set_center` | Set native GAL VIEW scale and world-space center; retain KiCad's native scale/boundary clamping and refresh the owning canvas | Implemented in the extension binding; synthetic invalid-input checks and exact-source Eeschema/PCB smoke are pending |
+| `ui_view_set_scale/set_center` | Set native GAL VIEW scale and world-space center; retain KiCad's native scale/boundary clamping and refresh the owning canvas | Implemented and validated in [PR #29](https://github.com/Uhrendoktor/kicad-unstable-api/pull/29); Ubuntu/Windows/macOS matrix [48421804176](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48421804176) and exact-source Eeschema/PCB smoke [48421739883](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48421739883) passed. |
 | `overlay_segment/arc/polygon/polyline/bitmap_text` | Expose native GAL segment, arc, polygon and bitmap text primitives; polyline is an equivalent sequence of native line calls to retain double-IU precision | Implemented; exact-source smoke checks every primitive and invalid inputs in both editors |
 | `ui_view_set_layer_visible/set_layer_display_only` | Call native VIEW layer visibility/display-only setters for an editor-frame layer ID | Implemented; exact-source smoke covers both setters and invalid handles/flags in both editors |
 | `KUA_EditorContext.frame/canvas/view` | Borrowed editor handles | Implemented |
@@ -84,7 +84,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | `ui_board_get_item_counts` | Read native PCB `BOARD` collection sizes for footprints, tracks/vias, drawings and zones into distinct 64-bit outputs | Implemented; exact-source smoke checks PCB Editor output writes and rejects Eeschema/wrong handles |
 | `ui_selection_get_count/get_item_identity` | Copy active selection count and selected item KIID, runtime class, root document UUID and uniquely-instanced Eeschema sheet path into caller buffers; no KiCad pointers escape | Implemented; exact-source smoke adds an editor-owned `SCH_SCREEN` or `BOARD`, compares all returned identity values to native values, verifies buffer/index/handle rejection, and restores the original selection in both editors |
 | menu-bar insert/list/label | Query and insert top-level menus and read/change their titles | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
-| menu-bar replace | Replace a top-level menu, return the displaced detached menu as a KUA-owned handle, transfer the incoming menu to wxMenuBar ownership, and apply the requested title | Implemented in binding; synthetic invalid-handle coverage and exact-source Eeschema/PCB ownership-transfer smoke pending |
+| menu-bar replace | Replace a top-level menu, return the displaced detached menu as a KUA-owned handle, transfer the incoming menu to wxMenuBar ownership, and apply the requested title | Implemented and validated in [PR #37](https://github.com/Uhrendoktor/kicad-unstable-api/pull/37); Ubuntu/Windows/macOS matrix [48436581584](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48436581584) and exact-source Eeschema/PCB ownership-transfer smoke [48436458013](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48436458013) passed. Both editors verified displaced-menu ownership, invalid-input rejection and graceful KIFACE shutdown. |
 | menu item insert/separator/state/label | Insert normal/check/radio items, separators, enable/check them and read/write labels | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | KUA menu ownership/disposal | Explicitly destroy detached KUA menus; reject attached/borrowed handles; reclaim detached menus when their editor-owned window is destroyed and defer attached menus to wxMenuBar ownership | Implemented; exact-head live-editor smoke passed with `menu_owner_destroy=1` and `menu_lifetime=1` in both editors (run 45491972521). Process-level `KIFACE_PROXY::OnKifaceEnd` cleanup is implemented but not directly smoke-tested because the harness terminates KiCad with SIGTERM. |
 | `ui_text_ctrl_*` | Read/write native `wxTextCtrl` values | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
@@ -95,102 +95,14 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | AUI manager owner tracking | Invalidate manager handles with `wxAuiManager::GetManagedWindow()` | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | AUI pane state/insert/visibility/perspective | Return stable pane-state snapshots, insert/reposition via wxAuiManager::InsertPane, show/hide, save/load native perspectives and per-pane SavePaneInfo/LoadPaneInfo | Implemented; exact-source smoke checks per-pane serialization round-trip and invalid-input handling in both editors |
 | AUI pane configuration | Read caption, best/min/max size, floating position/size and extended wxAuiPaneInfo flags; set caption, sizes, floating geometry and button/gripper/dock flags without exposing mutable native references | Implemented; exact-source live-editor smoke covers round-trips and invalid inputs in both editors |
-| AUI pane advanced controls | Apply native Default/Toolbar/Center presets and set/clear an RGBA8 icon copied into wxBitmapBundle; pane details snapshot reports toolbar/icon state and preserves the original struct-size prefix; reuse the existing manager-native maximize/restore API | Implemented in binding; exact-source Eeschema/PCB smoke pending for preset semantics, icon copy/clear and invalid inputs |
+| AUI pane advanced controls | Apply native Default/Toolbar/Center presets and set/clear an RGBA8 icon copied into wxBitmapBundle; pane details snapshot reports toolbar/icon state and preserves the original struct-size prefix; reuse the existing manager-native maximize/restore API | Implemented and validated in [PR #36](https://github.com/Uhrendoktor/kicad-unstable-api/pull/36); Ubuntu/Windows/macOS matrix [48434328948](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48434328948) and exact-source Eeschema/PCB smoke [48434319365](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48434319365) passed, including presets, icon copy/clear, prefix compatibility and invalid-input checks. |
 | Notebook page lifecycle | Retrieve page handles, query selection, update labels, remove pages without destroying them and explicitly delete pages | Implemented; exact-head Eeschema/PCB Editor smoke passed with `notebook_ops=1` in both editors (run 45484673610). |
 
 
 
-### PR #8 exact-build live-editor evidence
+## Historical validation evidence
 
-The append-only menu-bar/menu-item binding slice was merged in [PR
-#8](https://github.com/Uhrendoktor/kicad-unstable-api/pull/8) at commit
-`73606aa16af0631f0f81114281e49186b6f5a1b3`. Exact-head fast validation
-[45478202553](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478202553) passed on
-Ubuntu, Windows and macOS. Package-backed real-editor validation
-[45478187892](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478187892) passed
-against KiCad nightly package `202611231147+b7066f8863~190~ubuntu26.04.1`, which matched pinned
-source SHA `b7066f886375b186ca8fa469de3a6382f6bba400`.
-
-Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `menu_ops=1`,
-`menu_dispatch=1`, `unbind=1`, `window_ops=1`, `aui_owner_lifetime=1` and `property=1`. The
-diagnostic artifact is
-[14961087054](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45478187892/artifacts/14961087054).
-KiCad and GAL were not compiled in this validation: only the two KUA production proxies (~10.4
-seconds) and smoke extension (~1.8 seconds) were compiled. The default three-platform PR matrix is
-capped at five minutes per platform and never builds KiCad.
-
-### PR #9 notebook page lifecycle evidence
-
-The append-only notebook page operations were merged in [PR
-#9](https://github.com/Uhrendoktor/kicad-unstable-api/pull/9) at commit
-`17d9c2a5fb087aa1580d580dc8a53ae106dbbfbb`. Exact-head Linux, Windows and macOS fast validation [run
-45484687798](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484687798) passed.
-Exact-source live validation [run
-45484673610](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484673610) passed
-using the archived official KiCad nightly package matching the pinned source revision. Both Eeschema
-(`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `notebook_ops=1`,
-`menu_ops=1`, and `menu_dispatch=1`. The smoke proved page lookup/identity, selection, page-label
-round-trip, remove-without-destroy, reinsertion, delete and stale-handle invalidation. The
-diagnostics are in [artifact
-14963222092](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45484673610/artifacts/14963222092).
-The full job took 194 seconds end-to-end including prerequisite installation; the KUA proxy
-compilation step took 15 seconds and the smoke-extension build step 3 seconds. No KiCad or GAL
-source build was run.
-
-### PR #10 AUI pane state and perspective evidence
-
-[PR #10](https://github.com/Uhrendoktor/kicad-unstable-api/pull/10) merged as commit
-`b95e4929790d32b3635c6be094a9547e1c9bb148`. The append-only ABI exposes a value snapshot of
-`wxAuiPaneInfo`, relative `InsertPane` for new or existing windows, pane visibility changes, and
-native `SavePerspective/LoadPerspective`.
-
-Exact-head Linux, Windows and macOS fast validation [run
-45488137860](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488137860) passed.
-Exact-source live-editor validation [run
-45488120370](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488120370) passed.
-Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with `aui_ops=1`,
-`notebook_ops=1`, `menu_ops=1` and `menu_dispatch=1`; AUI owner-lifetime, sizer, window/control,
-property-grid and event binding checks also passed.
-
-The smoke covers `GetPane` state/direction/layer/flags, hide/show, perspective size-query and
-save/load round-trip, inserting a previously unmanaged window, repositioning an already-managed
-pane, invalid insert-level rejection, detach/destruction and stale-handle invalidation. The artifact
-[14964718370](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45488120370/artifacts/14964718370)
-contains both KIFACE proxies, the smoke extension and the two editor logs. The job completed in 168
-seconds; KUA proxy and smoke-extension compilation took 11 and 2 seconds respectively. The
-exact-source official KiCad nightly package was used; no KiCad or GAL source build was run.
-
-### PR #11 menu ownership and disposal evidence
-
-[PR #11](https://github.com/Uhrendoktor/kicad-unstable-api/pull/11) merged as [commit
-`a669be9`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/a669be93b31a06abfddfe48ef333afcd3e0d887e).
-It adds an append-only `ui_menu_destroy` call and tracks whether a menu was created/transferred to
-KUA or is still attached to its wxMenuBar. Destruction is rejected for attached or borrowed menus.
-`wxMenuBar::Remove` detaches the menu and transfers ownership back to KUA.
-
-Exact-head Linux, Windows and macOS fast validation [run
-45491984432](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491984432) passed.
-Exact-source live-editor validation [run
-45491972521](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491972521) passed.
-Both Eeschema (`editor=1`) and PCB Editor (`editor=2`) emitted `native-ui-ready` with
-`menu_owner_destroy=1`, `menu_lifetime=1`, `menu_ops=1`, `menu_dispatch=1`, and the existing
-notebook/AUI/window/control/property-grid tests passing. The smoke covers explicit disposal of an
-unattached menu, rejection of destroy while attached, Remove then destroy, and destruction of an
-editor-owned child frame containing one detached and one attached KUA menu. The detached handle is
-invalidated by KUA's destroy hook, while the attached menu is left to the wxMenuBar destructor.
-Artifact
-[14965339877](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45491972521/artifacts/14965339877)
-contains both production proxies, the smoke extension and editor diagnostics.
-
-The pinned official nightly package version was `202611231147+b7066f8863~190~ubuntu26.04.1`,
-matching source SHA `b7066f886375b186ca8fa469de3a6382f6bba400`. The live job compiled only the KUA
-proxies and smoke extension (15 and 3 seconds); it did not compile KiCad or GAL.
-
-Teardown boundary: `destroy_owned_menus_for_shutdown()` is implemented to remove and release
-KUA-owned menus still attached to a live bar before the proxy clears its state. However, the smoke
-runner stops the editor with SIGTERM after `native-ui-ready`; it does not exercise graceful
-process-level `KIFACE_PROXY::OnKifaceEnd`. Keep a dedicated graceful application-exit test in the
-remaining lifecycle validation scope.
+Detailed PR-by-PR evidence for the initial menu, notebook, AUI and menu-ownership slices is preserved in [`native-validation-history.md`](native-validation-history.md). The capability table above remains the concise current-status reference; this history file records the original implementation and validation runs.
 
 ## 3. Native windows and controls
 
