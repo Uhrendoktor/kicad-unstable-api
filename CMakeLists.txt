@@ -74,6 +74,7 @@ foreach(editor eeschema pcbnew)
 
     add_library(kua_proxy_${editor} MODULE
         src/kiface_proxy.cpp
+        src/kiface_adapter.cpp
         src/editor_api.cpp
         src/property_grid_api.cpp
         src/aui_api.cpp
