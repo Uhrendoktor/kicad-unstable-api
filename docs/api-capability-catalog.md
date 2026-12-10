@@ -1,5 +1,7 @@
 # Native KiCad binding catalogue
 
+> Developer onboarding and lifecycle contract: [`docs/api/README.md`](api/README.md). Function reference: [`docs/api/reference.md`](api/reference.md). This catalogue remains the architecture/coverage roadmap, not the complete API reference.
+
 ## Scope and boundary
 
 The current prototype exposes existing KiCad and wxWidgets behavior through `KUA_HostApi`, an

@@ -1,0 +1,265 @@
+# KUA Host API reference
+
+This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. This page documents behavior and ownership contracts; it is not a promise of compatibility with future KiCad releases.
+
+**Current surface:** 165 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+
+## Common contract
+
+- Except `log` and `post_to_gui`, native UI/editor operations are GUI-thread-only. Call them from `on_editor_window_created` or from a callback queued with `post_to_gui`.
+- Handles are opaque `uint64_t` tokens, not pointers. Zero is generally an invalid handle; the exact return convention is documented by the operation.
+- Handles are tied to the owning editor/window. Native destruction invalidates affected handles and callback tokens. Do not retain a handle after its owner is destroyed or use it from another editor.
+- C strings passed into a function are UTF-8 and are read only for that call. Callback-provided string pointers are callback-scoped; copy them before returning.
+- Several output APIs use a required-byte-count convention; others return only success/failure and truncate. Read each operation's description below rather than assuming one global string contract.
+- Return values are intentionally operation-specific. Common values are `1` for success, `0` for a native type mismatch/no-op or rejected native operation, `-1` for invalid input/handle/thread, and `0` for handle-producing functions on failure. Counts and queries have their own conventions.
+
+## Function index
+
+### Host services
+
+Host logging and the only supported cross-thread entry to GUI work.
+
+| Function | Contract |
+|---|---|
+| `host->log` | Write a diagnostic message to the host log. |
+| `host->post_to_gui` | Queue a callback for the editor GUI thread; returns 1 when queued and 0 when rejected. |
+
+### GAL overlays
+
+Overlays are transient and owned by a native `KIGFX::VIEW`. Coordinates are KiCad world coordinates in internal units (IU), not screen pixels. Overlay handles are tied to the originating editor frame and are removed automatically on frame close.
+
+| Function | Contract |
+|---|---|
+| `host->overlay_create` | Create an overlay on the supplied frame/canvas/view tuple. The host validates that all three pointers still belong to the same registered editor frame. |
+| `host->overlay_destroy` | Remove and release an overlay handle. |
+| `host->overlay_clear` | Remove all geometry from an overlay without destroying it. |
+| `host->overlay_set_style` | Set stroke/fill RGBA values, line width and enable flags. |
+| `host->overlay_line` | Draw a line between two world-coordinate points. |
+| `host->overlay_circle` | Draw a circle in world coordinates. |
+| `host->overlay_rectangle` | Draw a rectangle from two world-coordinate corners. |
+| `host->overlay_segment` | Draw a stroked segment with explicit width in IU. |
+| `host->overlay_arc` | Draw an arc using degree angles. |
+| `host->overlay_polygon` | Draw a closed polygon from interleaved x,y IU pairs. |
+| `host->overlay_polyline` | Draw an open polyline from interleaved x,y IU pairs. |
+| `host->overlay_bitmap_text` | Draw GAL bitmap text at an IU position. |
+
+### Windows and controls
+
+Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borrowed native window; `ui_window_create` creates KUA-owned children. Native windows own their child controls; destroying an owner invalidates descendant handles. Child/top-level enumeration returns a count and writes up to the supplied capacity.
+
+| Function | Contract |
+|---|---|
+| `host->ui_window_get_handle` | Wrap a borrowed native wxWindow in a frame-scoped opaque handle. |
+| `host->ui_window_create` | Create a supported child window/control under an existing KUA window handle. |
+| `host->ui_window_destroy` | Request native destruction and invalidate KUA handles for the destroyed window tree. |
+| `host->ui_window_show` | Show or hide the referenced window. |
+| `host->ui_window_get_children` | Enumerate current child windows; returns the total count and writes up to `capacity` handles. |
+| `host->ui_window_get_class_name` | Copy the native wxWidgets runtime class name into a bounded UTF-8 buffer. |
+| `host->ui_window_set_text` | Set a top-level window title or a child window label. |
+| `host->ui_window_set_sizer` | Attach a sizer as the window's root sizer. |
+| `host->ui_window_layout` | Run native wxWindow layout. |
+| `host->ui_window_get_top_level_windows` | Enumerate top-level windows associated with an editor frame; returns the total count and writes up to `capacity` handles. |
+| `host->ui_window_observe` | Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame. |
+| `host->ui_window_unobserve` | Remove a window lifecycle observer token. |
+| `host->ui_text_ctrl_set_value` | Set the wxTextCtrl text value. |
+| `host->ui_text_ctrl_get_value` | Copy the wxTextCtrl text value to a bounded UTF-8 buffer; returns 1 on success and -1 for an invalid buffer/handle/type. |
+| `host->ui_check_box_set_value` | Set the checkbox state; any nonzero value means checked. |
+| `host->ui_check_box_get_value` | Return 1 when checked, 0 when unchecked, and -1 for an invalid handle/type. |
+| `host->ui_choice_append` | Append an item to a wxChoice; returns 1 on success and -1 on failure. |
+| `host->ui_choice_clear` | Remove all items from a wxChoice. |
+| `host->ui_choice_get_count` | Return the item count, or -1 for an invalid handle/type or count overflow. |
+| `host->ui_choice_set_selection` | Select an item by index; `-1` (`wxNOT_FOUND`) clears the selection. |
+| `host->ui_choice_get_selection` | Return the selected item index; `-1` means no selection or invalid handle/type. |
+| `host->ui_choice_get_string_selection` | Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string. |
+| `host->ui_window_enable` | Enable or disable the native wxWindow. |
+| `host->ui_window_raise` | Raise the native wxWindow above sibling windows. |
+| `host->ui_window_set_focus` | Set native keyboard focus to the wxWindow. |
+| `host->ui_window_set_size` | Set the native wxWindow size in pixels; negative dimensions are rejected. |
+| `host->ui_window_get_size` | Read the native wxWindow size in pixels into two required output pointers. |
+| `host->ui_window_set_position` | Move the native wxWindow to the supplied position in its parent's coordinate system. |
+| `host->ui_window_get_position` | Read the native wxWindow position in its parent's coordinate system into two required output pointers. |
+
+### Sizers
+
+Sizer handles are KUA-owned until attached to a window or another sizer. `ui_sizer_add` adds a child to its parent sizer; `ui_window_set_sizer` attaches a root sizer to a window. Window destruction invalidates sizers in its ownership tree.
+
+| Function | Contract |
+|---|---|
+| `host->ui_sizer_create` | Create a box or flex-grid sizer. |
+| `host->ui_sizer_add` | Add a child window or sizer to a parent sizer with proportion, flags and border. |
+
+### Notebooks
+
+Notebook page handles are borrowed from the native notebook after lookup. `remove_page` detaches and preserves the page window; `delete_page` destroys the page. A notebook or parent window destruction invalidates page handles.
+
+| Function | Contract |
+|---|---|
+| `host->ui_notebook_add_page` | Append a page window to a native wxNotebook. |
+| `host->ui_notebook_insert_page` | Insert a page window at a specific index. |
+| `host->ui_notebook_remove_page` | Detach a page without destroying its window. |
+| `host->ui_notebook_get_page_count` | Return the current page count. |
+| `host->ui_notebook_set_selection` | Select a page by index. |
+| `host->ui_notebook_get_page_text` | Copy a page label into a bounded UTF-8 buffer. |
+| `host->ui_notebook_get_page` | Return a borrowed opaque handle for a page window by index. |
+| `host->ui_notebook_get_selection` | Return the current page index or wxNOT_FOUND. |
+| `host->ui_notebook_set_page_text` | Change a page label. |
+| `host->ui_notebook_delete_page` | Delete a page and destroy its window. |
+
+### Menus and command bindings
+
+KUA-created detached menus are KUA-owned until attached. Appending/inserting transfers menu ownership to the wxMenuBar; removing or replacing a menu returns a detached menu handle to KUA. Submenus transfer to the parent menu. Event bindings are tokenized and removed automatically when the owning frame is destroyed.
+
+| Function | Contract |
+|---|---|
+| `host->ui_menu_bar_get` | Return the editor's native menu-bar handle. |
+| `host->ui_menu_create` | Create a detached KUA-owned wxMenu. |
+| `host->ui_menu_append` | Append a normal, check or radio menu item. |
+| `host->ui_menu_delete` | Delete a menu item by command ID; submenu handles are detached back to the caller when supported. |
+| `host->ui_menu_bar_append` | Append a detached menu to a menu bar and transfer ownership to the bar. |
+| `host->ui_menu_bar_remove` | Detach a menu from a menu bar and return its handle to caller ownership. |
+| `host->ui_menu_bind` | Bind a command ID to a callback and return an unbind token. |
+| `host->ui_menu_unbind` | Remove a menu command callback binding. |
+| `host->ui_menu_bar_get_menu_count` | Return the number of menus in a menu bar. |
+| `host->ui_menu_bar_get_menu` | Return the menu handle at a menu-bar index. |
+| `host->ui_menu_bar_insert` | Insert a detached menu into a menu bar and transfer ownership to the bar. |
+| `host->ui_menu_bar_set_label` | Change a menu title by index. |
+| `host->ui_menu_bar_get_label` | Copy a menu title into a bounded UTF-8 buffer. |
+| `host->ui_menu_get_item_count` | Return the number of items in a menu. |
+| `host->ui_menu_insert` | Insert a normal, check or radio item at an index. |
+| `host->ui_menu_append_separator` | Append a separator. |
+| `host->ui_menu_insert_separator` | Insert a separator at an index. |
+| `host->ui_menu_enable` | Enable or disable an item by command ID. |
+| `host->ui_menu_check` | Set the checked state of a checkable item. |
+| `host->ui_menu_is_enabled` | Return 1 or 0 for an existing item; -1 for an invalid menu/item. |
+| `host->ui_menu_is_checked` | Return 1 or 0 for a checkable item; -1 otherwise. |
+| `host->ui_menu_set_label` | Change an item's label by command ID. |
+| `host->ui_menu_get_label` | Copy an item's label into a bounded UTF-8 buffer. |
+| `host->ui_menu_destroy` | Destroy a KUA-owned detached menu; attached or borrowed menus are rejected. |
+| `host->ui_menu_append_submenu` | Attach a detached submenu to a parent menu and transfer ownership. |
+| `host->ui_menu_insert_submenu` | Insert a detached submenu at an index and transfer ownership. |
+| `host->ui_menu_bar_replace` | Replace a menu at an index and return the displaced menu as a detached KUA-owned handle. |
+
+### AUI docking
+
+AUI manager handles are borrowed and tied to the native managed window. Pane-state/details calls return copied snapshots, never pointers into wxAuiManager's mutable pane array. Call `ui_aui_update` after docking/layout mutations. Pane-info strings and perspectives use required-byte-count buffer semantics.
+
+| Function | Contract |
+|---|---|
+| `host->ui_aui_get_manager` | Return a borrowed AUI manager handle for the managed window. |
+| `host->ui_aui_add_pane` | Add an existing window as a pane using a size-versioned options struct. |
+| `host->ui_aui_detach_pane` | Detach a pane from the AUI manager. |
+| `host->ui_aui_update` | Apply pending AUI layout changes. |
+| `host->ui_aui_get_pane_state` | Copy the basic pane state into a size-versioned value struct. |
+| `host->ui_aui_insert_pane` | Insert a window relative to another pane at pane/row/dock level. |
+| `host->ui_aui_pane_show` | Show or hide a pane. |
+| `host->ui_aui_save_perspective` | Return required UTF-8 byte length and copy the serialized manager perspective when a buffer is supplied. |
+| `host->ui_aui_load_perspective` | Load a serialized manager perspective and optionally call Update. |
+| `host->ui_aui_get_pane_count` | Return the number of panes currently managed by this AUI manager. |
+| `host->ui_aui_get_pane_window` | Return a borrowed window handle for a pane by current manager index. |
+| `host->ui_aui_pane_get_details` | Copy extended pane sizing, floating geometry and button/flag state. |
+| `host->ui_aui_pane_get_caption` | Return required UTF-8 byte length and copy a truncated caption when a buffer is supplied. |
+| `host->ui_aui_pane_set_caption` | Set a pane caption. |
+| `host->ui_aui_pane_set_sizes` | Set best/minimum/maximum size pairs; `(-1,-1)` means native default size. |
+| `host->ui_aui_pane_set_floating_geometry` | Set floating screen position and size. |
+| `host->ui_aui_pane_set_flags` | Apply selected pane flags from a mask/value pair. |
+| `host->ui_aui_save_pane_info` | Return required UTF-8 byte length and copy one pane's serialized state. |
+| `host->ui_aui_load_pane_info` | Load serialized state for one pane while preserving its live window pointer. |
+| `host->ui_aui_maximize_pane` | Maximize a pane and apply the manager update. |
+| `host->ui_aui_restore_pane` | Restore one pane from its maximized state. |
+| `host->ui_aui_restore_maximized_pane` | Restore the currently maximized pane. |
+| `host->ui_aui_pane_apply_preset` | Apply a named KUA pane preset. |
+| `host->ui_aui_pane_set_icon` | Copy an RGBA8 icon into native pane state; caller memory is not retained. |
+| `host->ui_aui_pane_clear_icon` | Remove a pane icon. |
+
+### Properties panel and PropertyGrid
+
+The Properties panel and grid are borrowed KiCad-owned windows. Property rows are owned by wxPropertyGrid. Typed setters/getters distinguish an invalid handle/property (`-1`) from a type mismatch (`0`). Event callbacks are synchronous on the GUI thread; callback string pointers are valid only until the callback returns. The vetoable pre-change callback accepts only an exact return value of `1`.
+
+| Function | Contract |
+|---|---|
+| `host->ui_properties_get_panel` | Return the editor's borrowed native Properties panel handle. |
+| `host->ui_properties_get_grid` | Return the borrowed wxPropertyGrid handle contained by a Properties panel. |
+| `host->ui_property_grid_append_string` | Append a string property. |
+| `host->ui_property_grid_append_bool` | Append a Boolean property. |
+| `host->ui_property_grid_append_int` | Append an integer property after checking the native `long` range. |
+| `host->ui_property_grid_append_float` | Append a finite floating-point property. |
+| `host->ui_property_grid_set_string` | Set a property's string value. |
+| `host->ui_property_grid_get_string` | Copy the property's displayed value to a bounded UTF-8 buffer. |
+| `host->ui_property_grid_delete` | Delete a property row; returns 0 when the named property is absent. |
+| `host->ui_property_grid_set_bool` | Set a Boolean property; returns 0 if the native property type is not Boolean. |
+| `host->ui_property_grid_get_bool` | Read a Boolean property; returns 0 if the native property type is not Boolean. |
+| `host->ui_property_grid_set_int` | Set an integer property within the native `long` range; returns 0 on type mismatch. |
+| `host->ui_property_grid_get_int` | Read an integer property; returns 0 on type mismatch. |
+| `host->ui_property_grid_set_float` | Set a finite floating-point property; returns 0 on type mismatch. |
+| `host->ui_property_grid_get_float` | Read a floating-point property; returns 0 on type mismatch. |
+| `host->ui_property_grid_set_label` | Set a property's display label. |
+| `host->ui_property_grid_get_label` | Copy a property's display label to a bounded UTF-8 buffer. |
+| `host->ui_property_grid_set_help` | Set a property's help string. |
+| `host->ui_property_grid_get_help` | Copy a property's help string to a bounded UTF-8 buffer. |
+| `host->ui_property_grid_set_attribute_string` | Set a string-valued wxVariant attribute. |
+| `host->ui_property_grid_get_attribute_string` | Read a string-valued attribute; returns 0 when absent or stored as another type. |
+| `host->ui_property_grid_set_attribute_bool` | Set a Boolean wxVariant attribute. |
+| `host->ui_property_grid_get_attribute_bool` | Read a Boolean attribute; returns 0 when absent or stored as another type. |
+| `host->ui_property_grid_set_attribute_int` | Set an integer wxVariant attribute within the native `long` range. |
+| `host->ui_property_grid_get_attribute_int` | Read an integer attribute; returns 0 when absent or stored as another type. |
+| `host->ui_property_grid_set_attribute_float` | Set a floating-point wxVariant attribute. |
+| `host->ui_property_grid_get_attribute_float` | Read a floating-point attribute; returns 0 when absent or stored as another type. |
+| `host->ui_property_grid_clear_attribute` | Remove a property attribute. |
+| `host->ui_property_grid_append_category` | Append a category row. |
+| `host->ui_property_grid_append_string_in_category` | Append a string property under an existing category. |
+| `host->ui_property_grid_append_bool_in_category` | Append a Boolean property under an existing category. |
+| `host->ui_property_grid_append_int_in_category` | Append an integer property under an existing category. |
+| `host->ui_property_grid_append_float_in_category` | Append a floating-point property under an existing category. |
+| `host->ui_property_grid_insert_string_before` | Insert a string property before an existing row, preserving its category/parent. |
+| `host->ui_property_grid_insert_bool_before` | Insert a Boolean property before an existing row, preserving its category/parent. |
+| `host->ui_property_grid_insert_int_before` | Insert an integer property before an existing row, preserving its category/parent. |
+| `host->ui_property_grid_insert_float_before` | Insert a floating-point property before an existing row, preserving its category/parent. |
+| `host->ui_property_grid_get_property_index` | Return a property's current sibling index. |
+| `host->ui_property_grid_bind_event` | Subscribe to a supported notification-only wxPropertyGrid event. |
+| `host->ui_property_grid_unbind_event` | Remove a PropertyGrid event token; this unbind is allowed on the GUI thread during KIFACE teardown. |
+| `host->ui_property_grid_bind_changing_event` | Subscribe to vetoable pre-change events; callback must return exactly 1 to accept. |
+
+### Document and selection snapshots
+
+These are read-only snapshots for the active primary editor frame, not persistent document/object handles. Eeschema sheet paths are returned only when the active screen has a unique instance path. PCB item counts are PCB-only. Selection identity includes the item UUID/class, root document UUID and (when unambiguous) sheet path.
+
+| Function | Contract |
+|---|---|
+| `host->ui_document_get_path` | Return required UTF-8 path length and copy a truncated active-document path when a buffer is supplied. |
+| `host->ui_document_is_modified` | Return 1 when the active document is modified and 0 when it is clean. |
+| `host->ui_schematic_get_current_sheet_path` | Return the unique active schematic sheet-instance path; returns -1 for PCB or ambiguous screen instances. |
+| `host->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
+| `host->ui_selection_get_count` | Return the active native selection count. |
+| `host->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
+
+### GAL view state and transforms
+
+View handles are resolved through the active editor-frame registry. `to_world` and `to_screen` convert between screen pixels and IU; `absolute=1` transforms points including translation and `absolute=0` transforms direction vectors. Scale must be positive and finite. Camera setters refresh the native canvas.
+
+| Function | Contract |
+|---|---|
+| `host->ui_view_to_world` | Convert screen pixels to world IU; `absolute` selects point vs vector transform. |
+| `host->ui_view_to_screen` | Convert world IU to screen pixels; `absolute` selects point vs vector transform. |
+| `host->ui_view_get_scale` | Read native GAL VIEW scale. |
+| `host->ui_view_get_center` | Read native GAL VIEW center in IU. |
+| `host->ui_view_get_screen_pixel_size` | Read GAL canvas pixel dimensions. |
+| `host->ui_view_get_viewport` | Read current GAL VIEW world-space viewport bounds in IU. |
+| `host->ui_view_refresh` | Refresh the owning GAL canvas. |
+| `host->ui_view_set_layer_visible` | Set native GAL layer visibility. |
+| `host->ui_view_set_layer_display_only` | Set a native GAL layer to display-only or normal display. |
+| `host->ui_view_set_scale` | Set a positive finite GAL view scale and refresh. |
+| `host->ui_view_set_center` | Set the GAL view's world-space center in IU and refresh. |
+
+## Structs and enums
+
+The public header also defines:
+
+- `KUA_EditorKind`: `UNKNOWN`, `SCHEMATIC`, `PCB`.
+- `KUA_EditorContext`: versioned callback payload. `frame`, `program`, `kiway`, `canvas` and `view` are borrowed host-owned pointers; **do not dereference or retain them**. Use `frame` only as an input to `ui_window_get_handle`, and use the `frame/canvas/view` tuple only as immediate inputs to `overlay_create`. The context object itself is callback-scoped.
+- `KUA_AuiPaneOptions`: `struct_size`-versioned input options. Set `struct_size = sizeof(KUA_AuiPaneOptions)`.
+- `KUA_AuiPaneState` and `KUA_AuiPaneDetails`: copied snapshots; set `struct_size` before calling a getter. `KUA_AuiPaneDetails` supports an older prefix size; the implementation writes appended fields only when the caller's `struct_size` reaches those fields.
+- `KUA_UiWindowEventKind`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
+
+## Known limits
+
+This is a research prototype. It is not a stable KiCad C++ ABI, a public KiCad SDK, or an external IPC/RPC interface. The live production proxy build/editor smoke is currently Linux-only against the pinned KiCad build recorded in the root README and validation history. Windows/macOS CI validates the production KIFACE adapter, C ABI layout, module loader and installer tests; it does not yet prove the proxy against native KiCad production headers or signed installed binaries.

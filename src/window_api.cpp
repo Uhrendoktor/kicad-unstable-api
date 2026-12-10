@@ -1,4 +1,5 @@
 #include "window_api.h"
+#include "utf8_buffer.h"
 
 #include "kicad_unstable_api/extension_api.h"
 
@@ -22,19 +23,6 @@ namespace
 
 wxWindow* find_window(uint64_t handle) { return static_cast<wxWindow*>(resolve_window_access(handle)); }
 
-void copy_utf8_to_buffer(const wxString& value, char* buffer, uint32_t capacity)
-{
-    if (!buffer || capacity == 0)
-        return;
-
-    const wxScopedCharBuffer utf8 = value.utf8_str();
-    const char* source = utf8.data();
-    const size_t count = source ? std::min<size_t>(std::strlen(source), capacity - 1) : 0;
-    if (count)
-        std::memcpy(buffer, source, count);
-    buffer[count] = '\0';
-}
-
 } // namespace
 
 int32_t ui_window_show(uint64_t handle, int32_t show)
@@ -51,7 +39,7 @@ int32_t ui_window_get_class_name(uint64_t handle, char* buffer, uint32_t capacit
     if (!window)
         return -1;
     wxClassInfo* info = window->GetClassInfo();
-    copy_utf8_to_buffer(info ? wxString(info->GetClassName()) : wxString("wxWindow"), buffer, capacity);
+    detail::write_utf8_truncated(info ? wxString(info->GetClassName()) : wxString("wxWindow"), buffer, capacity);
     return 1;
 }
 
@@ -87,7 +75,7 @@ int32_t ui_text_ctrl_get_value(uint64_t handle, char* buffer, uint32_t capacity)
     auto* control = dynamic_cast<wxTextCtrl*>(find_window(handle));
     if (!control)
         return -1;
-    copy_utf8_to_buffer(control->GetValue(), buffer, capacity);
+    detail::write_utf8_truncated(control->GetValue(), buffer, capacity);
     return 1;
 }
 
@@ -156,7 +144,7 @@ int32_t ui_choice_get_string_selection(uint64_t handle, char* buffer, uint32_t c
     auto* control = dynamic_cast<wxChoice*>(find_window(handle));
     if (!control)
         return -1;
-    copy_utf8_to_buffer(control->GetStringSelection(), buffer, capacity);
+    detail::write_utf8_truncated(control->GetStringSelection(), buffer, capacity);
     return 1;
 }
 
@@ -261,7 +249,7 @@ int32_t ui_notebook_get_page_text(uint64_t notebook_handle, uint32_t index, char
     auto* notebook = wxDynamicCast(find_window(notebook_handle), wxNotebook);
     if (!notebook || index >= notebook->GetPageCount())
         return -1;
-    copy_utf8_to_buffer(notebook->GetPageText(index), buffer, capacity);
+    detail::write_utf8_truncated(notebook->GetPageText(index), buffer, capacity);
     return 1;
 }
 

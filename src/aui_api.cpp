@@ -1,5 +1,5 @@
 #include "aui_api.h"
-
+#include "utf8_buffer.h"
 
 #include <wx/aui/aui.h>
 #include <wx/string.h>
@@ -150,20 +150,7 @@ int32_t ui_aui_pane_get_caption(uint64_t manager_handle, uint64_t window_handle,
     if (found <= 0)
         return found;
 
-    const wxScopedCharBuffer utf8 = pane->caption.utf8_str();
-    const char* source = utf8.data();
-    const size_t length = source ? std::strlen(source) : 0;
-    if (length > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
-        return -1;
-
-    if (buffer && capacity > 0)
-    {
-        const size_t copied = std::min(length, static_cast<size_t>(capacity - 1));
-        if (copied)
-            std::memcpy(buffer, source, copied);
-        buffer[copied] = '\0';
-    }
-    return static_cast<int32_t>(length);
+    return detail::write_utf8_with_length(pane->caption, buffer, capacity);
 }
 
 int32_t ui_aui_pane_set_caption(uint64_t manager_handle, uint64_t window_handle,
