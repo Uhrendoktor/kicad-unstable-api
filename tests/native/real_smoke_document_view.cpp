@@ -18,13 +18,13 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     if (!state.host || !context->frame || !context->canvas || !context->view) {
         record("overlay-failed", context->editor_kind, "missing-frame-canvas-or-view");
-        return;
+        return result;
     }
 
     const uint64_t overlay = state.host->overlay_create(context->frame, context->canvas, context->view);
     if (!overlay) {
         record("overlay-failed", context->editor_kind, "overlay_create-returned-zero");
-        return;
+        return result;
     }
 
     const int32_t styled =
