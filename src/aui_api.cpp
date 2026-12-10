@@ -322,7 +322,7 @@ int32_t ui_aui_pane_set_flags(uint64_t manager_handle, uint64_t window_handle,
 int32_t ui_aui_save_pane_info(uint64_t manager_handle, uint64_t window_handle,
                                char* buffer, uint32_t capacity)
 {
-    if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
+    if (!buffer && capacity != 0)
         return -1;
     wxAuiPaneInfo* pane = nullptr;
     wxAuiManager* manager = nullptr;
@@ -351,7 +351,7 @@ int32_t ui_aui_load_pane_info(uint64_t manager_handle, uint64_t window_handle,
                               const char* serialized_info)
 {
     constexpr size_t kMaxSerializedPaneInfoBytes = 16384;
-    if (!gui_thread_callbacks_enabled() || !serialized_info)
+    if (!serialized_info)
         return -1;
     size_t length = 0;
     while (length <= kMaxSerializedPaneInfoBytes && serialized_info[length] != '\0')
@@ -405,8 +405,6 @@ int32_t ui_aui_load_pane_info(uint64_t manager_handle, uint64_t window_handle,
 
 int32_t ui_aui_maximize_pane(uint64_t manager_handle, uint64_t window_handle)
 {
-    if (!gui_thread_callbacks_enabled())
-        return -1;
     wxAuiPaneInfo* pane = nullptr;
     wxAuiManager* manager = nullptr;
     const int32_t found = find_aui_pane(manager_handle, window_handle, &pane, &manager);
@@ -421,8 +419,6 @@ int32_t ui_aui_maximize_pane(uint64_t manager_handle, uint64_t window_handle)
 
 int32_t ui_aui_restore_pane(uint64_t manager_handle, uint64_t window_handle)
 {
-    if (!gui_thread_callbacks_enabled())
-        return -1;
     wxAuiPaneInfo* pane = nullptr;
     wxAuiManager* manager = nullptr;
     const int32_t found = find_aui_pane(manager_handle, window_handle, &pane, &manager);
@@ -479,7 +475,7 @@ int32_t ui_aui_pane_set_icon(uint64_t manager_handle, uint64_t window_handle,
                              const uint8_t* rgba_pixels, uint32_t width,
                              uint32_t height, uint32_t byte_count)
 {
-    if (!gui_thread_callbacks_enabled() || !rgba_pixels || width == 0 || height == 0 ||
+    if (!rgba_pixels || width == 0 || height == 0 ||
         width > 256 || height > 256)
         return -1;
 
