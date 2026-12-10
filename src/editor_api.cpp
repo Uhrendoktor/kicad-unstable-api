@@ -47,6 +47,7 @@ int32_t ui_view_set_layer_display_only(uint64_t, int32_t, int32_t) { return -1; 
 #include <eda_item.h>
 #include <wx/string.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <limits>
