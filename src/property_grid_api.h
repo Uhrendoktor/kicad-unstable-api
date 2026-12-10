@@ -21,10 +21,9 @@ namespace kua::proxy_internal
 // extension from inside the callback currently being dispatched.
 constexpr uint32_t kUiPropertyGridChangingEvent = 0xFFFFFFFFu;
 
-class PropertyGridEventHandler : public wxEvtHandler,
-                                 public std::enable_shared_from_this<PropertyGridEventHandler>
+class PropertyGridEventHandler : public wxEvtHandler, public std::enable_shared_from_this<PropertyGridEventHandler>
 {
-public:
+  public:
     PropertyGridEventHandler() = default;
 
     uint64_t grid_handle{};
@@ -37,13 +36,10 @@ public:
     void on_property_grid_changing_event(wxPropertyGridEvent& event);
 };
 
-bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
-                              PropertyGridEventHandler* handler);
-bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
-                                PropertyGridEventHandler* handler);
+bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind, PropertyGridEventHandler* handler);
+bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind, PropertyGridEventHandler* handler);
 
 #endif
-
 
 // Resolve a borrowed PropertyGrid pointer from the proxy-owned opaque handle.
 // The pointer is valid only for the current synchronous GUI-thread call.
