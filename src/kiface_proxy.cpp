@@ -1642,6 +1642,53 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
     return inserted ? 1 : 0;
 }
 
+int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
+                            uint64_t menu_handle, const char* title,
+                            uint64_t* replaced_menu_handle)
+{
+    if (!on_gui_thread() || !title || !replaced_menu_handle)
+        return -1;
+
+    UiHandleEntry* bar_entry = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
+    UiHandleEntry* menu_entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
+    if (!bar_entry || !menu_entry || bar_entry->frame != menu_entry->frame)
+        return -1;
+
+    auto* bar = static_cast<wxMenuBar*>(bar_entry->pointer);
+    auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
+    if (!bar || !native_menu || index >= bar->GetMenuCount() ||
+        native_menu->IsAttached() || native_menu->GetParent() ||
+        menu_entry->menu_parent != 0)
+        return -1;
+
+    // wxMenuBar::Replace transfers the previous menu back to the caller.
+    wxMenu* displaced_menu = bar->Replace(
+        index, native_menu, wxString::FromUTF8(title));
+    if (!displaced_menu)
+        return 0;
+
+    // The base wxMenuBar implementation does not apply the title argument.
+    bar->SetMenuLabel(index, wxString::FromUTF8(title));
+    menu_entry->menu_attached = true;
+
+    // Registration can rehash g_ui_handles, so copy the owner values first.
+    void* owning_frame = bar_entry->frame;
+    wxWindow* owner_window = bar_entry->owner_window;
+    const uint64_t displaced_handle =
+        register_ui_handle(displaced_menu, UiHandleKind::Menu,
+                           owning_frame, owner_window);
+    UiHandleEntry* displaced_entry =
+        find_ui_handle(displaced_handle, UiHandleKind::Menu);
+    if (!displaced_handle || !displaced_entry)
+        return -1;
+
+    displaced_entry->menu_owned = true;
+    displaced_entry->menu_attached = false;
+    displaced_entry->menu_parent = 0;
+    *replaced_menu_handle = displaced_handle;
+    return 1;
+}
+
 int32_t ui_menu_bar_set_label(uint64_t menu_bar_handle, uint32_t index, const char* title)
 {
     if (!on_gui_thread() || !title)
@@ -3793,6 +3840,8 @@ int32_t ui_menu_bar_remove(uint64_t, uint32_t) { return -1; }
 int32_t ui_menu_bar_get_menu_count(uint64_t) { return -1; }
 uint64_t ui_menu_bar_get_menu(uint64_t, uint32_t) { return 0; }
 int32_t ui_menu_bar_insert(uint64_t, uint32_t, uint64_t, const char*) { return -1; }
+int32_t ui_menu_bar_replace(uint64_t, uint32_t, uint64_t, const char*,
+                            uint64_t*) { return -1; }
 int32_t ui_menu_bar_set_label(uint64_t, uint32_t, const char*) { return -1; }
 int32_t ui_menu_bar_get_label(uint64_t, uint32_t, char*, uint32_t) { return -1; }
 int32_t ui_menu_get_item_count(uint64_t) { return -1; }
@@ -4567,6 +4616,7 @@ KUA_HostApi make_host_api()
     host.ui_menu_bar_get_menu_count = &ui_menu_bar_get_menu_count;
     host.ui_menu_bar_get_menu = &ui_menu_bar_get_menu;
     host.ui_menu_bar_insert = &ui_menu_bar_insert;
+    host.ui_menu_bar_replace = &ui_menu_bar_replace;
     host.ui_menu_bar_set_label = &ui_menu_bar_set_label;
     host.ui_menu_bar_get_label = &ui_menu_bar_get_label;
     host.ui_menu_get_item_count = &ui_menu_get_item_count;

@@ -38,7 +38,7 @@ int initialize(const KUA_HostApi* host)
         !host->ui_menu_destroy || !host->ui_menu_append_submenu ||
         !host->ui_menu_insert_submenu ||
         !host->ui_menu_bar_get_menu_count || !host->ui_menu_bar_get_menu ||
-        !host->ui_menu_bar_insert || !host->ui_menu_bar_set_label ||
+        !host->ui_menu_bar_insert || !host->ui_menu_bar_replace || !host->ui_menu_bar_set_label ||
         !host->ui_menu_bar_get_label || !host->ui_menu_get_item_count ||
         !host->ui_menu_insert || !host->ui_menu_append_separator ||
         !host->ui_menu_insert_separator || !host->ui_menu_enable || !host->ui_menu_check ||
@@ -127,6 +127,7 @@ int initialize(const KUA_HostApi* host)
         host->ui_menu_bar_get_menu_count(0) != -1 ||
         host->ui_menu_bar_get_menu(0, 0) != 0 ||
         host->ui_menu_bar_insert(0, 0, 0, "") != -1 ||
+         host->ui_menu_bar_replace(0, 0, 0, "", nullptr) != -1 ||
         host->ui_menu_bar_set_label(0, 0, "") != -1 ||
         host->ui_menu_bar_get_label(0, 0, nullptr, 0) != -1 ||
         host->ui_menu_get_item_count(0) != -1 ||

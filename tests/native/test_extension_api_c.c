@@ -318,6 +318,9 @@ _Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_icon) >
 _Static_assert(offsetof(KUA_HostApi, ui_aui_pane_clear_icon) >
                    offsetof(KUA_HostApi, ui_aui_pane_set_icon),
                "AUI icon clear must follow icon setter");
+_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_replace) >
+                   offsetof(KUA_HostApi, ui_aui_pane_clear_icon),
+               "Menu-bar replacement must append after current APIs");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");

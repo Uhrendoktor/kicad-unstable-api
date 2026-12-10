@@ -323,7 +323,7 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_circle || !host->overlay_rectangle ||
         !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
         !host->ui_window_unobserve || !host->ui_menu_append_submenu ||
-        !host->ui_menu_insert_submenu || !host->ui_view_get_scale ||
+        !host->ui_menu_insert_submenu || !host->ui_menu_bar_replace || !host->ui_view_get_scale ||
         !host->ui_aui_pane_get_details || !host->ui_aui_pane_get_caption ||
         !host->ui_aui_pane_set_caption || !host->ui_aui_pane_set_sizes ||
         !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags ||
@@ -1747,6 +1747,104 @@ void on_window(const KUA_EditorContext* context)
     const bool menu_owner_destroy_ok = true;
 #endif
 
+#if defined(KUA_SMOKE_WITH_WX)
+    auto* menu_replace_probe_frame = new wxFrame(
+        static_cast<wxWindow*>(context->frame), wxID_ANY, "KUA menu replace probe");
+    if (menu_replace_probe_frame)
+        menu_replace_probe_frame->SetMenuBar(new wxMenuBar());
+    const uint64_t menu_replace_probe_frame_handle = menu_replace_probe_frame
+        ? g_host->ui_window_get_handle(menu_replace_probe_frame) : 0;
+    const uint64_t menu_replace_probe_bar = menu_replace_probe_frame_handle
+        ? g_host->ui_menu_bar_get(menu_replace_probe_frame_handle) : 0;
+    const uint64_t menu_replace_old = menu_replace_probe_bar
+        ? g_host->ui_menu_create(menu_replace_probe_frame_handle) : 0;
+    const uint64_t menu_replace_new = menu_replace_probe_bar
+        ? g_host->ui_menu_create(menu_replace_probe_frame_handle) : 0;
+    const int32_t menu_replace_old_item = menu_replace_old
+        ? g_host->ui_menu_append(menu_replace_old, 61070, "Old menu item", "",
+                                 KUA_UI_MENU_NORMAL) : -1;
+    const int32_t menu_replace_new_item = menu_replace_new
+        ? g_host->ui_menu_append(menu_replace_new, 61071, "New menu item", "",
+                                 KUA_UI_MENU_NORMAL) : -1;
+    const int32_t menu_replace_old_attached = menu_replace_old_item > 0
+        ? g_host->ui_menu_bar_append(menu_replace_probe_bar, menu_replace_old,
+                                     "Old title") : -1;
+
+    constexpr uint64_t kMenuReplaceSentinel = UINT64_C(0x9a78b6c4d2e0f135);
+    uint64_t menu_replace_untouched = kMenuReplaceSentinel;
+    const bool menu_replace_invalids_ok =
+        g_host->ui_menu_bar_replace(0, 0, menu_replace_new, "Invalid",
+                                    &menu_replace_untouched) == -1 &&
+        menu_replace_untouched == kMenuReplaceSentinel &&
+        g_host->ui_menu_bar_replace(menu_replace_probe_bar, 1, menu_replace_new,
+                                    "Invalid index", &menu_replace_untouched) == -1 &&
+        menu_replace_untouched == kMenuReplaceSentinel &&
+        g_host->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_old,
+                                    "Already attached", &menu_replace_untouched) == -1 &&
+        menu_replace_untouched == kMenuReplaceSentinel &&
+        g_host->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_new,
+                                    nullptr, &menu_replace_untouched) == -1 &&
+        menu_replace_untouched == kMenuReplaceSentinel &&
+        g_host->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_new,
+                                    "Missing output", nullptr) == -1;
+
+    uint64_t menu_replace_displaced = 0;
+    const int32_t menu_replace_result =
+        menu_replace_old_attached > 0 && menu_replace_new_item > 0
+        ? g_host->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_new,
+                                      "Replaced title", &menu_replace_displaced)
+        : -1;
+    const int32_t menu_replace_count = menu_replace_result > 0
+        ? g_host->ui_menu_bar_get_menu_count(menu_replace_probe_bar) : -1;
+    const uint64_t menu_replace_current = menu_replace_result > 0
+        ? g_host->ui_menu_bar_get_menu(menu_replace_probe_bar, 0) : 0;
+    char menu_replace_title[96]{};
+    const int32_t menu_replace_title_read = menu_replace_result > 0
+        ? g_host->ui_menu_bar_get_label(menu_replace_probe_bar, 0,
+                                        menu_replace_title, sizeof(menu_replace_title))
+        : -1;
+    const int32_t menu_replace_displaced_count = menu_replace_displaced
+        ? g_host->ui_menu_get_item_count(menu_replace_displaced) : -1;
+    const int32_t menu_replace_displaced_append = menu_replace_displaced_count > 0
+        ? g_host->ui_menu_append(menu_replace_displaced, 61072,
+                                 "Returned menu remains usable", "", KUA_UI_MENU_NORMAL)
+        : -1;
+    const int32_t menu_replace_displaced_destroy = menu_replace_displaced_append > 0
+        ? g_host->ui_menu_destroy(menu_replace_displaced) : -1;
+    const int32_t menu_replace_displaced_stale =
+        menu_replace_displaced ? g_host->ui_menu_get_item_count(menu_replace_displaced) : 0;
+    const int32_t menu_replace_removed = menu_replace_result > 0
+        ? g_host->ui_menu_bar_remove(menu_replace_probe_bar, 0) : -1;
+    const int32_t menu_replace_after_remove = menu_replace_removed > 0
+        ? g_host->ui_menu_bar_get_menu_count(menu_replace_probe_bar) : -1;
+    const int32_t menu_replace_new_destroy = menu_replace_removed > 0
+        ? g_host->ui_menu_destroy(menu_replace_new) : -1;
+    const int32_t menu_replace_new_stale = g_host->ui_menu_get_item_count(menu_replace_new);
+    const bool menu_replace_probe_destroyed =
+        menu_replace_probe_frame && menu_replace_probe_frame->Destroy();
+    if (menu_replace_probe_destroyed)
+        wxYieldIfNeeded();
+    const bool menu_replace_ops_ok =
+        menu_replace_old_attached > 0 && menu_replace_result > 0 &&
+        menu_replace_displaced == menu_replace_old &&
+        menu_replace_count == 1 && menu_replace_current == menu_replace_new &&
+        menu_replace_title_read > 0 &&
+        std::strcmp(menu_replace_title, "Replaced title") == 0 &&
+        menu_replace_displaced_count == 1 && menu_replace_displaced_append > 0 &&
+        menu_replace_displaced_destroy > 0 && menu_replace_displaced_stale == -1 &&
+        menu_replace_removed > 0 && menu_replace_after_remove == 0 &&
+        menu_replace_new_destroy > 0 && menu_replace_new_stale == -1 &&
+        menu_replace_probe_destroyed;
+    const bool menu_replace_cleanup_ok =
+        menu_replace_probe_destroyed &&
+        g_host->ui_menu_get_item_count(menu_replace_displaced) == -1 &&
+        g_host->ui_menu_get_item_count(menu_replace_new) == -1;
+#else
+    const bool menu_replace_ops_ok = true;
+    const bool menu_replace_invalids_ok = true;
+    const bool menu_replace_cleanup_ok = true;
+#endif
+
     const uint64_t menu = menu_bar ? g_host->ui_menu_create(frame_window) : 0;
     constexpr int32_t smoke_menu_id = 61000;
     const int32_t menu_item = menu
@@ -1962,7 +2060,8 @@ void on_window(const KUA_EditorContext* context)
         menu_toggle_set_label > 0 && menu_toggle_get_label > 0 &&
         std::strcmp(menu_toggle_label, "KUA toggle revised") == 0 &&
         menu_toggle_delete > 0 && menu_item_count_after_delete == 4 &&
-        submenu_ops_ok &&
+        submenu_ops_ok && menu_replace_ops_ok && menu_replace_invalids_ok &&
+        menu_replace_cleanup_ok &&
         menu_bar_insert > 0 && menu_bar_count_after_insert == menu_bar_count_after_append + 1 &&
         first_bar_menu && first_bar_menu_item_count == 1 &&
         first_bar_menu_label_set > 0 && first_bar_menu_label_get > 0 &&
@@ -2340,7 +2439,7 @@ void on_window(const KUA_EditorContext* context)
 
     char ui_details[3072]{};
     std::snprintf(ui_details, sizeof(ui_details),
-                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
+                  "frame=%d|document=%d|document_path_len=%d|document_modified=%d|view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|menu_ops=%d|menu_replace=%d|menu_replace_invalids=%d|menu_owner_destroy=%d|menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|property_grid_typed=%d|property_grid_attributes=%d|property_grid_categories=%d|property_grid_events=%d|property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|property_grid_event_target_found=%d|property_grid_event_property_found=%d|property_grid_event_process=%d|property_grid_event_count_delta=%d|property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|property_grid_event_property_match=%d|property_grid_event_unbound=%d|property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|property_grid_event_callback_property=%s",
                   frame_window != 0, document_ops_ok ? 1 : 0, document_path_length, document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   view_navigation_ok ? 1 : 0, view_navigation_invalids_ok ? 1 : 0,
@@ -2358,7 +2457,7 @@ void on_window(const KUA_EditorContext* context)
                   aui_updated, aui_enumeration_ok, pane_count, enumerated_panes,
                   aui_floating_ok, pane_serialization_ok ? 1 : 0,
                    pane_maximize_ok ? 1 : 0, pane_advanced_invalids_ok ? 1 : 0,
-                   pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
+                   pane_detached, menu_attached, aui_ops_ok, menu_ops_ok, menu_replace_ops_ok, menu_replace_invalids_ok && menu_replace_cleanup_ok, menu_owner_destroy_ok, menu_lifetime_ok, menu_binding != 0, menu_dispatch_ok,
                   menu_callback_count, menu_unbound, property_result, property_typed_result > 0 ? 1 : 0,
                   property_attributes_result > 0 ? 1 : 0,
                   property_categories_result > 0 ? 1 : 0,
