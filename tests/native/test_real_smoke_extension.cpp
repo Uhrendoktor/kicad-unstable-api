@@ -359,7 +359,8 @@ int initialize(const KUA_HostApi* host)
          !host->ui_document_is_modified || !host->ui_view_set_scale ||
          !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event)
     {
-        record("initialize-rejected", host ? host->editor_kind : KUA_EDITOR_UNKNOWN,
+        record("initialize-rejected",
+               host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
     }
@@ -2633,7 +2634,8 @@ void on_menu_command(void* user_data)
 {
     if (user_data)
         ++*static_cast<int*>(user_data);
-    record("menu-command", g_host ? g_host->editor_kind : KUA_EDITOR_UNKNOWN);
+    record("menu-command",
+           g_host ? g_host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN));
 }
 
 void on_reset(uint32_t editor_kind)
