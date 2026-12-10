@@ -177,6 +177,7 @@ def main() -> int:
         proxy_sources = [
             repository_src / "kiface_proxy.cpp",
             repository_src / "editor_api.cpp",
+            repository_src / "property_grid_api.cpp",
         ]
         compile_db = build_root / "compile_commands.json"
         header = source_root / "include" / "kiway.h"
