@@ -2559,7 +2559,7 @@ void on_window(const KUA_EditorContext* context)
                   "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
                   "property_grid_event_callback_property=%s",
                   frame_window != 0, document_ops_ok ? 1 : 0, document_path_length,
-                  document_modified, document_ops_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
+                  document_modified, view_coordinates_ok ? 1 : 0, view_invalids_ok ? 1 : 0,
                   view_state_ok ? 1 : 0, view_state_invalids_ok ? 1 : 0,
                   view_navigation_ok ? 1 : 0, view_navigation_invalids_ok ? 1 : 0,
                   view_layer_ops_ok ? 1 : 0, view_layer_invalids_ok ? 1 : 0,
