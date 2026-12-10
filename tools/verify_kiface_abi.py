@@ -83,7 +83,7 @@ def verify(kicad_header: str) -> str:
         )
 
     required = [name for name in upstream if name != "~KIFACE"]
-    overrides = proxy_override_names(
+    overrides = adapter_override_names(
         (ROOT / "src/kiface_adapter.cpp").read_text(encoding="utf-8")
     )
     missing_overrides = sorted(set(required) - set(overrides))
