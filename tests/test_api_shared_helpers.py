@@ -13,7 +13,7 @@ SRC = ROOT / "src"
 
 def cpp_function_body(source: str, name: str) -> str:
     match = re.search(
-        rf"int32_t {name}\\([^;]*?\\)\\s*\\{{",
+        rf"int32_t {name}\([^;]*?\)\s*\{{",
         source,
         flags=re.DOTALL,
     )
