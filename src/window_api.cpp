@@ -2,66 +2,6 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
-#if defined(KUA_SYNTHETIC_ABI)
-
-namespace kua::proxy_internal
-{
-
-int32_t ui_window_show(uint64_t, int32_t) { return -1; }
-
-int32_t ui_window_get_class_name(uint64_t, char*, uint32_t) { return -1; }
-
-int32_t ui_window_set_text(uint64_t, const char*) { return -1; }
-
-int32_t ui_text_ctrl_set_value(uint64_t, const char*) { return -1; }
-
-int32_t ui_text_ctrl_get_value(uint64_t, char*, uint32_t) { return -1; }
-
-int32_t ui_check_box_set_value(uint64_t, int32_t) { return -1; }
-
-int32_t ui_check_box_get_value(uint64_t) { return -1; }
-
-int32_t ui_choice_append(uint64_t, const char*) { return -1; }
-
-int32_t ui_choice_clear(uint64_t) { return -1; }
-
-int32_t ui_choice_get_count(uint64_t) { return -1; }
-
-int32_t ui_choice_set_selection(uint64_t, int32_t) { return -1; }
-
-int32_t ui_choice_get_selection(uint64_t) { return -1; }
-
-int32_t ui_choice_get_string_selection(uint64_t, char*, uint32_t) { return -1; }
-
-int32_t ui_window_enable(uint64_t, int32_t) { return -1; }
-
-int32_t ui_window_raise(uint64_t) { return -1; }
-
-int32_t ui_window_set_focus(uint64_t) { return -1; }
-
-int32_t ui_window_set_size(uint64_t, int32_t, int32_t) { return -1; }
-
-int32_t ui_window_get_size(uint64_t, int32_t*, int32_t*) { return -1; }
-
-int32_t ui_window_set_position(uint64_t, int32_t, int32_t) { return -1; }
-
-int32_t ui_window_get_position(uint64_t, int32_t*, int32_t*) { return -1; }
-
-int32_t ui_window_layout(uint64_t) { return -1; }
-
-int32_t ui_notebook_get_page_count(uint64_t) { return -1; }
-
-int32_t ui_notebook_set_selection(uint64_t, int32_t) { return -1; }
-
-int32_t ui_notebook_get_page_text(uint64_t, uint32_t, char*, uint32_t) { return -1; }
-
-int32_t ui_notebook_get_selection(uint64_t) { return -1; }
-
-int32_t ui_notebook_set_page_text(uint64_t, uint32_t, const char*) { return -1; }
-
-} // namespace kua::proxy_internal
-
-#else
 
 #include <wx/checkbox.h>
 #include <wx/choice.h>
@@ -343,4 +283,3 @@ int32_t ui_notebook_set_page_text(uint64_t notebook_handle, uint32_t index, cons
 
 } // namespace kua::proxy_internal
 
-#endif

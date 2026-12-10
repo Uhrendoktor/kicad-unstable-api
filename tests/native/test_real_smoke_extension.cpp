@@ -203,8 +203,7 @@ int initialize(const KUA_HostApi* host)
          !host->ui_document_is_modified || !host->ui_view_set_scale ||
          !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event)
     {
-        record("initialize-rejected",
-               host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
+        record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
     }
@@ -228,7 +227,7 @@ void on_window(const KUA_EditorContext* context)
 
     auto& state = runtime();
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
-    const WindowSmokeResult window_result = run_window_controls_smoke(state, context, document_view.frame_window);
+    const WindowSmokeResult window_result = run_window_controls_smoke(state, document_view.frame_window);
     const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
     const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
     const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);

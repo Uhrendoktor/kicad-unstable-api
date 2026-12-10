@@ -78,6 +78,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
             ROOT / "src" / "aui_api.cpp",
             ROOT / "src" / "menu_api.cpp",
             ROOT / "src" / "window_api.cpp",
+            ROOT / "src" / "overlay_api.cpp",
         ]
         output = self.root / "_pcbnew.kiface"
         command = build_proxy.make_link_command(
@@ -92,19 +93,10 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertIn('-DKUA_KICAD_ABI_TAG="b7066f886375b186ca8fa469de3a6382f6bba400"', command)
         self.assertIn("-DKUA_BUILD_EDITOR_PCB", command)
         self.assertIn("-shared", command)
-        self.assertIn(str(proxy_sources[0]), command)
-        self.assertIn(str(proxy_sources[1]), command)
-        self.assertIn(str(proxy_sources[2]), command)
-        self.assertIn(str(proxy_sources[3]), command)
-        self.assertIn(str(proxy_sources[4]), command)
-        self.assertIn(str(proxy_sources[5]), command)
-        self.assertIn(str(proxy_sources[6]), command)
-        self.assertLess(command.index(str(proxy_sources[0])), command.index(str(proxy_sources[1])))
-        self.assertLess(command.index(str(proxy_sources[1])), command.index(str(proxy_sources[2])))
-        self.assertLess(command.index(str(proxy_sources[2])), command.index(str(proxy_sources[3])))
-        self.assertLess(command.index(str(proxy_sources[3])), command.index(str(proxy_sources[4])))
-        self.assertLess(command.index(str(proxy_sources[4])), command.index(str(proxy_sources[5])))
-        self.assertLess(command.index(str(proxy_sources[5])), command.index(str(proxy_sources[6])))
+        for source in proxy_sources:
+            self.assertIn(str(source), command)
+        for previous, following in zip(proxy_sources, proxy_sources[1:]):
+            self.assertLess(command.index(str(previous)), command.index(str(following)))
         self.assertIn(str(self.root / "libkigal.so.9.0.0"), command)
         self.assertIn("-Wl,-rpath,$ORIGIN/../common/gal", command)
         self.assertIn("-ldl", command)

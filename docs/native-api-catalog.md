@@ -16,7 +16,7 @@ A generated per-build SDK should record all five categories. Do not describe all
 
 ## GAL and transient overlays
 
-The host C ABI now has an initial overlay slice: create/destroy/clear, RGBA stroke/fill style, line, circle and rectangle. Handles are opaque and host-owned. Calls are GUI-thread-only and must be dispatched with `post_to_gui`; geometry arguments use KiCad world coordinates (internal units), not screen pixels or millimetres. `VIEW::MakeOverlay()` already attaches the overlay to the view; the host retains the returned `shared_ptr`, removes the overlay from the view before releasing it, and refreshes the canvas after mutations. Synthetic tests verify function-table presence and invalid-handle behavior only; actual rendering and frame-close ordering still require a real KiCad GUI test.
+The host C ABI now has an initial overlay slice: create/destroy/clear, RGBA stroke/fill style, line, circle and rectangle. Handles are opaque and host-owned. Calls are GUI-thread-only and must be dispatched with `post_to_gui`; geometry arguments use KiCad world coordinates (internal units), not screen pixels or millimetres. `VIEW::MakeOverlay()` already attaches the overlay to the view; the host retains the returned `shared_ptr`, removes the overlay from the view before releasing it, and refreshes the canvas after mutations. Overlay behavior is validated in the pinned real KiCad Eeschema and PCB Editor smoke tests; no stand-in overlay implementation is built or counted as functional coverage.
 
 
 Relevant interfaces:
@@ -143,4 +143,4 @@ Expose existing wxDialog/wxFrame/wxWindow create/parent/show/hide/raise/focus/cl
 
 ## Current frame context handles
 
-The lifecycle callback is emitted only for the primary Eeschema or PCB Editor frame. Its KUA_EditorContext includes borrowed opaque handles for the frame, GAL canvas and KIGFX::VIEW. These pointers are host-owned and must not be deleted; extensions must not retain them after the corresponding editor frame closes. The synthetic host supplies null canvas/view handles, so only the real KiCad adapter can validate their contents. The next API layer must expose capability functions for overlays and editor operations rather than requiring extensions to call KiCad C++ methods directly.
+The lifecycle callback is emitted only for the primary Eeschema or PCB Editor frame. Its KUA_EditorContext includes borrowed opaque handles for the frame, GAL canvas and KIGFX::VIEW. These pointers are host-owned and must not be deleted; extensions must not retain them after the corresponding editor frame closes. The cross-platform KIFACE adapter unit test checks callback forwarding but does not construct editor objects; only the real KiCad smoke validates non-null frame/canvas/view handles and their native behavior. The next API layer must expose capability functions for overlays and editor operations rather than requiring extensions to call KiCad C++ methods directly.

@@ -78,7 +78,7 @@ The in-process native extension ABI exposes these groups using versioned structs
 - Geometry uses KiCad world coordinates (internal units), not pixels. Unit conversion helpers are a future capability.
 - All overlay operations are GUI-thread-only; extensions marshal calls through `post_to_gui`.
 - The host owns `VIEW_OVERLAY` shared pointers, calls `VIEW::Remove` before releasing them, and refreshes the canvas after mutations.
-- The host removes per-frame overlays on the primary frame close event and remaining overlays before KIFACE shutdown. Synthetic tests validate ABI presence and invalid-handle behavior only; they do not exercise GAL rendering or close ordering.
+- The host removes per-frame overlays on the primary frame close event and remaining overlays before KIFACE shutdown. These native rendering and close-ordering guarantees are exercised by the pinned real KiCad live-editor smoke; the cross-platform unit test is limited to KIFACE forwarding.
 
 ### 4. Interaction and tool service
 - Register native tool actions and event observers per editor.
@@ -144,27 +144,25 @@ These are downstream-consumer acceptance tests: KUA supplies the native calls, w
 ## Loader and install verification
 
 ### Current automated harness
-- Synthetic original KIFACE and proxy for both Eeschema and PCB Editor, plus a shared extension module.
-- OS-native module loading and symbol resolution.
-- Full synthetic KIFACE virtual-method forwarding.
-- Extension initialize/window/reset/shutdown callbacks.
-- Python install/uninstall of both editor proxies against a temporary fake KiCad plugin directory, including real dynamic loads from the installed paths and byte-identical restore.
-- Deferred install waits for host exit.
+- The production `KIFACE_PROXY` forwarding adapter compiled against a narrow test-only projection of the KiCad KIFACE interface; the test projection defines signatures only and does not implement a KUA HostApi.
+- Every KIFACE virtual slot is invoked against a recording original module, including argument/result forwarding, failed original startup propagation and lifecycle notification hooks.
+- The public extension C ABI header is compiled as C and its append-only field layout is checked by compile-time assertions.
+- Python installer transaction tests cover backup preservation, hash verification, idempotency, refusal on unexpected modifications and deferred install after host exit.
 
-The harness is useful for loader mechanics only. It does not prove that a real KiCad frame can be safely inspected.
+This unit layer verifies the forwarding adapter and installation logic. It does not build a fake editor or pretend to validate native API calls; the complete proxy and all API modules are compiled and exercised by the real KiCad job.
 
 ### Production-header compile and live-editor probe
 
 - The `real-kicad-linux` CI job configures the pinned KiCad source revision in a Debian 13 (Trixie) environment using the upstream build dependency set. It does not build all of KiCad.
-- `tools/build_real_kicad_proxy.py` selects the `eeschema/eeschema.cpp` and `pcbnew/pcbnew.cpp` entries from the exact build's `compile_commands.json`, reuses their C++20 compiler flags, generated-header paths, wxWidgets settings and target include/definition sets, and compiles `src/kiface_proxy.cpp` as two Linux KIFACE modules.
+- `tools/build_real_kicad_proxy.py` selects the `eeschema/eeschema.cpp` and `pcbnew/pcbnew.cpp` entries from the exact build's `compile_commands.json`, reuses their C++20 compiler flags, generated-header paths, wxWidgets settings and target include/definition sets, and compiles all production proxy translation units as two Linux KIFACE modules.
 - The builder first requires KiCad's `gal` target and links the resulting `common/gal/libkigal.so` into each proxy, with a build-tree-relative `$ORIGIN/../common/gal` RUNPATH. This is required because the KiCad launcher itself links `kicommon` and wxWidgets but not `gal`, and it loads the proxy with eager resolution before the proxy can open the preserved original KIFACE. The previous proxy had unresolved `KIGFX::VIEW` / `VIEW_OVERLAY` references and no `DT_NEEDED` on `libkigal`, so its entry point could not run.
 - The builder verifies `KIFACE_1` export and the `libkigal` `DT_NEEDED`/RUNPATH entries with `nm` and `readelf`.
 - The module's `host_build_tag` is set to the KiCad source commit used for compilation. This is provenance metadata, not an independently verified runtime compatibility gate.
 - `tests/native/test_real_smoke_extension.cpp` is a probe extension for a live editor. It records initialization, requires non-null editor frame/canvas/view handles, creates a GAL overlay, sets style, and submits line, circle and rectangle geometry.
 - `tools/smoke_real_kicad.py` can run that probe against matching Linux Eeschema and PCB Editor binaries under X11/Xvfb. It installs both proxies reversibly, verifies the callbacks for each editor, terminates the test processes, and restores the original KIFACE modules.
-- The Linux CI job builds the matching `eeschema` and `pcbnew` CMake targets from the same pinned KiCad source/build tree and runs the reversible smoke runner under Xvfb. The first attempt built both applications and proxies but timed out before the extension initialization callback in Eeschema; the runner restored both original KIFACE modules.
-- The runner now records proxy entry, preserved-original loading, extension search path, wxWidgets trace output, and a `strace` file-open trace. Diagnostics are retained as a CI artifact after failures. The runtime gate remains unresolved until both editors emit initialize/window/overlay-ready events.
-- Once it passes, the smoke proves non-null frame/canvas/view handles and successful GAL overlay create/style/line/circle/rectangle calls. It does not capture pixels or synthesize clicks, so visual rendering and mouse pass-through remain unverified.
+- An initial run timed out before Eeschema's extension initialization callback; the reversible runner restored both original KIFACE modules. A subsequent pinned run [48639684143](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48639684143) passed the complete Eeschema and PCB Editor smoke.
+- The runner records proxy entry, preserved-original loading, extension search path, wxWidgets trace output and `strace` file-open diagnostics; the successful run retains the production proxies and diagnostic bundle as a seven-day artifact [real-kicad-linux-proxies-and-diagnostics](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48639684143/artifacts/16453790970).
+- Both editors emitted `initialize`, `window`, `overlay-ready` and `native-ui-ready`. The final event validates document/view/selection, native windows and controls, notebook/sizer operations, AUI panes, menus and Properties-grid operations including changing-event callbacks. Each editor exited normally through KiCad `OnExit`/`OnKifaceEnd`, and the runner restored both original KIFACE modules. Pixel-level rendering and mouse-event pass-through remain unverified.
 
 
 ### Required platform test matrix
@@ -172,12 +170,12 @@ The harness is useful for loader mechanics only. It does not prove that a real K
 | Test | Windows | macOS | Linux |
 |---|---|---|---|
 | Build proxy with official KiCad headers/toolchain | Manual/integration runner | Required (arm64 + x86_64 if shipped) | CI (pinned source/header compile) |
-| Load proxy in synthetic host | CI | CI | CI |
-| Forward original KIFACE in synthetic host | CI | CI | CI |
+| KIFACE adapter forwarding unit test | CI | CI | CI |
+| Public extension C ABI compile/layout test | CI | CI | CI |
 | Install/restore hash-verified fake modules | CI | CI | CI |
-| Real KiCad Eeschema launch and close | Manual/integration runner | Manual/integration runner | CI attempted (runtime gate failing) |
-| Real KiCad PCB Editor launch and close | Manual/integration runner | Manual/integration runner | CI attempted (pending after Eeschema) |
-| GAL create/style/primitive API calls | GUI test | GUI test | CI attempted (no callback yet) |
+| Real KiCad Eeschema launch and close | Manual/integration runner | Manual/integration runner | CI passed (run 48639684143) |
+| Real KiCad PCB Editor launch and close | Manual/integration runner | Manual/integration runner | CI passed (run 48639684143) |
+| GAL create/style/primitive API calls | GUI test | GUI test | CI passed (run 48639684143) |
 | Pixel-level GAL rendering and mouse pass-through | GUI test | GUI test | GUI test |
 | Native placement/snap/undo/cancel | GUI test | GUI test | GUI test |
 | AUI workspace + provider switching | GUI test | GUI test | GUI test |
@@ -198,21 +196,21 @@ The harness is useful for loader mechanics only. It does not prove that a real K
 
 ## Current gaps in the prototype
 
-1. The synthetic KIFACE header remains a test double. Linux CI compiles the production proxy against headers and compile flags generated by the pinned KiCad source build and links the real `libkigal` dependency; Windows and macOS production-header compiles remain outstanding.
+1. The cross-platform KIFACE test header is only a signature projection for the production forwarding adapter unit test; it contains no proxy implementation or native API stubs. Linux CI compiles the complete production proxy against headers and compile flags generated by the pinned KiCad source build and links the real `libkigal` dependency; Windows and macOS production-header compiles remain outstanding.
 2. Linux CI also builds the pinned Eeschema and PCB Editor executables and runs the live API smoke. The proxy is compiled using the exact KiCad editor compile flags and links only the shared GAL library it directly calls; it does not link the editor implementation. The smoke's RUNPATH is specific to the KiCad build-tree directory layout; distribution/package-specific runtime paths still need platform integration work.
 3. The ABI tag is reported to extensions but is not independently verified against the running KiCad executable; do not treat it as a runtime compatibility gate.
-4. The current KUA API includes the initial GAL overlay and wxWidgets UI binding slices: editor-owned window discovery/lifecycle, window/control creation, sizers, notebook pages, menu binding, AUI pane operations, Properties-grid access, text/checkbox/choice interaction, and common window geometry/focus operations. These new native UI bindings still require exact-build and live Eeschema/PCB Editor smoke verification. Broader native actions/tool integration and document/object/selection/commit/validation APIs remain to be implemented.
+4. The current KUA API includes the initial GAL overlay and wxWidgets UI binding slices: editor-owned window discovery/lifecycle, window/control creation, sizers, notebook pages, menu binding, AUI pane operations, Properties-grid access, text/checkbox/choice interaction, and common window geometry/focus operations. These native UI bindings, document/view access and selection identity passed exact-build/live Eeschema and PCB Editor smoke in run 48639684143. Broader native action/tool integration, full object-model access, commit and validation APIs remain to be implemented.
 5. The host scans a shared extension directory but has no manifest, dependency ordering, capability negotiation or per-extension enable/disable settings yet.
-6. The frame callback filters to the primary `FRAME_SCH` / `FRAME_PCB_EDITOR` window and now supplies borrowed opaque frame, canvas and GAL view handles. Canvas/view discovery uses `EDA_DRAW_FRAME::GetCanvas()` and `EDA_DRAW_PANEL_GAL::GetView()` from the exact headers; document and selection services remain unimplemented.
+6. The frame callback filters to the primary `FRAME_SCH` / `FRAME_PCB_EDITOR` window and now supplies borrowed opaque frame, canvas and GAL view handles. Canvas/view discovery uses `EDA_DRAW_FRAME::GetCanvas()` and `EDA_DRAW_PANEL_GAL::GetView()` from the exact headers; document path/modified, view state/navigation/layer and selection-identity services are now exercised by the live-editor smoke; richer object queries and native commit operations remain unimplemented.
 7. The installer has no platform privilege-elevation flow and no integration with the running IPC add-on. It must schedule after *all* host processes exit and confirm executable identity/PID to avoid PID-reuse races.
-8. CI tests both synthetic editor faces and the joint install/restore workflow, compiles both production proxy faces against pinned KiCad headers and `libkigal` on Linux, and builds both pinned editor executables. Run [45190113894](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45190113894) passed the live Xvfb smoke in both editors: extension initialization, non-null frame/canvas/view handles, and successful GAL overlay API calls were recorded; the original KIFACE modules were restored.
+8. CI tests the production KIFACE forwarding adapter, public C ABI and installer transactions across Windows/macOS/Linux; it compiles both complete production proxy faces against pinned KiCad headers and `libkigal` on Linux and builds both pinned editor executables. Run [48639684143](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48639684143) passed the live Xvfb smoke in both editors: native document/view/selection, wx window/control/notebook/sizer, AUI, menu and Properties-grid operations succeeded; both editors shut down normally and the original KIFACE modules were restored.
 9. The deferred-helper zombie-process wait bug is fixed; the current CI matrix exercises the helper on Windows, macOS and Linux.
-10. The real-editor smoke runner is Linux-only and passes in CI against the pinned source build. It proves live initialization and GAL API calls, but not pixel-level overlay rendering or mouse pass-through. Windows production builds/signature policy and macOS production builds/Gatekeeper tests remain unvalidated.
+10. The real-editor smoke runner is Linux-only and passes in CI against the pinned source build. It proves live initialization and document/view/selection, GAL overlay, wxWidgets UI, AUI, menu and Properties-grid API calls, plus graceful shutdown. Pixel-level overlay rendering and mouse pass-through remain unverified. Windows production builds/signature policy and macOS production builds/Gatekeeper tests remain unvalidated.
 
 ## Delivery order
 
 P0 — loader correctness:
-1. Fix and pass the three-platform synthetic harness.
+1. Pass the three-platform KIFACE adapter, C ABI and installer transaction test matrix.
 2. Test both Eeschema and PCB proxy faces.
 3. Generate/check the KIFACE ABI projection against the exact KiCad header and reject unknown fingerprints.
 4. Add real-install discovery, all-process shutdown wait, backup/restore and startup recovery.

@@ -6,8 +6,7 @@
 namespace kua::smoke
 {
 
-WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, const KUA_EditorContext* context,
-                                            uint64_t frame_window)
+WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_window)
 {
     WindowSmokeResult result{};
     const int32_t top_level_initial =
