@@ -1268,75 +1268,9 @@ uint64_t ui_aui_get_manager(uint64_t window_handle)
                               window_entry->frame, managed_window);
 }
 
-int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle,
-                        const KUA_AuiPaneOptions* options)
-{
-    if (!on_gui_thread() || !options ||
-        options->struct_size < sizeof(KUA_AuiPaneOptions) || !options->name)
-        return -1;
-    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
-    wxWindow* window = find_ui_window(window_handle);
-    if (!manager_entry || !window)
-        return -1;
 
-    wxAuiPaneInfo pane;
-    pane.Name(wxString::FromUTF8(options->name))
-        .Caption(wxString::FromUTF8(options->caption ? options->caption : options->name))
-        .Layer(options->layer).Row(options->row).Position(options->position);
 
-    switch (options->direction)
-    {
-    case KUA_AUI_LEFT: pane.Left(); break;
-    case KUA_AUI_RIGHT: pane.Right(); break;
-    case KUA_AUI_TOP: pane.Top(); break;
-    case KUA_AUI_BOTTOM: pane.Bottom(); break;
-    case KUA_AUI_CENTER: pane.CenterPane(); break;
-    case KUA_AUI_FLOATING: pane.Float(); break;
-    default: return -1;
-    }
 
-    if (options->best_width > 0 && options->best_height > 0)
-        pane.BestSize(options->best_width, options->best_height);
-    if (options->min_width > 0 && options->min_height > 0)
-        pane.MinSize(options->min_width, options->min_height);
-
-    pane.CloseButton((options->flags & KUA_AUI_CLOSE_BUTTON) != 0)
-        .PinButton((options->flags & KUA_AUI_PIN_BUTTON) != 0)
-        .CaptionVisible((options->flags & KUA_AUI_CAPTION_VISIBLE) != 0)
-        .PaneBorder((options->flags & KUA_AUI_PANE_BORDER) != 0)
-        .Movable((options->flags & KUA_AUI_MOVABLE) != 0)
-        .Resizable((options->flags & KUA_AUI_RESIZABLE) != 0)
-        .Floatable((options->flags & KUA_AUI_FLOATABLE) != 0)
-        .Dockable((options->flags & KUA_AUI_DOCKABLE) != 0)
-        .MaximizeButton((options->flags & KUA_AUI_MAXIMIZE_BUTTON) != 0)
-        .MinimizeButton((options->flags & KUA_AUI_MINIMIZE_BUTTON) != 0)
-        .Gripper((options->flags & KUA_AUI_GRIPPER) != 0)
-        .GripperTop((options->flags & KUA_AUI_GRIPPER_TOP) != 0)
-        .DestroyOnClose((options->flags & KUA_AUI_DESTROY_ON_CLOSE) != 0)
-        .DockFixed((options->flags & KUA_AUI_DOCK_FIXED) != 0);
-
-    if (options->flags & KUA_AUI_TOP_DOCKABLE)
-        pane.TopDockable();
-    if (options->flags & KUA_AUI_BOTTOM_DOCKABLE)
-        pane.BottomDockable();
-    if (options->flags & KUA_AUI_LEFT_DOCKABLE)
-        pane.LeftDockable();
-    if (options->flags & KUA_AUI_RIGHT_DOCKABLE)
-        pane.RightDockable();
-
-    return static_cast<wxAuiManager*>(manager_entry->pointer)->AddPane(window, pane) ? 1 : 0;
-}
-
-int32_t ui_aui_detach_pane(uint64_t manager_handle, uint64_t window_handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    UiHandleEntry* manager = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
-    wxWindow* window = find_ui_window(window_handle);
-    if (!manager || !window)
-        return -1;
-    return static_cast<wxAuiManager*>(manager->pointer)->DetachPane(window) ? 1 : 0;
-}
 
 
 
@@ -1415,80 +1349,9 @@ uint64_t ui_aui_get_pane_window(uint64_t manager_handle, uint32_t index)
     return window_handle;
 }
 
-int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle,
-                           uint64_t insert_location_window_handle, uint32_t insert_level)
-{
-    if (!on_gui_thread())
-        return -1;
 
-    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
-    UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
-    UiHandleEntry* location_entry =
-        find_ui_handle(insert_location_window_handle, UiHandleKind::Window);
-    wxWindow* window = find_ui_window(window_handle);
-    wxWindow* location = find_ui_window(insert_location_window_handle);
-    auto* managed_window = manager_entry
-        ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
-    if (!manager_entry || !window_entry || !location_entry || !window || !location ||
-        !managed_window || manager_entry->frame != window_entry->frame ||
-        manager_entry->frame != location_entry->frame ||
-        window == location ||
-        !window_belongs_to_editor(window, managed_window) ||
-        !window_belongs_to_editor(location, managed_window))
-        return -1;
 
-    int native_insert_level = wxAUI_INSERT_PANE;
-    switch (insert_level)
-    {
-    case KUA_AUI_INSERT_PANE: native_insert_level = wxAUI_INSERT_PANE; break;
-    case KUA_AUI_INSERT_ROW: native_insert_level = wxAUI_INSERT_ROW; break;
-    case KUA_AUI_INSERT_DOCK: native_insert_level = wxAUI_INSERT_DOCK; break;
-    default: return -1;
-    }
 
-    auto* manager = static_cast<wxAuiManager*>(manager_entry->pointer);
-    const wxAuiPaneInfo& insert_location = manager->GetPane(location);
-    if (!insert_location.IsOk())
-        return -1;
-
-    // InsertPane adjusts the manager's internal pane array and may reallocate it.
-    // Pass a value copy rather than a reference into that array: wxAuiManager
-    // reads the location again after shifting panes.
-    wxAuiPaneInfo insert_location_snapshot = insert_location;
-    // wxAuiManager::InsertPane uses the copied PaneInfo in AddPane when the
-    // destination window is not already managed. Point that copy at the
-    // destination (not the reference pane) and supply a manager-unique name;
-    // otherwise AddPane sees the reference pane's existing window/name and
-    // rejects the new pane as a duplicate. For an existing destination pane,
-    // InsertPane uses this same snapshot only for its docking coordinates.
-    insert_location_snapshot.window = window;
-    insert_location_snapshot.name =
-        wxString::Format("KUA_AuiPane_%llx",
-                         static_cast<unsigned long long>(window_handle));
-    return manager->InsertPane(window, insert_location_snapshot, native_insert_level) ? 1 : 0;
-}
-
-int32_t ui_aui_pane_show(uint64_t manager_handle, uint64_t window_handle, int32_t shown)
-{
-    if (!on_gui_thread())
-        return -1;
-
-    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
-    UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
-    wxWindow* window = find_ui_window(window_handle);
-    auto* managed_window = manager_entry
-        ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
-    if (!manager_entry || !window_entry || !window || !managed_window ||
-        manager_entry->frame != window_entry->frame ||
-        !window_belongs_to_editor(window, managed_window))
-        return -1;
-
-    wxAuiPaneInfo& pane = static_cast<wxAuiManager*>(manager_entry->pointer)->GetPane(window);
-    if (!pane.IsOk())
-        return -1;
-    pane.Show(shown != 0);
-    return 1;
-}
 
 
 
@@ -1938,12 +1801,12 @@ KUA_HostApi make_host_api_internal()
     host.ui_menu_bind = &ui_menu_bind;
     host.ui_menu_unbind = &ui_menu_unbind;
     host.ui_aui_get_manager = &ui_aui_get_manager;
-    host.ui_aui_add_pane = &ui_aui_add_pane;
-    host.ui_aui_detach_pane = &ui_aui_detach_pane;
+    host.ui_aui_add_pane = &kua::proxy_internal::ui_aui_add_pane;
+    host.ui_aui_detach_pane = &kua::proxy_internal::ui_aui_detach_pane;
     host.ui_aui_update = &kua::proxy_internal::ui_aui_update;
     host.ui_aui_get_pane_state = &kua::proxy_internal::ui_aui_get_pane_state;
-    host.ui_aui_insert_pane = &ui_aui_insert_pane;
-    host.ui_aui_pane_show = &ui_aui_pane_show;
+    host.ui_aui_insert_pane = &kua::proxy_internal::ui_aui_insert_pane;
+    host.ui_aui_pane_show = &kua::proxy_internal::ui_aui_pane_show;
     host.ui_aui_save_perspective = &kua::proxy_internal::ui_aui_save_perspective;
     host.ui_aui_load_perspective = &kua::proxy_internal::ui_aui_load_perspective;
     host.ui_aui_get_pane_count = &kua::proxy_internal::ui_aui_get_pane_count;
@@ -2173,6 +2036,56 @@ bool resolve_aui_manager_access(uint64_t manager_handle, void** manager)
 
     *manager = native_manager;
     return true;
+}
+
+int32_t resolve_aui_window_access(uint64_t manager_handle, uint64_t window_handle, void** manager, void** window)
+{
+    if (!manager || !window)
+        return -1;
+
+    void* native_manager = nullptr;
+    if (!resolve_aui_manager_access(manager_handle, &native_manager))
+        return -1;
+
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
+    auto* native_window = window_entry ? static_cast<wxWindow*>(window_entry->pointer) : nullptr;
+    if (!manager_entry || !window_entry || !native_window || manager_entry->frame != window_entry->frame)
+        return -1;
+
+    *manager = native_manager;
+    *window = native_window;
+    return 1;
+}
+
+int32_t resolve_aui_window_pair_access(uint64_t manager_handle, uint64_t window_handle,
+                                       uint64_t reference_window_handle, void** manager, void** window,
+                                       void** reference_window)
+{
+    if (!manager || !window || !reference_window)
+        return -1;
+
+    void* native_manager = nullptr;
+    if (!resolve_aui_manager_access(manager_handle, &native_manager))
+        return -1;
+
+    UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
+    UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
+    UiHandleEntry* reference_entry = find_ui_handle(reference_window_handle, UiHandleKind::Window);
+    auto* managed_window = manager_entry ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
+    auto* native_window = window_entry ? static_cast<wxWindow*>(window_entry->pointer) : nullptr;
+    auto* native_reference = reference_entry ? static_cast<wxWindow*>(reference_entry->pointer) : nullptr;
+
+    if (!manager_entry || !window_entry || !reference_entry || !managed_window || !native_window || !native_reference ||
+        manager_entry->frame != window_entry->frame || manager_entry->frame != reference_entry->frame ||
+        native_window == native_reference || !window_belongs_to_editor(native_window, managed_window) ||
+        !window_belongs_to_editor(native_reference, managed_window))
+        return -1;
+
+    *manager = native_manager;
+    *window = native_window;
+    *reference_window = native_reference;
+    return 1;
 }
 
 int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,

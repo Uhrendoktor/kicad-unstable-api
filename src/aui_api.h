@@ -11,6 +11,19 @@ namespace kua::proxy_internal
 bool resolve_aui_manager_access(uint64_t manager_handle, void** manager);
 int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,
                                 void** manager, void** pane);
+// Resolve borrowed windows associated with an AUI manager; the pair form also requires
+// both windows to be descendants of that manager's managed window.
+int32_t resolve_aui_window_access(uint64_t manager_handle, uint64_t window_handle, void** manager, void** window);
+int32_t resolve_aui_window_pair_access(uint64_t manager_handle, uint64_t window_handle,
+                                       uint64_t reference_window_handle, void** manager, void** window,
+                                       void** reference_window);
+
+// Stateful AUI operations use borrowed handles validated by the proxy registry.
+int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle, const KUA_AuiPaneOptions* options);
+int32_t ui_aui_detach_pane(uint64_t manager_handle, uint64_t window_handle);
+int32_t ui_aui_insert_pane(uint64_t manager_handle, uint64_t window_handle, uint64_t insert_location_window_handle,
+                           uint32_t insert_level);
+int32_t ui_aui_pane_show(uint64_t manager_handle, uint64_t window_handle, int32_t shown);
 
 int32_t ui_aui_update(uint64_t manager_handle);
 

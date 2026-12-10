@@ -10,6 +10,22 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
 
 
+def extract_function_body(source: str, signature: str) -> str:
+    start = source.index(signature)
+    opening = source.index("{", start)
+    depth = 0
+
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening : index + 1]
+
+    raise AssertionError(f"Unterminated function: {signature}")
+
+
 class ProxyRuntimeStructureTests(unittest.TestCase):
     def test_extension_lifecycle_state_lives_outside_the_ui_proxy(self) -> None:
         proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
@@ -46,6 +62,45 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         # resolving borrowed UI handles; extension callbacks are only dispatched.
         self.assertIn("void notify_editor_window_created(", proxy)
         self.assertIn("notify_extensions_window_created(live_context)", proxy)
+
+    def test_aui_mutation_operations_live_in_the_aui_api_module(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "aui_api.cpp").read_text(encoding="utf-8")
+        header = (SRC / "aui_api.h").read_text(encoding="utf-8")
+
+        for signature in (
+            "int32_t ui_aui_add_pane(",
+            "int32_t ui_aui_detach_pane(",
+            "int32_t ui_aui_insert_pane(",
+            "int32_t ui_aui_pane_show(",
+        ):
+            with self.subTest(signature=signature):
+                self.assertNotIn(signature, proxy)
+                self.assertIn(signature, api)
+                self.assertIn(signature, header)
+
+        # The proxy retains handle/lifetime state. The API module receives only
+        # borrowed native pointers from typed resolvers, which own GUI-thread and
+        # editor-frame validation.
+        self.assertIn("resolve_aui_window_access", proxy)
+        self.assertIn("resolve_aui_window_pair_access", proxy)
+        self.assertIn("resolve_aui_pane_access", api)
+        self.assertNotIn("on_gui_thread()", api)
+
+        for private_symbol in ("UiHandleEntry", "find_ui_handle(", "find_ui_window("):
+            with self.subTest(private_symbol=private_symbol):
+                self.assertNotIn(private_symbol, api)
+
+        expected_resolvers = {
+            "int32_t ui_aui_add_pane(": "resolve_aui_window_access(",
+            "int32_t ui_aui_detach_pane(": "resolve_aui_window_access(",
+            "int32_t ui_aui_insert_pane(": "resolve_aui_window_pair_access(",
+            "int32_t ui_aui_pane_show(": "resolve_aui_pane_access(",
+        }
+        for signature, resolver in expected_resolvers.items():
+            body = extract_function_body(api, signature)
+            with self.subTest(signature=signature):
+                self.assertIn(resolver, body)
 
     def test_runtime_translation_unit_stays_below_the_size_budget(self) -> None:
         runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")

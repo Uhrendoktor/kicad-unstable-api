@@ -38,6 +38,7 @@ on:
       - refactor/extract-overlay-drawing-api
       - refactor/extract-native-module-loader
       - refactor/extract-extension-runtime
+      - refactor/extract-aui-mutations
       - quality/api-contract-and-shared-helpers
       - refactor/compact-property-grid-api
       - fix/main-clang-format
@@ -93,6 +94,7 @@ jobs:
       ((github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
         github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
         github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
+        github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
         github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
         github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
         github.ref == 'refs/heads/fix/main-clang-format' ||
@@ -188,7 +190,8 @@ jobs:
          github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
          github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
          github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
-         github.ref == 'refs/heads/refactor/compact-property-grid-api'
+         github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
+         github.ref == 'refs/heads/refactor/extract-aui-mutations'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
