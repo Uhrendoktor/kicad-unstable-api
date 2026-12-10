@@ -197,8 +197,7 @@ uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame,
     uint64_t handle = g_next_ui_handle++;
     if (handle == 0)
         handle = g_next_ui_handle++;
-    g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window,
-                                                nullptr, false, false, 0});
+    g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window, nullptr, false, false, 0});
     return handle;
 }
 
@@ -360,8 +359,7 @@ void forget_ui_handles_for_frame(void* frame)
     remove_property_grid_bindings_for_window(static_cast<wxWindow*>(frame));
     clear_window_observers_for_frame(static_cast<wxWindow*>(frame));
 
-    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();)
-    {
+    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if (it->second.frame == frame)
         {
             destroy_owned_detached_menu(it->first, it->second);
@@ -1241,8 +1239,7 @@ uint64_t ui_menu_bind(uint64_t frame_handle, int32_t id, KUA_GuiCallback callbac
     if (!frame)
         return 0;
 
-    for (const auto& [binding, entry] : g_menu_bindings)
-    {
+    for (const auto& [binding, entry] : g_menu_bindings) {
         (void)binding;
         if (entry.frame == frame && entry.id == id)
             return 0;
@@ -1812,8 +1809,7 @@ void destroy_all_overlays()
     for (wxWindow* frame : menu_frames)
         remove_menu_bindings_for_window(frame);
     destroy_owned_menus_for_shutdown();
-    if (g_window_event_filter_installed)
-    {
+    if (g_window_event_filter_installed) {
         wxEvtHandler::RemoveFilter(&g_window_event_filter);
         g_window_event_filter_installed = false;
     }

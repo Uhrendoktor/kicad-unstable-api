@@ -186,22 +186,22 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_circle || !host->overlay_rectangle ||
         !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
         !host->ui_window_unobserve || !host->ui_menu_append_submenu ||
-        !host->ui_menu_insert_submenu || !host->ui_menu_bar_replace || !host->ui_view_get_scale ||
-        !host->ui_aui_pane_get_details || !host->ui_aui_pane_get_caption ||
-        !host->ui_aui_pane_set_caption || !host->ui_aui_pane_set_sizes ||
-        !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags ||
-        !host->ui_aui_save_pane_info || !host->ui_aui_load_pane_info ||
-        !host->ui_aui_maximize_pane || !host->ui_aui_restore_pane ||
-        !host->ui_aui_restore_maximized_pane ||
+        !host->ui_menu_insert_submenu || !host->ui_menu_bar_replace ||
+        !host->ui_view_get_scale || !host->ui_aui_pane_get_details ||
+        !host->ui_aui_pane_get_caption || !host->ui_aui_pane_set_caption ||
+        !host->ui_aui_pane_set_sizes || !host->ui_aui_pane_set_floating_geometry ||
+        !host->ui_aui_pane_set_flags || !host->ui_aui_save_pane_info ||
+        !host->ui_aui_load_pane_info || !host->ui_aui_maximize_pane ||
+        !host->ui_aui_restore_pane || !host->ui_aui_restore_maximized_pane ||
         !host->ui_aui_pane_apply_preset || !host->ui_aui_pane_set_icon ||
-        !host->ui_aui_pane_clear_icon ||
-        !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
-        !host->ui_view_get_viewport || !host->ui_view_refresh ||
-        !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon ||
-        !host->overlay_polyline || !host->overlay_bitmap_text ||
-        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
-         !host->ui_document_is_modified || !host->ui_view_set_scale ||
-         !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event)
+        !host->ui_aui_pane_clear_icon || !host->ui_view_get_center ||
+        !host->ui_view_get_screen_pixel_size || !host->ui_view_get_viewport ||
+        !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
+        !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
+        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only ||
+        !host->ui_document_get_path || !host->ui_document_is_modified ||
+        !host->ui_view_set_scale || !host->ui_view_set_center ||
+        !host->ui_property_grid_bind_changing_event)
     {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
