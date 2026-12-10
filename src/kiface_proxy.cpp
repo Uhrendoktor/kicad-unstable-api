@@ -1,4 +1,5 @@
 #include "kicad_unstable_api/extension_api.h"
+#include "editor_api.h"
 
 #if defined(KUA_SYNTHETIC_ABI)
 #  include "synthetic_kiface.hpp"
@@ -3527,152 +3528,6 @@ int32_t ui_property_grid_insert_float_before(uint64_t grid_handle, const char* b
     return inserted ? 1 : -1;
 }
 
-std::string wx_string_to_utf8(const wxString& value)
-{
-    const wxScopedCharBuffer utf8 = value.utf8_str();
-    return utf8.data() ? std::string(utf8.data()) : std::string();
-}
-
-bool copy_string_exact(const std::string& value, char* buffer, uint32_t capacity)
-{
-    if (!buffer || capacity == 0 || value.size() >= capacity)
-        return false;
-    if (!value.empty())
-        std::memcpy(buffer, value.data(), value.size());
-    buffer[value.size()] = '\0';
-    return true;
-}
-
-
-bool resolve_selection_editor_frame(uint64_t editor_frame_handle, EDA_DRAW_FRAME** frame_out)
-{
-    if (!on_gui_thread() || !frame_out)
-        return false;
-
-    UiHandleEntry* entry = find_ui_handle(editor_frame_handle, UiHandleKind::Window);
-    if (!entry || !entry->pointer || entry->pointer != entry->frame ||
-        g_editor_frames.find(entry->frame) == g_editor_frames.end())
-        return false;
-
-    *frame_out = static_cast<EDA_DRAW_FRAME*>(static_cast<wxWindow*>(entry->pointer));
-    return *frame_out != nullptr;
-}
-
-bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame,
-                                     std::string* document_uuid,
-                                     std::string* sheet_path)
-{
-    if (!draw_frame || !document_uuid || !sheet_path)
-        return false;
-
-#if defined(KUA_BUILD_EDITOR_PCB)
-    auto* editor_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
-    BOARD* board = editor_frame->GetBoard();
-    if (!board)
-        return false;
-    *document_uuid = board->m_Uuid.AsStdString();
-    sheet_path->clear();
-#else
-    auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
-    if (!schematic_screen)
-        return false;
-
-    const auto& sheet_instances = schematic_screen->GetSheetInstances();
-
-    // The root sheet has no serialized instance entry; its screen UUID is the
-    // root document UUID and the complete one-element KIID path.
-    if (sheet_instances.empty())
-    {
-        const KIID& root_uuid = schematic_screen->GetUuid();
-        *document_uuid = wx_string_to_utf8(root_uuid.AsString());
-        KIID_PATH root_path;
-        root_path.push_back(root_uuid);
-        *sheet_path = wx_string_to_utf8(root_path.AsString());
-        return !document_uuid->empty();
-    }
-
-    const KIID_PATH& first_path = sheet_instances.front().m_Path;
-    if (first_path.empty())
-        return false;
-
-    // The first KIID in each stored sheet-instance path is the root UUID.
-    *document_uuid = wx_string_to_utf8(first_path.front().AsString());
-
-    // A shared screen may have several valid sheet-instance paths. Report an
-    // empty sheet path instead of returning an arbitrary instance.
-    if (sheet_instances.size() == 1)
-        *sheet_path = wx_string_to_utf8(first_path.AsString());
-    else
-        sheet_path->clear();
-#endif
-
-    return !document_uuid->empty();
-}
-
-int32_t ui_selection_get_count(uint64_t editor_frame_handle)
-{
-    EDA_DRAW_FRAME* draw_frame = nullptr;
-    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
-        return -1;
-
-    std::string document_uuid;
-    std::string sheet_path;
-    if (!get_selection_document_identity(draw_frame, &document_uuid, &sheet_path))
-        return -1;
-
-    const size_t count = draw_frame->GetCurrentSelection().GetSize();
-    if (count > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
-        return -1;
-    return static_cast<int32_t>(count);
-}
-
-int32_t ui_selection_get_item_identity(
-    uint64_t editor_frame_handle, uint32_t index,
-    char* item_uuid, uint32_t item_uuid_capacity,
-    char* item_class, uint32_t item_class_capacity,
-    char* document_uuid, uint32_t document_uuid_capacity,
-    char* sheet_path, uint32_t sheet_path_capacity)
-{
-    if (!on_gui_thread() || !item_uuid || item_uuid_capacity == 0 ||
-        !item_class || item_class_capacity == 0 ||
-        !document_uuid || document_uuid_capacity == 0 ||
-        !sheet_path || sheet_path_capacity == 0)
-        return -1;
-
-    EDA_DRAW_FRAME* draw_frame = nullptr;
-    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
-        return -1;
-
-    SELECTION& selection = draw_frame->GetCurrentSelection();
-    if (index >= selection.GetSize())
-        return -1;
-    EDA_ITEM* item = selection[index];
-    if (!item)
-        return -1;
-
-    std::string document_uuid_value;
-    std::string sheet_path_value;
-    if (!get_selection_document_identity(draw_frame, &document_uuid_value, &sheet_path_value))
-        return -1;
-
-    const std::string item_uuid_value = item->m_Uuid.AsStdString();
-    const std::string item_class_value = wx_string_to_utf8(item->GetClass());
-    // Preflight every capacity before writing any output field.
-    if (item_uuid_value.empty() || item_class_value.empty() ||
-        item_uuid_value.size() >= item_uuid_capacity ||
-        item_class_value.size() >= item_class_capacity ||
-        document_uuid_value.size() >= document_uuid_capacity ||
-        sheet_path_value.size() >= sheet_path_capacity)
-        return -1;
-
-    if (!copy_string_exact(item_uuid_value, item_uuid, item_uuid_capacity) ||
-        !copy_string_exact(item_class_value, item_class, item_class_capacity) ||
-        !copy_string_exact(document_uuid_value, document_uuid, document_uuid_capacity) ||
-        !copy_string_exact(sheet_path_value, sheet_path, sheet_path_capacity))
-        return -1;
-    return 1;
-}
-
 bool on_gui_thread()
 {
     return wxIsMainThread() && g_gui_callbacks_enabled.load(std::memory_order_acquire);
@@ -4042,25 +3897,7 @@ int32_t ui_property_grid_get_property_index(uint64_t, const char*) { return -1; 
 uint64_t ui_property_grid_bind_event(uint64_t, uint32_t, KUA_UiPropertyGridEventCallback, void*) { return 0; }
 uint64_t ui_property_grid_bind_changing_event(uint64_t, KUA_UiPropertyGridChangingCallback, void*) { return 0; }
 int32_t ui_property_grid_unbind_event(uint64_t) { return -1; }
-int32_t ui_view_to_world(uint64_t, int32_t, double, double, double*, double*) { return -1; }
-int32_t ui_view_to_screen(uint64_t, int32_t, double, double, double*, double*) { return -1; }
-int32_t ui_view_get_scale(uint64_t, double*) { return -1; }
-int32_t ui_view_get_center(uint64_t, double*, double*) { return -1; }
-int32_t ui_view_get_screen_pixel_size(uint64_t, int32_t*, int32_t*) { return -1; }
-int32_t ui_view_get_viewport(uint64_t, double*, double*, double*, double*) { return -1; }
-int32_t ui_view_refresh(uint64_t) { return -1; }
-int32_t ui_view_set_layer_visible(uint64_t, int32_t, int32_t) { return -1; }
-int32_t ui_view_set_layer_display_only(uint64_t, int32_t, int32_t) { return -1; }
-int32_t ui_document_get_path(uint64_t, char*, uint32_t) { return -1; }
-int32_t ui_document_is_modified(uint64_t) { return -1; }
-int32_t ui_schematic_get_current_sheet_path(uint64_t, char*, uint32_t) { return -1; }
-int32_t ui_board_get_item_counts(uint64_t, uint64_t*, uint64_t*, uint64_t*, uint64_t*) { return -1; }
-int32_t ui_selection_get_count(uint64_t) { return -1; }
-int32_t ui_selection_get_item_identity(uint64_t, uint32_t, char*, uint32_t,
-                                        char*, uint32_t, char*, uint32_t,
-                                        char*, uint32_t) { return -1; }
-int32_t ui_view_set_scale(uint64_t, double) { return -1; }
-int32_t ui_view_set_center(uint64_t, double, double) { return -1; }
+
 #else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
@@ -4285,388 +4122,7 @@ int32_t overlay_bitmap_text(uint64_t handle, const char* utf8_text,
     return 1;
 }
 
-bool find_editor_view(uint64_t editor_frame_handle, KIGFX::VIEW** view,
-                      EDA_DRAW_PANEL_GAL** canvas = nullptr)
-{
-    if (!view)
-        return false;
 
-    UiHandleEntry* frame_entry =
-        find_ui_handle(editor_frame_handle, UiHandleKind::Window);
-    auto* frame = frame_entry ? static_cast<wxWindow*>(frame_entry->pointer) : nullptr;
-    if (!frame || frame_entry->frame != frame || frame_entry->owner_window != frame)
-        return false;
-
-    const auto frame_state = g_editor_frames.find(frame);
-    if (frame_state == g_editor_frames.end() || !frame_state->second.canvas ||
-        !frame_state->second.view ||
-        frame_state->second.canvas->GetView() != frame_state->second.view)
-        return false;
-
-    *view = frame_state->second.view;
-    if (canvas)
-        *canvas = frame_state->second.canvas;
-    return true;
-}
-
-bool find_editor_screen(uint64_t editor_frame_handle, EDA_DRAW_FRAME** draw_frame,
-                        BASE_SCREEN** screen)
-{
-    if (!draw_frame || !screen)
-        return false;
-
-    UiHandleEntry* frame_entry =
-        find_ui_handle(editor_frame_handle, UiHandleKind::Window);
-    auto* frame = frame_entry ? static_cast<wxWindow*>(frame_entry->pointer) : nullptr;
-    if (!frame || frame_entry->frame != frame || frame_entry->owner_window != frame ||
-        g_editor_frames.find(frame) == g_editor_frames.end())
-        return false;
-
-    auto* native_frame = static_cast<EDA_DRAW_FRAME*>(frame);
-    BASE_SCREEN* native_screen = native_frame->GetScreen();
-    if (!native_screen)
-        return false;
-
-    *draw_frame = native_frame;
-    *screen = native_screen;
-    return true;
-}
-
-int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
-{
-    if (!on_gui_thread() || (!buffer && capacity != 0))
-        return -1;
-
-    EDA_DRAW_FRAME* frame = nullptr;
-    BASE_SCREEN* screen = nullptr;
-    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
-        return -1;
-
-    wxString path;
-#if defined(KUA_BUILD_EDITOR_PCB)
-    // The PCB editor class ID proves this native frame type.
-    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(frame);
-    BOARD* board = pcb_frame->GetBoard();
-    if (board)
-        path = board->GetFileName();
-#else
-    // The active schematic screen owns the current schematic file name.
-    auto* schematic_screen = static_cast<SCH_SCREEN*>(screen);
-    path = schematic_screen->GetFileName();
-#endif
-
-    // An empty path is valid for a new, unsaved document.
-    return copy_utf8_with_length(path, buffer, capacity);
-}
-
-int32_t ui_document_is_modified(uint64_t editor_frame_handle)
-{
-    if (!on_gui_thread())
-        return -1;
-
-    EDA_DRAW_FRAME* frame = nullptr;
-    BASE_SCREEN* screen = nullptr;
-    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
-        return -1;
-
-    (void) frame;
-    return screen->IsContentModified() ? 1 : 0;
-}
-
-
-int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer,
-                                            uint32_t capacity)
-{
-    if (!on_gui_thread() || (!buffer && capacity != 0))
-        return -1;
-
-    EDA_DRAW_FRAME* frame = nullptr;
-    BASE_SCREEN* screen = nullptr;
-    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
-        return -1;
-
-#if defined(KUA_BUILD_EDITOR_PCB)
-    (void) frame;
-    (void) screen;
-    return -1;
-#else
-    (void) frame;
-    auto* schematic_screen = static_cast<SCH_SCREEN*>(screen);
-    const auto& sheet_instances = schematic_screen->GetSheetInstances();
-
-    // The root sheet's empty instance is intentionally omitted by the file
-    // parser. Its stable KIID path is the root screen UUID by itself.
-    // Non-root shared screens can represent several paths, so do not guess.
-    KIID_PATH unique_path;
-    if (sheet_instances.empty())
-    {
-        unique_path.push_back(schematic_screen->GetUuid());
-    }
-    else if (sheet_instances.size() == 1)
-    {
-        unique_path = sheet_instances.front().m_Path;
-    }
-    else
-    {
-        return -1;
-    }
-
-    if (unique_path.empty())
-        return -1;
-
-    const wxString path = unique_path.AsString();
-    return copy_utf8_with_length(path, buffer, capacity);
-#endif
-}
-
-int32_t ui_board_get_item_counts(uint64_t editor_frame_handle,
-                                 uint64_t* footprint_count,
-                                 uint64_t* track_item_count,
-                                 uint64_t* drawing_count,
-                                 uint64_t* zone_count)
-{
-    if (!on_gui_thread() || !footprint_count || !track_item_count || !drawing_count ||
-        !zone_count || footprint_count == track_item_count ||
-        footprint_count == drawing_count || footprint_count == zone_count ||
-        track_item_count == drawing_count || track_item_count == zone_count ||
-        drawing_count == zone_count)
-        return -1;
-
-    EDA_DRAW_FRAME* frame = nullptr;
-    BASE_SCREEN* screen = nullptr;
-    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
-        return -1;
-
-#if defined(KUA_BUILD_EDITOR_PCB)
-    (void) screen;
-    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(frame);
-    BOARD* board = pcb_frame->GetBoard();
-    if (!board)
-        return -1;
-
-    const uint64_t footprints = static_cast<uint64_t>(board->Footprints().size());
-    const uint64_t tracks = static_cast<uint64_t>(board->Tracks().size());
-    const uint64_t drawings = static_cast<uint64_t>(board->Drawings().size());
-    const uint64_t zones = static_cast<uint64_t>(board->Zones().size());
-
-    *footprint_count = footprints;
-    *track_item_count = tracks;
-    *drawing_count = drawings;
-    *zone_count = zones;
-    return 1;
-#else
-    (void) frame;
-    (void) screen;
-    return -1;
-#endif
-}
-
-int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute,
-                         double screen_x, double screen_y,
-                         double* world_x, double* world_y)
-{
-    if (!on_gui_thread() || !world_x || !world_y ||
-        (absolute != 0 && absolute != 1) ||
-        !std::isfinite(screen_x) || !std::isfinite(screen_y))
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view))
-        return -1;
-
-    const VECTOR2D world = view->ToWorld(VECTOR2D(screen_x, screen_y), absolute != 0);
-    if (!std::isfinite(world.x) || !std::isfinite(world.y))
-        return -1;
-
-    *world_x = world.x;
-    *world_y = world.y;
-    return 1;
-}
-
-int32_t ui_view_to_screen(uint64_t editor_frame_handle, int32_t absolute,
-                          double world_x, double world_y,
-                          double* screen_x, double* screen_y)
-{
-    if (!on_gui_thread() || !screen_x || !screen_y ||
-        (absolute != 0 && absolute != 1) ||
-        !std::isfinite(world_x) || !std::isfinite(world_y))
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view))
-        return -1;
-
-    const VECTOR2D screen = view->ToScreen(VECTOR2D(world_x, world_y), absolute != 0);
-    if (!std::isfinite(screen.x) || !std::isfinite(screen.y))
-        return -1;
-
-    *screen_x = screen.x;
-    *screen_y = screen.y;
-    return 1;
-}
-
-int32_t ui_view_get_scale(uint64_t editor_frame_handle, double* scale)
-{
-    if (!on_gui_thread() || !scale)
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view))
-        return -1;
-
-    const double value = view->GetScale();
-    if (!std::isfinite(value) || value <= 0.0)
-        return -1;
-
-    *scale = value;
-    return 1;
-}
-
-int32_t ui_view_get_center(uint64_t editor_frame_handle, double* center_x,
-                           double* center_y)
-{
-    if (!on_gui_thread() || !center_x || !center_y || center_x == center_y)
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view))
-        return -1;
-
-    const VECTOR2D center = view->GetCenter();
-    if (!std::isfinite(center.x) || !std::isfinite(center.y))
-        return -1;
-
-    *center_x = center.x;
-    *center_y = center.y;
-    return 1;
-}
-
-int32_t ui_view_get_screen_pixel_size(uint64_t editor_frame_handle,
-                                      int32_t* width, int32_t* height)
-{
-    if (!on_gui_thread() || !width || !height || width == height)
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view))
-        return -1;
-
-    const VECTOR2I size = view->GetScreenPixelSize();
-    if (size.x < 0 || size.y < 0)
-        return -1;
-
-    *width = size.x;
-    *height = size.y;
-    return 1;
-}
-
-int32_t ui_view_get_viewport(uint64_t editor_frame_handle, double* left,
-                             double* top, double* right, double* bottom)
-{
-    if (!on_gui_thread() || !left || !top || !right || !bottom ||
-        left == top || left == right || left == bottom ||
-        top == right || top == bottom || right == bottom)
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view))
-        return -1;
-
-    const BOX2D viewport = view->GetViewport();
-    const double l = viewport.GetLeft();
-    const double t = viewport.GetTop();
-    const double r = viewport.GetRight();
-    const double b = viewport.GetBottom();
-    if (!std::isfinite(l) || !std::isfinite(t) ||
-        !std::isfinite(r) || !std::isfinite(b) || r < l || b < t)
-        return -1;
-
-    *left = l;
-    *top = t;
-    *right = r;
-    *bottom = b;
-    return 1;
-}
-
-int32_t ui_view_refresh(uint64_t editor_frame_handle)
-{
-    if (!on_gui_thread())
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    EDA_DRAW_PANEL_GAL* canvas = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
-        return -1;
-
-    canvas->Refresh(false);
-    return 1;
-}
-
-int32_t ui_view_set_scale(uint64_t editor_frame_handle, double scale)
-{
-    if (!on_gui_thread() || !std::isfinite(scale) || scale <= 0.0)
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    EDA_DRAW_PANEL_GAL* canvas = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
-        return -1;
-
-    // Preserve native VIEW min/max scale clamping and anchor-at-center behavior.
-    view->SetScale(scale);
-    canvas->Refresh(false);
-    return 1;
-}
-
-int32_t ui_view_set_center(uint64_t editor_frame_handle, double center_x, double center_y)
-{
-    if (!on_gui_thread() || !std::isfinite(center_x) || !std::isfinite(center_y))
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    EDA_DRAW_PANEL_GAL* canvas = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
-        return -1;
-
-    // VIEW applies its native drawing-boundary clamping.
-    view->SetCenter(VECTOR2D(center_x, center_y));
-    canvas->Refresh(false);
-    return 1;
-}
-
-int32_t ui_view_set_layer_visible(uint64_t editor_frame_handle, int32_t layer,
-                                  int32_t visible)
-{
-    if (!on_gui_thread() || (visible != 0 && visible != 1))
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    EDA_DRAW_PANEL_GAL* canvas = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
-        return -1;
-
-    // KiCad's setter is a void operation and intentionally ignores unknown layer IDs.
-    view->SetLayerVisible(layer, visible != 0);
-    canvas->Refresh(false);
-    return 1;
-}
-
-int32_t ui_view_set_layer_display_only(uint64_t editor_frame_handle, int32_t layer,
-                                       int32_t display_only)
-{
-    if (!on_gui_thread() || (display_only != 0 && display_only != 1))
-        return -1;
-
-    KIGFX::VIEW* view = nullptr;
-    EDA_DRAW_PANEL_GAL* canvas = nullptr;
-    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
-        return -1;
-
-    // KiCad's setter is a void operation and intentionally ignores unknown layer IDs.
-    view->SetLayerDisplayOnly(layer, display_only != 0);
-    canvas->Refresh(false);
-    return 1;
-}
 #endif
 
 KUA_HostApi make_host_api()
@@ -4806,20 +4262,20 @@ KUA_HostApi make_host_api()
     host.ui_notebook_get_selection = &ui_notebook_get_selection;
     host.ui_notebook_set_page_text = &ui_notebook_set_page_text;
     host.ui_notebook_delete_page = &ui_notebook_delete_page;
-    host.ui_view_to_world = &ui_view_to_world;
-    host.ui_view_to_screen = &ui_view_to_screen;
-    host.ui_view_get_scale = &ui_view_get_scale;
-    host.ui_view_get_center = &ui_view_get_center;
-    host.ui_view_get_screen_pixel_size = &ui_view_get_screen_pixel_size;
-    host.ui_view_get_viewport = &ui_view_get_viewport;
-    host.ui_view_refresh = &ui_view_refresh;
+    host.ui_view_to_world = &kua::proxy_internal::ui_view_to_world;
+    host.ui_view_to_screen = &kua::proxy_internal::ui_view_to_screen;
+    host.ui_view_get_scale = &kua::proxy_internal::ui_view_get_scale;
+    host.ui_view_get_center = &kua::proxy_internal::ui_view_get_center;
+    host.ui_view_get_screen_pixel_size = &kua::proxy_internal::ui_view_get_screen_pixel_size;
+    host.ui_view_get_viewport = &kua::proxy_internal::ui_view_get_viewport;
+    host.ui_view_refresh = &kua::proxy_internal::ui_view_refresh;
     host.overlay_segment = &overlay_segment;
     host.overlay_arc = &overlay_arc;
     host.overlay_polygon = &overlay_polygon;
     host.overlay_polyline = &overlay_polyline;
     host.overlay_bitmap_text = &overlay_bitmap_text;
-    host.ui_view_set_layer_visible = &ui_view_set_layer_visible;
-    host.ui_view_set_layer_display_only = &ui_view_set_layer_display_only;
+    host.ui_view_set_layer_visible = &kua::proxy_internal::ui_view_set_layer_visible;
+    host.ui_view_set_layer_display_only = &kua::proxy_internal::ui_view_set_layer_display_only;
     host.ui_aui_pane_get_details = &ui_aui_pane_get_details;
     host.ui_aui_pane_get_caption = &ui_aui_pane_get_caption;
     host.ui_aui_pane_set_caption = &ui_aui_pane_set_caption;
@@ -4836,14 +4292,14 @@ KUA_HostApi make_host_api()
     host.ui_aui_restore_maximized_pane = &ui_aui_restore_maximized_pane;
     host.ui_menu_append_submenu = &ui_menu_append_submenu;
     host.ui_menu_insert_submenu = &ui_menu_insert_submenu;
-    host.ui_document_get_path = &ui_document_get_path;
-    host.ui_document_is_modified = &ui_document_is_modified;
-    host.ui_schematic_get_current_sheet_path = &ui_schematic_get_current_sheet_path;
-    host.ui_board_get_item_counts = &ui_board_get_item_counts;
-    host.ui_selection_get_count = &ui_selection_get_count;
-    host.ui_selection_get_item_identity = &ui_selection_get_item_identity;
-    host.ui_view_set_scale = &ui_view_set_scale;
-    host.ui_view_set_center = &ui_view_set_center;
+    host.ui_document_get_path = &kua::proxy_internal::ui_document_get_path;
+    host.ui_document_is_modified = &kua::proxy_internal::ui_document_is_modified;
+    host.ui_schematic_get_current_sheet_path = &kua::proxy_internal::ui_schematic_get_current_sheet_path;
+    host.ui_board_get_item_counts = &kua::proxy_internal::ui_board_get_item_counts;
+    host.ui_selection_get_count = &kua::proxy_internal::ui_selection_get_count;
+    host.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
+    host.ui_view_set_scale = &kua::proxy_internal::ui_view_set_scale;
+    host.ui_view_set_center = &kua::proxy_internal::ui_view_set_center;
     host.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
     return host;
 }
@@ -5244,6 +4700,46 @@ private:
 
 KIFACE_PROXY* g_proxy{};
 } // namespace
+
+namespace kua::proxy_internal
+{
+
+bool gui_thread_callbacks_enabled()
+{
+#if defined(KUA_SYNTHETIC_ABI)
+    return false;
+#else
+    return on_gui_thread();
+#endif
+}
+
+bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess* access)
+{
+#if defined(KUA_SYNTHETIC_ABI)
+    (void) editor_frame_handle;
+    (void) access;
+    return false;
+#else
+    if (!access || !on_gui_thread())
+        return false;
+
+    UiHandleEntry* entry = find_ui_handle(editor_frame_handle, UiHandleKind::Window);
+    auto* frame = entry ? static_cast<wxWindow*>(entry->pointer) : nullptr;
+    if (!frame || entry->frame != frame || entry->owner_window != frame)
+        return false;
+
+    const auto frame_state = g_editor_frames.find(frame);
+    if (frame_state == g_editor_frames.end() || !frame_state->second.canvas ||
+        !frame_state->second.view ||
+        frame_state->second.canvas->GetView() != frame_state->second.view)
+        return false;
+
+    *access = {frame, frame_state->second.canvas, frame_state->second.view};
+    return true;
+#endif
+}
+
+} // namespace kua::proxy_internal
 
 extern "C" KUA_EXPORT KIFACE* KIFACE_1(int* version, int kiway_version, PGM_BASE* program)
 {
