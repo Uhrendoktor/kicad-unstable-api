@@ -65,7 +65,8 @@ foreach(editor eeschema pcbnew)
     add_library(kua_proxy_${editor} MODULE
         src/kiface_proxy.cpp
         src/editor_api.cpp
-        src/property_grid_api.cpp)
+        src/property_grid_api.cpp
+        src/aui_api.cpp)
     target_include_directories(kua_proxy_${editor} PRIVATE include tests/native)
     target_compile_definitions(kua_proxy_${editor} PRIVATE KUA_SYNTHETIC_ABI)
     if(editor STREQUAL "pcbnew")
