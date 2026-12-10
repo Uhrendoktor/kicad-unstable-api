@@ -249,7 +249,7 @@ int32_t ui_window_set_focus(uint64_t handle)
 
 int32_t ui_window_set_size(uint64_t handle, int32_t width, int32_t height)
 {
-    if (!width < 0 || height < 0)
+    if (width < 0 || height < 0)
         return -1;
     wxWindow* window = find_window(handle);
     if (!window)

@@ -151,12 +151,20 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, const KUA_Edito
     int32_t window_width = -1;
     int32_t window_height = -1;
     const int32_t get_window_size = panel ? state.host->ui_window_get_size(panel, &window_width, &window_height) : -1;
+    const int32_t reject_negative_width = panel ? state.host->ui_window_set_size(panel, -7, 213) : -1;
+    const int32_t reject_negative_height = panel ? state.host->ui_window_set_size(panel, 321, -9) : -1;
+    int32_t width_after_invalid_sizes = -1;
+    int32_t height_after_invalid_sizes = -1;
+    const int32_t get_size_after_invalid =
+        panel ? state.host->ui_window_get_size(panel, &width_after_invalid_sizes, &height_after_invalid_sizes) : -1;
     const int32_t set_window_position = panel ? state.host->ui_window_set_position(panel, 37, 41) : -1;
     int32_t window_x = -1;
     int32_t window_y = -1;
     const int32_t get_window_position = panel ? state.host->ui_window_get_position(panel, &window_x, &window_y) : -1;
     common_window_ops_ok = disable_window > 0 && enable_window > 0 && raise_window > 0 && focus_text > 0 &&
                            set_window_size > 0 && get_window_size > 0 && window_width == 321 && window_height == 213 &&
+                           reject_negative_width == -1 && reject_negative_height == -1 && get_size_after_invalid > 0 &&
+                           width_after_invalid_sizes == 321 && height_after_invalid_sizes == 213 &&
                            set_window_position > 0 && get_window_position > 0 && window_x == 37 && window_y == 41;
     native_controls_ok = text_control_ok && check_box_ok && choice_control_ok && common_window_ops_ok;
 
