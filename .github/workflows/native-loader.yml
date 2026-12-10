@@ -29,6 +29,7 @@ on:
       - refactor/split-editor-api-translation-unit
       - refactor/property-grid-api-translation-unit
       - refactor/aui-pane-api-translation-unit
+      - refactor/menu-item-api-translation-unit
       - refactor/extract-live-diagnostic-validator
   pull_request:
   workflow_dispatch:
@@ -117,7 +118,8 @@ jobs:
          github.ref == 'refs/heads/refactor/split-editor-api-translation-unit' ||
          github.ref == 'refs/heads/refactor/extract-live-diagnostic-validator' ||
          github.ref == 'refs/heads/refactor/property-grid-api-translation-unit' ||
-         github.ref == 'refs/heads/refactor/aui-pane-api-translation-unit'
+         github.ref == 'refs/heads/refactor/aui-pane-api-translation-unit' ||
+         github.ref == 'refs/heads/refactor/menu-item-api-translation-unit'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
