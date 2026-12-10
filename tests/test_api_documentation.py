@@ -33,6 +33,7 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertEqual(len(functions), 165)
         self.assertEqual(len(documented), len(set(documented)))
         self.assertEqual(set(documented), set(functions))
+        self.assertNotIn("${", reference, "Unresolved documentation template placeholder")
 
     def test_developer_guide_documents_core_abi_contracts(self) -> None:
         guide = GUIDE.read_text(encoding="utf-8")
