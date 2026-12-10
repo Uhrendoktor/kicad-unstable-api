@@ -13,6 +13,7 @@ enum Metric { Initialize, WindowCreated, Reset, Shutdown, GuiCallback, EditorKin
 std::array<int, MetricCount> metrics{};
 const KUA_HostApi* host_api{};
 void callback(void*) { ++metrics[GuiCallback]; }
+int32_t accept_property_grid_change(uint64_t, const char*, const char*, void*) { return 1; }
 int initialize(const KUA_HostApi* host)
 {
     ++metrics[Initialize];
@@ -60,6 +61,7 @@ int initialize(const KUA_HostApi* host)
         !host->ui_aui_pane_clear_icon ||
         !host->ui_properties_get_panel || !host->ui_properties_get_grid ||
         !host->ui_property_grid_append_string || !host->ui_property_grid_delete ||
+        !host->ui_property_grid_bind_changing_event ||
         !host->ui_view_to_world || !host->ui_view_to_screen ||
         !host->ui_view_get_scale || !host->ui_view_get_center ||
         !host->ui_view_get_screen_pixel_size || !host->ui_view_get_viewport ||
@@ -172,6 +174,8 @@ int initialize(const KUA_HostApi* host)
         host->ui_properties_get_panel(0) != 0 ||
         host->ui_properties_get_grid(0) != 0 ||
         host->ui_property_grid_append_string(0, "", "", "") != -1 ||
+        host->ui_property_grid_bind_changing_event(0, nullptr, nullptr) != 0 ||
+        host->ui_property_grid_bind_changing_event(0, &accept_property_grid_change, nullptr) != 0 ||
         host->ui_view_to_world(0, 1, 0.0, 0.0, nullptr, nullptr) != -1 ||
         host->ui_view_to_screen(0, 1, 0.0, 0.0, nullptr, nullptr) != -1 ||
         host->ui_view_get_scale(0, nullptr) != -1 ||
