@@ -122,8 +122,6 @@ std::unordered_map<void*, EditorFrameState> g_editor_frames;
 enum class UiHandleKind { Window, Sizer, MenuBar, Menu, AuiManager, PropertyGrid };
 
 // Private event kind used only to share lifetime-safe binding-token cleanup.
-constexpr uint32_t kUiPropertyGridChangingEvent = 0xFFFFFFFFu;
-
 struct UiHandleEntry
 {
     UiHandleKind kind{};
@@ -155,76 +153,7 @@ struct MenuBindingEntry
     std::unique_ptr<KuaMenuEventHandler> handler;
 };
 
-struct KuaPropertyGridEventHandler : public wxEvtHandler,
-                                     public std::enable_shared_from_this<KuaPropertyGridEventHandler>
-{
-    uint64_t grid_handle{};
-    uint32_t event_kind{};
-    KUA_UiPropertyGridEventCallback callback{};
-    KUA_UiPropertyGridChangingCallback changing_callback{};
-    void* user_data{};
-
-    void on_property_grid_event(wxPropertyGridEvent& event)
-    {
-        const auto keep_alive = shared_from_this();
-        if (callback && g_gui_callbacks_enabled.load(std::memory_order_acquire))
-        {
-            // GetPropertyName() returns wxString by value. In a UTF-8 wxWidgets
-            // build, utf8_str() is a non-owning view into that string, so keep the
-            // source wxString alive until the extension callback has copied the data.
-            const wxString property_name = event.GetPropertyName();
-            const wxScopedCharBuffer property_name_utf8 = property_name.utf8_str();
-            callback(grid_handle, event_kind,
-                     property_name_utf8.data() ? property_name_utf8.data() : "", user_data);
-        }
-        (void)keep_alive;
-        event.Skip();
-    }
-
-    void on_property_grid_changing_event(wxPropertyGridEvent& event)
-    {
-        const auto keep_alive = shared_from_this();
-        if (changing_callback && g_gui_callbacks_enabled.load(std::memory_order_acquire))
-        {
-            const wxString property_name = event.GetPropertyName();
-            const wxVariant pending_value = event.GetValue();
-            const wxString proposed_value = pending_value.MakeString();
-            const wxScopedCharBuffer property_name_utf8 = property_name.utf8_str();
-            const wxScopedCharBuffer proposed_value_utf8 = proposed_value.utf8_str();
-
-            int32_t decision = 0;
-            try
-            {
-                decision = changing_callback(
-                    grid_handle,
-                    property_name_utf8.data() ? property_name_utf8.data() : "",
-                    proposed_value_utf8.data() ? proposed_value_utf8.data() : "",
-                    user_data);
-            }
-            catch (...)
-            {
-                // A failed extension callback must not commit an unvalidated value.
-                decision = 0;
-            }
-
-            if (decision == 1)
-            {
-                event.Skip();
-            }
-            else if (event.CanVeto())
-            {
-                event.Veto();
-            }
-            // Do not Skip a non-vetoable rejection: consume the event rather
-            // than allowing the property's default handler to commit the edit.
-        }
-        else
-        {
-            event.Skip();
-        }
-        (void)keep_alive;
-    }
-};
+using KuaPropertyGridEventHandler = kua::proxy_internal::PropertyGridEventHandler;
 
 struct PropertyGridBindingEntry
 {
@@ -311,97 +240,6 @@ void remove_menu_bindings_for_window(wxWindow* frame)
             ++it;
         }
     }
-}
-
-bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
-                              KuaPropertyGridEventHandler* handler)
-{
-    if (!event_target || !handler)
-        return false;
-
-#define KUA_BIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER) \
-    case KIND: \
-        event_target->Bind(WX_EVENT, &KuaPropertyGridEventHandler::HANDLER, handler); \
-        return true
-    switch (event_kind)
-    {
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_CHANGED, wxEVT_PG_CHANGED,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_HIGHLIGHTED, wxEVT_PG_HIGHLIGHTED,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_RIGHT_CLICK, wxEVT_PG_RIGHT_CLICK,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_PAGE_CHANGED, wxEVT_PG_PAGE_CHANGED,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED, wxEVT_PG_ITEM_COLLAPSED,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_EXPANDED, wxEVT_PG_ITEM_EXPANDED,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_DOUBLE_CLICK, wxEVT_PG_DOUBLE_CLICK,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN, wxEVT_PG_LABEL_EDIT_BEGIN,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING, wxEVT_PG_LABEL_EDIT_ENDING,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG, wxEVT_PG_COL_BEGIN_DRAG,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING, wxEVT_PG_COL_DRAGGING,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG, wxEVT_PG_COL_END_DRAG,
-                                     on_property_grid_event);
-        KUA_BIND_PROPERTY_GRID_EVENT(kUiPropertyGridChangingEvent, wxEVT_PG_CHANGING,
-                                     on_property_grid_changing_event);
-        default:
-            return false;
-    }
-#undef KUA_BIND_PROPERTY_GRID_EVENT
-}
-
-bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind,
-                                KuaPropertyGridEventHandler* handler)
-{
-    if (!event_target || !handler)
-        return false;
-
-#define KUA_UNBIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER) \
-    case KIND: \
-        return event_target->Unbind(WX_EVENT, &KuaPropertyGridEventHandler::HANDLER, handler)
-    switch (event_kind)
-    {
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_CHANGED, wxEVT_PG_CHANGED,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_HIGHLIGHTED, wxEVT_PG_HIGHLIGHTED,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_RIGHT_CLICK, wxEVT_PG_RIGHT_CLICK,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_PAGE_CHANGED, wxEVT_PG_PAGE_CHANGED,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED, wxEVT_PG_ITEM_COLLAPSED,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_ITEM_EXPANDED, wxEVT_PG_ITEM_EXPANDED,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_DOUBLE_CLICK, wxEVT_PG_DOUBLE_CLICK,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN, wxEVT_PG_LABEL_EDIT_BEGIN,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING, wxEVT_PG_LABEL_EDIT_ENDING,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG, wxEVT_PG_COL_BEGIN_DRAG,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING, wxEVT_PG_COL_DRAGGING,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG, wxEVT_PG_COL_END_DRAG,
-                                       on_property_grid_event);
-        KUA_UNBIND_PROPERTY_GRID_EVENT(kUiPropertyGridChangingEvent, wxEVT_PG_CHANGING,
-                                       on_property_grid_changing_event);
-        default:
-            return false;
-    }
-#undef KUA_UNBIND_PROPERTY_GRID_EVENT
 }
 
 void remove_property_grid_bindings_for_window(wxWindow* window)
@@ -1779,7 +1617,7 @@ uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
                                      KUA_UiPropertyGridEventCallback callback,
                                      void* user_data)
 {
-    if (!on_gui_thread() || !callback || event_kind == kUiPropertyGridChangingEvent)
+    if (!on_gui_thread() || !callback || event_kind == kua::proxy_internal::kUiPropertyGridChangingEvent)
         return 0;
 
     UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
@@ -1801,7 +1639,7 @@ uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
     handler->user_data = user_data;
     // wxPropertyGrid sends its public events to m_eventObject, which KiCad's
     // PROPERTIES_PANEL owns and binds to, rather than to the grid child itself.
-    if (!bind_property_grid_event(owner_window, event_kind, handler.get()))
+    if (!kua::proxy_internal::bind_property_grid_event(owner_window, event_kind, handler.get()))
         return 0;
 
     uint64_t binding_handle = g_next_ui_handle++;
@@ -1834,22 +1672,23 @@ uint64_t ui_property_grid_bind_changing_event(
 
     auto handler = std::make_shared<KuaPropertyGridEventHandler>();
     handler->grid_handle = grid_handle;
-    handler->event_kind = kUiPropertyGridChangingEvent;
+    handler->event_kind = kua::proxy_internal::kUiPropertyGridChangingEvent;
     handler->changing_callback = callback;
     handler->user_data = user_data;
     // wxPropertyGrid sends its public events to the native Properties-panel
     // event target, not directly to the grid child.
-    if (!bind_property_grid_event(owner_window, kUiPropertyGridChangingEvent, handler.get()))
+    if (!kua::proxy_internal::bind_property_grid_event(owner_window, kua::proxy_internal::kUiPropertyGridChangingEvent,
+                                                       handler.get()))
         return 0;
 
     uint64_t binding_handle = g_next_ui_handle++;
     if (binding_handle == 0)
         binding_handle = g_next_ui_handle++;
 
-    g_property_grid_bindings.emplace(
-        binding_handle,
-        PropertyGridBindingEntry{grid, owner_window, frame,
-                                 kUiPropertyGridChangingEvent, std::move(handler)});
+    g_property_grid_bindings.emplace(binding_handle,
+                                     PropertyGridBindingEntry{grid, owner_window, frame,
+                                                              kua::proxy_internal::kUiPropertyGridChangingEvent,
+                                                              std::move(handler)});
     return binding_handle;
 }
 
@@ -1865,8 +1704,8 @@ int32_t ui_property_grid_unbind_event(uint64_t binding_handle)
         return -1;
 
     const auto binding = it->second;
-    const bool removed = unbind_property_grid_event(
-        binding.owner_window, binding.event_kind, binding.handler.get());
+    const bool removed = kua::proxy_internal::unbind_property_grid_event(binding.owner_window, binding.event_kind,
+                                                                         binding.handler.get());
 
     // Erasing is safe even if this call is made from the callback itself:
     // the handler takes a shared keep-alive reference before invoking extension code.
