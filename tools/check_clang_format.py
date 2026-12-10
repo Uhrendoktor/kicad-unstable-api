@@ -120,6 +120,7 @@ def changed_cpp_line_ranges(
     current_path: Path | None = None
 
     for line in output.decode("utf-8", errors="surrogateescape").splitlines():
+        # Zero-context hunks keep formatter enforcement scoped to authored lines.
         if line.startswith("+++ "):
             new_path = line[4:]
             if new_path == "/dev/null" or not new_path.startswith("b/"):
