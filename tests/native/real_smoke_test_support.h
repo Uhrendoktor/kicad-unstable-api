@@ -3,6 +3,8 @@
 #include "kicad_unstable_api/extension_api.h"
 
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/app.h>
