@@ -36,6 +36,14 @@ typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
 /* property_name is UTF-8 data valid only for the duration of this GUI-thread callback. */
 typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_kind,
                                                 const char* property_name, void* user_data);
+/*
+ * Called synchronously before a user edit is committed. Both strings are
+ * callback-scoped UTF-8. Return 1 to accept the pending value; any other
+ * return value vetoes the change.
+ */
+typedef int32_t (*KUA_UiPropertyGridChangingCallback)(
+    uint64_t grid, const char* property_name, const char* proposed_value,
+    void* user_data);
 
 typedef enum KUA_UiPropertyGridEventKind
 {
@@ -615,6 +623,12 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_bar_replace)(uint64_t menu_bar, uint32_t index,
                                   uint64_t menu, const char* title,
                                   uint64_t* replaced_menu);
+
+    /* Append-only vetoable wxEVT_PG_CHANGING subscription. The callback receives
+       callback-scoped UTF-8 property/proposed-value strings; return 1 to accept
+       or any other value to veto. Use ui_property_grid_unbind_event() for teardown. */
+    uint64_t (*ui_property_grid_bind_changing_event)(
+        uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi
