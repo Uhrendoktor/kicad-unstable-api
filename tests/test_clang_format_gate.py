@@ -57,19 +57,19 @@ class ClangFormatGateTests(unittest.TestCase):
     @patch("tools.check_clang_format._git_output")
     def test_changed_cpp_line_ranges_checks_only_added_and_modified_hunks(self, git_output) -> None:
         git_output.return_value = (
-            b"diff --git a/src/proxy.cpp b/src/proxy.cpp\\n"
-            b"--- a/src/proxy.cpp\\n"
-            b"+++ b/src/proxy.cpp\\n"
-            b"@@ -10,3 +10,5 @@\\n"
-            b"@@ -30 +32,2 @@\\n"
-            b"diff --git a/docs/catalog.md b/docs/catalog.md\\n"
-            b"--- a/docs/catalog.md\\n"
-            b"+++ b/docs/catalog.md\\n"
-            b"@@ -2 +2 @@\\n"
-            b"diff --git a/src/deleted.cpp b/src/deleted.cpp\\n"
-            b"--- a/src/deleted.cpp\\n"
-            b"+++ b/src/deleted.cpp\\n"
-            b"@@ -7,2 +0,0 @@\\n"
+            b"diff --git a/src/proxy.cpp b/src/proxy.cpp\n"
+            b"--- a/src/proxy.cpp\n"
+            b"+++ b/src/proxy.cpp\n"
+            b"@@ -10,3 +10,5 @@\n"
+            b"@@ -30 +32,2 @@\n"
+            b"diff --git a/docs/catalog.md b/docs/catalog.md\n"
+            b"--- a/docs/catalog.md\n"
+            b"+++ b/docs/catalog.md\n"
+            b"@@ -2 +2 @@\n"
+            b"diff --git a/src/deleted.cpp b/src/deleted.cpp\n"
+            b"--- a/src/deleted.cpp\n"
+            b"+++ b/src/deleted.cpp\n"
+            b"@@ -7,2 +0,0 @@\n"
         )
 
         changed = changed_cpp_line_ranges("base-sha", "head-sha", self.repository_root)
