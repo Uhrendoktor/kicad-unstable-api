@@ -55,18 +55,31 @@ add_executable(kua_kiface_adapter_test
 target_include_directories(kua_kiface_adapter_test PRIVATE include src tests/native)
 target_compile_definitions(kua_kiface_adapter_test PRIVATE KUA_TEST_KIFACE_TYPES)
 
+# Compile the production dynamic-library loader independently of KiCad so
+# path resolution, symbol lookup and handle ownership are tested on each OS.
+add_library(kua_test_native_module MODULE tests/native/test_native_module.cpp)
+set_target_properties(kua_test_native_module PROPERTIES PREFIX "")
+add_executable(kua_module_loader_test
+    src/module_loader.cpp
+    tests/native/test_module_loader.cpp)
+target_include_directories(kua_module_loader_test PRIVATE src)
+if(CMAKE_DL_LIBS)
+    target_link_libraries(kua_module_loader_test PRIVATE ${CMAKE_DL_LIBS})
+endif()
+add_dependencies(kua_module_loader_test kua_test_native_module)
+
 # Compile the extension-facing header as C as well as C++. The extension ABI
 # deliberately contains no C++ types and must remain consumable by C plugins.
 add_executable(kua_extension_api_c_test tests/native/test_extension_api_c.c)
 target_include_directories(kua_extension_api_c_test PRIVATE include)
 
 if(MSVC)
-    foreach(target kua_kiface_adapter_test kua_real_smoke_extension)
+    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE /W4)
 else()
-    foreach(target kua_kiface_adapter_test kua_real_smoke_extension)
+    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE -Wall -Wextra -Wpedantic)
@@ -76,6 +89,9 @@ add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)
 
 add_test(NAME kiface_adapter_forwarding COMMAND kua_kiface_adapter_test)
 set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
+
+add_test(NAME native_module_loader COMMAND kua_module_loader_test $<TARGET_FILE:kua_test_native_module>)
+set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
 
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME python_modloader_unit

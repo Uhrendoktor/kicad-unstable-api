@@ -177,6 +177,7 @@ def main() -> int:
         proxy_sources = [
             repository_src / "kiface_proxy.cpp",
             repository_src / "kiface_adapter.cpp",
+            repository_src / "module_loader.cpp",
             repository_src / "editor_api.cpp",
             repository_src / "property_grid_api.cpp",
             repository_src / "aui_api.cpp",
