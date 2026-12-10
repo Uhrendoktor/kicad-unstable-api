@@ -29,6 +29,7 @@ set_target_properties(kua_test_extension PROPERTIES
 # the synthetic test extension so a real editor can exercise its actual GAL.
 # The live-editor fixture is split into domain translation units; keep
 # runtime callbacks/results in the shared support module and orchestration small.
+# [full-editor-validation] Recheck split fixture compile and pinned live editors.
 add_library(kua_real_smoke_extension MODULE
     tests/native/test_real_smoke_extension.cpp
     tests/native/real_smoke_test_support.cpp
