@@ -81,13 +81,13 @@ bool is_primary_editor_frame(int class_id)
 
 struct LoadedExtension
 {
-    kua::proxy_internal::NativeModule module;
+    void* handle{};
     const KUA_ExtensionApi* api{};
 };
 
 std::vector<LoadedExtension> g_extensions;
 KUA_HostApi g_host_api{};
-kua::proxy_internal::NativeModule g_original_module;
+void* g_original_module_handle{};
 KIFACE* g_original_kiface{};
 bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
@@ -2083,7 +2083,7 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
         return false;
     }
 
-    g_original_module = std::move(original_module);
+    g_original_module_handle = original_module.release();
     g_original_kiface = original_kiface;
     *getter_out = getter;
     return true;
@@ -2096,7 +2096,7 @@ namespace kua::proxy_internal
 KIFACE* load_original_kiface(int* version, int kiway_version, PGM_BASE* program)
 {
     KIFACE_GETTER_FUNC* getter = nullptr;
-    if (!load_original(&getter, version, kiway_version, program))
+    if (!load_original(&getter, version, kiway_version, program) || !g_original_module_handle)
         return nullptr;
     return g_original_kiface;
 }
@@ -2168,7 +2168,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             continue;
         }
 
-        g_extensions.push_back({std::move(module), api});
+        g_extensions.push_back({module.release(), api});
         log_message(1,
                     ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
     }
@@ -2180,7 +2180,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
 void notify_extensions_window_created(const KUA_EditorContext& context)
 {
     for (const auto& extension : g_extensions) {
-        if (!extension.api || !extension.api->on_editor_window_created)
+        if (!extension.handle || !extension.api || !extension.api->on_editor_window_created)
             continue;
 
         // Extensions are invoked synchronously on the GUI thread. Production
@@ -2193,7 +2193,7 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
 void notify_extensions_reset()
 {
     for (const auto& extension : g_extensions) {
-        if (extension.api && extension.api->on_editor_reset)
+        if (extension.handle && extension.api && extension.api->on_editor_reset)
             extension.api->on_editor_reset(kEditorKind);
     }
 }
@@ -2212,7 +2212,7 @@ void shutdown_extensions()
     g_extensions_shutdown = true;
 
     for (auto it = g_extensions.rbegin(); it != g_extensions.rend(); ++it) {
-        if (it->api && it->api->shutdown) {
+        if (it->handle && it->api && it->api->shutdown) {
             if (std::getenv("KUA_SMOKE_LOG"))
                 log_message(1, "Smoke: invoking extension shutdown callback.");
             it->api->shutdown();

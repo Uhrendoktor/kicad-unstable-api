@@ -14,7 +14,7 @@ void module_loader_test_anchor()
 
 [[noreturn]] void fail(const std::string& message)
 {
-    std::cerr << "FAIL: " << message << '\\n';
+    std::cerr << "FAIL: " << message << '\n';
     std::exit(1);
 }
 
@@ -68,6 +68,11 @@ int main(int argc, char** argv)
     assigned.reset();
     check(!assigned, "reset did not unload the module handle");
 
-    std::cout << "PASS: native module path resolution, loading, symbol lookup and RAII ownership.\\n";
+    kua::proxy_internal::NativeModule retained(module_path);
+    void* retained_handle = retained.release();
+    check(!retained && retained_handle != nullptr,
+          "release did not transfer the process-lifetime module reference");
+
+    std::cout << "PASS: native module path resolution, loading, symbol lookup and RAII ownership.\n";
     return 0;
 }

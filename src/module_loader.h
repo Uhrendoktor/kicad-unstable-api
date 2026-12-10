@@ -9,7 +9,8 @@ using ModuleAnchor = void (*)();
 
 // Owns one native dynamic-library reference. Failed or rejected extension
 // candidates are unloaded automatically; successfully initialized extensions
-// retain their module for the lifetime of the host.
+// retain their module for the lifetime of the host. A released handle remains
+// mapped until the host process exits because native vtables may outlive KIFACE.
 class NativeModule final
 {
   public:
@@ -24,6 +25,7 @@ class NativeModule final
 
     bool open(const std::filesystem::path& path);
     void reset() noexcept;
+    void* release() noexcept;
     void* symbol(const char* name) const noexcept;
     explicit operator bool() const noexcept;
 

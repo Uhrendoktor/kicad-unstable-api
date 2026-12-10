@@ -69,6 +69,11 @@ void NativeModule::reset() noexcept
     m_handle = nullptr;
 }
 
+void* NativeModule::release() noexcept
+{
+    return std::exchange(m_handle, nullptr);
+}
+
 void* NativeModule::symbol(const char* name) const noexcept
 {
     if (!m_handle || !name || !*name)
@@ -98,7 +103,7 @@ std::filesystem::path current_module_path(ModuleAnchor anchor)
                             reinterpret_cast<LPCWSTR>(anchor), &module))
         return {};
 
-    std::wstring buffer(32768, L'\\0');
+    std::wstring buffer(32768, L'\0');
     DWORD length = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
     if (length == 0 || static_cast<size_t>(length) >= buffer.size())
         return {};
