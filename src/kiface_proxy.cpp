@@ -2050,8 +2050,8 @@ KUA_HostApi make_host_api()
 
 bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_version, PGM_BASE* program)
 {
-    const auto proxy_path = kua::proxy_internal::current_module_path(
-        reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
+    const auto proxy_path =
+        kua::proxy_internal::current_module_path(reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
     if (proxy_path.empty()) {
         log_message(3, "Cannot resolve the loaded proxy module path.");
         return false;
@@ -2111,8 +2111,8 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         return;
     g_extensions_initialized = true;
 
-    const auto module_path = kua::proxy_internal::current_module_path(
-        reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
+    const auto module_path =
+        kua::proxy_internal::current_module_path(reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
     if (module_path.empty())
         return;
 

@@ -16,24 +16,15 @@
 namespace kua::proxy_internal
 {
 
-NativeModule::NativeModule(const std::filesystem::path& path)
-{
-    open(path);
-}
+NativeModule::NativeModule(const std::filesystem::path& path) { open(path); }
 
-NativeModule::~NativeModule()
-{
-    reset();
-}
+NativeModule::~NativeModule() { reset(); }
 
-NativeModule::NativeModule(NativeModule&& other) noexcept : m_handle(std::exchange(other.m_handle, nullptr))
-{
-}
+NativeModule::NativeModule(NativeModule&& other) noexcept : m_handle(std::exchange(other.m_handle, nullptr)) {}
 
 NativeModule& NativeModule::operator=(NativeModule&& other) noexcept
 {
-    if (this != &other)
-    {
+    if (this != &other) {
         reset();
         m_handle = std::exchange(other.m_handle, nullptr);
     }
@@ -71,10 +62,7 @@ void NativeModule::reset() noexcept
     m_handle = nullptr;
 }
 
-void* NativeModule::release() noexcept
-{
-    return std::exchange(m_handle, nullptr);
-}
+void* NativeModule::release() noexcept { return std::exchange(m_handle, nullptr); }
 
 void* NativeModule::symbol(const char* name) const noexcept
 {
@@ -88,10 +76,7 @@ void* NativeModule::symbol(const char* name) const noexcept
 #endif
 }
 
-NativeModule::operator bool() const noexcept
-{
-    return m_handle != nullptr;
-}
+NativeModule::operator bool() const noexcept { return m_handle != nullptr; }
 
 std::filesystem::path current_module_path(ModuleAnchor anchor)
 {
@@ -100,8 +85,7 @@ std::filesystem::path current_module_path(ModuleAnchor anchor)
 
 #if defined(_WIN32)
     HMODULE module = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<LPCWSTR>(anchor), &module))
         return {};
 
