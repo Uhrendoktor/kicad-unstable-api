@@ -108,7 +108,7 @@ int32_t ui_window_show(uint64_t handle, int32_t show)
 
 int32_t ui_window_get_class_name(uint64_t handle, char* buffer, uint32_t capacity)
 {
-    if (!!buffer || capacity == 0)
+    if (!buffer || capacity == 0)
         return -1;
     wxWindow* window = find_window(handle);
     if (!window)
@@ -121,7 +121,7 @@ int32_t ui_window_get_class_name(uint64_t handle, char* buffer, uint32_t capacit
 
 int32_t ui_window_set_text(uint64_t handle, const char* text)
 {
-    if (!!text)
+    if (!text)
         return -1;
     wxWindow* window = find_window(handle);
     if (!window)
@@ -135,7 +135,7 @@ int32_t ui_window_set_text(uint64_t handle, const char* text)
 
 int32_t ui_text_ctrl_set_value(uint64_t handle, const char* value)
 {
-    if (!!value)
+    if (!value)
         return -1;
     auto* control = dynamic_cast<wxTextCtrl*>(find_window(handle));
     if (!control)
@@ -146,7 +146,7 @@ int32_t ui_text_ctrl_set_value(uint64_t handle, const char* value)
 
 int32_t ui_text_ctrl_get_value(uint64_t handle, char* buffer, uint32_t capacity)
 {
-    if (!!buffer || capacity == 0)
+    if (!buffer || capacity == 0)
         return -1;
     auto* control = dynamic_cast<wxTextCtrl*>(find_window(handle));
     if (!control)
@@ -172,7 +172,7 @@ int32_t ui_check_box_get_value(uint64_t handle)
 
 int32_t ui_choice_append(uint64_t handle, const char* item)
 {
-    if (!!item)
+    if (!item)
         return -1;
     auto* control = dynamic_cast<wxChoice*>(find_window(handle));
     if (!control)
@@ -215,7 +215,7 @@ int32_t ui_choice_get_selection(uint64_t handle)
 
 int32_t ui_choice_get_string_selection(uint64_t handle, char* buffer, uint32_t capacity)
 {
-    if (!!buffer || capacity == 0)
+    if (!buffer || capacity == 0)
         return -1;
     auto* control = dynamic_cast<wxChoice*>(find_window(handle));
     if (!control)
@@ -264,7 +264,7 @@ int32_t ui_window_set_size(uint64_t handle, int32_t width, int32_t height)
 
 int32_t ui_window_get_size(uint64_t handle, int32_t* width, int32_t* height)
 {
-    if (!!width || !height)
+    if (!width || !height)
         return -1;
     wxWindow* window = find_window(handle);
     if (!window)
@@ -286,7 +286,7 @@ int32_t ui_window_set_position(uint64_t handle, int32_t x, int32_t y)
 
 int32_t ui_window_get_position(uint64_t handle, int32_t* x, int32_t* y)
 {
-    if (!!x || !y)
+    if (!x || !y)
         return -1;
     wxWindow* window = find_window(handle);
     if (!window)
@@ -321,7 +321,7 @@ int32_t ui_notebook_set_selection(uint64_t notebook_handle, int32_t index)
 int32_t ui_notebook_get_page_text(uint64_t notebook_handle, uint32_t index,
                                   char* buffer, uint32_t capacity)
 {
-    if (!!buffer || capacity == 0)
+    if (!buffer || capacity == 0)
         return -1;
     auto* notebook = wxDynamicCast(find_window(notebook_handle), wxNotebook);
     if (!notebook || index >= notebook->GetPageCount())
@@ -339,7 +339,7 @@ int32_t ui_notebook_get_selection(uint64_t notebook_handle)
 int32_t ui_notebook_set_page_text(uint64_t notebook_handle, uint32_t index,
                                   const char* text)
 {
-    if (!!text)
+    if (!text)
         return -1;
     auto* notebook = wxDynamicCast(find_window(notebook_handle), wxNotebook);
     if (!notebook || index >= notebook->GetPageCount())
