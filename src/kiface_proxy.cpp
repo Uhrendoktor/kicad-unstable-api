@@ -4710,11 +4710,11 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
         return false;
 
     const auto frame_state = g_editor_frames.find(frame);
-    if (frame_state == g_editor_frames.end() || !frame_state->second.canvas ||
-        !frame_state->second.view ||
-        frame_state->second.canvas->GetView() != frame_state->second.view)
+    if (frame_state == g_editor_frames.end())
         return false;
 
+    // Document and selection APIs need a live editor frame, but not a GAL
+    // context. View APIs validate the borrowed canvas/view pair separately.
     *access = {frame, frame_state->second.canvas, frame_state->second.view};
     return true;
 #endif
