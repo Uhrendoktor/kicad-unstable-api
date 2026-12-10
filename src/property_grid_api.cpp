@@ -24,7 +24,6 @@ wxPropertyGrid* find_grid(uint64_t grid_handle)
     return static_cast<wxPropertyGrid*>(resolve_property_grid_handle(grid_handle));
 }
 
-
 template <typename Factory>
 int32_t append_property(uint64_t grid_handle, const char* label, const char* name, Factory factory)
 {
@@ -62,8 +61,8 @@ int32_t set_typed_property(uint64_t grid_handle, const char* name, const char* e
 }
 
 template <typename Value, typename Getter>
-int32_t get_typed_property(uint64_t grid_handle, const char* name, const char* expected_type,
-                           Value* output, Getter getter)
+int32_t get_typed_property(uint64_t grid_handle, const char* name, const char* expected_type, Value* output,
+                           Getter getter)
 {
     if (!name || !output)
         return -1;
@@ -84,8 +83,7 @@ int32_t get_typed_property(uint64_t grid_handle, const char* name, const char* e
     return 1;
 }
 
-int32_t set_property_attribute(uint64_t grid_handle, const char* name, const char* attribute,
-                               const wxVariant& value)
+int32_t set_property_attribute(uint64_t grid_handle, const char* name, const char* attribute, const wxVariant& value)
 {
     if (!name || !*name || !attribute || !*attribute)
         return -1;
@@ -103,8 +101,8 @@ int32_t set_property_attribute(uint64_t grid_handle, const char* name, const cha
 }
 
 template <typename Value, typename Getter>
-int32_t get_property_attribute(uint64_t grid_handle, const char* name, const char* attribute,
-                               const char* expected_type, Value* output, Getter getter)
+int32_t get_property_attribute(uint64_t grid_handle, const char* name, const char* attribute, const char* expected_type,
+                               Value* output, Getter getter)
 {
     if (!name || !*name || !attribute || !*attribute || !output)
         return -1;
@@ -126,8 +124,8 @@ int32_t get_property_attribute(uint64_t grid_handle, const char* name, const cha
 }
 
 template <typename Factory>
-int32_t append_property_in_category(uint64_t grid_handle, const char* category_name,
-                                    const char* label, const char* name, Factory factory)
+int32_t append_property_in_category(uint64_t grid_handle, const char* category_name, const char* label,
+                                    const char* name, Factory factory)
 {
     if (!category_name || !*category_name || !label || !name || !*name)
         return -1;
@@ -140,8 +138,7 @@ int32_t append_property_in_category(uint64_t grid_handle, const char* category_n
     if (!parent || !parent->IsCategory() || grid->GetProperty(wxString::FromUTF8(name)))
         return -1;
 
-    wxPGProperty* property = grid->AppendIn(
-        parent, factory(wxString::FromUTF8(label), wxString::FromUTF8(name)));
+    wxPGProperty* property = grid->AppendIn(parent, factory(wxString::FromUTF8(label), wxString::FromUTF8(name)));
     if (!property)
         return -1;
 
@@ -150,8 +147,8 @@ int32_t append_property_in_category(uint64_t grid_handle, const char* category_n
 }
 
 template <typename Factory>
-int32_t insert_property_before(uint64_t grid_handle, const char* before_name,
-                               const char* label, const char* name, Factory factory)
+int32_t insert_property_before(uint64_t grid_handle, const char* before_name, const char* label, const char* name,
+                               Factory factory)
 {
     if (!before_name || !*before_name || !label || !name || !*name)
         return -1;
@@ -164,28 +161,24 @@ int32_t insert_property_before(uint64_t grid_handle, const char* before_name,
     if (!before || !before->GetParent() || grid->GetProperty(wxString::FromUTF8(name)))
         return -1;
 
-    wxPGProperty* inserted = grid->Insert(
-        before, factory(wxString::FromUTF8(label), wxString::FromUTF8(name)));
+    wxPGProperty* inserted = grid->Insert(before, factory(wxString::FromUTF8(label), wxString::FromUTF8(name)));
     return inserted ? 1 : -1;
 }
 
 } // namespace
 
-int32_t ui_property_grid_append_string(uint64_t grid_handle, const char* label,
-                                       const char* name, const char* value)
+int32_t ui_property_grid_append_string(uint64_t grid_handle, const char* label, const char* name, const char* value)
 {
     if (!value)
         return -1;
 
     return append_property(grid_handle, label, name,
                            [value](const wxString& property_label, const wxString& property_name) {
-                               return new wxStringProperty(property_label, property_name,
-                                                           wxString::FromUTF8(value));
+                               return new wxStringProperty(property_label, property_name, wxString::FromUTF8(value));
                            });
 }
 
-int32_t ui_property_grid_append_bool(uint64_t grid_handle, const char* label,
-                                     const char* name, int32_t value)
+int32_t ui_property_grid_append_bool(uint64_t grid_handle, const char* label, const char* name, int32_t value)
 {
     return append_property(grid_handle, label, name,
                            [value](const wxString& property_label, const wxString& property_name) {
@@ -193,21 +186,18 @@ int32_t ui_property_grid_append_bool(uint64_t grid_handle, const char* label,
                            });
 }
 
-int32_t ui_property_grid_append_int(uint64_t grid_handle, const char* label,
-                                    const char* name, int64_t value)
+int32_t ui_property_grid_append_int(uint64_t grid_handle, const char* label, const char* name, int64_t value)
 {
     if (value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
 
     return append_property(grid_handle, label, name,
                            [value](const wxString& property_label, const wxString& property_name) {
-                               return new wxIntProperty(property_label, property_name,
-                                                         static_cast<long>(value));
+                               return new wxIntProperty(property_label, property_name, static_cast<long>(value));
                            });
 }
 
-int32_t ui_property_grid_append_float(uint64_t grid_handle, const char* label,
-                                      const char* name, double value)
+int32_t ui_property_grid_append_float(uint64_t grid_handle, const char* label, const char* name, double value)
 {
     if (!std::isfinite(value))
         return -1;
@@ -225,13 +215,11 @@ int32_t ui_property_grid_set_string(uint64_t grid_handle, const char* name, cons
     auto* grid = find_grid(grid_handle);
     if (!grid)
         return -1;
-    grid->SetPropertyValue(
-        wxString::FromUTF8(name), wxString::FromUTF8(value));
+    grid->SetPropertyValue(wxString::FromUTF8(name), wxString::FromUTF8(value));
     return 1;
 }
 
-int32_t ui_property_grid_get_string(uint64_t grid_handle, const char* name,
-                                    char* buffer, uint32_t capacity)
+int32_t ui_property_grid_get_string(uint64_t grid_handle, const char* name, char* buffer, uint32_t capacity)
 {
     if (!name || !buffer || capacity == 0)
         return -1;
@@ -261,10 +249,9 @@ int32_t ui_property_grid_delete(uint64_t grid_handle, const char* name)
 
 int32_t ui_property_grid_set_bool(uint64_t grid_handle, const char* name, int32_t value)
 {
-    return set_typed_property(grid_handle, name, "bool",
-                              [value](wxPropertyGrid* grid, wxPGProperty* property) {
-                                  grid->SetPropertyValue(property, value != 0);
-                              });
+    return set_typed_property(grid_handle, name, "bool", [value](wxPropertyGrid* grid, wxPGProperty* property) {
+        grid->SetPropertyValue(property, value != 0);
+    });
 }
 
 int32_t ui_property_grid_get_bool(uint64_t grid_handle, const char* name, int32_t* value)
@@ -278,18 +265,15 @@ int32_t ui_property_grid_set_int(uint64_t grid_handle, const char* name, int64_t
     if (value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
 
-    return set_typed_property(grid_handle, name, "long",
-                              [value](wxPropertyGrid* grid, wxPGProperty* property) {
-                                  grid->SetPropertyValue(property, static_cast<long>(value));
-                              });
+    return set_typed_property(grid_handle, name, "long", [value](wxPropertyGrid* grid, wxPGProperty* property) {
+        grid->SetPropertyValue(property, static_cast<long>(value));
+    });
 }
 
 int32_t ui_property_grid_get_int(uint64_t grid_handle, const char* name, int64_t* value)
 {
     return get_typed_property(grid_handle, name, "long", value,
-                              [](const wxVariant& current) {
-                                  return static_cast<int64_t>(current.GetLong());
-                              });
+                              [](const wxVariant& current) { return static_cast<int64_t>(current.GetLong()); });
 }
 
 int32_t ui_property_grid_set_float(uint64_t grid_handle, const char* name, double value)
@@ -297,10 +281,9 @@ int32_t ui_property_grid_set_float(uint64_t grid_handle, const char* name, doubl
     if (!std::isfinite(value))
         return -1;
 
-    return set_typed_property(grid_handle, name, "double",
-                              [value](wxPropertyGrid* grid, wxPGProperty* property) {
-                                  grid->SetPropertyValue(property, value);
-                              });
+    return set_typed_property(grid_handle, name, "double", [value](wxPropertyGrid* grid, wxPGProperty* property) {
+        grid->SetPropertyValue(property, value);
+    });
 }
 
 int32_t ui_property_grid_get_float(uint64_t grid_handle, const char* name, double* value)
@@ -373,8 +356,7 @@ int32_t ui_property_grid_set_attribute_string(uint64_t grid_handle, const char* 
     if (!value)
         return -1;
 
-    return set_property_attribute(grid_handle, name, attribute,
-                                  wxVariant(wxString::FromUTF8(value)));
+    return set_property_attribute(grid_handle, name, attribute, wxVariant(wxString::FromUTF8(value)));
 }
 
 int32_t ui_property_grid_get_attribute_string(uint64_t grid_handle, const char* name,
@@ -385,9 +367,8 @@ int32_t ui_property_grid_get_attribute_string(uint64_t grid_handle, const char* 
         return -1;
 
     wxString value;
-    const int32_t result = get_property_attribute(
-        grid_handle, name, attribute, "string", &value,
-        [](const wxVariant& current) { return current.GetString(); });
+    const int32_t result = get_property_attribute(grid_handle, name, attribute, "string", &value,
+                                                  [](const wxVariant& current) { return current.GetString(); });
     if (result != 1)
         return result;
 
@@ -404,9 +385,8 @@ int32_t ui_property_grid_set_attribute_bool(uint64_t grid_handle, const char* na
 int32_t ui_property_grid_get_attribute_bool(uint64_t grid_handle, const char* name,
                                             const char* attribute, int32_t* value)
 {
-    return get_property_attribute(
-        grid_handle, name, attribute, "bool", value,
-        [](const wxVariant& current) { return current.GetBool() ? 1 : 0; });
+    return get_property_attribute(grid_handle, name, attribute, "bool", value,
+                                  [](const wxVariant& current) { return current.GetBool() ? 1 : 0; });
 }
 
 int32_t ui_property_grid_set_attribute_int(uint64_t grid_handle, const char* name,
@@ -415,16 +395,14 @@ int32_t ui_property_grid_set_attribute_int(uint64_t grid_handle, const char* nam
     if (value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
 
-    return set_property_attribute(grid_handle, name, attribute,
-                                  wxVariant(static_cast<long>(value)));
+    return set_property_attribute(grid_handle, name, attribute, wxVariant(static_cast<long>(value)));
 }
 
 int32_t ui_property_grid_get_attribute_int(uint64_t grid_handle, const char* name,
                                            const char* attribute, int64_t* value)
 {
-    return get_property_attribute(
-        grid_handle, name, attribute, "long", value,
-        [](const wxVariant& current) { return static_cast<int64_t>(current.GetLong()); });
+    return get_property_attribute(grid_handle, name, attribute, "long", value,
+                                  [](const wxVariant& current) { return static_cast<int64_t>(current.GetLong()); });
 }
 
 int32_t ui_property_grid_set_attribute_float(uint64_t grid_handle, const char* name,
@@ -439,9 +417,8 @@ int32_t ui_property_grid_set_attribute_float(uint64_t grid_handle, const char* n
 int32_t ui_property_grid_get_attribute_float(uint64_t grid_handle, const char* name,
                                              const char* attribute, double* value)
 {
-    return get_property_attribute(
-        grid_handle, name, attribute, "double", value,
-        [](const wxVariant& current) { return current.GetDouble(); });
+    return get_property_attribute(grid_handle, name, attribute, "double", value,
+                                  [](const wxVariant& current) { return current.GetDouble(); });
 }
 
 int32_t ui_property_grid_clear_attribute(uint64_t grid_handle, const char* name,
@@ -473,21 +450,20 @@ int32_t ui_property_grid_append_string_in_category(uint64_t grid_handle, const c
     if (!value)
         return -1;
 
-    return append_property_in_category(
-        grid_handle, category_name, label, name,
-        [value](const wxString& property_label, const wxString& property_name) {
-            return new wxStringProperty(property_label, property_name, wxString::FromUTF8(value));
-        });
+    return append_property_in_category(grid_handle, category_name, label, name,
+                                       [value](const wxString& property_label, const wxString& property_name) {
+                                           return new wxStringProperty(property_label, property_name,
+                                                                       wxString::FromUTF8(value));
+                                       });
 }
 
 int32_t ui_property_grid_append_bool_in_category(uint64_t grid_handle, const char* category_name,
                                                  const char* label, const char* name, int32_t value)
 {
-    return append_property_in_category(
-        grid_handle, category_name, label, name,
-        [value](const wxString& property_label, const wxString& property_name) {
-            return new wxBoolProperty(property_label, property_name, value != 0);
-        });
+    return append_property_in_category(grid_handle, category_name, label, name,
+                                       [value](const wxString& property_label, const wxString& property_name) {
+                                           return new wxBoolProperty(property_label, property_name, value != 0);
+                                       });
 }
 
 int32_t ui_property_grid_append_int_in_category(uint64_t grid_handle, const char* category_name,
@@ -496,11 +472,11 @@ int32_t ui_property_grid_append_int_in_category(uint64_t grid_handle, const char
     if (value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
 
-    return append_property_in_category(
-        grid_handle, category_name, label, name,
-        [value](const wxString& property_label, const wxString& property_name) {
-            return new wxIntProperty(property_label, property_name, static_cast<long>(value));
-        });
+    return append_property_in_category(grid_handle, category_name, label, name,
+                                       [value](const wxString& property_label, const wxString& property_name) {
+                                           return new wxIntProperty(property_label, property_name,
+                                                                    static_cast<long>(value));
+                                       });
 }
 
 int32_t ui_property_grid_append_float_in_category(uint64_t grid_handle, const char* category_name,
@@ -509,11 +485,10 @@ int32_t ui_property_grid_append_float_in_category(uint64_t grid_handle, const ch
     if (!std::isfinite(value))
         return -1;
 
-    return append_property_in_category(
-        grid_handle, category_name, label, name,
-        [value](const wxString& property_label, const wxString& property_name) {
-            return new wxFloatProperty(property_label, property_name, value);
-        });
+    return append_property_in_category(grid_handle, category_name, label, name,
+                                       [value](const wxString& property_label, const wxString& property_name) {
+                                           return new wxFloatProperty(property_label, property_name, value);
+                                       });
 }
 
 int32_t ui_property_grid_get_property_index(uint64_t grid_handle, const char* name)
@@ -539,8 +514,7 @@ int32_t ui_property_grid_insert_string_before(uint64_t grid_handle, const char* 
         return -1;
 
     return insert_property_before(
-        grid_handle, before_name, label, name,
-        [value](const wxString& property_label, const wxString& property_name) {
+        grid_handle, before_name, label, name, [value](const wxString& property_label, const wxString& property_name) {
             return new wxStringProperty(property_label, property_name, wxString::FromUTF8(value));
         });
 }
@@ -548,11 +522,10 @@ int32_t ui_property_grid_insert_string_before(uint64_t grid_handle, const char* 
 int32_t ui_property_grid_insert_bool_before(uint64_t grid_handle, const char* before_name,
                                             const char* label, const char* name, int32_t value)
 {
-    return insert_property_before(
-        grid_handle, before_name, label, name,
-        [value](const wxString& property_label, const wxString& property_name) {
-            return new wxBoolProperty(property_label, property_name, value != 0);
-        });
+    return insert_property_before(grid_handle, before_name, label, name,
+                                  [value](const wxString& property_label, const wxString& property_name) {
+                                      return new wxBoolProperty(property_label, property_name, value != 0);
+                                  });
 }
 
 int32_t ui_property_grid_insert_int_before(uint64_t grid_handle, const char* before_name,
@@ -561,11 +534,10 @@ int32_t ui_property_grid_insert_int_before(uint64_t grid_handle, const char* bef
     if (value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
 
-    return insert_property_before(
-        grid_handle, before_name, label, name,
-        [value](const wxString& property_label, const wxString& property_name) {
-            return new wxIntProperty(property_label, property_name, static_cast<long>(value));
-        });
+    return insert_property_before(grid_handle, before_name, label, name,
+                                  [value](const wxString& property_label, const wxString& property_name) {
+                                      return new wxIntProperty(property_label, property_name, static_cast<long>(value));
+                                  });
 }
 
 int32_t ui_property_grid_insert_float_before(uint64_t grid_handle, const char* before_name,
@@ -574,11 +546,10 @@ int32_t ui_property_grid_insert_float_before(uint64_t grid_handle, const char* b
     if (!std::isfinite(value))
         return -1;
 
-    return insert_property_before(
-        grid_handle, before_name, label, name,
-        [value](const wxString& property_label, const wxString& property_name) {
-            return new wxFloatProperty(property_label, property_name, value);
-        });
+    return insert_property_before(grid_handle, before_name, label, name,
+                                  [value](const wxString& property_label, const wxString& property_name) {
+                                      return new wxFloatProperty(property_label, property_name, value);
+                                  });
 }
 
 
