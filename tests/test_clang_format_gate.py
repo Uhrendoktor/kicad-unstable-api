@@ -99,7 +99,7 @@ class ClangFormatGateTests(unittest.TestCase):
         command = run.call_args.args[0]
         self.assertIn("--lines=4:8", command)
         self.assertIn("--lines=20:22", command)
-        self.assertEqual(command[-1], "src/proxy.cpp")
+        self.assertEqual(Path(command[-1]), Path("src/proxy.cpp"))
 
     @patch("tools.check_clang_format.subprocess.run")
     def test_zero_sha_uses_head_parent_for_first_push_comparison(self, run) -> None:
