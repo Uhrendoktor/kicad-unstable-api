@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check KIFACE virtual-method order against a pinned KiCad source header.
+"""Check KIFACE adapter forwarding order against a pinned KiCad source header.
 
 This is a vtable-order guard, not a substitute for compiling the production
 proxy against the exact KiCad headers and matching toolchain.
@@ -57,7 +57,7 @@ def virtual_method_names(source: str) -> list[str]:
     return names
 
 
-def proxy_override_names(source: str) -> list[str]:
+def adapter_override_names(source: str) -> list[str]:
     block = extract_block(source, "class KIFACE_PROXY")
     return re.findall(
         r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?override\b",
@@ -83,14 +83,14 @@ def verify(kicad_header: str) -> str:
         )
 
     required = [name for name in upstream if name != "~KIFACE"]
-    overrides = proxy_override_names(
-        (ROOT / "src/kiface_proxy.cpp").read_text(encoding="utf-8")
+    overrides = adapter_override_names(
+        (ROOT / "src/kiface_adapter.cpp").read_text(encoding="utf-8")
     )
     missing_overrides = sorted(set(required) - set(overrides))
     unexpected_overrides = sorted(set(overrides) - set(required))
     if missing_overrides or unexpected_overrides:
         raise ValueError(
-            f"Proxy KIFACE overrides mismatch; missing={missing_overrides}, "
+            f"KIFACE adapter overrides mismatch; missing={missing_overrides}, "
             f"unexpected={unexpected_overrides}"
         )
 
@@ -103,7 +103,7 @@ def verify(kicad_header: str) -> str:
 
     return (
         f"PASS: {len(upstream)} KIFACE virtual entries (including destructor); "
-        f"{len(required)} proxy overrides and test dispatches match KiCad "
+        f"{len(required)} adapter overrides and test dispatches match KiCad "
         f"{KICAD_SOURCE_SHA}."
     )
 

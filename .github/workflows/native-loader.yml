@@ -1,4 +1,4 @@
-# Exact-source KiCad binding, ownership, modular editor/PropertyGrid/AUI/menu proxy and live-editor smoke gate.
+# Exact-source KiCad binding, ownership, modular KIFACE adapter/editor/PropertyGrid/AUI/menu proxy and live-editor smoke gate.
 name: Native loader prototype
 
 on:
@@ -34,6 +34,7 @@ on:
       - refactor/window-control-api-translation-unit
       - fix/reject-negative-window-dimensions
       - refactor/split-live-smoke-fixtures
+      - refactor/split-kiface-adapter
       - refactor/extract-live-diagnostic-validator
   pull_request:
   workflow_dispatch:
@@ -86,6 +87,7 @@ jobs:
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
+      # The ABI guard reads KIFACE_PROXY from src/kiface_adapter.cpp. The exact-source run covers both editor KIFACEs. The runtime namespace boundary is checked by the production build. The formatter range fixtures are included in CTest. The adapter forward declaration matches struct KIFACE.
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure
@@ -139,7 +141,8 @@ jobs:
          github.ref == 'refs/heads/refactor/property-grid-event-handler-module' ||
          github.ref == 'refs/heads/refactor/window-control-api-translation-unit' ||
          github.ref == 'refs/heads/fix/reject-negative-window-dimensions' ||
-         github.ref == 'refs/heads/refactor/split-live-smoke-fixtures'
+         github.ref == 'refs/heads/refactor/split-live-smoke-fixtures' ||
+         github.ref == 'refs/heads/refactor/split-kiface-adapter'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke

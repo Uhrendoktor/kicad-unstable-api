@@ -72,6 +72,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         }
         proxy_sources = [
             ROOT / "src" / "kiface_proxy.cpp",
+            ROOT / "src" / "kiface_adapter.cpp",
             ROOT / "src" / "editor_api.cpp",
             ROOT / "src" / "property_grid_api.cpp",
             ROOT / "src" / "aui_api.cpp",
@@ -97,11 +98,13 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertIn(str(proxy_sources[3]), command)
         self.assertIn(str(proxy_sources[4]), command)
         self.assertIn(str(proxy_sources[5]), command)
+        self.assertIn(str(proxy_sources[6]), command)
         self.assertLess(command.index(str(proxy_sources[0])), command.index(str(proxy_sources[1])))
         self.assertLess(command.index(str(proxy_sources[1])), command.index(str(proxy_sources[2])))
         self.assertLess(command.index(str(proxy_sources[2])), command.index(str(proxy_sources[3])))
         self.assertLess(command.index(str(proxy_sources[3])), command.index(str(proxy_sources[4])))
         self.assertLess(command.index(str(proxy_sources[4])), command.index(str(proxy_sources[5])))
+        self.assertLess(command.index(str(proxy_sources[5])), command.index(str(proxy_sources[6])))
         self.assertIn(str(self.root / "libkigal.so.9.0.0"), command)
         self.assertIn("-Wl,-rpath,$ORIGIN/../common/gal", command)
         self.assertIn("-ldl", command)
