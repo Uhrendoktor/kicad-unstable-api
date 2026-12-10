@@ -70,6 +70,18 @@ jobs:
           KUA_FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '0000000000000000000000000000000000000000' }}
           KUA_FORMAT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: python tools/check_clang_format.py
+      - name: Export formatter preview after a format failure
+        if: failure() && matrix.os == 'ubuntu-latest'
+        env:
+          KUA_FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '0000000000000000000000000000000000000000' }}
+          KUA_FORMAT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python tools/export_clang_format_preview.py build/clang-format-preview
+      - name: Upload formatter preview
+        if: failure() && matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: clang-format-preview
+          path: build/clang-format-preview/
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure
