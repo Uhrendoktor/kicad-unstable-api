@@ -163,10 +163,9 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, const KUA_Edito
     const int32_t get_window_position = panel ? state.host->ui_window_get_position(panel, &window_x, &window_y) : -1;
     common_window_ops_ok = disable_window > 0 && enable_window > 0 && raise_window > 0 && focus_text > 0 &&
                            set_window_size > 0 && get_window_size > 0 && window_width == 321 && window_height == 213 &&
-                           reject_negative_width == -1 && reject_negative_height == -1 &&
-                           get_size_after_invalid > 0 && width_after_invalid_sizes == 321 &&
-                           height_after_invalid_sizes == 213 && set_window_position > 0 &&
-                           get_window_position > 0 && window_x == 37 && window_y == 41;
+                           reject_negative_width == -1 && reject_negative_height == -1 && get_size_after_invalid > 0 &&
+                           width_after_invalid_sizes == 321 && height_after_invalid_sizes == 213 &&
+                           set_window_position > 0 && get_window_position > 0 && window_x == 37 && window_y == 41;
     native_controls_ok = text_control_ok && check_box_ok && choice_control_ok && common_window_ops_ok;
 
     int sizer_replacement_ok = 1;
