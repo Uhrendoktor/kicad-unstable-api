@@ -22,6 +22,7 @@ on:
       - feature/selection-identity
       - feature/native-view-zoom-pan
       - feature/selection-identity-validation
+      - feature/native-selection-observers
       - feature/aui-pane-serialization-maximize
       - feature/aui-pane-presets-icons
       - feature/menu-bar-replace-ownership
@@ -91,6 +92,7 @@ jobs:
       ((github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
         github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
         github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
+        github.ref == 'refs/heads/feature/native-selection-observers' ||
         github.ref == 'refs/heads/fix/main-clang-format' ||
         github.ref == 'refs/heads/fix/format-check-authored-lines') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
@@ -182,7 +184,8 @@ jobs:
          github.ref == 'refs/heads/refactor/split-kiface-adapter' ||
          github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
          github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
-         github.ref == 'refs/heads/refactor/extract-extension-runtime'
+         github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
+         github.ref == 'refs/heads/feature/native-selection-observers'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke

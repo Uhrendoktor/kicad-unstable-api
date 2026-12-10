@@ -221,6 +221,15 @@ typedef struct KUA_AuiPaneDetails
  * Overlay coordinates are KiCad world coordinates (internal units), not pixels.
  * Handles are host-owned and must only be used on the editor GUI thread.
  */
+typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind,
+                                             void* user_data);
+
+typedef enum KUA_UiSelectionEventKind
+{
+    KUA_UI_SELECTION_CHANGED = 1,
+    KUA_UI_SELECTION_MODIFIED = 2
+} KUA_UiSelectionEventKind;
+
 typedef struct KUA_HostApi
 {
     uint32_t abi_version;
@@ -629,6 +638,13 @@ typedef struct KUA_HostApi
        or any other value to veto. Use ui_property_grid_unbind_event() for teardown. */
     uint64_t (*ui_property_grid_bind_changing_event)(
         uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data);
+
+    /* Append-only, passive observer of native TOOL_MANAGER selection messages.
+       Callback is synchronous on the GUI thread and may query selection snapshots. */
+    uint64_t (*ui_selection_observe)(uint64_t editor_frame,
+                                    KUA_UiSelectionEventCallback callback,
+                                    void* user_data);
+    int32_t (*ui_selection_unobserve)(uint64_t observer);
 } KUA_HostApi;
 
 typedef struct KUA_ExtensionApi

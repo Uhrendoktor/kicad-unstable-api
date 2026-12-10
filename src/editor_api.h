@@ -31,6 +31,11 @@ int32_t ui_board_get_item_counts(uint64_t editor_frame_handle,
                                  uint64_t* drawing_count,
                                  uint64_t* zone_count);
 int32_t ui_selection_get_count(uint64_t editor_frame_handle);
+uint64_t ui_selection_observe(uint64_t editor_frame,
+                              KUA_UiSelectionEventCallback callback, void* user_data);
+int32_t ui_selection_unobserve(uint64_t observer);
+void ui_selection_forget_frame(void* frame);
+
 int32_t ui_selection_get_item_identity(
     uint64_t editor_frame_handle, uint32_t index,
     char* item_uuid, uint32_t item_uuid_capacity,

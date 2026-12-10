@@ -1,5 +1,6 @@
 #include "kicad_unstable_api/extension_api.h"
 #include "editor_api.h"
+#include "selection_api.h"
 #include "property_grid_api.h"
 #include "aui_api.h"
 #include "menu_api.h"
@@ -332,6 +333,7 @@ uint64_t register_ui_window(wxWindow* window, void* frame)
 
 void forget_ui_handles_for_frame(void* frame)
 {
+    kua::proxy_internal::ui_selection_forget_frame(frame);
     remove_menu_bindings_for_window(static_cast<wxWindow*>(frame));
     remove_property_grid_bindings_for_window(static_cast<wxWindow*>(frame));
     clear_window_observers_for_frame(static_cast<wxWindow*>(frame));
@@ -2031,6 +2033,8 @@ KUA_HostApi make_host_api_internal()
     host.ui_view_set_scale = &kua::proxy_internal::ui_view_set_scale;
     host.ui_view_set_center = &kua::proxy_internal::ui_view_set_center;
     host.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
+    host.ui_selection_observe = &kua::proxy_internal::ui_selection_observe;
+    host.ui_selection_unobserve = &kua::proxy_internal::ui_selection_unobserve;
     return host;
 }
 
