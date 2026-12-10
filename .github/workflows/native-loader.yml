@@ -72,7 +72,7 @@ jobs:
          github.ref == 'refs/heads/feature/native-view-zoom-pan' ||
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||
-         github.ref == 'refs/heads/feature/aui-pane-presets-icons'
+         github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
          github.ref == 'refs/heads/feature/menu-bar-replace-ownership'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
