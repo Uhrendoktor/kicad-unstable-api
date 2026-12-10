@@ -306,8 +306,7 @@ void invalidate_ui_owner_handles(wxWindow* owner_window)
     // destructor emits wxEVT_DESTROY. Revoke those borrowed handles before
     // invoking extension observers; retain the window's own handle so the
     // DESTROYING callback can inspect the native window itself.
-    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();)
-    {
+    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         const bool is_owner_window_handle =
             it->second.kind == UiHandleKind::Window &&
             it->second.pointer == owner_window;
@@ -1776,8 +1775,7 @@ void destroy_owned_submenus_for_shutdown()
                 }
             }
 
-            if (submenu_item)
-            {
+            if (submenu_item) {
                 erase_menu_descendant_handles(submenu_handle);
                 parent_menu->Destroy(submenu_item);
             }
