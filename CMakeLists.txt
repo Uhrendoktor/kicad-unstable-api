@@ -27,6 +27,8 @@ set_target_properties(kua_test_extension PROPERTIES
 
 # Probe module used by tools/smoke_real_kicad.py. It remains separate from
 # the synthetic test extension so a real editor can exercise its actual GAL.
+# The live-editor fixture is split into domain translation units; keep
+# runtime callbacks/results in the shared support module and orchestration small.
 add_library(kua_real_smoke_extension MODULE
     tests/native/test_real_smoke_extension.cpp
     tests/native/real_smoke_test_support.cpp
