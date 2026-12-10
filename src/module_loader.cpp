@@ -9,6 +9,8 @@
 #include <dlfcn.h>
 #endif
 
+#include <cstddef>
+#include <string>
 #include <utility>
 
 namespace kua::proxy_internal
@@ -105,7 +107,7 @@ std::filesystem::path current_module_path(ModuleAnchor anchor)
 
     std::wstring buffer(32768, L'\0');
     DWORD length = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
-    if (length == 0 || static_cast<size_t>(length) >= buffer.size())
+    if (length == 0 || static_cast<std::size_t>(length) >= buffer.size())
         return {};
 
     buffer.resize(length);

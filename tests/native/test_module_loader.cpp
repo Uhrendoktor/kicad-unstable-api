@@ -61,7 +61,7 @@ int main(int argc, char** argv)
     kua::proxy_internal::NativeModule moved(std::move(module));
     check(!module && moved, "move construction did not transfer module ownership");
 
-    kua::proxy_internal::NativeModule assigned;
+    kua::proxy_internal::NativeModule assigned(module_path);
     assigned = std::move(moved);
     check(!moved && assigned, "move assignment did not transfer module ownership");
 
