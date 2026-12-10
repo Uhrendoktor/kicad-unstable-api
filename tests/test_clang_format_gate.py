@@ -74,7 +74,10 @@ class ClangFormatGateTests(unittest.TestCase):
 
         changed = changed_cpp_line_ranges("base-sha", "head-sha", self.repository_root)
 
-        self.assertEqual(changed, {Path("src/proxy.cpp"): [(10, 14), (32, 33)]})
+        self.assertEqual(
+            {path.as_posix(): ranges for path, ranges in changed.items()},
+            {"src/proxy.cpp": [(10, 14), (32, 33)]},
+        )
         self.assertEqual(
             git_output.call_args.args[0],
             ["diff", "--no-ext-diff", "--no-color", "--unified=0", "--no-renames", "base-sha...head-sha"],
