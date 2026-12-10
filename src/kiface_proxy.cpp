@@ -55,7 +55,7 @@
 #include <vector>
 
 #if defined(_WIN32)
-#  define NOMINMAX
+#define NOMINMAX
 #include <windows.h>
 using KUA_ModuleHandle = HMODULE;
 #else
@@ -64,9 +64,9 @@ using KUA_ModuleHandle = void*;
 #endif
 
 #if defined(_WIN32)
-#  define KUA_EXPORT __declspec(dllexport)
+#define KUA_EXPORT __declspec(dllexport)
 #else
-#  define KUA_EXPORT __attribute__((visibility("default")))
+#define KUA_EXPORT __attribute__((visibility("default")))
 #endif
 
 extern "C" KUA_EXPORT KIFACE* KIFACE_1(int* version, int kiway_version, PGM_BASE* program);
