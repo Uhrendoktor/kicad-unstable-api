@@ -132,7 +132,7 @@ def changed_cpp_line_ranges(
         if current_path is None or not line.startswith("@@"):
             continue
 
-        match = re.match(r"^@@ -\\d+(?:,\\d+)? \\+(\\d+)(?:,(\\d+))? @@", line)
+        match = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", line)
         if not match:
             continue
 
