@@ -19,9 +19,9 @@ This requires no custom KiCad executable, no special command-line arguments, no 
 
 ## Important limits
 
-This is not a stable KiCad C++ ABI. KIFACE's virtual interface and C++ object layouts can change. Public headers are not proof that all implementations are exported from KiCad's shared libraries. The prototype currently uses a synthetic KIFACE test double for loader tests; production editor adapters must be built against the exact KiCad headers and binary ABI.
+This is not a stable KiCad C++ ABI. KIFACE's virtual interface and C++ object layouts can change. Public headers are not proof that all implementations are exported from KiCad's shared libraries. The cross-platform unit test compiles the production KIFACE forwarding adapter against a narrow test-only projection of KiCad's KIFACE signature. It does not substitute a synthetic implementation of the KUA HostApi; the production proxy and native API modules are built against the exact KiCad headers and binary ABI.
 
-The cross-platform test target remains a synthetic KIFACE host and original module. A separate Linux CI job configures the pinned KiCad source tree, builds its shared GAL library, and compiles both production proxy faces with the real Eeschema/PCB Editor compile flags and generated headers from KiCad's `compile_commands.json`. The proxies link `libkigal` explicitly and carry a build-tree-relative RUNPATH. This is required because KiCad loads the proxy with eager symbol resolution before the preserved original KIFACE is loaded; the editor launcher itself does not load the GAL shared library.
+Cross-platform CI compiles and exercises the same `KIFACE_PROXY` forwarding adapter used in production, using a signature-only test projection for KiCad's KIFACE vtable. Separate tests compile the extension-facing C ABI header and exercise reversible installer transactions against temporary files. The pinned Linux job configures the exact KiCad source/build, builds its shared GAL library, compiles both complete production proxy faces with the real Eeschema/PCB Editor flags and generated headers from `compile_commands.json`, then loads them in both real editors under Xvfb. The proxies link `libkigal` explicitly and carry a build-tree-relative RUNPATH; the editor launcher itself does not load the GAL shared library.
 
 An earlier pinned Linux run ([45190113894](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45190113894), commit `17a06b86`) built and ran both editors under Xvfb and passed a GAL-only live smoke: each editor initialized the extension, supplied non-null frame/canvas/view handles, and exercised overlay style, line, circle and rectangle calls. The runner restored the original Eeschema and PCB Editor KIFACE modules. That historical result does not verify the later wxWidgets window, menu, sizer or lifecycle bindings. Those require their own exact-build compile and live-editor smoke; pixel-level rendering and mouse-event pass-through remain separate gates.
 
@@ -31,14 +31,14 @@ An earlier pinned Linux run ([45190113894](https://github.com/Uhrendoktor/kicad-
 - docs/use-case-matrix.md — requirements derived from kicad-blocks, kicad-jlcpcb-interface and kicad-clippy.
 - docs/api-capability-catalog.md — native binding catalogue for windows, menus, AUI docking, notebooks, Properties grids, objects and tools; it distinguishes the current in-process C ABI from the unimplemented external IPC/RPC layer.
 - docs/platform-loader.md — platform mechanics, installation, recovery and validation plan.
-- tests/native/synthetic_kiface.hpp — synthetic KIFACE ABI test double; not a KiCad header projection.
+- tests/native/test_kiface_contract.hpp — signature-only KIFACE projection used to compile the production forwarding adapter unit test; it does not emulate editor APIs.
 - include/kicad_unstable_api/extension_api.h — C ABI for privately maintained native extension modules.
 - src/kiface_proxy.cpp — cross-platform proxy KIFACE implementation.
 - tools/modloader.py — reversible install/uninstall prototype.
 - tools/build_real_kicad_proxy.py — production proxy compilation using an exact KiCad build's compilation database.
 - tools/smoke_real_kicad.py — reversible Linux Eeschema/PCB Editor and GAL API smoke test.
 - docs/implementation-plan.md — capability API, project acceptance tests, platform matrix and delivery gates.
-- tests/ and .github/workflows/native-loader.yml — synthetic host tests on Windows/macOS/Linux and a pinned real-header Linux compile job.
+- tests/ and .github/workflows/native-loader.yml — cross-platform KIFACE adapter/C ABI/installer tests and a pinned real-header Linux compile/live-editor job.
 
 ## Build and test
 
@@ -83,4 +83,4 @@ The smoke runner refuses an existing managed install or an existing extension di
 
 ## Status
 
-Prototype stage. The synthetic loader/installer matrix passes on Windows, macOS and Linux. The pinned Linux production build compiles both real KIFACE proxies against KiCad headers and `libkigal`; the live Xvfb smoke passes in Eeschema and PCB Editor (run [45190113894](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45190113894), tested commit `17a06b86`). Each editor initialized the extension, exposed its frame/canvas/view, and accepted GAL overlay API operations; the original KIFACE modules were restored. Pixel-level rendering, input pass-through, Windows production compilation/signature policy and macOS production builds/Gatekeeper remain separate integration gates. The proxy disables queued host-to-extension GUI callbacks before invoking extension shutdown; native extension modules remain mapped until process exit to avoid dangling vtables and RTTI references. Do not install into a production KiCad installation.
+Prototype stage. The cross-platform KIFACE adapter, C ABI and installer test matrix passes on Windows, macOS and Linux. The pinned Linux production build compiles both real KIFACE proxies against KiCad headers and `libkigal`; the live Xvfb smoke passes in Eeschema and PCB Editor (run [45190113894](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45190113894), tested commit `17a06b86`). Each editor initialized the extension, exposed its frame/canvas/view, and accepted GAL overlay API operations; the original KIFACE modules were restored. Pixel-level rendering, input pass-through, Windows production compilation/signature policy and macOS production builds/Gatekeeper remain separate integration gates. The proxy disables queued host-to-extension GUI callbacks before invoking extension shutdown; native extension modules remain mapped until process exit to avoid dangling vtables and RTTI references. Do not install into a production KiCad installation.

@@ -2,34 +2,6 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
-#if defined(KUA_SYNTHETIC_ABI)
-
-namespace kua::proxy_internal
-{
-
-int32_t ui_document_get_path(uint64_t, char*, uint32_t) { return -1; }
-int32_t ui_document_is_modified(uint64_t) { return -1; }
-int32_t ui_schematic_get_current_sheet_path(uint64_t, char*, uint32_t) { return -1; }
-int32_t ui_board_get_item_counts(uint64_t, uint64_t*, uint64_t*, uint64_t*, uint64_t*) { return -1; }
-int32_t ui_selection_get_count(uint64_t) { return -1; }
-int32_t ui_selection_get_item_identity(uint64_t, uint32_t, char*, uint32_t,
-                                        char*, uint32_t, char*, uint32_t,
-                                        char*, uint32_t) { return -1; }
-int32_t ui_view_to_world(uint64_t, int32_t, double, double, double*, double*) { return -1; }
-int32_t ui_view_to_screen(uint64_t, int32_t, double, double, double*, double*) { return -1; }
-int32_t ui_view_get_scale(uint64_t, double*) { return -1; }
-int32_t ui_view_get_center(uint64_t, double*, double*) { return -1; }
-int32_t ui_view_get_screen_pixel_size(uint64_t, int32_t*, int32_t*) { return -1; }
-int32_t ui_view_get_viewport(uint64_t, double*, double*, double*, double*) { return -1; }
-int32_t ui_view_refresh(uint64_t) { return -1; }
-int32_t ui_view_set_scale(uint64_t, double) { return -1; }
-int32_t ui_view_set_center(uint64_t, double, double) { return -1; }
-int32_t ui_view_set_layer_visible(uint64_t, int32_t, int32_t) { return -1; }
-int32_t ui_view_set_layer_display_only(uint64_t, int32_t, int32_t) { return -1; }
-
-} // namespace kua::proxy_internal
-
-#else
 
 #include <eda_draw_frame.h>
 #include <base_screen.h>
@@ -599,4 +571,3 @@ int32_t ui_view_set_layer_display_only(uint64_t editor_frame_handle, int32_t lay
 
 } // namespace kua::proxy_internal
 
-#endif

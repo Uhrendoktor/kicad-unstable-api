@@ -3,18 +3,15 @@
 #include "editor_api.h"
 #include "kicad_unstable_api/extension_api.h"
 
-#if !defined(KUA_SYNTHETIC_ABI)
 #include <memory>
 #include <wx/event.h>
 
 class wxWindow;
 class wxPropertyGridEvent;
-#endif
 
 namespace kua::proxy_internal
 {
 
-#if !defined(KUA_SYNTHETIC_ABI)
 
 // Shared event handlers are retained by the proxy's binding-token registry.
 // Their self-reference keeps callbacks safe when unbind is requested by the
@@ -39,7 +36,6 @@ class PropertyGridEventHandler : public wxEvtHandler, public std::enable_shared_
 bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind, PropertyGridEventHandler* handler);
 bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind, PropertyGridEventHandler* handler);
 
-#endif
 
 // Resolve a borrowed PropertyGrid pointer from the proxy-owned opaque handle.
 // The pointer is valid only for the current synchronous GUI-thread call.

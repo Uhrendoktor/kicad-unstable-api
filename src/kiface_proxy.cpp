@@ -7,9 +7,6 @@
 #include "kiface_adapter.h"
 #include "overlay_api.h"
 
-#if defined(KUA_SYNTHETIC_ABI)
-#include "synthetic_kiface.hpp"
-#else
 #include <kiway.h>
 #include <eda_draw_frame.h>
 #include <wx/app.h>
@@ -39,7 +36,6 @@
 #include <wx/string.h>
 #include <wx/image.h>
 #include <wx/bitmap.h>
-#endif
 
 #include <algorithm>
 #include <atomic>
@@ -82,10 +78,7 @@ constexpr uint32_t kEditorKind = KUA_EDITOR_SCHEMATIC;
 
 bool is_primary_editor_frame(int class_id)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    // The synthetic harness models the primary editor frame with class ID 123.
-    return class_id == 123;
-#elif defined(KUA_BUILD_EDITOR_PCB)
+#if defined(KUA_BUILD_EDITOR_PCB)
     return class_id == FRAME_PCB_EDITOR;
 #else
     return class_id == FRAME_SCH;
@@ -106,7 +99,6 @@ bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
 std::atomic<bool> g_gui_callbacks_enabled{true};
 
-#if !defined(KUA_SYNTHETIC_ABI)
 bool on_gui_thread();
 struct OverlayState
 {
@@ -1865,7 +1857,6 @@ void destroy_all_overlays()
     g_ui_handles.clear();
     g_menu_bindings.clear();
 }
-#endif
 
 void log_message(int level, const char* message)
 {
@@ -1873,15 +1864,6 @@ void log_message(int level, const char* message)
     std::fflush(stderr);
 }
 
-#if defined(KUA_SYNTHETIC_ABI)
-int post_to_gui(KUA_GuiCallback callback, void* user_data)
-{
-    if (!callback || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
-        return 0;
-    callback(user_data);
-    return 1;
-}
-#else
 struct DeferredCall
 {
     KUA_GuiCallback callback{};
@@ -1901,81 +1883,7 @@ int post_to_gui(KUA_GuiCallback callback, void* user_data)
     });
     return 1;
 }
-#endif
 
-#if defined(KUA_SYNTHETIC_ABI)
-uint64_t overlay_create(void*, void*, void*) { return 0; }
-int32_t overlay_destroy(uint64_t) { return -1; }
-
-uint64_t ui_window_get_handle(void*) { return 0; }
-int32_t ui_window_get_top_level_windows(uint64_t, uint64_t*, uint32_t) { return -1; }
-uint64_t ui_window_observe(uint64_t, KUA_UiWindowEventCallback, void*) { return 0; }
-int32_t ui_window_unobserve(uint64_t) { return -1; }
-uint64_t ui_window_create(uint64_t, uint32_t, int32_t, const char*, int32_t) { return 0; }
-int32_t ui_window_destroy(uint64_t) { return -1; }
-
-int32_t ui_window_get_children(uint64_t, uint64_t*, uint32_t) { return -1; }
-
-uint64_t ui_sizer_create(uint32_t, int32_t, int32_t, int32_t, int32_t, int32_t) { return 0; }
-int32_t ui_sizer_add(uint64_t, uint64_t, int32_t, int32_t, int32_t) { return -1; }
-int32_t ui_window_set_sizer(uint64_t, uint64_t) { return -1; }
-
-int32_t ui_notebook_add_page(uint64_t, uint64_t, const char*, int32_t) { return -1; }
-int32_t ui_notebook_insert_page(uint64_t, uint32_t, uint64_t, const char*, int32_t) { return -1; }
-int32_t ui_notebook_remove_page(uint64_t, uint32_t) { return -1; }
-
-uint64_t ui_notebook_get_page(uint64_t, uint32_t) { return 0; }
-
-int32_t ui_notebook_delete_page(uint64_t, uint32_t) { return -1; }
-uint64_t ui_menu_bar_get(uint64_t) { return 0; }
-uint64_t ui_menu_create(uint64_t) { return 0; }
-int32_t ui_menu_destroy(uint64_t) { return -1; }
-
-int32_t ui_menu_delete(uint64_t, int32_t) { return -1; }
-int32_t ui_menu_append_submenu(uint64_t, uint64_t, int32_t, const char*, const char*) { return -1; }
-int32_t ui_menu_insert_submenu(uint64_t, uint32_t, uint64_t, int32_t, const char*, const char*) { return -1; }
-int32_t ui_menu_bar_append(uint64_t, uint64_t, const char*) { return -1; }
-int32_t ui_menu_bar_remove(uint64_t, uint32_t) { return -1; }
-
-uint64_t ui_menu_bar_get_menu(uint64_t, uint32_t) { return 0; }
-int32_t ui_menu_bar_insert(uint64_t, uint32_t, uint64_t, const char*) { return -1; }
-int32_t ui_menu_bar_replace(uint64_t, uint32_t, uint64_t, const char*,
-                            uint64_t*) { return -1; }
-
-uint64_t ui_menu_bind(uint64_t, int32_t, KUA_GuiCallback, void*) { return 0; }
-int32_t ui_menu_unbind(uint64_t) { return -1; }
-uint64_t ui_aui_get_manager(uint64_t) { return 0; }
-int32_t ui_aui_add_pane(uint64_t, uint64_t, const KUA_AuiPaneOptions*) { return -1; }
-int32_t ui_aui_detach_pane(uint64_t, uint64_t) { return -1; }
-
-
-int32_t ui_aui_insert_pane(uint64_t, uint64_t, uint64_t, uint32_t) { return -1; }
-int32_t ui_aui_pane_show(uint64_t, uint64_t, int32_t) { return -1; }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-uint64_t ui_aui_get_pane_window(uint64_t, uint32_t) { return 0; }
-uint64_t ui_properties_get_panel(uint64_t) { return 0; }
-uint64_t ui_properties_get_grid(uint64_t) { return 0; }
-uint64_t ui_property_grid_bind_event(uint64_t, uint32_t, KUA_UiPropertyGridEventCallback, void*) { return 0; }
-uint64_t ui_property_grid_bind_changing_event(uint64_t, KUA_UiPropertyGridChangingCallback, void*) { return 0; }
-int32_t ui_property_grid_unbind_event(uint64_t) { return -1; }
-
-#else
 uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
     if (!on_gui_thread() || !frame || !canvas || !view)
@@ -2014,7 +1922,6 @@ int32_t overlay_destroy(uint64_t handle)
     return 1;
 }
 
-#endif
 
 KUA_HostApi make_host_api()
 {
@@ -2395,9 +2302,7 @@ void shutdown_extensions()
 
     if (std::getenv("KUA_SMOKE_LOG"))
         log_message(1, "Smoke: shutdown_extensions entered.");
-#if !defined(KUA_SYNTHETIC_ABI)
     destroy_all_overlays();
-#endif
     // Stop queued callbacks before extension-owned state is torn down. CallAfter
     // callbacks check this flag on the GUI thread before entering extension code.
     g_gui_callbacks_enabled.store(false, std::memory_order_release);
@@ -2419,12 +2324,10 @@ void shutdown_extensions()
 void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway)
 {
     if (window && is_primary_editor_frame(class_id)) {
-#if !defined(KUA_SYNTHETIC_ABI)
         window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
             destroy_overlays_for_frame(window);
             event.Skip();
         });
-#endif
         KUA_EditorContext context{};
         context.struct_size = sizeof(KUA_EditorContext);
         context.editor_kind = kEditorKind;
@@ -2432,7 +2335,6 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
         context.frame = window;
         context.program = program;
         context.kiway = kiway;
-#if !defined(KUA_SYNTHETIC_ABI)
         // The class ID filter above guarantees this is an EDA_DRAW_FRAME.
         // These accessors are inline/virtual in the exact KiCad headers.
         auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(window);
@@ -2461,29 +2363,16 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
             live_context.view = frame_state->second.view;
             notify_extensions_window_created(live_context);
         });
-#else
-        notify_extensions_window_created(context);
-#endif
     }
 }
 
 bool gui_thread_callbacks_enabled()
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    return false;
-#else
     return on_gui_thread();
-#endif
 }
 
 bool resolve_overlay_access(uint64_t handle, void** overlay, void** canvas)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    (void)handle;
-    (void)overlay;
-    (void)canvas;
-    return false;
-#else
     if (!overlay || !canvas || !on_gui_thread())
         return false;
 
@@ -2503,71 +2392,45 @@ bool resolve_overlay_access(uint64_t handle, void** overlay, void** canvas)
     *overlay = state.overlay.get();
     *canvas = state.canvas;
     return true;
-#endif
 }
 
 void* resolve_property_grid_handle(uint64_t grid_handle)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    (void)grid_handle;
-    return nullptr;
-#else
     if (!on_gui_thread())
         return nullptr;
 
     UiHandleEntry* entry = find_ui_handle(grid_handle, UiHandleKind::PropertyGrid);
     return entry ? entry->pointer : nullptr;
-#endif
 }
 
 void* resolve_menu_handle(uint64_t menu_handle)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    (void)menu_handle;
-    return nullptr;
-#else
     if (!on_gui_thread())
         return nullptr;
 
     UiHandleEntry* entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
     return entry ? entry->pointer : nullptr;
-#endif
 }
 
 void* resolve_menu_bar_handle(uint64_t menu_bar_handle)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    (void)menu_bar_handle;
-    return nullptr;
-#else
     if (!on_gui_thread())
         return nullptr;
 
     UiHandleEntry* entry = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
     return entry ? entry->pointer : nullptr;
-#endif
 }
 
 void* resolve_window_access(uint64_t window_handle)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    (void)window_handle;
-    return nullptr;
-#else
     if (!on_gui_thread())
         return nullptr;
 
     return find_ui_window(window_handle);
-#endif
 }
 
 bool resolve_aui_manager_access(uint64_t manager_handle, void** manager)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    (void)manager_handle;
-    (void)manager;
-    return false;
-#else
     if (!manager || !on_gui_thread())
         return false;
 
@@ -2582,19 +2445,11 @@ bool resolve_aui_manager_access(uint64_t manager_handle, void** manager)
 
     *manager = native_manager;
     return true;
-#endif
 }
 
 int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,
                                 void** manager, void** pane)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    (void)manager_handle;
-    (void)window_handle;
-    (void)manager;
-    (void)pane;
-    return -1;
-#else
     if (!manager || !pane)
         return -1;
 
@@ -2617,16 +2472,10 @@ int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,
     *manager = native_manager;
     *pane = &native_pane;
     return 1;
-#endif
 }
 
 bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess* access)
 {
-#if defined(KUA_SYNTHETIC_ABI)
-    (void) editor_frame_handle;
-    (void) access;
-    return false;
-#else
     if (!access || !on_gui_thread())
         return false;
 
@@ -2643,7 +2492,6 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
     // context. View APIs validate the borrowed canvas/view pair separately.
     *access = {frame, frame_state->second.canvas, frame_state->second.view};
     return true;
-#endif
 }
 
 } // namespace kua::proxy_internal

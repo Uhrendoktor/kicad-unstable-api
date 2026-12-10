@@ -55,16 +55,14 @@ The proxy source overrides all KIFACE slots in the inspected source revision. Th
 
 ## What CI proves
 
-The synthetic test harness builds fake original KIFACE modules and proxies for both Eeschema and PCB Editor with the same entry point and method ordering. On Windows, macOS and Linux it tests:
-- loading the proxy using the OS native dynamic loader;
-- resolving and calling the original KIFACE entry point;
-- forwarding every KIFACE virtual slot;
-- loading a third-party extension module from the extension directory;
-- extension initialize, editor-window, reset and shutdown callbacks;
-- rejection of new GUI dispatch requests after extension shutdown;
-- Python install/restore of both editor proxies against a temporary fake KiCad plugin directory;
-- loading both installed proxies and restoring byte-identical originals.
+The cross-platform unit test compiles the production `KIFACE_PROXY` adapter against a narrow test-only projection of KiCad's KIFACE signatures. It does not build a synthetic KUA proxy or fake native API implementation. On Windows, macOS and Linux it tests:
+- forwarding every KIFACE virtual slot through the production adapter implementation;
+- propagating original-module load and `OnKifaceStart` failures;
+- forwarding lifecycle callbacks and preserving their KiCad context/arguments;
+- notifying the extension runtime only after successful native startup and non-null frame creation;
+- compiling the public extension C ABI header as C and checking its append-only layout;
+- Python install/restore transaction checks against a temporary fake KiCad plugin directory, including hash verification, rollback refusal and deferred installation.
 
-A separate Linux CI job configures the pinned KiCad source/build, compiles both production KIFACE proxies against real generated editor compile flags, builds the matching Eeschema and PCB Editor executables, and runs the reversible Xvfb smoke. Run [45190113894](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45190113894) passed: both editors entered the proxy, initialized the extension, supplied non-null frame/canvas/view handles, and completed GAL overlay creation/style/geometry calls. The runner restored each original KIFACE module. Proxy binaries and diagnostics are retained as a seven-day artifact. The live smoke proves API calls, not pixel-level rendering or mouse pass-through.
+A separate Linux CI job configures the pinned KiCad source/build, compiles both complete production KIFACE proxies against real generated editor compile flags, builds the matching Eeschema and PCB Editor executables, and runs the reversible Xvfb smoke. This is the only CI layer that builds and loads the complete production proxy. Run [45190113894](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/45190113894) passed: both editors entered the proxy, initialized the extension, supplied non-null frame/canvas/view handles, and completed GAL overlay creation/style/geometry calls. The runner restored each original KIFACE module. Proxy binaries and diagnostics are retained as a seven-day artifact. The live smoke proves API calls, not pixel-level rendering or mouse pass-through.
 
 The live smoke does not provide pixel-level GAL rendering or event pass-through proof. macOS Gatekeeper and Windows vendor signature-verification builds remain untested.

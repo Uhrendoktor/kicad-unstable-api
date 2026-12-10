@@ -2,8 +2,8 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
-#if defined(KUA_SYNTHETIC_ABI)
-#include "synthetic_kiface.hpp"
+#if defined(KUA_TEST_KIFACE_TYPES)
+#include "test_kiface_contract.hpp"
 #else
 #include <kiway.h>
 #include <wx/string.h>

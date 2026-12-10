@@ -1,5 +1,8 @@
-#ifndef KUA_SYNTHETIC_KIFACE_HPP
-#define KUA_SYNTHETIC_KIFACE_HPP
+// Narrow test-only projection of KiCad's KIFACE interface signatures.
+// This is used only to compile the production forwarding adapter unit test.
+// It does not emulate the KUA HostApi or any KiCad editor implementation.
+#ifndef KUA_TEST_KIFACE_CONTRACT_HPP
+#define KUA_TEST_KIFACE_CONTRACT_HPP
 #include <cstdint>
 #include <vector>
 class wxWindow {};

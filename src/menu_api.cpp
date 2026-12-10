@@ -2,42 +2,6 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
-#if defined(KUA_SYNTHETIC_ABI)
-
-namespace kua::proxy_internal
-{
-
-int32_t ui_menu_append(uint64_t, int32_t, const char*, const char*, uint32_t) { return -1; }
-
-int32_t ui_menu_bar_get_menu_count(uint64_t) { return -1; }
-
-int32_t ui_menu_bar_set_label(uint64_t, uint32_t, const char*) { return -1; }
-
-int32_t ui_menu_bar_get_label(uint64_t, uint32_t, char*, uint32_t) { return -1; }
-
-int32_t ui_menu_get_item_count(uint64_t) { return -1; }
-
-int32_t ui_menu_insert(uint64_t, uint32_t, int32_t, const char*, const char*, uint32_t) { return -1; }
-
-int32_t ui_menu_append_separator(uint64_t) { return -1; }
-
-int32_t ui_menu_insert_separator(uint64_t, uint32_t) { return -1; }
-
-int32_t ui_menu_enable(uint64_t, int32_t, int32_t) { return -1; }
-
-int32_t ui_menu_check(uint64_t, int32_t, int32_t) { return -1; }
-
-int32_t ui_menu_is_enabled(uint64_t, int32_t) { return -1; }
-
-int32_t ui_menu_is_checked(uint64_t, int32_t) { return -1; }
-
-int32_t ui_menu_set_label(uint64_t, int32_t, const char*) { return -1; }
-
-int32_t ui_menu_get_label(uint64_t, int32_t, char*, uint32_t) { return -1; }
-
-} // namespace kua::proxy_internal
-
-#else
 
 #include <wx/menu.h>
 #include <wx/menuitem.h>
@@ -252,4 +216,3 @@ int32_t ui_menu_get_label(uint64_t menu_handle, int32_t id, char* buffer, uint32
 
 } // namespace kua::proxy_internal
 
-#endif

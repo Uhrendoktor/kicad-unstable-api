@@ -72,14 +72,14 @@ def tested_dispatch_names(source: str) -> set[str]:
 
 def verify(kicad_header: str) -> str:
     upstream = virtual_method_names(kicad_header)
-    synthetic = virtual_method_names(
-        (ROOT / "tests/native/synthetic_kiface.hpp").read_text(encoding="utf-8")
+    test_contract = virtual_method_names(
+        (ROOT / "tests/native/test_kiface_contract.hpp").read_text(encoding="utf-8")
     )
 
-    if synthetic != upstream:
+    if test_contract != upstream:
         raise ValueError(
-            "Synthetic KIFACE virtual-method sequence differs from pinned KiCad "
-            f"source.\nKiCad:    {upstream}\nSynthetic: {synthetic}"
+            "Test KIFACE projection virtual-method sequence differs from pinned KiCad "
+            f"source.\nKiCad:    {upstream}\nTest projection: {test_contract}"
         )
 
     required = [name for name in upstream if name != "~KIFACE"]
@@ -95,11 +95,11 @@ def verify(kicad_header: str) -> str:
         )
 
     tested = tested_dispatch_names(
-        (ROOT / "tests/native/test_host.cpp").read_text(encoding="utf-8")
+        (ROOT / "tests/native/test_kiface_adapter.cpp").read_text(encoding="utf-8")
     )
     missing_dispatch = sorted(set(required) - tested)
     if missing_dispatch:
-        raise ValueError(f"Synthetic host does not dispatch every KIFACE method: {missing_dispatch}")
+        raise ValueError(f"Adapter unit test does not dispatch every KIFACE method: {missing_dispatch}")
 
     return (
         f"PASS: {len(upstream)} KIFACE virtual entries (including destructor); "

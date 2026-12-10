@@ -56,6 +56,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  format-pr-source:
+    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, '[format-source]')
+    name: Apply pinned formatting to changed C and C++ ranges
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install pinned clang-format
+        run: python -m pip install --user --disable-pip-version-check clang-format==23.1.5
+      - name: Format changed source ranges and commit the result
+        run: |
+          git fetch origin main
+          base="$(git merge-base origin/main HEAD)"
+          KUA_FORMAT_BASE="$base" KUA_FORMAT_HEAD="$(git rev-parse HEAD)" python tools/export_clang_format_preview.py build/clang-format-preview
+          if [ -d build/clang-format-preview ]; then cp -a build/clang-format-preview/. .; fi
+          if git diff --quiet; then echo "Changed C and C++ ranges already satisfy clang-format."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -u
+          git commit -m "[formatted] Apply pinned clang-format to changed source ranges"
+          git push origin "HEAD:$GITHUB_REF_NAME"
+
   native-loader:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE proxy harness
@@ -88,14 +113,14 @@ jobs:
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
-      # The ABI guard reads KIFACE_PROXY from src/kiface_adapter.cpp. The exact-source run covers both editor KIFACEs. The runtime namespace boundary is checked by the production build. The formatter range fixtures are included in CTest. The adapter forward declaration matches struct KIFACE.
+      # The adapter is compiled as production code against a narrow KIFACE test projection. All HostApi implementation code is compiled only against pinned real KiCad headers in the exact-source job.
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Build
         run: cmake --build build --config Release --parallel
-      - name: Test native proxy and extension lifecycle
+      - name: Test KIFACE adapter forwarding and extension ABI
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Test installer transaction
         run: python -m unittest discover -s tests -p "test_*.py" -v

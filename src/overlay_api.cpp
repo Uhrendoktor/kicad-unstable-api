@@ -2,38 +2,6 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
-#if defined(KUA_SYNTHETIC_ABI)
-
-namespace kua::proxy_internal
-{
-
-int32_t overlay_clear(uint64_t) { return -1; }
-
-int32_t overlay_set_style(uint64_t, double, double, double, double, double, double, double, double, double, int32_t,
-                          int32_t)
-{
-    return -1;
-}
-
-int32_t overlay_line(uint64_t, double, double, double, double) { return -1; }
-
-int32_t overlay_circle(uint64_t, double, double, double) { return -1; }
-
-int32_t overlay_rectangle(uint64_t, double, double, double, double) { return -1; }
-
-int32_t overlay_segment(uint64_t, double, double, double, double, double) { return -1; }
-
-int32_t overlay_arc(uint64_t, double, double, double, double, double) { return -1; }
-
-int32_t overlay_polygon(uint64_t, const double*, uint32_t) { return -1; }
-
-int32_t overlay_polyline(uint64_t, const double*, uint32_t) { return -1; }
-
-int32_t overlay_bitmap_text(uint64_t, const char*, int32_t, int32_t, double, int32_t, int32_t) { return -1; }
-
-} // namespace kua::proxy_internal
-
-#else
 
 #include <eda_draw_frame.h>
 #include <view/view_overlay.h>
@@ -242,4 +210,3 @@ int32_t overlay_bitmap_text(uint64_t handle, const char* utf8_text, int32_t x, i
 
 } // namespace kua::proxy_internal
 
-#endif

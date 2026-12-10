@@ -14,8 +14,8 @@ from tools.verify_kiface_abi import adapter_override_names, virtual_method_names
 
 
 class KifaceAbiTests(unittest.TestCase):
-    def test_adapter_overrides_follow_the_synthetic_kiface_vtable_order(self) -> None:
-        synthetic = (ROOT / "tests" / "native" / "synthetic_kiface.hpp").read_text(
+    def test_adapter_overrides_follow_the_test_kiface_contract_vtable_order(self) -> None:
+        synthetic = (ROOT / "tests" / "native" / "test_kiface_contract.hpp").read_text(
             encoding="utf-8"
         )
         adapter = (ROOT / "src" / "kiface_adapter.cpp").read_text(encoding="utf-8")

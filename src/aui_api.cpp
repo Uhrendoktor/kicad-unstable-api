@@ -1,52 +1,5 @@
 #include "aui_api.h"
 
-#if defined(KUA_SYNTHETIC_ABI)
-
-namespace kua::proxy_internal
-{
-
-int32_t ui_aui_update(uint64_t) { return -1; }
-
-int32_t ui_aui_get_pane_state(uint64_t, uint64_t, KUA_AuiPaneState*) { return -1; }
-
-int32_t ui_aui_pane_get_details(uint64_t, uint64_t, KUA_AuiPaneDetails*) { return -1; }
-
-int32_t ui_aui_pane_get_caption(uint64_t, uint64_t, char*, uint32_t) { return -1; }
-
-int32_t ui_aui_pane_set_caption(uint64_t, uint64_t, const char*) { return -1; }
-
-int32_t ui_aui_pane_set_sizes(uint64_t, uint64_t, int32_t, int32_t, int32_t, int32_t, int32_t, int32_t) { return -1; }
-
-int32_t ui_aui_pane_set_floating_geometry(uint64_t, uint64_t, int32_t, int32_t, int32_t, int32_t) { return -1; }
-
-int32_t ui_aui_pane_set_flags(uint64_t, uint64_t, uint32_t, uint32_t) { return -1; }
-
-int32_t ui_aui_save_pane_info(uint64_t, uint64_t, char*, uint32_t) { return -1; }
-
-int32_t ui_aui_load_pane_info(uint64_t, uint64_t, const char*) { return -1; }
-
-int32_t ui_aui_maximize_pane(uint64_t, uint64_t) { return -1; }
-
-int32_t ui_aui_restore_pane(uint64_t, uint64_t) { return -1; }
-
-int32_t ui_aui_restore_maximized_pane(uint64_t) { return -1; }
-
-int32_t ui_aui_pane_apply_preset(uint64_t, uint64_t, uint32_t) { return -1; }
-
-int32_t ui_aui_pane_set_icon(uint64_t, uint64_t, const uint8_t*, uint32_t,
-                             uint32_t, uint32_t) { return -1; }
-
-int32_t ui_aui_pane_clear_icon(uint64_t, uint64_t) { return -1;}
-
-int32_t ui_aui_get_pane_count(uint64_t) { return -1; }
-
-int32_t ui_aui_save_perspective(uint64_t, char*, uint32_t) { return -1; }
-
-int32_t ui_aui_load_perspective(uint64_t, const char*, int32_t) { return -1; }
-
-} // namespace kua::proxy_internal
-
-#else
 
 #include <wx/aui/aui.h>
 #include <wx/string.h>
@@ -587,4 +540,3 @@ int32_t ui_aui_load_perspective(uint64_t manager_handle, const char* perspective
 
 } // namespace kua::proxy_internal
 
-#endif
