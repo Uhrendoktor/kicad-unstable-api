@@ -87,7 +87,7 @@ jobs:
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
-      # The ABI guard reads KIFACE_PROXY from src/kiface_adapter.cpp. The exact-source run covers both editor KIFACEs. The runtime namespace boundary is checked by the production build.
+      # The ABI guard reads KIFACE_PROXY from src/kiface_adapter.cpp. The exact-source run covers both editor KIFACEs. The runtime namespace boundary is checked by the production build. The formatter range fixtures are included in CTest.
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure
