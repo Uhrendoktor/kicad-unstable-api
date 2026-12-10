@@ -116,7 +116,7 @@ jobs:
       - name: Test installer transaction
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
-  # The default inner loop above is capped at five minutes and never builds KiCad.
+  # The default inner loop above is capped at five minutes; formatter repairs are scoped to this PR branch.
   # Full editor smoke uses the official KiCad nightly binary package built from
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
   # This is the release gate for callbacks that depend on native wx event routing,
