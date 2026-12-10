@@ -145,6 +145,9 @@ add_test(NAME python_real_kicad_diagnostics_unit
 add_test(NAME python_clang_format_gate_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_clang_format_gate.py" -v)
+add_test(NAME python_smoke_fixture_structure_unit
+    COMMAND ${Python3_EXECUTABLE} -m unittest discover
+        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_smoke_fixture_structure.py" -v)
 add_test(NAME installed_proxy_roundtrip
     COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tests/test_installed_proxy.py"
         --proxy "$<TARGET_FILE:kua_proxy_eeschema>"
