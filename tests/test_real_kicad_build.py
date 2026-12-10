@@ -76,6 +76,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
             ROOT / "src" / "property_grid_api.cpp",
             ROOT / "src" / "aui_api.cpp",
             ROOT / "src" / "menu_api.cpp",
+            ROOT / "src" / "window_api.cpp",
         ]
         output = self.root / "_pcbnew.kiface"
         command = build_proxy.make_link_command(
@@ -95,10 +96,12 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertIn(str(proxy_sources[2]), command)
         self.assertIn(str(proxy_sources[3]), command)
         self.assertIn(str(proxy_sources[4]), command)
+        self.assertIn(str(proxy_sources[5]), command)
         self.assertLess(command.index(str(proxy_sources[0])), command.index(str(proxy_sources[1])))
         self.assertLess(command.index(str(proxy_sources[1])), command.index(str(proxy_sources[2])))
         self.assertLess(command.index(str(proxy_sources[2])), command.index(str(proxy_sources[3])))
         self.assertLess(command.index(str(proxy_sources[3])), command.index(str(proxy_sources[4])))
+        self.assertLess(command.index(str(proxy_sources[4])), command.index(str(proxy_sources[5])))
         self.assertIn(str(self.root / "libkigal.so.9.0.0"), command)
         self.assertIn("-Wl,-rpath,$ORIGIN/../common/gal", command)
         self.assertIn("-ldl", command)

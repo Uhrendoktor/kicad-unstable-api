@@ -1,0 +1,64 @@
+#pragma once
+
+#include <cstdint>
+
+namespace kua::proxy_internal
+{
+
+// Return a borrowed wxWindow owned by the proxy runtime. The pointer is valid
+// only for the current synchronous GUI-thread call; handle ownership stays here.
+void* resolve_window_access(uint64_t window_handle);
+
+int32_t ui_window_show(uint64_t handle, int32_t show);
+
+int32_t ui_window_get_class_name(uint64_t handle, char* buffer, uint32_t capacity);
+
+int32_t ui_window_set_text(uint64_t handle, const char* text);
+
+int32_t ui_text_ctrl_set_value(uint64_t handle, const char* value);
+
+int32_t ui_text_ctrl_get_value(uint64_t handle, char* buffer, uint32_t capacity);
+
+int32_t ui_check_box_set_value(uint64_t handle, int32_t checked);
+
+int32_t ui_check_box_get_value(uint64_t handle);
+
+int32_t ui_choice_append(uint64_t handle, const char* item);
+
+int32_t ui_choice_clear(uint64_t handle);
+
+int32_t ui_choice_get_count(uint64_t handle);
+
+int32_t ui_choice_set_selection(uint64_t handle, int32_t selection);
+
+int32_t ui_choice_get_selection(uint64_t handle);
+
+int32_t ui_choice_get_string_selection(uint64_t handle, char* buffer, uint32_t capacity);
+
+int32_t ui_window_enable(uint64_t handle, int32_t enabled);
+
+int32_t ui_window_raise(uint64_t handle);
+
+int32_t ui_window_set_focus(uint64_t handle);
+
+int32_t ui_window_set_size(uint64_t handle, int32_t width, int32_t height);
+
+int32_t ui_window_get_size(uint64_t handle, int32_t* width, int32_t* height);
+
+int32_t ui_window_set_position(uint64_t handle, int32_t x, int32_t y);
+
+int32_t ui_window_get_position(uint64_t handle, int32_t* x, int32_t* y);
+
+int32_t ui_window_layout(uint64_t handle);
+
+int32_t ui_notebook_get_page_count(uint64_t notebook_handle);
+
+int32_t ui_notebook_set_selection(uint64_t notebook_handle, int32_t index);
+
+int32_t ui_notebook_get_page_text(uint64_t notebook_handle, uint32_t index, char* buffer, uint32_t capacity);
+
+int32_t ui_notebook_get_selection(uint64_t notebook_handle);
+
+int32_t ui_notebook_set_page_text(uint64_t notebook_handle, uint32_t index, const char* text);
+
+} // namespace kua::proxy_internal

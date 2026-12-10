@@ -3,6 +3,7 @@
 #include "property_grid_api.h"
 #include "aui_api.h"
 #include "menu_api.h"
+#include "window_api.h"
 
 #if defined(KUA_SYNTHETIC_ABI)
 #  include "synthetic_kiface.hpp"
@@ -761,14 +762,6 @@ int32_t ui_window_destroy(uint64_t handle)
     return window->Destroy() ? 1 : 0;
 }
 
-int32_t ui_window_show(uint64_t handle, int32_t show)
-{
-    if (!on_gui_thread())
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    return window ? (window->Show(show != 0) ? 1 : 0) : -1;
-}
-
 int32_t ui_window_get_children(uint64_t parent_handle, uint64_t* handles, uint32_t capacity)
 {
     if (!on_gui_thread())
@@ -845,216 +838,6 @@ int32_t ui_window_unobserve(uint64_t observer)
     return 1;
 }
 
-int32_t ui_window_get_class_name(uint64_t handle, char* buffer, uint32_t capacity)
-{
-    if (!on_gui_thread() || !buffer || capacity == 0)
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    wxClassInfo* info = window->GetClassInfo();
-    copy_utf8_to_buffer(info ? wxString(info->GetClassName()) : wxString("wxWindow"),
-                        buffer, capacity);
-    return 1;
-}
-
-int32_t ui_window_set_text(uint64_t handle, const char* text)
-{
-    if (!on_gui_thread() || !text)
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    if (auto* top_level = dynamic_cast<wxTopLevelWindow*>(window))
-        top_level->SetTitle(wxString::FromUTF8(text));
-    else
-        window->SetLabel(wxString::FromUTF8(text));
-    return 1;
-}
-
-int32_t ui_text_ctrl_set_value(uint64_t handle, const char* value)
-{
-    if (!on_gui_thread() || !value)
-        return -1;
-    auto* control = dynamic_cast<wxTextCtrl*>(find_ui_window(handle));
-    if (!control)
-        return -1;
-    control->SetValue(wxString::FromUTF8(value));
-    return 1;
-}
-
-int32_t ui_text_ctrl_get_value(uint64_t handle, char* buffer, uint32_t capacity)
-{
-    if (!on_gui_thread() || !buffer || capacity == 0)
-        return -1;
-    auto* control = dynamic_cast<wxTextCtrl*>(find_ui_window(handle));
-    if (!control)
-        return -1;
-    copy_utf8_to_buffer(control->GetValue(), buffer, capacity);
-    return 1;
-}
-
-int32_t ui_check_box_set_value(uint64_t handle, int32_t checked)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* control = dynamic_cast<wxCheckBox*>(find_ui_window(handle));
-    if (!control)
-        return -1;
-    control->SetValue(checked != 0);
-    return 1;
-}
-
-int32_t ui_check_box_get_value(uint64_t handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* control = dynamic_cast<wxCheckBox*>(find_ui_window(handle));
-    return control ? (control->GetValue() ? 1 : 0) : -1;
-}
-
-int32_t ui_choice_append(uint64_t handle, const char* item)
-{
-    if (!on_gui_thread() || !item)
-        return -1;
-    auto* control = dynamic_cast<wxChoice*>(find_ui_window(handle));
-    if (!control)
-        return -1;
-    return control->Append(wxString::FromUTF8(item)) == wxNOT_FOUND ? -1 : 1;
-}
-
-int32_t ui_choice_clear(uint64_t handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* control = dynamic_cast<wxChoice*>(find_ui_window(handle));
-    if (!control)
-        return -1;
-    control->Clear();
-    return 1;
-}
-
-int32_t ui_choice_get_count(uint64_t handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* control = dynamic_cast<wxChoice*>(find_ui_window(handle));
-    if (!control || control->GetCount() > static_cast<unsigned int>(std::numeric_limits<int32_t>::max()))
-        return -1;
-    return static_cast<int32_t>(control->GetCount());
-}
-
-int32_t ui_choice_set_selection(uint64_t handle, int32_t selection)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* control = dynamic_cast<wxChoice*>(find_ui_window(handle));
-    if (!control || selection < wxNOT_FOUND ||
-        (selection != wxNOT_FOUND && static_cast<unsigned int>(selection) >= control->GetCount()))
-        return -1;
-    control->SetSelection(selection);
-    return 1;
-}
-
-int32_t ui_choice_get_selection(uint64_t handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* control = dynamic_cast<wxChoice*>(find_ui_window(handle));
-    return control ? control->GetSelection() : -1;
-}
-
-int32_t ui_choice_get_string_selection(uint64_t handle, char* buffer, uint32_t capacity)
-{
-    if (!on_gui_thread() || !buffer || capacity == 0)
-        return -1;
-    auto* control = dynamic_cast<wxChoice*>(find_ui_window(handle));
-    if (!control)
-        return -1;
-    copy_utf8_to_buffer(control->GetStringSelection(), buffer, capacity);
-    return 1;
-}
-
-int32_t ui_window_enable(uint64_t handle, int32_t enabled)
-{
-    if (!on_gui_thread())
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    window->Enable(enabled != 0);
-    return 1;
-}
-
-int32_t ui_window_raise(uint64_t handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    window->Raise();
-    return 1;
-}
-
-int32_t ui_window_set_focus(uint64_t handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    window->SetFocus();
-    return 1;
-}
-
-int32_t ui_window_set_size(uint64_t handle, int32_t width, int32_t height)
-{
-    if (!on_gui_thread() || width < 0 || height < 0)
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    window->SetSize(wxSize(width, height));
-    return 1;
-}
-
-int32_t ui_window_get_size(uint64_t handle, int32_t* width, int32_t* height)
-{
-    if (!on_gui_thread() || !width || !height)
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    const wxSize size = window->GetSize();
-    *width = size.GetWidth();
-    *height = size.GetHeight();
-    return 1;
-}
-
-int32_t ui_window_set_position(uint64_t handle, int32_t x, int32_t y)
-{
-    if (!on_gui_thread())
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    window->Move(wxPoint(x, y));
-    return 1;
-}
-
-int32_t ui_window_get_position(uint64_t handle, int32_t* x, int32_t* y)
-{
-    if (!on_gui_thread() || !x || !y)
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    if (!window)
-        return -1;
-    const wxPoint position = window->GetPosition();
-    *x = position.x;
-    *y = position.y;
-    return 1;
-}
 uint64_t ui_sizer_create(uint32_t kind, int32_t orientation,
                          int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
 {
@@ -1268,14 +1051,6 @@ int32_t ui_window_set_sizer(uint64_t window_handle, uint64_t sizer_handle)
     return 1;
 }
 
-int32_t ui_window_layout(uint64_t handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    wxWindow* window = find_ui_window(handle);
-    return window && window->Layout() ? 1 : (window ? 0 : -1);
-}
-
 int32_t ui_notebook_add_page(uint64_t notebook_handle, uint64_t page_handle,
                              const char* label, int32_t select)
 {
@@ -1308,37 +1083,6 @@ int32_t ui_notebook_remove_page(uint64_t notebook_handle, uint32_t index)
     return notebook ? (notebook->RemovePage(index) ? 1 : 0) : -1;
 }
 
-int32_t ui_notebook_get_page_count(uint64_t notebook_handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* notebook = wxDynamicCast(find_ui_window(notebook_handle), wxNotebook);
-    return notebook ? static_cast<int32_t>(notebook->GetPageCount()) : -1;
-}
-
-int32_t ui_notebook_set_selection(uint64_t notebook_handle, int32_t index)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* notebook = wxDynamicCast(find_ui_window(notebook_handle), wxNotebook);
-    if (!notebook || index < 0 || static_cast<size_t>(index) >= notebook->GetPageCount())
-        return -1;
-    notebook->SetSelection(static_cast<size_t>(index));
-    return 1;
-}
-
-int32_t ui_notebook_get_page_text(uint64_t notebook_handle, uint32_t index,
-                                  char* buffer, uint32_t capacity)
-{
-    if (!on_gui_thread() || !buffer || capacity == 0)
-        return -1;
-    auto* notebook = wxDynamicCast(find_ui_window(notebook_handle), wxNotebook);
-    if (!notebook || index >= notebook->GetPageCount())
-        return -1;
-    copy_utf8_to_buffer(notebook->GetPageText(index), buffer, capacity);
-    return 1;
-}
-
 uint64_t ui_notebook_get_page(uint64_t notebook_handle, uint32_t index)
 {
     if (!on_gui_thread())
@@ -1348,25 +1092,6 @@ uint64_t ui_notebook_get_page(uint64_t notebook_handle, uint32_t index)
     if (!notebook || !entry || index >= notebook->GetPageCount())
         return 0;
     return register_ui_window(notebook->GetPage(index), entry->frame);
-}
-
-int32_t ui_notebook_get_selection(uint64_t notebook_handle)
-{
-    if (!on_gui_thread())
-        return -1;
-    auto* notebook = wxDynamicCast(find_ui_window(notebook_handle), wxNotebook);
-    return notebook ? notebook->GetSelection() : -1;
-}
-
-int32_t ui_notebook_set_page_text(uint64_t notebook_handle, uint32_t index,
-                                  const char* text)
-{
-    if (!on_gui_thread() || !text)
-        return -1;
-    auto* notebook = wxDynamicCast(find_ui_window(notebook_handle), wxNotebook);
-    if (!notebook || index >= notebook->GetPageCount())
-        return -1;
-    return notebook->SetPageText(index, wxString::FromUTF8(text)) ? 1 : 0;
 }
 
 int32_t ui_notebook_delete_page(uint64_t notebook_handle, uint32_t index)
@@ -2388,40 +2113,19 @@ uint64_t ui_window_observe(uint64_t, KUA_UiWindowEventCallback, void*) { return 
 int32_t ui_window_unobserve(uint64_t) { return -1; }
 uint64_t ui_window_create(uint64_t, uint32_t, int32_t, const char*, int32_t) { return 0; }
 int32_t ui_window_destroy(uint64_t) { return -1; }
-int32_t ui_window_show(uint64_t, int32_t) { return -1; }
+
 int32_t ui_window_get_children(uint64_t, uint64_t*, uint32_t) { return -1; }
-int32_t ui_window_get_class_name(uint64_t, char*, uint32_t) { return -1; }
-int32_t ui_window_set_text(uint64_t, const char*) { return -1; }
-int32_t ui_text_ctrl_set_value(uint64_t, const char*) { return -1; }
-int32_t ui_text_ctrl_get_value(uint64_t, char*, uint32_t) { return -1; }
-int32_t ui_check_box_set_value(uint64_t, int32_t) { return -1; }
-int32_t ui_check_box_get_value(uint64_t) { return -1; }
-int32_t ui_choice_append(uint64_t, const char*) { return -1; }
-int32_t ui_choice_clear(uint64_t) { return -1; }
-int32_t ui_choice_get_count(uint64_t) { return -1; }
-int32_t ui_choice_set_selection(uint64_t, int32_t) { return -1; }
-int32_t ui_choice_get_selection(uint64_t) { return -1; }
-int32_t ui_choice_get_string_selection(uint64_t, char*, uint32_t) { return -1; }
-int32_t ui_window_enable(uint64_t, int32_t) { return -1; }
-int32_t ui_window_raise(uint64_t) { return -1; }
-int32_t ui_window_set_focus(uint64_t) { return -1; }
-int32_t ui_window_set_size(uint64_t, int32_t, int32_t) { return -1; }
-int32_t ui_window_get_size(uint64_t, int32_t*, int32_t*) { return -1; }
-int32_t ui_window_set_position(uint64_t, int32_t, int32_t) { return -1; }
-int32_t ui_window_get_position(uint64_t, int32_t*, int32_t*) { return -1; }
+
 uint64_t ui_sizer_create(uint32_t, int32_t, int32_t, int32_t, int32_t, int32_t) { return 0; }
 int32_t ui_sizer_add(uint64_t, uint64_t, int32_t, int32_t, int32_t) { return -1; }
 int32_t ui_window_set_sizer(uint64_t, uint64_t) { return -1; }
-int32_t ui_window_layout(uint64_t) { return -1; }
+
 int32_t ui_notebook_add_page(uint64_t, uint64_t, const char*, int32_t) { return -1; }
 int32_t ui_notebook_insert_page(uint64_t, uint32_t, uint64_t, const char*, int32_t) { return -1; }
 int32_t ui_notebook_remove_page(uint64_t, uint32_t) { return -1; }
-int32_t ui_notebook_get_page_count(uint64_t) { return -1; }
-int32_t ui_notebook_set_selection(uint64_t, int32_t) { return -1; }
-int32_t ui_notebook_get_page_text(uint64_t, uint32_t, char*, uint32_t) { return -1; }
+
 uint64_t ui_notebook_get_page(uint64_t, uint32_t) { return 0; }
-int32_t ui_notebook_get_selection(uint64_t) { return -1; }
-int32_t ui_notebook_set_page_text(uint64_t, uint32_t, const char*) { return -1; }
+
 int32_t ui_notebook_delete_page(uint64_t, uint32_t) { return -1; }
 uint64_t ui_menu_bar_get(uint64_t) { return 0; }
 uint64_t ui_menu_create(uint64_t) { return 0; }
@@ -2721,40 +2425,40 @@ KUA_HostApi make_host_api()
     host.ui_window_get_handle = &ui_window_get_handle;
     host.ui_window_create = &ui_window_create;
     host.ui_window_destroy = &ui_window_destroy;
-    host.ui_window_show = &ui_window_show;
+    host.ui_window_show = &kua::proxy_internal::ui_window_show;
     host.ui_window_get_children = &ui_window_get_children;
     host.ui_window_get_top_level_windows = &ui_window_get_top_level_windows;
     host.ui_window_observe = &ui_window_observe;
     host.ui_window_unobserve = &ui_window_unobserve;
-    host.ui_text_ctrl_set_value = &ui_text_ctrl_set_value;
-    host.ui_text_ctrl_get_value = &ui_text_ctrl_get_value;
-    host.ui_check_box_set_value = &ui_check_box_set_value;
-    host.ui_check_box_get_value = &ui_check_box_get_value;
-    host.ui_choice_append = &ui_choice_append;
-    host.ui_choice_clear = &ui_choice_clear;
-    host.ui_choice_get_count = &ui_choice_get_count;
-    host.ui_choice_set_selection = &ui_choice_set_selection;
-    host.ui_choice_get_selection = &ui_choice_get_selection;
-    host.ui_choice_get_string_selection = &ui_choice_get_string_selection;
-    host.ui_window_enable = &ui_window_enable;
-    host.ui_window_raise = &ui_window_raise;
-    host.ui_window_set_focus = &ui_window_set_focus;
-    host.ui_window_set_size = &ui_window_set_size;
-    host.ui_window_get_size = &ui_window_get_size;
-    host.ui_window_set_position = &ui_window_set_position;
-    host.ui_window_get_position = &ui_window_get_position;
-    host.ui_window_get_class_name = &ui_window_get_class_name;
-    host.ui_window_set_text = &ui_window_set_text;
+    host.ui_text_ctrl_set_value = &kua::proxy_internal::ui_text_ctrl_set_value;
+    host.ui_text_ctrl_get_value = &kua::proxy_internal::ui_text_ctrl_get_value;
+    host.ui_check_box_set_value = &kua::proxy_internal::ui_check_box_set_value;
+    host.ui_check_box_get_value = &kua::proxy_internal::ui_check_box_get_value;
+    host.ui_choice_append = &kua::proxy_internal::ui_choice_append;
+    host.ui_choice_clear = &kua::proxy_internal::ui_choice_clear;
+    host.ui_choice_get_count = &kua::proxy_internal::ui_choice_get_count;
+    host.ui_choice_set_selection = &kua::proxy_internal::ui_choice_set_selection;
+    host.ui_choice_get_selection = &kua::proxy_internal::ui_choice_get_selection;
+    host.ui_choice_get_string_selection = &kua::proxy_internal::ui_choice_get_string_selection;
+    host.ui_window_enable = &kua::proxy_internal::ui_window_enable;
+    host.ui_window_raise = &kua::proxy_internal::ui_window_raise;
+    host.ui_window_set_focus = &kua::proxy_internal::ui_window_set_focus;
+    host.ui_window_set_size = &kua::proxy_internal::ui_window_set_size;
+    host.ui_window_get_size = &kua::proxy_internal::ui_window_get_size;
+    host.ui_window_set_position = &kua::proxy_internal::ui_window_set_position;
+    host.ui_window_get_position = &kua::proxy_internal::ui_window_get_position;
+    host.ui_window_get_class_name = &kua::proxy_internal::ui_window_get_class_name;
+    host.ui_window_set_text = &kua::proxy_internal::ui_window_set_text;
     host.ui_sizer_create = &ui_sizer_create;
     host.ui_sizer_add = &ui_sizer_add;
     host.ui_window_set_sizer = &ui_window_set_sizer;
-    host.ui_window_layout = &ui_window_layout;
+    host.ui_window_layout = &kua::proxy_internal::ui_window_layout;
     host.ui_notebook_add_page = &ui_notebook_add_page;
     host.ui_notebook_insert_page = &ui_notebook_insert_page;
     host.ui_notebook_remove_page = &ui_notebook_remove_page;
-    host.ui_notebook_get_page_count = &ui_notebook_get_page_count;
-    host.ui_notebook_set_selection = &ui_notebook_set_selection;
-    host.ui_notebook_get_page_text = &ui_notebook_get_page_text;
+    host.ui_notebook_get_page_count = &kua::proxy_internal::ui_notebook_get_page_count;
+    host.ui_notebook_set_selection = &kua::proxy_internal::ui_notebook_set_selection;
+    host.ui_notebook_get_page_text = &kua::proxy_internal::ui_notebook_get_page_text;
     host.ui_menu_bar_get = &ui_menu_bar_get;
     host.ui_menu_create = &ui_menu_create;
     host.ui_menu_destroy = &ui_menu_destroy;
@@ -2832,8 +2536,8 @@ KUA_HostApi make_host_api()
     host.ui_property_grid_bind_event = &ui_property_grid_bind_event;
     host.ui_property_grid_unbind_event = &ui_property_grid_unbind_event;
     host.ui_notebook_get_page = &ui_notebook_get_page;
-    host.ui_notebook_get_selection = &ui_notebook_get_selection;
-    host.ui_notebook_set_page_text = &ui_notebook_set_page_text;
+    host.ui_notebook_get_selection = &kua::proxy_internal::ui_notebook_get_selection;
+    host.ui_notebook_set_page_text = &kua::proxy_internal::ui_notebook_set_page_text;
     host.ui_notebook_delete_page = &ui_notebook_delete_page;
     host.ui_view_to_world = &kua::proxy_internal::ui_view_to_world;
     host.ui_view_to_screen = &kua::proxy_internal::ui_view_to_screen;
@@ -3325,6 +3029,19 @@ void* resolve_menu_bar_handle(uint64_t menu_bar_handle)
 
     UiHandleEntry* entry = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
     return entry ? entry->pointer : nullptr;
+#endif
+}
+
+void* resolve_window_access(uint64_t window_handle)
+{
+#if defined(KUA_SYNTHETIC_ABI)
+    (void)window_handle;
+    return nullptr;
+#else
+    if (!on_gui_thread())
+        return nullptr;
+
+    return find_ui_window(window_handle);
 #endif
 }
 
