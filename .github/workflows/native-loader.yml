@@ -35,6 +35,7 @@ on:
       - fix/reject-negative-window-dimensions
       - refactor/split-live-smoke-fixtures
       - refactor/split-kiface-adapter
+      - refactor/extract-overlay-drawing-api
       - refactor/extract-live-diagnostic-validator
   pull_request:
   workflow_dispatch:
@@ -142,7 +143,8 @@ jobs:
          github.ref == 'refs/heads/refactor/window-control-api-translation-unit' ||
          github.ref == 'refs/heads/fix/reject-negative-window-dimensions' ||
          github.ref == 'refs/heads/refactor/split-live-smoke-fixtures' ||
-         github.ref == 'refs/heads/refactor/split-kiface-adapter'
+         github.ref == 'refs/heads/refactor/split-kiface-adapter' ||
+         github.ref == 'refs/heads/refactor/extract-overlay-drawing-api'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
