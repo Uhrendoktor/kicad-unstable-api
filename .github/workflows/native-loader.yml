@@ -34,6 +34,7 @@ on:
       - refactor/window-control-api-translation-unit
       - fix/reject-negative-window-dimensions
       - refactor/split-live-smoke-fixtures
+      - refactor/split-kiface-adapter
       - refactor/extract-live-diagnostic-validator
   pull_request:
   workflow_dispatch:
@@ -139,7 +140,8 @@ jobs:
          github.ref == 'refs/heads/refactor/property-grid-event-handler-module' ||
          github.ref == 'refs/heads/refactor/window-control-api-translation-unit' ||
          github.ref == 'refs/heads/fix/reject-negative-window-dimensions' ||
-         github.ref == 'refs/heads/refactor/split-live-smoke-fixtures'
+         github.ref == 'refs/heads/refactor/split-live-smoke-fixtures' ||
+         github.ref == 'refs/heads/refactor/split-kiface-adapter'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
