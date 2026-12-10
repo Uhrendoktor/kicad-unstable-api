@@ -1,7 +1,6 @@
 #include "aui_api.h"
 #include "utf8_buffer.h"
 
-
 #include <wx/aui/aui.h>
 #include <wx/string.h>
 #include <wx/image.h>

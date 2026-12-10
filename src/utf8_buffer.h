@@ -36,8 +36,7 @@ inline int32_t write_utf8_with_length(const wxString& value, char* buffer, uint3
     if (length > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
         return -1;
 
-    if (buffer && capacity > 0)
-    {
+    if (buffer && capacity > 0) {
         const size_t copied = std::min(length, static_cast<size_t>(capacity - 1));
         if (copied)
             std::memcpy(buffer, source, copied);

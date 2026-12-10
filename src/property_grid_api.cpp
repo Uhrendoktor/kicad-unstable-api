@@ -179,8 +179,7 @@ int32_t ui_property_grid_append_bool(uint64_t grid_handle, const char* label,
 int32_t ui_property_grid_append_int(uint64_t grid_handle, const char* label,
                                     const char* name, int64_t value)
 {
-    if (!label || !name ||
-        value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
+    if (!label || !name || value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -281,8 +280,7 @@ int32_t ui_property_grid_get_bool(uint64_t grid_handle, const char* name, int32_
 
 int32_t ui_property_grid_set_int(uint64_t grid_handle, const char* name, int64_t value)
 {
-    if (!name ||
-        value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
+    if (!name || value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -426,8 +424,7 @@ int32_t ui_property_grid_get_attribute_string(uint64_t grid_handle, const char* 
                                               const char* attribute, char* buffer,
                                               uint32_t capacity)
 {
-    if (!name || !*name || !attribute || !*attribute ||
-        !buffer || capacity == 0)
+    if (!name || !*name || !attribute || !*attribute || !buffer || capacity == 0)
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -478,8 +475,8 @@ int32_t ui_property_grid_get_attribute_bool(uint64_t grid_handle, const char* na
 int32_t ui_property_grid_set_attribute_int(uint64_t grid_handle, const char* name,
                                            const char* attribute, int64_t value)
 {
-    if (!name || !*name || !attribute || !*attribute ||
-        value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
+    if (!name || !*name || !attribute || !*attribute || value < std::numeric_limits<long>::min() ||
+        value > std::numeric_limits<long>::max())
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -578,8 +575,7 @@ int32_t ui_property_grid_append_string_in_category(uint64_t grid_handle, const c
                                                     const char* label, const char* name,
                                                     const char* value)
 {
-    if (!category_name || !*category_name ||
-        !label || !name || !*name || !value)
+    if (!category_name || !*category_name || !label || !name || !*name || !value)
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -599,8 +595,7 @@ int32_t ui_property_grid_append_string_in_category(uint64_t grid_handle, const c
 int32_t ui_property_grid_append_bool_in_category(uint64_t grid_handle, const char* category_name,
                                                  const char* label, const char* name, int32_t value)
 {
-    if (!category_name || !*category_name ||
-        !label || !name || !*name)
+    if (!category_name || !*category_name || !label || !name || !*name)
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -619,9 +614,8 @@ int32_t ui_property_grid_append_bool_in_category(uint64_t grid_handle, const cha
 int32_t ui_property_grid_append_int_in_category(uint64_t grid_handle, const char* category_name,
                                                 const char* label, const char* name, int64_t value)
 {
-    if (!category_name || !*category_name ||
-        !label || !name || !*name ||
-        value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
+    if (!category_name || !*category_name || !label || !name || !*name || value < std::numeric_limits<long>::min() ||
+        value > std::numeric_limits<long>::max())
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -641,8 +635,7 @@ int32_t ui_property_grid_append_int_in_category(uint64_t grid_handle, const char
 int32_t ui_property_grid_append_float_in_category(uint64_t grid_handle, const char* category_name,
                                                   const char* label, const char* name, double value)
 {
-    if (!category_name || !*category_name ||
-        !label || !name || !*name || !std::isfinite(value))
+    if (!category_name || !*category_name || !label || !name || !*name || !std::isfinite(value))
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -677,8 +670,7 @@ int32_t ui_property_grid_insert_string_before(uint64_t grid_handle, const char* 
                                               const char* label, const char* name,
                                               const char* value)
 {
-    if (!before_name || !*before_name ||
-        !label || !name || !*name || !value)
+    if (!before_name || !*before_name || !label || !name || !*name || !value)
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -695,8 +687,7 @@ int32_t ui_property_grid_insert_string_before(uint64_t grid_handle, const char* 
 int32_t ui_property_grid_insert_bool_before(uint64_t grid_handle, const char* before_name,
                                             const char* label, const char* name, int32_t value)
 {
-    if (!before_name || !*before_name ||
-        !label || !name || !*name)
+    if (!before_name || !*before_name || !label || !name || !*name)
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -712,9 +703,8 @@ int32_t ui_property_grid_insert_bool_before(uint64_t grid_handle, const char* be
 int32_t ui_property_grid_insert_int_before(uint64_t grid_handle, const char* before_name,
                                            const char* label, const char* name, int64_t value)
 {
-    if (!before_name || !*before_name ||
-        !label || !name || !*name ||
-        value < std::numeric_limits<long>::min() || value > std::numeric_limits<long>::max())
+    if (!before_name || !*before_name || !label || !name || !*name || value < std::numeric_limits<long>::min() ||
+        value > std::numeric_limits<long>::max())
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
@@ -731,8 +721,7 @@ int32_t ui_property_grid_insert_int_before(uint64_t grid_handle, const char* bef
 int32_t ui_property_grid_insert_float_before(uint64_t grid_handle, const char* before_name,
                                              const char* label, const char* name, double value)
 {
-    if (!before_name || !*before_name ||
-        !label || !name || !*name || !std::isfinite(value))
+    if (!before_name || !*before_name || !label || !name || !*name || !std::isfinite(value))
         return -1;
     auto* grid = find_grid(grid_handle);
     if (!grid)
