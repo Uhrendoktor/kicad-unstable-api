@@ -89,30 +89,6 @@ int32_t valid_aui_size_pair(int32_t width, int32_t height)
 
 } // namespace
 
-int32_t find_aui_pane(uint64_t manager_handle, uint64_t window_handle,
-                      wxAuiPaneInfo** pane_out, wxAuiManager** manager_out = nullptr)
-{
-    if (!pane_out)
-        return -1;
-
-    void* manager_pointer = nullptr;
-    void* pane_pointer = nullptr;
-    const int32_t result = resolve_aui_pane_access(
-        manager_handle, window_handle, &manager_pointer, &pane_pointer);
-    if (result <= 0)
-        return result;
-
-    *pane_out = static_cast<wxAuiPaneInfo*>(pane_pointer);
-    if (manager_out)
-        *manager_out = static_cast<wxAuiManager*>(manager_pointer);
-    return 1;
-}
-
-int32_t valid_aui_size_pair(int32_t width, int32_t height)
-{
-    return (width == -1 && height == -1) || (width >= 0 && height >= 0);
-}
-
 int32_t ui_aui_update(uint64_t manager_handle)
 {
     void* manager_pointer = nullptr;
