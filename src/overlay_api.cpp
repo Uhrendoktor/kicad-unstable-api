@@ -2,7 +2,6 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
-
 #include <eda_draw_frame.h>
 #include <view/view_overlay.h>
 #include <geometry/eda_angle.h>
@@ -209,4 +208,3 @@ int32_t overlay_bitmap_text(uint64_t handle, const char* utf8_text, int32_t x, i
 }
 
 } // namespace kua::proxy_internal
-

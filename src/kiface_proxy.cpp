@@ -223,14 +223,11 @@ void remove_menu_bindings_for_window(wxWindow* frame)
 
     for (auto it = g_menu_bindings.begin(); it != g_menu_bindings.end();)
     {
-        if (it->second.frame == frame)
-        {
-            frame->Unbind(wxEVT_MENU, &KuaMenuEventHandler::on_menu,
-                          it->second.handler.get(), it->second.id, it->second.id);
+        if (it->second.frame == frame) {
+            frame->Unbind(wxEVT_MENU, &KuaMenuEventHandler::on_menu, it->second.handler.get(), it->second.id,
+                          it->second.id);
             it = g_menu_bindings.erase(it);
-        }
-        else
-        {
+        } else {
             ++it;
         }
     }
@@ -240,12 +237,10 @@ void remove_property_grid_bindings_for_window(wxWindow* window)
 {
     if (!window)
         return;
-    for (auto it = g_property_grid_bindings.begin(); it != g_property_grid_bindings.end();)
-    {
+    for (auto it = g_property_grid_bindings.begin(); it != g_property_grid_bindings.end();) {
         const auto& binding = it->second;
-        if (static_cast<wxWindow*>(binding.grid) == window ||
-            binding.owner_window == window || binding.frame == window)
-        {
+        if (static_cast<wxWindow*>(binding.grid) == window || binding.owner_window == window ||
+            binding.frame == window) {
             unbind_property_grid_event(binding.owner_window, binding.event_kind, binding.handler.get());
             it = g_property_grid_bindings.erase(it);
         } else
@@ -258,15 +253,12 @@ void clear_window_observers_for_frame(wxWindow* frame);
 void erase_menu_descendant_handles(uint64_t parent_menu_handle)
 {
     std::vector<uint64_t> children;
-    for (const auto& [handle, entry] : g_ui_handles)
-    {
-        if (entry.kind == UiHandleKind::Menu &&
-            entry.menu_parent == parent_menu_handle)
+    for (const auto& [handle, entry] : g_ui_handles) {
+        if (entry.kind == UiHandleKind::Menu && entry.menu_parent == parent_menu_handle)
             children.push_back(handle);
     }
 
-    for (uint64_t child_handle : children)
-    {
+    for (uint64_t child_handle : children) {
         erase_menu_descendant_handles(child_handle);
         g_ui_handles.erase(child_handle);
     }
@@ -302,8 +294,7 @@ void invalidate_ui_owner_handles(wxWindow* owner_window)
         if (it->second.owner_window == owner_window && !is_owner_window_handle) {
             destroy_owned_detached_menu(it->first, it->second);
             it = g_ui_handles.erase(it);
-        }
-        else
+        } else
             ++it;
     }
 }
@@ -320,8 +311,7 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
             it->second.owner_window == window) {
             destroy_owned_detached_menu(it->first, it->second);
             it = g_ui_handles.erase(it);
-        }
-        else
+        } else
             ++it;
     }
 
@@ -341,8 +331,7 @@ void install_ui_window_destroy_hook(wxWindow* window)
         // through parent handlers. This hook is installed on every registered
         // window, so only invalidate the window that the event actually names;
         // otherwise a child's destroy event would invalidate its editor parent.
-        if (event.GetWindow() != window)
-        {
+        if (event.GetWindow() != window) {
             event.Skip();
             return;
         }
@@ -1783,20 +1772,16 @@ void destroy_owned_menus_for_shutdown()
         }
 
         auto* menu = static_cast<wxMenu*>(entry.pointer);
-        if (entry.menu_attached)
-        {
+        if (entry.menu_attached) {
             erase_menu_descendant_handles(it->first);
             auto* frame = static_cast<wxWindow*>(entry.frame);
-            const bool frame_is_live = frame && g_editor_frames.find(frame) != g_editor_frames.end() &&
-                                       !frame->IsBeingDeleted();
+            const bool frame_is_live =
+                frame && g_editor_frames.find(frame) != g_editor_frames.end() && !frame->IsBeingDeleted();
             auto* native_frame = frame_is_live ? dynamic_cast<wxFrame*>(frame) : nullptr;
             wxMenuBar* bar = native_frame ? native_frame->GetMenuBar() : nullptr;
-            if (bar)
-            {
-                for (size_t index = 0; index < bar->GetMenuCount(); ++index)
-                {
-                    if (bar->GetMenu(index) == menu)
-                    {
+            if (bar) {
+                for (size_t index = 0; index < bar->GetMenuCount(); ++index) {
+                    if (bar->GetMenu(index) == menu) {
                         wxMenu* detached = bar->Remove(index);
                         if (detached)
                             delete detached;
@@ -1806,9 +1791,7 @@ void destroy_owned_menus_for_shutdown()
             }
             // If the menu is not present in a live bar, its pointer may already
             // have been destroyed by native frame teardown. Do not dereference it.
-        }
-        else if (menu && !menu->IsAttached() && !menu->GetParent())
-        {
+        } else if (menu && !menu->IsAttached() && !menu->GetParent()) {
             erase_menu_descendant_handles(it->first);
             delete menu;
         }
@@ -1889,8 +1872,7 @@ uint64_t overlay_create(void* frame, void* canvas, void* view)
     if (!on_gui_thread() || !frame || !canvas || !view)
         return 0;
     const auto frame_it = g_editor_frames.find(frame);
-    if (frame_it == g_editor_frames.end() || frame_it->second.canvas != canvas ||
-        frame_it->second.view != view)
+    if (frame_it == g_editor_frames.end() || frame_it->second.canvas != canvas || frame_it->second.view != view)
         return 0;
     auto state = std::make_unique<OverlayState>();
     state->frame = frame;
@@ -1921,7 +1903,6 @@ int32_t overlay_destroy(uint64_t handle)
     g_overlays.erase(it);
     return 1;
 }
-
 
 KUA_HostApi make_host_api()
 {
@@ -2366,10 +2347,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
     }
 }
 
-bool gui_thread_callbacks_enabled()
-{
-    return on_gui_thread();
-}
+bool gui_thread_callbacks_enabled() { return on_gui_thread(); }
 
 bool resolve_overlay_access(uint64_t handle, void** overlay, void** canvas)
 {
