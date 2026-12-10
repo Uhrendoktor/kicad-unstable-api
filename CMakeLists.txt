@@ -79,7 +79,8 @@ foreach(editor eeschema pcbnew)
         src/property_grid_api.cpp
         src/aui_api.cpp
         src/menu_api.cpp
-        src/window_api.cpp)
+        src/window_api.cpp
+        src/overlay_api.cpp)
     target_include_directories(kua_proxy_${editor} PRIVATE include tests/native)
     target_compile_definitions(kua_proxy_${editor} PRIVATE KUA_SYNTHETIC_ABI)
     if(editor STREQUAL "pcbnew")
