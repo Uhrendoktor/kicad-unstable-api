@@ -32,33 +32,33 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
     const auto proxy_path =
         kua::proxy_internal::current_module_path(reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
     if (proxy_path.empty()) {
-        log_runtime_message(3, "Cannot resolve the loaded proxy module path.");
+        kua::proxy_internal::log_runtime_message(3, "Cannot resolve the loaded proxy module path.");
         return false;
     }
 
     if (std::getenv("KUA_SMOKE_LOG"))
-        log_runtime_message(1, ("Proxy KIFACE_1 entered: " + proxy_path.string()).c_str());
+        kua::proxy_internal::log_runtime_message(1, ("Proxy KIFACE_1 entered: " + proxy_path.string()).c_str());
 
     const auto original_path = kua::proxy_internal::original_module_path(proxy_path);
     if (std::getenv("KUA_SMOKE_LOG"))
-        log_runtime_message(1, ("Opening preserved KiCad KIFACE: " + original_path.string()).c_str());
+        kua::proxy_internal::log_runtime_message(1, ("Opening preserved KiCad KIFACE: " + original_path.string()).c_str());
 
     kua::proxy_internal::NativeModule original_module(original_path);
     if (!original_module) {
-        log_runtime_message(3, ("Cannot load preserved original KIFACE: " + original_path.string()).c_str());
+        kua::proxy_internal::log_runtime_message(3, ("Cannot load preserved original KIFACE: " + original_path.string()).c_str());
         return false;
     }
 
     auto* symbol = original_module.symbol("KIFACE_1");
     if (!symbol) {
-        log_runtime_message(3, "Preserved original module does not export KIFACE_1.");
+        kua::proxy_internal::log_runtime_message(3, "Preserved original module does not export KIFACE_1.");
         return false;
     }
 
     auto getter = reinterpret_cast<KIFACE_GETTER_FUNC*>(symbol);
     KIFACE* original_kiface = getter(version, kiway_version, program);
     if (!original_kiface) {
-        log_runtime_message(3, "Original KIFACE_1 returned a null interface.");
+        kua::proxy_internal::log_runtime_message(3, "Original KIFACE_1 returned a null interface.");
         return false;
     }
 

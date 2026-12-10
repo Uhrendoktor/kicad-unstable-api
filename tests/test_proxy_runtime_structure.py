@@ -47,6 +47,10 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("void notify_editor_window_created(", proxy)
         self.assertIn("notify_extensions_window_created(live_context)", proxy)
 
+    def test_runtime_translation_unit_stays_below_the_size_budget(self) -> None:
+        runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
+        self.assertLessEqual(len(runtime.splitlines()), 400)
+
     def test_exact_source_build_compiles_the_runtime_translation_unit(self) -> None:
         build_tool = (ROOT / "tools" / "build_real_kicad_proxy.py").read_text(encoding="utf-8")
         self.assertIn('repository_src / "extension_runtime.cpp"', build_tool)

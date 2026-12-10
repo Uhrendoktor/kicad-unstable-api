@@ -6,7 +6,6 @@
 #include "window_api.h"
 #include "kiface_adapter.h"
 #include "overlay_api.h"
-#include "module_loader.h"
 
 #include <kiway.h>
 #include <eda_draw_frame.h>
@@ -42,7 +41,6 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
 #include <memory>
 #include <cstring>
 #include <cmath>
