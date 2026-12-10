@@ -37,6 +37,7 @@ on:
       - refactor/split-kiface-adapter
       - refactor/extract-overlay-drawing-api
       - fix/main-clang-format
+      - fix/format-check-authored-lines
       - refactor/extract-live-diagnostic-validator
   pull_request:
   workflow_dispatch:
@@ -86,7 +87,8 @@ jobs:
     if: >-
       github.event_name != 'push' || github.ref == 'refs/heads/main' ||
       ((github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
-        github.ref == 'refs/heads/fix/main-clang-format') &&
+        github.ref == 'refs/heads/fix/main-clang-format' ||
+        github.ref == 'refs/heads/fix/format-check-authored-lines') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5

@@ -15,7 +15,6 @@ from typing import Sequence
 
 
 REQUIRED_CLANG_FORMAT_VERSION = "23.1.5"
-FORMAT_CONTEXT_LINES = 24
 CPP_EXTENSIONS = {
     ".c",
     ".cc",
@@ -146,19 +145,10 @@ def changed_cpp_line_ranges(
 
     merged: dict[Path, list[tuple[int, int]]] = {}
     for path, path_ranges in ranges.items():
-        try:
-            line_count = len((repository_root / path).read_text(encoding="utf-8", errors="replace").splitlines())
-        except OSError as error:
-            raise FormatCheckError(f"Unable to read changed C/C++ file {path}: {error}") from error
-
-        # ClangFormat needs surrounding syntax to normalize braces and nested blocks.
-        # Keep the context bounded to edited regions rather than formatting whole files.
-        expanded = [
-            (max(1, start - FORMAT_CONTEXT_LINES), min(line_count, end + FORMAT_CONTEXT_LINES))
-            for start, end in path_ranges
-        ]
+        # Check only authored lines. ClangFormat parses surrounding syntax as
+        # context, but untouched neighboring code must not fail this gate.
         combined: list[tuple[int, int]] = []
-        for start, end in sorted(expanded):
+        for start, end in sorted(path_ranges):
             if combined and start <= combined[-1][1] + 1:
                 previous_start, previous_end = combined[-1]
                 combined[-1] = (previous_start, max(previous_end, end))
