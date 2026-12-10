@@ -687,25 +687,6 @@ void copy_utf8_to_buffer(const wxString& value, char* buffer, uint32_t capacity)
     buffer[count] = '\0';
 }
 
-int32_t copy_utf8_with_length(const wxString& value, char* buffer, uint32_t capacity)
-{
-    const wxScopedCharBuffer utf8 = value.utf8_str();
-    const char* source = utf8.data();
-    const size_t length = source ? std::strlen(source) : 0;
-    if (length > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
-        return -1;
-
-    if (buffer && capacity > 0)
-    {
-        const size_t copied = std::min(length, static_cast<size_t>(capacity - 1));
-        if (copied)
-            std::memcpy(buffer, source, copied);
-        buffer[copied] = '\0';
-    }
-
-    return static_cast<int32_t>(length);
-}
-
 uint64_t ui_window_get_handle(void* borrowed_window)
 {
     if (!on_gui_thread() || !borrowed_window)
