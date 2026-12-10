@@ -2611,14 +2611,14 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
         // retain a weak wxWindow reference for the duration of the callback.
         extension.api->on_editor_window_created(&context);
     }
-    }
+}
 
-    void notify_extensions_reset()
-    {
-        for (const auto& extension : g_extensions) {
-            if (extension.api && extension.api->on_editor_reset)
-                extension.api->on_editor_reset(kEditorKind);
-        }
+void notify_extensions_reset()
+{
+    for (const auto& extension : g_extensions) {
+        if (extension.api && extension.api->on_editor_reset)
+            extension.api->on_editor_reset(kEditorKind);
+    }
     }
 
     void shutdown_extensions()
