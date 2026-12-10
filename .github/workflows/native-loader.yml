@@ -37,6 +37,7 @@ on:
       - refactor/split-kiface-adapter
       - refactor/extract-overlay-drawing-api
       - refactor/extract-native-module-loader
+      - refactor/extract-extension-runtime
       - fix/main-clang-format
       - fix/format-check-authored-lines
       - refactor/extract-live-diagnostic-validator
@@ -89,6 +90,7 @@ jobs:
       github.event_name != 'push' || github.ref == 'refs/heads/main' ||
       ((github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
         github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
+        github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
         github.ref == 'refs/heads/fix/main-clang-format' ||
         github.ref == 'refs/heads/fix/format-check-authored-lines') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
@@ -179,7 +181,8 @@ jobs:
          github.ref == 'refs/heads/refactor/split-live-smoke-fixtures' ||
          github.ref == 'refs/heads/refactor/split-kiface-adapter' ||
          github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
-         github.ref == 'refs/heads/refactor/extract-native-module-loader'
+         github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
+         github.ref == 'refs/heads/refactor/extract-extension-runtime'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke

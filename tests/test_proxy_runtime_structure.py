@@ -1,0 +1,60 @@
+"""Guard the boundary between the UI proxy and extension runtime."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"
+
+
+class ProxyRuntimeStructureTests(unittest.TestCase):
+    def test_extension_lifecycle_state_lives_outside_the_ui_proxy(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
+
+        for symbol in (
+            "g_extensions",
+            "g_host_api",
+            "g_original_module_handle",
+            "g_original_kiface",
+            "g_extensions_initialized",
+            "g_extensions_shutdown",
+        ):
+            with self.subTest(symbol=symbol):
+                self.assertNotIn(symbol, proxy)
+                self.assertIn(symbol, runtime)
+
+    def test_extension_lifecycle_definitions_live_in_runtime_translation_unit(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
+
+        for signature in (
+            "KIFACE* load_original_kiface(",
+            "void initialize_extensions(",
+            "void notify_extensions_window_created(",
+            "void notify_extensions_reset(",
+            "void shutdown_extensions(",
+        ):
+            with self.subTest(signature=signature):
+                self.assertNotIn(signature, proxy)
+                self.assertIn(signature, runtime)
+
+        # The KIFACE proxy remains responsible for editor-frame registration and
+        # resolving borrowed UI handles; extension callbacks are only dispatched.
+        self.assertIn("void notify_editor_window_created(", proxy)
+        self.assertIn("notify_extensions_window_created(live_context)", proxy)
+
+    def test_runtime_translation_unit_stays_below_the_size_budget(self) -> None:
+        runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
+        self.assertLessEqual(len(runtime.splitlines()), 400)
+
+    def test_exact_source_build_compiles_the_runtime_translation_unit(self) -> None:
+        build_tool = (ROOT / "tools" / "build_real_kicad_proxy.py").read_text(encoding="utf-8")
+        self.assertIn('repository_src / "extension_runtime.cpp"', build_tool)
+
+
+if __name__ == "__main__":
+    unittest.main()
