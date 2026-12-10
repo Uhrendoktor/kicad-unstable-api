@@ -115,7 +115,7 @@ bool bind_property_grid_event(wxWindow* event_target, uint32_t event_kind, Prope
 
 #define KUA_BIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER)                                                          \
     case KIND:                                                                                                         \
-        \ event_target->Bind(WX_EVENT, &PropertyGridEventHandler::HANDLER, handler);                                   \
+        event_target->Bind(WX_EVENT, &PropertyGridEventHandler::HANDLER, handler);                                   \
         return true
     switch (event_kind) {
         KUA_BIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED, on_property_grid_event);
@@ -152,7 +152,7 @@ bool unbind_property_grid_event(wxWindow* event_target, uint32_t event_kind, Pro
 
 #define KUA_UNBIND_PROPERTY_GRID_EVENT(KIND, WX_EVENT, HANDLER)                                                        \
     case KIND:                                                                                                         \
-        \ return event_target->Unbind(WX_EVENT, &PropertyGridEventHandler::HANDLER, handler)
+        return event_target->Unbind(WX_EVENT, &PropertyGridEventHandler::HANDLER, handler)
     switch (event_kind) {
         KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_SELECTED, wxEVT_PG_SELECTED, on_property_grid_event);
         KUA_UNBIND_PROPERTY_GRID_EVENT(KUA_UI_PROPERTY_GRID_CHANGED, wxEVT_PG_CHANGED, on_property_grid_event);
