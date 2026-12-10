@@ -271,15 +271,20 @@ notification-only subscriptions for the public wxPropertyGrid selected/changed/h
 right-click, page, collapse/expand, double-click, label edit and column drag events. Callbacks run
 synchronously on the GUI thread with a callback-scoped UTF-8 property name. The host keeps the
 source wxString alive while deriving and passing the non-owning UTF-8 view; extensions must copy
-the property name before returning. Vetoable
-`wxEVT_PG_CHANGING` is excluded. Bindings can be removed explicitly and are automatically unbound
+the property name before returning. The separate `ui_property_grid_bind_changing_event()` callback
+runs synchronously before a user edit is committed and receives callback-scoped UTF-8 property-name
+and proposed-value strings. Returning exactly 1 accepts the pending value; every other result vetoes
+it. Exceptions are contained by the host and fail closed. Both callback types share the same
+explicit unbind token and are automatically unbound
 when the grid, native Properties panel or editor frame is destroyed. Bind returns 0 for an
 invalid grid, callback or event kind; unbind returns 1 when removed and -1 for a stale token or
 non-GUI thread. Unbind remains permitted on the GUI thread during KIFACE teardown. The exact-editor
 smoke synthesizes a changed event through KiCad's native `PROPERTIES_PANEL` event target
 (wxPropertyGrid forwards its notifications to its parent panel), verifies the grid/event/property
 callback data, checks explicit unbind, and verifies the binding token is stale by the Properties-panel
-destroy observer or, as a fallback, the extension shutdown callback.
+destroy observer or, as a fallback, the extension shutdown callback. It also synthesizes accepted
+and vetoed `wxEVT_PG_CHANGING` events, verifies the proposed-value snapshot and confirms callbacks
+stop after explicit unbind.
 
 This side panel contains one wxPropertyGrid, not a notebook. Plugins add their own rows/categories, define values/editors and refresh them when native selection/grid content changes.
 
