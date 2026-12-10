@@ -1715,20 +1715,13 @@ int32_t ui_property_grid_unbind_event(uint64_t binding_handle)
     return removed ? 1 : -1;
 }
 
-bool on_gui_thread()
-{
-    return wxIsMainThread() && g_gui_callbacks_enabled.load(std::memory_order_acquire);
-}
-
-
+bool on_gui_thread() { return wxIsMainThread() && g_gui_callbacks_enabled.load(std::memory_order_acquire); }
 
 void destroy_overlays_for_frame(void* frame)
 {
-    for (auto it = g_overlays.begin(); it != g_overlays.end();)
-    {
+    for (auto it = g_overlays.begin(); it != g_overlays.end();) {
         OverlayState& state = *it->second;
-        if (state.frame != frame)
-        {
+        if (state.frame != frame) {
             ++it;
             continue;
         }
@@ -1743,8 +1736,7 @@ void destroy_overlays_for_frame(void* frame)
 void destroy_owned_submenus_for_shutdown()
 {
     std::vector<uint64_t> submenu_handles;
-    for (const auto& [handle, entry] : g_ui_handles)
-    {
+    for (const auto& [handle, entry] : g_ui_handles) {
         if (entry.kind == UiHandleKind::Menu && entry.menu_owned &&
             entry.menu_parent != 0)
             submenu_handles.push_back(handle);
@@ -1916,8 +1908,7 @@ struct DeferredCall
 
 int post_to_gui(KUA_GuiCallback callback, void* user_data)
 {
-    if (!callback || !wxTheApp ||
-        !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+    if (!callback || !wxTheApp || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
         return 0;
 
     auto* deferred = new DeferredCall{callback, user_data};
@@ -1933,15 +1924,6 @@ int post_to_gui(KUA_GuiCallback callback, void* user_data)
 #if defined(KUA_SYNTHETIC_ABI)
 uint64_t overlay_create(void*, void*, void*) { return 0; }
 int32_t overlay_destroy(uint64_t) { return -1; }
-
-
-
-
-
-
-
-
-
 
 uint64_t ui_window_get_handle(void*) { return 0; }
 int32_t ui_window_get_top_level_windows(uint64_t, uint64_t*, uint32_t) { return -1; }
@@ -2050,27 +2032,6 @@ int32_t overlay_destroy(uint64_t handle)
     return 1;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #endif
 
 KUA_HostApi make_host_api()
@@ -2078,7 +2039,7 @@ KUA_HostApi make_host_api()
     KUA_HostApi host{};
     host.abi_version = KUA_EXTENSION_ABI_V1;
     host.struct_size = sizeof(KUA_HostApi);
-    #if defined(KUA_KICAD_ABI_TAG)
+#if defined(KUA_KICAD_ABI_TAG)
     host.host_build_tag = KUA_KICAD_ABI_TAG;
 #else
     host.host_build_tag = "kicad-unstable-api/synthetic-test-build";
@@ -2553,8 +2514,7 @@ bool resolve_overlay_access(uint64_t handle, void** overlay, void** canvas)
         return false;
 
     const auto frame_it = g_editor_frames.find(state.frame);
-    if (frame_it == g_editor_frames.end() ||
-        frame_it->second.canvas != state.canvas ||
+    if (frame_it == g_editor_frames.end() || frame_it->second.canvas != state.canvas ||
         frame_it->second.view != state.view)
         return false;
 
