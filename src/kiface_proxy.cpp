@@ -1737,13 +1737,11 @@ void destroy_owned_submenus_for_shutdown()
 {
     std::vector<uint64_t> submenu_handles;
     for (const auto& [handle, entry] : g_ui_handles) {
-        if (entry.kind == UiHandleKind::Menu && entry.menu_owned &&
-            entry.menu_parent != 0)
+        if (entry.kind == UiHandleKind::Menu && entry.menu_owned && entry.menu_parent != 0)
             submenu_handles.push_back(handle);
     }
 
-    auto depth = [](uint64_t handle, const auto& self) -> size_t
-    {
+    auto depth = [](uint64_t handle, const auto& self) -> size_t {
         auto it = g_ui_handles.find(handle);
         if (it == g_ui_handles.end() || it->second.menu_parent == 0)
             return 0;
@@ -1752,8 +1750,7 @@ void destroy_owned_submenus_for_shutdown()
     std::sort(submenu_handles.begin(), submenu_handles.end(),
               [&](uint64_t a, uint64_t b) { return depth(a, depth) > depth(b, depth); });
 
-    for (uint64_t submenu_handle : submenu_handles)
-    {
+    for (uint64_t submenu_handle : submenu_handles) {
         auto submenu_it = g_ui_handles.find(submenu_handle);
         if (submenu_it == g_ui_handles.end())
             continue;
