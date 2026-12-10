@@ -6,6 +6,7 @@
 #include "window_api.h"
 #include "kiface_adapter.h"
 #include "overlay_api.h"
+#include "module_loader.h"
 
 #include <kiway.h>
 #include <eda_draw_frame.h>
@@ -49,16 +50,9 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
-#if defined(_WIN32)
-#define NOMINMAX
-#include <windows.h>
-using KUA_ModuleHandle = HMODULE;
-#else
-#include <dlfcn.h>
-using KUA_ModuleHandle = void*;
-#endif
 
 #if defined(_WIN32)
 #define KUA_EXPORT __declspec(dllexport)
@@ -87,13 +81,13 @@ bool is_primary_editor_frame(int class_id)
 
 struct LoadedExtension
 {
-    KUA_ModuleHandle handle{};
+    kua::proxy_internal::NativeModule module;
     const KUA_ExtensionApi* api{};
 };
 
 std::vector<LoadedExtension> g_extensions;
 KUA_HostApi g_host_api{};
-KUA_ModuleHandle g_original_handle{};
+kua::proxy_internal::NativeModule g_original_module;
 KIFACE* g_original_kiface{};
 bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
@@ -2054,57 +2048,10 @@ KUA_HostApi make_host_api()
     return host;
 }
 
-std::filesystem::path current_module_path()
-{
-#if defined(_WIN32)
-    HMODULE module = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
-                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                            reinterpret_cast<LPCWSTR>(&KIFACE_1), &module))
-        return {};
-    std::wstring buffer(32768, L'\0');
-    DWORD length = GetModuleFileNameW(module, buffer.data(), static_cast<DWORD>(buffer.size()));
-    if (length == 0 || length >= buffer.size())
-        return {};
-    buffer.resize(length);
-    return std::filesystem::path(buffer);
-#else
-    Dl_info info{};
-    if (dladdr(reinterpret_cast<const void*>(&KIFACE_1), &info) == 0 || !info.dli_fname)
-        return {};
-    return std::filesystem::absolute(info.dli_fname);
-#endif
-}
-
-KUA_ModuleHandle open_module(const std::filesystem::path& path)
-{
-#if defined(_WIN32)
-    return LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-#else
-    return dlopen(path.c_str(), RTLD_NOW | RTLD_GLOBAL);
-#endif
-}
-
-void* find_symbol(KUA_ModuleHandle handle, const char* name)
-{
-#if defined(_WIN32)
-    return reinterpret_cast<void*>(GetProcAddress(handle, name));
-#else
-    return dlsym(handle, name);
-#endif
-}
-
-std::filesystem::path original_module_path(const std::filesystem::path& proxy_path)
-{
-    const auto parent = proxy_path.parent_path();
-    const auto extension = proxy_path.extension();
-    const auto stem = proxy_path.stem().string();
-    return parent / (stem + ".original" + extension.string());
-}
-
 bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_version, PGM_BASE* program)
 {
-    const auto proxy_path = current_module_path();
+    const auto proxy_path = kua::proxy_internal::current_module_path(
+        reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
     if (proxy_path.empty()) {
         log_message(3, "Cannot resolve the loaded proxy module path.");
         return false;
@@ -2113,28 +2060,31 @@ bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_vers
     if (std::getenv("KUA_SMOKE_LOG"))
         log_message(1, ("Proxy KIFACE_1 entered: " + proxy_path.string()).c_str());
 
-    const auto original_path = original_module_path(proxy_path);
+    const auto original_path = kua::proxy_internal::original_module_path(proxy_path);
     if (std::getenv("KUA_SMOKE_LOG"))
         log_message(1, ("Opening preserved KiCad KIFACE: " + original_path.string()).c_str());
-    g_original_handle = open_module(original_path);
-    if (!g_original_handle) {
+
+    kua::proxy_internal::NativeModule original_module(original_path);
+    if (!original_module) {
         log_message(3, ("Cannot load preserved original KIFACE: " + original_path.string()).c_str());
         return false;
     }
 
-    auto* symbol = find_symbol(g_original_handle, "KIFACE_1");
+    auto* symbol = original_module.symbol("KIFACE_1");
     if (!symbol) {
         log_message(3, "Preserved original module does not export KIFACE_1.");
         return false;
     }
 
     auto getter = reinterpret_cast<KIFACE_GETTER_FUNC*>(symbol);
-    g_original_kiface = getter(version, kiway_version, program);
-    if (!g_original_kiface) {
+    KIFACE* original_kiface = getter(version, kiway_version, program);
+    if (!original_kiface) {
         log_message(3, "Original KIFACE_1 returned a null interface.");
         return false;
     }
 
+    g_original_module = std::move(original_module);
+    g_original_kiface = original_kiface;
     *getter_out = getter;
     return true;
 }
@@ -2161,7 +2111,8 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         return;
     g_extensions_initialized = true;
 
-    const auto module_path = current_module_path();
+    const auto module_path = kua::proxy_internal::current_module_path(
+        reinterpret_cast<kua::proxy_internal::ModuleAnchor>(&KIFACE_1));
     if (module_path.empty())
         return;
 
@@ -2191,13 +2142,13 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         if (!candidate)
             continue;
 
-        KUA_ModuleHandle handle = open_module(entry.path());
-        if (!handle) {
+        kua::proxy_internal::NativeModule module(entry.path());
+        if (!module) {
             log_message(2, ("Could not load extension " + entry.path().string()).c_str());
             continue;
         }
 
-        auto get_api = reinterpret_cast<KUA_GetExtensionApi>(find_symbol(handle, "KUA_GetExtension"));
+        auto get_api = reinterpret_cast<KUA_GetExtensionApi>(module.symbol("KUA_GetExtension"));
         if (!get_api) {
             log_message(2, "Extension is missing KUA_GetExtension.");
             continue;
@@ -2217,7 +2168,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             continue;
         }
 
-        g_extensions.push_back({handle, api});
+        g_extensions.push_back({std::move(module), api});
         log_message(1,
                     ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
     }
