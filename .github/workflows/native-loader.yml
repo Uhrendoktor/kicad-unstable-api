@@ -54,8 +54,6 @@ jobs:
   native-loader:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE proxy harness
-    permissions:
-      contents: write
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -85,30 +83,6 @@ jobs:
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
-      - name: Apply pinned formatter output to this branch
-        if: >-
-          failure() && matrix.os == 'ubuntu-latest' &&
-          github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name == github.repository
-        run: |
-          set -eu
-          git fetch origin "$GITHUB_HEAD_REF"
-          git checkout -B "$GITHUB_HEAD_REF" "origin/$GITHUB_HEAD_REF"
-          cp build/clang-format-preview/tests/native/real_smoke_aui.cpp tests/native/real_smoke_aui.cpp
-          cp build/clang-format-preview/tests/native/real_smoke_document_view.cpp tests/native/real_smoke_document_view.cpp
-          cp build/clang-format-preview/tests/native/real_smoke_menus.cpp tests/native/real_smoke_menus.cpp
-          cp build/clang-format-preview/tests/native/real_smoke_property_grid.cpp tests/native/real_smoke_property_grid.cpp
-          cp build/clang-format-preview/tests/native/real_smoke_test_support.cpp tests/native/real_smoke_test_support.cpp
-          cp build/clang-format-preview/tests/native/real_smoke_test_support.h tests/native/real_smoke_test_support.h
-          cp build/clang-format-preview/tests/native/real_smoke_windows.cpp tests/native/real_smoke_windows.cpp
-          cp build/clang-format-preview/tests/native/test_real_smoke_extension.cpp tests/native/test_real_smoke_extension.cpp
-          git add tests/native/real_smoke_aui.cpp tests/native/real_smoke_document_view.cpp tests/native/real_smoke_menus.cpp tests/native/real_smoke_property_grid.cpp tests/native/real_smoke_test_support.cpp tests/native/real_smoke_test_support.h tests/native/real_smoke_windows.cpp tests/native/test_real_smoke_extension.cpp
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if ! git diff --cached --quiet; then
-            git commit -m "[full-editor-validation] Apply pinned ClangFormat output to split smoke fixtures"
-            git push origin "HEAD:refs/heads/$GITHUB_HEAD_REF"
-          fi
       - name: Verify KIFACE vtable order against pinned KiCad source
         run: python tools/verify_kiface_abi.py
       - name: Configure
