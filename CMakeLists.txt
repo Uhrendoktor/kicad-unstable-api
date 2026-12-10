@@ -121,6 +121,9 @@ add_test(NAME python_proxy_runtime_structure_unit
 add_test(NAME python_api_shared_helpers_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_api_shared_helpers.py" -v)
+add_test(NAME python_api_documentation_unit
+    COMMAND ${Python3_EXECUTABLE} -m unittest discover
+        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_api_documentation.py" -v)
 # Production proxies are compiled with tools/build_real_kicad_proxy.py using the
 # exact KiCad build's compile_commands.json, so generated headers, wxWidgets
 # configuration, target definitions and include paths are reused.
