@@ -4,6 +4,8 @@ KUA loads native extension modules into the KiCad process through its experiment
 
 Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
 
+The API reference is checked by CTest: every function pointer declared in `KUA_HostApi` must appear exactly once in the function index. Update the reference and its test together whenever the public table changes.
+
 ## What this API is — and is not
 
 - In-process native C ABI, not Python bindings.
