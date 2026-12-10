@@ -3,9 +3,10 @@
 
 KiCad does not publish a stable C++ ABI. This tool reuses the actual editor
 translation-unit compile flags from the matching KiCad compile_commands.json
-and compiles the proxy against those same source, generated and wxWidgets
-headers. It intentionally builds Linux ELF modules only; other platforms need
-their native build toolchain and packaging rules.
+and compiles all proxy translation units against those same source, generated
+and wxWidgets headers into one module. It intentionally builds Linux ELF
+modules only; other platforms need their native build toolchain and packaging
+rules.
 """
 from __future__ import annotations
 
@@ -131,9 +132,9 @@ def make_link_command(
     compiler, flags = compiler_and_flags(entry)
     project_include = Path(__file__).resolve().parents[1] / "include"
     flags.extend(["-I", str(project_include)])
-    # The proxy is a shared translation unit compiled with each editor's own
-    # compile command. Some transitive native headers referenced by common
-    # KiCad types live under pcbnew/ even for the Eeschema build.
+    # All proxy translation units share the selected editor's compile flags.
+    # Some transitive native headers referenced by common KiCad types live
+    # under pcbnew/ even for the Eeschema build.
     flags.extend(["-I", str(pcbnew_include_dir)])
     if not any(flag.startswith("-std=") for flag in flags):
         flags.append("-std=c++20")
