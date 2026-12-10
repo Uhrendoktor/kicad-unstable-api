@@ -178,17 +178,15 @@ struct PropertyGridSmokeResult
 
 SmokeRuntime& runtime();
 void record(const char* event, uint32_t editor_kind, const char* details = "");
-void on_native_property_grid_event(
-    uint64_t grid, uint32_t event_kind, const char* property_name, void* user_data);
-int32_t on_native_property_grid_changing_event(
-    uint64_t grid, const char* property_name, const char* proposed_value, void* user_data);
+void on_native_property_grid_event(uint64_t grid, uint32_t event_kind, const char* property_name, void* user_data);
+int32_t on_native_property_grid_changing_event(uint64_t grid, const char* property_name, const char* proposed_value,
+                                               void* user_data);
 void on_native_window_event(uint64_t window, uint32_t event_kind, void* user_data);
 void on_menu_command(void* user_data);
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContext*);
 WindowSmokeResult run_window_controls_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
-AuiSmokeResult run_aui_smoke(
-    SmokeRuntime&, const KUA_EditorContext*, uint64_t, const WindowSmokeResult&);
+AuiSmokeResult run_aui_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t, const WindowSmokeResult&);
 MenuSmokeResult run_menu_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 void finish_window_smoke(SmokeRuntime&, uint64_t, WindowSmokeResult&);

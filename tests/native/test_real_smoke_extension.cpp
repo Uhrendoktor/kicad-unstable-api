@@ -228,13 +228,10 @@ void on_window(const KUA_EditorContext* context)
 
     auto& state = runtime();
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
-    const WindowSmokeResult window_result =
-        run_window_controls_smoke(state, context, document_view.frame_window);
-    const AuiSmokeResult aui =
-        run_aui_smoke(state, context, document_view.frame_window, window_result);
+    const WindowSmokeResult window_result = run_window_controls_smoke(state, context, document_view.frame_window);
+    const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
     const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
-    const PropertyGridSmokeResult properties =
-        run_property_grid_smoke(state, context, document_view.frame_window);
+    const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);
     WindowSmokeResult windows = window_result;
     finish_window_smoke(state, document_view.frame_window, windows);
 
@@ -242,29 +239,22 @@ void on_window(const KUA_EditorContext* context)
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_summary_ok &&
-        document_view.view_coordinates_ok && document_view.view_invalids_ok &&
-        document_view.view_state_ok && document_view.view_state_invalids_ok &&
-        document_view.view_navigation_ok && document_view.view_navigation_invalids_ok &&
-        document_view.view_layer_ops_ok && document_view.view_layer_invalids_ok &&
-        document_view.selection_ok &&
-        windows.top_level_initial > 0 && windows.window_observer &&
-        windows.dialog && windows.dialog_shown > 0 && windows.dialog_hidden > 0 &&
-        windows.dialog_enumerated && windows.notebook_ops_ok &&
-        windows.dialog_destroyed > 0 && windows.stale_dialog_handle == -1 &&
-        state.destroy_event_handle_valid > 0 && windows.expired_destroy_event_handle == -1 &&
-        aui.window_observer_removed > 0 &&
-        state.window_shown_events > 0 && state.window_hidden_events > 0 &&
-        state.window_destroying_events > 0 &&
-        windows.panel && windows.panel_destroyed > 0 && windows.notebook &&
-        windows.page_added > 0 && windows.page_count == 1 && windows.class_read > 0 &&
-        std::string(windows.class_name).find("wxNotebook") != std::string::npos &&
-        windows.native_controls_ok && windows.sizer_replacement_ok &&
-        windows.sizer_owner_destroyed_ok && windows.sizer_ownership_ok &&
-        aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 &&
-        aui.pane_detached > 0 && aui.aui_ops_ok &&
-        menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
-        menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 &&
-        menus.menu_lifetime_ok &&
+        document_view.view_coordinates_ok && document_view.view_invalids_ok && document_view.view_state_ok &&
+        document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
+        document_view.view_navigation_invalids_ok && document_view.view_layer_ops_ok &&
+        document_view.view_layer_invalids_ok && document_view.selection_ok && windows.top_level_initial > 0 &&
+        windows.window_observer && windows.dialog && windows.dialog_shown > 0 && windows.dialog_hidden > 0 &&
+        windows.dialog_enumerated && windows.notebook_ops_ok && windows.dialog_destroyed > 0 &&
+        windows.stale_dialog_handle == -1 && state.destroy_event_handle_valid > 0 &&
+        windows.expired_destroy_event_handle == -1 && aui.window_observer_removed > 0 &&
+        state.window_shown_events > 0 && state.window_hidden_events > 0 && state.window_destroying_events > 0 &&
+        windows.panel && windows.panel_destroyed > 0 && windows.notebook && windows.page_added > 0 &&
+        windows.page_count == 1 && windows.class_read > 0 &&
+        std::string(windows.class_name).find("wxNotebook") != std::string::npos && windows.native_controls_ok &&
+        windows.sizer_replacement_ok && windows.sizer_owner_destroyed_ok && windows.sizer_ownership_ok &&
+        aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
+        aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
+        menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
         (!properties.property_grid || properties.property_result > 0);
 
     std::snprintf(
@@ -293,93 +283,36 @@ void on_window(const KUA_EditorContext* context)
         "property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|"
         "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
         "property_grid_event_callback_property=%s",
-        frame_window_valid ? 1 : 0,
-        document_view.document_ops_ok ? 1 : 0,
-        document_view.document_path_length,
-        document_view.document_modified,
-        document_view.view_coordinates_ok ? 1 : 0,
-        document_view.view_invalids_ok ? 1 : 0,
-        document_view.view_state_ok ? 1 : 0,
-        document_view.view_state_invalids_ok ? 1 : 0,
-        document_view.view_navigation_ok ? 1 : 0,
-        document_view.view_navigation_invalids_ok ? 1 : 0,
-        document_view.view_layer_ops_ok ? 1 : 0,
-        document_view.view_layer_invalids_ok ? 1 : 0,
-        document_view.selection_ok ? 1 : 0,
-        windows.top_level_initial,
-        windows.dialog ? 1 : 0,
-        windows.dialog_shown,
-        windows.dialog_hidden,
-        windows.dialog_enumerated ? 1 : 0,
-        windows.dialog_destroyed,
-        windows.stale_dialog_handle,
-        windows.destroy_probe ? 1 : 0,
-        windows.destroy_probe_result,
-        windows.stale_destroy_probe,
-        state.destroy_event_handle_valid,
-        windows.expired_destroy_event_handle,
-        aui.window_observer_removed,
-        state.window_shown_events,
-        state.window_hidden_events,
-        state.window_destroying_events,
-        windows.panel ? 1 : 0,
-        windows.panel_destroyed,
-        windows.page_added,
-        windows.page_count,
-        windows.notebook_ops_ok,
-        windows.class_read,
-        windows.native_controls_ok,
-        windows.text_control_ok,
-        windows.check_box_ok,
-        windows.choice_control_ok,
-        windows.common_window_ops_ok,
-        windows.sizer_replacement_ok,
-        windows.sizer_owner_destroyed_ok,
-        windows.sizer_ownership_ok,
-        aui.manager ? 1 : 0,
-        aui.aui_owner_lifetime_ok,
-        aui.pane_added,
-        aui.aui_updated,
-        aui.aui_enumeration_ok,
-        aui.pane_count,
-        aui.enumerated_panes,
-        aui.aui_floating_ok,
-        aui.pane_serialization_ok ? 1 : 0,
-        aui.pane_maximize_ok ? 1 : 0,
-        aui.pane_advanced_invalids_ok ? 1 : 0,
-        aui.pane_detached,
-        menus.menu_attached,
-        aui.aui_ops_ok,
-        menus.menu_ops_ok,
-        menus.menu_replace_ops_ok,
-        menus.menu_replace_invalids_ok && menus.menu_replace_cleanup_ok,
-        menus.menu_owner_destroy_ok,
-        menus.menu_lifetime_ok,
-        menus.menu_binding != 0 ? 1 : 0,
-        menus.menu_dispatch_ok,
-        menus.menu_callback_count,
-        menus.menu_unbound,
-        properties.property_result,
-        properties.property_typed_result > 0 ? 1 : 0,
-        properties.property_attributes_result > 0 ? 1 : 0,
-        properties.property_categories_result > 0 ? 1 : 0,
-        properties.property_grid_events_result > 0 ? 1 : 0,
-        properties.property_grid_changing_result,
-        properties.property_grid_event_bind_valid,
-        properties.property_grid_native_grid_found,
-        properties.property_grid_event_target_found,
-        properties.property_grid_event_property_found,
-        properties.property_grid_event_process_result,
-        properties.property_grid_event_callback_count_delta,
-        properties.property_grid_event_callback_grid_match,
-        properties.property_grid_event_callback_kind_match,
-        properties.property_grid_event_callback_property_match,
-        properties.property_grid_event_unbound,
-        properties.property_grid_event_callbacks_stopped,
-        properties.property_grid_panel_observer,
-        properties.property_grid_owner_binding,
-        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
-        state.property_grid_event_property);
+        frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_path_length,
+        document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
+        document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
+        document_view.view_state_invalids_ok ? 1 : 0, document_view.view_navigation_ok ? 1 : 0,
+        document_view.view_navigation_invalids_ok ? 1 : 0, document_view.view_layer_ops_ok ? 1 : 0,
+        document_view.view_layer_invalids_ok ? 1 : 0, document_view.selection_ok ? 1 : 0, windows.top_level_initial,
+        windows.dialog ? 1 : 0, windows.dialog_shown, windows.dialog_hidden, windows.dialog_enumerated ? 1 : 0,
+        windows.dialog_destroyed, windows.stale_dialog_handle, windows.destroy_probe ? 1 : 0,
+        windows.destroy_probe_result, windows.stale_destroy_probe, state.destroy_event_handle_valid,
+        windows.expired_destroy_event_handle, aui.window_observer_removed, state.window_shown_events,
+        state.window_hidden_events, state.window_destroying_events, windows.panel ? 1 : 0, windows.panel_destroyed,
+        windows.page_added, windows.page_count, windows.notebook_ops_ok, windows.class_read, windows.native_controls_ok,
+        windows.text_control_ok, windows.check_box_ok, windows.choice_control_ok, windows.common_window_ops_ok,
+        windows.sizer_replacement_ok, windows.sizer_owner_destroyed_ok, windows.sizer_ownership_ok, aui.manager ? 1 : 0,
+        aui.aui_owner_lifetime_ok, aui.pane_added, aui.aui_updated, aui.aui_enumeration_ok, aui.pane_count,
+        aui.enumerated_panes, aui.aui_floating_ok, aui.pane_serialization_ok ? 1 : 0, aui.pane_maximize_ok ? 1 : 0,
+        aui.pane_advanced_invalids_ok ? 1 : 0, aui.pane_detached, menus.menu_attached, aui.aui_ops_ok,
+        menus.menu_ops_ok, menus.menu_replace_ops_ok, menus.menu_replace_invalids_ok && menus.menu_replace_cleanup_ok,
+        menus.menu_owner_destroy_ok, menus.menu_lifetime_ok, menus.menu_binding != 0 ? 1 : 0, menus.menu_dispatch_ok,
+        menus.menu_callback_count, menus.menu_unbound, properties.property_result,
+        properties.property_typed_result > 0 ? 1 : 0, properties.property_attributes_result > 0 ? 1 : 0,
+        properties.property_categories_result > 0 ? 1 : 0, properties.property_grid_events_result > 0 ? 1 : 0,
+        properties.property_grid_changing_result, properties.property_grid_event_bind_valid,
+        properties.property_grid_native_grid_found, properties.property_grid_event_target_found,
+        properties.property_grid_event_property_found, properties.property_grid_event_process_result,
+        properties.property_grid_event_callback_count_delta, properties.property_grid_event_callback_grid_match,
+        properties.property_grid_event_callback_kind_match, properties.property_grid_event_callback_property_match,
+        properties.property_grid_event_unbound, properties.property_grid_event_callbacks_stopped,
+        properties.property_grid_panel_observer, properties.property_grid_owner_binding,
+        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
@@ -404,23 +337,21 @@ void shutdown()
     // KIFACE shutdown clears native PropertyGrid bindings before calling this
     // extension callback. If the panel destroy observer did not run first,
     // verify the binding token has nevertheless already become stale.
-    if (state.property_grid_event_owner_cleanup_result != -1 &&
-        state.property_grid_event_owner_cleanup_binding && state.host &&
-        state.host->ui_property_grid_unbind_event)
-    {
+    if (state.property_grid_event_owner_cleanup_result != -1 && state.property_grid_event_owner_cleanup_binding &&
+        state.host && state.host->ui_property_grid_unbind_event) {
         state.property_grid_event_owner_cleanup_result =
             state.host->ui_property_grid_unbind_event(state.property_grid_event_owner_cleanup_binding);
     }
 
-    const int32_t attached_stale = state.host && state.host->ui_menu_get_item_count &&
-                                   state.shutdown_attached_menu
-        ? state.host->ui_menu_get_item_count(state.shutdown_attached_menu) : -999;
-    const int32_t detached_stale = state.host && state.host->ui_menu_get_item_count &&
-                                   state.shutdown_detached_menu
-        ? state.host->ui_menu_get_item_count(state.shutdown_detached_menu) : -999;
-    const int32_t submenu_stale = state.host && state.host->ui_menu_get_item_count &&
-                                  state.shutdown_attached_submenu
-        ? state.host->ui_menu_get_item_count(state.shutdown_attached_submenu) : -999;
+    const int32_t attached_stale = state.host && state.host->ui_menu_get_item_count && state.shutdown_attached_menu
+                                       ? state.host->ui_menu_get_item_count(state.shutdown_attached_menu)
+                                       : -999;
+    const int32_t detached_stale = state.host && state.host->ui_menu_get_item_count && state.shutdown_detached_menu
+                                       ? state.host->ui_menu_get_item_count(state.shutdown_detached_menu)
+                                       : -999;
+    const int32_t submenu_stale = state.host && state.host->ui_menu_get_item_count && state.shutdown_attached_submenu
+                                      ? state.host->ui_menu_get_item_count(state.shutdown_attached_submenu)
+                                      : -999;
     char details[224]{};
     std::snprintf(details, sizeof(details),
                   "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d",
