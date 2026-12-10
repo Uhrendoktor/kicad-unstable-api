@@ -420,6 +420,7 @@ jobs:
                   "property_grid_attributes=1",
                   "property_grid_categories=1",
                   "property_grid_events=1",
+                  "property_grid_changing=1",
                   "property_grid_event_owner_cleanup_armed=1",
                   "view_coordinates=1",
                   "view_invalids=1",
