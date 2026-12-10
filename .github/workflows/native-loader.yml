@@ -1,4 +1,4 @@
-# Exact-source KiCad binding, ownership, modular proxy and live-editor smoke gate.
+# Exact-source KiCad binding, ownership, modular editor/PropertyGrid/AUI proxy and live-editor smoke gate.
 name: Native loader prototype
 
 on:
