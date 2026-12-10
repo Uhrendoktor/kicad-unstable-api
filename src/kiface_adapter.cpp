@@ -13,14 +13,14 @@
 #include <vector>
 
 #if defined(_WIN32)
-#  define KUA_EXPORT __declspec(dllexport)
+#define KUA_EXPORT __declspec(dllexport)
 #else
-#  define KUA_EXPORT __attribute__((visibility("default")))
+#define KUA_EXPORT __attribute__((visibility("default")))
 #endif
 
 class KIFACE_PROXY final : public KIFACE
 {
-public:
+  public:
     explicit KIFACE_PROXY(KIFACE* original) : m_original(original) {}
 
     bool OnKifaceStart(PGM_BASE* program, int control_bits, KIWAY* kiway) override
@@ -28,8 +28,7 @@ public:
         if (kua::proxy_internal::smoke_logging_enabled())
             kua::proxy_internal::log_runtime_message(1, "Proxy OnKifaceStart entered.");
 
-        if (!m_original || !m_original->OnKifaceStart(program, control_bits, kiway))
-        {
+        if (!m_original || !m_original->OnKifaceStart(program, control_bits, kiway)) {
             if (kua::proxy_internal::smoke_logging_enabled())
                 kua::proxy_internal::log_runtime_message(3, "Preserved original KIFACE OnKifaceStart failed.");
             return false;
@@ -48,8 +47,8 @@ public:
             kua::proxy_internal::log_runtime_message(1, "Smoke: KIFACE_PROXY::OnKifaceEnd entered.");
         kua::proxy_internal::shutdown_extensions();
         if (kua::proxy_internal::smoke_logging_enabled())
-            kua::proxy_internal::log_runtime_message(
-                1, "Smoke: KIFACE_PROXY::OnKifaceEnd extension shutdown completed.");
+            kua::proxy_internal::log_runtime_message(1,
+                                                     "Smoke: KIFACE_PROXY::OnKifaceEnd extension shutdown completed.");
         if (m_original)
             m_original->OnKifaceEnd();
     }
@@ -61,8 +60,7 @@ public:
         kua::proxy_internal::notify_extensions_reset();
     }
 
-    wxWindow* CreateKiWindow(wxWindow* parent, int class_id, KIWAY* kiway,
-                             int control_bits = 0) override
+    wxWindow* CreateKiWindow(wxWindow* parent, int class_id, KIWAY* kiway, int control_bits = 0) override
     {
         if (!m_original)
             return nullptr;
@@ -78,14 +76,11 @@ public:
                     const wxString& source_file, wxString& errors) override
     {
         if (m_original)
-            m_original->SaveFileAs(source_project_base, source_project_name, target_project_base,
-                                   target_project_name, source_file, errors);
+            m_original->SaveFileAs(source_project_base, source_project_name, target_project_base, target_project_name,
+                                   source_file, errors);
     }
 
-    void* IfaceOrAddress(int data_id) override
-    {
-        return m_original ? m_original->IfaceOrAddress(data_id) : nullptr;
-    }
+    void* IfaceOrAddress(int data_id) override { return m_original ? m_original->IfaceOrAddress(data_id) : nullptr; }
 
     void GetActions(std::vector<TOOL_ACTION*>& actions) const override
     {
@@ -103,14 +98,12 @@ public:
         return m_original ? m_original->HandleJobConfig(job, parent) : false;
     }
 
-    bool HandleApiOpenDocument(const DOCUMENT_SPEC& spec, KICAD_API_SERVER* server,
-                               wxString* error) override
+    bool HandleApiOpenDocument(const DOCUMENT_SPEC& spec, KICAD_API_SERVER* server, wxString* error) override
     {
         return m_original ? m_original->HandleApiOpenDocument(spec, server, error) : false;
     }
 
-    bool HandleApiCloseDocument(const DOCUMENT_SPEC& spec, KICAD_API_SERVER* server,
-                                wxString* error) override
+    bool HandleApiCloseDocument(const DOCUMENT_SPEC& spec, KICAD_API_SERVER* server, wxString* error) override
     {
         return m_original ? m_original->HandleApiCloseDocument(spec, server, error) : false;
     }
@@ -139,14 +132,11 @@ public:
             m_original->RegisterLibraryHandlers(server);
     }
 
-    bool LoadAllLibraries() override
-    {
-        return m_original ? m_original->LoadAllLibraries() : false;
-    }
+    bool LoadAllLibraries() override { return m_original ? m_original->LoadAllLibraries() : false; }
 
     void set_program(PGM_BASE* program) { m_program = program; }
 
-private:
+  private:
     KIFACE* m_original{};
     PGM_BASE* m_program{};
 };
