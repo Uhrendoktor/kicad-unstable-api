@@ -1677,7 +1677,8 @@ uint64_t ui_property_grid_bind_changing_event(
     handler->user_data = user_data;
     // wxPropertyGrid sends its public events to the native Properties-panel
     // event target, not directly to the grid child.
-    if (!kua::proxy_internal::bind_property_grid_event(owner_window, kua::proxy_internal::kUiPropertyGridChangingEvent, handler.get()))
+    if (!kua::proxy_internal::bind_property_grid_event(
+            owner_window, kua::proxy_internal::kUiPropertyGridChangingEvent, handler.get()))
         return 0;
 
     uint64_t binding_handle = g_next_ui_handle++;
