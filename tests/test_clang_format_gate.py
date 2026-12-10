@@ -74,11 +74,28 @@ class ClangFormatGateTests(unittest.TestCase):
 
         changed = changed_cpp_line_ranges("base-sha", "head-sha", self.repository_root)
 
-        self.assertEqual(changed, {Path("src/proxy.cpp"): [(10, 14), (32, 33)]})
+        self.assertEqual(changed, {Path("src/proxy.cpp"): [(1, 57)]})
         self.assertEqual(
             git_output.call_args.args[0],
             ["diff", "--no-ext-diff", "--no-color", "--unified=0", "--no-renames", "base-sha...head-sha"],
         )
+
+    @patch("tools.check_clang_format._git_output")
+    def test_changed_line_ranges_expand_context_and_merge_adjacent_hunks(self, git_output) -> None:
+        git_output.return_value = (
+            b"diff --git a/src/proxy.cpp b/src/proxy.cpp\\n"
+            b"--- a/src/proxy.cpp\\n"
+            b"+++ b/src/proxy.cpp\\n"
+            b"@@ -40 +40,1 @@\\n"
+            b"@@ -70 +70,1 @@\\n"
+        )
+        source = self.repository_root / "src" / "proxy.cpp"
+        source.parent.mkdir(parents=True)
+        source.write_text("\\n".join(f"line {index}" for index in range(1, 120)), encoding="utf-8")
+
+        changed = changed_cpp_line_ranges("base-sha", "head-sha", self.repository_root)
+
+        self.assertEqual(changed, {Path("src/proxy.cpp"): [(16, 94)]})
 
     @patch("tools.check_clang_format.subprocess.run")
     def test_check_files_passes_only_changed_line_ranges_to_clang_format(self, run) -> None:
