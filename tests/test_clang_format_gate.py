@@ -17,6 +17,8 @@ from tools.check_clang_format import (
     FormatCheckError,
     _clang_format_executable,
     changed_cpp_files,
+    changed_cpp_line_ranges,
+    check_files,
     is_cpp_source,
     resolve_diff_base,
 )
@@ -51,6 +53,50 @@ class ClangFormatGateTests(unittest.TestCase):
 
         self.assertEqual(changed, [Path("include/api.h"), Path("src/editor.cpp")])
         self.assertEqual(run.call_args.args[0][-1], "base-sha...head-sha")
+
+    @patch("tools.check_clang_format._git_output")
+    def test_changed_cpp_line_ranges_checks_only_added_and_modified_hunks(self, git_output) -> None:
+        git_output.return_value = (
+            b"diff --git a/src/proxy.cpp b/src/proxy.cpp\\n"
+            b"--- a/src/proxy.cpp\\n"
+            b"+++ b/src/proxy.cpp\\n"
+            b"@@ -10,3 +10,5 @@\\n"
+            b"@@ -30 +32,2 @@\\n"
+            b"diff --git a/docs/catalog.md b/docs/catalog.md\\n"
+            b"--- a/docs/catalog.md\\n"
+            b"+++ b/docs/catalog.md\\n"
+            b"@@ -2 +2 @@\\n"
+            b"diff --git a/src/deleted.cpp b/src/deleted.cpp\\n"
+            b"--- a/src/deleted.cpp\\n"
+            b"+++ b/src/deleted.cpp\\n"
+            b"@@ -7,2 +0,0 @@\\n"
+        )
+
+        changed = changed_cpp_line_ranges("base-sha", "head-sha", self.repository_root)
+
+        self.assertEqual(changed, {Path("src/proxy.cpp"): [(10, 14), (32, 33)]})
+        self.assertEqual(
+            git_output.call_args.args[0],
+            ["diff", "--no-ext-diff", "--no-color", "--unified=0", "--no-renames", "base-sha...head-sha"],
+        )
+
+    @patch("tools.check_clang_format.subprocess.run")
+    def test_check_files_passes_only_changed_line_ranges_to_clang_format(self, run) -> None:
+        run.return_value.returncode = 0
+        run.return_value.stdout = ""
+        run.return_value.stderr = ""
+
+        failed = check_files(
+            "clang-format",
+            {Path("src/proxy.cpp"): [(4, 8), (20, 22)]},
+            self.repository_root,
+        )
+
+        self.assertEqual(failed, [])
+        command = run.call_args.args[0]
+        self.assertIn("--lines=4:8", command)
+        self.assertIn("--lines=20:22", command)
+        self.assertEqual(command[-1], "src/proxy.cpp")
 
     @patch("tools.check_clang_format.subprocess.run")
     def test_zero_sha_uses_head_parent_for_first_push_comparison(self, run) -> None:
