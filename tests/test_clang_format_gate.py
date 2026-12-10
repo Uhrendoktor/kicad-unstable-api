@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import unittest
@@ -74,16 +75,15 @@ class ClangFormatGateTests(unittest.TestCase):
         )
 
     def test_user_scripts_directory_precedes_system_path(self) -> None:
-        formatter = self.repository_root / "clang-format"
+        executable_name = "clang-format.exe" if os.name == "nt" else "clang-format"
+        user_scheme = "nt_user" if os.name == "nt" else "posix_user"
+        formatter = self.repository_root / executable_name
         formatter.write_text("pinned formatter", encoding="utf-8")
 
         with (
-            patch("tools.check_clang_format.os.name", "nt"),
             patch(
                 "tools.check_clang_format.sysconfig.get_path",
-                side_effect=lambda name, scheme=None: (
-                    str(self.repository_root) if scheme == "nt_user" else str(self.repository_root)
-                ),
+                side_effect=lambda name, scheme=None: str(self.repository_root),
             ),
             patch("tools.check_clang_format.shutil.which", return_value="system-clang-format"),
         ):
