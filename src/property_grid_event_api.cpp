@@ -1,4 +1,5 @@
 #include "property_grid_api.h"
+#include "callback_guard.h"
 
 #include <wx/propgrid/propgrid.h>
 #include <wx/string.h>
@@ -15,7 +16,8 @@ void PropertyGridEventHandler::on_property_grid_event(wxPropertyGridEvent& event
         // source wxString alive until the extension callback has copied the data.
         const wxString property_name = event.GetPropertyName();
         const wxScopedCharBuffer property_name_utf8 = property_name.utf8_str();
-        callback(grid_handle, event_kind, property_name_utf8.data() ? property_name_utf8.data() : "", user_data);
+        detail::invoke_extension_callback("PropertyGrid event", callback, grid_handle, event_kind,
+                                          property_name_utf8.data() ? property_name_utf8.data() : "", user_data);
     }
     (void)keep_alive;
     event.Skip();
@@ -31,14 +33,12 @@ void PropertyGridEventHandler::on_property_grid_changing_event(wxPropertyGridEve
         const wxScopedCharBuffer property_name_utf8 = property_name.utf8_str();
         const wxScopedCharBuffer proposed_value_utf8 = proposed_value.utf8_str();
 
-        int32_t decision = 0;
-        try {
-            decision = changing_callback(grid_handle, property_name_utf8.data() ? property_name_utf8.data() : "",
-                                         proposed_value_utf8.data() ? proposed_value_utf8.data() : "", user_data);
-        } catch (...) {
-            // A failed extension callback must not commit an unvalidated value.
-            decision = 0;
-        }
+        // A throwing callback returns zero from the guard and therefore vetoes
+        // the change rather than committing a value the extension did not accept.
+        const int32_t decision = detail::invoke_extension_callback(
+            "PropertyGrid changing event", changing_callback, grid_handle,
+            property_name_utf8.data() ? property_name_utf8.data() : "",
+            proposed_value_utf8.data() ? proposed_value_utf8.data() : "", user_data);
 
         if (decision == 1) {
             event.Skip();
