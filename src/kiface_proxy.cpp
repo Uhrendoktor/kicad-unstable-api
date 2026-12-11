@@ -862,8 +862,7 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
 
     auto* parent_menu = static_cast<wxMenu*>(parent_entry->pointer);
     auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
-    if (parent_menu == submenu || submenu->IsAttached() || submenu->GetParent() ||
-        parent_menu->FindChildItem(id))
+    if (!kua::proxy_internal::native_menu_can_attach_submenu(parent_menu, submenu, id))
         return -1;
 
     *parent_entry_out = parent_entry;
@@ -883,12 +882,10 @@ int32_t ui_menu_append_submenu(uint64_t parent_menu_handle, uint64_t submenu_han
                                 &parent_entry, &submenu_entry) < 0)
         return -1;
 
-    auto* parent_menu = static_cast<wxMenu*>(parent_entry->pointer);
-    auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
-    wxMenuItem* item = parent_menu->Append(id, wxString::FromUTF8(label), submenu,
-                                           wxString::FromUTF8(help ? help : ""));
-    if (!item)
-        return 0;
+    const int32_t result = kua::proxy_internal::native_menu_append_submenu(
+        static_cast<wxMenu*>(parent_entry->pointer), static_cast<wxMenu*>(submenu_entry->pointer), id, label, help);
+    if (result != 1)
+        return result;
 
     submenu_entry->menu_parent = parent_menu_handle;
     submenu_entry->menu_attached = true;
@@ -908,15 +905,11 @@ int32_t ui_menu_insert_submenu(uint64_t parent_menu_handle, uint32_t index,
                                 &parent_entry, &submenu_entry) < 0)
         return -1;
 
-    auto* parent_menu = static_cast<wxMenu*>(parent_entry->pointer);
-    if (index > parent_menu->GetMenuItemCount())
-        return -1;
-
-    auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
-    wxMenuItem* item = parent_menu->Insert(index, id, wxString::FromUTF8(label),
-                                           submenu, wxString::FromUTF8(help ? help : ""));
-    if (!item)
-        return 0;
+    const int32_t result =
+        kua::proxy_internal::native_menu_insert_submenu(static_cast<wxMenu*>(parent_entry->pointer), index,
+                                                        static_cast<wxMenu*>(submenu_entry->pointer), id, label, help);
+    if (result != 1)
+        return result;
 
     submenu_entry->menu_parent = parent_menu_handle;
     submenu_entry->menu_attached = true;
@@ -927,57 +920,65 @@ int32_t ui_menu_bar_append(uint64_t menu_bar_handle, uint64_t menu_handle, const
 {
     if (!on_gui_thread() || !title)
         return -1;
+
     UiHandleEntry* bar = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
     UiHandleEntry* menu = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    if (!bar || !menu || bar->frame != menu->frame)
+    if (!bar || !menu || !bar->pointer || !menu->pointer || bar->frame != menu->frame)
         return -1;
+
     auto* native_menu = static_cast<wxMenu*>(menu->pointer);
-    if (native_menu->IsAttached() || native_menu->GetParent() ||
-        menu->menu_parent != 0)
+    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu->menu_parent != 0)
         return -1;
-    const bool ok = static_cast<wxMenuBar*>(bar->pointer)->Append(
-        native_menu, wxString::FromUTF8(title));
-    if (ok)
+
+    const int32_t result =
+        kua::proxy_internal::native_menu_bar_append(static_cast<wxMenuBar*>(bar->pointer), native_menu, title);
+    if (result == 1)
         menu->menu_attached = true;
-    return ok ? 1 : 0;
+    return result;
 }
 
 int32_t ui_menu_bar_remove(uint64_t menu_bar_handle, uint32_t index)
 {
     if (!on_gui_thread())
         return -1;
+
     UiHandleEntry* bar = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
-    if (!bar)
+    if (!bar || !bar->pointer)
         return -1;
-    wxMenu* menu = static_cast<wxMenuBar*>(bar->pointer)->Remove(index);
+
+    wxMenu* menu = kua::proxy_internal::native_menu_bar_remove(static_cast<wxMenuBar*>(bar->pointer), index);
     if (!menu)
         return 0;
 
-    const uint64_t menu_handle =
-        register_ui_handle(menu, UiHandleKind::Menu, bar->frame, bar->owner_window);
+    // Registration can rehash the handle map; owner metadata is copied first.
+    void* frame = bar->frame;
+    wxWindow* owner_window = bar->owner_window;
+    const uint64_t menu_handle = register_ui_handle(menu, UiHandleKind::Menu, frame, owner_window);
     if (UiHandleEntry* removed = find_ui_handle(menu_handle, UiHandleKind::Menu))
     {
         removed->menu_owned = true;
         removed->menu_attached = false;
     }
-    return 1;
+    return menu_handle ? 1 : -1;
 }
 
 uint64_t ui_menu_bar_get_menu(uint64_t menu_bar_handle, uint32_t index)
 {
     if (!on_gui_thread())
         return 0;
+
     UiHandleEntry* entry = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
-    if (!entry)
+    if (!entry || !entry->pointer)
         return 0;
-    auto* bar = static_cast<wxMenuBar*>(entry->pointer);
-    if (index >= bar->GetMenuCount())
+
+    wxMenu* menu = kua::proxy_internal::native_menu_bar_get_menu(static_cast<wxMenuBar*>(entry->pointer), index);
+    if (!menu)
         return 0;
-    wxMenu* menu = bar->GetMenu(index);
+
+    // register_ui_handle may rehash g_ui_handles, so copy the owner first.
     void* frame = entry->frame;
     wxWindow* owner_window = entry->owner_window;
-    const uint64_t handle = menu
-        ? register_ui_handle(menu, UiHandleKind::Menu, frame, owner_window) : 0;
+    const uint64_t handle = register_ui_handle(menu, UiHandleKind::Menu, frame, owner_window);
     if (UiHandleEntry* menu_entry = find_ui_handle(handle, UiHandleKind::Menu))
         menu_entry->menu_attached = true;
     return handle;
@@ -988,19 +989,22 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
 {
     if (!on_gui_thread() || !title)
         return -1;
+
     UiHandleEntry* bar_entry = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
     UiHandleEntry* menu_entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    if (!bar_entry || !menu_entry || bar_entry->frame != menu_entry->frame)
+    if (!bar_entry || !menu_entry || !bar_entry->pointer || !menu_entry->pointer ||
+        bar_entry->frame != menu_entry->frame)
         return -1;
-    auto* bar = static_cast<wxMenuBar*>(bar_entry->pointer);
+
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (index > bar->GetMenuCount() || native_menu->IsAttached() ||
-        native_menu->GetParent() || menu_entry->menu_parent != 0)
+    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
         return -1;
-    const bool inserted = bar->Insert(index, native_menu, wxString::FromUTF8(title));
-    if (inserted)
+
+    const int32_t result = kua::proxy_internal::native_menu_bar_insert(static_cast<wxMenuBar*>(bar_entry->pointer),
+                                                                       index, native_menu, title);
+    if (result == 1)
         menu_entry->menu_attached = true;
-    return inserted ? 1 : 0;
+    return result;
 }
 
 int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
@@ -1012,29 +1016,24 @@ int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
 
     UiHandleEntry* bar_entry = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
     UiHandleEntry* menu_entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    if (!bar_entry || !menu_entry || bar_entry->frame != menu_entry->frame)
+    if (!bar_entry || !menu_entry || !bar_entry->pointer || !menu_entry->pointer ||
+        bar_entry->frame != menu_entry->frame)
         return -1;
 
-    auto* bar = static_cast<wxMenuBar*>(bar_entry->pointer);
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (!bar || !native_menu || index >= bar->GetMenuCount() ||
-        native_menu->IsAttached() || native_menu->GetParent() ||
-        menu_entry->menu_parent != 0)
+    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
         return -1;
 
-    // wxMenuBar::Replace transfers the previous menu back to the caller.
-    wxMenu* displaced_menu = bar->Replace(
-        index, native_menu, wxString::FromUTF8(title));
-    if (!displaced_menu)
-        return 0;
-
-    // The base wxMenuBar implementation does not apply the title argument.
-    bar->SetMenuLabel(index, wxString::FromUTF8(title));
-    menu_entry->menu_attached = true;
-
-    // Registration can rehash g_ui_handles, so copy the owner values first.
+    // Save these before registering the displaced menu because the registry may rehash.
     void* owning_frame = bar_entry->frame;
     wxWindow* owner_window = bar_entry->owner_window;
+    wxMenu* displaced_menu = nullptr;
+    const int32_t result = kua::proxy_internal::native_menu_bar_replace(static_cast<wxMenuBar*>(bar_entry->pointer),
+                                                                        index, native_menu, title, &displaced_menu);
+    if (result != 1)
+        return result;
+
+    menu_entry->menu_attached = true;
     const uint64_t displaced_handle =
         register_ui_handle(displaced_menu, UiHandleKind::Menu, owning_frame, owner_window);
     UiHandleEntry* displaced_entry = find_ui_handle(displaced_handle, UiHandleKind::Menu);
@@ -1833,22 +1832,22 @@ void* resolve_property_grid_handle(uint64_t grid_handle)
     return entry ? entry->pointer : nullptr;
 }
 
-void* resolve_menu_handle(uint64_t menu_handle)
+wxMenu* resolve_menu_handle(uint64_t menu_handle)
 {
     if (!on_gui_thread())
         return nullptr;
 
     UiHandleEntry* entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    return entry ? entry->pointer : nullptr;
+    return entry ? static_cast<wxMenu*>(entry->pointer) : nullptr;
 }
 
-void* resolve_menu_bar_handle(uint64_t menu_bar_handle)
+wxMenuBar* resolve_menu_bar_handle(uint64_t menu_bar_handle)
 {
     if (!on_gui_thread())
         return nullptr;
 
     UiHandleEntry* entry = find_ui_handle(menu_bar_handle, UiHandleKind::MenuBar);
-    return entry ? entry->pointer : nullptr;
+    return entry ? static_cast<wxMenuBar*>(entry->pointer) : nullptr;
 }
 
 void* resolve_window_access(uint64_t window_handle)
