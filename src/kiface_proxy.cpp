@@ -862,7 +862,7 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
 
     auto* parent_menu = static_cast<wxMenu*>(parent_entry->pointer);
     auto* submenu = static_cast<wxMenu*>(submenu_entry->pointer);
-    if (!native_menu_can_attach_submenu(parent_menu, submenu, id))
+    if (!kua::proxy_internal::native_menu_can_attach_submenu(parent_menu, submenu, id))
         return -1;
 
     *parent_entry_out = parent_entry;
@@ -882,7 +882,7 @@ int32_t ui_menu_append_submenu(uint64_t parent_menu_handle, uint64_t submenu_han
                                 &parent_entry, &submenu_entry) < 0)
         return -1;
 
-    const int32_t result = native_menu_append_submenu(static_cast<wxMenu*>(parent_entry->pointer),
+    const int32_t result = kua::proxy_internal::native_menu_append_submenu(static_cast<wxMenu*>(parent_entry->pointer),
                                                       static_cast<wxMenu*>(submenu_entry->pointer), id, label, help);
     if (result != 1)
         return result;
@@ -905,7 +905,7 @@ int32_t ui_menu_insert_submenu(uint64_t parent_menu_handle, uint32_t index,
                                 &parent_entry, &submenu_entry) < 0)
         return -1;
 
-    const int32_t result = native_menu_insert_submenu(static_cast<wxMenu*>(parent_entry->pointer), index,
+    const int32_t result = kua::proxy_internal::native_menu_insert_submenu(static_cast<wxMenu*>(parent_entry->pointer), index,
                                                       static_cast<wxMenu*>(submenu_entry->pointer), id, label, help);
     if (result != 1)
         return result;
@@ -926,10 +926,10 @@ int32_t ui_menu_bar_append(uint64_t menu_bar_handle, uint64_t menu_handle, const
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu->pointer);
-    if (!native_menu_can_attach_to_bar(native_menu) || menu->menu_parent != 0)
+    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu->menu_parent != 0)
         return -1;
 
-    const int32_t result = native_menu_bar_append(static_cast<wxMenuBar*>(bar->pointer), native_menu, title);
+    const int32_t result = kua::proxy_internal::native_menu_bar_append(static_cast<wxMenuBar*>(bar->pointer), native_menu, title);
     if (result == 1)
         menu->menu_attached = true;
     return result;
@@ -944,7 +944,7 @@ int32_t ui_menu_bar_remove(uint64_t menu_bar_handle, uint32_t index)
     if (!bar || !bar->pointer)
         return -1;
 
-    wxMenu* menu = native_menu_bar_remove(static_cast<wxMenuBar*>(bar->pointer), index);
+    wxMenu* menu = kua::proxy_internal::native_menu_bar_remove(static_cast<wxMenuBar*>(bar->pointer), index);
     if (!menu)
         return 0;
 
@@ -969,7 +969,7 @@ uint64_t ui_menu_bar_get_menu(uint64_t menu_bar_handle, uint32_t index)
     if (!entry || !entry->pointer)
         return 0;
 
-    wxMenu* menu = native_menu_bar_get_menu(static_cast<wxMenuBar*>(entry->pointer), index);
+    wxMenu* menu = kua::proxy_internal::native_menu_bar_get_menu(static_cast<wxMenuBar*>(entry->pointer), index);
     if (!menu)
         return 0;
 
@@ -995,11 +995,11 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (!native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
+    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
         return -1;
 
     const int32_t result =
-        native_menu_bar_insert(static_cast<wxMenuBar*>(bar_entry->pointer), index, native_menu, title);
+        kua::proxy_internal::native_menu_bar_insert(static_cast<wxMenuBar*>(bar_entry->pointer), index, native_menu, title);
     if (result == 1)
         menu_entry->menu_attached = true;
     return result;
@@ -1019,14 +1019,14 @@ int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (!native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
+    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
         return -1;
 
     // Save these before registering the displaced menu because the registry may rehash.
     void* owning_frame = bar_entry->frame;
     wxWindow* owner_window = bar_entry->owner_window;
     wxMenu* displaced_menu = nullptr;
-    const int32_t result = native_menu_bar_replace(static_cast<wxMenuBar*>(bar_entry->pointer), index, native_menu,
+    const int32_t result = kua::proxy_internal::native_menu_bar_replace(static_cast<wxMenuBar*>(bar_entry->pointer), index, native_menu,
                                                    title, &displaced_menu);
     if (result != 1)
         return result;
