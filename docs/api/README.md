@@ -130,6 +130,7 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 - Menus, sizers, notebook pages and AUI managers have specific transfer/borrow semantics. Read their sections in the [reference](reference.md) before destroying or reparenting them.
 - API strings are UTF-8. Input strings are consumed during the call. For output buffers, some operations return the required byte length and truncate/NUL-terminate the supplied buffer, while others return 1/-1 and only provide a truncated NUL-terminated value.
 - Selection/document functions return copied snapshots, not durable document or object handles.
+- `ui_selection_observe` subscribes to KiCad's passive TOOL_MANAGER message events (point-selected, selected, unselected, cleared and selected-item-modified). It does not intercept input or change selection. The callback runs synchronously on the GUI thread after event dispatch and receives the frame handle, event kind and current selection count; query the existing selection snapshot functions to read identities. Keep `user_data` alive until `ui_selection_unobserve` or editor-frame destruction.
 
 ## Compatibility and struct-size checks
 
