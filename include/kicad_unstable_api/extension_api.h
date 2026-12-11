@@ -324,7 +324,7 @@ typedef struct KUA_AuiPaneState
     int32_t is_floatable;
     /** @brief 1 when the pane may be docked; otherwise 0. */
     int32_t is_dockable;
-    /** @brief Initial dock direction from KUA_AuiDirection. */
+    /** @brief Current pane direction from KUA_AuiDirection; KUA_AUI_FLOATING denotes a floating pane and -1 means unknown. */
     int32_t direction;
     /** @brief AUI dock layer in which the pane is placed. */
     int32_t layer;
@@ -2175,9 +2175,9 @@ typedef struct KUA_HostApi
  */
 typedef struct KUA_ExtensionApi
 {
-    /** @brief KUA extension ABI version supported by this descriptor/table. Compare with KUA_EXTENSION_ABI_V1 before using the table. */
+    /** @brief ABI version implemented by this extension descriptor; currently set to KUA_EXTENSION_ABI_V1. */
     uint32_t abi_version;
-    /** @brief Size of this structure in bytes. Set to sizeof(the structure) for input; the host reports the version of the structure it populated for output. */
+    /** @brief Size of this KUA_ExtensionApi descriptor in bytes; set to sizeof(KUA_ExtensionApi) so the loader can validate the complete descriptor. */
     uint32_t struct_size;
     /** @brief Stable UTF-8 identifier for this extension, used in diagnostics and extension discovery; must remain valid while the module is loaded. */
     const char* extension_id;
