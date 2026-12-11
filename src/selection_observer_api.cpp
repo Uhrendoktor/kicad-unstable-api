@@ -25,11 +25,6 @@ public:
 
     void install_transitions() { setTransitions(); }
 
-    void Reset(RESET_REASON) override
-    {
-        // This tool is a passive message listener and owns no model or view state.
-    }
-
 private:
     void setTransitions() override
     {
