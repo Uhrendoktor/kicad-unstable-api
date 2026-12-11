@@ -14,6 +14,17 @@ This reference describes the current `KUA_HostApi` function table in [`extension
 - Several output APIs use a required-byte-count convention; others return only success/failure and truncate. Read each operation's description below rather than assuming one global string contract.
 - Return values are intentionally operation-specific. Common values are `1` for success, `0` for a native type mismatch/no-op or rejected native operation, `-1` for invalid input/handle/thread, and `0` for handle-producing functions on failure. Counts and queries have their own conventions.
 
+## Return-value conventions
+
+The C ABI intentionally uses operation-specific results; do not treat every `int32_t` as a Boolean or as a generic success flag.
+
+- **Status operations** generally return `1` when a native mutation or binding succeeds, `0` when the requested native operation is not applied (for example an absent item or a native veto), and `-1` for invalid arguments, stale/wrong-type handles or calls from the wrong thread. The function entry identifies exceptions.
+- **Boolean queries** return `1` for true, `0` for false and usually `-1` for an invalid handle or unsupported type.
+- **Count/index queries** return the count or zero-based index; negative results represent an invalid query or a missing selection where documented.
+- **Handle-producing functions** return a nonzero opaque handle on success and `0` on failure.
+- **String/output functions** either return the required UTF-8 byte length (excluding NUL) or a success/error status such as `1`/`-1`. The individual entry documents whether a NULL/zero-capacity length query is supported and whether output is truncated.
+- **Void notifications** return no value. A throwing value-returning extension callback is caught and receives a value-initialized fallback (`0` for integers and `NULL` for pointers).
+
 ## Function index
 
 ### Host services
