@@ -213,22 +213,19 @@ wxWindow* find_ui_window(uint64_t handle)
 
 wxNotebook* resolve_notebook_handle(uint64_t notebook_handle)
 {
-    return on_gui_thread()
-               ? wxDynamicCast(find_ui_window(notebook_handle), wxNotebook)
-               : nullptr;
+    return on_gui_thread() ? wxDynamicCast(find_ui_window(notebook_handle), wxNotebook) : nullptr;
 }
 
-bool resolve_notebook_page_access(uint64_t notebook_handle, uint64_t page_handle,
-                                  wxNotebook** notebook, wxWindow** page)
+bool resolve_notebook_page_access(uint64_t notebook_handle, uint64_t page_handle, wxNotebook** notebook,
+                                  wxWindow** page)
 {
     if (!notebook || !page || !on_gui_thread())
         return false;
 
     UiHandleEntry* notebook_entry = find_ui_handle(notebook_handle, UiHandleKind::Window);
     UiHandleEntry* page_entry = find_ui_handle(page_handle, UiHandleKind::Window);
-    auto* native_notebook = notebook_entry
-                                ? wxDynamicCast(static_cast<wxWindow*>(notebook_entry->pointer), wxNotebook)
-                                : nullptr;
+    auto* native_notebook =
+        notebook_entry ? wxDynamicCast(static_cast<wxWindow*>(notebook_entry->pointer), wxNotebook) : nullptr;
     auto* native_page = page_entry ? static_cast<wxWindow*>(page_entry->pointer) : nullptr;
 
     if (!native_notebook || !native_page || notebook_entry->frame != page_entry->frame)
@@ -703,8 +700,7 @@ int32_t ui_notebook_insert_page(uint64_t notebook_handle, uint32_t index, uint64
 
 int32_t ui_notebook_remove_page(uint64_t notebook_handle, uint32_t index)
 {
-    return kua::proxy_internal::native_notebook_remove_page(
-        resolve_notebook_handle(notebook_handle), index);
+    return kua::proxy_internal::native_notebook_remove_page(resolve_notebook_handle(notebook_handle), index);
 }
 
 uint64_t ui_notebook_get_page(uint64_t notebook_handle, uint32_t index)
@@ -720,8 +716,7 @@ uint64_t ui_notebook_get_page(uint64_t notebook_handle, uint32_t index)
 
 int32_t ui_notebook_delete_page(uint64_t notebook_handle, uint32_t index)
 {
-    return kua::proxy_internal::native_notebook_delete_page(
-        resolve_notebook_handle(notebook_handle), index);
+    return kua::proxy_internal::native_notebook_delete_page(resolve_notebook_handle(notebook_handle), index);
 }
 
 uint64_t ui_menu_bar_get(uint64_t frame_handle)

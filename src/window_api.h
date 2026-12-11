@@ -15,13 +15,11 @@ void* resolve_window_access(uint64_t window_handle);
 
 // Native construction/mutation helpers operate only on pointers already
 // resolved by the proxy. They never register, retain or destroy KUA handles.
-wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id,
-                               const char* text, int32_t style);
+wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id, const char* text, int32_t style);
 
-int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page,
-                                 const char* label, int32_t select);
-int32_t native_notebook_insert_page(wxNotebook* notebook, uint32_t index,
-                                    wxWindow* page, const char* label, int32_t select);
+int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page, const char* label, int32_t select);
+int32_t native_notebook_insert_page(wxNotebook* notebook, uint32_t index, wxWindow* page, const char* label,
+                                    int32_t select);
 int32_t native_notebook_remove_page(wxNotebook* notebook, uint32_t index);
 int32_t native_notebook_delete_page(wxNotebook* notebook, uint32_t index);
 

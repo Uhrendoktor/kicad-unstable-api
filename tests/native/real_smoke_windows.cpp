@@ -106,9 +106,8 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
                     : -1;
     const int32_t page_count_after_delete = notebook ? state.host->ui_notebook_get_page_count(notebook) : -1;
     const int notebook_ops_ok =
-        page_added > 0 && reject_non_child_page == -1 && reject_insert_past_end == -1 &&
-        reject_remove_past_end == -1 && reject_delete_past_end == -1 &&
-        page_count == 1 && page_selection == 0 && retrieved_page == page &&
+        page_added > 0 && reject_non_child_page == -1 && reject_insert_past_end == -1 && reject_remove_past_end == -1 &&
+        reject_delete_past_end == -1 && page_count == 1 && page_selection == 0 && retrieved_page == page &&
         initial_page_text_read > 0 && std::strcmp(initial_page_text, "Native binding") == 0 && page_text_set > 0 &&
         updated_page_text_read > 0 && std::strcmp(updated_page_text, "Native page renamed") == 0 &&
         second_page_inserted > 0 && retrieved_second_page == second_page && second_page_selection == 0 &&
@@ -183,8 +182,8 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
                            reject_negative_width == -1 && reject_negative_height == -1 && get_size_after_invalid > 0 &&
                            width_after_invalid_sizes == 321 && height_after_invalid_sizes == 213 &&
                            set_window_position > 0 && get_window_position > 0 && window_x == 37 && window_y == 41;
-    native_controls_ok = text_control_ok && check_box_ok && choice_control_ok && common_window_ops_ok &&
-                        unsupported_window_kind == 0;
+    native_controls_ok =
+        text_control_ok && check_box_ok && choice_control_ok && common_window_ops_ok && unsupported_window_kind == 0;
 
     int sizer_replacement_ok = 1;
     int sizer_owner_destroyed_ok = 1;

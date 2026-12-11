@@ -35,8 +35,7 @@ bool valid_notebook_page(wxNotebook* notebook, wxWindow* page, const char* label
 
 } // namespace
 
-wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id,
-                               const char* text, int32_t style)
+wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id, const char* text, int32_t style)
 {
     if (!parent)
         return nullptr;
@@ -44,8 +43,7 @@ wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id,
     const wxWindowID window_id = id == -1 ? wxID_ANY : id;
     const wxString label = wxString::FromUTF8(text ? text : "");
 
-    switch (kind)
-    {
+    switch (kind) {
     case KUA_UI_WINDOW_PANEL:
         return new wxPanel(parent, window_id);
     case KUA_UI_WINDOW_DIALOG:
@@ -69,8 +67,7 @@ wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id,
     }
 }
 
-int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page,
-                                 const char* label, int32_t select)
+int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page, const char* label, int32_t select)
 {
     if (!valid_notebook_page(notebook, page, label))
         return -1;
@@ -78,8 +75,8 @@ int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page,
     return notebook->AddPage(page, wxString::FromUTF8(label), select != 0) ? 1 : 0;
 }
 
-int32_t native_notebook_insert_page(wxNotebook* notebook, uint32_t index,
-                                    wxWindow* page, const char* label, int32_t select)
+int32_t native_notebook_insert_page(wxNotebook* notebook, uint32_t index, wxWindow* page, const char* label,
+                                    int32_t select)
 {
     if (!valid_notebook_page(notebook, page, label) || index > notebook->GetPageCount())
         return -1;
