@@ -568,9 +568,10 @@ typedef struct KUA_HostApi
     /**
      * @brief Create a supported native child window/control under an existing KUA window.
      * @param parent Live KUA window handle for the native parent; the new handle inherits its editor scope.
-     * @param kind One of the supported values from the `KUA_UiWindowKind` enum: `KUA_UI_WINDOW_PANEL`, `KUA_UI_WINDOW_DIALOG`,
-     * `KUA_UI_WINDOW_FRAME`, `KUA_UI_WINDOW_NOTEBOOK`, `KUA_UI_WINDOW_STATIC_TEXT`, `KUA_UI_WINDOW_BUTTON`,
-     * `KUA_UI_WINDOW_TEXT_CTRL`, `KUA_UI_WINDOW_CHECK_BOX` or `KUA_UI_WINDOW_CHOICE`. Other values are rejected.
+     * @param kind One of the supported values from the `KUA_UiWindowKind` enum: `KUA_UI_WINDOW_PANEL`,
+     * `KUA_UI_WINDOW_DIALOG`, `KUA_UI_WINDOW_FRAME`, `KUA_UI_WINDOW_NOTEBOOK`, `KUA_UI_WINDOW_STATIC_TEXT`,
+     * `KUA_UI_WINDOW_BUTTON`, `KUA_UI_WINDOW_TEXT_CTRL`, `KUA_UI_WINDOW_CHECK_BOX` or `KUA_UI_WINDOW_CHOICE`. Other
+     * values are rejected.
      * @param id Native wxWindow identifier; `-1` selects `wxID_ANY`.
      * @param text Optional UTF-8 label/title/value consumed during construction; the host does not retain the caller's
      * string buffer. It is used by DIALOG, FRAME, STATIC_TEXT, BUTTON, TEXT_CTRL and CHECK_BOX; other kinds ignore it.
