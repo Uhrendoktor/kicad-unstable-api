@@ -85,12 +85,46 @@ class ApiDocumentationTests(unittest.TestCase):
             comment = preceding_doxygen_comment(block, declaration.start())
             with self.subTest(function=function_name):
                 self.assertIn("@brief", comment)
-                self.assertIn("@details", comment)
                 self.assertIn("@return", comment)
                 self.assertEqual(
                     re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
                     callback_parameter_names(declaration.group(3)),
                 )
+
+
+    def test_public_struct_size_fields_document_their_direction(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        expectations = {
+            "KUA_EditorContext": ("host-populated callback context",),
+            "KUA_AuiPaneOptions": ("caller-supplied input size", "ui_aui_add_pane"),
+            "KUA_AuiPaneState": ("caller-supplied output capacity", "ui_aui_get_pane_state"),
+            "KUA_AuiPaneDetails": ("caller-supplied output capacity", "caller-supplied size"),
+            "KUA_HostApi": ("host-populated function table", "appended function pointers"),
+            "KUA_ExtensionApi": ("extension descriptor", "sizeof(KUA_ExtensionApi)"),
+        }
+        for type_name, phrases in expectations.items():
+            body = typedef_struct_body(source, type_name)
+            position = body.index("uint32_t struct_size;")
+            comment = preceding_doxygen_comment(body, position)
+            with self.subTest(struct=type_name):
+                for phrase in phrases:
+                    self.assertIn(phrase, comment)
+
+    def test_host_table_documents_shared_thread_and_handle_contract_once(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        position = source.index("typedef struct KUA_HostApi")
+        comment = preceding_doxygen_comment(source, position)
+        for phrase in ("process-lifetime", "append-only", "GUI-thread-only", "log", "post_to_gui", "opaque"):
+            with self.subTest(contract=phrase):
+                self.assertIn(phrase, comment)
+
+    def test_function_comments_do_not_repeat_generic_binding_boilerplate(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        self.assertNotIn(
+            "The operation runs through the host's native KiCad/wxWidgets binding.",
+            source,
+        )
+        self.assertNotIn("@details Use when the extension needs", source)
 
     def test_extension_lifecycle_callback_fields_are_documented(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
