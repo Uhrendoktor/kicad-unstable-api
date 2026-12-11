@@ -17,8 +17,8 @@ inline void report_extension_callback_exception(const char* callback_name, const
 
 // Invoke an extension callback without allowing C++ exceptions to escape into
 // KiCad, wxWidgets event dispatch, or the host's C ABI. A value-returning
-// callback receives its value-initialized fallback on failure (0 for the
-// integer callbacks used by KUA); void notifications are simply contained.
+// callback receives its value-initialized fallback on failure (0 for integer
+// callbacks and NULL for pointer callbacks); void notifications are contained.
 template <typename Callback, typename... Args>
 auto invoke_extension_callback(const char* callback_name, Callback callback, Args&&... args) noexcept
     -> decltype(callback(std::forward<Args>(args)...))
