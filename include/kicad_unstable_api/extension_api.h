@@ -461,15 +461,15 @@ typedef struct KUA_HostApi
      * @brief Set stroke/fill RGBA values, line width and enable flags.
      * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param stroke_r Input double value for stroke r; see the function description for its native meaning and valid range.
-     * @param stroke_g Input double value for stroke g; see the function description for its native meaning and valid range.
-     * @param stroke_b Input double value for stroke b; see the function description for its native meaning and valid range.
-     * @param stroke_a Input double value for stroke a; see the function description for its native meaning and valid range.
-     * @param fill_r Input double value for fill r; see the function description for its native meaning and valid range.
-     * @param fill_g Input double value for fill g; see the function description for its native meaning and valid range.
-     * @param fill_b Input double value for fill b; see the function description for its native meaning and valid range.
-     * @param fill_a Input double value for fill a; see the function description for its native meaning and valid range.
-     * @param line_width Input double value for line width; see the function description for its native meaning and valid range.
+     * @param stroke_r RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_g RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_b RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_a RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_r RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_g RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_b RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_a RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param line_width Non-negative stroke width in KiCad world coordinates (internal units, IU).
      * @param stroke_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless this operation documents a stricter convention.
      * @param fill_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless this operation documents a stricter convention.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
@@ -482,10 +482,10 @@ typedef struct KUA_HostApi
      * @brief Draw a line between two world-coordinate points.
      * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param x1 Input double value for x1; see the function description for its native meaning and valid range.
-     * @param y1 Input double value for y1; see the function description for its native meaning and valid range.
-     * @param x2 Input double value for x2; see the function description for its native meaning and valid range.
-     * @param y2 Input double value for y2; see the function description for its native meaning and valid range.
+     * @param x1 X coordinate in KiCad world space (IU).
+     * @param y1 Y coordinate in KiCad world space (IU).
+     * @param x2 X coordinate in KiCad world space (IU).
+     * @param y2 Y coordinate in KiCad world space (IU).
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*overlay_line)(uint64_t overlay, double x1, double y1, double x2, double y2);
@@ -493,9 +493,9 @@ typedef struct KUA_HostApi
      * @brief Draw a circle in world coordinates.
      * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param cx Input double value for cx; see the function description for its native meaning and valid range.
-     * @param cy Input double value for cy; see the function description for its native meaning and valid range.
-     * @param radius Input double value for radius; see the function description for its native meaning and valid range.
+     * @param cx X coordinate in KiCad world space (IU).
+     * @param cy Y coordinate in KiCad world space (IU).
+     * @param radius Non-negative radius in KiCad world coordinates (IU).
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
@@ -503,10 +503,10 @@ typedef struct KUA_HostApi
      * @brief Draw a rectangle from two world-coordinate corners.
      * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param x1 Input double value for x1; see the function description for its native meaning and valid range.
-     * @param y1 Input double value for y1; see the function description for its native meaning and valid range.
-     * @param x2 Input double value for x2; see the function description for its native meaning and valid range.
-     * @param y2 Input double value for y2; see the function description for its native meaning and valid range.
+     * @param x1 X coordinate in KiCad world space (IU).
+     * @param y1 Y coordinate in KiCad world space (IU).
+     * @param x2 X coordinate in KiCad world space (IU).
+     * @param y2 Y coordinate in KiCad world space (IU).
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*overlay_rectangle)(uint64_t overlay, double x1, double y1, double x2, double y2);
@@ -516,7 +516,7 @@ typedef struct KUA_HostApi
     /**
      * @brief Wrap a borrowed native wxWindow in a frame-scoped opaque handle.
      * @details Use when the extension needs to discover, create, inspect or control native editor windows and basic controls. The operation runs through the host's native KiCad/wxWidgets binding.
-     * @param borrowed_native_window Input void* value for borrowed native window; see the function description for its native meaning and valid range.
+     * @param borrowed_native_window Borrowed native wxWindow pointer owned by a registered editor frame. The host checks frame membership and retains no ownership of the window.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or wrapped. The handle is editor/owner scoped.
      */
     uint64_t (*ui_window_get_handle)(void* borrowed_native_window);
@@ -1009,8 +1009,8 @@ typedef struct KUA_HostApi
      * @brief Set the native wxWindow size in pixels; negative dimensions are rejected.
      * @details Use when the extension needs to discover, create, inspect or control native editor windows and basic controls. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param width Input int32_t value for width; see the function description for its native meaning and valid range.
-     * @param height Input int32_t value for height; see the function description for its native meaning and valid range.
+     * @param width Non-negative window width in screen pixels.
+     * @param height Non-negative window height in screen pixels.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
@@ -1018,8 +1018,8 @@ typedef struct KUA_HostApi
      * @brief Read the native wxWindow size in pixels into two required output pointers.
      * @details Use when the extension needs to discover, create, inspect or control native editor windows and basic controls. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param width Required output pointer for the result value.
-     * @param height Required output pointer for the result value.
+     * @param width Required output pointer receiving the resulting width in screen pixels.
+     * @param height Required output pointer receiving the resulting height in screen pixels.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or non-finite native results.
      */
     int32_t (*ui_window_get_size)(uint64_t window, int32_t* width, int32_t* height);
@@ -1027,8 +1027,8 @@ typedef struct KUA_HostApi
      * @brief Move the native wxWindow to the supplied position in its parent's coordinate system.
      * @details Use when the extension needs to discover, create, inspect or control native editor windows and basic controls. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param x Input int32_t value for x; see the function description for its native meaning and valid range.
-     * @param y Input int32_t value for y; see the function description for its native meaning and valid range.
+     * @param x Window X position in the parent window's coordinate system, in pixels.
+     * @param y Window Y position in the parent window's coordinate system, in pixels.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
@@ -1036,8 +1036,8 @@ typedef struct KUA_HostApi
      * @brief Read the native wxWindow position in its parent's coordinate system into two required output pointers.
      * @details Use when the extension needs to discover, create, inspect or control native editor windows and basic controls. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param x Required output pointer for the result value.
-     * @param y Required output pointer for the result value.
+     * @param x Required output pointer receiving the window's X position in its parent's coordinate system, in pixels.
+     * @param y Required output pointer receiving the window's Y position in its parent's coordinate system, in pixels.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or non-finite native results.
      */
     int32_t (*ui_window_get_position)(uint64_t window, int32_t* x, int32_t* y);
@@ -1238,7 +1238,7 @@ typedef struct KUA_HostApi
      * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param insert_location_window Input uint64_t value for insert location window; see the function description for its native meaning and valid range.
+     * @param insert_location_window Opaque handle to an existing pane window used as the relative docking location; it must belong to the same manager/editor.
      * @param insert_level Insertion mode from KUA_AuiInsertLevel (pane, row or dock).
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
@@ -1694,7 +1694,7 @@ typedef struct KUA_HostApi
      * @brief Read native GAL VIEW scale.
      * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param scale Positive finite GAL view scale factor; KiCad applies its native supported scale limits.
+     * @param scale Required output pointer receiving the native GAL VIEW scale factor.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or non-finite native results.
      */
     int32_t (*ui_view_get_scale)(uint64_t editor_frame, double* scale);
@@ -1702,8 +1702,8 @@ typedef struct KUA_HostApi
      * @brief Read native GAL VIEW center in IU.
      * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param center_x Coordinate in KiCad world space, measured in internal units (IU), as input or output according to this function.
-     * @param center_y Coordinate in KiCad world space, measured in internal units (IU), as input or output according to this function.
+     * @param center_x Required output pointer receiving this native coordinate or dimension.
+     * @param center_y Required output pointer receiving this native coordinate or dimension.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or non-finite native results.
      */
     int32_t (*ui_view_get_center)(uint64_t editor_frame, double* center_x,
@@ -1712,8 +1712,8 @@ typedef struct KUA_HostApi
      * @brief Read GAL canvas pixel dimensions.
      * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param width Required output pointer for the result value.
-     * @param height Required output pointer for the result value.
+     * @param width Required output pointer receiving the resulting width in screen pixels.
+     * @param height Required output pointer receiving the resulting height in screen pixels.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or non-finite native results.
      */
     int32_t (*ui_view_get_screen_pixel_size)(uint64_t editor_frame,
@@ -1722,10 +1722,10 @@ typedef struct KUA_HostApi
      * @brief Read current GAL VIEW world-space viewport bounds in IU.
      * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param left Coordinate in KiCad world space, measured in internal units (IU), as input or output according to this function.
-     * @param top Coordinate in KiCad world space, measured in internal units (IU), as input or output according to this function.
-     * @param right Coordinate in KiCad world space, measured in internal units (IU), as input or output according to this function.
-     * @param bottom Coordinate in KiCad world space, measured in internal units (IU), as input or output according to this function.
+     * @param left Required output pointer receiving this native coordinate or dimension.
+     * @param top Required output pointer receiving this native coordinate or dimension.
+     * @param right Required output pointer receiving this native coordinate or dimension.
+     * @param bottom Required output pointer receiving this native coordinate or dimension.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or non-finite native results.
      */
     int32_t (*ui_view_get_viewport)(uint64_t editor_frame, double* left,
@@ -1747,11 +1747,11 @@ typedef struct KUA_HostApi
      * @brief Draw a stroked segment with explicit width in IU.
      * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param x1 Input double value for x1; see the function description for its native meaning and valid range.
-     * @param y1 Input double value for y1; see the function description for its native meaning and valid range.
-     * @param x2 Input double value for x2; see the function description for its native meaning and valid range.
-     * @param y2 Input double value for y2; see the function description for its native meaning and valid range.
-     * @param width Input double value for width; see the function description for its native meaning and valid range.
+     * @param x1 X coordinate in KiCad world space (IU).
+     * @param y1 Y coordinate in KiCad world space (IU).
+     * @param x2 X coordinate in KiCad world space (IU).
+     * @param y2 Y coordinate in KiCad world space (IU).
+     * @param width Stroke width in IU; it must be finite and non-negative.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*overlay_segment)(uint64_t overlay, double x1, double y1,
@@ -1762,7 +1762,7 @@ typedef struct KUA_HostApi
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
      * @param center_x Coordinate in KiCad world space, measured in internal units (IU), as input or output according to this function.
      * @param center_y Coordinate in KiCad world space, measured in internal units (IU), as input or output according to this function.
-     * @param radius Input double value for radius; see the function description for its native meaning and valid range.
+     * @param radius Non-negative radius in KiCad world coordinates (IU).
      * @param start_degrees Angle in degrees.
      * @param end_degrees Angle in degrees.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
@@ -1794,11 +1794,11 @@ typedef struct KUA_HostApi
      * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
      * @param utf8_text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param x Input int32_t value for x; see the function description for its native meaning and valid range.
-     * @param y Input int32_t value for y; see the function description for its native meaning and valid range.
+     * @param x Integer X position in KiCad world coordinates (IU).
+     * @param y Integer Y position in KiCad world coordinates (IU).
      * @param angle_degrees Angle in degrees.
-     * @param glyph_width Input int32_t value for glyph width; see the function description for its native meaning and valid range.
-     * @param glyph_height Input int32_t value for glyph height; see the function description for its native meaning and valid range.
+     * @param glyph_width Positive glyph width in native GAL glyph-size units.
+     * @param glyph_height Positive glyph height in native GAL glyph-size units.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*overlay_bitmap_text)(uint64_t overlay, const char* utf8_text,
@@ -1870,12 +1870,12 @@ typedef struct KUA_HostApi
      * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param best_width Input int32_t value for best width; see the function description for its native meaning and valid range.
-     * @param best_height Input int32_t value for best height; see the function description for its native meaning and valid range.
-     * @param min_width Input int32_t value for min width; see the function description for its native meaning and valid range.
-     * @param min_height Input int32_t value for min height; see the function description for its native meaning and valid range.
-     * @param max_width Input int32_t value for max width; see the function description for its native meaning and valid range.
-     * @param max_height Input int32_t value for max height; see the function description for its native meaning and valid range.
+     * @param best_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects wxDefaultSize.
+     * @param best_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects wxDefaultSize.
+     * @param min_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects wxDefaultSize.
+     * @param min_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects wxDefaultSize.
+     * @param max_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects wxDefaultSize.
+     * @param max_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects wxDefaultSize.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*ui_aui_pane_set_sizes)(uint64_t manager, uint64_t window,
@@ -1887,10 +1887,10 @@ typedef struct KUA_HostApi
      * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
-     * @param x Input int32_t value for x; see the function description for its native meaning and valid range.
-     * @param y Input int32_t value for y; see the function description for its native meaning and valid range.
-     * @param width Input int32_t value for width; see the function description for its native meaning and valid range.
-     * @param height Input int32_t value for height; see the function description for its native meaning and valid range.
+     * @param x Floating frame X position in screen pixels.
+     * @param y Floating frame Y position in screen pixels.
+     * @param width Floating frame width in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
+     * @param height Floating frame height in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
     int32_t (*ui_aui_pane_set_floating_geometry)(uint64_t manager, uint64_t window,
@@ -1918,8 +1918,8 @@ typedef struct KUA_HostApi
     /**
      * @brief Attach a detached submenu to a parent menu and transfer ownership.
      * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The operation runs through the host's native KiCad/wxWidgets binding.
-     * @param parent_menu Input uint64_t value for parent menu; see the function description for its native meaning and valid range.
-     * @param submenu Input uint64_t value for submenu; see the function description for its native meaning and valid range.
+     * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu on success.
+     * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1930,9 +1930,9 @@ typedef struct KUA_HostApi
     /**
      * @brief Insert a detached submenu at an index and transfer ownership.
      * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The operation runs through the host's native KiCad/wxWidgets binding.
-     * @param parent_menu Input uint64_t value for parent menu; see the function description for its native meaning and valid range.
+     * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu on success.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @param submenu Input uint64_t value for submenu; see the function description for its native meaning and valid range.
+     * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -2007,13 +2007,13 @@ typedef struct KUA_HostApi
      * @details Use when the extension needs a read-only snapshot of the active editor document or selection. The operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @param item_uuid Input char* value for item uuid; see the function description for its native meaning and valid range.
+     * @param item_uuid Required destination buffer for a UTF-8 selection identity field. Its matching capacity includes the NUL; all output buffers must be large enough before any are written.
      * @param item_uuid_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation writes a C string.
-     * @param item_class Input char* value for item class; see the function description for its native meaning and valid range.
+     * @param item_class Required destination buffer for a UTF-8 selection identity field. Its matching capacity includes the NUL; all output buffers must be large enough before any are written.
      * @param item_class_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation writes a C string.
-     * @param document_uuid Input char* value for document uuid; see the function description for its native meaning and valid range.
+     * @param document_uuid Required destination buffer for a UTF-8 selection identity field. Its matching capacity includes the NUL; all output buffers must be large enough before any are written.
      * @param document_uuid_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation writes a C string.
-     * @param sheet_path Input char* value for sheet path; see the function description for its native meaning and valid range.
+     * @param sheet_path Required destination buffer for a UTF-8 selection identity field. Its matching capacity includes the NUL; all output buffers must be large enough before any are written.
      * @param sheet_path_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation writes a C string.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
@@ -2116,8 +2116,8 @@ typedef struct KUA_HostApi
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong to the same editor context as the other handles in this call.
      * @param rgba_pixels Input RGBA8 pixel array containing width * height * 4 bytes; the host copies the pixels and retains no pointer to this memory.
-     * @param width Input uint32_t value for width; see the function description for its native meaning and valid range.
-     * @param height Input uint32_t value for height; see the function description for its native meaning and valid range.
+     * @param width Icon width in pixels; the valid range is 1 through 256.
+     * @param height Icon height in pixels; the valid range is 1 through 256.
      * @param byte_count Number of readable RGBA8 bytes in rgba_pixels; it must equal width * height * 4.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function reference for operation-specific cases.
      */
