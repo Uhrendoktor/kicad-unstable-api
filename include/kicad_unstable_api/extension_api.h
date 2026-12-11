@@ -440,8 +440,6 @@ typedef struct KUA_HostApi
     void* user_data;
     /**
      * @brief Write a diagnostic message to the host log.
-     * @details Use when the extension needs to report diagnostic, warning or error information to the host. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param level Host diagnostic severity level.
      * @param message Diagnostic message written to the host log.
      * @return No value.
@@ -449,8 +447,6 @@ typedef struct KUA_HostApi
     void (*log)(int32_t level, const char* message);
     /**
      * @brief Queue a callback for the editor GUI thread; returns 1 when queued and 0 when rejected.
-     * @details Use when worker-thread work needs to schedule a short UI operation safely on KiCad's GUI thread. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
      * @param user_data Extension-owned context pointer passed unchanged to the callback; keep the pointed-to state
@@ -462,8 +458,6 @@ typedef struct KUA_HostApi
     /**
      * @brief Create an overlay on the supplied frame/canvas/view tuple. The host validates that all three pointers
      * still belong to the same registered editor frame.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param frame Borrowed native editor-frame pointer from the current KUA_EditorContext; it must match canvas and
      * view.
      * @param canvas Borrowed native canvas/view pointer from the current KUA_EditorContext; valid only while its editor
@@ -476,8 +470,6 @@ typedef struct KUA_HostApi
     uint64_t (*overlay_create)(void* frame, void* canvas, void* view);
     /**
      * @brief Remove and release an overlay handle.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -487,8 +479,6 @@ typedef struct KUA_HostApi
     int32_t (*overlay_destroy)(uint64_t overlay);
     /**
      * @brief Remove all geometry from an overlay without destroying it.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -498,8 +488,6 @@ typedef struct KUA_HostApi
     int32_t (*overlay_clear)(uint64_t overlay);
     /**
      * @brief Set stroke/fill RGBA values, line width and enable flags.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param stroke_r RGBA colour channel in the inclusive range 0.0 to 1.0.
@@ -525,8 +513,6 @@ typedef struct KUA_HostApi
                                  double line_width, int32_t stroke_enabled, int32_t fill_enabled);
     /**
      * @brief Draw a line between two world-coordinate points.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param x1 X coordinate in KiCad world space (IU).
@@ -540,8 +526,6 @@ typedef struct KUA_HostApi
     int32_t (*overlay_line)(uint64_t overlay, double x1, double y1, double x2, double y2);
     /**
      * @brief Draw a circle in world coordinates.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param cx X coordinate in KiCad world space (IU).
@@ -554,8 +538,6 @@ typedef struct KUA_HostApi
     int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
     /**
      * @brief Draw a rectangle from two world-coordinate corners.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param x1 X coordinate in KiCad world space (IU).
@@ -649,8 +631,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_set_text)(uint64_t window, const char* text);
     /**
      * @brief Create a box or flex-grid sizer.
-     * @details Use when the extension needs native wxWidgets layout for extension-created controls. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param kind Value from the relevant KUA enum (for example KUA_UiWindowKind, KUA_UiMenuItemKind or
      * KUA_UiSizerKind).
      * @param orientation Orientation value used when creating the sizer (for example horizontal or vertical).
@@ -665,8 +645,6 @@ typedef struct KUA_HostApi
                                 int32_t rows, int32_t cols, int32_t vgap, int32_t hgap);
     /**
      * @brief Add a child window or sizer to a parent sizer with proportion, flags and border.
-     * @details Use when the extension needs native wxWidgets layout for extension-created controls. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param sizer Opaque sizer handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param child Opaque child handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -703,8 +681,6 @@ typedef struct KUA_HostApi
 
     /**
      * @brief Append a page window to a native wxNotebook.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param page Opaque page handle acquired from the corresponding KUA getter/creator; it must be live and belong to
@@ -720,8 +696,6 @@ typedef struct KUA_HostApi
                                     const char* label, int32_t select);
     /**
      * @brief Insert a page window at a specific index.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -738,8 +712,6 @@ typedef struct KUA_HostApi
                                        const char* label, int32_t select);
     /**
      * @brief Detach a page without destroying its window.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -750,8 +722,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_notebook_remove_page)(uint64_t notebook, uint32_t index);
     /**
      * @brief Return the current page count.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Return the current page count.
@@ -759,8 +729,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_notebook_get_page_count)(uint64_t notebook);
     /**
      * @brief Select a page by index.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -771,8 +739,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_notebook_set_selection)(uint64_t notebook, int32_t index);
     /**
      * @brief Copy a page label into a bounded UTF-8 buffer.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -789,8 +755,6 @@ typedef struct KUA_HostApi
 
     /**
      * @brief Return the editor's native menu-bar handle.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param frame Opaque frame handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
@@ -799,8 +763,6 @@ typedef struct KUA_HostApi
     uint64_t (*ui_menu_bar_get)(uint64_t frame);
     /**
      * @brief Create a detached KUA-owned wxMenu.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param frame Opaque frame handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
@@ -809,8 +771,6 @@ typedef struct KUA_HostApi
     uint64_t (*ui_menu_create)(uint64_t frame);
     /**
      * @brief Append a normal, check or radio menu item.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -826,8 +786,6 @@ typedef struct KUA_HostApi
                               const char* help, uint32_t kind);
     /**
      * @brief Delete a menu item by command ID; submenu handles are detached back to the caller when supported.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -838,8 +796,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_delete)(uint64_t menu, int32_t id);
     /**
      * @brief Append a detached menu to a menu bar and transfer ownership to the bar.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
@@ -852,8 +808,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_bar_append)(uint64_t menu_bar, uint64_t menu, const char* title);
     /**
      * @brief Detach a menu from a menu bar and return its handle to caller ownership.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -864,8 +818,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_bar_remove)(uint64_t menu_bar, uint32_t index);
     /**
      * @brief Bind a command ID to a callback and return an unbind token.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param frame Opaque frame handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -879,8 +831,6 @@ typedef struct KUA_HostApi
                              KUA_GuiCallback callback, void* user_data);
     /**
      * @brief Remove a menu command callback binding.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param binding Opaque binding handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -891,8 +841,6 @@ typedef struct KUA_HostApi
 
     /**
      * @brief Return a borrowed AUI manager handle for the managed window.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
@@ -901,8 +849,6 @@ typedef struct KUA_HostApi
     uint64_t (*ui_aui_get_manager)(uint64_t window);
     /**
      * @brief Add an existing window as a pane using a size-versioned options struct.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -916,8 +862,6 @@ typedef struct KUA_HostApi
                                const KUA_AuiPaneOptions* options);
     /**
      * @brief Detach a pane from the AUI manager.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -929,8 +873,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_aui_detach_pane)(uint64_t manager, uint64_t window);
     /**
      * @brief Apply pending AUI layout changes.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -1278,8 +1220,6 @@ typedef struct KUA_HostApi
     /* Native wxMenuBar and wxMenu composition/state operations. */
     /**
      * @brief Return the number of menus in a menu bar.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
@@ -1288,8 +1228,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_bar_get_menu_count)(uint64_t menu_bar);
     /**
      * @brief Return the menu handle at a menu-bar index.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1299,8 +1237,6 @@ typedef struct KUA_HostApi
     uint64_t (*ui_menu_bar_get_menu)(uint64_t menu_bar, uint32_t index);
     /**
      * @brief Insert a detached menu into a menu bar and transfer ownership to the bar.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1315,8 +1251,6 @@ typedef struct KUA_HostApi
                                   uint64_t menu, const char* title);
     /**
      * @brief Change a menu title by index.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1329,8 +1263,6 @@ typedef struct KUA_HostApi
                                      const char* title);
     /**
      * @brief Copy a menu title into a bounded UTF-8 buffer.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1346,8 +1278,6 @@ typedef struct KUA_HostApi
                                      char* buffer, uint32_t capacity);
     /**
      * @brief Return the number of items in a menu.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
@@ -1356,8 +1286,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_get_item_count)(uint64_t menu);
     /**
      * @brief Insert a normal, check or radio item at an index.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1374,8 +1302,6 @@ typedef struct KUA_HostApi
                               const char* label, const char* help, uint32_t kind);
     /**
      * @brief Append a separator.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -1385,8 +1311,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_append_separator)(uint64_t menu);
     /**
      * @brief Insert a separator at an index.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1397,8 +1321,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_insert_separator)(uint64_t menu, uint32_t index);
     /**
      * @brief Enable or disable an item by command ID.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -1411,8 +1333,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_enable)(uint64_t menu, int32_t id, int32_t enabled);
     /**
      * @brief Set the checked state of a checkable item.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -1425,8 +1345,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_check)(uint64_t menu, int32_t id, int32_t checked);
     /**
      * @brief Return 1 or 0 for an existing item; -1 for an invalid menu/item.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -1435,8 +1353,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_is_enabled)(uint64_t menu, int32_t id);
     /**
      * @brief Return 1 or 0 for a checkable item; -1 otherwise.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -1445,8 +1361,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_is_checked)(uint64_t menu, int32_t id);
     /**
      * @brief Change an item's label by command ID.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -1458,8 +1372,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_menu_set_label)(uint64_t menu, int32_t id, const char* label);
     /**
      * @brief Copy an item's label into a bounded UTF-8 buffer.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -1478,8 +1390,6 @@ typedef struct KUA_HostApi
        DeletePage destroys it, and GetPage returns a borrowed window handle. */
     /**
      * @brief Return a borrowed opaque handle for a page window by index.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1489,8 +1399,6 @@ typedef struct KUA_HostApi
     uint64_t (*ui_notebook_get_page)(uint64_t notebook, uint32_t index);
     /**
      * @brief Return the current page index or wxNOT_FOUND.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Return the current page index or wxNOT_FOUND.
@@ -1498,8 +1406,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_notebook_get_selection)(uint64_t notebook);
     /**
      * @brief Change a page label.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1512,8 +1418,6 @@ typedef struct KUA_HostApi
                                          const char* text);
     /**
      * @brief Delete a page and destroy its window.
-     * @details Use when the extension needs to add, inspect or manage pages in an editor notebook. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -1527,8 +1431,6 @@ typedef struct KUA_HostApi
     /* GetPane returns a value snapshot; no pointer to wxAuiPaneInfo escapes the host. */
     /**
      * @brief Copy the basic pane state into a size-versioned value struct.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -1542,8 +1444,6 @@ typedef struct KUA_HostApi
                                      KUA_AuiPaneState* state);
     /**
      * @brief Insert a window relative to another pane at pane/row/dock level.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -1559,8 +1459,6 @@ typedef struct KUA_HostApi
                                   uint64_t insert_location_window, uint32_t insert_level);
     /**
      * @brief Show or hide a pane.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -1577,8 +1475,6 @@ typedef struct KUA_HostApi
        returned length with capacity to detect truncation and retry with a larger buffer. */
     /**
      * @brief Return required UTF-8 byte length and copy the serialized manager perspective when a buffer is supplied.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
@@ -1591,8 +1487,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_aui_save_perspective)(uint64_t manager, char* buffer, uint32_t capacity);
     /**
      * @brief Load a serialized manager perspective and optionally call Update.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param perspective UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1608,8 +1502,6 @@ typedef struct KUA_HostApi
     /* Destroy a KUA-owned detached menu. Attached or borrowed menus are rejected. */
     /**
      * @brief Destroy a KUA-owned detached menu; attached or borrowed menus are rejected.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -1623,8 +1515,6 @@ typedef struct KUA_HostApi
        Returned pane windows are borrowed handles, invalidated on native window destruction. */
     /**
      * @brief Return the number of panes currently managed by this AUI manager.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
@@ -1633,8 +1523,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_aui_get_pane_count)(uint64_t manager);
     /**
      * @brief Return a borrowed window handle for a pane by current manager index.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -2094,8 +1982,6 @@ typedef struct KUA_HostApi
        GUI-thread only. Return 1 on success and -1 for invalid handles/arguments. */
     /**
      * @brief Convert screen pixels to world IU; absolute selects point vs vector transform.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param absolute Boolean value represented as int32_t; zero means false and any nonzero value means true unless
@@ -2117,8 +2003,6 @@ typedef struct KUA_HostApi
                                 double* world_x, double* world_y);
     /**
      * @brief Convert world IU to screen pixels; absolute selects point vs vector transform.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param absolute Boolean value represented as int32_t; zero means false and any nonzero value means true unless
@@ -2146,8 +2030,6 @@ typedef struct KUA_HostApi
        handles/arguments or non-finite native results. */
     /**
      * @brief Read native GAL VIEW scale.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param scale Required output pointer receiving the native GAL VIEW scale factor.
@@ -2157,8 +2039,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_view_get_scale)(uint64_t editor_frame, double* scale);
     /**
      * @brief Read native GAL VIEW center in IU.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param center_x Required output pointer receiving this native coordinate or dimension.
@@ -2170,8 +2050,6 @@ typedef struct KUA_HostApi
                                   double* center_y);
     /**
      * @brief Read GAL canvas pixel dimensions.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param width Required output pointer receiving the resulting width in screen pixels.
@@ -2183,8 +2061,6 @@ typedef struct KUA_HostApi
                                              int32_t* width, int32_t* height);
     /**
      * @brief Read current GAL VIEW world-space viewport bounds in IU.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param left Required output pointer receiving this native coordinate or dimension.
@@ -2198,8 +2074,6 @@ typedef struct KUA_HostApi
                                     double* top, double* right, double* bottom);
     /**
      * @brief Refresh the owning GAL canvas.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -2215,8 +2089,6 @@ typedef struct KUA_HostApi
        native GAL glyph-size units. */
     /**
      * @brief Draw a stroked segment with explicit width in IU.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param x1 X coordinate in KiCad world space (IU).
@@ -2232,8 +2104,6 @@ typedef struct KUA_HostApi
                                double x2, double y2, double width);
     /**
      * @brief Draw an arc using degree angles.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param center_x Coordinate in KiCad world space, measured in internal units (IU), as input or output according to
@@ -2251,8 +2121,6 @@ typedef struct KUA_HostApi
                            double radius, double start_degrees, double end_degrees);
     /**
      * @brief Draw a closed polygon from interleaved x,y IU pairs.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param xy_pairs Input array of interleaved world-coordinate x,y pairs; the host consumes the coordinates during
@@ -2267,8 +2135,6 @@ typedef struct KUA_HostApi
                                uint32_t point_count);
     /**
      * @brief Draw an open polyline from interleaved x,y IU pairs.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param xy_pairs Input array of interleaved world-coordinate x,y pairs; the host consumes the coordinates during
@@ -2283,8 +2149,6 @@ typedef struct KUA_HostApi
                                 uint32_t point_count);
     /**
      * @brief Draw GAL bitmap text at an IU position.
-     * @details Use when the extension needs transient GAL graphics to annotate the active editor canvas. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param utf8_text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -2306,8 +2170,6 @@ typedef struct KUA_HostApi
        the valid request was dispatched to the registered editor VIEW. */
     /**
      * @brief Set native GAL layer visibility.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param layer AUI dock layer index.
@@ -2321,8 +2183,6 @@ typedef struct KUA_HostApi
                                          int32_t visible);
     /**
      * @brief Set a native GAL layer to display-only or normal display.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param layer AUI dock layer index.
@@ -2342,8 +2202,6 @@ typedef struct KUA_HostApi
        query/copy semantics as ui_aui_save_perspective. */
     /**
      * @brief Copy extended pane sizing, floating geometry and button/flag state.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2357,8 +2215,6 @@ typedef struct KUA_HostApi
                                        KUA_AuiPaneDetails* details);
     /**
      * @brief Return required UTF-8 byte length and copy a truncated caption when a buffer is supplied.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2374,8 +2230,6 @@ typedef struct KUA_HostApi
                                        char* buffer, uint32_t capacity);
     /**
      * @brief Set a pane caption.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2389,8 +2243,6 @@ typedef struct KUA_HostApi
                                        const char* caption);
     /**
      * @brief Set best/minimum/maximum size pairs; (-1,-1) means native default size.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2417,8 +2269,6 @@ typedef struct KUA_HostApi
                                      int32_t max_width, int32_t max_height);
     /**
      * @brief Set floating screen position and size.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2439,8 +2289,6 @@ typedef struct KUA_HostApi
        directional dockability bits; explicit directional bits override it. */
     /**
      * @brief Apply selected pane flags from a mask/value pair.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2460,8 +2308,6 @@ typedef struct KUA_HostApi
        a parent menu invalidates all descendant submenu handles. Nesting is limited to 64 levels. */
     /**
      * @brief Attach a detached submenu to a parent menu and transfer ownership.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
      * on success.
      * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
@@ -2476,8 +2322,6 @@ typedef struct KUA_HostApi
                                       int32_t id, const char* label, const char* help);
     /**
      * @brief Insert a detached submenu at an index and transfer ownership.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
      * on success.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -2498,8 +2342,6 @@ typedef struct KUA_HostApi
        empty path. Modified returns 1/0, or -1 for an invalid frame/thread. */
     /**
      * @brief Return required UTF-8 path length and copy a truncated active-document path when a buffer is supplied.
-     * @details Use when the extension needs a read-only snapshot of the active editor document or selection. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
@@ -2512,8 +2354,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_document_get_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     /**
      * @brief Return 1 when the active document is modified and 0 when it is clean.
-     * @details Use when the extension needs a read-only snapshot of the active editor document or selection. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @return Return 1 when the active document is modified and 0 when it is clean.
@@ -2524,8 +2364,6 @@ typedef struct KUA_HostApi
        UTF-8 length/copy semantics match ui_document_get_path(); PCB returns -1. */
     /**
      * @brief Return the unique active schematic sheet-instance path; returns -1 for PCB or ambiguous screen instances.
-     * @details Use when the extension needs a read-only snapshot of the active editor document or selection. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
@@ -2540,8 +2378,6 @@ typedef struct KUA_HostApi
        must be non-NULL and distinct. Returns 1 on success, -1 otherwise. */
     /**
      * @brief Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1.
-     * @details Use when the extension needs a read-only snapshot of the active editor document or selection. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param footprint_count Required output pointer for a 64-bit count or handle result.
@@ -2561,8 +2397,6 @@ typedef struct KUA_HostApi
        Eeschema sheet_path is empty when a shared screen has multiple instances. */
     /**
      * @brief Return the active native selection count.
-     * @details Use when the extension needs a read-only snapshot of the active editor document or selection. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
@@ -2571,8 +2405,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_selection_get_count)(uint64_t editor_frame);
     /**
      * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
-     * @details Use when the extension needs a read-only snapshot of the active editor document or selection. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
@@ -2610,8 +2442,6 @@ typedef struct KUA_HostApi
        dispatch or -1 for invalid handles/arguments. */
     /**
      * @brief Set a positive finite GAL view scale and refresh.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param scale Positive finite GAL view scale factor; KiCad applies its native supported scale limits.
@@ -2622,8 +2452,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_view_set_scale)(uint64_t editor_frame, double scale);
     /**
      * @brief Set the GAL view's world-space center in IU and refresh.
-     * @details Use when the extension needs to read, transform or adjust the native GAL viewport. The operation runs
-     * through the host's native KiCad/wxWidgets binding.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param center_x Coordinate in KiCad world space, measured in internal units (IU), as input or output according to
@@ -2643,8 +2471,6 @@ typedef struct KUA_HostApi
        and applies the layout. Maximize/restore calls apply Update(). */
     /**
      * @brief Return required UTF-8 byte length and copy one pane's serialized state.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2660,8 +2486,6 @@ typedef struct KUA_HostApi
                                      char* buffer, uint32_t capacity);
     /**
      * @brief Load serialized state for one pane while preserving its live window pointer.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2675,8 +2499,6 @@ typedef struct KUA_HostApi
                                      const char* serialized_info);
     /**
      * @brief Maximize a pane and apply the manager update.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2688,8 +2510,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
     /**
      * @brief Restore one pane from its maximized state.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2701,8 +2521,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
     /**
      * @brief Restore the currently maximized pane.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -2714,8 +2532,6 @@ typedef struct KUA_HostApi
     /* Apply native wxAuiPaneInfo presets; call ui_aui_update() after mutation. */
     /**
      * @brief Apply a named KUA pane preset.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2731,8 +2547,6 @@ typedef struct KUA_HostApi
        state. byte_count must equal width*height*4; no caller buffer is retained. */
     /**
      * @brief Copy an RGBA8 icon into native pane state; caller memory is not retained.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2751,8 +2565,6 @@ typedef struct KUA_HostApi
                                     uint32_t height, uint32_t byte_count);
     /**
      * @brief Remove a pane icon.
-     * @details Use when the extension needs to dock, configure, persist or inspect a native editor pane. The operation
-     * runs through the host's native KiCad/wxWidgets binding.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2768,8 +2580,6 @@ typedef struct KUA_HostApi
        wxMenuBar ownership. The replacement title is applied explicitly. */
     /**
      * @brief Replace a menu at an index and return the displaced menu as a detached KUA-owned handle.
-     * @details Use when the extension needs to contribute or update native editor menus and command callbacks. The
-     * operation runs through the host's native KiCad/wxWidgets binding.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
