@@ -116,7 +116,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_view_to_world` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
 | `host->ui_view_to_screen` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
 
-### Selection identity returning `1` or `-1`
+### Selection identity and observer results
 
 | Host-table member | Exact result semantics |
 | --- | --- |
