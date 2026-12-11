@@ -170,6 +170,47 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("install_ui_window_destroy_hook", proxy)
         self.assertNotIn("g_ui_handles", api)
 
+
+    def test_native_menu_bar_and_submenu_mutations_live_in_menu_module(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "menu_api.cpp").read_text(encoding="utf-8")
+        header = (SRC / "menu_api.h").read_text(encoding="utf-8")
+
+        operations = {
+            "ui_menu_append_submenu": ("native_menu_append_submenu(", "Append("),
+            "ui_menu_insert_submenu": ("native_menu_insert_submenu(", "Insert("),
+            "ui_menu_bar_append": ("native_menu_bar_append(", "Append("),
+            "ui_menu_bar_insert": ("native_menu_bar_insert(", "Insert("),
+            "ui_menu_bar_remove": ("native_menu_bar_remove(", "Remove("),
+            "ui_menu_bar_get_menu": ("native_menu_bar_get_menu(", "GetMenu("),
+            "ui_menu_bar_replace": ("native_menu_bar_replace(", "Replace("),
+        }
+        for name, (helper, native_method) in operations.items():
+            body = extract_function_body(proxy, f"int32_t {name}(") if name != "ui_menu_bar_get_menu" else extract_function_body(proxy, "uint64_t ui_menu_bar_get_menu(")
+            native_name = helper.rstrip("(")
+            native_body = extract_function_body(api, f"{'wxMenu*' if name in ('ui_menu_bar_remove','ui_menu_bar_get_menu') else 'int32_t' if name not in ('ui_menu_bar_get_menu',) else 'wxMenu*'} {native_name}(")
+            with self.subTest(operation=name):
+                self.assertIn(helper, body)
+                self.assertNotIn(native_method, body)
+                self.assertIn(native_method, native_body)
+                self.assertIn(helper, header)
+
+        for signature in ("bool native_menu_can_attach_submenu(", "bool native_menu_can_attach_to_bar("):
+            self.assertIn(signature, api)
+            self.assertIn(signature, header)
+
+        # The menu module receives borrowed typed pointers only. Menu handles,
+        # submenu-parent links and attachment flags remain in the proxy registry.
+        self.assertIn("wxMenu* resolve_menu_handle(", header)
+        self.assertIn("wxMenuBar* resolve_menu_bar_handle(", header)
+        self.assertIn("submenu_entry->menu_parent = parent_menu_handle", proxy)
+        self.assertIn("submenu_entry->menu_attached = true", proxy)
+        self.assertIn("menu_entry->menu_attached = true", proxy)
+        self.assertIn("register_ui_handle(displaced_menu", proxy)
+        self.assertNotIn("UiHandleEntry", api)
+        self.assertNotIn("g_ui_handles", api)
+        self.assertNotIn("find_ui_handle(", api)
+
     def test_sizer_native_operations_live_behind_typed_proxy_resolvers(self) -> None:
         proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
         api = (SRC / "sizer_api.cpp").read_text(encoding="utf-8")
