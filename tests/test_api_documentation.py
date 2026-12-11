@@ -129,8 +129,8 @@ class ApiDocumentationTests(unittest.TestCase):
         for name in members:
             with self.subTest(member=name):
                 declaration = re.search(
-                    r"(?m)^[ \\t]*(?:uint64_t|int32_t|void)\\s*\\(\\s*\\*"
-                    + re.escape(name) + r"\\s*\\)",
+                    r"(?m)^[ \t]*(?:uint64_t|int32_t|void)\s*\(\s*\*"
+                    + re.escape(name) + r"\s*\)",
                     host,
                 )
                 self.assertIsNotNone(declaration)
