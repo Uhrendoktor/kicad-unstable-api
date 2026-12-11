@@ -25,6 +25,182 @@ The C ABI intentionally uses operation-specific results; do not treat every `int
 - **String/output functions** either return the required UTF-8 byte length (excluding NUL) or a success/error status such as `1`/`-1`. The individual entry documents whether a NULL/zero-capacity length query is supported and whether output is truncated.
 - **Void notifications** return no value. A throwing value-returning extension callback is caught and receives a value-initialized fallback (`0` for integers and `NULL` for pointers).
 
+## Per-function return contracts
+
+This section is normative for the integer result returned by each listed host-table member. It complements the operation descriptions in the function index; it does not collapse all `int32_t` results into a single success convention.
+
+### Operations returning `1` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->overlay_destroy` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_clear` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_set_style` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_line` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_circle` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_rectangle` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_window_set_text` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_sizer_add` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_window_set_sizer` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_notebook_set_selection` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_menu_append` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_menu_delete` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_menu_unbind` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_aui_update` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_window_unobserve` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_text_ctrl_set_value` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_check_box_set_value` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_choice_clear` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_choice_set_selection` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_window_enable` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_window_raise` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_window_set_focus` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_window_set_size` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_window_set_position` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_menu_bar_set_label` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_menu_enable` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_menu_set_label` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_menu_destroy` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_aui_pane_show` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_set_string` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_set_label` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_set_help` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_set_attribute_string` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_set_attribute_bool` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_set_attribute_int` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_set_attribute_float` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_clear_attribute` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_category` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_string` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_bool` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_int` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_float` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_string_in_category` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_bool_in_category` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_int_in_category` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_append_float_in_category` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_insert_string_before` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_insert_bool_before` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_insert_int_before` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_insert_float_before` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_property_grid_unbind_event` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_view_refresh` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_view_set_layer_visible` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_view_set_layer_display_only` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_view_set_scale` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_view_set_center` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_aui_restore_maximized_pane` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_segment` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_arc` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_polygon` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_polyline` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->overlay_bitmap_text` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+
+### Bounded UTF-8 output returning `1` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_window_get_class_name` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->ui_notebook_get_page_text` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->ui_menu_bar_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->ui_menu_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->ui_property_grid_get_string` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->ui_property_grid_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->ui_property_grid_get_help` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->ui_choice_get_string_selection` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+
+### Coordinate transforms returning `1` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_view_to_world` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
+| `host->ui_view_to_screen` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
+
+### Selection identity returning `1` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_selection_get_item_identity` | Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic sheet-instance path. This member does not use `0`. |
+
+### Native operations returning `1`, `0` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_window_destroy` | Returns `1` when the native operation succeeds, `0` when wxWindow::Destroy() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_window_show` | Returns `1` when the native operation succeeds, `0` when wxWindow::Show() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_window_layout` | Returns `1` when the native operation succeeds, `0` when wxWindow::Layout() returns false for the valid window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_notebook_add_page` | Returns `1` when the native operation succeeds, `0` when wxNotebook::AddPage() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_notebook_insert_page` | Returns `1` when the native operation succeeds, `0` when wxNotebook::InsertPage() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_notebook_remove_page` | Returns `1` when the native operation succeeds, `0` when wxNotebook::RemovePage() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_notebook_set_page_text` | Returns `1` when the native operation succeeds, `0` when wxNotebook::SetPageText() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_notebook_delete_page` | Returns `1` when the native operation succeeds, `0` when wxNotebook::DeletePage() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_menu_bar_append` | Returns `1` when the native operation succeeds, `0` when wxMenuBar::Append() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_menu_bar_remove` | Returns `1` when the native operation succeeds, `0` when wxMenuBar::Remove(index) returns no detached wxMenu (for example, the index is not populated), and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_menu_bar_insert` | Returns `1` when the native operation succeeds, `0` when wxMenuBar::Insert() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_menu_insert` | Returns `1` when the native operation succeeds, `0` when wxMenu::Insert() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_menu_append_separator` | Returns `1` when the native operation succeeds, `0` when wxMenu::AppendSeparator() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_menu_insert_separator` | Returns `1` when the native operation succeeds, `0` when wxMenu::InsertSeparator() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_aui_add_pane` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::AddPane() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_aui_detach_pane` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::DetachPane() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_aui_insert_pane` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::InsertPane() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_aui_load_perspective` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::LoadPerspective() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_menu_append_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_menu_insert_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+
+### Menu check state returning `1`, `0` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_menu_check` | Returns `1` when the item's checked state matches the requested value after the call, `0` when it does not, and `-1` for an invalid menu, missing/non-checkable item, or calling-thread violation. |
+
+### PropertyGrid typed values returning `1`, `0` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_property_grid_set_bool` | Returns `1` when the typed value is assigned, `0` when the existing property has a different native property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a calling-thread violation. |
+| `host->ui_property_grid_get_bool` | Returns `1` when the output value is written, `0` when the existing property has a different native property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation. |
+| `host->ui_property_grid_set_int` | Returns `1` when the typed value is assigned, `0` when the existing property has a different native property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a calling-thread violation. |
+| `host->ui_property_grid_get_int` | Returns `1` when the output value is written, `0` when the existing property has a different native property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation. |
+| `host->ui_property_grid_set_float` | Returns `1` when the typed value is assigned, `0` when the existing property has a different native property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a calling-thread violation. |
+| `host->ui_property_grid_get_float` | Returns `1` when the output value is written, `0` when the existing property has a different native property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation. |
+
+### PropertyGrid attribute getters returning `1`, `0` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_property_grid_get_attribute_string` | Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or calling-thread violations. |
+| `host->ui_property_grid_get_attribute_bool` | Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or calling-thread violations. |
+| `host->ui_property_grid_get_attribute_int` | Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or calling-thread violations. |
+| `host->ui_property_grid_get_attribute_float` | Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or calling-thread violations. |
+
+### PropertyGrid deletion returning `1`, `0` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_property_grid_delete` | Returns `1` when the named property is deleted, `0` when the property name is valid but no such property exists, and `-1` for invalid arguments, grid handles, or calling-thread violations. |
+
+### AUI pane snapshots returning `1`, `0` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_aui_get_pane_state` | Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread violation. |
+| `host->ui_aui_pane_get_details` | Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread violation. |
+
+### AUI pane operations returning `1`, `0` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_aui_pane_set_caption` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_pane_set_sizes` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_pane_set_floating_geometry` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_pane_set_flags` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_maximize_pane` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_restore_pane` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_pane_apply_preset` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_load_pane_info` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_pane_set_icon` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+| `host->ui_aui_pane_clear_icon` | Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes, geometry, preset, perspective info or icon bytes), or a calling-thread violation. |
+
 ## Function index
 
 ### Host services
@@ -239,7 +415,7 @@ These are read-only snapshots for the active primary editor frame, not persisten
 |---|---|
 | `host->ui_document_get_path` | Return required UTF-8 path length and copy a truncated active-document path when a buffer is supplied. |
 | `host->ui_document_is_modified` | Return 1 when the active document is modified and 0 when it is clean. |
-| `host->ui_schematic_get_current_sheet_path` | Return the unique active schematic sheet-instance path; returns -1 for PCB or ambiguous screen instances. |
+| `host->ui_schematic_get_current_sheet_path` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query. Returns `-1` for invalid buffers/handles, non-schematic editors, missing or ambiguous sheet-instance paths, or a wrong-thread call. |
 | `host->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
 | `host->ui_selection_get_count` | Return the active native selection count. |
 | `host->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
