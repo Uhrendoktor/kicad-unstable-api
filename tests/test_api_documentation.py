@@ -140,6 +140,30 @@ class ApiDocumentationTests(unittest.TestCase):
                 with self.subTest(struct=type_name, field=field_name):
                     self.assertIn("@brief", comment)
 
+    def test_public_enum_types_have_type_documentation(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        enum_types = (
+            "KUA_EditorKind",
+            "KUA_UiPropertyGridEventKind",
+            "KUA_UiWindowKind",
+            "KUA_UiWindowEventKind",
+            "KUA_UiSizerKind",
+            "KUA_UiMenuItemKind",
+            "KUA_AuiDirection",
+            "KUA_AuiPanePreset",
+            "KUA_AuiInsertLevel",
+        )
+        for enum_type in enum_types:
+            declaration = f"typedef enum {enum_type}"
+            index = source.index(declaration)
+            with self.subTest(enum_type=enum_type):
+                comment = preceding_doxygen_comment(source, index)
+                self.assertIn("@brief", comment)
+
+        # The anonymous flag enum must also explain how its bit values are used.
+        flags_enum = source.index("enum\n{", source.index("typedef enum KUA_AuiPanePreset"))
+        self.assertIn("@brief", preceding_doxygen_comment(source, flags_enum))
+
     def test_public_structs_and_callback_typedefs_have_type_documentation(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         type_declarations = (
