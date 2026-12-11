@@ -357,7 +357,8 @@ typedef struct KUA_AuiPaneState
  */
 typedef struct KUA_AuiPaneDetails
 {
-    /** @brief Caller-supplied output capacity; ui_aui_pane_get_details accepts the original prefix and writes appended fields only when covered by this size. */
+    /** @brief Caller-supplied output capacity; ui_aui_pane_get_details accepts the original prefix and writes appended
+     * fields only when covered by this size. */
     uint32_t struct_size;
     /** @brief Preferred pane width in pixels; use -1 together with best_height=-1 for wxDefaultSize. */
     int32_t best_width;
@@ -430,7 +431,8 @@ typedef struct KUA_AuiPaneDetails
  */
 typedef struct KUA_HostApi
 {
-    /** @brief Size in bytes of this host-populated function table; check it before accessing appended function pointers. */
+    /** @brief Size in bytes of this host-populated function table; check it before accessing appended function
+     * pointers. */
     uint32_t struct_size;
     /** @brief UTF-8 identifier for the host proxy build; read-only and host-owned. */
     const char* host_build_tag;
@@ -562,8 +564,8 @@ typedef struct KUA_HostApi
     uint64_t (*ui_window_get_handle)(void* borrowed_native_window);
     /**
      * @brief Create a supported child window/control under an existing KUA window handle.
-     * * @param parent Opaque parent handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param parent Opaque parent handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param kind Value from the relevant KUA enum (for example KUA_UiWindowKind, KUA_UiMenuItemKind or
      * KUA_UiSizerKind).
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
@@ -576,8 +578,8 @@ typedef struct KUA_HostApi
                                  const char* text, int32_t style);
     /**
      * @brief Request native destruction and invalidate KUA handles for the destroyed window tree.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
      * applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function
      * reference for operation-specific cases.
@@ -585,8 +587,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_destroy)(uint64_t window);
     /**
      * @brief Show or hide the referenced window.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param show Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
      * operation documents a stricter convention.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -596,8 +598,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_show)(uint64_t window, int32_t show);
     /**
      * @brief Enumerate current child windows; returns the total count and writes up to capacity handles.
-     * * @param parent Opaque parent handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param parent Opaque parent handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param handles Optional output array receiving up to capacity opaque handles; pass NULL to query only the total
      * count where supported.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
@@ -608,8 +610,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_get_children)(uint64_t parent, uint64_t* handles, uint32_t capacity);
     /**
      * @brief Copy the native wxWidgets runtime class name into a bounded UTF-8 buffer.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
@@ -621,8 +623,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_get_class_name)(uint64_t window, char* buffer, uint32_t capacity);
     /**
      * @brief Set a top-level window title or a child window label.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
      * applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function
@@ -660,8 +662,8 @@ typedef struct KUA_HostApi
                             int32_t flags, int32_t border);
     /**
      * @brief Attach a sizer as the window's root sizer.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param sizer Opaque sizer handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -671,8 +673,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_set_sizer)(uint64_t window, uint64_t sizer);
     /**
      * @brief Run native wxWindow layout.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
      * applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function
      * reference for operation-specific cases.
@@ -899,8 +901,8 @@ typedef struct KUA_HostApi
     uint64_t (*ui_properties_get_grid)(uint64_t properties_panel);
     /**
      * @brief Append a string property.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
@@ -913,8 +915,8 @@ typedef struct KUA_HostApi
                                               const char* name, const char* value);
     /**
      * @brief Append a Boolean property.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
@@ -927,8 +929,8 @@ typedef struct KUA_HostApi
                                             const char* name, int32_t value);
     /**
      * @brief Append an integer property after checking the native long range.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
@@ -941,8 +943,8 @@ typedef struct KUA_HostApi
                                            const char* name, int64_t value);
     /**
      * @brief Append a finite floating-point property.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
@@ -955,8 +957,8 @@ typedef struct KUA_HostApi
                                              const char* name, double value);
     /**
      * @brief Set a property's string value.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -967,8 +969,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_set_string)(uint64_t grid, const char* name, const char* value);
     /**
      * @brief Copy the property's displayed value to a bounded UTF-8 buffer.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
@@ -983,8 +985,8 @@ typedef struct KUA_HostApi
                                            char* buffer, uint32_t capacity);
     /**
      * @brief Delete a property row; returns 0 when the named property is absent.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -1038,8 +1040,8 @@ typedef struct KUA_HostApi
     /* Text getters write UTF-8, NUL-terminated when capacity > 0; success is 1, failure -1. */
     /**
      * @brief Set the wxTextCtrl text value.
-     * * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
+     * * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
+     * and belong to the same editor context as the other handles in this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
      * applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function
@@ -1049,8 +1051,8 @@ typedef struct KUA_HostApi
     /**
      * @brief Copy the wxTextCtrl text value to a bounded UTF-8 buffer; returns 1 on success and -1 for an invalid
      * buffer/handle/type.
-     * * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
+     * * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
+     * and belong to the same editor context as the other handles in this call.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
@@ -1063,8 +1065,8 @@ typedef struct KUA_HostApi
     /* Checkbox getter returns 0/1, or -1 for a stale/wrong-type handle. */
     /**
      * @brief Set the checkbox state; any nonzero value means checked.
-     * * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
+     * * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
+     * and belong to the same editor context as the other handles in this call.
      * @param checked Boolean value represented as int32_t; zero means false and any nonzero value means true unless
      * this operation documents a stricter convention.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -1074,24 +1076,24 @@ typedef struct KUA_HostApi
     int32_t (*ui_check_box_set_value)(uint64_t check_box, int32_t checked);
     /**
      * @brief Return 1 when checked, 0 when unchecked, and -1 for an invalid handle/type.
-     * * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
+     * * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
+     * and belong to the same editor context as the other handles in this call.
      * @return Return 1 when checked, 0 when unchecked, and -1 for an invalid handle/type.
      */
     int32_t (*ui_check_box_get_value)(uint64_t check_box);
     /* Choice append/clear return 1 on success and -1 on failure. */
     /**
      * @brief Append an item to a wxChoice; returns 1 on success and -1 on failure.
-     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param item UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Append an item to a wxChoice; returns 1 on success and -1 on failure.
      */
     int32_t (*ui_choice_append)(uint64_t choice, const char* item);
     /**
      * @brief Remove all items from a wxChoice.
-     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
      * applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function
      * reference for operation-specific cases.
@@ -1099,8 +1101,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_choice_clear)(uint64_t choice);
     /**
      * @brief Return the item count, or -1 for an invalid handle/type or count overflow.
-     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
      * represented.
      */
@@ -1108,8 +1110,8 @@ typedef struct KUA_HostApi
     /* Choice selection accepts -1 (wxNOT_FOUND) to clear the current selection. */
     /**
      * @brief Select an item by index; -1 (wxNOT_FOUND) clears the selection.
-     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param selection Zero-based selected item index; -1 clears the selection where supported.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
      * applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function
@@ -1119,16 +1121,16 @@ typedef struct KUA_HostApi
     /* Returns selected index; -1 means no selection or an invalid handle/type. */
     /**
      * @brief Return the selected item index; -1 means no selection or invalid handle/type.
-     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @return Return the selected item index; -1 means no selection or invalid handle/type.
      */
     int32_t (*ui_choice_get_selection)(uint64_t choice);
     /* Writes UTF-8 and NUL-terminates; no selection produces an empty string. */
     /**
      * @brief Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string.
-     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
@@ -1142,8 +1144,8 @@ typedef struct KUA_HostApi
     /* Common window operations return 1 for a valid handle, -1 on failure. */
     /**
      * @brief Enable or disable the native wxWindow.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless
      * this operation documents a stricter convention.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -1153,8 +1155,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_enable)(uint64_t window, int32_t enabled);
     /**
      * @brief Raise the native wxWindow above sibling windows.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
      * applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function
      * reference for operation-specific cases.
@@ -1162,8 +1164,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_raise)(uint64_t window);
     /**
      * @brief Set native keyboard focus to the wxWindow.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
      * applicable; -1 for invalid arguments, stale/wrong-type handles or an invalid calling thread. See the function
      * reference for operation-specific cases.
@@ -1171,8 +1173,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_set_focus)(uint64_t window);
     /**
      * @brief Set the native wxWindow size in pixels; negative dimensions are rejected.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param width Non-negative window width in screen pixels.
      * @param height Non-negative window height in screen pixels.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -1182,8 +1184,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
     /**
      * @brief Read the native wxWindow size in pixels into two required output pointers.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param width Required output pointer receiving the resulting width in screen pixels.
      * @param height Required output pointer receiving the resulting height in screen pixels.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
@@ -1192,8 +1194,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_get_size)(uint64_t window, int32_t* width, int32_t* height);
     /**
      * @brief Move the native wxWindow to the supplied position in its parent's coordinate system.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param x Window X position in the parent window's coordinate system, in pixels.
      * @param y Window Y position in the parent window's coordinate system, in pixels.
      * @return 1 on success; 0 when the underlying native operation declines or reports a type mismatch where
@@ -1203,8 +1205,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
     /**
      * @brief Read the native wxWindow position in its parent's coordinate system into two required output pointers.
-     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
+     * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
      * @param x Required output pointer receiving the window's X position in its parent's coordinate system, in pixels.
      * @param y Required output pointer receiving the window's Y position in its parent's coordinate system, in pixels.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
@@ -1535,8 +1537,8 @@ typedef struct KUA_HostApi
        handles, missing properties, or invalid arguments. */
     /**
      * @brief Set a Boolean property; returns 0 if the native property type is not Boolean.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1547,8 +1549,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_set_bool)(uint64_t grid, const char* name, int32_t value);
     /**
      * @brief Read a Boolean property; returns 0 if the native property type is not Boolean.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1559,8 +1561,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_get_bool)(uint64_t grid, const char* name, int32_t* value);
     /**
      * @brief Set an integer property within the native long range; returns 0 on type mismatch.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1571,8 +1573,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_set_int)(uint64_t grid, const char* name, int64_t value);
     /**
      * @brief Read an integer property; returns 0 on type mismatch.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1583,8 +1585,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_get_int)(uint64_t grid, const char* name, int64_t* value);
     /**
      * @brief Set a finite floating-point property; returns 0 on type mismatch.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1595,8 +1597,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_set_float)(uint64_t grid, const char* name, double value);
     /**
      * @brief Read a floating-point property; returns 0 on type mismatch.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1607,8 +1609,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_get_float)(uint64_t grid, const char* name, double* value);
     /**
      * @brief Set a property's display label.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1619,8 +1621,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_set_label)(uint64_t grid, const char* name, const char* label);
     /**
      * @brief Copy a property's display label to a bounded UTF-8 buffer.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
@@ -1635,8 +1637,8 @@ typedef struct KUA_HostApi
                                           char* buffer, uint32_t capacity);
     /**
      * @brief Set a property's help string.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
@@ -1647,8 +1649,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_set_help)(uint64_t grid, const char* name, const char* help);
     /**
      * @brief Copy a property's help string to a bounded UTF-8 buffer.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
@@ -1664,8 +1666,8 @@ typedef struct KUA_HostApi
     /* Per-property, typed wxVariant attributes. Getters return 0 when absent or of another type. */
     /**
      * @brief Set a string-valued wxVariant attribute.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1678,8 +1680,8 @@ typedef struct KUA_HostApi
                                                      const char* attribute, const char* value);
     /**
      * @brief Read a string-valued attribute; returns 0 when absent or stored as another type.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1696,8 +1698,8 @@ typedef struct KUA_HostApi
                                                      uint32_t capacity);
     /**
      * @brief Set a Boolean wxVariant attribute.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1710,8 +1712,8 @@ typedef struct KUA_HostApi
                                                    const char* attribute, int32_t value);
     /**
      * @brief Read a Boolean attribute; returns 0 when absent or stored as another type.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1724,8 +1726,8 @@ typedef struct KUA_HostApi
                                                    const char* attribute, int32_t* value);
     /**
      * @brief Set an integer wxVariant attribute within the native long range.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1738,8 +1740,8 @@ typedef struct KUA_HostApi
                                                   const char* attribute, int64_t value);
     /**
      * @brief Read an integer attribute; returns 0 when absent or stored as another type.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1752,8 +1754,8 @@ typedef struct KUA_HostApi
                                                   const char* attribute, int64_t* value);
     /**
      * @brief Set a floating-point wxVariant attribute.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1766,8 +1768,8 @@ typedef struct KUA_HostApi
                                                      const char* attribute, double value);
     /**
      * @brief Read a floating-point attribute; returns 0 when absent or stored as another type.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1780,8 +1782,8 @@ typedef struct KUA_HostApi
                                                      const char* attribute, double* value);
     /**
      * @brief Remove a property attribute.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
@@ -1795,8 +1797,8 @@ typedef struct KUA_HostApi
     /* Category creation and typed child append. wxPropertyGrid owns all created properties. */
     /**
      * @brief Append a category row.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
@@ -1807,8 +1809,8 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_append_category)(uint64_t grid, const char* label, const char* name);
     /**
      * @brief Append a string property under an existing category.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param category UTF-8 name of an existing PropertyGrid category that will own the new property.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
@@ -1823,8 +1825,8 @@ typedef struct KUA_HostApi
                                                            const char* value);
     /**
      * @brief Append a Boolean property under an existing category.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param category UTF-8 name of an existing PropertyGrid category that will own the new property.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
@@ -1839,8 +1841,8 @@ typedef struct KUA_HostApi
                                                         int32_t value);
     /**
      * @brief Append an integer property under an existing category.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param category UTF-8 name of an existing PropertyGrid category that will own the new property.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
@@ -1855,8 +1857,8 @@ typedef struct KUA_HostApi
                                                        int64_t value);
     /**
      * @brief Append a floating-point property under an existing category.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param category UTF-8 name of an existing PropertyGrid category that will own the new property.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
@@ -1873,8 +1875,8 @@ typedef struct KUA_HostApi
        native parent/category is preserved; wxPropertyGrid owns the inserted row. */
     /**
      * @brief Insert a string property before an existing row, preserving its category/parent.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param before_name UTF-8 name of the existing sibling property before which the new property is inserted.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
@@ -1889,8 +1891,8 @@ typedef struct KUA_HostApi
                                                      const char* value);
     /**
      * @brief Insert a Boolean property before an existing row, preserving its category/parent.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param before_name UTF-8 name of the existing sibling property before which the new property is inserted.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
@@ -1905,8 +1907,8 @@ typedef struct KUA_HostApi
                                                    int32_t value);
     /**
      * @brief Insert an integer property before an existing row, preserving its category/parent.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param before_name UTF-8 name of the existing sibling property before which the new property is inserted.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
@@ -1921,8 +1923,8 @@ typedef struct KUA_HostApi
                                                   int64_t value);
     /**
      * @brief Insert a floating-point property before an existing row, preserving its category/parent.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param before_name UTF-8 name of the existing sibling property before which the new property is inserted.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
@@ -1937,8 +1939,8 @@ typedef struct KUA_HostApi
                                                     double value);
     /**
      * @brief Return a property's current sibling index.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
@@ -1952,8 +1954,8 @@ typedef struct KUA_HostApi
        or non-GUI thread; unbind remains available on the GUI thread during KIFACE teardown. */
     /**
      * @brief Subscribe to a supported notification-only wxPropertyGrid event.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param event_kind Event identifier from the relevant KUA event-kind enum; unsupported values are rejected.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
@@ -2599,8 +2601,8 @@ typedef struct KUA_HostApi
        or any other value to veto. Use ui_property_grid_unbind_event() for teardown. */
     /**
      * @brief Subscribe to vetoable pre-change events; callback must return exactly 1 to accept.
-     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
+     * * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
      * @param user_data Extension-owned context pointer passed unchanged to the callback; keep the pointed-to state

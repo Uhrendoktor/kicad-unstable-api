@@ -58,12 +58,12 @@ int main()
         kua::proxy_internal::detail::invoke_extension_callback("throwing value callback", &throwing_value_callback);
     check(failure_value == 0, "throwing value callback did not receive a zero fallback");
 
-    const int* pointer_value = kua::proxy_internal::detail::invoke_extension_callback(
-        "successful pointer callback", &successful_pointer_callback);
+    const int* pointer_value = kua::proxy_internal::detail::invoke_extension_callback("successful pointer callback",
+                                                                                      &successful_pointer_callback);
     check(pointer_value == &g_pointer_value, "successful pointer callback result was changed");
 
-    const int* failed_pointer = kua::proxy_internal::detail::invoke_extension_callback(
-        "throwing pointer callback", &throwing_pointer_callback);
+    const int* failed_pointer =
+        kua::proxy_internal::detail::invoke_extension_callback("throwing pointer callback", &throwing_pointer_callback);
     check(failed_pointer == nullptr, "throwing pointer callback did not receive a null fallback");
 
     kua::proxy_internal::detail::invoke_extension_callback("null callback", null_callback);

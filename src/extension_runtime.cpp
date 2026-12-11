@@ -134,8 +134,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         }
 
         const KUA_ExtensionApi* api =
-            kua::proxy_internal::detail::invoke_extension_callback("KUA_GetExtension", get_api,
-                                                                   KUA_EXTENSION_ABI_V1);
+            kua::proxy_internal::detail::invoke_extension_callback("KUA_GetExtension", get_api, KUA_EXTENSION_ABI_V1);
         if (!api || api->abi_version != KUA_EXTENSION_ABI_V1 || api->struct_size < sizeof(KUA_ExtensionApi) ||
             !api->initialize) {
             log_runtime_message(2, "Extension ABI mismatch or incomplete descriptor.");
