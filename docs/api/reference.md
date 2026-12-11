@@ -121,6 +121,8 @@ This section is normative for the integer result returned by each listed host-ta
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->ui_selection_get_item_identity` | Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic sheet-instance path. This member does not use `0`. |
+| `host->ui_selection_observe` | Nonzero observer token on success; returns `0` for a null callback, invalid frame, unavailable tool manager, a wrong-thread call, or native observer registration failure. |
+| `host->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 
 ### Native operations returning `1`, `0` or `-1`
 
@@ -409,7 +411,7 @@ The Properties panel and grid are borrowed KiCad-owned windows. Property rows ar
 
 ### Document and selection snapshots
 
-These are read-only snapshots for the active primary editor frame, not persistent document/object handles. Eeschema sheet paths are returned only when the active screen has a unique instance path. PCB item counts are PCB-only. Selection identity includes the item UUID/class, root document UUID and (when unambiguous) sheet path.
+These are read-only snapshots for the active primary editor frame, not persistent document/object handles. Eeschema sheet paths are returned only when the active screen has a unique instance path. PCB item counts are PCB-only. Selection identity includes the item UUID/class, root document UUID and (when unambiguous) sheet path. Native selection observers use KiCad's `TOOL_MANAGER` message stream and do not intercept mouse/keyboard input or mutate the native selection. Events cover point-selected, selected, unselected, cleared and selected-item-modified (not high-frequency movement). Callbacks run synchronously on the GUI thread after the native event is dispatched and receive the editor-frame handle, event kind and current selection count; they do not expose native object pointers. Call `ui_selection_unobserve` to remove a token; all tokens are revoked when the editor frame is destroyed.
 
 | Function | Contract |
 |---|---|
@@ -419,6 +421,8 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
 | `host->ui_selection_get_count` | Return the active native selection count. |
 | `host->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
+| `host->ui_selection_observe` | Subscribe to passive native point-selected, selected, unselected, cleared and selected-item-modified notifications. The observer runs after KiCad dispatches each message and never consumes selection input or changes selection state. |
+| `host->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 
 ### GAL view state and transforms
 
