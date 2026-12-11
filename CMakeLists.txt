@@ -68,24 +68,29 @@ if(CMAKE_DL_LIBS)
 endif()
 add_dependencies(kua_module_loader_test kua_test_native_module)
 
+# Exercise the common no-throw extension callback boundary without requiring KiCad.
+add_executable(kua_callback_guard_test tests/native/test_callback_guard.cpp)
+target_include_directories(kua_callback_guard_test PRIVATE src)
+
 # Compile the extension-facing header as C as well as C++. The extension ABI
 # deliberately contains no C++ types and must remain consumable by C plugins.
 add_executable(kua_extension_api_c_test tests/native/test_extension_api_c.c)
 target_include_directories(kua_extension_api_c_test PRIVATE include)
 
 if(MSVC)
-    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension)
+    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE /W4)
 else()
-    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension)
+    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
 add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)
+add_test(NAME extension_callback_exception_guard COMMAND kua_callback_guard_test)
 
 add_test(NAME kiface_adapter_forwarding COMMAND kua_kiface_adapter_test)
 set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
