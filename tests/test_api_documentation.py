@@ -128,7 +128,11 @@ class ApiDocumentationTests(unittest.TestCase):
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for name in members:
             with self.subTest(member=name):
-                declaration = re.search(r"\(\s*\*" + re.escape(name) + r"\s*\)", host)
+                declaration = re.search(
+                    r"(?m)^[ \\t]*(?:uint64_t|int32_t|void)\\s*\\(\\s*\\*"
+                    + re.escape(name) + r"\\s*\\)",
+                    host,
+                )
                 self.assertIsNotNone(declaration)
                 comment = preceding_doxygen_comment(host, declaration.start())
                 self.assertIn("@return", comment)
