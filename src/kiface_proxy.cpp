@@ -211,6 +211,34 @@ wxWindow* find_ui_window(uint64_t handle)
     return entry ? static_cast<wxWindow*>(entry->pointer) : nullptr;
 }
 
+wxNotebook* resolve_notebook_handle(uint64_t notebook_handle)
+{
+    return on_gui_thread()
+               ? wxDynamicCast(find_ui_window(notebook_handle), wxNotebook)
+               : nullptr;
+}
+
+bool resolve_notebook_page_access(uint64_t notebook_handle, uint64_t page_handle,
+                                  wxNotebook** notebook, wxWindow** page)
+{
+    if (!notebook || !page || !on_gui_thread())
+        return false;
+
+    UiHandleEntry* notebook_entry = find_ui_handle(notebook_handle, UiHandleKind::Window);
+    UiHandleEntry* page_entry = find_ui_handle(page_handle, UiHandleKind::Window);
+    auto* native_notebook = notebook_entry
+                                ? wxDynamicCast(static_cast<wxWindow*>(notebook_entry->pointer), wxNotebook)
+                                : nullptr;
+    auto* native_page = page_entry ? static_cast<wxWindow*>(page_entry->pointer) : nullptr;
+
+    if (!native_notebook || !native_page || notebook_entry->frame != page_entry->frame)
+        return false;
+
+    *notebook = native_notebook;
+    *page = native_page;
+    return true;
+}
+
 void remove_menu_bindings_for_window(wxWindow* frame)
 {
     if (!frame)
@@ -654,15 +682,9 @@ void forget_ui_sizer_tree_handles(wxSizer* sizer)
 int32_t ui_notebook_add_page(uint64_t notebook_handle, uint64_t page_handle,
                              const char* label, int32_t select)
 {
-    if (!on_gui_thread())
-        return -1;
-
-    auto* notebook = dynamic_cast<wxNotebook*>(find_ui_window(notebook_handle));
-    wxWindow* page = find_ui_window(page_handle);
-    UiHandleEntry* notebook_entry = find_ui_handle(notebook_handle, UiHandleKind::Window);
-    UiHandleEntry* page_entry = find_ui_handle(page_handle, UiHandleKind::Window);
-    if (!notebook || !page || !notebook_entry || !page_entry ||
-        notebook_entry->frame != page_entry->frame || page->GetParent() != notebook)
+    wxNotebook* notebook = nullptr;
+    wxWindow* page = nullptr;
+    if (!resolve_notebook_page_access(notebook_handle, page_handle, &notebook, &page))
         return -1;
 
     return kua::proxy_internal::native_notebook_add_page(notebook, page, label, select);
@@ -671,15 +693,9 @@ int32_t ui_notebook_add_page(uint64_t notebook_handle, uint64_t page_handle,
 int32_t ui_notebook_insert_page(uint64_t notebook_handle, uint32_t index, uint64_t page_handle,
                                 const char* label, int32_t select)
 {
-    if (!on_gui_thread())
-        return -1;
-
-    auto* notebook = wxDynamicCast(find_ui_window(notebook_handle), wxNotebook);
-    wxWindow* page = find_ui_window(page_handle);
-    UiHandleEntry* notebook_entry = find_ui_handle(notebook_handle, UiHandleKind::Window);
-    UiHandleEntry* page_entry = find_ui_handle(page_handle, UiHandleKind::Window);
-    if (!notebook || !page || !notebook_entry || !page_entry ||
-        notebook_entry->frame != page_entry->frame || page->GetParent() != notebook)
+    wxNotebook* notebook = nullptr;
+    wxWindow* page = nullptr;
+    if (!resolve_notebook_page_access(notebook_handle, page_handle, &notebook, &page))
         return -1;
 
     return kua::proxy_internal::native_notebook_insert_page(notebook, index, page, label, select);
@@ -687,11 +703,8 @@ int32_t ui_notebook_insert_page(uint64_t notebook_handle, uint32_t index, uint64
 
 int32_t ui_notebook_remove_page(uint64_t notebook_handle, uint32_t index)
 {
-    if (!on_gui_thread())
-        return -1;
-
-    auto* notebook = wxDynamicCast(find_ui_window(notebook_handle), wxNotebook);
-    return kua::proxy_internal::native_notebook_remove_page(notebook, index);
+    return kua::proxy_internal::native_notebook_remove_page(
+        resolve_notebook_handle(notebook_handle), index);
 }
 
 uint64_t ui_notebook_get_page(uint64_t notebook_handle, uint32_t index)
@@ -707,11 +720,8 @@ uint64_t ui_notebook_get_page(uint64_t notebook_handle, uint32_t index)
 
 int32_t ui_notebook_delete_page(uint64_t notebook_handle, uint32_t index)
 {
-    if (!on_gui_thread())
-        return -1;
-
-    auto* notebook = wxDynamicCast(find_ui_window(notebook_handle), wxNotebook);
-    return kua::proxy_internal::native_notebook_delete_page(notebook, index);
+    return kua::proxy_internal::native_notebook_delete_page(
+        resolve_notebook_handle(notebook_handle), index);
 }
 
 uint64_t ui_menu_bar_get(uint64_t frame_handle)
