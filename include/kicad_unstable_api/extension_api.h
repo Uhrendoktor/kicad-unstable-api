@@ -79,8 +79,8 @@ typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
  * @param selection_count Current native selection count after the event.
  * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
  */
-typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind,
-                                             int32_t selection_count, void* user_data);
+typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,
+                                             void* user_data);
 /* property_name is UTF-8 data valid only for the duration of this GUI-thread callback. */
 /**
  * @brief Receives non-vetoable notification events from a native PropertyGrid.
@@ -197,7 +197,6 @@ typedef enum KUA_UiSelectionEventKind
     /** @brief A selected item's properties changed (not movement). */
     KUA_UI_SELECTION_ITEMS_MODIFIED = 5
 } KUA_UiSelectionEventKind;
-
 
 /** @brief Native sizer layout types supported by ui_sizer_create. */
 typedef enum KUA_UiSizerKind

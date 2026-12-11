@@ -323,8 +323,8 @@ void on_reset(uint32_t editor_kind)
 void shutdown()
 {
     auto& state = runtime();
-    if (state.selection_observer_cleanup_result == -2 && state.selection_observer_cleanup_token &&
-        state.host && state.host->ui_selection_unobserve) {
+    if (state.selection_observer_cleanup_result == -2 && state.selection_observer_cleanup_token && state.host &&
+        state.host->ui_selection_unobserve) {
         state.selection_observer_cleanup_result =
             state.host->ui_selection_unobserve(state.selection_observer_cleanup_token);
     }
@@ -348,7 +348,8 @@ void shutdown()
                                       : -999;
     char details[320]{};
     std::snprintf(details, sizeof(details),
-                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|selection_observer_cleanup=%d",
+                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|selection_"
+                  "observer_cleanup=%d",
                   attached_stale, detached_stale, submenu_stale,
                   state.property_grid_event_owner_cleanup_result == -1 ? 1 : 0,
                   state.selection_observer_cleanup_result == -1 ? 1 : 0);

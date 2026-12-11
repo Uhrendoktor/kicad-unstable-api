@@ -83,13 +83,13 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 #endif
 
     const uint64_t selection_observer = frame_window
-        ? state.host->ui_selection_observe(frame_window, &on_native_selection_event,
-                                           &state.selection_observer_primary)
-        : 0;
+                                            ? state.host->ui_selection_observe(frame_window, &on_native_selection_event,
+                                                                               &state.selection_observer_primary)
+                                            : 0;
     const uint64_t cleanup_observer = frame_window
-        ? state.host->ui_selection_observe(frame_window, &on_native_selection_event,
-                                           &state.selection_observer_cleanup)
-        : 0;
+                                          ? state.host->ui_selection_observe(frame_window, &on_native_selection_event,
+                                                                             &state.selection_observer_cleanup)
+                                          : 0;
     state.selection_observer_cleanup_token = cleanup_observer;
     const bool selection_observer_invalids_ok =
         state.host->ui_selection_observe(0, &on_native_selection_event, &state.selection_observer_primary) == 0 &&
@@ -219,16 +219,13 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const auto& cleanup_stats = state.selection_observer_cleanup;
     const bool observer_events_ok =
         selection_observer != 0 && cleanup_observer != 0 && tool_manager_available &&
-        observer_stats.point_selected == 1 && observer_stats.selected == 1 &&
-        observer_stats.unselected == 1 && observer_stats.items_modified == 1 &&
-        observer_stats.cleared == (cleared_event_expected ? 1 : 0) &&
+        observer_stats.point_selected == 1 && observer_stats.selected == 1 && observer_stats.unselected == 1 &&
+        observer_stats.items_modified == 1 && observer_stats.cleared == (cleared_event_expected ? 1 : 0) &&
         observer_stats.last_editor_frame == frame_window &&
         cleanup_stats.point_selected == observer_stats.point_selected &&
-        cleanup_stats.selected == observer_stats.selected &&
-        cleanup_stats.unselected == observer_stats.unselected &&
+        cleanup_stats.selected == observer_stats.selected && cleanup_stats.unselected == observer_stats.unselected &&
         cleanup_stats.items_modified == observer_stats.items_modified &&
-        cleanup_stats.cleared == observer_stats.cleared &&
-        selection_observer_invalids_ok;
+        cleanup_stats.cleared == observer_stats.cleared && selection_observer_invalids_ok;
 
     const int selected_before_unobserve = observer_stats.selected;
     const int32_t primary_unobserve_result =
@@ -237,9 +234,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     if (tool_manager)
         tool_manager->ProcessEvent(EVENTS::SelectedEvent);
 #endif
-    const bool unobserve_stops_callbacks =
-        primary_unobserve_result == 1 && observer_stats.selected == selected_before_unobserve &&
-        state.host->ui_selection_unobserve(selection_observer) == -1;
+    const bool unobserve_stops_callbacks = primary_unobserve_result == 1 &&
+                                           observer_stats.selected == selected_before_unobserve &&
+                                           state.host->ui_selection_unobserve(selection_observer) == -1;
     const bool selection_ok = frame_window && selection_before >= 0 &&
                               selection_after_add == selection_before + (selection_probe_present ? 1 : 0) &&
                               selection_count == selection_after_add && identity_ok && selection_invalids_ok &&

@@ -634,8 +634,7 @@ void clear_selection_observers_for_frame(wxWindow* frame)
     if (!frame)
         return;
 
-    for (auto it = g_selection_observers.begin(); it != g_selection_observers.end();)
-    {
+    for (auto it = g_selection_observers.begin(); it != g_selection_observers.end();) {
         if (it->second.frame == frame)
             it = g_selection_observers.erase(it);
         else
@@ -667,8 +666,7 @@ void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_k
 
     std::vector<CallbackSnapshot> callbacks;
     callbacks.reserve(g_selection_observers.size());
-    for (const auto& [token, observer] : g_selection_observers)
-    {
+    for (const auto& [token, observer] : g_selection_observers) {
         (void)token;
         if (observer.editor_frame_handle == editor_frame_handle && observer.callback)
             callbacks.push_back({token, observer.callback, observer.user_data});
@@ -676,23 +674,20 @@ void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_k
 
     // Snapshot before invoking extension code: callbacks may unobserve themselves
     // or other observers, or register additional observers reentrantly.
-    for (const CallbackSnapshot& snapshot : callbacks)
-    {
+    for (const CallbackSnapshot& snapshot : callbacks) {
         // An earlier observer may have removed this token reentrantly.
         const auto current = g_selection_observers.find(snapshot.token);
-        if (current == g_selection_observers.end() ||
-            current->second.callback != snapshot.callback ||
+        if (current == g_selection_observers.end() || current->second.callback != snapshot.callback ||
             current->second.user_data != snapshot.user_data)
             continue;
 
-        kua::proxy_internal::detail::invoke_extension_callback(
-            "native selection observer", snapshot.callback,
-            editor_frame_handle, event_kind, selection_count, snapshot.user_data);
+        kua::proxy_internal::detail::invoke_extension_callback("native selection observer", snapshot.callback,
+                                                               editor_frame_handle, event_kind, selection_count,
+                                                               snapshot.user_data);
     }
 }
 
-uint64_t ui_selection_observe(uint64_t editor_frame_handle,
-                              KUA_UiSelectionEventCallback callback, void* user_data)
+uint64_t ui_selection_observe(uint64_t editor_frame_handle, KUA_UiSelectionEventCallback callback, void* user_data)
 {
     if (!callback || !on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
         return 0;
@@ -702,13 +697,12 @@ uint64_t ui_selection_observe(uint64_t editor_frame_handle,
         return 0;
 
     auto* frame = static_cast<EDA_DRAW_FRAME*>(access.frame);
-    if (!kua::proxy_internal::ensure_native_selection_observer(
-            frame, editor_frame_handle, &dispatch_selection_observers))
+    if (!kua::proxy_internal::ensure_native_selection_observer(frame, editor_frame_handle,
+                                                               &dispatch_selection_observers))
         return 0;
 
     const uint64_t token = allocate_ui_token();
-    g_selection_observers.emplace(
-        token, SelectionObserverEntry{frame, editor_frame_handle, callback, user_data});
+    g_selection_observers.emplace(token, SelectionObserverEntry{frame, editor_frame_handle, callback, user_data});
     return token;
 }
 
@@ -719,7 +713,6 @@ int32_t ui_selection_unobserve(uint64_t observer_token)
 
     return g_selection_observers.erase(observer_token) == 1 ? 1 : -1;
 }
-
 
 uint64_t ui_sizer_create(uint32_t kind, int32_t orientation,
                          int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)

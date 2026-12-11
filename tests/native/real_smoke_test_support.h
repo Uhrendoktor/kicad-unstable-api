@@ -199,8 +199,7 @@ void on_native_property_grid_event(uint64_t grid, uint32_t event_kind, const cha
 int32_t on_native_property_grid_changing_event(uint64_t grid, const char* property_name, const char* proposed_value,
                                                void* user_data);
 void on_native_window_event(uint64_t window, uint32_t event_kind, void* user_data);
-void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind,
-                               int32_t selection_count, void* user_data);
+void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count, void* user_data);
 void on_menu_command(void* user_data);
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContext*);

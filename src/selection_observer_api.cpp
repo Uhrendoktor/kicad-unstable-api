@@ -13,12 +13,9 @@ constexpr const char* kSelectionObserverToolName = "kicad_unstable_api.Selection
 
 class KuaSelectionObserverTool final : public TOOL_INTERACTIVE
 {
-public:
-    KuaSelectionObserverTool(uint64_t editor_frame_handle,
-                             kua::proxy_internal::NativeSelectionEventDispatch dispatch) :
-            TOOL_INTERACTIVE(kSelectionObserverToolName),
-            m_editor_frame_handle(editor_frame_handle),
-            m_dispatch(dispatch)
+  public:
+    KuaSelectionObserverTool(uint64_t editor_frame_handle, kua::proxy_internal::NativeSelectionEventDispatch dispatch)
+        : TOOL_INTERACTIVE(kSelectionObserverToolName), m_editor_frame_handle(editor_frame_handle), m_dispatch(dispatch)
     {}
 
     uint64_t editor_frame_handle() const { return m_editor_frame_handle; }
@@ -31,7 +28,7 @@ public:
         // The passive observer owns no model/view state that needs resetting.
     }
 
-private:
+  private:
     void setTransitions() override
     {
         Go(&KuaSelectionObserverTool::onPointSelected, EVENTS::PointSelectedEvent);
@@ -96,8 +93,7 @@ bool ensure_native_selection_observer(EDA_DRAW_FRAME* frame, uint64_t editor_fra
     if (!manager)
         return false;
 
-    if (TOOL_BASE* existing = manager->FindTool(kSelectionObserverToolName))
-    {
+    if (TOOL_BASE* existing = manager->FindTool(kSelectionObserverToolName)) {
         const auto* observer = dynamic_cast<const KuaSelectionObserverTool*>(existing);
         return observer && observer->editor_frame_handle() == editor_frame_handle;
     }
