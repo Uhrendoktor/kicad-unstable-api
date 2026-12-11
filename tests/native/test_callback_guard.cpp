@@ -8,6 +8,7 @@
 namespace
 {
 int g_void_callback_count = 0;
+int g_pointer_value = 7;
 
 [[noreturn]] void fail(const std::string& message)
 {
@@ -30,6 +31,9 @@ void throwing_nonstandard_callback() { throw 17; }
 int successful_value_callback(int value) { return value * 2; }
 
 int throwing_value_callback() { throw std::runtime_error("expected value callback failure"); }
+
+const int* successful_pointer_callback() { return &g_pointer_value; }
+const int* throwing_pointer_callback() { throw std::runtime_error("expected pointer callback failure"); }
 } // namespace
 
 int main()
@@ -53,6 +57,14 @@ int main()
     const int failure_value =
         kua::proxy_internal::detail::invoke_extension_callback("throwing value callback", &throwing_value_callback);
     check(failure_value == 0, "throwing value callback did not receive a zero fallback");
+
+    const int* pointer_value = kua::proxy_internal::detail::invoke_extension_callback(
+        "successful pointer callback", &successful_pointer_callback);
+    check(pointer_value == &g_pointer_value, "successful pointer callback result was changed");
+
+    const int* failed_pointer = kua::proxy_internal::detail::invoke_extension_callback(
+        "throwing pointer callback", &throwing_pointer_callback);
+    check(failed_pointer == nullptr, "throwing pointer callback did not receive a null fallback");
 
     kua::proxy_internal::detail::invoke_extension_callback("null callback", null_callback);
     std::cout << "PASS: extension callback exceptions are contained and value callbacks use safe fallbacks.\n";
