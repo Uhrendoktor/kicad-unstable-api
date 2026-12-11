@@ -634,13 +634,12 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_set_text)(uint64_t window, const char* text);
     /**
      * @brief Create a box or flex-grid sizer.
-     * @param kind Value from the relevant KUA enum (for example KUA_UiWindowKind, KUA_UiMenuItemKind or
-     * KUA_UiSizerKind).
-     * @param orientation Orientation value used when creating the sizer (for example horizontal or vertical).
-     * @param rows Number of rows/columns used to configure the flex-grid sizer.
-     * @param cols Number of rows/columns used to configure the flex-grid sizer.
-     * @param vgap Vertical/horizontal gap in pixels between sizer items.
-     * @param hgap Vertical/horizontal gap in pixels between sizer items.
+     * @param kind Sizer kind: `KUA_UI_SIZER_BOX` or `KUA_UI_SIZER_FLEX_GRID`.
+     * @param orientation Native wxWidgets box-sizer orientation: `wxHORIZONTAL` or `wxVERTICAL`; used only for `KUA_UI_SIZER_BOX`.
+     * @param rows Number of rows in a flex-grid sizer; zero leaves the row count unconstrained. Ignored for a box sizer.
+     * @param cols Number of columns in a flex-grid sizer; zero leaves the column count unconstrained. Ignored for a box sizer.
+     * @param vgap Vertical gap in pixels between flex-grid items. Ignored for a box sizer.
+     * @param hgap Horizontal gap in pixels between flex-grid items. Ignored for a box sizer.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
      */
@@ -652,9 +651,9 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param child Opaque child handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @param proportion Sizer growth proportion used when distributing extra space among child items.
-     * @param flags Bitwise combination of KUA flags controlling the requested native resource.
-     * @param border Border width in pixels used with the sizer flags.
+     * @param proportion Native wxSizer growth proportion: zero keeps the item's best size; positive values share extra space proportionally.
+     * @param flags Native wxSizer item flags controlling expansion, borders and alignment; passed unchanged to wxSizer.
+     * @param border Border width in pixels, applied to the sides selected by `flags`.
      * @return Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles, an
      * unsupported child kind, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a
      * cycle, or a call off the GUI thread. It never returns `0`.
