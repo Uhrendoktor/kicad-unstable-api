@@ -192,6 +192,23 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn(second, description)
                 self.assertNotIn("UTF-8 text", description)
 
+        sizer_parameters = {
+            ("ui_sizer_create", "kind"): ("KUA_UI_SIZER_BOX", "KUA_UI_SIZER_FLEX_GRID"),
+            ("ui_sizer_create", "orientation"): ("wxHORIZONTAL", "wxVERTICAL"),
+            ("ui_sizer_create", "rows"): ("Number of rows", "Ignored for a box sizer"),
+            ("ui_sizer_create", "cols"): ("Number of columns", "Ignored for a box sizer"),
+            ("ui_sizer_create", "vgap"): ("Vertical gap", "Ignored for a box sizer"),
+            ("ui_sizer_create", "hgap"): ("Horizontal gap", "Ignored for a box sizer"),
+            ("ui_sizer_add", "proportion"): ("growth proportion", "share extra space proportionally"),
+            ("ui_sizer_add", "flags"): ("Native wxSizer item flags", "passed unchanged to wxSizer"),
+            ("ui_sizer_add", "border"): ("Border width in pixels", "sides selected by"),
+        }
+        for (function, parameter), phrases in sizer_parameters.items():
+            with self.subTest(sizer_parameter=f"{function}.{parameter}"):
+                description = parameter_doc(function, parameter)
+                for phrase in phrases:
+                    self.assertIn(phrase, description)
+
         selection_index = parameter_doc("ui_selection_get_item_identity", "index")
         self.assertIn("current native selection", selection_index)
 
