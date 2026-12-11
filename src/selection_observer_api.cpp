@@ -25,6 +25,12 @@ public:
 
     void install_transitions() { setTransitions(); }
 
+    void Reset(RESET_REASON) override
+    {
+        // The TOOL_MANAGER restores this tool's transition map through setTransitions().
+        // The passive observer owns no model/view state that needs resetting.
+    }
+
 private:
     void setTransitions() override
     {
