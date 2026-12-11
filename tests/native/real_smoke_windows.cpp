@@ -49,6 +49,20 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     const uint64_t page = notebook ? state.host->ui_window_create(notebook, KUA_UI_WINDOW_PANEL, -1, "", 0) : 0;
     const int32_t page_added =
         notebook && page ? state.host->ui_notebook_add_page(notebook, page, "Native binding", 1) : -1;
+    const uint64_t wrong_parent_page =
+        panel ? state.host->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "wrong parent", 0) : 0;
+    const int32_t reject_non_child_page =
+        notebook && wrong_parent_page
+            ? state.host->ui_notebook_add_page(notebook, wrong_parent_page, "Invalid parent", 0)
+            : -1;
+    const uint64_t uninserted_page =
+        notebook ? state.host->ui_window_create(notebook, KUA_UI_WINDOW_PANEL, -1, "uninserted", 0) : 0;
+    const int32_t reject_insert_past_end =
+        notebook && uninserted_page
+            ? state.host->ui_notebook_insert_page(notebook, 99, uninserted_page, "Invalid index", 0)
+            : -1;
+    const int32_t reject_remove_past_end = notebook ? state.host->ui_notebook_remove_page(notebook, 99) : -1;
+    const int32_t reject_delete_past_end = notebook ? state.host->ui_notebook_delete_page(notebook, 99) : -1;
     const int32_t page_count = notebook ? state.host->ui_notebook_get_page_count(notebook) : -1;
     const int32_t page_selection = notebook ? state.host->ui_notebook_get_selection(notebook) : -2;
     const uint64_t retrieved_page = notebook ? state.host->ui_notebook_get_page(notebook, 0) : 0;
@@ -90,7 +104,9 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
                     : -1;
     const int32_t page_count_after_delete = notebook ? state.host->ui_notebook_get_page_count(notebook) : -1;
     const int notebook_ops_ok =
-        page_added > 0 && page_count == 1 && page_selection == 0 && retrieved_page == page &&
+        page_added > 0 && reject_non_child_page == -1 && reject_insert_past_end == -1 &&
+        reject_remove_past_end == -1 && reject_delete_past_end == -1 &&
+        page_count == 1 && page_selection == 0 && retrieved_page == page &&
         initial_page_text_read > 0 && std::strcmp(initial_page_text, "Native binding") == 0 && page_text_set > 0 &&
         updated_page_text_read > 0 && std::strcmp(updated_page_text, "Native page renamed") == 0 &&
         second_page_inserted > 0 && retrieved_second_page == second_page && second_page_selection == 0 &&
