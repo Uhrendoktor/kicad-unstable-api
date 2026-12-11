@@ -2051,7 +2051,7 @@ void record_sizer_parent(uint64_t child_handle, void* parent_sizer)
 
 void set_sizer_tree_owner(void* sizer, void* owner_window, void* frame)
 {
-    if (!on_gui_thread() || !sizer || !owner_window || !frame)
+    if (!on_gui_thread() || !sizer || !owner_window)
         return;
 
     set_sizer_owner_recursive(static_cast<wxSizer*>(sizer),
