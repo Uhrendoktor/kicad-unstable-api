@@ -634,17 +634,13 @@ typedef struct KUA_HostApi
     int32_t (*ui_window_set_text)(uint64_t window, const char* text);
     /**
      * @brief Create a box or flex-grid sizer.
-     * @param kind Sizer kind: `KUA_UI_SIZER_BOX` or `KUA_UI_SIZER_FLEX_GRID`.
-     * @param orientation Native wxWidgets box-sizer orientation: `wxHORIZONTAL` or `wxVERTICAL`; used only for
-     * `KUA_UI_SIZER_BOX`.
-     * @param rows Number of rows in a flex-grid sizer; zero leaves the row count unconstrained. Ignored for a box
-     * sizer.
-     * @param cols Number of columns in a flex-grid sizer; zero leaves the column count unconstrained. Ignored for a box
-     * sizer.
-     * @param vgap Vertical gap in pixels between flex-grid items. Ignored for a box sizer.
-     * @param hgap Horizontal gap in pixels between flex-grid items. Ignored for a box sizer.
-     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
-     * wrapped. The handle is editor/owner scoped.
+     * @param kind Sizer kind: `KUA_UI_SIZER_BOX` or `KUA_UI_SIZER_FLEX_GRID`; other values return handle `0`.
+     * @param orientation For a box sizer, must be `wxHORIZONTAL` or `wxVERTICAL`; other values return handle `0`. Ignored for a flex-grid sizer.
+     * @param rows For a flex-grid sizer, the fixed row count; zero asks wxFlexGridSizer to derive the row count from a positive `cols` value. At least one of `rows` or `cols` must be positive. Ignored for a box sizer.
+     * @param cols For a flex-grid sizer, the fixed column count; zero asks wxFlexGridSizer to derive the column count from a positive `rows` value. At least one of `rows` or `cols` must be positive. Ignored for a box sizer.
+     * @param vgap Non-negative vertical gap in pixels between flex-grid items. Negative values return handle `0`; ignored for a box sizer.
+     * @param hgap Non-negative horizontal gap in pixels between flex-grid items. Negative values return handle `0`; ignored for a box sizer.
+     * @return Returns a nonzero opaque handle when a valid sizer is created and registered; returns `0` off the GUI thread, for an unknown kind, an invalid box orientation, negative flex-grid dimensions/gaps, both flex-grid dimensions being zero, or registration failure.
      */
     uint64_t (*ui_sizer_create)(uint32_t kind, int32_t orientation,
                                 int32_t rows, int32_t cols, int32_t vgap, int32_t hgap);
@@ -654,18 +650,17 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param child Opaque child handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @param proportion Native wxSizer growth proportion: zero keeps the item's best size; positive values share extra
-     * space proportionally.
-     * @param flags Native wxSizer item flags controlling expansion, borders and alignment; passed unchanged to wxSizer.
-     * @param border Border width in pixels, applied to the sides selected by `flags`.
-     * @return Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles, an
-     * unsupported child kind, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a
-     * cycle, or a call off the GUI thread. It never returns `0`.
+     * @param proportion Non-negative native wxSizer growth proportion: zero keeps the item's best size; positive values share extra space proportionally. Negative values are rejected.
+     * @param flags Native wxSizer item flags controlling expansion, borders and alignment (for example `wxEXPAND`, `wxALIGN_*`, `wxALL` and `wxLEFT`); passed unchanged to wxSizer. Use values matching the wxWidgets build bundled with KiCad.
+     * @param border Non-negative border width in pixels, applied to the sides selected by `flags`; negative values are rejected.
+     * @return Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles, unsupported child kinds, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a cycle, negative `proportion` or `border`, or a call off the GUI thread. It never returns `0`.
      */
     int32_t (*ui_sizer_add)(uint64_t sizer, uint64_t child, int32_t proportion,
                             int32_t flags, int32_t border);
     /**
      * @brief Attach a sizer as the window's root sizer.
+     * @details Replacing an existing root sizer destroys the previous native tree and invalidates any KUA handles
+     * registered for that tree.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param sizer Opaque sizer handle acquired from the corresponding KUA getter/creator; it must be live and belong
