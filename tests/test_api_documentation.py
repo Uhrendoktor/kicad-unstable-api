@@ -168,7 +168,8 @@ class ApiDocumentationTests(unittest.TestCase):
                 comment,
             )
             self.assertIsNotNone(match, f"{function}.{parameter}")
-            return re.sub(r"\s+", " ", match.group(1)).strip().replace("`", "")
+            description = re.sub(r"\n\s*\*\s?", " ", match.group(1))
+            return re.sub(r"\s+", " ", description).strip().replace("`", "")
 
         for function in ("ui_window_get_children", "ui_window_get_top_level_windows"):
             with self.subTest(array_capacity=function):
