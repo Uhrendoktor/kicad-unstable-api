@@ -94,6 +94,7 @@ class ApiDocumentationTests(unittest.TestCase):
 
 
     def test_function_return_contracts_are_not_misleading(self) -> None:
+        self.assertNotIn("* * @", HEADER.read_text(encoding="utf-8"))
         source = HEADER.read_text(encoding="utf-8")
         start = source.index("typedef struct KUA_HostApi")
         end = source.index("} KUA_HostApi;", start)
