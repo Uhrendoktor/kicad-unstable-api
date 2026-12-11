@@ -26,10 +26,23 @@
 #include <board.h>
 #include <sch_screen.h>
 #include <tool/selection.h>
+#include <actions.h>
+#include <tool/tool_manager.h>
 #endif
 
 namespace kua::smoke
 {
+
+struct SelectionObserverStats
+{
+    int point_selected{};
+    int selected{};
+    int unselected{};
+    int cleared{};
+    int items_modified{};
+    uint64_t last_editor_frame{};
+    int32_t last_selection_count{-1};
+};
 
 struct SmokeRuntime
 {
@@ -58,6 +71,10 @@ struct SmokeRuntime
     uint64_t property_grid_event_owner_cleanup_panel{};
     uint64_t property_grid_event_owner_cleanup_binding{};
     int32_t property_grid_event_owner_cleanup_result{-2};
+    SelectionObserverStats selection_observer_primary{};
+    SelectionObserverStats selection_observer_cleanup{};
+    uint64_t selection_observer_cleanup_token{};
+    int32_t selection_observer_cleanup_result{-2};
 };
 
 struct DocumentViewResult
@@ -182,6 +199,8 @@ void on_native_property_grid_event(uint64_t grid, uint32_t event_kind, const cha
 int32_t on_native_property_grid_changing_event(uint64_t grid, const char* property_name, const char* proposed_value,
                                                void* user_data);
 void on_native_window_event(uint64_t window, uint32_t event_kind, void* user_data);
+void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind,
+                               int32_t selection_count, void* user_data);
 void on_menu_command(void* user_data);
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContext*);
