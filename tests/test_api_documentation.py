@@ -232,7 +232,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_sizer_creation_documents_all_zero_handle_failure_cases(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
-        declaration = re.search(r"(?m)^[ \\t]*uint64_t\\s*\\(\\s*\\*ui_sizer_create\\s*\\)", host)
+        declaration = re.search(r"(?m)^[ \t]*uint64_t\s*\(\s*\*ui_sizer_create\s*\)", host)
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())
         self.assertIn("invalid box orientation", comment)
@@ -242,7 +242,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_sizer_add_return_contract_mentions_negative_layout_values(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
-        declaration = re.search(r"(?m)^[ \\t]*int32_t\\s*\\(\\s*\\*ui_sizer_add\\s*\\)", host)
+        declaration = re.search(r"(?m)^[ \t]*int32_t\s*\(\s*\*ui_sizer_add\s*\)", host)
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())
         self.assertIn("negative", comment)
