@@ -4,6 +4,8 @@ KUA loads native extension modules into the KiCad process through its experiment
 
 Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
 
+The public header is the IDE/Doxygen-facing contract: every `KUA_HostApi` function pointer and `KUA_ExtensionApi` lifecycle callback has its own Doxygen block with purpose, typical use, parameter meanings and return behavior. Public structs, their fields, callback typedefs, enum types and enum values are documented as well. Keep these comments synchronized with the function reference; CTest checks the 165 host members, parameter lists, lifecycle callbacks, struct fields and enum values for documentation coverage.
+
 The API reference is checked by CTest: every function pointer declared in `KUA_HostApi` must appear exactly once in the function index. Update the reference and its test together whenever the public table changes.
 
 ## What this API is — and is not
@@ -103,7 +105,7 @@ A successful `initialize` returns nonzero. The host currently rejects descriptor
 ## Lifecycle
 
 1. **Discovery:** KUA scans the platform extension directory and looks for native modules with the platform suffix.
-2. **Entry point:** each module exports `KUA_GetExtension(uint32_t requested_abi)`. It returns a pointer to a static `KUA_ExtensionApi` descriptor for a supported ABI, or `NULL`.
+2. **Entry point:** each module exports `KUA_GetExtension(uint32_t requested_abi)`. It returns a pointer to a static `KUA_ExtensionApi` descriptor for a supported ABI, or `NULL`. The host contains exceptions thrown by this entry point; an exception is logged and treated as a rejected module, which is unloaded.
 3. **Initialization:** KUA validates the descriptor, builds one host function table and calls `initialize(host)`. Return zero to reject the module; nonzero accepts it.
 4. **Editor ready:** `on_editor_window_created(context)` is called for primary Eeschema and PCB Editor frames, after their initial menu setup. It runs synchronously on the GUI thread. The context structure is callback-scoped.
 5. **Editor reset:** `on_editor_reset(editor_kind)` notifies the extension when the proxy observes a native editor reset.
@@ -118,7 +120,7 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 - `post_to_gui` does not copy or own `user_data`; keep it alive until the callback runs or until your shutdown logic has made it irrelevant.
 - Window, menu and PropertyGrid event callbacks are synchronous on the GUI thread. Return promptly; do not block the editor.
 - PropertyGrid and other callback strings are borrowed for the callback duration. Copy them before returning.
-- In C++, catch exceptions inside extension callbacks. Do not allow C++ exceptions to cross the C ABI.
+- The host catches C++ exceptions from the `KUA_GetExtension` entry point and from lifecycle, menu, window, PropertyGrid and queued-GUI callbacks so they cannot unwind through KiCad or wxWidgets. An entry-point exception rejects and unloads the candidate module. A throwing initialization callback rejects the module; a throwing vetoable PropertyGrid callback rejects the edit. The exception name and message are written to stderr. Extensions should still avoid exceptions for normal control flow and must never rely on exceptions crossing the C ABI.
 
 ## Handles, ownership and strings
 
@@ -131,7 +133,7 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 
 ## Compatibility and struct-size checks
 
-`KUA_EXTENSION_ABI_V1` is currently the sole ABI version. `KUA_HostApi` is append-only: preserve all existing field order and signatures. Before using a field added after the version your extension targets, verify that `host->struct_size` reaches the end of that field and then check the function pointer is non-NULL. For nested input/output structs, set `struct_size = sizeof(struct)` unless the reference explicitly documents prefix compatibility.
+`KUA_EXTENSION_ABI_V1` is currently the sole ABI version. `KUA_HostApi` is a host-populated, append-only function table: preserve all existing field order and signatures. Before using a field added after the version your extension targets, verify that `host->struct_size` reaches the end of that field and then check the function pointer is non-NULL. `KUA_ExtensionApi` and `KUA_AuiPaneOptions` are caller-populated inputs; set their `struct_size` to the complete current size. `KUA_AuiPaneState` and `KUA_AuiPaneDetails` are caller-sized output snapshots: set `struct_size` before calling the getter, and use only fields covered by the supplied size. The details getter explicitly supports an older prefix; the state getter requires the complete current struct. `KUA_EditorContext` is host-populated and callback-scoped.
 
 ## Build and validate the repository
 

@@ -40,6 +40,7 @@ on:
       - refactor/extract-extension-runtime
       - refactor/extract-aui-mutations
       - refactor/centralize-ui-token-allocation
+      - safety/catch-extension-callback-exceptions
       - quality/api-contract-and-shared-helpers
       - refactor/compact-property-grid-api
       - fix/main-clang-format
@@ -97,6 +98,7 @@ jobs:
         github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
         github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
         github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
+        github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
         github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
         github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
         github.ref == 'refs/heads/fix/main-clang-format' ||
@@ -194,7 +196,8 @@ jobs:
          github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
          github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
          github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
-         github.ref == 'refs/heads/refactor/centralize-ui-token-allocation'
+         github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
+         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke

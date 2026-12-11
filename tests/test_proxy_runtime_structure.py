@@ -102,6 +102,25 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
             with self.subTest(signature=signature):
                 self.assertIn(resolver, body)
 
+    def test_all_extension_callback_entry_points_use_the_no_throw_guard(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
+        property_events = (SRC / "property_grid_event_api.cpp").read_text(encoding="utf-8")
+
+        for source, direct_calls in (
+            (proxy, ("callback(user_data)", "observer.callback(", "deferred->callback(")),
+            (runtime, ("get_api(KUA_EXTENSION_ABI_V1)", "api->initialize(", "extension.api->on_editor_window_created(",
+                       "extension.api->on_editor_reset(", "it->api->shutdown(")),
+            (property_events, ("callback(grid_handle,", "changing_callback(")),
+        ):
+            for direct_call in direct_calls:
+                with self.subTest(direct_call=direct_call):
+                    self.assertNotIn(direct_call, source)
+
+        for source in (proxy, runtime, property_events):
+            with self.subTest(source=source[:60]):
+                self.assertIn("invoke_extension_callback(", source)
+
     def test_ui_handle_and_callback_tokens_share_one_collision_safe_allocator(self) -> None:
         proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
         allocator = extract_function_body(proxy, "uint64_t allocate_ui_token(")
