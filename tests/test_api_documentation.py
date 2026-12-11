@@ -137,7 +137,7 @@ class ApiDocumentationTests(unittest.TestCase):
             body = typedef_struct_body(source, type_name)
             position = body.index("uint32_t struct_size;")
             comment = preceding_doxygen_comment(body, position)
-            normalized = re.sub(r"\s+", " ", comment).lower()
+            normalized = re.sub(r"\s+", " ", re.sub(r"\n\s*\*\s*", " ", comment)).lower()
             with self.subTest(struct=type_name):
                 for phrase in phrases:
                     self.assertIn(phrase.lower(), normalized)
