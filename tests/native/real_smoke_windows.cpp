@@ -45,6 +45,8 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
             : 0;
     const uint64_t panel =
         frame_window ? state.host->ui_window_create(frame_window, KUA_UI_WINDOW_PANEL, -1, "KUA UI smoke", 0) : 0;
+    const uint64_t unsupported_window_kind =
+        panel ? state.host->ui_window_create(panel, 0xFFFFFFFFu, -1, "unsupported", 0) : 0;
     const uint64_t notebook = panel ? state.host->ui_window_create(panel, KUA_UI_WINDOW_NOTEBOOK, -1, "", 0) : 0;
     const uint64_t page = notebook ? state.host->ui_window_create(notebook, KUA_UI_WINDOW_PANEL, -1, "", 0) : 0;
     const int32_t page_added =
@@ -181,7 +183,8 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
                            reject_negative_width == -1 && reject_negative_height == -1 && get_size_after_invalid > 0 &&
                            width_after_invalid_sizes == 321 && height_after_invalid_sizes == 213 &&
                            set_window_position > 0 && get_window_position > 0 && window_x == 37 && window_y == 41;
-    native_controls_ok = text_control_ok && check_box_ok && choice_control_ok && common_window_ops_ok;
+    native_controls_ok = text_control_ok && check_box_ok && choice_control_ok && common_window_ops_ok &&
+                        unsupported_window_kind == 0;
 
     int sizer_replacement_ok = 1;
     int sizer_owner_destroyed_ok = 1;
