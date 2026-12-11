@@ -2177,9 +2177,32 @@ typedef struct KUA_ExtensionApi
     uint32_t struct_size;
     /** @brief Stable UTF-8 identifier for this extension, used in diagnostics and extension discovery; must remain valid while the module is loaded. */
     const char* extension_id;
+    /**
+     * @brief Initialize the extension after the host has validated its descriptor.
+     * @details Use to verify required host capabilities and create extension-owned state. Called once during module loading; return zero to reject the module. C++ exceptions are caught and treated as rejection.
+     * @param host Process-lifetime host function table. Check abi_version and struct_size before accessing optional/appended members.
+     * @return Nonzero to accept initialization; zero to reject and unload the candidate module.
+     */
     int32_t (*initialize)(const KUA_HostApi* host);
+    /**
+     * @brief Notify the extension that a primary Eeschema or PCB Editor frame is ready.
+     * @details Use to add editor-specific UI, bind native events or initialize per-frame state after the frame's initial menu setup. Called synchronously on the GUI thread; context and its native pointers are callback-scoped.
+     * @param context Borrowed KUA_EditorContext snapshot for the newly created editor frame; do not retain the pointer or native pointers inside it.
+     * @return No value. Exceptions are contained and logged by the host.
+     */
     void (*on_editor_window_created)(const KUA_EditorContext* context);
+    /**
+     * @brief Notify the extension that the active native editor has reset.
+     * @details Use to invalidate extension-side caches or rebuild state that depends on the editor document/tools after a reset. Called synchronously on the GUI thread.
+     * @param editor_kind Editor identifier from KUA_EditorKind for the editor being reset.
+     * @return No value. Exceptions are contained and logged by the host.
+     */
     void (*on_editor_reset)(uint32_t editor_kind);
+    /**
+     * @brief Release extension-owned state during host shutdown.
+     * @details Use to unbind callbacks, release extension resources and stop extension-owned work. Called in reverse initialization order after normal host callbacks have been disabled and overlays destroyed. PropertyGrid unbind remains available on the GUI thread during teardown; other UI operations should not be attempted.
+     * @return No value. Exceptions are contained and logged so remaining extensions can shut down.
+     */
     void (*shutdown)(void);
 } KUA_ExtensionApi;
 
