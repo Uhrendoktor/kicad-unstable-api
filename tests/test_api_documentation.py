@@ -123,6 +123,11 @@ class ApiDocumentationTests(unittest.TestCase):
             "\n## Function index", 1
         )[0]
         members = re.findall(r"(?m)^\| `host->([A-Za-z_]\w*)` \|", section)
+        reference_contracts = {
+            match.group(1): match.group(2)
+            for match in re.finditer(r"(?m)^\\| `host->([A-Za-z_]\\w*)` \\| (.*) \\|$", section)
+        }
+        self.assertEqual(set(members), set(reference_contracts))
         self.assertEqual(len(members), 117)
         self.assertEqual(len(set(members)), 117)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
@@ -137,6 +142,16 @@ class ApiDocumentationTests(unittest.TestCase):
                 comment = preceding_doxygen_comment(host, declaration.start())
                 self.assertIn("@return", comment)
                 self.assertNotIn("Operation-specific result", comment)
+                return_match = re.search(
+                    r"@return\\s+([\\s\\S]*?)(?=\\n\\s*\\* @|\\n\\s*\\*/)", comment
+                )
+                self.assertIsNotNone(return_match)
+                normalize = lambda value: re.sub(
+                    r"\\s+", " ", re.sub(r"(?m)^\\s*\\* ?", " ", value)
+                ).strip().replace("`", "")
+                self.assertEqual(
+                    normalize(return_match.group(1)), normalize(reference_contracts[name])
+                )
 
     def test_host_function_briefs_and_return_contracts_are_distinct(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
