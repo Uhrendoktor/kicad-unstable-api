@@ -8,6 +8,7 @@
 #include "kiface_adapter.h"
 #include "overlay_api.h"
 #include "sizer_api.h"
+#include "selection_observer_api.h"
 
 #include <kiway.h>
 #include <eda_draw_frame.h>
@@ -147,10 +148,19 @@ struct WindowObserverEntry
     void* user_data{};
 };
 
+struct SelectionObserverEntry
+{
+    wxWindow* frame{};
+    uint64_t editor_frame_handle{};
+    KUA_UiSelectionEventCallback callback{};
+    void* user_data{};
+};
+
 std::unordered_map<uint64_t, UiHandleEntry> g_ui_handles;
 std::unordered_map<uint64_t, MenuBindingEntry> g_menu_bindings;
 std::unordered_map<uint64_t, PropertyGridBindingEntry> g_property_grid_bindings;
 std::unordered_map<uint64_t, WindowObserverEntry> g_window_observers;
+std::unordered_map<uint64_t, SelectionObserverEntry> g_selection_observers;
 std::unordered_set<wxWindow*> g_watched_ui_windows;
 uint64_t g_next_ui_handle = 1;
 bool g_window_event_filter_installed = false;
@@ -170,7 +180,8 @@ uint64_t allocate_ui_token()
         if (g_ui_handles.find(candidate) != g_ui_handles.end() ||
             g_menu_bindings.find(candidate) != g_menu_bindings.end() ||
             g_property_grid_bindings.find(candidate) != g_property_grid_bindings.end() ||
-            g_window_observers.find(candidate) != g_window_observers.end())
+            g_window_observers.find(candidate) != g_window_observers.end() ||
+            g_selection_observers.find(candidate) != g_selection_observers.end())
             continue;
 
         return candidate;
@@ -324,6 +335,7 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
         return;
 
     remove_property_grid_bindings_for_window(window);
+    clear_selection_observers_for_frame(window);
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if ((it->second.kind == UiHandleKind::Window && it->second.pointer == window) ||
             (it->second.kind == UiHandleKind::PropertyGrid && it->second.pointer == window) ||
@@ -379,6 +391,7 @@ void forget_ui_handles_for_frame(void* frame)
     remove_menu_bindings_for_window(static_cast<wxWindow*>(frame));
     remove_property_grid_bindings_for_window(static_cast<wxWindow*>(frame));
     clear_window_observers_for_frame(static_cast<wxWindow*>(frame));
+    clear_selection_observers_for_frame(static_cast<wxWindow*>(frame));
 
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if (it->second.frame == frame) {
@@ -613,6 +626,84 @@ int32_t ui_window_unobserve(uint64_t observer)
     // The filter remains installed and becomes a no-op until host shutdown.
     return 1;
 }
+
+void clear_selection_observers_for_frame(wxWindow* frame)
+{
+    if (!frame)
+        return;
+
+    for (auto it = g_selection_observers.begin(); it != g_selection_observers.end();)
+    {
+        if (it->second.frame == frame)
+            it = g_selection_observers.erase(it);
+        else
+            ++it;
+    }
+}
+
+void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_kind)
+{
+    if (!on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        return;
+
+    const int32_t selection_count = kua::proxy_internal::ui_selection_get_count(editor_frame_handle);
+    if (selection_count < 0)
+        return;
+
+    struct CallbackSnapshot
+    {
+        KUA_UiSelectionEventCallback callback{};
+        void* user_data{};
+    };
+
+    std::vector<CallbackSnapshot> callbacks;
+    callbacks.reserve(g_selection_observers.size());
+    for (const auto& [token, observer] : g_selection_observers)
+    {
+        (void)token;
+        if (observer.editor_frame_handle == editor_frame_handle && observer.callback)
+            callbacks.push_back({observer.callback, observer.user_data});
+    }
+
+    // Snapshot before invoking extension code: callbacks may unobserve themselves
+    // or other observers, or register additional observers reentrantly.
+    for (const CallbackSnapshot& snapshot : callbacks)
+    {
+        kua::proxy_internal::detail::invoke_extension_callback(
+            "native selection observer", snapshot.callback,
+            editor_frame_handle, event_kind, selection_count, snapshot.user_data);
+    }
+}
+
+uint64_t ui_selection_observe(uint64_t editor_frame_handle,
+                              KUA_UiSelectionEventCallback callback, void* user_data)
+{
+    if (!callback || !on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        return 0;
+
+    kua::proxy_internal::EditorFrameAccess access{};
+    if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
+        return 0;
+
+    auto* frame = static_cast<EDA_DRAW_FRAME*>(access.frame);
+    if (!kua::proxy_internal::ensure_native_selection_observer(
+            frame, editor_frame_handle, &dispatch_selection_observers))
+        return 0;
+
+    const uint64_t token = allocate_ui_token();
+    g_selection_observers.emplace(
+        token, SelectionObserverEntry{frame, editor_frame_handle, callback, user_data});
+    return token;
+}
+
+int32_t ui_selection_unobserve(uint64_t observer_token)
+{
+    if (!on_gui_thread())
+        return -1;
+
+    return g_selection_observers.erase(observer_token) == 1 ? 1 : -1;
+}
+
 
 uint64_t ui_sizer_create(uint32_t kind, int32_t orientation,
                          int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
@@ -1729,6 +1820,8 @@ KUA_HostApi make_host_api_internal()
     host.ui_board_get_item_counts = &kua::proxy_internal::ui_board_get_item_counts;
     host.ui_selection_get_count = &kua::proxy_internal::ui_selection_get_count;
     host.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
+    host.ui_selection_observe = &ui_selection_observe;
+    host.ui_selection_unobserve = &ui_selection_unobserve;
     host.ui_view_set_scale = &kua::proxy_internal::ui_view_set_scale;
     host.ui_view_set_center = &kua::proxy_internal::ui_view_set_center;
     host.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
