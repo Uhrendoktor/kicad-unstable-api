@@ -156,6 +156,25 @@ bool g_window_event_filter_installed = false;
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
 
+uint64_t allocate_ui_token()
+{
+    // All public UI handles and callback/observer tokens share one ID space.
+    // Check every live registry so counter wrap cannot alias an active object.
+    for (;;) {
+        const uint64_t candidate = g_next_ui_handle++;
+        if (candidate == 0)
+            continue;
+
+        if (g_ui_handles.find(candidate) != g_ui_handles.end() ||
+            g_menu_bindings.find(candidate) != g_menu_bindings.end() ||
+            g_property_grid_bindings.find(candidate) != g_property_grid_bindings.end() ||
+            g_window_observers.find(candidate) != g_window_observers.end())
+            continue;
+
+        return candidate;
+    }
+}
+
 uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame, wxWindow* owner_window = nullptr)
 {
     if (!pointer)
@@ -171,9 +190,7 @@ uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame, wxWin
         }
     }
 
-    uint64_t handle = g_next_ui_handle++;
-    if (handle == 0)
-        handle = g_next_ui_handle++;
+    const uint64_t handle = allocate_ui_token();
     g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window, nullptr, false, false, 0});
     return handle;
 }
@@ -584,9 +601,7 @@ uint64_t ui_window_observe(uint64_t editor_frame_handle,
     if (!frame)
         return 0;
 
-    uint64_t observer = g_next_ui_handle++;
-    if (observer == 0)
-        observer = g_next_ui_handle++;
+    const uint64_t observer = allocate_ui_token();
     const bool first_observer = g_window_observers.empty();
     g_window_observers.emplace(observer, WindowObserverEntry{frame, callback, user_data});
     if (first_observer && !g_window_event_filter_installed)
@@ -1223,9 +1238,7 @@ uint64_t ui_menu_bind(uint64_t frame_handle, int32_t id, KUA_GuiCallback callbac
     handler->user_data = user_data;
     frame->Bind(wxEVT_MENU, &KuaMenuEventHandler::on_menu, handler.get(), id, id);
 
-    uint64_t binding = g_next_ui_handle++;
-    if (binding == 0)
-        binding = g_next_ui_handle++;
+    const uint64_t binding = allocate_ui_token();
     g_menu_bindings.emplace(binding, MenuBindingEntry{frame, id, std::move(handler)});
     return binding;
 }
@@ -1435,9 +1448,7 @@ uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
     if (!kua::proxy_internal::bind_property_grid_event(owner_window, event_kind, handler.get()))
         return 0;
 
-    uint64_t binding_handle = g_next_ui_handle++;
-    if (binding_handle == 0)
-        binding_handle = g_next_ui_handle++;
+    const uint64_t binding_handle = allocate_ui_token();
 
     g_property_grid_bindings.emplace(
         binding_handle,
@@ -1474,9 +1485,7 @@ uint64_t ui_property_grid_bind_changing_event(
                                                        handler.get()))
         return 0;
 
-    uint64_t binding_handle = g_next_ui_handle++;
-    if (binding_handle == 0)
-        binding_handle = g_next_ui_handle++;
+    const uint64_t binding_handle = allocate_ui_token();
 
     g_property_grid_bindings.emplace(binding_handle,
                                      PropertyGridBindingEntry{grid, owner_window, frame,

@@ -102,6 +102,23 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
             with self.subTest(signature=signature):
                 self.assertIn(resolver, body)
 
+    def test_ui_handle_and_callback_tokens_share_one_collision_safe_allocator(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        allocator = extract_function_body(proxy, "uint64_t allocate_ui_token(")
+
+        for registry in (
+            "g_ui_handles",
+            "g_menu_bindings",
+            "g_property_grid_bindings",
+            "g_window_observers",
+        ):
+            with self.subTest(registry=registry):
+                self.assertIn(f"{registry}.find(candidate)", allocator)
+
+        self.assertIn("candidate == 0", allocator)
+        self.assertEqual(proxy.count("g_next_ui_handle++"), 1)
+        self.assertEqual(proxy.count("allocate_ui_token()"), 6)  # definition plus five call sites
+
     def test_runtime_translation_unit_stays_below_the_size_budget(self) -> None:
         runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
         self.assertLessEqual(len(runtime.splitlines()), 400)
