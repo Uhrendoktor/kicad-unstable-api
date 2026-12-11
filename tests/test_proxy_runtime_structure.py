@@ -119,6 +119,12 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
                 self.assertIn(signature, header)
 
         self.assertIn("create_native_sizer(", api)
+        create_sizer = extract_function_body(api, "wxSizer* create_native_sizer(")
+        self.assertIn("orientation != wxHORIZONTAL", create_sizer)
+        self.assertIn("orientation != wxVERTICAL", create_sizer)
+        self.assertIn("(rows > 0 || cols > 0)", create_sizer)
+        add_sizer = extract_function_body(api, "int32_t ui_sizer_add(")
+        self.assertIn("proportion < 0 || border < 0", add_sizer)
         self.assertIn("create_native_sizer(", proxy)
         self.assertIn('repository_src / "sizer_api.cpp"', build_tool)
 
