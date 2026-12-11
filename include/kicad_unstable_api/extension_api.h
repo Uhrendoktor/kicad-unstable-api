@@ -51,6 +51,7 @@ typedef struct KUA_EditorContext
  * @brief Void callback used for menu commands and work queued with post_to_gui.
  * @details Use when the host must notify extension code without a return decision. The host catches C++ exceptions; callbacks execute on the editor GUI thread.
  * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
+ * @return No value.
  */
 typedef void (*KUA_GuiCallback)(void* user_data);
 /**
@@ -59,6 +60,7 @@ typedef void (*KUA_GuiCallback)(void* user_data);
  * @param window Opaque handle for the window generating the notification.
  * @param event_kind KUA_UiWindowEventKind value describing the lifecycle event.
  * @param user_data Extension-owned context pointer supplied to ui_window_observe.
+ * @return No value.
  */
 typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
                                           void* user_data);
@@ -70,6 +72,7 @@ typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
  * @param event_kind KUA_UiPropertyGridEventKind value identifying the event.
  * @param property_name UTF-8 property name valid only for this callback; may be empty when the event has no property.
  * @param user_data Extension-owned context pointer supplied when subscribing.
+ * @return No value.
  */
 typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_kind,
                                                 const char* property_name, void* user_data);
@@ -209,6 +212,7 @@ typedef enum KUA_AuiPanePreset
     KUA_AUI_PANE_PRESET_CENTER = 2
 } KUA_AuiPanePreset;
 
+/** @brief Bit mask values controlling native wxAuiPaneInfo buttons, borders, movement and docking behavior. */
 enum
 {
     /** @brief Show the pane close button. */
