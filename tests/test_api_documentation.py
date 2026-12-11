@@ -175,7 +175,7 @@ class ApiDocumentationTests(unittest.TestCase):
         source = HEADER.read_text(encoding="utf-8")
         for declaration in (
             "#define KUA_EXTENSION_ABI_V1",
-            "#  define KUA_EXTENSION_EXPORT",
+            "#if defined(_WIN32)",
         ):
             index = source.index(declaration)
             with self.subTest(declaration=declaration):
