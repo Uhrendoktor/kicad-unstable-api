@@ -153,8 +153,10 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
 
         native_add = extract_function_body(api, "int32_t native_notebook_add_page(")
         native_insert = extract_function_body(api, "int32_t native_notebook_insert_page(")
-        self.assertIn("page->GetParent() != notebook", native_add)
-        self.assertIn("page->GetParent() != notebook", native_insert)
+        self.assertIn("valid_notebook_page(notebook, page, label)", native_add)
+        self.assertIn("valid_notebook_page(notebook, page, label)", native_insert)
+        page_validation = extract_function_body(api, "bool valid_notebook_page(")
+        self.assertIn("page->GetParent() == notebook", page_validation)
         self.assertIn("index > notebook->GetPageCount()", native_insert)
         native_remove = extract_function_body(api, "int32_t native_notebook_remove_page(")
         native_delete = extract_function_body(api, "int32_t native_notebook_delete_page(")
