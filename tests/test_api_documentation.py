@@ -92,6 +92,25 @@ class ApiDocumentationTests(unittest.TestCase):
                 )
 
 
+
+    def test_function_return_contracts_are_not_misleading(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        start = source.index("typedef struct KUA_HostApi")
+        end = source.index("} KUA_HostApi;", start)
+        block = source[start:end]
+        self.assertNotIn(
+            "1 on success; 0 when the underlying native operation declines or reports a type mismatch",
+            block,
+        )
+        self.assertNotIn("See the function reference for operation-specific cases.", block)
+        declaration = block.index("(*ui_menu_bar_replace)")
+        comment = preceding_doxygen_comment(block, declaration)
+        self.assertIn("@return 1 on success", comment)
+        self.assertIn("-1 for invalid handles, index, output pointer or calling thread", comment)
+        brief = re.search(r"@brief\\s+([\\s\\S]*?)(?=\\n\\s*\\* @|\\*/)", comment).group(1).strip()
+        result = re.search(r"@return\\s+([\\s\\S]*?)(?=\\n\\s*\\* @|\\*/)", comment).group(1).strip()
+        self.assertNotEqual(brief, result)
+
     def test_public_struct_size_fields_document_their_direction(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         expectations = {
