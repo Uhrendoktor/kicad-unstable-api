@@ -476,14 +476,16 @@ typedef struct KUA_HostApi
      * @brief Remove and release an overlay handle.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_destroy)(uint64_t overlay);
     /**
      * @brief Remove all geometry from an overlay without destroying it.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_clear)(uint64_t overlay);
     /**
@@ -503,7 +505,8 @@ typedef struct KUA_HostApi
      * unless this operation documents a stricter convention.
      * @param fill_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true
      * unless this operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_set_style)(uint64_t overlay,
                                  double stroke_r, double stroke_g, double stroke_b, double stroke_a,
@@ -517,7 +520,8 @@ typedef struct KUA_HostApi
      * @param y1 Y coordinate in KiCad world space (IU).
      * @param x2 X coordinate in KiCad world space (IU).
      * @param y2 Y coordinate in KiCad world space (IU).
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_line)(uint64_t overlay, double x1, double y1, double x2, double y2);
     /**
@@ -527,7 +531,8 @@ typedef struct KUA_HostApi
      * @param cx X coordinate in KiCad world space (IU).
      * @param cy Y coordinate in KiCad world space (IU).
      * @param radius Non-negative radius in KiCad world coordinates (IU).
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
     /**
@@ -538,7 +543,8 @@ typedef struct KUA_HostApi
      * @param y1 Y coordinate in KiCad world space (IU).
      * @param x2 X coordinate in KiCad world space (IU).
      * @param y2 Y coordinate in KiCad world space (IU).
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_rectangle)(uint64_t overlay, double x1, double y1, double x2, double y2);
 
@@ -570,7 +576,8 @@ typedef struct KUA_HostApi
      * @brief Request native destruction and invalidate KUA handles for the destroyed window tree.
      * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_destroy)(uint64_t window);
     /**
@@ -579,7 +586,8 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param show Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
      * operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_show)(uint64_t window, int32_t show);
     /**
@@ -602,7 +610,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_get_class_name)(uint64_t window, char* buffer, uint32_t capacity);
     /**
@@ -610,7 +619,8 @@ typedef struct KUA_HostApi
      * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_set_text)(uint64_t window, const char* text);
     /**
@@ -636,7 +646,8 @@ typedef struct KUA_HostApi
      * @param proportion Sizer growth proportion used when distributing extra space among child items.
      * @param flags Bitwise combination of KUA flags controlling the requested native resource.
      * @param border Border width in pixels used with the sizer flags.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_sizer_add)(uint64_t sizer, uint64_t child, int32_t proportion,
                             int32_t flags, int32_t border);
@@ -646,14 +657,16 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param sizer Opaque sizer handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_set_sizer)(uint64_t window, uint64_t sizer);
     /**
      * @brief Run native wxWindow layout.
      * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_layout)(uint64_t window);
 
@@ -666,7 +679,8 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param select Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
      * operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_notebook_add_page)(uint64_t notebook, uint64_t page,
                                     const char* label, int32_t select);
@@ -680,7 +694,8 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param select Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
      * operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_notebook_insert_page)(uint64_t notebook, uint32_t index, uint64_t page,
                                        const char* label, int32_t select);
@@ -689,7 +704,8 @@ typedef struct KUA_HostApi
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_notebook_remove_page)(uint64_t notebook, uint32_t index);
     /**
@@ -704,7 +720,8 @@ typedef struct KUA_HostApi
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_notebook_set_selection)(uint64_t notebook, int32_t index);
     /**
@@ -716,7 +733,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_notebook_get_page_text)(uint64_t notebook, uint32_t index,
                                          char* buffer, uint32_t capacity);
@@ -746,7 +764,8 @@ typedef struct KUA_HostApi
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param kind Value from the relevant KUA enum (for example KUA_UiWindowKind, KUA_UiMenuItemKind or
      * KUA_UiSizerKind).
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_append)(uint64_t menu, int32_t id, const char* label,
                               const char* help, uint32_t kind);
@@ -755,7 +774,8 @@ typedef struct KUA_HostApi
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_delete)(uint64_t menu, int32_t id);
     /**
@@ -765,7 +785,8 @@ typedef struct KUA_HostApi
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_bar_append)(uint64_t menu_bar, uint64_t menu, const char* title);
     /**
@@ -773,7 +794,8 @@ typedef struct KUA_HostApi
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_bar_remove)(uint64_t menu_bar, uint32_t index);
     /**
@@ -793,7 +815,8 @@ typedef struct KUA_HostApi
      * @brief Remove a menu command callback binding.
      * @param binding Opaque binding handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_unbind)(uint64_t binding);
 
@@ -812,7 +835,8 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param options Required input KUA_AuiPaneOptions structure; set struct_size to sizeof(KUA_AuiPaneOptions).
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_add_pane)(uint64_t manager, uint64_t window,
                                const KUA_AuiPaneOptions* options);
@@ -822,14 +846,16 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_detach_pane)(uint64_t manager, uint64_t window);
     /**
      * @brief Apply pending AUI layout changes.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_update)(uint64_t manager);
 
@@ -857,7 +883,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_string)(uint64_t grid, const char* label,
                                               const char* name, const char* value);
@@ -869,7 +896,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_bool)(uint64_t grid, const char* label,
                                             const char* name, int32_t value);
@@ -881,7 +909,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_int)(uint64_t grid, const char* label,
                                            const char* name, int64_t value);
@@ -893,7 +922,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_float)(uint64_t grid, const char* label,
                                              const char* name, double value);
@@ -904,7 +934,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_string)(uint64_t grid, const char* name, const char* value);
     /**
@@ -917,7 +948,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_string)(uint64_t grid, const char* name,
                                            char* buffer, uint32_t capacity);
@@ -927,7 +959,8 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_delete)(uint64_t grid, const char* name);
 
@@ -965,7 +998,8 @@ typedef struct KUA_HostApi
      * @brief Remove a window lifecycle observer token.
      * * @param observer Opaque observer handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_unobserve)(uint64_t observer);
 
@@ -977,7 +1011,8 @@ typedef struct KUA_HostApi
      * * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
      * and belong to the same editor context as the other handles in this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_text_ctrl_set_value)(uint64_t text_ctrl, const char* value);
     /**
@@ -1001,7 +1036,8 @@ typedef struct KUA_HostApi
      * and belong to the same editor context as the other handles in this call.
      * @param checked Boolean value represented as int32_t; zero means false and any nonzero value means true unless
      * this operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_check_box_set_value)(uint64_t check_box, int32_t checked);
     /**
@@ -1024,7 +1060,8 @@ typedef struct KUA_HostApi
      * @brief Remove all items from a wxChoice.
      * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_choice_clear)(uint64_t choice);
     /**
@@ -1041,7 +1078,8 @@ typedef struct KUA_HostApi
      * * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param selection Zero-based selected item index; -1 clears the selection where supported.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_choice_set_selection)(uint64_t choice, int32_t selection);
     /* Returns selected index; -1 means no selection or an invalid handle/type. */
@@ -1061,7 +1099,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_choice_get_string_selection)(uint64_t choice,
                                               char* buffer, uint32_t capacity);
@@ -1072,21 +1111,24 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless
      * this operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_enable)(uint64_t window, int32_t enabled);
     /**
      * @brief Raise the native wxWindow above sibling windows.
      * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_raise)(uint64_t window);
     /**
      * @brief Set native keyboard focus to the wxWindow.
      * * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_set_focus)(uint64_t window);
     /**
@@ -1095,7 +1137,8 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param width Non-negative window width in screen pixels.
      * @param height Non-negative window height in screen pixels.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
     /**
@@ -1114,7 +1157,8 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param x Window X position in the parent window's coordinate system, in pixels.
      * @param y Window Y position in the parent window's coordinate system, in pixels.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
     /**
@@ -1159,7 +1203,8 @@ typedef struct KUA_HostApi
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_bar_insert)(uint64_t menu_bar, uint32_t index,
                                   uint64_t menu, const char* title);
@@ -1169,7 +1214,8 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_bar_set_label)(uint64_t menu_bar, uint32_t index,
                                      const char* title);
@@ -1182,7 +1228,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_bar_get_label)(uint64_t menu_bar, uint32_t index,
                                      char* buffer, uint32_t capacity);
@@ -1204,7 +1251,8 @@ typedef struct KUA_HostApi
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param kind Value from the relevant KUA enum (for example KUA_UiWindowKind, KUA_UiMenuItemKind or
      * KUA_UiSizerKind).
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_insert)(uint64_t menu, uint32_t index, int32_t id,
                               const char* label, const char* help, uint32_t kind);
@@ -1212,7 +1260,8 @@ typedef struct KUA_HostApi
      * @brief Append a separator.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_append_separator)(uint64_t menu);
     /**
@@ -1220,7 +1269,8 @@ typedef struct KUA_HostApi
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_insert_separator)(uint64_t menu, uint32_t index);
     /**
@@ -1230,7 +1280,8 @@ typedef struct KUA_HostApi
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless
      * this operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_enable)(uint64_t menu, int32_t id, int32_t enabled);
     /**
@@ -1240,7 +1291,8 @@ typedef struct KUA_HostApi
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param checked Boolean value represented as int32_t; zero means false and any nonzero value means true unless
      * this operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_check)(uint64_t menu, int32_t id, int32_t checked);
     /**
@@ -1265,7 +1317,8 @@ typedef struct KUA_HostApi
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_set_label)(uint64_t menu, int32_t id, const char* label);
     /**
@@ -1277,7 +1330,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_get_label)(uint64_t menu, int32_t id,
                                  char* buffer, uint32_t capacity);
@@ -1306,7 +1360,8 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @param text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_notebook_set_page_text)(uint64_t notebook, uint32_t index,
                                          const char* text);
@@ -1315,7 +1370,8 @@ typedef struct KUA_HostApi
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_notebook_delete_page)(uint64_t notebook, uint32_t index);
 
@@ -1328,7 +1384,8 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param state Required output KUA_AuiPaneState value snapshot; set struct_size before calling.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_get_pane_state)(uint64_t manager, uint64_t window,
                                      KUA_AuiPaneState* state);
@@ -1341,7 +1398,8 @@ typedef struct KUA_HostApi
      * @param insert_location_window Opaque handle to an existing pane window used as the relative docking location; it
      * must belong to the same manager/editor.
      * @param insert_level Insertion mode from KUA_AuiInsertLevel (pane, row or dock).
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_insert_pane)(uint64_t manager, uint64_t window,
                                   uint64_t insert_location_window, uint32_t insert_level);
@@ -1353,7 +1411,8 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param shown Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
      * operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_show)(uint64_t manager, uint64_t window, int32_t shown);
     /* Returns required UTF-8 byte length excluding NUL. Query with buffer=null/capacity=0.
@@ -1378,7 +1437,8 @@ typedef struct KUA_HostApi
      * @param perspective UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param update Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
      * operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_load_perspective)(uint64_t manager,
                                        const char* perspective, int32_t update);
@@ -1388,7 +1448,8 @@ typedef struct KUA_HostApi
      * @brief Destroy a KUA-owned detached menu; attached or borrowed menus are rejected.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_destroy)(uint64_t menu);
 
@@ -1422,7 +1483,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_bool)(uint64_t grid, const char* name, int32_t value);
     /**
@@ -1432,7 +1494,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_bool)(uint64_t grid, const char* name, int32_t* value);
     /**
@@ -1442,7 +1505,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_int)(uint64_t grid, const char* name, int64_t value);
     /**
@@ -1452,7 +1516,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_int)(uint64_t grid, const char* name, int64_t* value);
     /**
@@ -1462,7 +1527,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_float)(uint64_t grid, const char* name, double value);
     /**
@@ -1472,7 +1538,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_float)(uint64_t grid, const char* name, double* value);
     /**
@@ -1482,7 +1549,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_label)(uint64_t grid, const char* name, const char* label);
     /**
@@ -1495,7 +1563,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_label)(uint64_t grid, const char* name,
                                           char* buffer, uint32_t capacity);
@@ -1506,7 +1575,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_help)(uint64_t grid, const char* name, const char* help);
     /**
@@ -1519,7 +1589,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_help)(uint64_t grid, const char* name,
                                          char* buffer, uint32_t capacity);
@@ -1532,7 +1603,8 @@ typedef struct KUA_HostApi
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_attribute_string)(uint64_t grid, const char* name,
                                                      const char* attribute, const char* value);
@@ -1547,7 +1619,8 @@ typedef struct KUA_HostApi
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
      * writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_attribute_string)(uint64_t grid, const char* name,
                                                      const char* attribute, char* buffer,
@@ -1560,7 +1633,8 @@ typedef struct KUA_HostApi
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_attribute_bool)(uint64_t grid, const char* name,
                                                    const char* attribute, int32_t value);
@@ -1572,7 +1646,8 @@ typedef struct KUA_HostApi
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_attribute_bool)(uint64_t grid, const char* name,
                                                    const char* attribute, int32_t* value);
@@ -1584,7 +1659,8 @@ typedef struct KUA_HostApi
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_attribute_int)(uint64_t grid, const char* name,
                                                   const char* attribute, int64_t value);
@@ -1596,7 +1672,8 @@ typedef struct KUA_HostApi
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_attribute_int)(uint64_t grid, const char* name,
                                                   const char* attribute, int64_t* value);
@@ -1608,7 +1685,8 @@ typedef struct KUA_HostApi
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_set_attribute_float)(uint64_t grid, const char* name,
                                                      const char* attribute, double value);
@@ -1620,7 +1698,8 @@ typedef struct KUA_HostApi
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_get_attribute_float)(uint64_t grid, const char* name,
                                                      const char* attribute, double* value);
@@ -1631,7 +1710,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_clear_attribute)(uint64_t grid, const char* name,
                                                 const char* attribute);
@@ -1644,7 +1724,8 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_category)(uint64_t grid, const char* label, const char* name);
     /**
@@ -1656,7 +1737,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_string_in_category)(uint64_t grid, const char* category,
                                                            const char* label, const char* name,
@@ -1670,7 +1752,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_bool_in_category)(uint64_t grid, const char* category,
                                                         const char* label, const char* name,
@@ -1684,7 +1767,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_int_in_category)(uint64_t grid, const char* category,
                                                        const char* label, const char* name,
@@ -1698,7 +1782,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_append_float_in_category)(uint64_t grid, const char* category,
                                                          const char* label, const char* name,
@@ -1714,7 +1799,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_insert_string_before)(uint64_t grid, const char* before_name,
                                                      const char* label, const char* name,
@@ -1728,7 +1814,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_insert_bool_before)(uint64_t grid, const char* before_name,
                                                    const char* label, const char* name,
@@ -1742,7 +1829,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_insert_int_before)(uint64_t grid, const char* before_name,
                                                   const char* label, const char* name,
@@ -1756,7 +1844,8 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_insert_float_before)(uint64_t grid, const char* before_name,
                                                     const char* label, const char* name,
@@ -1795,7 +1884,8 @@ typedef struct KUA_HostApi
      * @brief Remove a PropertyGrid event token; this unbind is allowed on the GUI thread during KIFACE teardown.
      * * @param binding Opaque binding handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_property_grid_unbind_event)(uint64_t binding);
 
@@ -1818,7 +1908,8 @@ typedef struct KUA_HostApi
      * this function.
      * @param world_y Coordinate in KiCad world space, measured in internal units (IU), as input or output according to
      * this function.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_view_to_world)(uint64_t editor_frame, int32_t absolute,
                                 double screen_x, double screen_y,
@@ -1837,7 +1928,8 @@ typedef struct KUA_HostApi
      * function.
      * @param screen_y Screen-space coordinate in canvas pixels, used as input or written as output according to the
      * function.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute,
                                  double world_x, double world_y,
@@ -1896,7 +1988,8 @@ typedef struct KUA_HostApi
      * @brief Refresh the owning GAL canvas.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_view_refresh)(uint64_t editor_frame);
 
@@ -1914,7 +2007,8 @@ typedef struct KUA_HostApi
      * @param x2 X coordinate in KiCad world space (IU).
      * @param y2 Y coordinate in KiCad world space (IU).
      * @param width Stroke width in IU; it must be finite and non-negative.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_segment)(uint64_t overlay, double x1, double y1,
                                double x2, double y2, double width);
@@ -1929,7 +2023,8 @@ typedef struct KUA_HostApi
      * @param radius Non-negative radius in KiCad world coordinates (IU).
      * @param start_degrees Angle in degrees.
      * @param end_degrees Angle in degrees.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_arc)(uint64_t overlay, double center_x, double center_y,
                            double radius, double start_degrees, double end_degrees);
@@ -1941,7 +2036,8 @@ typedef struct KUA_HostApi
      * this call.
      * @param point_count Number of coordinate pairs in xy_pairs; the operation enforces its documented minimum and
      * maximum.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_polygon)(uint64_t overlay, const double* xy_pairs,
                                uint32_t point_count);
@@ -1953,7 +2049,8 @@ typedef struct KUA_HostApi
      * this call.
      * @param point_count Number of coordinate pairs in xy_pairs; the operation enforces its documented minimum and
      * maximum.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_polyline)(uint64_t overlay, const double* xy_pairs,
                                 uint32_t point_count);
@@ -1967,7 +2064,8 @@ typedef struct KUA_HostApi
      * @param angle_degrees Angle in degrees.
      * @param glyph_width Positive glyph width in native GAL glyph-size units.
      * @param glyph_height Positive glyph height in native GAL glyph-size units.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*overlay_bitmap_text)(uint64_t overlay, const char* utf8_text,
                                    int32_t x, int32_t y, double angle_degrees,
@@ -1983,7 +2081,8 @@ typedef struct KUA_HostApi
      * @param layer AUI dock layer index.
      * @param visible Boolean value represented as int32_t; zero means false and any nonzero value means true unless
      * this operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_view_set_layer_visible)(uint64_t editor_frame, int32_t layer,
                                          int32_t visible);
@@ -1994,7 +2093,8 @@ typedef struct KUA_HostApi
      * @param layer AUI dock layer index.
      * @param display_only Boolean value represented as int32_t; zero means false and any nonzero value means true
      * unless this operation documents a stricter convention.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_view_set_layer_display_only)(uint64_t editor_frame, int32_t layer,
                                               int32_t display_only);
@@ -2011,7 +2111,8 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param details Required output KUA_AuiPaneDetails value snapshot; set struct_size before calling.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_get_details)(uint64_t manager, uint64_t window,
                                        KUA_AuiPaneDetails* details);
@@ -2037,7 +2138,8 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param caption UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_set_caption)(uint64_t manager, uint64_t window,
                                        const char* caption);
@@ -2059,7 +2161,8 @@ typedef struct KUA_HostApi
      * wxDefaultSize.
      * @param max_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects
      * wxDefaultSize.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_set_sizes)(uint64_t manager, uint64_t window,
                                      int32_t best_width, int32_t best_height,
@@ -2075,7 +2178,8 @@ typedef struct KUA_HostApi
      * @param y Floating frame Y position in screen pixels.
      * @param width Floating frame width in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
      * @param height Floating frame height in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_set_floating_geometry)(uint64_t manager, uint64_t window,
                                                  int32_t x, int32_t y,
@@ -2091,7 +2195,8 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param flag_mask Bit mask selecting which pane flags are to be changed.
      * @param flag_values New values for the selected flags; every set bit must also be present in flag_mask.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_set_flags)(uint64_t manager, uint64_t window,
                                      uint32_t flag_mask, uint32_t flag_values);
@@ -2108,7 +2213,8 @@ typedef struct KUA_HostApi
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_append_submenu)(uint64_t parent_menu, uint64_t submenu,
                                       int32_t id, const char* label, const char* help);
@@ -2121,7 +2227,8 @@ typedef struct KUA_HostApi
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_menu_insert_submenu)(uint64_t parent_menu, uint32_t index,
                                       uint64_t submenu, int32_t id,
@@ -2214,7 +2321,8 @@ typedef struct KUA_HostApi
      * includes the NUL; all output buffers must be large enough before any are written.
      * @param sheet_path_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
      * operation writes a C string.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_selection_get_item_identity)(
         uint64_t editor_frame, uint32_t index,
@@ -2233,7 +2341,8 @@ typedef struct KUA_HostApi
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param scale Positive finite GAL view scale factor; KiCad applies its native supported scale limits.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_view_set_scale)(uint64_t editor_frame, double scale);
     /**
@@ -2244,7 +2353,8 @@ typedef struct KUA_HostApi
      * this function.
      * @param center_y Coordinate in KiCad world space, measured in internal units (IU), as input or output according to
      * this function.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_view_set_center)(uint64_t editor_frame, double center_x,
                                   double center_y);
@@ -2275,7 +2385,8 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param serialized_info UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_load_pane_info)(uint64_t manager, uint64_t window,
                                      const char* serialized_info);
@@ -2285,7 +2396,8 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
     /**
@@ -2294,14 +2406,16 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
     /**
      * @brief Restore the currently maximized pane.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_restore_maximized_pane)(uint64_t manager);
 
@@ -2313,7 +2427,8 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param preset Preset value from KUA_AuiPanePreset.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_apply_preset)(uint64_t manager, uint64_t window,
                                         uint32_t preset);
@@ -2330,7 +2445,8 @@ typedef struct KUA_HostApi
      * @param width Icon width in pixels; the valid range is 1 through 256.
      * @param height Icon height in pixels; the valid range is 1 through 256.
      * @param byte_count Number of readable RGBA8 bytes in rgba_pixels; it must equal width * height * 4.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_set_icon)(uint64_t manager, uint64_t window,
                                     const uint8_t* rgba_pixels, uint32_t width,
@@ -2341,7 +2457,8 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count, index or output-length convention and sentinel values.
+     * @return Operation-specific result; see docs/api/reference.md for this member's exact status, boolean, count,
+     * index or output-length convention and sentinel values.
      */
     int32_t (*ui_aui_pane_clear_icon)(uint64_t manager, uint64_t window);
 
@@ -2358,7 +2475,8 @@ typedef struct KUA_HostApi
      * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param replaced_menu Required output pointer receiving the detached handle of the displaced menu on successful
      * replacement.
-     * @return 1 on success; 0 when wxMenuBar::Replace cannot return the displaced menu; -1 for invalid handles, index, output pointer or calling thread.
+     * @return 1 on success; 0 when wxMenuBar::Replace cannot return the displaced menu; -1 for invalid handles, index,
+     * output pointer or calling thread.
      */
     int32_t (*ui_menu_bar_replace)(uint64_t menu_bar, uint32_t index,
                                   uint64_t menu, const char* title,
