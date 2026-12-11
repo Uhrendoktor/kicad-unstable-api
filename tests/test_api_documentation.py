@@ -195,13 +195,13 @@ class ApiDocumentationTests(unittest.TestCase):
         sizer_parameters = {
             ("ui_sizer_create", "kind"): ("KUA_UI_SIZER_BOX", "KUA_UI_SIZER_FLEX_GRID"),
             ("ui_sizer_create", "orientation"): ("wxHORIZONTAL", "wxVERTICAL"),
-            ("ui_sizer_create", "rows"): ("Number of rows", "Ignored for a box sizer"),
-            ("ui_sizer_create", "cols"): ("Number of columns", "Ignored for a box sizer"),
+            ("ui_sizer_create", "rows"): ("fixed row count", "At least one of `rows` or `cols` must be positive"),
+            ("ui_sizer_create", "cols"): ("fixed column count", "At least one of `rows` or `cols` must be positive"),
             ("ui_sizer_create", "vgap"): ("Vertical gap", "Ignored for a box sizer"),
             ("ui_sizer_create", "hgap"): ("Horizontal gap", "Ignored for a box sizer"),
-            ("ui_sizer_add", "proportion"): ("growth proportion", "share extra space proportionally"),
-            ("ui_sizer_add", "flags"): ("Native wxSizer item flags", "passed unchanged to wxSizer"),
-            ("ui_sizer_add", "border"): ("Border width in pixels", "sides selected by"),
+            ("ui_sizer_add", "proportion"): ("Non-negative", "Negative values are rejected"),
+            ("ui_sizer_add", "flags"): ("Native wxSizer item flags", "passed unchanged to wxSizer", "Use values matching the wxWidgets build bundled with KiCad"),
+            ("ui_sizer_add", "border"): ("Non-negative border width in pixels", "negative values are rejected"),
         }
         for (function, parameter), phrases in sizer_parameters.items():
             with self.subTest(sizer_parameter=f"{function}.{parameter}"):
@@ -229,6 +229,25 @@ class ApiDocumentationTests(unittest.TestCase):
                     "may run more than once" in description or "may occur repeatedly" in description
                 )
 
+    def test_sizer_creation_documents_all_zero_handle_failure_cases(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        declaration = re.search(r"(?m)^[ \\t]*uint64_t\\s*\\(\\s*\\*ui_sizer_create\\s*\\)", host)
+        self.assertIsNotNone(declaration)
+        comment = preceding_doxygen_comment(host, declaration.start())
+        self.assertIn("invalid box orientation", comment)
+        self.assertIn("both flex-grid dimensions being zero", comment)
+        self.assertIn("off the GUI thread", comment)
+
+    def test_sizer_add_return_contract_mentions_negative_layout_values(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        declaration = re.search(r"(?m)^[ \\t]*int32_t\\s*\\(\\s*\\*ui_sizer_add\\s*\\)", host)
+        self.assertIsNotNone(declaration)
+        comment = preceding_doxygen_comment(host, declaration.start())
+        self.assertIn("negative", comment)
+        self.assertIn("proportion", comment)
+        self.assertIn("border", comment)
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         body = typedef_struct_body(source, "KUA_HostApi")
