@@ -1,4 +1,5 @@
 #include "kicad_unstable_api/extension_api.h"
+#include "callback_guard.h"
 #include "editor_api.h"
 #include "property_grid_api.h"
 #include "aui_api.h"
@@ -116,7 +117,7 @@ struct KuaMenuEventHandler : public wxEvtHandler
     void on_menu(wxCommandEvent&)
     {
         if (callback)
-            callback(user_data);
+            kua::proxy_internal::detail::invoke_extension_callback("menu command", callback, user_data);
     }
 };
 
@@ -437,7 +438,8 @@ public:
                 ? register_ui_handle(window, UiHandleKind::Window, observer.frame, window)
                 : register_ui_window(window, observer.frame);
             if (observer.callback && window_handle)
-                observer.callback(window_handle, event_kind, observer.user_data);
+                kua::proxy_internal::detail::invoke_extension_callback(
+                    "window observer", observer.callback, window_handle, event_kind, observer.user_data);
         }
 
         if (destroying)
@@ -1684,7 +1686,8 @@ int post_to_gui(KUA_GuiCallback callback, void* user_data)
     auto* deferred = new DeferredCall{callback, user_data};
     wxTheApp->CallAfter([deferred]() {
         if (g_gui_callbacks_enabled.load(std::memory_order_acquire))
-            deferred->callback(deferred->user_data);
+            kua::proxy_internal::detail::invoke_extension_callback("post_to_gui", deferred->callback,
+                                                                  deferred->user_data);
         delete deferred;
     });
     return 1;
