@@ -78,6 +78,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
             ROOT / "src" / "aui_api.cpp",
             ROOT / "src" / "menu_api.cpp",
             ROOT / "src" / "window_api.cpp",
+            ROOT / "src" / "sizer_api.cpp",
             ROOT / "src" / "overlay_api.cpp",
         ]
         output = self.root / "_pcbnew.kiface"

@@ -123,6 +123,11 @@ class ApiDocumentationTests(unittest.TestCase):
             "\n## Function index", 1
         )[0]
         members = re.findall(r"(?m)^\| `host->([A-Za-z_]\w*)` \|", section)
+        reference_contracts = {
+            match.group(1): match.group(2)
+            for match in re.finditer(r"(?m)^\| `host->([A-Za-z_]\w*)` \| (.*) \|$", section)
+        }
+        self.assertEqual(set(members), set(reference_contracts))
         self.assertEqual(len(members), 117)
         self.assertEqual(len(set(members)), 117)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
@@ -137,6 +142,16 @@ class ApiDocumentationTests(unittest.TestCase):
                 comment = preceding_doxygen_comment(host, declaration.start())
                 self.assertIn("@return", comment)
                 self.assertNotIn("Operation-specific result", comment)
+                return_match = re.search(
+                    r"@return\s+([\s\S]*?)(?=\n\s*\* @|\n\s*\*/)", comment
+                )
+                self.assertIsNotNone(return_match)
+                normalize = lambda value: re.sub(
+                    r"\s+", " ", re.sub(r"(?m)^\s*\* ?", " ", value)
+                ).strip().replace("`", "")
+                self.assertEqual(
+                    normalize(return_match.group(1)), normalize(reference_contracts[name])
+                )
 
     def test_host_function_briefs_and_return_contracts_are_distinct(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -192,6 +207,23 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn(second, description)
                 self.assertNotIn("UTF-8 text", description)
 
+        sizer_parameters = {
+            ("ui_sizer_create", "kind"): ("KUA_UI_SIZER_BOX", "KUA_UI_SIZER_FLEX_GRID"),
+            ("ui_sizer_create", "orientation"): ("wxHORIZONTAL", "wxVERTICAL"),
+            ("ui_sizer_create", "rows"): ("fixed row count", "At least one of rows or cols must be positive"),
+            ("ui_sizer_create", "cols"): ("fixed column count", "At least one of rows or cols must be positive"),
+            ("ui_sizer_create", "vgap"): ("vertical gap", "ignored for a box sizer"),
+            ("ui_sizer_create", "hgap"): ("horizontal gap", "ignored for a box sizer"),
+            ("ui_sizer_add", "proportion"): ("Non-negative", "Negative values are rejected"),
+            ("ui_sizer_add", "flags"): ("Native wxSizer item flags", "passed unchanged to wxSizer", "Use values matching the wxWidgets build bundled with KiCad"),
+            ("ui_sizer_add", "border"): ("Non-negative border width in pixels", "negative values are rejected"),
+        }
+        for (function, parameter), phrases in sizer_parameters.items():
+            with self.subTest(sizer_parameter=f"{function}.{parameter}"):
+                description = parameter_doc(function, parameter)
+                for phrase in phrases:
+                    self.assertIn(phrase, description)
+
         selection_index = parameter_doc("ui_selection_get_item_identity", "index")
         self.assertIn("current native selection", selection_index)
 
@@ -212,6 +244,28 @@ class ApiDocumentationTests(unittest.TestCase):
                     "may run more than once" in description or "may occur repeatedly" in description
                 )
 
+    def test_sizer_creation_documents_all_zero_handle_failure_cases(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        declaration = re.search(r"(?m)^[ \t]*uint64_t\s*\(\s*\*ui_sizer_create\s*\)", host)
+        self.assertIsNotNone(declaration)
+        comment = " ".join(
+            line.strip().lstrip("*").strip()
+            for line in preceding_doxygen_comment(host, declaration.start()).splitlines()
+        )
+        self.assertIn("invalid box orientation", comment)
+        self.assertIn("both flex-grid dimensions being zero", comment)
+        self.assertIn("off the GUI thread", comment)
+
+    def test_sizer_add_return_contract_mentions_negative_layout_values(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        declaration = re.search(r"(?m)^[ \t]*int32_t\s*\(\s*\*ui_sizer_add\s*\)", host)
+        self.assertIsNotNone(declaration)
+        comment = preceding_doxygen_comment(host, declaration.start())
+        self.assertIn("negative", comment.lower())
+        self.assertIn("proportion", comment)
+        self.assertIn("border", comment)
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         body = typedef_struct_body(source, "KUA_HostApi")

@@ -102,6 +102,78 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
             with self.subTest(signature=signature):
                 self.assertIn(resolver, body)
 
+
+    def test_sizer_native_operations_live_behind_typed_proxy_resolvers(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "sizer_api.cpp").read_text(encoding="utf-8")
+        header = (SRC / "sizer_api.h").read_text(encoding="utf-8")
+        build_tool = (ROOT / "tools" / "build_real_kicad_proxy.py").read_text(encoding="utf-8")
+
+        for signature in (
+            "int32_t ui_sizer_add(",
+            "int32_t ui_window_set_sizer(",
+        ):
+            with self.subTest(signature=signature):
+                self.assertNotIn(signature, proxy)
+                self.assertIn(signature, api)
+                self.assertIn(signature, header)
+
+        self.assertIn("create_native_sizer(", api)
+        create_sizer = extract_function_body(api, "wxSizer* create_native_sizer(")
+        self.assertIn("orientation != wxHORIZONTAL", create_sizer)
+        self.assertIn("orientation != wxVERTICAL", create_sizer)
+        self.assertIn("(rows > 0 || cols > 0)", create_sizer)
+        add_sizer = extract_function_body(api, "int32_t ui_sizer_add(")
+        self.assertIn("proportion < 0 || border < 0", add_sizer)
+        self.assertIn("create_native_sizer(", proxy)
+        self.assertIn('repository_src / "sizer_api.cpp"', build_tool)
+
+        for private_symbol in ("UiHandleEntry", "g_ui_handles", "find_ui_handle("):
+            with self.subTest(private_symbol=private_symbol):
+                self.assertNotIn(private_symbol, api)
+
+        for helper in (
+            "resolve_sizer_add_access(",
+            "resolve_sizer_window_access(",
+            "record_sizer_parent(",
+            "set_sizer_tree_owner(",
+            "forget_sizer_tree_handles(",
+            "window_belongs_to_editor_access(",
+        ):
+            with self.subTest(helper=helper):
+                self.assertIn(helper, header)
+                self.assertIn(helper, proxy)
+                self.assertIn(helper, api)
+
+        self.assertNotIn("on_gui_thread()", api)
+        self.assertIn("void set_sizer_owner_recursive(", proxy)
+        self.assertIn("void forget_ui_sizer_tree_handles(", proxy)
+
+    def test_sizer_registry_metadata_and_recursive_teardown_stay_in_proxy(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "sizer_api.cpp").read_text(encoding="utf-8")
+
+        for signature in (
+            "void set_sizer_owner_recursive(",
+            "void forget_ui_sizer_tree_handles(",
+            "int32_t resolve_sizer_add_access(",
+            "int32_t resolve_sizer_window_access(",
+        ):
+            with self.subTest(signature=signature):
+                self.assertIn(signature, proxy)
+
+        self.assertNotIn("g_ui_handles", api)
+        self.assertNotIn("parent_sizer =", api)
+        self.assertIn("record_sizer_parent(child_handle, sizer)", api)
+        self.assertIn("set_sizer_tree_owner(", api)
+        self.assertIn("forget_sizer_tree_handles(", api)
+
+        create = extract_function_body(proxy, "uint64_t ui_sizer_create(")
+        self.assertIn("register_ui_handle(", create)
+        self.assertIn("UiHandleKind::Sizer", create)
+
+        self.assertLessEqual(len(api.splitlines()), 220)
+
     def test_all_extension_callback_entry_points_use_the_no_throw_guard(self) -> None:
         proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
         runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")

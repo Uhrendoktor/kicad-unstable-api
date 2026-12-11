@@ -40,7 +40,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->overlay_circle` | Returns `1` after adding the circle and refreshing the canvas; returns `-1` for a negative radius or an unresolved overlay/canvas. It never returns `0`. |
 | `host->overlay_rectangle` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->ui_window_set_text` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->ui_sizer_add` | Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles, an unsupported child kind, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a cycle, or a call off the GUI thread. It never returns `0`. |
+| `host->ui_sizer_add` | Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles, unsupported child kinds, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a cycle, negative `proportion` or `border`, or a call off the GUI thread. It never returns `0`. |
 | `host->ui_window_set_sizer` | Returns `1` after installing the sizer (also when it is already the window's root sizer); returns `-1` for invalid handles, a sizer already parented or owned by another window, a sizer-tree cycle, or a sizer containing a window outside the target window's descendant tree. It never returns `0`. |
 | `host->ui_notebook_set_selection` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->ui_menu_append` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
@@ -269,11 +269,11 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 
 ### Sizers
 
-Sizer handles are KUA-owned until attached to a window or another sizer. `ui_sizer_add` adds a child to its parent sizer; `ui_window_set_sizer` attaches a root sizer to a window. Window destruction invalidates sizers in its ownership tree.
+Sizer handles are KUA-owned until attached to a window or another sizer. `ui_sizer_add` accepts a window or child sizer; sizer trees are single-parent and cannot contain cycles. `proportion` and `border` must be non-negative. `flags` is a native wxWidgets `wxSizer` flag mask (for example `wxEXPAND`, `wxALIGN_*`, `wxALL` or `wxLEFT`) passed through unchanged. `ui_window_set_sizer` attaches a root sizer; replacing an existing root destroys the old native tree and invalidates all KUA handles registered for it. Window destruction also invalidates handles in its owned sizer tree.
 
 | Function | Contract |
 |---|---|
-| `host->ui_sizer_create` | Create a box or flex-grid sizer. |
+| `host->ui_sizer_create` | Create a box sizer (`KUA_UI_SIZER_BOX`, orientation `wxHORIZONTAL` or `wxVERTICAL`) or flex-grid sizer (`KUA_UI_SIZER_FLEX_GRID`). Flex-grid rows/columns may use zero for one auto-sized dimension, but not both; gaps are non-negative pixels. Invalid kind/orientation/dimensions or off-thread calls return handle `0`. |
 | `host->ui_sizer_add` | Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles, an unsupported child kind, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a cycle, or a call off the GUI thread. It never returns `0`. |
 
 ### Notebooks
