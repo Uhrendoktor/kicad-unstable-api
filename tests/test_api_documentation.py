@@ -249,7 +249,7 @@ class ApiDocumentationTests(unittest.TestCase):
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         declaration = re.search(r"(?m)^[ \t]*uint64_t\s*\(\s*\*ui_sizer_create\s*\)", host)
         self.assertIsNotNone(declaration)
-        comment = re.sub(r"\\s+", " ", preceding_doxygen_comment(host, declaration.start()))
+        comment = re.sub(r"\s+", " ", preceding_doxygen_comment(host, declaration.start()))
         self.assertIn("invalid box orientation", comment)
         self.assertIn("both flex-grid dimensions being zero", comment)
         self.assertIn("off the GUI thread", comment)
