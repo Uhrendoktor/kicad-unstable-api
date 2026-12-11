@@ -84,6 +84,38 @@ void on_native_window_event(uint64_t window, uint32_t event_kind, void*)
     }
 }
 
+void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind,
+                               int32_t selection_count, void* user_data)
+{
+    if (!user_data)
+        return;
+
+    auto& stats = *static_cast<SelectionObserverStats*>(user_data);
+    stats.last_editor_frame = editor_frame;
+    stats.last_selection_count = selection_count;
+
+    switch (event_kind)
+    {
+    case KUA_UI_SELECTION_POINT_SELECTED:
+        ++stats.point_selected;
+        break;
+    case KUA_UI_SELECTION_SELECTED:
+        ++stats.selected;
+        break;
+    case KUA_UI_SELECTION_UNSELECTED:
+        ++stats.unselected;
+        break;
+    case KUA_UI_SELECTION_CLEARED:
+        ++stats.cleared;
+        break;
+    case KUA_UI_SELECTION_ITEMS_MODIFIED:
+        ++stats.items_modified;
+        break;
+    default:
+        break;
+    }
+}
+
 void on_menu_command(void* user_data)
 {
     if (user_data)
