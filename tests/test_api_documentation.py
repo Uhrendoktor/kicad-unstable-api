@@ -112,6 +112,17 @@ class ApiDocumentationTests(unittest.TestCase):
         result = re.search(r"@return\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment).group(1).strip()
         self.assertNotEqual(brief, result)
 
+
+    def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        body = typedef_struct_body(source, "KUA_HostApi")
+        abi_position = body.index("uint32_t abi_version;")
+        size_position = body.index("uint32_t struct_size;")
+        self.assertLess(abi_position, size_position)
+        self.assertIn("@brief", preceding_doxygen_comment(body, abi_position))
+        self.assertIn("ABI version", preceding_doxygen_comment(body, abi_position))
+        self.assertIn("host-populated function table", preceding_doxygen_comment(body, size_position))
+
     def test_public_struct_size_fields_document_their_direction(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         expectations = {
