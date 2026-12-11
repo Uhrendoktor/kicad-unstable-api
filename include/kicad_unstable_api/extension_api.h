@@ -510,9 +510,7 @@ typedef struct KUA_HostApi
      * unless this operation documents a stricter convention.
      * @param fill_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true
      * unless this operation documents a stricter convention.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after applying the style and refreshing the canvas; returns `-1` for a negative line width, an RGBA component outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`.
      */
     int32_t (*overlay_set_style)(uint64_t overlay,
                                  double stroke_r, double stroke_g, double stroke_b, double stroke_a,
@@ -538,9 +536,7 @@ typedef struct KUA_HostApi
      * @param cx X coordinate in KiCad world space (IU).
      * @param cy Y coordinate in KiCad world space (IU).
      * @param radius Non-negative radius in KiCad world coordinates (IU).
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after adding the circle and refreshing the canvas; returns `-1` for a negative radius or an unresolved overlay/canvas. It never returns `0`.
      */
     int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
     /**
@@ -595,8 +591,7 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param show Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
      * operation documents a stricter convention.
-     * @return Returns `1` when the native operation succeeds, `0` when wxWindow::Show() returns false, and `-1` for
-     * invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @return Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale.
      */
     int32_t (*ui_window_show)(uint64_t window, int32_t show);
     /**
@@ -657,9 +652,7 @@ typedef struct KUA_HostApi
      * @param proportion Sizer growth proportion used when distributing extra space among child items.
      * @param flags Bitwise combination of KUA flags controlling the requested native resource.
      * @param border Border width in pixels used with the sizer flags.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles, an unsupported child kind, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a cycle, or a call off the GUI thread. It never returns `0`.
      */
     int32_t (*ui_sizer_add)(uint64_t sizer, uint64_t child, int32_t proportion,
                             int32_t flags, int32_t border);
@@ -669,9 +662,7 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param sizer Opaque sizer handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after installing the sizer (also when it is already the window's root sizer); returns `-1` for invalid handles, a sizer already parented or owned by another window, a sizer-tree cycle, or a sizer containing a window outside the target window's descendant tree. It never returns `0`.
      */
     int32_t (*ui_window_set_sizer)(uint64_t window, uint64_t sizer);
     /**
@@ -1791,9 +1782,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` when the category row is appended and resolves as a category; returns `-1` for a null label, null/empty name, invalid grid handle, duplicate property name, or a result that is not a category. It never returns `0`.
      */
     int32_t (*ui_property_grid_append_category)(uint64_t grid, const char* label, const char* name);
     /**
@@ -1805,9 +1794,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after appending under the named category; returns `-1` for null/empty category or property name, null label/value, invalid grid, missing/non-category parent, duplicate property name, or a failed native append. It never returns `0`.
      */
     int32_t (*ui_property_grid_append_string_in_category)(uint64_t grid, const char* category,
                                                            const char* label, const char* name,
@@ -1821,9 +1808,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after appending under the named category; returns `-1` for null/empty category or property name, null label, invalid grid, missing/non-category parent, duplicate property name, or a failed native append. It never returns `0`.
      */
     int32_t (*ui_property_grid_append_bool_in_category)(uint64_t grid, const char* category,
                                                         const char* label, const char* name,
@@ -1837,9 +1822,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after appending under the named category; returns `-1` when the value is outside the platform's native `long` range, category/name/label is invalid, the parent is missing/not a category, the property name already exists, or the native append fails. It never returns `0`.
      */
     int32_t (*ui_property_grid_append_int_in_category)(uint64_t grid, const char* category,
                                                        const char* label, const char* name,
@@ -1853,9 +1836,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after appending under the named category; returns `-1` for a non-finite value, invalid category/name/label/grid, missing/non-category parent, duplicate property name, or failed native append. It never returns `0`.
      */
     int32_t (*ui_property_grid_append_float_in_category)(uint64_t grid, const char* category,
                                                          const char* label, const char* name,
@@ -1871,9 +1852,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after inserting before the named sibling; returns `-1` for invalid strings/grid, missing anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
      */
     int32_t (*ui_property_grid_insert_string_before)(uint64_t grid, const char* before_name,
                                                      const char* label, const char* name,
@@ -1887,9 +1866,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after inserting before the named sibling; returns `-1` for invalid names/label/grid, missing anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
      */
     int32_t (*ui_property_grid_insert_bool_before)(uint64_t grid, const char* before_name,
                                                    const char* label, const char* name,
@@ -1903,9 +1880,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after inserting before the named sibling; returns `-1` for an integer outside the platform's native `long` range, invalid names/label/grid, missing anchor, anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
      */
     int32_t (*ui_property_grid_insert_int_before)(uint64_t grid, const char* before_name,
                                                   const char* label, const char* name,
@@ -1919,9 +1894,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after inserting before the named sibling; returns `-1` for a non-finite value, invalid names/label/grid, missing anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
      */
     int32_t (*ui_property_grid_insert_float_before)(uint64_t grid, const char* before_name,
                                                     const char* label, const char* name,
@@ -2085,9 +2058,7 @@ typedef struct KUA_HostApi
      * @param x2 X coordinate in KiCad world space (IU).
      * @param y2 Y coordinate in KiCad world space (IU).
      * @param width Stroke width in IU; it must be finite and non-negative.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after drawing and refreshing; returns `-1` for non-finite coordinates/width, negative width, or an unresolved overlay/canvas. It never returns `0`.
      */
     int32_t (*overlay_segment)(uint64_t overlay, double x1, double y1,
                                double x2, double y2, double width);
@@ -2102,9 +2073,7 @@ typedef struct KUA_HostApi
      * @param radius Non-negative radius in KiCad world coordinates (IU).
      * @param start_degrees Angle in degrees.
      * @param end_degrees Angle in degrees.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after drawing and refreshing; returns `-1` for non-finite center/radius/angles, negative radius, or an unresolved overlay/canvas. It never returns `0`.
      */
     int32_t (*overlay_arc)(uint64_t overlay, double center_x, double center_y,
                            double radius, double start_degrees, double end_degrees);
@@ -2116,9 +2085,7 @@ typedef struct KUA_HostApi
      * this call.
      * @param point_count Number of coordinate pairs in xy_pairs; the operation enforces its documented minimum and
      * maximum.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after drawing and refreshing; returns `-1` for a null point array, fewer than 3 or more than 4096 points, non-finite coordinates, or an unresolved overlay/canvas. It never returns `0`.
      */
     int32_t (*overlay_polygon)(uint64_t overlay, const double* xy_pairs,
                                uint32_t point_count);
@@ -2130,9 +2097,7 @@ typedef struct KUA_HostApi
      * this call.
      * @param point_count Number of coordinate pairs in xy_pairs; the operation enforces its documented minimum and
      * maximum.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after drawing and refreshing; returns `-1` for a null point array, fewer than 2 or more than 4096 points, non-finite coordinates, or an unresolved overlay/canvas. It never returns `0`.
      */
     int32_t (*overlay_polyline)(uint64_t overlay, const double* xy_pairs,
                                 uint32_t point_count);
@@ -2146,9 +2111,7 @@ typedef struct KUA_HostApi
      * @param angle_degrees Angle in degrees.
      * @param glyph_width Positive glyph width in native GAL glyph-size units.
      * @param glyph_height Positive glyph height in native GAL glyph-size units.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @return Returns `1` after drawing and refreshing; returns `-1` for null text, text longer than 4096 bytes, a non-finite angle, non-positive glyph dimensions, or an unresolved overlay/canvas. It never returns `0`.
      */
     int32_t (*overlay_bitmap_text)(uint64_t overlay, const char* utf8_text,
                                    int32_t x, int32_t y, double angle_degrees,
@@ -2224,9 +2187,7 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param caption UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after changing the caption, `0` when the manager has no pane for the supplied window handle, and `-1` for a null caption, caption longer than 4096 bytes, invalid manager/window handle, or GUI-thread violation.
      */
     int32_t (*ui_aui_pane_set_caption)(uint64_t manager, uint64_t window,
                                        const char* caption);
@@ -2248,9 +2209,7 @@ typedef struct KUA_HostApi
      * wxDefaultSize.
      * @param max_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects
      * wxDefaultSize.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after applying best/minimum/maximum sizes, `0` when the manager has no pane for the supplied window handle, and `-1` unless each size pair is `(-1,-1)` or non-negative and the minimum does not exceed the maximum.
      */
     int32_t (*ui_aui_pane_set_sizes)(uint64_t manager, uint64_t window,
                                      int32_t best_width, int32_t best_height,
@@ -2266,9 +2225,7 @@ typedef struct KUA_HostApi
      * @param y Floating frame Y position in screen pixels.
      * @param width Floating frame width in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
      * @param height Floating frame height in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after applying floating geometry, `0` when the manager has no pane for the supplied window handle, and `-1` unless width/height are both `(-1,-1)` or both non-negative, or when the manager/window handle is invalid.
      */
     int32_t (*ui_aui_pane_set_floating_geometry)(uint64_t manager, uint64_t window,
                                                  int32_t x, int32_t y,
@@ -2284,9 +2241,7 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param flag_mask Bit mask selecting which pane flags are to be changed.
      * @param flag_values New values for the selected flags; every set bit must also be present in flag_mask.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after applying the selected pane flags, `0` when the manager has no pane for the supplied window handle, and `-1` when the flag mask contains unknown bits, values contain bits outside the mask, or the manager/window handle is invalid.
      */
     int32_t (*ui_aui_pane_set_flags)(uint64_t manager, uint64_t window,
                                      uint32_t flag_mask, uint32_t flag_values);
@@ -2481,9 +2436,7 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param serialized_info UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after validating and applying the pane snapshot, `0` when the valid manager has no pane for the supplied window handle, and `-1` for null/empty/over-16-KiB or structurally incomplete serialized data, invalid manager/window handles, a mismatched native pane/window, an invalid candidate, or a pane-name collision.
      */
     int32_t (*ui_aui_load_pane_info)(uint64_t manager, uint64_t window,
                                      const char* serialized_info);
@@ -2493,9 +2446,7 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after maximizing the managed pane and updating the manager, `0` when the valid manager has no pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
      */
     int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
     /**
@@ -2504,9 +2455,7 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after restoring the managed pane and updating the manager, `0` when the valid manager has no pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
      */
     int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
     /**
@@ -2527,9 +2476,7 @@ typedef struct KUA_HostApi
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @param preset Preset value from KUA_AuiPanePreset.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after applying the requested preset, `0` when the manager has no pane for the supplied window handle, and `-1` for a preset outside the declared preset range or invalid manager/window handle.
      */
     int32_t (*ui_aui_pane_apply_preset)(uint64_t manager, uint64_t window,
                                         uint32_t preset);
@@ -2546,9 +2493,7 @@ typedef struct KUA_HostApi
      * @param width Icon width in pixels; the valid range is 1 through 256.
      * @param height Icon height in pixels; the valid range is 1 through 256.
      * @param byte_count Number of readable RGBA8 bytes in rgba_pixels; it must equal width * height * 4.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after copying the RGBA icon into pane state, `0` when the valid manager has no pane for the supplied window handle, and `-1` for null pixels, zero or greater-than-256 dimensions, a byte count other than `width * height * 4`, or invalid manager/window handles.
      */
     int32_t (*ui_aui_pane_set_icon)(uint64_t manager, uint64_t window,
                                     const uint8_t* rgba_pixels, uint32_t width,
@@ -2559,9 +2504,7 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @return Returns `1` when the named pane operation is applied, `0` when the valid AUI manager has no managed pane
-     * with that name, and `-1` for invalid arguments/manager/window handles, invalid pane data (such as sizes,
-     * geometry, preset, perspective info or icon bytes), or a calling-thread violation.
+     * @return Returns `1` after clearing the pane icon, `0` when the valid manager has no pane for the supplied window handle, and `-1` when the manager/window pair cannot be resolved.
      */
     int32_t (*ui_aui_pane_clear_icon)(uint64_t manager, uint64_t window);
 
