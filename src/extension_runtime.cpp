@@ -1,4 +1,5 @@
 #include "kiface_adapter.h"
+#include "callback_guard.h"
 #include "module_loader.h"
 
 #include <kiway.h>
@@ -139,7 +140,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             continue;
         }
 
-        if (api->initialize(&g_host_api) == 0) {
+        if (kua::proxy_internal::detail::invoke_extension_callback("initialize", api->initialize, &g_host_api) == 0) {
             log_runtime_message(2, ("Extension initialization failed: " +
                                     std::string(api->extension_id ? api->extension_id : "<unnamed>"))
                                        .c_str());
@@ -164,7 +165,8 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
         // Extensions are invoked synchronously on the GUI thread. Production
         // callers defer this until initial frame UI setup has completed and
         // retain a weak wxWindow reference for the duration of the callback.
-        extension.api->on_editor_window_created(&context);
+        kua::proxy_internal::detail::invoke_extension_callback(
+            "on_editor_window_created", extension.api->on_editor_window_created, &context);
     }
 }
 
@@ -172,7 +174,8 @@ void notify_extensions_reset()
 {
     for (const auto& extension : g_extensions) {
         if (extension.handle && extension.api && extension.api->on_editor_reset)
-            extension.api->on_editor_reset(current_editor_kind());
+            kua::proxy_internal::detail::invoke_extension_callback(
+                "on_editor_reset", extension.api->on_editor_reset, current_editor_kind());
     }
 }
 
@@ -193,7 +196,7 @@ void shutdown_extensions()
         if (it->handle && it->api && it->api->shutdown) {
             if (smoke_logging_enabled())
                 log_runtime_message(1, "Smoke: invoking extension shutdown callback.");
-            it->api->shutdown();
+            kua::proxy_internal::detail::invoke_extension_callback("shutdown", it->api->shutdown);
             if (smoke_logging_enabled())
                 log_runtime_message(1, "Smoke: extension shutdown callback returned.");
         }
