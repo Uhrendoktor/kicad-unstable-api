@@ -51,20 +51,16 @@ bool sizer_windows_belong_to_editor(wxSizer* sizer, wxWindow* owner_window)
 
 } // namespace
 
-wxSizer* create_native_sizer(uint32_t kind, int32_t orientation, int32_t rows, int32_t cols,
-                             int32_t vgap, int32_t hgap)
+wxSizer* create_native_sizer(uint32_t kind, int32_t orientation, int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
 {
-    if (kind == KUA_UI_SIZER_BOX)
-    {
+    if (kind == KUA_UI_SIZER_BOX) {
         if (orientation != wxHORIZONTAL && orientation != wxVERTICAL)
             return nullptr;
 
         return new wxBoxSizer(orientation);
     }
 
-    if (kind == KUA_UI_SIZER_FLEX_GRID && rows >= 0 && cols >= 0 &&
-        (rows > 0 || cols > 0) && vgap >= 0 && hgap >= 0)
-    {
+    if (kind == KUA_UI_SIZER_FLEX_GRID && rows >= 0 && cols >= 0 && (rows > 0 || cols > 0) && vgap >= 0 && hgap >= 0) {
         return new wxFlexGridSizer(rows, cols, vgap, hgap);
     }
 

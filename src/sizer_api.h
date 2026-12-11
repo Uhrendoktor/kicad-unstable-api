@@ -50,7 +50,8 @@ void set_sizer_tree_owner(wxSizer* sizer, wxWindow* owner_window, void* frame);
 void forget_sizer_tree_handles(wxSizer* sizer);
 
 // Construct a native sizer. The proxy wraps/registers the returned pointer.
-wxSizer* create_native_sizer(uint32_t kind, int32_t orientation, int32_t rows, int32_t cols, int32_t vgap, int32_t hgap);
+wxSizer* create_native_sizer(uint32_t kind, int32_t orientation, int32_t rows, int32_t cols, int32_t vgap,
+                             int32_t hgap);
 
 int32_t ui_sizer_add(uint64_t sizer_handle, uint64_t child_handle, int32_t proportion, int32_t flags, int32_t border);
 

@@ -2017,10 +2017,8 @@ int32_t resolve_sizer_window_access(uint64_t window_handle, uint64_t sizer_handl
     if (!window_entry || !window_entry->pointer || !sizer_entry || !sizer_entry->pointer)
         return -1;
 
-    *access = {static_cast<wxWindow*>(window_entry->pointer),
-               static_cast<wxSizer*>(sizer_entry->pointer),
-               window_entry->frame,
-               static_cast<wxWindow*>(sizer_entry->owner_window),
+    *access = {static_cast<wxWindow*>(window_entry->pointer), static_cast<wxSizer*>(sizer_entry->pointer),
+               window_entry->frame, static_cast<wxWindow*>(sizer_entry->owner_window),
                static_cast<wxSizer*>(sizer_entry->parent_sizer)};
     return 1;
 }
