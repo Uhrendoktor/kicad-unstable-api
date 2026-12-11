@@ -455,7 +455,8 @@ typedef struct KUA_HostApi
      * @brief Schedule an extension callback to run on the editor GUI thread.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to the queued callback. Keep the pointed-to state alive until that callback runs; no subscription is created.
+     * @param user_data Extension-owned context pointer passed unchanged to the queued callback. Keep the pointed-to
+     * state alive until that callback runs; no subscription is created.
      * @return Returns `1` when the callback is queued; returns `0` when the callback is null, wxTheApp is unavailable,
      * or GUI callback dispatch has been disabled during shutdown. This entry does not return `-1`.
      */
@@ -602,7 +603,8 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param handles Optional output array receiving up to capacity opaque handles; pass NULL to query only the total
      * count where supported.
-     * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element count, not a byte count.
+     * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element
+     * count, not a byte count.
      * @return Total number of matching windows, while up to capacity handles are written; returns -1 for invalid
      * arguments or frame.
      */
@@ -820,7 +822,8 @@ typedef struct KUA_HostApi
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to each menu-command callback. Keep it alive until the binding is unbound or its owning editor frame is destroyed; the callback may run more than once.
+     * @param user_data Extension-owned context pointer passed unchanged to each menu-command callback. Keep it alive
+     * until the binding is unbound or its owning editor frame is destroyed; the callback may run more than once.
      * @return Nonzero binding token on success; zero when the frame, command binding or callback is invalid.
      */
     uint64_t (*ui_menu_bind)(uint64_t frame, int32_t id,
@@ -996,7 +999,8 @@ typedef struct KUA_HostApi
      * live and belong to the same editor context as the other handles in this call.
      * @param handles Optional output array receiving up to capacity opaque handles; pass NULL to query only the total
      * count where supported.
-     * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element count, not a byte count.
+     * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element
+     * count, not a byte count.
      * @return Total number of matching windows, while up to capacity handles are written; returns -1 for invalid
      * arguments or frame.
      */
@@ -1009,7 +1013,8 @@ typedef struct KUA_HostApi
      * live and belong to the same editor context as the other handles in this call.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to window lifecycle notifications. Keep it alive until the observer is removed or its editor frame is destroyed; notifications may occur repeatedly.
+     * @param user_data Extension-owned context pointer passed unchanged to window lifecycle notifications. Keep it
+     * alive until the observer is removed or its editor frame is destroyed; notifications may occur repeatedly.
      * @return Nonzero observer token on success; zero when the frame or callback is invalid.
      */
     uint64_t (*ui_window_observe)(uint64_t editor_frame,
@@ -1939,7 +1944,9 @@ typedef struct KUA_HostApi
      * @param event_kind Event identifier from the relevant KUA event-kind enum; unsupported values are rejected.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to each PropertyGrid notification. Keep it alive until the event token is unbound or the owning grid/frame is destroyed; the callback may run more than once.
+     * @param user_data Extension-owned context pointer passed unchanged to each PropertyGrid notification. Keep it
+     * alive until the event token is unbound or the owning grid/frame is destroyed; the callback may run more than
+     * once.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
      */
@@ -2382,7 +2389,8 @@ typedef struct KUA_HostApi
      * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
-     * @param index Zero-based index into the editor's current native selection; the value must be less than the selection count.
+     * @param index Zero-based index into the editor's current native selection; the value must be less than the
+     * selection count.
      * @param item_uuid Required destination buffer for a UTF-8 selection identity field. Its matching capacity includes
      * the NUL; all output buffers must be large enough before any are written.
      * @param item_uuid_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
@@ -2575,7 +2583,9 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to each vetoable pre-change callback. Keep it alive until the event token is unbound or the owning grid/frame is destroyed; the callback may run more than once.
+     * @param user_data Extension-owned context pointer passed unchanged to each vetoable pre-change callback. Keep it
+     * alive until the event token is unbound or the owning grid/frame is destroyed; the callback may run more than
+     * once.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
      */
