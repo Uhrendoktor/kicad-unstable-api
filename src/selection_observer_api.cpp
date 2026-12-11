@@ -23,6 +23,8 @@ public:
 
     uint64_t editor_frame_handle() const { return m_editor_frame_handle; }
 
+    void install_transitions() { setTransitions(); }
+
     void Reset(RESET_REASON) override
     {
         // This tool is a passive message listener and owns no model or view state.
@@ -102,10 +104,9 @@ bool ensure_native_selection_observer(EDA_DRAW_FRAME* frame, uint64_t editor_fra
     auto* observer = new KuaSelectionObserverTool(editor_frame_handle, dispatch);
     manager->RegisterTool(observer); // TOOL_MANAGER owns the observer after registration.
 
-    // Runtime registration creates a TOOL_STATE but does not populate its
-    // transitions. REDRAW rebuilds transition maps without deactivating the
-    // currently active selection tool (unlike RUN/MODEL_RELOAD resets).
-    manager->ResetTools(TOOL_BASE::REDRAW);
+    // RegisterTool creates the manager-owned TOOL_STATE. Install this tool's
+    // transitions directly; do not reset existing tools or disturb their state.
+    observer->install_transitions();
 
     return manager->FindTool(kSelectionObserverToolName) == observer;
 }
