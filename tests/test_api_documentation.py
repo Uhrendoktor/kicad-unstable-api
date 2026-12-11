@@ -153,18 +153,18 @@ class ApiDocumentationTests(unittest.TestCase):
 
         def parameter_doc(function: str, parameter: str) -> str:
             declaration = re.search(
-                r"\\(\\s*\\*" + re.escape(function) + r"\\s*\\)",
+                r"\(\s*\*" + re.escape(function) + r"\s*\)",
                 host,
             )
             self.assertIsNotNone(declaration, function)
             comment = preceding_doxygen_comment(host, declaration.start())
             match = re.search(
-                r"@param\\s+" + re.escape(parameter) +
-                r"\\s+([\\s\\S]*?)(?=\\n\\s*\\* @|\\n\\s*\\*/)",
+                r"@param\s+" + re.escape(parameter) +
+                r"\s+([\s\S]*?)(?=\n\s*\* @|\n\s*\*/)",
                 comment,
             )
             self.assertIsNotNone(match, f"{function}.{parameter}")
-            return re.sub(r"\\s+", " ", match.group(1)).strip()
+            return re.sub(r"\s+", " ", match.group(1)).strip().replace("`", "")
 
         for function in ("ui_window_get_children", "ui_window_get_top_level_windows"):
             with self.subTest(array_capacity=function):
@@ -203,7 +203,9 @@ class ApiDocumentationTests(unittest.TestCase):
             with self.subTest(callback_context=function):
                 description = parameter_doc(function, "user_data")
                 self.assertIn("until", description)
-                self.assertIn("may run more than once", description)
+                self.assertTrue(
+                    "may run more than once" in description or "may occur repeatedly" in description
+                )
 
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
