@@ -10,6 +10,8 @@ namespace kua::smoke
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
 {
+    bool selection_probe_present = false;
+    bool tool_manager_available = false;
     DocumentViewResult result{};
     char details[768]{};
     std::snprintf(details, sizeof(details), "frame=%d|canvas=%d|view=%d", context->frame != nullptr,
@@ -67,6 +69,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     SELECTION& native_selection = draw_frame->GetCurrentSelection();
     TOOL_MANAGER* tool_manager = draw_frame->GetToolManager();
+    tool_manager_available = tool_manager != nullptr;
     const int32_t selection_before = static_cast<int32_t>(native_selection.GetSize());
     EDA_ITEM* selection_probe = nullptr;
     if (context->editor_kind == KUA_EDITOR_PCB)
@@ -94,8 +97,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         state.host->ui_selection_unobserve(0) == -1;
 
 #if defined(KUA_SMOKE_WITH_WX)
-    if (selection_probe)
+    if (selection_probe) {
         native_selection.Add(selection_probe);
+        selection_probe_present = true;
+    }
     const int32_t selection_after_add = static_cast<int32_t>(native_selection.GetSize());
     int32_t selection_probe_index = -1;
     for (uint32_t i = 0; i < native_selection.GetSize(); ++i) {
@@ -213,7 +218,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const auto& observer_stats = state.selection_observer_primary;
     const auto& cleanup_stats = state.selection_observer_cleanup;
     const bool observer_events_ok =
-        selection_observer != 0 && cleanup_observer != 0 && tool_manager &&
+        selection_observer != 0 && cleanup_observer != 0 && tool_manager_available &&
         observer_stats.point_selected == 1 && observer_stats.selected == 1 &&
         observer_stats.unselected == 1 && observer_stats.items_modified == 1 &&
         observer_stats.cleared == (cleared_event_expected ? 1 : 0) &&
@@ -236,7 +241,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         primary_unobserve_result == 1 && observer_stats.selected == selected_before_unobserve &&
         state.host->ui_selection_unobserve(selection_observer) == -1;
     const bool selection_ok = frame_window && selection_before >= 0 &&
-                              selection_after_add == selection_before + (selection_probe ? 1 : 0) &&
+                              selection_after_add == selection_before + (selection_probe_present ? 1 : 0) &&
                               selection_count == selection_after_add && identity_ok && selection_invalids_ok &&
                               selection_restored && observer_events_ok && unobserve_stops_callbacks;
     char selection_details[1024]{};
