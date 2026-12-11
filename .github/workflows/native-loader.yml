@@ -22,6 +22,7 @@ on:
       - feature/selection-identity
       - feature/native-view-zoom-pan
       - feature/selection-identity-validation
+      - feature/native-selection-observer-api
       - feature/aui-pane-serialization-maximize
       - feature/aui-pane-presets-icons
       - feature/menu-bar-replace-ownership
@@ -106,7 +107,8 @@ jobs:
         github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
         github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
         github.ref == 'refs/heads/fix/main-clang-format' ||
-        github.ref == 'refs/heads/fix/format-check-authored-lines') &&
+        github.ref == 'refs/heads/fix/format-check-authored-lines' ||
+        github.ref == 'refs/heads/feature/native-selection-observer-api') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
@@ -180,6 +182,7 @@ jobs:
          github.ref == 'refs/heads/feature/selection-identity' ||
          github.ref == 'refs/heads/feature/native-view-zoom-pan' ||
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
+         github.ref == 'refs/heads/feature/native-selection-observer-api' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||
          github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
          github.ref == 'refs/heads/feature/menu-bar-replace-ownership' ||
