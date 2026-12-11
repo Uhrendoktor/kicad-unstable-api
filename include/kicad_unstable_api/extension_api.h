@@ -2668,7 +2668,8 @@ typedef struct KUA_ExtensionApi
 /**
  * @brief Function-pointer type for the required KUA_GetExtension module entry point.
  * @details Export a function with this signature from each native extension module; return a static KUA_ExtensionApi
- * descriptor only when requested_abi is supported, otherwise return NULL.
+ * descriptor only when requested_abi is supported, otherwise return NULL. The host catches exceptions from this
+ * entry point, logs the failure and rejects/unloads the candidate module.
  * @param requested_abi ABI version requested by the host loader.
  * @return Pointer to a static extension descriptor, or NULL for an unsupported ABI.
  */
