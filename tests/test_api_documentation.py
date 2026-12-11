@@ -114,6 +114,37 @@ class ApiDocumentationTests(unittest.TestCase):
         result = re.search(r"@return\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment).group(1).strip()
         self.assertNotEqual(brief, result)
 
+
+    def test_per_function_return_map_covers_all_117_explicit_contracts(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        reference = REFERENCE.read_text(encoding="utf-8")
+        section = reference.split("## Per-function return contracts", 1)[1].split(
+            "\n## Function index", 1
+        )[0]
+        members = re.findall(r"(?m)^\| `host->([A-Za-z_]\w*)` \|", section)
+        self.assertEqual(len(members), 117)
+        self.assertEqual(len(set(members)), 117)
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        for name in members:
+            with self.subTest(member=name):
+                declaration = re.search(r"\(\s*\*" + re.escape(name) + r"\s*\)", host)
+                self.assertIsNotNone(declaration)
+                comment = preceding_doxygen_comment(host, declaration.start())
+                self.assertIn("@return", comment)
+                self.assertNotIn("Operation-specific result", comment)
+
+    def test_host_function_briefs_and_return_contracts_are_distinct(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        comments = re.findall(r"/\*\*[\s\S]*?\*/", host)
+        normalize = lambda value: re.sub(r"\s+", " ", re.sub(r"\n\s*\*\s*", " ", value)).strip()
+        for comment in comments:
+            brief = re.search(r"@brief\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment)
+            result = re.search(r"@return\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment)
+            if brief and result:
+                with self.subTest(brief=normalize(brief.group(1))):
+                    self.assertNotEqual(normalize(brief.group(1)), normalize(result.group(1)))
+
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         body = typedef_struct_body(source, "KUA_HostApi")
