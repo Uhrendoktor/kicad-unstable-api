@@ -61,19 +61,39 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
     const uint64_t frame_window = state.host->ui_window_get_handle(context->frame);
 
-    // Seed a temporary editor-native selection member so the copied identity path
-    // is exercised even when the editor starts with an empty document.
+    // The extension API reports native selection identity through copied snapshots.
+    // Register a passive observer alongside those queries to exercise KiCad's event pipeline.
 #if defined(KUA_SMOKE_WITH_WX)
     auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     SELECTION& native_selection = draw_frame->GetCurrentSelection();
+    TOOL_MANAGER* tool_manager = draw_frame->GetToolManager();
     const int32_t selection_before = static_cast<int32_t>(native_selection.GetSize());
-    // Reuse a live editor-owned document object. This avoids adding a foreign
-    // EDA_ITEM subclass whose RTTI is not exported across KiCad's KIFACE DSO.
     EDA_ITEM* selection_probe = nullptr;
     if (context->editor_kind == KUA_EDITOR_PCB)
         selection_probe = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
     else
         selection_probe = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+#else
+    const int32_t selection_before = 0;
+    const int32_t selection_after_add = -1;
+    const int32_t selection_probe_index = -1;
+#endif
+
+    const uint64_t selection_observer = frame_window
+        ? state.host->ui_selection_observe(frame_window, &on_native_selection_event,
+                                           &state.selection_observer_primary)
+        : 0;
+    const uint64_t cleanup_observer = frame_window
+        ? state.host->ui_selection_observe(frame_window, &on_native_selection_event,
+                                           &state.selection_observer_cleanup)
+        : 0;
+    state.selection_observer_cleanup_token = cleanup_observer;
+    const bool selection_observer_invalids_ok =
+        state.host->ui_selection_observe(0, &on_native_selection_event, &state.selection_observer_primary) == 0 &&
+        state.host->ui_selection_observe(frame_window, nullptr, nullptr) == 0 &&
+        state.host->ui_selection_unobserve(0) == -1;
+
+#if defined(KUA_SMOKE_WITH_WX)
     if (selection_probe)
         native_selection.Add(selection_probe);
     const int32_t selection_after_add = static_cast<int32_t>(native_selection.GetSize());
@@ -84,11 +104,17 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             break;
         }
     }
+
+    if (tool_manager && selection_probe) {
+        tool_manager->ProcessEvent(EVENTS::SelectedEvent);
+        tool_manager->ProcessEvent(EVENTS::PointSelectedEvent);
+        tool_manager->ProcessEvent(EVENTS::SelectedItemsModified);
+    }
 #else
-    const int32_t selection_before = 0;
     const int32_t selection_after_add = -1;
     const int32_t selection_probe_index = -1;
 #endif
+
     std::string expected_item_uuid;
     std::string expected_document_uuid;
     std::string expected_sheet_path;
@@ -170,15 +196,49 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         state.host->ui_selection_get_item_identity(0, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0) == -1 &&
         short_buffer_rejected && selection_index_invalid;
 #if defined(KUA_SMOKE_WITH_WX)
-    if (selection_probe)
+    if (selection_probe) {
         native_selection.Remove(selection_probe);
+        if (tool_manager)
+            tool_manager->ProcessEvent(EVENTS::UnselectedEvent);
+    }
     const bool selection_restored = static_cast<int32_t>(native_selection.GetSize()) == selection_before;
+    const bool cleared_event_expected = selection_restored && native_selection.GetSize() == 0;
+    if (tool_manager && cleared_event_expected)
+        tool_manager->ProcessEvent(EVENTS::ClearedEvent);
 #else
     const bool selection_restored = false;
+    const bool cleared_event_expected = false;
 #endif
-    const bool selection_ok = frame_window && selection_before >= 0 && selection_after_add == selection_before + 1 &&
+
+    const auto& observer_stats = state.selection_observer_primary;
+    const auto& cleanup_stats = state.selection_observer_cleanup;
+    const bool observer_events_ok =
+        selection_observer != 0 && cleanup_observer != 0 && tool_manager &&
+        observer_stats.point_selected == 1 && observer_stats.selected == 1 &&
+        observer_stats.unselected == 1 && observer_stats.items_modified == 1 &&
+        observer_stats.cleared == (cleared_event_expected ? 1 : 0) &&
+        observer_stats.last_editor_frame == frame_window &&
+        cleanup_stats.point_selected == observer_stats.point_selected &&
+        cleanup_stats.selected == observer_stats.selected &&
+        cleanup_stats.unselected == observer_stats.unselected &&
+        cleanup_stats.items_modified == observer_stats.items_modified &&
+        cleanup_stats.cleared == observer_stats.cleared &&
+        selection_observer_invalids_ok;
+
+    const int selected_before_unobserve = observer_stats.selected;
+    const int32_t primary_unobserve_result =
+        selection_observer ? state.host->ui_selection_unobserve(selection_observer) : -1;
+#if defined(KUA_SMOKE_WITH_WX)
+    if (tool_manager)
+        tool_manager->ProcessEvent(EVENTS::SelectedEvent);
+#endif
+    const bool unobserve_stops_callbacks =
+        primary_unobserve_result == 1 && observer_stats.selected == selected_before_unobserve &&
+        state.host->ui_selection_unobserve(selection_observer) == -1;
+    const bool selection_ok = frame_window && selection_before >= 0 &&
+                              selection_after_add == selection_before + (selection_probe ? 1 : 0) &&
                               selection_count == selection_after_add && identity_ok && selection_invalids_ok &&
-                              selection_restored;
+                              selection_restored && observer_events_ok && unobserve_stops_callbacks;
     char selection_details[1024]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
@@ -191,12 +251,15 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     std::snprintf(selection_details, sizeof(selection_details),
                   "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|"
                   "uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d|"
-                  "sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
+                  "observer=%d|point=%d|selected=%d|unselected=%d|cleared=%d|modified=%d|"
+                  "observer_unbind=%d|sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
                   selection_count, selection_count >= 0 ? 1 : 0, selection_count, identity_ok ? 1 : 0,
                   std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0, item_uuid_matches ? 1 : 0,
                   document_uuid_matches ? 1 : 0, sheet_path_matches ? 1 : 0, selection_invalids_ok ? 1 : 0,
-                  selection_restored ? 1 : 0, expected_sheet_instances, expected_sheet_path.c_str(),
-                  selected_sheet_path);
+                  selection_restored ? 1 : 0, observer_events_ok ? 1 : 0, observer_stats.point_selected,
+                  observer_stats.selected, observer_stats.unselected, observer_stats.cleared,
+                  observer_stats.items_modified, unobserve_stops_callbacks ? 1 : 0, expected_sheet_instances,
+                  expected_sheet_path.c_str(), selected_sheet_path);
     record(selection_ok ? "selection-ready" : "selection-failed", context->editor_kind, selection_details);
 
     char document_path[1024]{};
