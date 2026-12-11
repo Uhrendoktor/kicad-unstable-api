@@ -256,9 +256,11 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 The public header also defines:
 
 - `KUA_EditorKind`: `UNKNOWN`, `SCHEMATIC`, `PCB`.
-- `KUA_EditorContext`: versioned callback payload. `frame`, `program`, `kiway`, `canvas` and `view` are borrowed host-owned pointers; **do not dereference or retain them**. Use `frame` only as an input to `ui_window_get_handle`, and use the `frame/canvas/view` tuple only as immediate inputs to `overlay_create`. The context object itself is callback-scoped.
-- `KUA_AuiPaneOptions`: `struct_size`-versioned input options. Set `struct_size = sizeof(KUA_AuiPaneOptions)`.
-- `KUA_AuiPaneState` and `KUA_AuiPaneDetails`: copied snapshots; set `struct_size` before calling a getter. `KUA_AuiPaneDetails` supports an older prefix size; the implementation writes appended fields only when the caller's `struct_size` reaches those fields.
+- `KUA_EditorContext`: host-populated, versioned callback payload. Its `struct_size` describes the context supplied by the host. `frame`, `program`, `kiway`, `canvas` and `view` are borrowed host-owned pointers; **do not dereference or retain them**. Use `frame` only as an input to `ui_window_get_handle`, and use the `frame/canvas/view` tuple only as immediate inputs to `overlay_create`. The context object itself is callback-scoped.
+- `KUA_AuiPaneOptions`: caller-populated `ui_aui_add_pane` input. Set `struct_size = sizeof(KUA_AuiPaneOptions)`; the host requires the complete current options struct.
+- `KUA_AuiPaneState`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_AuiPaneState)`; the getter requires the full current struct.
+- `KUA_AuiPaneDetails`: caller-sized output snapshot. The getter accepts the original prefix size; it writes appended fields such as `is_toolbar` and `has_icon` only when the supplied `struct_size` covers them.
+- `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
 - `KUA_UiWindowEventKind`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
 ## Known limits
