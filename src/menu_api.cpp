@@ -17,12 +17,9 @@ namespace kua::proxy_internal
 namespace
 {
 
-wxMenu* find_menu(uint64_t menu_handle) { return static_cast<wxMenu*>(resolve_menu_handle(menu_handle)); }
+wxMenu* find_menu(uint64_t menu_handle) { return resolve_menu_handle(menu_handle); }
 
-wxMenuBar* find_menu_bar(uint64_t menu_bar_handle)
-{
-    return static_cast<wxMenuBar*>(resolve_menu_bar_handle(menu_bar_handle));
-}
+wxMenuBar* find_menu_bar(uint64_t menu_bar_handle) { return resolve_menu_bar_handle(menu_bar_handle); }
 
 } // namespace
 
@@ -199,6 +196,87 @@ int32_t ui_menu_get_label(uint64_t menu_handle, int32_t id, char* buffer, uint32
     if (!menu->FindItem(id))
         return -1;
     detail::write_utf8_truncated(menu->GetLabel(id), buffer, capacity);
+    return 1;
+}
+
+
+bool native_menu_can_attach_submenu(wxMenu* parent, wxMenu* submenu, int32_t id)
+{
+    return parent && submenu && parent != submenu && !submenu->IsAttached() &&
+           !submenu->GetParent() && !parent->FindChildItem(id);
+}
+
+bool native_menu_can_attach_to_bar(wxMenu* menu)
+{
+    return menu && !menu->IsAttached() && !menu->GetParent();
+}
+
+int32_t native_menu_append_submenu(wxMenu* parent, wxMenu* submenu, int32_t id,
+                                   const char* label, const char* help)
+{
+    if (!parent || !submenu || !label)
+        return -1;
+
+    wxMenuItem* item = parent->Append(id, wxString::FromUTF8(label), submenu,
+                                      wxString::FromUTF8(help ? help : ""));
+    return item ? 1 : 0;
+}
+
+int32_t native_menu_insert_submenu(wxMenu* parent, uint32_t index, wxMenu* submenu,
+                                   int32_t id, const char* label, const char* help)
+{
+    if (!parent || !submenu || !label)
+        return -1;
+    if (index > parent->GetMenuItemCount())
+        return -1;
+
+    wxMenuItem* item = parent->Insert(index, id, wxString::FromUTF8(label),
+                                      submenu, wxString::FromUTF8(help ? help : ""));
+    return item ? 1 : 0;
+}
+
+int32_t native_menu_bar_append(wxMenuBar* bar, wxMenu* menu, const char* title)
+{
+    if (!bar || !menu || !title)
+        return -1;
+    return bar->Append(menu, wxString::FromUTF8(title)) ? 1 : 0;
+}
+
+int32_t native_menu_bar_insert(wxMenuBar* bar, uint32_t index, wxMenu* menu, const char* title)
+{
+    if (!bar || !menu || !title)
+        return -1;
+    if (index > bar->GetMenuCount())
+        return -1;
+    return bar->Insert(index, menu, wxString::FromUTF8(title)) ? 1 : 0;
+}
+
+wxMenu* native_menu_bar_remove(wxMenuBar* bar, uint32_t index)
+{
+    return bar ? bar->Remove(index) : nullptr;
+}
+
+wxMenu* native_menu_bar_get_menu(wxMenuBar* bar, uint32_t index)
+{
+    return bar && index < bar->GetMenuCount() ? bar->GetMenu(index) : nullptr;
+}
+
+int32_t native_menu_bar_replace(wxMenuBar* bar, uint32_t index, wxMenu* menu,
+                                const char* title, wxMenu** displaced_menu)
+{
+    if (!bar || !menu || !title || !displaced_menu)
+        return -1;
+    if (index >= bar->GetMenuCount())
+        return -1;
+
+    // wxMenuBar::Replace transfers the previous menu back to the caller.
+    wxMenu* displaced = bar->Replace(index, menu, wxString::FromUTF8(title));
+    if (!displaced)
+        return 0;
+
+    // The base wxMenuBar implementation does not apply the title argument.
+    bar->SetMenuLabel(index, wxString::FromUTF8(title));
+    *displaced_menu = displaced;
     return 1;
 }
 
