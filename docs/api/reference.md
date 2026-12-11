@@ -10,6 +10,7 @@ This reference describes the current `KUA_HostApi` function table in [`extension
 - Handles are opaque `uint64_t` tokens, not pointers. Zero is generally an invalid handle; the exact return convention is documented by the operation.
 - Handles are tied to the owning editor/window. Native destruction invalidates affected handles and callback tokens. Do not retain a handle after its owner is destroyed or use it from another editor.
 - C strings passed into a function are UTF-8 and are read only for that call. Callback-provided string pointers are callback-scoped; copy them before returning.
+- C++ exceptions thrown by extension callbacks are caught by the host and logged; void notifications are contained, while value-returning callbacks receive a zero fallback. A throwing initialization callback rejects the extension and a throwing PropertyGrid pre-change callback vetoes the edit.
 - Several output APIs use a required-byte-count convention; others return only success/failure and truncate. Read each operation's description below rather than assuming one global string contract.
 - Return values are intentionally operation-specific. Common values are `1` for success, `0` for a native type mismatch/no-op or rejected native operation, `-1` for invalid input/handle/thread, and `0` for handle-producing functions on failure. Counts and queries have their own conventions.
 
