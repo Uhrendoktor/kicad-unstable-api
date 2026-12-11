@@ -323,6 +323,11 @@ void on_reset(uint32_t editor_kind)
 void shutdown()
 {
     auto& state = runtime();
+    if (state.selection_observer_cleanup_result == -2 && state.selection_observer_cleanup_token &&
+        state.host && state.host->ui_selection_unobserve) {
+        state.selection_observer_cleanup_result =
+            state.host->ui_selection_unobserve(state.selection_observer_cleanup_token);
+    }
     // KIFACE shutdown clears native PropertyGrid bindings before calling this
     // extension callback. If the panel destroy observer did not run first,
     // verify the binding token has nevertheless already become stale.
@@ -343,9 +348,10 @@ void shutdown()
                                       : -999;
     char details[224]{};
     std::snprintf(details, sizeof(details),
-                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d",
+                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|selection_observer_cleanup=%d",
                   attached_stale, detached_stale, submenu_stale,
-                  state.property_grid_event_owner_cleanup_result == -1 ? 1 : 0);
+                  state.property_grid_event_owner_cleanup_result == -1 ? 1 : 0,
+                  state.selection_observer_cleanup_result == -1 ? 1 : 0);
     record("shutdown", state.editor_kind, details);
 }
 
