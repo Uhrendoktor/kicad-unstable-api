@@ -313,13 +313,55 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
             "g_menu_bindings",
             "g_property_grid_bindings",
             "g_window_observers",
+            "g_selection_observers",
         ):
             with self.subTest(registry=registry):
                 self.assertIn(f"{registry}.find(candidate)", allocator)
 
         self.assertIn("candidate == 0", allocator)
         self.assertEqual(proxy.count("g_next_ui_handle++"), 1)
-        self.assertEqual(proxy.count("allocate_ui_token()"), 6)  # definition plus five call sites
+        self.assertEqual(proxy.count("allocate_ui_token()"), 7)  # definition plus six call sites
+
+
+    def test_native_selection_observer_stays_passive_and_registry_free(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "selection_observer_api.cpp").read_text(encoding="utf-8")
+        header = (SRC / "selection_observer_api.h").read_text(encoding="utf-8")
+
+        self.assertIn("g_selection_observers", proxy)
+        self.assertIn("clear_selection_observers_for_frame(", proxy)
+        self.assertIn("g_selection_observers.find(candidate)", extract_function_body(
+            proxy, "uint64_t allocate_ui_token("
+        ))
+        self.assertIn("invoke_extension_callback(", extract_function_body(
+            proxy, "void dispatch_selection_observers("
+        ))
+        self.assertIn("std::vector<CallbackSnapshot>", extract_function_body(
+            proxy, "void dispatch_selection_observers("
+        ))
+        self.assertIn("g_selection_observers.erase(observer_token)", extract_function_body(
+            proxy, "int32_t ui_selection_unobserve("
+        ))
+        self.assertIn("resolve_editor_frame_access(", extract_function_body(
+            proxy, "uint64_t ui_selection_observe("
+        ))
+
+        self.assertIn("ensure_native_selection_observer(", header)
+        self.assertIn("manager->RegisterTool(observer)", api)
+        self.assertIn("manager->ResetTools(TOOL_BASE::REDRAW)", api)
+        self.assertIn("EVENTS::PointSelectedEvent", api)
+        self.assertIn("EVENTS::SelectedEvent", api)
+        self.assertIn("EVENTS::UnselectedEvent", api)
+        self.assertIn("EVENTS::ClearedEvent", api)
+        self.assertIn("EVENTS::SelectedItemsModified", api)
+        self.assertNotIn("EVENTS::SelectedItemsMoved", api)
+        self.assertNotIn("SetPassEvent(", api)
+        self.assertNotIn("Activate()", api)
+        self.assertIn("return 0;", api)
+
+        for registry_detail in ("g_ui_handles", "g_selection_observers", "allocate_ui_token("):
+            with self.subTest(registry_detail=registry_detail):
+                self.assertNotIn(registry_detail, api)
 
     def test_runtime_translation_unit_stays_below_the_size_budget(self) -> None:
         runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
