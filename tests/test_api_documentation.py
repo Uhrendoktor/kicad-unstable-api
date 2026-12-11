@@ -210,8 +210,8 @@ class ApiDocumentationTests(unittest.TestCase):
         sizer_parameters = {
             ("ui_sizer_create", "kind"): ("KUA_UI_SIZER_BOX", "KUA_UI_SIZER_FLEX_GRID"),
             ("ui_sizer_create", "orientation"): ("wxHORIZONTAL", "wxVERTICAL"),
-            ("ui_sizer_create", "rows"): ("fixed row count", "At least one of `rows` or `cols` must be positive"),
-            ("ui_sizer_create", "cols"): ("fixed column count", "At least one of `rows` or `cols` must be positive"),
+            ("ui_sizer_create", "rows"): ("fixed row count", "At least one of rows or cols must be positive"),
+            ("ui_sizer_create", "cols"): ("fixed column count", "At least one of rows or cols must be positive"),
             ("ui_sizer_create", "vgap"): ("Vertical gap", "Ignored for a box sizer"),
             ("ui_sizer_create", "hgap"): ("Horizontal gap", "Ignored for a box sizer"),
             ("ui_sizer_add", "proportion"): ("Non-negative", "Negative values are rejected"),
@@ -260,7 +260,7 @@ class ApiDocumentationTests(unittest.TestCase):
         declaration = re.search(r"(?m)^[ \t]*int32_t\s*\(\s*\*ui_sizer_add\s*\)", host)
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())
-        self.assertIn("negative", comment)
+        self.assertIn("negative", comment.lower())
         self.assertIn("proportion", comment)
         self.assertIn("border", comment)
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
