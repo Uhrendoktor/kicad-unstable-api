@@ -98,7 +98,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "KUA_EditorContext": ("host-populated callback context",),
             "KUA_AuiPaneOptions": ("caller-supplied input size", "ui_aui_add_pane"),
             "KUA_AuiPaneState": ("caller-supplied output capacity", "ui_aui_get_pane_state"),
-            "KUA_AuiPaneDetails": ("caller-supplied output capacity", "caller-supplied size"),
+            "KUA_AuiPaneDetails": ("caller-supplied output capacity", "original prefix"),
             "KUA_HostApi": ("host-populated function table", "appended function pointers"),
             "KUA_ExtensionApi": ("extension descriptor", "sizeof(KUA_ExtensionApi)"),
         }
@@ -243,10 +243,12 @@ class ApiDocumentationTests(unittest.TestCase):
         guide = GUIDE.read_text(encoding="utf-8")
         for contract in (
             "KUA_EXTENSION_ABI_V1",
+            "KUA_GetExtension",
             "KUA_EditorContext",
             "post_to_gui",
             "GUI-thread-only",
             "callback-scoped",
+            "exceptions from the entry point",
             "shutdown",
             "opaque",
             "struct_size",
