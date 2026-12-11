@@ -364,6 +364,20 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
             with self.subTest(registry_detail=registry_detail):
                 self.assertNotIn(registry_detail, api)
 
+
+    def test_selection_observer_dispatch_uses_live_native_count_and_rechecks_tokens(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        dispatch = extract_function_body(proxy, "void dispatch_selection_observers(")
+
+        self.assertIn("resolve_editor_frame_access(", dispatch)
+        self.assertIn("GetCurrentSelection().GetSize()", dispatch)
+        self.assertIn("std::numeric_limits<int32_t>::max()", dispatch)
+        self.assertIn("std::vector<CallbackSnapshot>", dispatch)
+        self.assertIn("g_selection_observers.find(snapshot.token)", dispatch)
+        self.assertIn("current->second.callback != snapshot.callback", dispatch)
+        self.assertIn("current->second.user_data != snapshot.user_data", dispatch)
+        self.assertIn("invoke_extension_callback(", dispatch)
+
     def test_runtime_translation_unit_stays_below_the_size_budget(self) -> None:
         runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
         self.assertLessEqual(len(runtime.splitlines()), 400)
