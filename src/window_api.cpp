@@ -5,6 +5,11 @@
 
 
 #include <wx/checkbox.h>
+#include <wx/button.h>
+#include <wx/dialog.h>
+#include <wx/frame.h>
+#include <wx/panel.h>
+#include <wx/stattext.h>
 #include <wx/choice.h>
 #include <wx/notebook.h>
 #include <wx/string.h>
@@ -24,6 +29,75 @@ namespace
 wxWindow* find_window(uint64_t handle) { return static_cast<wxWindow*>(resolve_window_access(handle)); }
 
 } // namespace
+
+wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id,
+                               const char* text, int32_t style)
+{
+    if (!parent)
+        return nullptr;
+
+    const wxWindowID window_id = id == -1 ? wxID_ANY : id;
+    const wxString label = wxString::FromUTF8(text ? text : "");
+
+    switch (kind)
+    {
+    case KUA_UI_WINDOW_PANEL:
+        return new wxPanel(parent, window_id);
+    case KUA_UI_WINDOW_DIALOG:
+        return new wxDialog(parent, window_id, label, wxDefaultPosition, wxDefaultSize, style);
+    case KUA_UI_WINDOW_FRAME:
+        return new wxFrame(parent, window_id, label, wxDefaultPosition, wxDefaultSize, style);
+    case KUA_UI_WINDOW_NOTEBOOK:
+        return new wxNotebook(parent, window_id, wxDefaultPosition, wxDefaultSize, style);
+    case KUA_UI_WINDOW_STATIC_TEXT:
+        return new wxStaticText(parent, window_id, label);
+    case KUA_UI_WINDOW_BUTTON:
+        return new wxButton(parent, window_id, label);
+    case KUA_UI_WINDOW_TEXT_CTRL:
+        return new wxTextCtrl(parent, window_id, label);
+    case KUA_UI_WINDOW_CHECK_BOX:
+        return new wxCheckBox(parent, window_id, label);
+    case KUA_UI_WINDOW_CHOICE:
+        return new wxChoice(parent, window_id);
+    default:
+        return nullptr;
+    }
+}
+
+int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page,
+                                 const char* label, int32_t select)
+{
+    if (!notebook || !page || !label || page->GetParent() != notebook)
+        return -1;
+
+    return notebook->AddPage(page, wxString::FromUTF8(label), select != 0) ? 1 : 0;
+}
+
+int32_t native_notebook_insert_page(wxNotebook* notebook, uint32_t index,
+                                    wxWindow* page, const char* label, int32_t select)
+{
+    if (!notebook || !page || !label || page->GetParent() != notebook ||
+        index > notebook->GetPageCount())
+        return -1;
+
+    return notebook->InsertPage(index, page, wxString::FromUTF8(label), select != 0) ? 1 : 0;
+}
+
+int32_t native_notebook_remove_page(wxNotebook* notebook, uint32_t index)
+{
+    if (!notebook || index >= notebook->GetPageCount())
+        return -1;
+
+    return notebook->RemovePage(index) ? 1 : 0;
+}
+
+int32_t native_notebook_delete_page(wxNotebook* notebook, uint32_t index)
+{
+    if (!notebook || index >= notebook->GetPageCount())
+        return -1;
+
+    return notebook->DeletePage(index) ? 1 : 0;
+}
 
 int32_t ui_window_show(uint64_t handle, int32_t show)
 {
