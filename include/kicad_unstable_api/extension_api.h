@@ -433,6 +433,8 @@ typedef struct KUA_AuiPaneDetails
  */
 typedef struct KUA_HostApi
 {
+    /** @brief ABI version of this host function table; compare with KUA_EXTENSION_ABI_V1 before using it. */
+    uint32_t abi_version;
     /** @brief Size in bytes of this host-populated function table; check it before accessing appended function
      * pointers. */
     uint32_t struct_size;
