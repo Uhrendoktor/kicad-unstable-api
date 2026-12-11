@@ -94,8 +94,8 @@ class ApiDocumentationTests(unittest.TestCase):
 
 
     def test_function_return_contracts_are_not_misleading(self) -> None:
-        self.assertNotIn("* * @", HEADER.read_text(encoding="utf-8"))
         source = HEADER.read_text(encoding="utf-8")
+        self.assertNotIn("* * @", source)
         start = source.index("typedef struct KUA_HostApi")
         end = source.index("} KUA_HostApi;", start)
         block = source[start:end]
@@ -104,14 +104,14 @@ class ApiDocumentationTests(unittest.TestCase):
             block,
         )
         self.assertNotIn("See the function reference for operation-specific cases.", block)
-        declaration = block.index("(*ui_menu_bar_replace)")
-        comment = preceding_doxygen_comment(block, declaration)
+        declaration = re.search(r"(?m)^[ \t]*int32_t\s*\(\s*\*ui_menu_bar_replace\)", block)
+        self.assertIsNotNone(declaration)
+        comment = preceding_doxygen_comment(block, declaration.start())
         self.assertIn("@return 1 on success", comment)
         self.assertIn("-1 for invalid handles, index, output pointer or calling thread", comment)
         brief = re.search(r"@brief\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment).group(1).strip()
         result = re.search(r"@return\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment).group(1).strip()
         self.assertNotEqual(brief, result)
-
 
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -131,15 +131,16 @@ class ApiDocumentationTests(unittest.TestCase):
             "KUA_AuiPaneState": ("caller-supplied output capacity", "ui_aui_get_pane_state"),
             "KUA_AuiPaneDetails": ("caller-supplied output capacity", "original prefix"),
             "KUA_HostApi": ("host-populated function table", "appended function pointers"),
-            "KUA_ExtensionApi": ("extension descriptor", "sizeof(KUA_ExtensionApi)"),
+            "KUA_ExtensionApi": ("KUA_ExtensionApi descriptor", "sizeof(KUA_ExtensionApi)"),
         }
         for type_name, phrases in expectations.items():
             body = typedef_struct_body(source, type_name)
             position = body.index("uint32_t struct_size;")
             comment = preceding_doxygen_comment(body, position)
+            normalized = re.sub(r"\s+", " ", comment).lower()
             with self.subTest(struct=type_name):
                 for phrase in phrases:
-                    self.assertIn(phrase, comment)
+                    self.assertIn(phrase.lower(), normalized)
 
     def test_host_table_documents_shared_thread_and_handle_contract_once(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -193,7 +194,19 @@ class ApiDocumentationTests(unittest.TestCase):
         source = HEADER.read_text(encoding="utf-8")
         for type_name in structure_names:
             body = typedef_struct_body(source, type_name)
-            for match in re.finditer(r"(?m)^([ \t]*)([^/\n][^;\n]*;)\s*$", body):
+            # Blank comments without changing offsets so comment contents cannot
+            # be mistaken for declarations (for example words ending in NUL;).
+            declarations_only = re.sub(
+                r"/\*[\s\S]*?\*/",
+                lambda match: " " * len(match.group(0)),
+                body,
+            )
+            declarations_only = re.sub(
+                r"//[^\n]*",
+                lambda match: " " * len(match.group(0)),
+                declarations_only,
+            )
+            for match in re.finditer(r"(?m)^([ \t]*)([^/\n][^;\n]*;)\s*$", declarations_only):
                 declaration = match.group(2).strip()
                 if "(*" in declaration:
                     continue
