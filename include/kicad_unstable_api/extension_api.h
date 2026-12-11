@@ -455,8 +455,7 @@ typedef struct KUA_HostApi
      * @brief Schedule an extension callback to run on the editor GUI thread.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to the callback; keep the pointed-to state
-     * alive until the callback has run and the subscription/binding has been removed.
+     * @param user_data Extension-owned context pointer passed unchanged to the queued callback. Keep the pointed-to state alive until that callback runs; no subscription is created.
      * @return Returns `1` when the callback is queued; returns `0` when the callback is null, wxTheApp is unavailable,
      * or GUI callback dispatch has been disabled during shutdown. This entry does not return `-1`.
      */
@@ -603,8 +602,7 @@ typedef struct KUA_HostApi
      * belong to the same editor context as the other handles in this call.
      * @param handles Optional output array receiving up to capacity opaque handles; pass NULL to query only the total
      * count where supported.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
+     * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element count, not a byte count.
      * @return Total number of matching windows, while up to capacity handles are written; returns -1 for invalid
      * arguments or frame.
      */
@@ -822,8 +820,7 @@ typedef struct KUA_HostApi
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to the callback; keep the pointed-to state
-     * alive until the callback has run and the subscription/binding has been removed.
+     * @param user_data Extension-owned context pointer passed unchanged to each menu-command callback. Keep it alive until the binding is unbound or its owning editor frame is destroyed; the callback may run more than once.
      * @return Nonzero binding token on success; zero when the frame, command binding or callback is invalid.
      */
     uint64_t (*ui_menu_bind)(uint64_t frame, int32_t id,
@@ -915,7 +912,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Boolean property value; zero means false and any nonzero value means true.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -929,7 +926,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Signed 64-bit integer property value; it must fit the platform's native `long` range.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -943,7 +940,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Floating-point property value; it must be finite.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -999,8 +996,7 @@ typedef struct KUA_HostApi
      * live and belong to the same editor context as the other handles in this call.
      * @param handles Optional output array receiving up to capacity opaque handles; pass NULL to query only the total
      * count where supported.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
+     * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element count, not a byte count.
      * @return Total number of matching windows, while up to capacity handles are written; returns -1 for invalid
      * arguments or frame.
      */
@@ -1013,8 +1009,7 @@ typedef struct KUA_HostApi
      * live and belong to the same editor context as the other handles in this call.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to the callback; keep the pointed-to state
-     * alive until the callback has run and the subscription/binding has been removed.
+     * @param user_data Extension-owned context pointer passed unchanged to window lifecycle notifications. Keep it alive until the observer is removed or its editor frame is destroyed; notifications may occur repeatedly.
      * @return Nonzero observer token on success; zero when the frame or callback is invalid.
      */
     uint64_t (*ui_window_observe)(uint64_t editor_frame,
@@ -1531,7 +1526,7 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Boolean value to assign; zero means false and any nonzero value means true.
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
@@ -1543,7 +1538,7 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Required output pointer receiving the Boolean property as `0` or `1`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
      */
@@ -1554,7 +1549,7 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Signed 64-bit integer to assign; it must fit the platform's native `long` range.
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
@@ -1566,7 +1561,7 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Required output pointer receiving the integer property as `int64_t`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
      */
@@ -1577,7 +1572,7 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Finite floating-point value to assign to the property.
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
@@ -1589,7 +1584,7 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Required output pointer receiving the floating-point property as `double`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
      */
@@ -1690,7 +1685,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Boolean attribute value; zero means false and any nonzero value means true.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -1704,7 +1699,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Required output pointer receiving the Boolean attribute as `0` or `1`.
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
@@ -1718,7 +1713,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Signed 64-bit integer attribute value; it must fit the platform's native `long` range.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -1732,7 +1727,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Required output pointer receiving the integer attribute as `int64_t`.
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
@@ -1746,7 +1741,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Finite floating-point value for the named attribute.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -1760,7 +1755,7 @@ typedef struct KUA_HostApi
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
      * @param attribute Input UTF-8 string consumed during this call.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Required output pointer receiving the floating-point attribute as `double`.
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
@@ -1818,7 +1813,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Boolean property value; zero means false and any nonzero value means true.
      * @return Returns `1` after appending under the named category; returns `-1` for null/empty category or property
      * name, null label, invalid grid, missing/non-category parent, duplicate property name, or a failed native append.
      * It never returns `0`.
@@ -1834,7 +1829,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Signed 64-bit integer property value; it must fit the platform's native `long` range.
      * @return Returns `1` after appending under the named category; returns `-1` when the value is outside the
      * platform's native `long` range, category/name/label is invalid, the parent is missing/not a category, the
      * property name already exists, or the native append fails. It never returns `0`.
@@ -1850,7 +1845,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Floating-point property value; it must be finite.
      * @return Returns `1` after appending under the named category; returns `-1` for a non-finite value, invalid
      * category/name/label/grid, missing/non-category parent, duplicate property name, or failed native append. It never
      * returns `0`.
@@ -1883,7 +1878,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Boolean property value; zero means false and any nonzero value means true.
      * @return Returns `1` after inserting before the named sibling; returns `-1` for invalid names/label/grid, missing
      * anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
      */
@@ -1898,7 +1893,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Signed 64-bit integer property value; it must fit the platform's native `long` range.
      * @return Returns `1` after inserting before the named sibling; returns `-1` for an integer outside the platform's
      * native `long` range, invalid names/label/grid, missing anchor, anchor without a parent, duplicate property name,
      * or failed native insertion. It never returns `0`.
@@ -1914,7 +1909,7 @@ typedef struct KUA_HostApi
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
      * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param value Floating-point property value; it must be finite.
      * @return Returns `1` after inserting before the named sibling; returns `-1` for a non-finite value, invalid
      * names/label/grid, missing anchor, an anchor without a parent, duplicate property name, or failed native
      * insertion. It never returns `0`.
@@ -1944,8 +1939,7 @@ typedef struct KUA_HostApi
      * @param event_kind Event identifier from the relevant KUA event-kind enum; unsupported values are rejected.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to the callback; keep the pointed-to state
-     * alive until the callback has run and the subscription/binding has been removed.
+     * @param user_data Extension-owned context pointer passed unchanged to each PropertyGrid notification. Keep it alive until the event token is unbound or the owning grid/frame is destroyed; the callback may run more than once.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
      */
@@ -2388,7 +2382,7 @@ typedef struct KUA_HostApi
      * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
-     * @param index Zero-based index into the current native collection; validity depends on its current item count.
+     * @param index Zero-based index into the editor's current native selection; the value must be less than the selection count.
      * @param item_uuid Required destination buffer for a UTF-8 selection identity field. Its matching capacity includes
      * the NUL; all output buffers must be large enough before any are written.
      * @param item_uuid_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
@@ -2581,8 +2575,7 @@ typedef struct KUA_HostApi
      * to the same editor context as the other handles in this call.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to the callback; keep the pointed-to state
-     * alive until the callback has run and the subscription/binding has been removed.
+     * @param user_data Extension-owned context pointer passed unchanged to each vetoable pre-change callback. Keep it alive until the event token is unbound or the owning grid/frame is destroyed; the callback may run more than once.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
      */
