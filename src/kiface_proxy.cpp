@@ -1996,12 +1996,13 @@ int32_t resolve_sizer_add_access(uint64_t sizer_handle, uint64_t child_handle, S
         return -1;
 
     const UiHandleEntry& child_entry = child_it->second;
-    *access = {sizer_entry->pointer,
-               child_entry.pointer,
-               sizer_entry->owner_window,
+    *access = {static_cast<wxSizer*>(sizer_entry->pointer),
+               child_kind == SizerChildKind::Window ? static_cast<wxWindow*>(child_entry.pointer) : nullptr,
+               child_kind == SizerChildKind::Sizer ? static_cast<wxSizer*>(child_entry.pointer) : nullptr,
+               static_cast<wxWindow*>(sizer_entry->owner_window),
                sizer_entry->frame,
-               child_entry.owner_window,
-               child_entry.parent_sizer,
+               static_cast<wxWindow*>(child_entry.owner_window),
+               static_cast<wxSizer*>(child_entry.parent_sizer),
                child_kind};
     return 1;
 }
@@ -2016,39 +2017,41 @@ int32_t resolve_sizer_window_access(uint64_t window_handle, uint64_t sizer_handl
     if (!window_entry || !window_entry->pointer || !sizer_entry || !sizer_entry->pointer)
         return -1;
 
-    *access = {window_entry->pointer, sizer_entry->pointer, window_entry->frame, sizer_entry->owner_window,
-               sizer_entry->parent_sizer};
+    *access = {static_cast<wxWindow*>(window_entry->pointer),
+               static_cast<wxSizer*>(sizer_entry->pointer),
+               window_entry->frame,
+               static_cast<wxWindow*>(sizer_entry->owner_window),
+               static_cast<wxSizer*>(sizer_entry->parent_sizer)};
     return 1;
 }
 
-bool window_belongs_to_editor_access(void* window, void* editor_frame)
+bool window_belongs_to_editor_access(wxWindow* window, wxWindow* editor_frame)
 {
-    return window && editor_frame &&
-           window_belongs_to_editor(static_cast<wxWindow*>(window), static_cast<wxWindow*>(editor_frame));
+    return window && editor_frame && window_belongs_to_editor(window, editor_frame);
 }
 
-void record_sizer_parent(uint64_t child_handle, void* parent_sizer)
+void record_sizer_parent(uint64_t child_handle, wxSizer* parent_sizer)
 {
     if (!on_gui_thread() || !parent_sizer)
         return;
 
     UiHandleEntry* child_entry = find_ui_handle(child_handle, UiHandleKind::Sizer);
     if (child_entry)
-        child_entry->parent_sizer = static_cast<wxSizer*>(parent_sizer);
+        child_entry->parent_sizer = parent_sizer;
 }
 
-void set_sizer_tree_owner(void* sizer, void* owner_window, void* frame)
+void set_sizer_tree_owner(wxSizer* sizer, wxWindow* owner_window, void* frame)
 {
     if (!on_gui_thread() || !sizer || !owner_window)
         return;
 
-    set_sizer_owner_recursive(static_cast<wxSizer*>(sizer), static_cast<wxWindow*>(owner_window), frame);
+    set_sizer_owner_recursive(sizer, owner_window, frame);
 }
 
-void forget_sizer_tree_handles(void* sizer)
+void forget_sizer_tree_handles(wxSizer* sizer)
 {
     if (on_gui_thread() && sizer)
-        forget_ui_sizer_tree_handles(static_cast<wxSizer*>(sizer));
+        forget_ui_sizer_tree_handles(sizer);
 }
 
 bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess* access)
