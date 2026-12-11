@@ -62,7 +62,7 @@ class ApiDocumentationTests(unittest.TestCase):
         function_index = reference.split("## Function index", 1)[1].split("## Structs and enums", 1)[0]
         documented = re.findall(r"`host->([A-Za-z_]\w*)`", function_index)
 
-        self.assertEqual(len(functions), 165)
+        self.assertEqual(len(functions), 167)
         self.assertEqual(len(documented), len(set(documented)))
         self.assertEqual(set(documented), set(functions))
         self.assertNotIn("${", reference, "Unresolved documentation template placeholder")
@@ -79,7 +79,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 block,
             )
         )
-        self.assertEqual(len(declarations), 165)
+        self.assertEqual(len(declarations), 167)
 
         for declaration in declarations:
             function_name = declaration.group(2)
@@ -116,7 +116,7 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertNotEqual(brief, result)
 
 
-    def test_per_function_return_map_covers_all_117_explicit_contracts(self) -> None:
+    def test_per_function_return_map_covers_all_119_explicit_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         reference = REFERENCE.read_text(encoding="utf-8")
         section = reference.split("## Per-function return contracts", 1)[1].split(
@@ -128,8 +128,8 @@ class ApiDocumentationTests(unittest.TestCase):
             for match in re.finditer(r"(?m)^\| `host->([A-Za-z_]\w*)` \| (.*) \|$", section)
         }
         self.assertEqual(set(members), set(reference_contracts))
-        self.assertEqual(len(members), 117)
-        self.assertEqual(len(set(members)), 117)
+        self.assertEqual(len(members), 119)
+        self.assertEqual(len(set(members)), 119)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for name in members:
             with self.subTest(member=name):
@@ -252,12 +252,14 @@ class ApiDocumentationTests(unittest.TestCase):
             "ui_window_observe",
             "ui_property_grid_bind_event",
             "ui_property_grid_bind_changing_event",
+            "ui_selection_observe",
         ):
             with self.subTest(callback_context=function):
                 description = parameter_doc(function, "user_data")
                 self.assertIn("until", description)
                 self.assertTrue(
                     "may run more than once" in description or "may occur repeatedly" in description
+                    or "callbacks may occur repeatedly" in description
                 )
 
     def test_sizer_creation_documents_all_zero_handle_failure_cases(self) -> None:
@@ -282,6 +284,26 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn("negative", comment.lower())
         self.assertIn("proportion", comment)
         self.assertIn("border", comment)
+
+    def test_selection_observer_is_documented_as_passive_and_frame_scoped(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        declaration = re.search(
+            r"(?m)^[ \\t]*uint64_t\\s*\\(\\s*\\*ui_selection_observe\\s*\\)",
+            host,
+        )
+        self.assertIsNotNone(declaration)
+        comment = preceding_doxygen_comment(host, declaration.start())
+        for phrase in (
+            "passive native selection notifications",
+            "never consumes selection events",
+            "never changes the native selection",
+            "synchronously on the GUI thread",
+            "frame is destroyed",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, re.sub(r"\\s+", " ", comment))
+
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         body = typedef_struct_body(source, "KUA_HostApi")
