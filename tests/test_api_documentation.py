@@ -107,8 +107,8 @@ class ApiDocumentationTests(unittest.TestCase):
         comment = preceding_doxygen_comment(block, declaration)
         self.assertIn("@return 1 on success", comment)
         self.assertIn("-1 for invalid handles, index, output pointer or calling thread", comment)
-        brief = re.search(r"@brief\\s+([\\s\\S]*?)(?=\\n\\s*\\* @|\\*/)", comment).group(1).strip()
-        result = re.search(r"@return\\s+([\\s\\S]*?)(?=\\n\\s*\\* @|\\*/)", comment).group(1).strip()
+        brief = re.search(r"@brief\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment).group(1).strip()
+        result = re.search(r"@return\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment).group(1).strip()
         self.assertNotEqual(brief, result)
 
     def test_public_struct_size_fields_document_their_direction(self) -> None:
@@ -267,7 +267,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "post_to_gui",
             "GUI-thread-only",
             "callback-scoped",
-            "exceptions from the entry point",
+            "entry point; an exception is logged",
             "shutdown",
             "opaque",
             "struct_size",
