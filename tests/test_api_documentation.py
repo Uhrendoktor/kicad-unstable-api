@@ -224,6 +224,22 @@ class ApiDocumentationTests(unittest.TestCase):
                 for phrase in phrases:
                     self.assertIn(phrase, description)
 
+        window_creation = {
+            ("ui_window_create", "kind"): ("KUA_UiWindowKind", "KUA_UI_WINDOW_PANEL", "KUA_UI_WINDOW_CHOICE"),
+            ("ui_window_create", "id"): ("-1", "wxID_ANY"),
+            ("ui_window_create", "text"): ("UTF-8", "does not retain"),
+            ("ui_window_create", "style"): ("DIALOG", "FRAME", "NOTEBOOK", "default constructor styles"),
+            ("ui_notebook_add_page", "page"): ("same editor frame", "direct child"),
+            ("ui_notebook_add_page", "select"): ("zero leaves the current selection unchanged", "nonzero selects"),
+            ("ui_notebook_insert_page", "index"): ("inclusive range", "0..page_count"),
+            ("ui_notebook_insert_page", "page"): ("same editor frame", "direct child"),
+        }
+        for (function, parameter), phrases in window_creation.items():
+            with self.subTest(window_parameter=f"{function}.{parameter}"):
+                description = parameter_doc(function, parameter)
+                for phrase in phrases:
+                    self.assertIn(phrase, description)
+
         selection_index = parameter_doc("ui_selection_get_item_identity", "index")
         self.assertIn("current native selection", selection_index)
 
