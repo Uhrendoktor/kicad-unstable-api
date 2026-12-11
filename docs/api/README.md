@@ -118,7 +118,7 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 - `post_to_gui` does not copy or own `user_data`; keep it alive until the callback runs or until your shutdown logic has made it irrelevant.
 - Window, menu and PropertyGrid event callbacks are synchronous on the GUI thread. Return promptly; do not block the editor.
 - PropertyGrid and other callback strings are borrowed for the callback duration. Copy them before returning.
-- In C++, catch exceptions inside extension callbacks. Do not allow C++ exceptions to cross the C ABI.
+- The host catches C++ exceptions from lifecycle, menu, window, PropertyGrid and queued-GUI callbacks so they cannot unwind through KiCad or wxWidgets. A throwing initialization callback rejects the module; a throwing vetoable PropertyGrid callback rejects the edit. The exception name and message are written to stderr. Extensions should still avoid exceptions for normal control flow and must never rely on exceptions crossing the C ABI.
 
 ## Handles, ownership and strings
 
