@@ -289,7 +289,7 @@ class ApiDocumentationTests(unittest.TestCase):
         source = HEADER.read_text(encoding="utf-8")
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         declaration = re.search(
-            r"(?m)^[ \\t]*uint64_t\\s*\\(\\s*\\*ui_selection_observe\\s*\\)",
+            r"(?m)^[ \t]*uint64_t\s*\(\s*\*ui_selection_observe\s*\)",
             host,
         )
         self.assertIsNotNone(declaration)
@@ -302,7 +302,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "frame is destroyed",
         ):
             with self.subTest(phrase=phrase):
-                self.assertIn(phrase, re.sub(r"\\s+", " ", comment))
+                self.assertIn(phrase, re.sub(r"\s+", " ", comment))
 
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
