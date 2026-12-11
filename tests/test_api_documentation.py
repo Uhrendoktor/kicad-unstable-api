@@ -146,6 +146,65 @@ class ApiDocumentationTests(unittest.TestCase):
                 with self.subTest(brief=normalize(brief.group(1))):
                     self.assertNotEqual(normalize(brief.group(1)), normalize(result.group(1)))
 
+
+    def test_parameter_docs_match_array_numeric_and_callback_lifetimes(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+
+        def parameter_doc(function: str, parameter: str) -> str:
+            declaration = re.search(
+                r"\\(\\s*\\*" + re.escape(function) + r"\\s*\\)",
+                host,
+            )
+            self.assertIsNotNone(declaration, function)
+            comment = preceding_doxygen_comment(host, declaration.start())
+            match = re.search(
+                r"@param\\s+" + re.escape(parameter) +
+                r"\\s+([\\s\\S]*?)(?=\\n\\s*\\* @|\\n\\s*\\*/)",
+                comment,
+            )
+            self.assertIsNotNone(match, f"{function}.{parameter}")
+            return re.sub(r"\\s+", " ", match.group(1)).strip()
+
+        for function in ("ui_window_get_children", "ui_window_get_top_level_windows"):
+            with self.subTest(array_capacity=function):
+                description = parameter_doc(function, "capacity")
+                self.assertIn("element count", description)
+                self.assertIn("not a byte count", description)
+
+        typed_values = {
+            "ui_property_grid_append_bool": ("value", "Boolean property value", "zero means false"),
+            "ui_property_grid_append_int": ("value", "Signed 64-bit integer", "native long range"),
+            "ui_property_grid_append_float": ("value", "Floating-point property value", "must be finite"),
+            "ui_property_grid_get_bool": ("value", "Required output pointer", "0 or 1"),
+            "ui_property_grid_get_int": ("value", "Required output pointer", "int64_t"),
+            "ui_property_grid_get_float": ("value", "Required output pointer", "double"),
+        }
+        for function, (parameter, first, second) in typed_values.items():
+            with self.subTest(typed_value=function):
+                description = parameter_doc(function, parameter)
+                self.assertIn(first, description)
+                self.assertIn(second, description)
+                self.assertNotIn("UTF-8 text", description)
+
+        selection_index = parameter_doc("ui_selection_get_item_identity", "index")
+        self.assertIn("current native selection", selection_index)
+
+        queued_context = parameter_doc("post_to_gui", "user_data")
+        self.assertIn("until that callback runs", queued_context)
+        self.assertIn("no subscription", queued_context)
+
+        for function in (
+            "ui_menu_bind",
+            "ui_window_observe",
+            "ui_property_grid_bind_event",
+            "ui_property_grid_bind_changing_event",
+        ):
+            with self.subTest(callback_context=function):
+                description = parameter_doc(function, "user_data")
+                self.assertIn("until", description)
+                self.assertIn("may run more than once", description)
+
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         body = typedef_struct_body(source, "KUA_HostApi")
