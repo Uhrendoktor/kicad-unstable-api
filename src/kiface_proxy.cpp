@@ -438,8 +438,8 @@ public:
                 ? register_ui_handle(window, UiHandleKind::Window, observer.frame, window)
                 : register_ui_window(window, observer.frame);
             if (observer.callback && window_handle)
-                kua::proxy_internal::detail::invoke_extension_callback(
-                    "window observer", observer.callback, window_handle, event_kind, observer.user_data);
+                kua::proxy_internal::detail::invoke_extension_callback("window observer", observer.callback,
+                                                                       window_handle, event_kind, observer.user_data);
         }
 
         if (destroying)
@@ -1687,7 +1687,7 @@ int post_to_gui(KUA_GuiCallback callback, void* user_data)
     wxTheApp->CallAfter([deferred]() {
         if (g_gui_callbacks_enabled.load(std::memory_order_acquire))
             kua::proxy_internal::detail::invoke_extension_callback("post_to_gui", deferred->callback,
-                                                                  deferred->user_data);
+                                                                   deferred->user_data);
         delete deferred;
     });
     return 1;

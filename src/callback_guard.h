@@ -27,32 +27,23 @@ auto invoke_extension_callback(const char* callback_name, Callback callback, Arg
     static_assert(std::is_pointer_v<Callback> && std::is_function_v<std::remove_pointer_t<Callback>>,
                   "Extension callbacks must be plain C function pointers");
 
-    if (!callback)
-    {
+    if (!callback) {
         if constexpr (std::is_void_v<Result>)
             return;
         else
             return Result{};
     }
 
-    try
-    {
-        if constexpr (std::is_void_v<Result>)
-        {
+    try {
+        if constexpr (std::is_void_v<Result>) {
             callback(std::forward<Args>(args)...);
             return;
-        }
-        else
-        {
+        } else {
             return callback(std::forward<Args>(args)...);
         }
-    }
-    catch (const std::exception& error)
-    {
+    } catch (const std::exception& error) {
         report_extension_callback_exception(callback_name, error.what());
-    }
-    catch (...)
-    {
+    } catch (...) {
         report_extension_callback_exception(callback_name, "<non-standard exception>");
     }
 

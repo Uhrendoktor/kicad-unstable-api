@@ -165,8 +165,8 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
         // Extensions are invoked synchronously on the GUI thread. Production
         // callers defer this until initial frame UI setup has completed and
         // retain a weak wxWindow reference for the duration of the callback.
-        kua::proxy_internal::detail::invoke_extension_callback(
-            "on_editor_window_created", extension.api->on_editor_window_created, &context);
+        kua::proxy_internal::detail::invoke_extension_callback("on_editor_window_created",
+                                                               extension.api->on_editor_window_created, &context);
     }
 }
 
@@ -174,8 +174,8 @@ void notify_extensions_reset()
 {
     for (const auto& extension : g_extensions) {
         if (extension.handle && extension.api && extension.api->on_editor_reset)
-            kua::proxy_internal::detail::invoke_extension_callback(
-                "on_editor_reset", extension.api->on_editor_reset, current_editor_kind());
+            kua::proxy_internal::detail::invoke_extension_callback("on_editor_reset", extension.api->on_editor_reset,
+                                                                   current_editor_kind());
     }
 }
 

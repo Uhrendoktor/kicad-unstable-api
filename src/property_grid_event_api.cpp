@@ -35,10 +35,10 @@ void PropertyGridEventHandler::on_property_grid_changing_event(wxPropertyGridEve
 
         // A throwing callback returns zero from the guard and therefore vetoes
         // the change rather than committing a value the extension did not accept.
-        const int32_t decision = detail::invoke_extension_callback(
-            "PropertyGrid changing event", changing_callback, grid_handle,
-            property_name_utf8.data() ? property_name_utf8.data() : "",
-            proposed_value_utf8.data() ? proposed_value_utf8.data() : "", user_data);
+        const int32_t decision =
+            detail::invoke_extension_callback("PropertyGrid changing event", changing_callback, grid_handle,
+                                              property_name_utf8.data() ? property_name_utf8.data() : "",
+                                              proposed_value_utf8.data() ? proposed_value_utf8.data() : "", user_data);
 
         if (decision == 1) {
             event.Skip();
