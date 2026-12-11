@@ -167,6 +167,7 @@ bool g_window_event_filter_installed = false;
 
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
+void clear_selection_observers_for_frame(wxWindow* frame);
 
 uint64_t allocate_ui_token()
 {
