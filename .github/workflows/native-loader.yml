@@ -39,7 +39,7 @@ on:
       - refactor/extract-native-module-loader
       - refactor/extract-extension-runtime
       - refactor/extract-aui-mutations
-      - refactor/extract-sizer-api
+      - refactor/extract-menu-bar-submenu-ops
       - refactor/extract-window-construction-notebook-ops
       - refactor/centralize-ui-token-allocation
       - safety/catch-extension-callback-exceptions
@@ -99,7 +99,7 @@ jobs:
         github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
         github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
         github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
-        github.ref == 'refs/heads/refactor/extract-sizer-api' ||
+        github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
         github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
         github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
@@ -200,7 +200,7 @@ jobs:
          github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
          github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
          github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
-        github.ref == 'refs/heads/refactor/extract-sizer-api' ||
+        github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
          github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
          github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
          github.ref == 'refs/heads/safety/catch-extension-callback-exceptions'
