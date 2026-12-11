@@ -199,39 +199,33 @@ int32_t ui_menu_get_label(uint64_t menu_handle, int32_t id, char* buffer, uint32
     return 1;
 }
 
-
 bool native_menu_can_attach_submenu(wxMenu* parent, wxMenu* submenu, int32_t id)
 {
-    return parent && submenu && parent != submenu && !submenu->IsAttached() &&
-           !submenu->GetParent() && !parent->FindChildItem(id);
+    return parent && submenu && parent != submenu && !submenu->IsAttached() && !submenu->GetParent() &&
+           !parent->FindChildItem(id);
 }
 
-bool native_menu_can_attach_to_bar(wxMenu* menu)
-{
-    return menu && !menu->IsAttached() && !menu->GetParent();
-}
+bool native_menu_can_attach_to_bar(wxMenu* menu) { return menu && !menu->IsAttached() && !menu->GetParent(); }
 
-int32_t native_menu_append_submenu(wxMenu* parent, wxMenu* submenu, int32_t id,
-                                   const char* label, const char* help)
+int32_t native_menu_append_submenu(wxMenu* parent, wxMenu* submenu, int32_t id, const char* label, const char* help)
 {
     if (!parent || !submenu || !label)
         return -1;
 
-    wxMenuItem* item = parent->Append(id, wxString::FromUTF8(label), submenu,
-                                      wxString::FromUTF8(help ? help : ""));
+    wxMenuItem* item = parent->Append(id, wxString::FromUTF8(label), submenu, wxString::FromUTF8(help ? help : ""));
     return item ? 1 : 0;
 }
 
-int32_t native_menu_insert_submenu(wxMenu* parent, uint32_t index, wxMenu* submenu,
-                                   int32_t id, const char* label, const char* help)
+int32_t native_menu_insert_submenu(wxMenu* parent, uint32_t index, wxMenu* submenu, int32_t id, const char* label,
+                                   const char* help)
 {
     if (!parent || !submenu || !label)
         return -1;
     if (index > parent->GetMenuItemCount())
         return -1;
 
-    wxMenuItem* item = parent->Insert(index, id, wxString::FromUTF8(label),
-                                      submenu, wxString::FromUTF8(help ? help : ""));
+    wxMenuItem* item =
+        parent->Insert(index, id, wxString::FromUTF8(label), submenu, wxString::FromUTF8(help ? help : ""));
     return item ? 1 : 0;
 }
 
@@ -251,18 +245,15 @@ int32_t native_menu_bar_insert(wxMenuBar* bar, uint32_t index, wxMenu* menu, con
     return bar->Insert(index, menu, wxString::FromUTF8(title)) ? 1 : 0;
 }
 
-wxMenu* native_menu_bar_remove(wxMenuBar* bar, uint32_t index)
-{
-    return bar ? bar->Remove(index) : nullptr;
-}
+wxMenu* native_menu_bar_remove(wxMenuBar* bar, uint32_t index) { return bar ? bar->Remove(index) : nullptr; }
 
 wxMenu* native_menu_bar_get_menu(wxMenuBar* bar, uint32_t index)
 {
     return bar && index < bar->GetMenuCount() ? bar->GetMenu(index) : nullptr;
 }
 
-int32_t native_menu_bar_replace(wxMenuBar* bar, uint32_t index, wxMenu* menu,
-                                const char* title, wxMenu** displaced_menu)
+int32_t native_menu_bar_replace(wxMenuBar* bar, uint32_t index, wxMenu* menu, const char* title,
+                                wxMenu** displaced_menu)
 {
     if (!bar || !menu || !title || !displaced_menu)
         return -1;

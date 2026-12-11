@@ -882,9 +882,8 @@ int32_t ui_menu_append_submenu(uint64_t parent_menu_handle, uint64_t submenu_han
                                 &parent_entry, &submenu_entry) < 0)
         return -1;
 
-    const int32_t result = native_menu_append_submenu(
-        static_cast<wxMenu*>(parent_entry->pointer),
-        static_cast<wxMenu*>(submenu_entry->pointer), id, label, help);
+    const int32_t result = native_menu_append_submenu(static_cast<wxMenu*>(parent_entry->pointer),
+                                                      static_cast<wxMenu*>(submenu_entry->pointer), id, label, help);
     if (result != 1)
         return result;
 
@@ -906,9 +905,8 @@ int32_t ui_menu_insert_submenu(uint64_t parent_menu_handle, uint32_t index,
                                 &parent_entry, &submenu_entry) < 0)
         return -1;
 
-    const int32_t result = native_menu_insert_submenu(
-        static_cast<wxMenu*>(parent_entry->pointer), index,
-        static_cast<wxMenu*>(submenu_entry->pointer), id, label, help);
+    const int32_t result = native_menu_insert_submenu(static_cast<wxMenu*>(parent_entry->pointer), index,
+                                                      static_cast<wxMenu*>(submenu_entry->pointer), id, label, help);
     if (result != 1)
         return result;
 
@@ -931,8 +929,7 @@ int32_t ui_menu_bar_append(uint64_t menu_bar_handle, uint64_t menu_handle, const
     if (!native_menu_can_attach_to_bar(native_menu) || menu->menu_parent != 0)
         return -1;
 
-    const int32_t result = native_menu_bar_append(
-        static_cast<wxMenuBar*>(bar->pointer), native_menu, title);
+    const int32_t result = native_menu_bar_append(static_cast<wxMenuBar*>(bar->pointer), native_menu, title);
     if (result == 1)
         menu->menu_attached = true;
     return result;
@@ -954,8 +951,7 @@ int32_t ui_menu_bar_remove(uint64_t menu_bar_handle, uint32_t index)
     // Registration can rehash the handle map; owner metadata is copied first.
     void* frame = bar->frame;
     wxWindow* owner_window = bar->owner_window;
-    const uint64_t menu_handle =
-        register_ui_handle(menu, UiHandleKind::Menu, frame, owner_window);
+    const uint64_t menu_handle = register_ui_handle(menu, UiHandleKind::Menu, frame, owner_window);
     if (UiHandleEntry* removed = find_ui_handle(menu_handle, UiHandleKind::Menu))
     {
         removed->menu_owned = true;
@@ -1002,8 +998,8 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
     if (!native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
         return -1;
 
-    const int32_t result = native_menu_bar_insert(
-        static_cast<wxMenuBar*>(bar_entry->pointer), index, native_menu, title);
+    const int32_t result =
+        native_menu_bar_insert(static_cast<wxMenuBar*>(bar_entry->pointer), index, native_menu, title);
     if (result == 1)
         menu_entry->menu_attached = true;
     return result;
@@ -1030,8 +1026,8 @@ int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
     void* owning_frame = bar_entry->frame;
     wxWindow* owner_window = bar_entry->owner_window;
     wxMenu* displaced_menu = nullptr;
-    const int32_t result = native_menu_bar_replace(
-        static_cast<wxMenuBar*>(bar_entry->pointer), index, native_menu, title, &displaced_menu);
+    const int32_t result = native_menu_bar_replace(static_cast<wxMenuBar*>(bar_entry->pointer), index, native_menu,
+                                                   title, &displaced_menu);
     if (result != 1)
         return result;
 
