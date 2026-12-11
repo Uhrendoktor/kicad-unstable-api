@@ -28,6 +28,11 @@ namespace
 
 wxWindow* find_window(uint64_t handle) { return static_cast<wxWindow*>(resolve_window_access(handle)); }
 
+bool valid_notebook_page(wxNotebook* notebook, wxWindow* page, const char* label)
+{
+    return notebook && page && label && page->GetParent() == notebook;
+}
+
 } // namespace
 
 wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id,
@@ -67,7 +72,7 @@ wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id,
 int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page,
                                  const char* label, int32_t select)
 {
-    if (!notebook || !page || !label || page->GetParent() != notebook)
+    if (!valid_notebook_page(notebook, page, label))
         return -1;
 
     return notebook->AddPage(page, wxString::FromUTF8(label), select != 0) ? 1 : 0;
@@ -76,8 +81,7 @@ int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page,
 int32_t native_notebook_insert_page(wxNotebook* notebook, uint32_t index,
                                     wxWindow* page, const char* label, int32_t select)
 {
-    if (!notebook || !page || !label || page->GetParent() != notebook ||
-        index > notebook->GetPageCount())
+    if (!valid_notebook_page(notebook, page, label) || index > notebook->GetPageCount())
         return -1;
 
     return notebook->InsertPage(index, page, wxString::FromUTF8(label), select != 0) ? 1 : 0;
