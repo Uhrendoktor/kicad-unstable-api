@@ -107,7 +107,7 @@ class ApiDocumentationTests(unittest.TestCase):
         declaration = re.search(r"(?m)^[ \t]*int32_t\s*\(\s*\*ui_menu_bar_replace\)", block)
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(block, declaration.start())
-        normalized = re.sub(r"\\s+", " ", re.sub(r"\\n\\s*\\*\\s*", " ", comment))
+        normalized = re.sub(r"\s+", " ", re.sub(r"\n\s*\*\s*", " ", comment))
         self.assertIn("@return 1 on success", normalized)
         self.assertIn("-1 for invalid handles, index, output pointer or calling thread", normalized)
         brief = re.search(r"@brief\s+([\s\S]*?)(?=\n\s*\* @|\*/)", comment).group(1).strip()
