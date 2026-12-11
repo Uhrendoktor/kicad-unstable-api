@@ -24,6 +24,37 @@ def host_api_function_names() -> list[str]:
     )
 
 
+def typedef_struct_body(source: str, type_name: str) -> str:
+    match = re.search(
+        rf"typedef struct {re.escape(type_name)}\s*\{{(.*?)\}}\s*{re.escape(type_name)}\s*;",
+        source,
+        re.DOTALL,
+    )
+    if match is None:
+        raise AssertionError(f"Missing public structure: {type_name}")
+    return match.group(1)
+
+
+def preceding_doxygen_comment(source: str, position: int) -> str:
+    prefix = source[:position].rstrip()
+    if not prefix.endswith("*/"):
+        return ""
+    comment_start = prefix.rfind("/**")
+    return prefix[comment_start:] if comment_start >= 0 else ""
+
+
+def callback_parameter_names(parameter_text: str) -> list[str]:
+    if not parameter_text.strip() or parameter_text.strip() == "void":
+        return []
+    names = []
+    for parameter in parameter_text.split(","):
+        match = re.search(r"([A-Za-z_]\w*)\s*$", parameter.strip())
+        if match is None:
+            raise AssertionError(f"Could not identify parameter name in: {parameter!r}")
+        names.append(match.group(1))
+    return names
+
+
 class ApiDocumentationTests(unittest.TestCase):
     def test_reference_covers_every_host_function_exactly_once(self) -> None:
         functions = host_api_function_names()
@@ -35,64 +66,120 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertEqual(set(documented), set(functions))
         self.assertNotIn("${", reference, "Unresolved documentation template placeholder")
 
-    def test_every_host_function_has_a_doxygen_contract_comment(self) -> None:
+    def test_every_host_function_has_a_complete_doxygen_contract(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         start = source.index("typedef struct KUA_HostApi")
         end = source.index("} KUA_HostApi;", start)
         block = source[start:end]
-        declarations = list(re.finditer(
-            r"(?m)^([ \\t]*)(?:uint64_t|int32_t|void)\\s*\\(\\s*\\*(\\w+)\\s*\\)\\s*\\(([\\s\\S]*?)\\)\\s*;",
-            block,
-        ))
+        declarations = list(
+            re.finditer(
+                r"(?m)^([ \t]*)(?:uint64_t|int32_t|void)\s*"
+                r"\(\s*\*(\w+)\s*\)\s*\(([\s\S]*?)\)\s*;",
+                block,
+            )
+        )
         self.assertEqual(len(declarations), 165)
+
         for declaration in declarations:
-            prefix = block[:declaration.start()].rstrip()
-            with self.subTest(function=declaration.group(2)):
-                self.assertTrue(prefix.endswith("*/"), "Missing Doxygen comment")
-                comment_start = prefix.rfind("/**")
-                self.assertGreaterEqual(comment_start, 0)
-                comment = prefix[comment_start:]
+            function_name = declaration.group(2)
+            comment = preceding_doxygen_comment(block, declaration.start())
+            with self.subTest(function=function_name):
                 self.assertIn("@brief", comment)
                 self.assertIn("@details", comment)
                 self.assertIn("@return", comment)
-                params = [
-                    re.search(r"([A-Za-z_]\\w*)\\s*$", item.strip()).group(1)
-                    for item in declaration.group(3).split(",")
-                    if item.strip()
-                ]
-                documented = re.findall(r"@param\\s+([A-Za-z_]\\w*)", comment)
-                self.assertEqual(documented, params)
+                self.assertEqual(
+                    re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
+                    callback_parameter_names(declaration.group(3)),
+                )
 
-    def test_public_structs_and_callback_typedefs_have_doxygen_comments(self) -> None:
+    def test_extension_lifecycle_callback_fields_are_documented(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
-        for type_name in (
-            "KUA_EditorContext", "KUA_AuiPaneOptions", "KUA_AuiPaneState",
-            "KUA_AuiPaneDetails", "KUA_HostApi", "KUA_ExtensionApi",
-            "KUA_GuiCallback", "KUA_UiWindowEventCallback",
-            "KUA_UiPropertyGridEventCallback", "KUA_UiPropertyGridChangingCallback",
-            "KUA_GetExtensionApi",
-        ):
-            with self.subTest(type_name=type_name):
-                index = source.index(type_name)
-                prefix = source[:index].rstrip()
-                self.assertTrue(prefix.endswith("*/"))
-                self.assertIn("@brief", prefix[prefix.rfind("/**"):])
+        body = typedef_struct_body(source, "KUA_ExtensionApi")
+        declarations = list(
+            re.finditer(
+                r"(?m)^([ \t]*)(?:uint64_t|int32_t|void)\s*"
+                r"\(\s*\*(\w+)\s*\)\s*\(([\s\S]*?)\)\s*;",
+                body,
+            )
+        )
+        self.assertEqual(
+            {item.group(2) for item in declarations},
+            {"initialize", "on_editor_window_created", "on_editor_reset", "shutdown"},
+        )
+        for declaration in declarations:
+            comment = preceding_doxygen_comment(body, declaration.start())
+            with self.subTest(callback=declaration.group(2)):
+                self.assertIn("@brief", comment)
+                self.assertIn("@details", comment)
+                self.assertEqual(
+                    re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
+                    callback_parameter_names(declaration.group(3)),
+                )
 
-    def test_header_documents_struct_fields_and_enum_values(self) -> None:
+    def test_every_simple_public_struct_field_has_a_comment(self) -> None:
+        structure_names = (
+            "KUA_EditorContext",
+            "KUA_AuiPaneOptions",
+            "KUA_AuiPaneState",
+            "KUA_AuiPaneDetails",
+            "KUA_HostApi",
+            "KUA_ExtensionApi",
+        )
         source = HEADER.read_text(encoding="utf-8")
-        for name in (
-            "struct_size", "editor_kind", "frame", "canvas", "view", "host_build_tag",
-            "extension_id", "direction", "flags", "is_shown", "floating_x", "has_icon",
+        for type_name in structure_names:
+            body = typedef_struct_body(source, type_name)
+            for match in re.finditer(r"(?m)^([ \t]*)([^/\n][^;\n]*;)\s*$", body):
+                declaration = match.group(2).strip()
+                if "(*" in declaration:
+                    continue
+                field_match = re.search(r"([A-Za-z_]\w*)\s*;$", declaration)
+                if field_match is None:
+                    continue
+                field_name = field_match.group(1)
+                comment = preceding_doxygen_comment(body, match.start())
+                with self.subTest(struct=type_name, field=field_name):
+                    self.assertIn("@brief", comment)
+
+    def test_public_structs_and_callback_typedefs_have_type_documentation(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        type_declarations = (
+            "typedef struct KUA_EditorContext",
+            "typedef struct KUA_AuiPaneOptions",
+            "typedef struct KUA_AuiPaneState",
+            "typedef struct KUA_AuiPaneDetails",
+            "typedef struct KUA_HostApi",
+            "typedef struct KUA_ExtensionApi",
+            "typedef void (*KUA_GuiCallback)",
+            "typedef void (*KUA_UiWindowEventCallback)",
+            "typedef void (*KUA_UiPropertyGridEventCallback)",
+            "typedef int32_t (*KUA_UiPropertyGridChangingCallback)",
+            "typedef const KUA_ExtensionApi* (*KUA_GetExtensionApi)",
+        )
+        for declaration in type_declarations:
+            index = source.index(declaration)
+            with self.subTest(declaration=declaration):
+                comment = preceding_doxygen_comment(source, index)
+                self.assertIn("@brief", comment)
+                self.assertIn("@details", comment)
+
+    def test_every_named_enum_value_has_a_comment(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        values = list(re.finditer(r"(?m)^([ \t]*)(KUA_[A-Z0-9_]+)\s*=", source))
+        self.assertGreaterEqual(len(values), 60)
+        for value in values:
+            comment = preceding_doxygen_comment(source, value.start())
+            with self.subTest(value=value.group(2)):
+                self.assertIn("@brief", comment)
+
+    def test_public_abi_constants_have_comments(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        for declaration in (
+            "#define KUA_EXTENSION_ABI_V1",
+            "#  define KUA_EXTENSION_EXPORT",
         ):
-            with self.subTest(field=name):
-                self.assertRegex(source, rf"/\\*\\* @brief [^\\n]+ \\*/\\n[ \\t]*[^\\n;]+\\b{name}\\s*;")
-        for value in (
-            "KUA_EDITOR_SCHEMATIC", "KUA_EDITOR_PCB", "KUA_UI_WINDOW_DESTROYING",
-            "KUA_UI_MENU_RADIO", "KUA_AUI_FLOATING", "KUA_AUI_PANE_PRESET_TOOLBAR",
-            "KUA_AUI_INSERT_DOCK", "KUA_AUI_CLOSE_BUTTON",
-        ):
-            with self.subTest(value=value):
-                self.assertRegex(source, rf"/\\*\\* @brief [^\\n]+ \\*/\\n[ \\t]*{value}\\s*=")
+            index = source.index(declaration)
+            with self.subTest(declaration=declaration):
+                self.assertIn("@brief", preceding_doxygen_comment(source, index))
 
     def test_developer_guide_documents_core_abi_contracts(self) -> None:
         guide = GUIDE.read_text(encoding="utf-8")
