@@ -212,8 +212,8 @@ class ApiDocumentationTests(unittest.TestCase):
             ("ui_sizer_create", "orientation"): ("wxHORIZONTAL", "wxVERTICAL"),
             ("ui_sizer_create", "rows"): ("fixed row count", "At least one of rows or cols must be positive"),
             ("ui_sizer_create", "cols"): ("fixed column count", "At least one of rows or cols must be positive"),
-            ("ui_sizer_create", "vgap"): ("Vertical gap", "Ignored for a box sizer"),
-            ("ui_sizer_create", "hgap"): ("Horizontal gap", "Ignored for a box sizer"),
+            ("ui_sizer_create", "vgap"): ("vertical gap", "Ignored for a box sizer"),
+            ("ui_sizer_create", "hgap"): ("horizontal gap", "Ignored for a box sizer"),
             ("ui_sizer_add", "proportion"): ("Non-negative", "Negative values are rejected"),
             ("ui_sizer_add", "flags"): ("Native wxSizer item flags", "passed unchanged to wxSizer", "Use values matching the wxWidgets build bundled with KiCad"),
             ("ui_sizer_add", "border"): ("Non-negative border width in pixels", "negative values are rejected"),
@@ -249,7 +249,7 @@ class ApiDocumentationTests(unittest.TestCase):
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         declaration = re.search(r"(?m)^[ \t]*uint64_t\s*\(\s*\*ui_sizer_create\s*\)", host)
         self.assertIsNotNone(declaration)
-        comment = preceding_doxygen_comment(host, declaration.start())
+        comment = re.sub(r"\\s+", " ", preceding_doxygen_comment(host, declaration.start()))
         self.assertIn("invalid box orientation", comment)
         self.assertIn("both flex-grid dimensions being zero", comment)
         self.assertIn("off the GUI thread", comment)
