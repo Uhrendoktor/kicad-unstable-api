@@ -566,16 +566,18 @@ typedef struct KUA_HostApi
      */
     uint64_t (*ui_window_get_handle)(void* borrowed_native_window);
     /**
-     * @brief Create a supported child window/control under an existing KUA window handle.
-     * @param parent Opaque parent handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param kind Value from the relevant KUA enum (for example KUA_UiWindowKind, KUA_UiMenuItemKind or
-     * KUA_UiSizerKind).
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
-     * @param text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param style Native wxWidgets style bitmask for the requested control.
-     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
-     * wrapped. The handle is editor/owner scoped.
+     * @brief Create a supported native child window/control under an existing KUA window.
+     * @param parent Live KUA window handle for the native parent; the new handle inherits its editor scope.
+     * @param kind One of the supported `KUA_UiWindowKind` values: PANEL, DIALOG, FRAME, NOTEBOOK, STATIC_TEXT,
+     * BUTTON, TEXT_CTRL, CHECK_BOX or CHOICE. Other values are rejected.
+     * @param id Native wxWindow identifier; `-1` selects `wxID_ANY`.
+     * @param text Optional UTF-8 label/title/value consumed during construction. It is used by DIALOG, FRAME,
+     * STATIC_TEXT, BUTTON, TEXT_CTRL and CHECK_BOX; other kinds ignore it.
+     * @param style Native wxWindow style flags used by DIALOG, FRAME and NOTEBOOK. Other kinds use their native
+     * default constructor styles.
+     * @return Returns a nonzero editor-scoped handle when the native child is created and registered; returns `0`
+     * for a call off the GUI thread, an invalid parent handle, an unsupported kind, or native creation/registration
+     * failure.
      */
     uint64_t (*ui_window_create)(uint64_t parent, uint32_t kind, int32_t id,
                                  const char* text, int32_t style);
@@ -694,40 +696,40 @@ typedef struct KUA_HostApi
 
     /**
      * @brief Append a page window to a native wxNotebook.
-     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param page Opaque page handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
-     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param select Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
-     * operation documents a stricter convention.
-     * @return Returns `1` when the native operation succeeds, `0` when wxNotebook::AddPage() returns false, and `-1`
-     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @param notebook Live notebook handle.
+     * @param page Live page-window handle belonging to the same editor frame; the page must be a direct child of the
+     * notebook.
+     * @param label UTF-8 page label consumed during this call; the host does not retain the caller's string buffer.
+     * @param select Boolean represented as int32_t; zero leaves the current selection unchanged, nonzero selects the
+     * appended page.
+     * @return Returns `1` when wxNotebook::AddPage() succeeds and `0` when it returns false; returns `-1` for
+     * invalid notebook/page handles or types, different editor frames, a page that is not a direct notebook child,
+     * a null label, or a call off the GUI thread.
      */
     int32_t (*ui_notebook_add_page)(uint64_t notebook, uint64_t page,
                                     const char* label, int32_t select);
     /**
-     * @brief Insert a page window at a specific index.
-     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @param page Opaque page handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
-     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param select Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
-     * operation documents a stricter convention.
-     * @return Returns `1` when the native operation succeeds, `0` when wxNotebook::InsertPage() returns false, and `-1`
-     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @brief Insert a page window at a specific index in a native wxNotebook.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based insertion index in the inclusive range `0..page_count`.
+     * @param page Live page-window handle belonging to the same editor frame; the page must be a direct child of the
+     * notebook.
+     * @param label UTF-8 page label consumed during this call; the host does not retain the caller's string buffer.
+     * @param select Boolean represented as int32_t; zero leaves the current selection unchanged, nonzero selects the
+     * inserted page.
+     * @return Returns `1` when wxNotebook::InsertPage() succeeds and `0` when it returns false; returns `-1` for
+     * invalid notebook/page handles or types, different editor frames, an index greater than page_count, a page that
+     * is not a direct notebook child, a null label, or a call off the GUI thread.
      */
     int32_t (*ui_notebook_insert_page)(uint64_t notebook, uint32_t index, uint64_t page,
                                        const char* label, int32_t select);
     /**
-     * @brief Detach a page without destroying its window.
-     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @return Returns `1` when the native operation succeeds, `0` when wxNotebook::RemovePage() returns false, and `-1`
-     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @brief Detach a page from a notebook without destroying its window or KUA handle.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based index in the current range `0..page_count-1`.
+     * @return Returns `1` when wxNotebook::RemovePage() succeeds and the page remains alive, and `0` when the native
+     * call returns false; returns `-1` for an invalid notebook handle/type, an index outside the current page range,
+     * or a call off the GUI thread.
      */
     int32_t (*ui_notebook_remove_page)(uint64_t notebook, uint32_t index);
     /**
@@ -1423,12 +1425,12 @@ typedef struct KUA_HostApi
     int32_t (*ui_notebook_set_page_text)(uint64_t notebook, uint32_t index,
                                          const char* text);
     /**
-     * @brief Delete a page and destroy its window.
-     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @return Returns `1` when the native operation succeeds, `0` when wxNotebook::DeletePage() returns false, and `-1`
-     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @brief Delete a page from a notebook and destroy its native window.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based index in the current range `0..page_count-1`.
+     * @return Returns `1` when wxNotebook::DeletePage() succeeds and the page's window-destroy hook invalidates its
+     * KUA handles, and `0` when the native call returns false; returns `-1` for an invalid notebook handle/type, an
+     * index outside the current page range, or a call off the GUI thread.
      */
     int32_t (*ui_notebook_delete_page)(uint64_t notebook, uint32_t index);
 
