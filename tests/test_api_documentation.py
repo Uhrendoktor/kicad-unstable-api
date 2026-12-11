@@ -157,7 +157,7 @@ class ApiDocumentationTests(unittest.TestCase):
 
         def parameter_doc(function: str, parameter: str) -> str:
             declaration = re.search(
-                r"\(\s*\*" + re.escape(function) + r"\s*\)",
+                r"(?m)^[ \\t]*(?:uint64_t|int32_t|void)\\s*\\(\\s*\\*" + re.escape(function) + r"\\s*\\)",
                 host,
             )
             self.assertIsNotNone(declaration, function)
