@@ -160,8 +160,7 @@ uint64_t allocate_ui_token()
 {
     // All public UI handles and callback/observer tokens share one ID space.
     // Check every live registry so counter wrap cannot alias an active object.
-    for (;;)
-    {
+    for (;;) {
         const uint64_t candidate = g_next_ui_handle++;
         if (candidate == 0)
             continue;
