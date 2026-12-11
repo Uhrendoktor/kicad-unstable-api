@@ -18,9 +18,7 @@ bool sizer_contains(wxSizer* root, wxSizer* target)
         return true;
 
     const wxSizerItemList& children = root->GetChildren();
-    for (wxSizerItemList::compatibility_iterator node = children.GetFirst();
-         node; node = node->GetNext())
-    {
+    for (wxSizerItemList::compatibility_iterator node = children.GetFirst(); node; node = node->GetNext()) {
         wxSizerItem* item = node->GetData();
         if (item && item->IsSizer() && sizer_contains(item->GetSizer(), target))
             return true;
@@ -35,21 +33,15 @@ bool sizer_windows_belong_to_editor(wxSizer* sizer, wxWindow* owner_window)
         return false;
 
     const wxSizerItemList& children = sizer->GetChildren();
-    for (wxSizerItemList::compatibility_iterator node = children.GetFirst();
-         node; node = node->GetNext())
-    {
+    for (wxSizerItemList::compatibility_iterator node = children.GetFirst(); node; node = node->GetNext()) {
         wxSizerItem* item = node->GetData();
         if (!item)
             continue;
 
-        if (item->IsWindow())
-        {
+        if (item->IsWindow()) {
             if (!window_belongs_to_editor_access(item->GetWindow(), owner_window))
                 return false;
-        }
-        else if (item->IsSizer() &&
-                 !sizer_windows_belong_to_editor(item->GetSizer(), owner_window))
-        {
+        } else if (item->IsSizer() && !sizer_windows_belong_to_editor(item->GetSizer(), owner_window)) {
             return false;
         }
     }
@@ -59,8 +51,7 @@ bool sizer_windows_belong_to_editor(wxSizer* sizer, wxWindow* owner_window)
 
 } // namespace
 
-void* create_native_sizer(uint32_t kind, int32_t orientation,
-                          int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
+void* create_native_sizer(uint32_t kind, int32_t orientation, int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
 {
     if (kind == KUA_UI_SIZER_BOX)
         return new wxBoxSizer(orientation);
@@ -71,8 +62,7 @@ void* create_native_sizer(uint32_t kind, int32_t orientation,
     return nullptr;
 }
 
-int32_t ui_sizer_add(uint64_t sizer_handle, uint64_t child_handle,
-                     int32_t proportion, int32_t flags, int32_t border)
+int32_t ui_sizer_add(uint64_t sizer_handle, uint64_t child_handle, int32_t proportion, int32_t flags, int32_t border)
 {
     SizerAddAccess access{};
     if (resolve_sizer_add_access(sizer_handle, child_handle, &access) != 1)
@@ -82,8 +72,7 @@ int32_t ui_sizer_add(uint64_t sizer_handle, uint64_t child_handle,
     if (!sizer)
         return -1;
 
-    if (access.child_kind == SizerChildKind::Window)
-    {
+    if (access.child_kind == SizerChildKind::Window) {
         auto* child_window = static_cast<wxWindow*>(access.child);
         // wxWindow permits membership in only one sizer. Check before Add():
         // wxSizer::DoInsert() can continue after SetContainingSizer() rejects
@@ -96,9 +85,7 @@ int32_t ui_sizer_add(uint64_t sizer_handle, uint64_t child_handle,
             return -1;
 
         sizer->Add(child_window, proportion, flags, border);
-    }
-    else if (access.child_kind == SizerChildKind::Sizer)
-    {
+    } else if (access.child_kind == SizerChildKind::Sizer) {
         auto* child_sizer = static_cast<wxSizer*>(access.child);
         // Sizer trees are single-parent. Track the relation even before the
         // root is attached to a window; owner_window alone cannot detect an
@@ -113,9 +100,7 @@ int32_t ui_sizer_add(uint64_t sizer_handle, uint64_t child_handle,
         record_sizer_parent(child_handle, sizer);
         if (access.sizer_owner_window)
             set_sizer_tree_owner(child_sizer, access.sizer_owner_window, access.sizer_frame);
-    }
-    else
-    {
+    } else {
         return -1;
     }
 
@@ -141,8 +126,7 @@ int32_t ui_window_set_sizer(uint64_t window_handle, uint64_t sizer_handle)
     // SetSizer() deletes the old root by default. Neither tree may contain the
     // other during replacement, otherwise deleting the old root would leave
     // an item in the new tree pointing at freed memory.
-    if (old_sizer && (sizer_contains(old_sizer, new_sizer) ||
-                      sizer_contains(new_sizer, old_sizer)))
+    if (old_sizer && (sizer_contains(old_sizer, new_sizer) || sizer_contains(new_sizer, old_sizer)))
         return -1;
 
     // wxWidgets asserts that every sizer-managed window is a descendant of

@@ -632,9 +632,8 @@ uint64_t ui_sizer_create(uint32_t kind, int32_t orientation,
 {
     if (!on_gui_thread())
         return 0;
-    return register_ui_handle(
-        kua::proxy_internal::create_native_sizer(kind, orientation, rows, cols, vgap, hgap),
-        UiHandleKind::Sizer, nullptr);
+    return register_ui_handle(kua::proxy_internal::create_native_sizer(kind, orientation, rows, cols, vgap, hgap),
+                              UiHandleKind::Sizer, nullptr);
 }
 
 void set_sizer_owner_recursive(wxSizer* sizer, wxWindow* owner_window, void* frame)
@@ -1978,16 +1977,14 @@ int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,
     return 1;
 }
 
-int32_t resolve_sizer_add_access(uint64_t sizer_handle, uint64_t child_handle,
-                                 SizerAddAccess* access)
+int32_t resolve_sizer_add_access(uint64_t sizer_handle, uint64_t child_handle, SizerAddAccess* access)
 {
     if (!access || !on_gui_thread())
         return -1;
 
     UiHandleEntry* sizer_entry = find_ui_handle(sizer_handle, UiHandleKind::Sizer);
     const auto child_it = g_ui_handles.find(child_handle);
-    if (!sizer_entry || !sizer_entry->pointer || child_it == g_ui_handles.end() ||
-        !child_it->second.pointer)
+    if (!sizer_entry || !sizer_entry->pointer || child_it == g_ui_handles.end() || !child_it->second.pointer)
         return -1;
 
     SizerChildKind child_kind{};
@@ -1999,20 +1996,17 @@ int32_t resolve_sizer_add_access(uint64_t sizer_handle, uint64_t child_handle,
         return -1;
 
     const UiHandleEntry& child_entry = child_it->second;
-    *access = {
-        sizer_entry->pointer,
-        child_entry.pointer,
-        sizer_entry->owner_window,
-        sizer_entry->frame,
-        child_entry.owner_window,
-        child_entry.parent_sizer,
-        child_kind
-    };
+    *access = {sizer_entry->pointer,
+               child_entry.pointer,
+               sizer_entry->owner_window,
+               sizer_entry->frame,
+               child_entry.owner_window,
+               child_entry.parent_sizer,
+               child_kind};
     return 1;
 }
 
-int32_t resolve_sizer_window_access(uint64_t window_handle, uint64_t sizer_handle,
-                                    SizerWindowAccess* access)
+int32_t resolve_sizer_window_access(uint64_t window_handle, uint64_t sizer_handle, SizerWindowAccess* access)
 {
     if (!access || !on_gui_thread())
         return -1;
@@ -2022,21 +2016,15 @@ int32_t resolve_sizer_window_access(uint64_t window_handle, uint64_t sizer_handl
     if (!window_entry || !window_entry->pointer || !sizer_entry || !sizer_entry->pointer)
         return -1;
 
-    *access = {
-        window_entry->pointer,
-        sizer_entry->pointer,
-        window_entry->frame,
-        sizer_entry->owner_window,
-        sizer_entry->parent_sizer
-    };
+    *access = {window_entry->pointer, sizer_entry->pointer, window_entry->frame, sizer_entry->owner_window,
+               sizer_entry->parent_sizer};
     return 1;
 }
 
 bool window_belongs_to_editor_access(void* window, void* editor_frame)
 {
     return window && editor_frame &&
-           window_belongs_to_editor(static_cast<wxWindow*>(window),
-                                    static_cast<wxWindow*>(editor_frame));
+           window_belongs_to_editor(static_cast<wxWindow*>(window), static_cast<wxWindow*>(editor_frame));
 }
 
 void record_sizer_parent(uint64_t child_handle, void* parent_sizer)
@@ -2054,8 +2042,7 @@ void set_sizer_tree_owner(void* sizer, void* owner_window, void* frame)
     if (!on_gui_thread() || !sizer || !owner_window)
         return;
 
-    set_sizer_owner_recursive(static_cast<wxSizer*>(sizer),
-                              static_cast<wxWindow*>(owner_window), frame);
+    set_sizer_owner_recursive(static_cast<wxSizer*>(sizer), static_cast<wxWindow*>(owner_window), frame);
 }
 
 void forget_sizer_tree_handles(void* sizer)
