@@ -346,7 +346,7 @@ void shutdown()
     const int32_t submenu_stale = state.host && state.host->ui_menu_get_item_count && state.shutdown_attached_submenu
                                       ? state.host->ui_menu_get_item_count(state.shutdown_attached_submenu)
                                       : -999;
-    char details[224]{};
+    char details[320]{};
     std::snprintf(details, sizeof(details),
                   "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|selection_observer_cleanup=%d",
                   attached_stale, detached_stale, submenu_stale,
