@@ -129,11 +129,11 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_window_destroy` | Returns `1` when the native operation succeeds, `0` when wxWindow::Destroy() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
 | `host->ui_window_layout` | Returns `1` when the native operation succeeds, `0` when wxWindow::Layout() returns false for the valid window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->ui_notebook_add_page` | Returns `1` when the native operation succeeds, `0` when wxNotebook::AddPage() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->ui_notebook_insert_page` | Returns `1` when the native operation succeeds, `0` when wxNotebook::InsertPage() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->ui_notebook_remove_page` | Returns `1` when the native operation succeeds, `0` when wxNotebook::RemovePage() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_notebook_add_page` | Returns `1` when wxNotebook::AddPage() succeeds and `0` when it returns false; returns `-1` for invalid notebook/page handles or types, different editor frames, a page that is not a direct notebook child, a null label, or a call off the GUI thread. |
+| `host->ui_notebook_insert_page` | Returns `1` when wxNotebook::InsertPage() succeeds and `0` when it returns false; returns `-1` for invalid notebook/page handles or types, different editor frames, an index greater than page_count, a page that is not a direct notebook child, a null label, or a call off the GUI thread. |
+| `host->ui_notebook_remove_page` | Returns `1` when wxNotebook::RemovePage() succeeds and the page remains alive, and `0` when the native call returns false; returns `-1` for an invalid notebook handle/type, an index outside the current page range, or a call off the GUI thread. |
 | `host->ui_notebook_set_page_text` | Returns `1` when the native operation succeeds, `0` when wxNotebook::SetPageText() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->ui_notebook_delete_page` | Returns `1` when the native operation succeeds, `0` when wxNotebook::DeletePage() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->ui_notebook_delete_page` | Returns `1` when wxNotebook::DeletePage() succeeds and the page's window-destroy hook invalidates its KUA handles, and `0` when the native call returns false; returns `-1` for an invalid notebook handle/type, an index outside the current page range, or a call off the GUI thread. |
 | `host->ui_menu_bar_append` | Returns `1` when the native operation succeeds, `0` when wxMenuBar::Append() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->ui_menu_bar_remove` | Returns `1` when the native operation succeeds, `0` when wxMenuBar::Remove(index) returns no detached wxMenu (for example, the index is not populated), and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->ui_menu_bar_insert` | Returns `1` when the native operation succeeds, `0` when wxMenuBar::Insert() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
@@ -238,7 +238,7 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | Function | Contract |
 |---|---|
 | `host->ui_window_get_handle` | Wrap a borrowed native wxWindow in a frame-scoped opaque handle. |
-| `host->ui_window_create` | Create a supported child window/control under an existing KUA window handle. |
+| `host->ui_window_create` | Create a supported native child window using a `KUA_UiWindowKind`; the returned handle inherits the parent's editor scope. `id == -1` selects `wxID_ANY`. The `style` value is consumed only by dialog, frame and notebook constructors. |
 | `host->ui_window_destroy` | Request native destruction and invalidate KUA handles for the destroyed window tree. |
 | `host->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
 | `host->ui_window_get_children` | Enumerate current child windows; returns the total count and writes up to `capacity` handles. |
@@ -282,16 +282,16 @@ Notebook page handles are borrowed from the native notebook after lookup. `remov
 
 | Function | Contract |
 |---|---|
-| `host->ui_notebook_add_page` | Append a page window to a native wxNotebook. |
-| `host->ui_notebook_insert_page` | Insert a page window at a specific index. |
-| `host->ui_notebook_remove_page` | Detach a page without destroying its window. |
+| `host->ui_notebook_add_page` | Append a live direct child window from the same editor frame to a `wxNotebook`; the page handle remains valid. |
+| `host->ui_notebook_insert_page` | Insert a live direct child window from the same editor frame at an index from zero through the current page count. |
+| `host->ui_notebook_remove_page` | Detach a page without destroying the native window or invalidating its KUA handle. |
 | `host->ui_notebook_get_page_count` | Return the current page count. |
 | `host->ui_notebook_set_selection` | Select a page by index. |
 | `host->ui_notebook_get_page_text` | Copy a page label into a bounded UTF-8 buffer. |
 | `host->ui_notebook_get_page` | Return a borrowed opaque handle for a page window by index. |
 | `host->ui_notebook_get_selection` | Return the current page index or wxNOT_FOUND. |
 | `host->ui_notebook_set_page_text` | Change a page label. |
-| `host->ui_notebook_delete_page` | Delete a page and destroy its window. |
+| `host->ui_notebook_delete_page` | Delete a page and destroy its native window; the normal window-destroy hook invalidates its KUA handles. |
 
 ### Menus and command bindings
 

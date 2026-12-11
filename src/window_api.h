@@ -2,12 +2,26 @@
 
 #include <cstdint>
 
+class wxNotebook;
+class wxSizer;
+class wxWindow;
+
 namespace kua::proxy_internal
 {
 
 // Return a borrowed wxWindow owned by the proxy runtime. The pointer is valid
 // only for the current synchronous GUI-thread call; handle ownership stays here.
 void* resolve_window_access(uint64_t window_handle);
+
+// Native construction/mutation helpers operate only on pointers already
+// resolved by the proxy. They never register, retain or destroy KUA handles.
+wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id, const char* text, int32_t style);
+
+int32_t native_notebook_add_page(wxNotebook* notebook, wxWindow* page, const char* label, int32_t select);
+int32_t native_notebook_insert_page(wxNotebook* notebook, uint32_t index, wxWindow* page, const char* label,
+                                    int32_t select);
+int32_t native_notebook_remove_page(wxNotebook* notebook, uint32_t index);
+int32_t native_notebook_delete_page(wxNotebook* notebook, uint32_t index);
 
 int32_t ui_window_show(uint64_t handle, int32_t show);
 

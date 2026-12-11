@@ -103,6 +103,73 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
                 self.assertIn(resolver, body)
 
 
+    def test_native_window_construction_and_notebook_mutations_live_in_window_module(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "window_api.cpp").read_text(encoding="utf-8")
+        header = (SRC / "window_api.h").read_text(encoding="utf-8")
+
+        create = extract_function_body(proxy, "uint64_t ui_window_create(")
+        self.assertIn("create_native_window(", create)
+        self.assertIn("register_ui_window(", create)
+        self.assertIn("parent_entry->frame", create)
+        self.assertNotIn("new wx", create)
+        self.assertNotIn("switch (kind)", create)
+        native_create = extract_function_body(api, "wxWindow* create_native_window(")
+        for constructor in (
+            "new wxPanel(", "new wxDialog(", "new wxFrame(", "new wxNotebook(",
+            "new wxStaticText(", "new wxButton(", "new wxTextCtrl(", "new wxCheckBox(", "new wxChoice(",
+        ):
+            with self.subTest(constructor=constructor):
+                self.assertIn(constructor, native_create)
+        self.assertIn("create_native_window(", header)
+
+        operations = {
+            "ui_notebook_add_page": ("native_notebook_add_page(", "AddPage("),
+            "ui_notebook_insert_page": ("native_notebook_insert_page(", "InsertPage("),
+            "ui_notebook_remove_page": ("native_notebook_remove_page(", "RemovePage("),
+            "ui_notebook_delete_page": ("native_notebook_delete_page(", "DeletePage("),
+        }
+        for name, (helper, native_method) in operations.items():
+            with self.subTest(operation=name):
+                proxy_body = extract_function_body(proxy, f"int32_t {name}(")
+                self.assertIn(helper, proxy_body)
+                self.assertNotIn(native_method, proxy_body)
+                native_body = extract_function_body(api, f"int32_t {helper.rstrip('(')}(")
+                self.assertIn(native_method, native_body)
+                self.assertIn(helper, header)
+
+    def test_notebook_handle_resolution_keeps_editor_scope_and_page_lifetime_in_proxy(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "window_api.cpp").read_text(encoding="utf-8")
+        resolver = extract_function_body(proxy, "bool resolve_notebook_page_access(")
+        self.assertIn("on_gui_thread()", resolver)
+        self.assertIn("find_ui_handle(notebook_handle", resolver)
+        self.assertIn("find_ui_handle(page_handle", resolver)
+        self.assertIn("notebook_entry->frame != page_entry->frame", resolver)
+
+        for name in ("ui_notebook_add_page", "ui_notebook_insert_page"):
+            body = extract_function_body(proxy, f"int32_t {name}(")
+            self.assertIn("resolve_notebook_page_access(", body)
+
+        native_add = extract_function_body(api, "int32_t native_notebook_add_page(")
+        native_insert = extract_function_body(api, "int32_t native_notebook_insert_page(")
+        self.assertIn("valid_notebook_page(notebook, page, label)", native_add)
+        self.assertIn("valid_notebook_page(notebook, page, label)", native_insert)
+        page_validation = extract_function_body(api, "bool valid_notebook_page(")
+        self.assertIn("page->GetParent() == notebook", page_validation)
+        self.assertIn("index > notebook->GetPageCount()", native_insert)
+        native_remove = extract_function_body(api, "int32_t native_notebook_remove_page(")
+        native_delete = extract_function_body(api, "int32_t native_notebook_delete_page(")
+        self.assertIn("index >= notebook->GetPageCount()", native_remove)
+        self.assertIn("index >= notebook->GetPageCount()", native_delete)
+
+        # Remove detaches the page and retains the handle; Delete triggers the
+        # normal wxEVT_DESTROY cleanup path. Neither lifetime registry moves.
+        self.assertIn("RemovePage(index)", native_remove)
+        self.assertIn("DeletePage(index)", native_delete)
+        self.assertIn("install_ui_window_destroy_hook", proxy)
+        self.assertNotIn("g_ui_handles", api)
+
     def test_sizer_native_operations_live_behind_typed_proxy_resolvers(self) -> None:
         proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
         api = (SRC / "sizer_api.cpp").read_text(encoding="utf-8")
