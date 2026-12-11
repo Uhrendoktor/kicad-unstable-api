@@ -109,7 +109,7 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
 
         for source, direct_calls in (
             (proxy, ("callback(user_data)", "observer.callback(", "deferred->callback(")),
-            (runtime, ("api->initialize(", "extension.api->on_editor_window_created(",
+            (runtime, ("get_api(KUA_EXTENSION_ABI_V1)", "api->initialize(", "extension.api->on_editor_window_created(",
                        "extension.api->on_editor_reset(", "it->api->shutdown(")),
             (property_events, ("callback(grid_handle,", "changing_callback(")),
         ):
