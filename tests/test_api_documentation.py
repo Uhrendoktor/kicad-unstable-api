@@ -125,7 +125,7 @@ class ApiDocumentationTests(unittest.TestCase):
         members = re.findall(r"(?m)^\| `host->([A-Za-z_]\w*)` \|", section)
         reference_contracts = {
             match.group(1): match.group(2)
-            for match in re.finditer(r"(?m)^\| \`host->([A-Za-z_]\w*)\` \| (.*) \|$", section)
+            for match in re.finditer(r"(?m)^\| `host->([A-Za-z_]\w*)` \| (.*) \|$", section)
         }
         self.assertEqual(set(members), set(reference_contracts))
         self.assertEqual(len(members), 117)
