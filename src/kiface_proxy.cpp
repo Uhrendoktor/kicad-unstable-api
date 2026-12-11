@@ -32,6 +32,7 @@
 #include <wx/propgrid/propgrid.h>
 #include <wx/propgrid/advprops.h>
 #include <widgets/properties_panel.h>
+#include <tool/selection.h>
 #include <view/view.h>
 #include <view/view_overlay.h>
 #include <geometry/eda_angle.h>
@@ -647,12 +648,19 @@ void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_k
     if (!on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
         return;
 
-    const int32_t selection_count = kua::proxy_internal::ui_selection_get_count(editor_frame_handle);
-    if (selection_count < 0)
+    kua::proxy_internal::EditorFrameAccess access{};
+    if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
         return;
+
+    auto* frame = static_cast<EDA_DRAW_FRAME*>(access.frame);
+    const size_t native_count = frame->GetCurrentSelection().GetSize();
+    if (native_count > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return;
+    const int32_t selection_count = static_cast<int32_t>(native_count);
 
     struct CallbackSnapshot
     {
+        uint64_t token{};
         KUA_UiSelectionEventCallback callback{};
         void* user_data{};
     };
@@ -663,13 +671,20 @@ void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_k
     {
         (void)token;
         if (observer.editor_frame_handle == editor_frame_handle && observer.callback)
-            callbacks.push_back({observer.callback, observer.user_data});
+            callbacks.push_back({token, observer.callback, observer.user_data});
     }
 
     // Snapshot before invoking extension code: callbacks may unobserve themselves
     // or other observers, or register additional observers reentrantly.
     for (const CallbackSnapshot& snapshot : callbacks)
     {
+        // An earlier observer may have removed this token reentrantly.
+        const auto current = g_selection_observers.find(snapshot.token);
+        if (current == g_selection_observers.end() ||
+            current->second.callback != snapshot.callback ||
+            current->second.user_data != snapshot.user_data)
+            continue;
+
         kua::proxy_internal::detail::invoke_extension_callback(
             "native selection observer", snapshot.callback,
             editor_frame_handle, event_kind, selection_count, snapshot.user_data);
