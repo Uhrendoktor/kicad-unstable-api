@@ -51,13 +51,22 @@ bool sizer_windows_belong_to_editor(wxSizer* sizer, wxWindow* owner_window)
 
 } // namespace
 
-void* create_native_sizer(uint32_t kind, int32_t orientation, int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
+wxSizer* create_native_sizer(uint32_t kind, int32_t orientation, int32_t rows, int32_t cols,
+                             int32_t vgap, int32_t hgap)
 {
     if (kind == KUA_UI_SIZER_BOX)
-        return new wxBoxSizer(orientation);
+    {
+        if (orientation != wxHORIZONTAL && orientation != wxVERTICAL)
+            return nullptr;
 
-    if (kind == KUA_UI_SIZER_FLEX_GRID && rows >= 0 && cols >= 0 && vgap >= 0 && hgap >= 0)
+        return new wxBoxSizer(orientation);
+    }
+
+    if (kind == KUA_UI_SIZER_FLEX_GRID && rows >= 0 && cols >= 0 &&
+        (rows > 0 || cols > 0) && vgap >= 0 && hgap >= 0)
+    {
         return new wxFlexGridSizer(rows, cols, vgap, hgap);
+    }
 
     return nullptr;
 }
@@ -68,25 +77,25 @@ int32_t ui_sizer_add(uint64_t sizer_handle, uint64_t child_handle, int32_t propo
     if (resolve_sizer_add_access(sizer_handle, child_handle, &access) != 1)
         return -1;
 
-    auto* sizer = static_cast<wxSizer*>(access.sizer);
-    if (!sizer)
+    auto* sizer = access.sizer;
+    if (!sizer || proportion < 0 || border < 0)
         return -1;
 
     if (access.child_kind == SizerChildKind::Window) {
-        auto* child_window = static_cast<wxWindow*>(access.child);
+        auto* child_window = access.child_window;
         // wxWindow permits membership in only one sizer. Check before Add():
         // wxSizer::DoInsert() can continue after SetContainingSizer() rejects
         // a second owner, so relying on wxWidgets alone is unsafe.
         if (!child_window || child_window->GetContainingSizer())
             return -1;
 
-        auto* owner_window = static_cast<wxWindow*>(access.sizer_owner_window);
+        auto* owner_window = access.sizer_owner_window;
         if (owner_window && !window_belongs_to_editor_access(child_window, owner_window))
             return -1;
 
         sizer->Add(child_window, proportion, flags, border);
     } else if (access.child_kind == SizerChildKind::Sizer) {
-        auto* child_sizer = static_cast<wxSizer*>(access.child);
+        auto* child_sizer = access.child_sizer;
         // Sizer trees are single-parent. Track the relation even before the
         // root is attached to a window; owner_window alone cannot detect an
         // unattached nested sizer being inserted into a second parent.
@@ -113,8 +122,8 @@ int32_t ui_window_set_sizer(uint64_t window_handle, uint64_t sizer_handle)
     if (resolve_sizer_window_access(window_handle, sizer_handle, &access) != 1)
         return -1;
 
-    auto* window = static_cast<wxWindow*>(access.window);
-    auto* new_sizer = static_cast<wxSizer*>(access.sizer);
+    auto* window = access.window;
+    auto* new_sizer = access.sizer;
     if (!window || !new_sizer || access.sizer_parent_sizer ||
         (access.sizer_owner_window && access.sizer_owner_window != window))
         return -1;
