@@ -57,7 +57,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         f"document-summary-ready|editor={kind}|" + "|".join(summary),
         f"graceful-windows-close-requested|editor={kind}|windows=1",
         f"shutdown|editor={kind}|attached_stale=-1|detached_stale=-1|"
-        "property_grid_event_owner_cleanup=1|submenu_stale=-1",
+        "property_grid_event_owner_cleanup=1|submenu_stale=-1|observer_cleanup=1",
     ]
     return "\n".join(records) + "\n"
 
@@ -108,6 +108,13 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         content = path.read_text(encoding="utf-8").replace("|submenu_stale=-1", "")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "submenu_stale=-1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_shutdown_without_selection_observer_cleanup(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|observer_cleanup=1", "")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "observer_cleanup=1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_editor_log(self) -> None:
