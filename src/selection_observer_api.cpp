@@ -1,6 +1,6 @@
 #include "selection_observer_api.h"
 
-#include <actions.h>
+#include <tool/actions.h>
 #include <eda_draw_frame.h>
 #include <tool/tool_event.h>
 #include <tool/tool_interactive.h>
