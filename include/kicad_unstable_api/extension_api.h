@@ -76,7 +76,8 @@ typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
  * @brief Callback for passive native selection changes on an editor frame.
  * @param editor_frame Opaque KUA editor-frame handle; valid while the frame is alive.
  * @param event_kind One of KUA_UiSelectionEventKind.
- * @param selection_count Current native selection count sampled by the host while it dispatches the matching TOOL_MANAGER message, after the native selection update.
+ * @param selection_count Current native selection count sampled by the host while it dispatches the matching
+ * TOOL_MANAGER message, after the native selection update.
  * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
  */
 typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,

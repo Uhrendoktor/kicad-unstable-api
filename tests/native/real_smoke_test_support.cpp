@@ -119,9 +119,7 @@ void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind, int32
         stats.reentrant_unobserve_token = 0;
         const auto& state = runtime();
         stats.reentrant_unobserve_result =
-            state.host && state.host->ui_selection_unobserve
-                ? state.host->ui_selection_unobserve(token)
-                : -1;
+            state.host && state.host->ui_selection_unobserve ? state.host->ui_selection_unobserve(token) : -1;
     }
 }
 

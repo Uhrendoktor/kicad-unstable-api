@@ -225,29 +225,26 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         observer_stats.point_selected == 1 && observer_stats.selected == 1 && observer_stats.unselected == 0 &&
         observer_stats.items_modified == 1 && observer_stats.cleared == 0 &&
         observer_stats.reentrant_unobserve_result == 1 && primary_callback_count_ok &&
-        observer_stats.last_editor_frame == frame_window &&
-        cleanup_stats.point_selected == 1 && cleanup_stats.selected == 1 && cleanup_stats.unselected == 1 &&
-        cleanup_stats.items_modified == 1 &&
-        cleanup_stats.cleared == (cleared_event_expected ? 1 : 0) &&
-        cleanup_stats.last_editor_frame == frame_window &&
+        observer_stats.last_editor_frame == frame_window && cleanup_stats.point_selected == 1 &&
+        cleanup_stats.selected == 1 && cleanup_stats.unselected == 1 && cleanup_stats.items_modified == 1 &&
+        cleanup_stats.cleared == (cleared_event_expected ? 1 : 0) && cleanup_stats.last_editor_frame == frame_window &&
         cleanup_stats.last_selection_count == selection_before && selection_observer_invalids_ok;
 
     // The primary token was removed reentrantly by its own ItemsModified callback.
     // A second unobserve must be stale, while the independent cleanup observer remains live.
     const int primary_selected_before_stale_event = observer_stats.selected;
     const int cleanup_selected_before_stale_event = cleanup_stats.selected;
-    const int32_t primary_stale_unobserve_result =
-        state.host->ui_selection_unobserve(selection_observer);
+    const int32_t primary_stale_unobserve_result = state.host->ui_selection_unobserve(selection_observer);
 #if defined(KUA_SMOKE_WITH_WX)
     if (tool_manager)
         tool_manager->ProcessEvent(EVENTS::SelectedEvent);
 #endif
-    const bool unobserve_stops_callbacks =
-        observer_stats.reentrant_unobserve_result == 1 && primary_stale_unobserve_result == -1 &&
-        observer_stats.selected == primary_selected_before_stale_event &&
-        cleanup_stats.selected == cleanup_selected_before_stale_event + 1 &&
-        observer_stats.last_selection_count == selection_after_add &&
-        cleanup_stats.last_selection_count == selection_before;
+    const bool unobserve_stops_callbacks = observer_stats.reentrant_unobserve_result == 1 &&
+                                           primary_stale_unobserve_result == -1 &&
+                                           observer_stats.selected == primary_selected_before_stale_event &&
+                                           cleanup_stats.selected == cleanup_selected_before_stale_event + 1 &&
+                                           observer_stats.last_selection_count == selection_after_add &&
+                                           cleanup_stats.last_selection_count == selection_before;
     const bool selection_ok = frame_window && selection_before >= 0 &&
                               selection_after_add == selection_before + (selection_probe_present ? 1 : 0) &&
                               selection_count == selection_after_add && identity_ok && selection_invalids_ok &&
@@ -278,9 +275,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   observer_stats.items_modified, observer_stats.reentrant_unobserve_result == 1 ? 1 : 0,
                   primary_stale_unobserve_result == -1 ? 1 : 0, primary_callback_count_ok ? 1 : 0,
                   cleanup_stats.point_selected, unobserve_stops_callbacks ? 1 : 0, cleanup_stats.unselected,
-                  cleanup_stats.cleared == (cleared_event_expected ? 1 : 0) ? 1 : 0,
-                  cleanup_stats.items_modified, cleanup_stats.last_selection_count == selection_before ? 1 : 0,
-                  expected_sheet_instances, expected_sheet_path.c_str(), selected_sheet_path);
+                  cleanup_stats.cleared == (cleared_event_expected ? 1 : 0) ? 1 : 0, cleanup_stats.items_modified,
+                  cleanup_stats.last_selection_count == selection_before ? 1 : 0, expected_sheet_instances,
+                  expected_sheet_path.c_str(), selected_sheet_path);
     record(selection_ok ? "selection-ready" : "selection-failed", context->editor_kind, selection_details);
 
     char document_path[1024]{};
