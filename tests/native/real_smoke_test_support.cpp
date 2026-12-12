@@ -112,6 +112,17 @@ void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind, int32
     default:
         break;
     }
+
+    // Exercise removal from inside the proxy's snapshot-based dispatch loop.
+    if (stats.reentrant_unobserve_token && event_kind == stats.reentrant_unobserve_event) {
+        const uint64_t token = stats.reentrant_unobserve_token;
+        stats.reentrant_unobserve_token = 0;
+        const auto& state = runtime();
+        stats.reentrant_unobserve_result =
+            state.host && state.host->ui_selection_unobserve
+                ? state.host->ui_selection_unobserve(token)
+                : -1;
+    }
 }
 
 void on_menu_command(void* user_data)
