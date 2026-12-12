@@ -45,8 +45,7 @@ class KuaSelectionObserverTool final : public TOOL_BASE
   private:
     void install_transition(TOOL_MANAGER* manager, uint32_t event_kind, const TOOL_EVENT_LIST& conditions)
     {
-        TOOL_STATE_FUNC handler = [this, event_kind](const TOOL_EVENT&)
-        {
+        TOOL_STATE_FUNC handler = [this, event_kind](const TOOL_EVENT&) {
             dispatch(event_kind);
             return 0;
         };
