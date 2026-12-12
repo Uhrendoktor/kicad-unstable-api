@@ -5,7 +5,7 @@
 #include <tool/actions.h>
 #include <eda_draw_frame.h>
 #include <tool/tool_event.h>
-#include <tool/tool_interactive.h>
+#include <tool/tool_base.h>
 #include <tool/tool_manager.h>
 
 namespace
@@ -13,61 +13,44 @@ namespace
 
 constexpr const char* kSelectionObserverToolName = "kicad_unstable_api.SelectionObserver";
 
-class KuaSelectionObserverTool final : public TOOL_INTERACTIVE
+class KuaSelectionObserverTool final : public TOOL_BASE
 {
   public:
-    KuaSelectionObserverTool(uint64_t editor_frame_handle, kua::proxy_internal::NativeSelectionEventDispatch dispatch)
-        : TOOL_INTERACTIVE(kSelectionObserverToolName), m_editor_frame_handle(editor_frame_handle), m_dispatch(dispatch)
+    KuaSelectionObserverTool(uint64_t editor_frame_handle,
+                             kua::proxy_internal::NativeSelectionEventDispatch dispatch_callback)
+        : TOOL_BASE(BATCH, TOOL_MANAGER::MakeToolId(kSelectionObserverToolName), kSelectionObserverToolName),
+          m_editor_frame_handle(editor_frame_handle), m_dispatch(dispatch_callback)
     {}
 
     uint64_t editor_frame_handle() const { return m_editor_frame_handle; }
 
-    void install_transitions() { setTransitions(); }
+    void install_transitions()
+    {
+        TOOL_MANAGER* manager = GetManager();
+        if (!manager)
+            return;
+
+        install_transition(manager, KUA_UI_SELECTION_POINT_SELECTED, EVENTS::PointSelectedEvent);
+        install_transition(manager, KUA_UI_SELECTION_SELECTED, EVENTS::SelectedEvent);
+        install_transition(manager, KUA_UI_SELECTION_UNSELECTED, EVENTS::UnselectedEvent);
+        install_transition(manager, KUA_UI_SELECTION_CLEARED, EVENTS::ClearedEvent);
+        install_transition(manager, KUA_UI_SELECTION_ITEMS_MODIFIED, EVENTS::SelectedItemsModified);
+    }
 
     void Reset(RESET_REASON) override
     {
-        // The TOOL_MANAGER restores this tool's transition map through setTransitions().
-        // The passive observer owns no model/view state that needs resetting.
+        // This passive BATCH tool owns no model/view state; its message transitions remain registered.
     }
 
   private:
-    void setTransitions() override
+    void install_transition(TOOL_MANAGER* manager, uint32_t event_kind, const TOOL_EVENT_LIST& conditions)
     {
-        Go(&KuaSelectionObserverTool::onPointSelected, EVENTS::PointSelectedEvent);
-        Go(&KuaSelectionObserverTool::onSelected, EVENTS::SelectedEvent);
-        Go(&KuaSelectionObserverTool::onUnselected, EVENTS::UnselectedEvent);
-        Go(&KuaSelectionObserverTool::onCleared, EVENTS::ClearedEvent);
-        Go(&KuaSelectionObserverTool::onItemsModified, EVENTS::SelectedItemsModified);
-    }
-
-    int onPointSelected(const TOOL_EVENT&)
-    {
-        dispatch(KUA_UI_SELECTION_POINT_SELECTED);
-        return 0;
-    }
-
-    int onSelected(const TOOL_EVENT&)
-    {
-        dispatch(KUA_UI_SELECTION_SELECTED);
-        return 0;
-    }
-
-    int onUnselected(const TOOL_EVENT&)
-    {
-        dispatch(KUA_UI_SELECTION_UNSELECTED);
-        return 0;
-    }
-
-    int onCleared(const TOOL_EVENT&)
-    {
-        dispatch(KUA_UI_SELECTION_CLEARED);
-        return 0;
-    }
-
-    int onItemsModified(const TOOL_EVENT&)
-    {
-        dispatch(KUA_UI_SELECTION_ITEMS_MODIFIED);
-        return 0;
+        TOOL_STATE_FUNC handler = [this, event_kind](const TOOL_EVENT&)
+        {
+            dispatch(event_kind);
+            return 0;
+        };
+        manager->ScheduleNextState(this, handler, conditions);
     }
 
     void dispatch(uint32_t event_kind)

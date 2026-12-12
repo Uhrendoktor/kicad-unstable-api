@@ -349,8 +349,11 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("ensure_native_selection_observer(", header)
         self.assertIn("manager->RegisterTool(observer)", api)
         self.assertIn("observer->install_transitions()", api)
+        self.assertIn("class KuaSelectionObserverTool final : public TOOL_BASE", api)
+        self.assertIn("TOOL_BASE(BATCH,", api)
+        self.assertIn("manager->ScheduleNextState(this, handler, conditions)", api)
         self.assertIn("void Reset(RESET_REASON) override", api)
-        self.assertIn("void install_transitions() { setTransitions(); }", api)
+        self.assertNotIn("TOOL_INTERACTIVE", api)
         self.assertIn("EVENTS::PointSelectedEvent", api)
         self.assertIn("EVENTS::SelectedEvent", api)
         self.assertIn("EVENTS::UnselectedEvent", api)
@@ -359,7 +362,6 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertNotIn("EVENTS::SelectedItemsMoved", api)
         self.assertNotIn("SetPassEvent(", api)
         self.assertNotIn("Activate()", api)
-        self.assertIn("void install_transitions() { setTransitions(); }", api)
         self.assertIn("return 0;", api)
 
         for registry_detail in ("g_ui_handles", "g_selection_observers", "allocate_ui_token("):
