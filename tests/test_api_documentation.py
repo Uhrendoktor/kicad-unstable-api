@@ -294,6 +294,7 @@ class ApiDocumentationTests(unittest.TestCase):
         )
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())
+        normalized = re.sub(r"\s+", " ", re.sub(r"(?m)^\s*\* ?", " ", comment))
         for phrase in (
             "passive native selection notifications",
             "never consumes selection events",
@@ -305,7 +306,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "new subscriptions begin with the next message",
         ):
             with self.subTest(phrase=phrase):
-                self.assertIn(phrase, re.sub(r"\s+", " ", comment))
+                self.assertIn(phrase, normalized)
 
     def test_host_api_abi_version_is_the_first_versioned_field(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
