@@ -91,6 +91,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                                                                              &state.selection_observer_cleanup)
                                           : 0;
     state.selection_observer_cleanup_token = cleanup_observer;
+    state.selection_observer_primary.reentrant_unobserve_token = selection_observer;
+    state.selection_observer_primary.reentrant_unobserve_event = KUA_UI_SELECTION_ITEMS_MODIFIED;
     const bool selection_observer_invalids_ok =
         state.host->ui_selection_observe(0, &on_native_selection_event, &state.selection_observer_primary) == 0 &&
         state.host->ui_selection_observe(frame_window, nullptr, nullptr) == 0 &&
@@ -217,31 +219,39 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     const auto& observer_stats = state.selection_observer_primary;
     const auto& cleanup_stats = state.selection_observer_cleanup;
+    const bool primary_callback_count_ok = observer_stats.last_selection_count == selection_after_add;
     const bool observer_events_ok =
         selection_observer != 0 && cleanup_observer != 0 && tool_manager_available &&
-        observer_stats.point_selected == 1 && observer_stats.selected == 1 && observer_stats.unselected == 1 &&
-        observer_stats.items_modified == 1 && observer_stats.cleared == (cleared_event_expected ? 1 : 0) &&
+        observer_stats.point_selected == 1 && observer_stats.selected == 1 && observer_stats.unselected == 0 &&
+        observer_stats.items_modified == 1 && observer_stats.cleared == 0 &&
+        observer_stats.reentrant_unobserve_result == 1 && primary_callback_count_ok &&
         observer_stats.last_editor_frame == frame_window &&
-        cleanup_stats.point_selected == observer_stats.point_selected &&
-        cleanup_stats.selected == observer_stats.selected && cleanup_stats.unselected == observer_stats.unselected &&
-        cleanup_stats.items_modified == observer_stats.items_modified &&
-        cleanup_stats.cleared == observer_stats.cleared && selection_observer_invalids_ok;
+        cleanup_stats.point_selected == 1 && cleanup_stats.selected == 1 && cleanup_stats.unselected == 1 &&
+        cleanup_stats.items_modified == 1 &&
+        cleanup_stats.cleared == (cleared_event_expected ? 1 : 0) &&
+        cleanup_stats.last_selection_count == selection_before && selection_observer_invalids_ok;
 
-    const int selected_before_unobserve = observer_stats.selected;
-    const int32_t primary_unobserve_result =
-        selection_observer ? state.host->ui_selection_unobserve(selection_observer) : -1;
+    // The primary token was removed reentrantly by its own ItemsModified callback.
+    // A second unobserve must be stale, while the independent cleanup observer remains live.
+    const int primary_selected_before_stale_event = observer_stats.selected;
+    const int cleanup_selected_before_stale_event = cleanup_stats.selected;
+    const int32_t primary_stale_unobserve_result =
+        state.host->ui_selection_unobserve(selection_observer);
 #if defined(KUA_SMOKE_WITH_WX)
     if (tool_manager)
         tool_manager->ProcessEvent(EVENTS::SelectedEvent);
 #endif
-    const bool unobserve_stops_callbacks = primary_unobserve_result == 1 &&
-                                           observer_stats.selected == selected_before_unobserve &&
-                                           state.host->ui_selection_unobserve(selection_observer) == -1;
+    const bool unobserve_stops_callbacks =
+        observer_stats.reentrant_unobserve_result == 1 && primary_stale_unobserve_result == -1 &&
+        observer_stats.selected == primary_selected_before_stale_event &&
+        cleanup_stats.selected == cleanup_selected_before_stale_event + 1 &&
+        observer_stats.last_selection_count == selection_after_add &&
+        cleanup_stats.last_selection_count == selection_before;
     const bool selection_ok = frame_window && selection_before >= 0 &&
                               selection_after_add == selection_before + (selection_probe_present ? 1 : 0) &&
                               selection_count == selection_after_add && identity_ok && selection_invalids_ok &&
                               selection_restored && observer_events_ok && unobserve_stops_callbacks;
-    char selection_details[1024]{};
+    char selection_details[9216]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
     if (context->editor_kind == KUA_EDITOR_SCHEMATIC) {
@@ -253,15 +263,22 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     std::snprintf(selection_details, sizeof(selection_details),
                   "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|"
                   "uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d|"
-                  "observer=%d|point=%d|selected=%d|unselected=%d|cleared=%d|modified=%d|"
-                  "observer_unbind=%d|sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
+                  "observer=%d|primary_point=%d|primary_selected=%d|primary_unselected=%d|"
+                  "primary_cleared=%d|primary_modified=%d|primary_reentrant_unbind=%d|"
+                  "primary_stale=%d|primary_count=%d|secondary_point=%d|secondary_selected_after_unbind=%d|"
+                  "secondary_unselected=%d|secondary_cleared=%d|secondary_modified=%d|"
+                  "secondary_count_after_remove=%d|sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
                   selection_count, selection_count >= 0 ? 1 : 0, selection_count, identity_ok ? 1 : 0,
                   std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0, item_uuid_matches ? 1 : 0,
                   document_uuid_matches ? 1 : 0, sheet_path_matches ? 1 : 0, selection_invalids_ok ? 1 : 0,
                   selection_restored ? 1 : 0, observer_events_ok ? 1 : 0, observer_stats.point_selected,
                   observer_stats.selected, observer_stats.unselected, observer_stats.cleared,
-                  observer_stats.items_modified, unobserve_stops_callbacks ? 1 : 0, expected_sheet_instances,
-                  expected_sheet_path.c_str(), selected_sheet_path);
+                  observer_stats.items_modified, observer_stats.reentrant_unobserve_result == 1 ? 1 : 0,
+                  primary_stale_unobserve_result == -1 ? 1 : 0, primary_callback_count_ok ? 1 : 0,
+                  cleanup_stats.point_selected, unobserve_stops_callbacks ? 1 : 0, cleanup_stats.unselected,
+                  cleanup_stats.cleared == (cleared_event_expected ? 1 : 0) ? 1 : 0,
+                  cleanup_stats.items_modified, cleanup_stats.last_selection_count == selection_before ? 1 : 0,
+                  expected_sheet_instances, expected_sheet_path.c_str(), selected_sheet_path);
     record(selection_ok ? "selection-ready" : "selection-failed", context->editor_kind, selection_details);
 
     char document_path[1024]{};
