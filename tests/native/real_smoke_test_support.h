@@ -26,7 +26,7 @@
 #include <board.h>
 #include <sch_screen.h>
 #include <tool/selection.h>
-#include <actions.h>
+#include <tool/actions.h>
 #include <tool/tool_manager.h>
 #endif
 
