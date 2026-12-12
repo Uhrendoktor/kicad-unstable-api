@@ -299,7 +299,10 @@ class ApiDocumentationTests(unittest.TestCase):
             "never consumes selection events",
             "never changes the native selection",
             "synchronously on the GUI thread",
-            "frame is destroyed",
+            "frame destruction",
+            "unregister themselves or other observers",
+            "rechecks them before each callback",
+            "new subscriptions begin with the next message",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, re.sub(r"\s+", " ", comment))
