@@ -229,6 +229,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         cleanup_stats.point_selected == 1 && cleanup_stats.selected == 1 && cleanup_stats.unselected == 1 &&
         cleanup_stats.items_modified == 1 &&
         cleanup_stats.cleared == (cleared_event_expected ? 1 : 0) &&
+        cleanup_stats.last_editor_frame == frame_window &&
         cleanup_stats.last_selection_count == selection_before && selection_observer_invalids_ok;
 
     // The primary token was removed reentrantly by its own ItemsModified callback.
@@ -267,7 +268,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   "primary_cleared=%d|primary_modified=%d|primary_reentrant_unbind=%d|"
                   "primary_stale=%d|primary_count=%d|secondary_point=%d|secondary_selected_after_unbind=%d|"
                   "secondary_unselected=%d|secondary_cleared=%d|secondary_modified=%d|"
-                  "secondary_count_after_remove=%d|sheet_instances=%zu|expected_sheet_path=%s|actual_sheet_path=%s",
+                  "secondary_count_after_remove=%d|observer_cleanup=%d|sheet_instances=%zu|"
+                  "expected_sheet_path=%s|actual_sheet_path=%s",
                   selection_count, selection_count >= 0 ? 1 : 0, selection_count, identity_ok ? 1 : 0,
                   std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0, item_uuid_matches ? 1 : 0,
                   document_uuid_matches ? 1 : 0, sheet_path_matches ? 1 : 0, selection_invalids_ok ? 1 : 0,
@@ -278,6 +280,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   cleanup_stats.point_selected, unobserve_stops_callbacks ? 1 : 0, cleanup_stats.unselected,
                   cleanup_stats.cleared == (cleared_event_expected ? 1 : 0) ? 1 : 0,
                   cleanup_stats.items_modified, cleanup_stats.last_selection_count == selection_before ? 1 : 0,
+                  state.selection_observer_cleanup_result == -1 ? 1 : 0,
                   expected_sheet_instances, expected_sheet_path.c_str(), selected_sheet_path);
     record(selection_ok ? "selection-ready" : "selection-failed", context->editor_kind, selection_details);
 
