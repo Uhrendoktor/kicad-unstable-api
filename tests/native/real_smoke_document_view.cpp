@@ -78,8 +78,6 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         selection_probe = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
 #else
     const int32_t selection_before = 0;
-    const int32_t selection_after_add = -1;
-    const int32_t selection_probe_index = -1;
 #endif
 
     const uint64_t selection_observer = frame_window
