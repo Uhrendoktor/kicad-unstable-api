@@ -47,7 +47,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "primary_selected=1|primary_unselected=0|primary_cleared=0|"
         "primary_modified=1|primary_reentrant_unbind=1|primary_stale=1|primary_count=1|"
         "secondary_point=1|secondary_selected_after_unbind=1|secondary_unselected=1|"
-        "secondary_modified=1|secondary_count_after_remove=1",
+        "secondary_modified=1|secondary_count_after_remove=1|secondary_cleared=1",
         f"aui-config-ready|editor={kind}|caption=1|sizes=1|floating=1|flags=1|"
         "snapshot=1|compat=1|toolbar=1|default_preserves_toolbar=1|center=1|"
         "default=1|maximize=1|restore=1|icon_set=1|icon_clear=1|advanced=1|"
@@ -57,7 +57,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         f"document-summary-ready|editor={kind}|" + "|".join(summary),
         f"graceful-windows-close-requested|editor={kind}|windows=1",
         f"shutdown|editor={kind}|attached_stale=-1|detached_stale=-1|"
-        "property_grid_event_owner_cleanup=1|submenu_stale=-1|observer_cleanup=1",
+        "property_grid_event_owner_cleanup=1|submenu_stale=-1|selection_observer_cleanup=1",
     ]
     return "\n".join(records) + "\n"
 
@@ -112,9 +112,9 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_rejects_shutdown_without_selection_observer_cleanup(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace("|observer_cleanup=1", "")
+        content = path.read_text(encoding="utf-8").replace("|selection_observer_cleanup=1", "")
         path.write_text(content, encoding="utf-8")
-        with self.assertRaisesRegex(DiagnosticsValidationError, "observer_cleanup=1"):
+        with self.assertRaisesRegex(DiagnosticsValidationError, "selection_observer_cleanup=1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_editor_log(self) -> None:
