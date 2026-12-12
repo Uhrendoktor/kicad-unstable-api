@@ -323,7 +323,7 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertEqual(proxy.count("allocate_ui_token()"), 7)  # definition plus six call sites
 
 
-    def test_native_selection_observer_stays_passive_and_registry_free(self) -> None:
+    def test_native_selection_observer_stays_passive_and_tracks_manager_owned_tool(self) -> None:
         proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
         api = (SRC / "selection_observer_api.cpp").read_text(encoding="utf-8")
         header = (SRC / "selection_observer_api.h").read_text(encoding="utf-8")
@@ -349,6 +349,9 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("ensure_native_selection_observer(", header)
         self.assertIn("manager->RegisterTool(observer)", api)
         self.assertIn("observer->install_transitions()", api)
+        self.assertIn("g_selection_observer_tools_by_frame.find(editor_frame_handle)", api)
+        self.assertIn("g_selection_observer_tools_by_frame.erase(it)", api)
+        self.assertNotIn("FindTool(", api)
         self.assertIn("class KuaSelectionObserverTool final : public TOOL_BASE", api)
         self.assertIn("TOOL_BASE(BATCH,", api)
         self.assertIn("kSelectionObserverToolId", api)

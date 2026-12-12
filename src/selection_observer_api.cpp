@@ -3,6 +3,7 @@
 #include <kicad_unstable_api/extension_api.h>
 
 #include <limits>
+#include <unordered_map>
 
 #include <eda_draw_frame.h>
 #include <tool/tool_event.h>
@@ -18,6 +19,9 @@ constexpr const char* kSelectionObserverToolName = "kicad_unstable_api.Selection
 // nonnegative counter, so reserve the lowest TOOL_ID for this name-addressed BATCH tool.
 constexpr TOOL_ID kSelectionObserverToolId = std::numeric_limits<TOOL_ID>::min();
 
+class KuaSelectionObserverTool;
+std::unordered_map<uint64_t, KuaSelectionObserverTool*> g_selection_observer_tools_by_frame;
+
 class KuaSelectionObserverTool final : public TOOL_BASE
 {
   public:
@@ -27,7 +31,12 @@ class KuaSelectionObserverTool final : public TOOL_BASE
           m_editor_frame_handle(editor_frame_handle), m_dispatch(dispatch_callback)
     {}
 
-    uint64_t editor_frame_handle() const { return m_editor_frame_handle; }
+    ~KuaSelectionObserverTool() override
+    {
+        const auto it = g_selection_observer_tools_by_frame.find(m_editor_frame_handle);
+        if (it != g_selection_observer_tools_by_frame.end() && it->second == this)
+            g_selection_observer_tools_by_frame.erase(it);
+    }
 
     void install_transitions()
     {
@@ -89,19 +98,19 @@ bool ensure_native_selection_observer(EDA_DRAW_FRAME* frame, uint64_t editor_fra
     if (!manager)
         return false;
 
-    if (TOOL_BASE* existing = manager->FindTool(kSelectionObserverToolName)) {
-        const auto* observer = dynamic_cast<const KuaSelectionObserverTool*>(existing);
-        return observer && observer->editor_frame_handle() == editor_frame_handle;
-    }
+    const auto existing = g_selection_observer_tools_by_frame.find(editor_frame_handle);
+    if (existing != g_selection_observer_tools_by_frame.end())
+        return existing->second != nullptr;
 
     auto* observer = new KuaSelectionObserverTool(editor_frame_handle, dispatch);
     manager->RegisterTool(observer); // TOOL_MANAGER owns the observer after registration.
+    g_selection_observer_tools_by_frame.emplace(editor_frame_handle, observer);
 
     // RegisterTool creates the manager-owned TOOL_STATE. Install this tool's
     // transitions directly; do not reset existing tools or disturb their state.
     observer->install_transitions();
 
-    return manager->FindTool(kSelectionObserverToolName) == observer;
+    return true;
 }
 
 } // namespace kua::proxy_internal
