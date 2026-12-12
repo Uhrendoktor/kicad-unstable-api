@@ -55,6 +55,20 @@ SELECTION_FIELDS = (
     "sheet_path=1",
     "invalids=1",
     "restore=1",
+    "observer=1",
+    "primary_point=1",
+    "primary_selected=1",
+    "primary_unselected=0",
+    "primary_cleared=0",
+    "primary_modified=1",
+    "primary_reentrant_unbind=1",
+    "primary_stale=1",
+    "primary_count=1",
+    "secondary_point=1",
+    "secondary_selected_after_unbind=1",
+    "secondary_unselected=1",
+    "secondary_modified=1",
+    "secondary_count_after_remove=1",
 )
 
 AUI_CONFIG_FIELDS = (
