@@ -76,7 +76,7 @@ typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
  * @brief Callback for passive native selection changes on an editor frame.
  * @param editor_frame Opaque KUA editor-frame handle; valid while the frame is alive.
  * @param event_kind One of KUA_UiSelectionEventKind.
- * @param selection_count Current native selection count after the event.
+ * @param selection_count Current native selection count sampled by the host while it dispatches the matching TOOL_MANAGER message, after the native selection update.
  * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
  */
 typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,
@@ -2632,7 +2632,8 @@ typedef struct KUA_HostApi
     /**
      * @brief Subscribe to passive native selection notifications for one editor frame.
      * @details Uses KiCad's TOOL_MANAGER message events. The observer never consumes selection events or changes
-     * the native selection. Callbacks run synchronously on the GUI thread after the native event is dispatched.
+     * the native selection. Callbacks run synchronously on the GUI thread while KiCad dispatches each matching
+     * message; the current native selection count is sampled once for that message.
      * @param editor_frame Live primary editor-frame handle.
      * @param callback Extension callback for point-selected, selected, unselected, cleared and selected-items-modified
      * notifications. The callback may query ui_selection_get_count() and ui_selection_get_item_identity(); it receives
