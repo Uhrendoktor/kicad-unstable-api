@@ -2,6 +2,8 @@
 
 #include <kicad_unstable_api/extension_api.h>
 
+#include <limits>
+
 #include <eda_draw_frame.h>
 #include <tool/tool_event.h>
 #include <tool/tool_base.h>
@@ -12,12 +14,16 @@ namespace
 
 constexpr const char* kSelectionObserverToolName = "kicad_unstable_api.SelectionObserver";
 
+// KiCad's MakeToolId helper is not exported by the runtime. Native IDs come from a
+// nonnegative counter, so reserve the lowest TOOL_ID for this name-addressed BATCH tool.
+constexpr TOOL_ID kSelectionObserverToolId = std::numeric_limits<TOOL_ID>::min();
+
 class KuaSelectionObserverTool final : public TOOL_BASE
 {
   public:
     KuaSelectionObserverTool(uint64_t editor_frame_handle,
                              kua::proxy_internal::NativeSelectionEventDispatch dispatch_callback)
-        : TOOL_BASE(BATCH, TOOL_MANAGER::MakeToolId(kSelectionObserverToolName), kSelectionObserverToolName),
+        : TOOL_BASE(BATCH, kSelectionObserverToolId, kSelectionObserverToolName),
           m_editor_frame_handle(editor_frame_handle), m_dispatch(dispatch_callback)
     {}
 
