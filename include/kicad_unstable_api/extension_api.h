@@ -2633,13 +2633,16 @@ typedef struct KUA_HostApi
      * @brief Subscribe to passive native selection notifications for one editor frame.
      * @details Uses KiCad's TOOL_MANAGER message events. The observer never consumes selection events or changes
      * the native selection. Callbacks run synchronously on the GUI thread while KiCad dispatches each matching
-     * message; the current native selection count is sampled once for that message.
+     * message; the current native selection count is sampled once for that message. Callbacks may unregister
+     * themselves or other observers; the host snapshots tokens and rechecks them before each callback, so removals
+     * take effect during the same dispatch pass and new subscriptions begin with the next message.
      * @param editor_frame Live primary editor-frame handle.
      * @param callback Extension callback for point-selected, selected, unselected, cleared and selected-items-modified
      * notifications. The callback may query ui_selection_get_count() and ui_selection_get_item_identity(); it receives
      * no native object pointers.
-     * @param user_data Extension-owned context pointer passed unchanged to each notification. Keep it alive until the
-     * token is unobserved or the editor frame is destroyed; callbacks may occur repeatedly.
+     * @param user_data Extension-owned context pointer passed unchanged to each notification. Keep it alive while
+     * subscribed and until any callback already in progress has returned after unobserve; frame destruction also
+     * revokes the token.
      * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, unavailable tool
      * manager, a wrong-thread call, or native observer registration failure.
      */
