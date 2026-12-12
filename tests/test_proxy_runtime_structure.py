@@ -364,7 +364,7 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
             with self.subTest(event_name=event_name):
                 self.assertIn(event_name, api)
 
-        self.assertIn("TOOL_EVENT( TC_MESSAGE, TA_ACTION,", api)
+        self.assertIn("TOOL_EVENT(TC_MESSAGE, TA_ACTION,", api)
         self.assertNotIn("EVENTS::", api)
         self.assertNotIn("SetPassEvent(", api)
         self.assertNotIn("Activate()", api)

@@ -31,21 +31,16 @@ class KuaSelectionObserverTool final : public TOOL_BASE
 
         // The EVENTS static objects are not exported by the KiCad runtime. Match their exact
         // message identities locally instead of importing those hidden data symbols.
-        install_transition(
-                manager, KUA_UI_SELECTION_POINT_SELECTED,
-                TOOL_EVENT( TC_MESSAGE, TA_ACTION, "common.Interactive.pointSelected" ) );
-        install_transition(
-                manager, KUA_UI_SELECTION_SELECTED,
-                TOOL_EVENT( TC_MESSAGE, TA_ACTION, "common.Interactive.selected" ) );
-        install_transition(
-                manager, KUA_UI_SELECTION_UNSELECTED,
-                TOOL_EVENT( TC_MESSAGE, TA_ACTION, "common.Interactive.unselected" ) );
-        install_transition(
-                manager, KUA_UI_SELECTION_CLEARED,
-                TOOL_EVENT( TC_MESSAGE, TA_ACTION, "common.Interactive.cleared" ) );
-        install_transition(
-                manager, KUA_UI_SELECTION_ITEMS_MODIFIED,
-                TOOL_EVENT( TC_MESSAGE, TA_ACTION, "common.Interactive.modified" ) );
+        install_transition(manager, KUA_UI_SELECTION_POINT_SELECTED,
+                           TOOL_EVENT(TC_MESSAGE, TA_ACTION, "common.Interactive.pointSelected"));
+        install_transition(manager, KUA_UI_SELECTION_SELECTED,
+                           TOOL_EVENT(TC_MESSAGE, TA_ACTION, "common.Interactive.selected"));
+        install_transition(manager, KUA_UI_SELECTION_UNSELECTED,
+                           TOOL_EVENT(TC_MESSAGE, TA_ACTION, "common.Interactive.unselected"));
+        install_transition(manager, KUA_UI_SELECTION_CLEARED,
+                           TOOL_EVENT(TC_MESSAGE, TA_ACTION, "common.Interactive.cleared"));
+        install_transition(manager, KUA_UI_SELECTION_ITEMS_MODIFIED,
+                           TOOL_EVENT(TC_MESSAGE, TA_ACTION, "common.Interactive.modified"));
     }
 
     void Reset(RESET_REASON) override
