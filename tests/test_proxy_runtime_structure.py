@@ -391,3 +391,30 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_selection_observer_smoke_covers_reentrant_unobserve_and_callback_counts(self) -> None:
+        support = (TESTS / "native" / "real_smoke_test_support.cpp").read_text(encoding="utf-8")
+        support_header = (TESTS / "native" / "real_smoke_test_support.h").read_text(encoding="utf-8")
+        fixture = (TESTS / "native" / "real_smoke_document_view.cpp").read_text(encoding="utf-8")
+        diagnostics = (ROOT / "tools" / "validate_real_kicad_diagnostics.py").read_text(encoding="utf-8")
+
+        self.assertIn("reentrant_unobserve_token", support_header)
+        callback = extract_function_body(support, "void on_native_selection_event(")
+        self.assertIn("event_kind == stats.reentrant_unobserve_event", callback)
+        self.assertIn("ui_selection_unobserve(token)", callback)
+        self.assertIn("reentrant_unobserve_result", callback)
+
+        self.assertIn("reentrant_unobserve_event = KUA_UI_SELECTION_ITEMS_MODIFIED", fixture)
+        self.assertIn("observer_stats.last_selection_count == selection_after_add", fixture)
+        self.assertIn("cleanup_stats.last_selection_count == selection_before", fixture)
+        self.assertIn("cleanup_stats.selected == cleanup_selected_before_stale_event + 1", fixture)
+        self.assertIn("primary_stale_unobserve_result == -1", fixture)
+
+        for required_diagnostic in (
+            "primary_reentrant_unbind=1",
+            "primary_count=1",
+            "secondary_count_after_remove=1",
+        ):
+            with self.subTest(required_diagnostic=required_diagnostic):
+                self.assertIn(required_diagnostic, diagnostics)
+
