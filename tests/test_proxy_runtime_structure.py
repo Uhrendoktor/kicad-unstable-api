@@ -354,12 +354,18 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("manager->ScheduleNextState(this, handler, conditions)", api)
         self.assertIn("void Reset(RESET_REASON) override", api)
         self.assertNotIn("TOOL_INTERACTIVE", api)
-        self.assertIn("EVENTS::PointSelectedEvent", api)
-        self.assertIn("EVENTS::SelectedEvent", api)
-        self.assertIn("EVENTS::UnselectedEvent", api)
-        self.assertIn("EVENTS::ClearedEvent", api)
-        self.assertIn("EVENTS::SelectedItemsModified", api)
-        self.assertNotIn("EVENTS::SelectedItemsMoved", api)
+        for event_name in (
+            "common.Interactive.pointSelected",
+            "common.Interactive.selected",
+            "common.Interactive.unselected",
+            "common.Interactive.cleared",
+            "common.Interactive.modified",
+        ):
+            with self.subTest(event_name=event_name):
+                self.assertIn(event_name, api)
+
+        self.assertIn("TOOL_EVENT( TC_MESSAGE, TA_ACTION,", api)
+        self.assertNotIn("EVENTS::", api)
         self.assertNotIn("SetPassEvent(", api)
         self.assertNotIn("Activate()", api)
         self.assertIn("return 0;", api)
@@ -391,9 +397,6 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn('repository_src / "extension_runtime.cpp"', build_tool)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_selection_observer_smoke_covers_reentrant_unobserve_and_callback_counts(self) -> None:
         support = (ROOT / "tests" / "native" / "real_smoke_test_support.cpp").read_text(encoding="utf-8")
         support_header = (ROOT / "tests" / "native" / "real_smoke_test_support.h").read_text(encoding="utf-8")
@@ -421,3 +424,6 @@ if __name__ == "__main__":
             with self.subTest(required_diagnostic=required_diagnostic):
                 self.assertIn(required_diagnostic, diagnostics)
 
+
+if __name__ == "__main__":
+    unittest.main()
