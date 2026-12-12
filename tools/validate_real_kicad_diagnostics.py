@@ -202,7 +202,7 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         "detached_stale=-1",
         "property_grid_event_owner_cleanup=1",
         "submenu_stale=-1",
-        "observer_cleanup=1",
+        "selection_observer_cleanup=1",
     )
     missing_shutdown = [field for field in shutdown_required if field not in shutdown_fields]
     if missing_shutdown:
