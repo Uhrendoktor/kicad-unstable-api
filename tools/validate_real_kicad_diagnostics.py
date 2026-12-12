@@ -69,6 +69,7 @@ SELECTION_FIELDS = (
     "secondary_unselected=1",
     "secondary_modified=1",
     "secondary_count_after_remove=1",
+    "secondary_cleared=1",
 )
 
 AUI_CONFIG_FIELDS = (
@@ -201,6 +202,7 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         "detached_stale=-1",
         "property_grid_event_owner_cleanup=1",
         "submenu_stale=-1",
+        "observer_cleanup=1",
     )
     missing_shutdown = [field for field in shutdown_required if field not in shutdown_fields]
     if missing_shutdown:
