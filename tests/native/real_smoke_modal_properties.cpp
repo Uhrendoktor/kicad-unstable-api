@@ -206,12 +206,24 @@ bool send_properties_double_click(uint32_t editor_kind, wxWindow* canvas, KIGFX:
     }
 
     canvas->SetFocus();
-    wxMouseEvent event(wxEVT_LEFT_DCLICK);
-    event.m_x = x;
-    event.m_y = y;
-    event.SetEventObject(canvas);
-    wxPostEvent(canvas, event);
 
+    auto postMouseEvent = [canvas, x, y](wxEventType type) {
+        wxMouseEvent event(type);
+        event.m_x = x;
+        event.m_y = y;
+        event.SetEventObject(canvas);
+        wxPostEvent(canvas, event);
+    };
+
+    // KiCad's dispatcher demotes a DCLICK with no prior click origin to a
+    // normal mouse-down when it exceeds the drag threshold. Reproduce the
+    // native first click before the second-click event at the same position.
+    postMouseEvent(wxEVT_LEFT_DOWN);
+    postMouseEvent(wxEVT_LEFT_UP);
+    postMouseEvent(wxEVT_LEFT_DCLICK);
+
+    std::strncat(details, "|sequence=left-down,left-up,left-dclick",
+                 sizeof(details) - std::strlen(details) - 1);
     record("modal-properties-double-click", editor_kind, details);
     return true;
 }

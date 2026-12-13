@@ -74,11 +74,18 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             "send_properties_double_click",
             "target->GetBoundingBox().Centre()",
             "view->ToScreen(VECTOR2D(world_point))",
+            "wxEVT_LEFT_DOWN",
+            "wxEVT_LEFT_UP",
             "wxEVT_LEFT_DCLICK",
             "result.input_dispatched",
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, source)
+
+        self.assertLess(source.index("postMouseEvent(wxEVT_LEFT_DOWN)"),
+                        source.index("postMouseEvent(wxEVT_LEFT_UP)"))
+        self.assertLess(source.index("postMouseEvent(wxEVT_LEFT_UP)"),
+                        source.index("postMouseEvent(wxEVT_LEFT_DCLICK)"))
 
         for hidden_boundary_call in (
             "new SCH_SYMBOL(",
