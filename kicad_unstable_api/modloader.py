@@ -6,9 +6,9 @@ level KUA plugin bootstrap.
 
 Do not call install or uninstall while KiCad has the target KIFACE modules
 loaded. A live IPC add-on should use schedule_plugin_install or
-schedule_plugin_uninstall from the package API. The low-level scheduler waits
-for one caller-supplied PID only and does not verify its identity or discover
-other KiCad processes.
+schedule_plugin_uninstall from the package API. This module has no detached
+scheduler; it exposes only closed-process file operations and a single-PID
+wait primitive for controlled callers.
 
 Controlled offline use::
 
