@@ -715,7 +715,7 @@ class KuaCanvasInputEventFilter final : public wxEventFilter
 
 KuaCanvasInputEventFilter g_canvas_input_event_filter;
 
-void clear_window_observers_for_frame(wxWindow* frame) void clear_window_observers_for_frame(wxWindow* frame)
+void clear_window_observers_for_frame(wxWindow* frame)
 {
     if (!frame)
         return;
