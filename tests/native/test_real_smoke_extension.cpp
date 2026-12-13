@@ -256,8 +256,11 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.observer_registered && modal.first_click_selection_count == 1 && modal.first_click_contains_target &&
         modal.first_click_target_selected && modal.second_click_timer_started && modal.second_click_callback_entered &&
         modal.second_click_canvas_available && modal.second_click_mouse_click_sent &&
-        modal.second_click_event_filter_seen && modal.second_click_event_object_matches_canvas &&
-        modal.second_click_event_position_matched && modal.dialog_seen &&
+        modal.second_click_event_filter_seen && modal.second_click_event_object_is_gl_child &&
+        modal.second_click_event_position_matched && modal.second_click_parent_monitor_registered &&
+        modal.second_click_parent_event_seen && modal.second_click_parent_event_is_gl_child &&
+        modal.second_click_parent_event_position_matched && modal.second_click_parent_monitor_removed &&
+        modal.dialog_seen &&
         modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
         modal.notebook_identity_matched && modal.page_added > 0 &&
         modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
