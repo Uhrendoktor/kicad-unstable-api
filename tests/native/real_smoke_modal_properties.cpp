@@ -184,7 +184,15 @@ class ModalWatchdog final : public wxTimer
     ModalState& m_state;
 };
 
-bool send_properties_double_click(uint32_t editor_kind, wxWindow* canvas, KIGFX::VIEW* view, const EDA_ITEM* target)
+struct DoubleClickProbe
+{
+    int32_t first_click_selection_count{-1};
+    bool first_click_contains_target{};
+    bool first_click_target_selected{};
+};
+
+bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, wxWindow* canvas,
+                                  KIGFX::VIEW* view, const EDA_ITEM* target, DoubleClickProbe& probe)
 {
     if (!canvas || !view || !target)
         return false;
@@ -214,14 +222,37 @@ bool send_properties_double_click(uint32_t editor_kind, wxWindow* canvas, KIGFX:
         wxPostEvent(canvas, event);
     };
 
-    // KiCad's dispatcher demotes a DCLICK with no prior click origin to a
-    // normal mouse-down when it exceeds the drag threshold. Reproduce the
-    // native first click before the second-click event at the same position.
+    // Deliver the first native click separately so the selection tool can
+    // process its hit test before the dispatcher receives the double-click.
     postMouseEvent(wxEVT_LEFT_DOWN);
     postMouseEvent(wxEVT_LEFT_UP);
+
+    for (int i = 0; i < 3; ++i)
+    {
+        wxTheApp->Yield(true);
+        wxTheApp->ProcessIdle();
+    }
+
+    const SELECTION& first_click_selection = frame->GetCurrentSelection();
+    probe.first_click_selection_count = static_cast<int32_t>(first_click_selection.GetSize());
+    probe.first_click_target_selected = target->IsSelected();
+
+    for (EDA_ITEM* selected : first_click_selection)
+        probe.first_click_contains_target = probe.first_click_contains_target || selected == target;
+
+    char click_details[256]{};
+    std::snprintf(click_details, sizeof(click_details),
+                  "selection_count=%d|contains_target=%d|target_selected=%d",
+                  probe.first_click_selection_count, probe.first_click_contains_target ? 1 : 0,
+                  probe.first_click_target_selected ? 1 : 0);
+    record("modal-properties-first-click", editor_kind, click_details);
+
+    // KiCad's dispatcher demotes a DCLICK if its screen position differs
+    // from the origin established by the first down event.
     postMouseEvent(wxEVT_LEFT_DCLICK);
 
-    std::strncat(details, "|sequence=left-down,left-up,left-dclick", sizeof(details) - std::strlen(details) - 1);
+    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,left-dclick",
+                 sizeof(details) - std::strlen(details) - 1);
     record("modal-properties-double-click", editor_kind, details);
     return true;
 }
@@ -284,9 +315,13 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     result.observer_registered = observer != 0;
     if (observer) {
         ModalWatchdog watchdog(state);
+        DoubleClickProbe click_probe{};
         result.input_dispatched =
-            send_properties_double_click(context->editor_kind, static_cast<wxWindow*>(context->canvas),
-                                         static_cast<KIGFX::VIEW*>(context->view), target);
+            send_properties_double_click(context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
+                                         static_cast<KIGFX::VIEW*>(context->view), target, click_probe);
+        result.first_click_selection_count = click_probe.first_click_selection_count;
+        result.first_click_contains_target = click_probe.first_click_contains_target;
+        result.first_click_target_selected = click_probe.first_click_target_selected;
 
         if (result.input_dispatched) {
             watchdog.StartOnce(10000);
@@ -331,14 +366,17 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
     char details[640]{};
     std::snprintf(details, sizeof(details),
-                  "item=%d|observer=%d|input=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
+                  "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
+                  "first_target_selected=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
                   "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
                   "page_stale=%d|observer_removed=%d|watchdog=%d",
-                  result.item_found, result.observer_registered, result.input_dispatched, result.dialog_seen,
-                  result.dialog_class_matched, result.top_level_dialog_found, result.notebook_found,
-                  result.notebook_identity_matched, result.page_count_before, result.page_added,
-                  result.page_count_after, result.page_selection == result.page_count_before, result.page_label_matched,
+                  result.item_found, result.observer_registered, result.input_dispatched,
+                  result.first_click_selection_count, result.first_click_contains_target ? 1 : 0,
+                  result.first_click_target_selected ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
+                  result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
+                  result.page_count_before, result.page_added, result.page_count_after,
+                  result.page_selection == result.page_count_before, result.page_label_matched,
                   result.selection_restored, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
                   result.page_stale, result.observer_removed, result.watchdog_fired);
 

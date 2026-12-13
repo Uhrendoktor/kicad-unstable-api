@@ -139,6 +139,18 @@ class SmokeFixtureStructureTests(unittest.TestCase):
         self.assertNotIn("run_window_smoke_now(context)", on_window)
         self.assertNotIn("wxTheApp->Yield", on_window)
 
+    def test_modal_properties_smoke_proves_first_click_selection_before_double_click(self) -> None:
+        source = (NATIVE / "real_smoke_modal_properties.cpp").read_text(encoding="utf-8")
+
+        first_click_record = source.index('record("modal-properties-first-click"')
+        second_click = source.index("postMouseEvent(wxEVT_LEFT_DCLICK);")
+        self.assertIn("wxTheApp->ProcessIdle()", source)
+        self.assertIn("probe.first_click_target_selected = target->IsSelected()", source)
+        self.assertIn("probe.first_click_contains_target = probe.first_click_contains_target || selected == target", source)
+        self.assertLess(source.index("postMouseEvent(wxEVT_LEFT_DOWN);"), first_click_record)
+        self.assertLess(source.index("postMouseEvent(wxEVT_LEFT_UP);"), first_click_record)
+        self.assertLess(first_click_record, second_click)
+
     def test_no_include_fragment_workaround_is_introduced(self) -> None:
         fragments = (
             list(NATIVE.glob("*real_smoke*.inc"))
