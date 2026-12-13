@@ -273,6 +273,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         const bool motion_dispatched = canvas->ProcessWindowEvent(motion);
         const bool motion_passed_to_native = native_handlers.motion_count == native_motion_before_dispatch + 1;
 
+        // Dispatch return values are recorded separately from delivery: the downstream
+        // wx handler sentinel is the assertion that an unconsumed event propagated.
         const int native_enter_before_dispatch = native_handlers.enter_count;
         probe.pointer_enter_seen = false;
         probe.pointer_enter_coordinates_ok = false;
