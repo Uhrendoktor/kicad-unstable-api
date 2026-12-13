@@ -55,10 +55,10 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
 
             def start_process(*args, **kwargs):
                 Path(kwargs["env"]["KUA_SMOKE_LOG"]).write_text(
-                    "initialize|editor=1|\\n"
-                    "window|editor=1|\\n"
-                    "overlay-ready|editor=1|\\n"
-                    "native-ui-failed|editor=1|modal_dialog=0|watchdog=1\\n",
+                    "initialize|editor=1|\n"
+                    "window|editor=1|\n"
+                    "overlay-ready|editor=1|\n"
+                    "native-ui-failed|editor=1|modal_dialog=0|watchdog=1\n",
                     encoding="utf-8",
                 )
                 return fake_process
