@@ -230,6 +230,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     auto& state = runtime();
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
     // Exercise the real quasi-modal Properties dialogs before other smoke
+    // domains; all acceptance evidence comes from native editor behavior.
     // domains create, float, or destroy AUI panes and auxiliary windows.
     const ModalPropertiesSmokeResult modal = run_modal_properties_smoke(state, context, document_view.frame_window);
     const WindowSmokeResult window_result = run_window_controls_smoke(state, document_view.frame_window);
