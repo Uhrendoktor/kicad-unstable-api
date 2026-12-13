@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from kicad_unstable_api import (
     install_plugin_now,
     schedule_plugin_install,
     verify_kicad_process,
+    write_plugin_metadata_header,
 )
 from kicad_unstable_api import plugin
 
@@ -21,8 +23,10 @@ class PluginInstallerTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
         self.install_dir = self.root / "kicad" / "plugins"
-        self.proxy_dir = self.root / "distribution" / "proxies"
-        self.extensions_source = self.root / "distribution" / "extensions"
+        self.distribution_dir = self.root / "distribution"
+        self.proxy_dir = self.distribution_dir / "proxies"
+        self.extensions_source = self.distribution_dir / "extensions"
+        self.plugin_manifest = self.distribution_dir / "kua-plugin.json"
         self.install_dir.mkdir(parents=True)
         self.proxy_dir.mkdir(parents=True)
         self.extensions_source.mkdir(parents=True)
@@ -32,6 +36,7 @@ class PluginInstallerTests(unittest.TestCase):
         self.write_proxy("proxy-v1")
         self.extension_path = self.extensions_source / f"example{self.extension_suffix}"
         self.extension_path.write_bytes(b"extension-v1")
+        self.write_plugin_manifest()
 
     def tearDown(self) -> None:
         self.temp.cleanup()
@@ -40,14 +45,35 @@ class PluginInstallerTests(unittest.TestCase):
         (self.install_dir / f"_eeschema{self.suffix}").write_bytes(b"original")
         (self.proxy_dir / f"_eeschema{self.suffix}").write_text(contents, encoding="utf-8")
 
+    def write_plugin_manifest(
+        self,
+        plugin_version: str = "1.0.0",
+        extension_id: str = "org.example.demo",
+        module_paths: list[str] | None = None,
+        filename: str = "kua-plugin.json",
+    ) -> Path:
+        path = self.distribution_dir / filename
+        path.write_text(
+            json.dumps(
+                {
+                    "schema": 1,
+                    "extension_id": extension_id,
+                    "plugin_version": plugin_version,
+                    "extension_modules": module_paths or [f"extensions/{self.extension_path.name}"],
+                },
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        return path
+
     def install(self, kua_version: str = "0.1.0", plugin_version: str = "1.0.0") -> dict:
+        self.write_plugin_manifest(plugin_version)
         return install_plugin_now(
             install_dir=self.install_dir,
             proxy_dir=self.proxy_dir,
             kua_version=kua_version,
-            plugin_id="org.example.demo",
-            plugin_version=plugin_version,
-            extension_modules={self.extension_path.name: self.extension_path},
+            plugin_manifest=self.plugin_manifest,
             modules=self.modules,
             suffix=self.suffix,
         )
@@ -56,6 +82,7 @@ class PluginInstallerTests(unittest.TestCase):
         result = self.install()
         extension_dir = self.install_dir / "kicad-unstable-api" / "extensions"
         self.assertEqual(result["kua_action"], "installed")
+        self.assertEqual(result["extension_id"], "org.example.demo")
         self.assertEqual(get_installation_info(self.install_dir)["version"], "0.1.0")
         self.assertEqual(
             (self.install_dir / f"_eeschema{self.suffix}").read_text(encoding="utf-8"),
@@ -65,7 +92,24 @@ class PluginInstallerTests(unittest.TestCase):
             (extension_dir / self.extension_path.name).read_bytes(),
             b"extension-v1",
         )
-        self.assertTrue((extension_dir / ".kua-plugin-org.example.demo.json").is_file())
+        installed_manifest = extension_dir / ".kua-plugin-org.example.demo.json"
+        self.assertTrue(installed_manifest.is_file())
+        installed_data = json.loads(installed_manifest.read_text(encoding="utf-8"))
+        self.assertEqual(installed_data["extension_id"], "org.example.demo")
+        self.assertNotIn("plugin_id", installed_data)
+
+    def test_native_header_and_python_installer_derive_the_same_extension_id(self) -> None:
+        generated_header = self.root / "generated" / "kicad_unstable_api" / "kua_plugin_metadata.h"
+        write_plugin_metadata_header(self.plugin_manifest, generated_header)
+        header_text = generated_header.read_text(encoding="utf-8")
+        self.assertIn('#define KUA_PLUGIN_EXTENSION_ID "org.example.demo"', header_text)
+
+        self.install()
+        installed_manifest = (
+            self.install_dir / "kicad-unstable-api" / "extensions" / ".kua-plugin-org.example.demo.json"
+        )
+        data = json.loads(installed_manifest.read_text(encoding="utf-8"))
+        self.assertEqual(data["extension_id"], "org.example.demo")
 
     def test_upgrade_replaces_proxy_but_keeps_original_backup(self) -> None:
         self.install("0.1.0")
@@ -112,14 +156,17 @@ class PluginInstallerTests(unittest.TestCase):
         (extension_dir / foreign_name).write_bytes(b"foreign")
         foreign = self.extensions_source / foreign_name
         foreign.write_bytes(b"plugin")
+        other_manifest = self.write_plugin_manifest(
+            extension_id="org.example.other",
+            module_paths=[f"extensions/{foreign_name}"],
+            filename="other-plugin.json",
+        )
         with self.assertRaises(PluginInstallError):
             install_plugin_now(
                 install_dir=self.install_dir,
                 proxy_dir=self.proxy_dir,
                 kua_version="0.1.0",
-                plugin_id="org.example.other",
-                plugin_version="1.0.0",
-                extension_modules={foreign.name: foreign},
+                plugin_manifest=other_manifest,
                 modules=self.modules,
                 suffix=self.suffix,
             )
@@ -139,9 +186,7 @@ class PluginInstallerTests(unittest.TestCase):
             install_dir=self.install_dir,
             proxy_dir=self.proxy_dir,
             kua_version="0.1.0",
-            plugin_id="org.example.demo",
-            plugin_version="1.0.0",
-            extension_modules={self.extension_path.name: self.extension_path},
+            plugin_manifest=self.plugin_manifest,
             host_pids=[os.getpid()],
             modules=self.modules,
             suffix=self.suffix,
@@ -161,9 +206,7 @@ class PluginInstallerTests(unittest.TestCase):
                 install_dir=self.install_dir,
                 proxy_dir=self.proxy_dir,
                 kua_version="0.1.0",
-                plugin_id="org.example.demo",
-                plugin_version="1.0.0",
-                extension_modules={self.extension_path.name: self.extension_path},
+                plugin_manifest=self.plugin_manifest,
                 modules=("_eeschema", "_pcbnew"),
                 suffix=self.suffix,
             )
@@ -172,20 +215,23 @@ class PluginInstallerTests(unittest.TestCase):
         self.install()
         other_extension = self.extensions_source / f"other{self.extension_suffix}"
         other_extension.write_bytes(b"other-plugin")
+        other_manifest = self.write_plugin_manifest(
+            extension_id="org.example.other",
+            module_paths=[f"extensions/{other_extension.name}"],
+            filename="other-plugin.json",
+        )
         install_plugin_now(
             install_dir=self.install_dir,
             proxy_dir=self.proxy_dir,
             kua_version="0.1.0",
-            plugin_id="org.example.other",
-            plugin_version="1.0.0",
-            extension_modules={other_extension.name: other_extension},
+            plugin_manifest=other_manifest,
             modules=self.modules,
             suffix=self.suffix,
         )
         with self.assertRaises(PluginInstallError):
             plugin.schedule_plugin_uninstall(
                 install_dir=self.install_dir,
-                plugin_id="org.example.demo",
+                plugin_manifest=self.plugin_manifest,
                 host_pids=[os.getpid()],
                 uninstall_kua=True,
                 verify_pids=False,
@@ -199,6 +245,36 @@ class PluginInstallerTests(unittest.TestCase):
         uppercase.write_bytes(b"library")
         with self.assertRaises(PluginInstallError):
             plugin._normalize_extension_modules({uppercase.name: uppercase})
+
+    def test_manifest_rejects_module_paths_that_escape_the_plugin_directory(self) -> None:
+        invalid_manifest = self.write_plugin_manifest(
+            module_paths=["../outside.so"],
+            filename="invalid-plugin.json",
+        )
+        with self.assertRaises(PluginInstallError):
+            install_plugin_now(
+                install_dir=self.install_dir,
+                proxy_dir=self.proxy_dir,
+                kua_version="0.1.0",
+                plugin_manifest=invalid_manifest,
+                modules=self.modules,
+                suffix=self.suffix,
+            )
+
+    def test_manifest_rejects_invalid_extension_identity(self) -> None:
+        invalid_manifest = self.write_plugin_manifest(
+            extension_id="../other",
+            filename="invalid-plugin.json",
+        )
+        with self.assertRaises(PluginInstallError):
+            install_plugin_now(
+                install_dir=self.install_dir,
+                proxy_dir=self.proxy_dir,
+                kua_version="0.1.0",
+                plugin_manifest=invalid_manifest,
+                modules=self.modules,
+                suffix=self.suffix,
+            )
 
     def test_process_identity_requires_a_kicad_executable(self) -> None:
         with mock.patch.object(plugin, "_process_executable", return_value=Path("/usr/bin/pcbnew")):

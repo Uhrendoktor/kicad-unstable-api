@@ -34,7 +34,7 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - docs/use-case-matrix.md — requirements derived from kicad-blocks, kicad-jlcpcb-interface and kicad-clippy.
 - docs/api/README.md — native extension developer guide: build a C module, implement the ABI lifecycle, schedule GUI work, and handle opaque ownership safely.
 - docs/api/python-plugin-bootstrap.md — install/update KUA and deploy plugin-owned native modules from a running IPC add-on.
-- kicad_unstable_api/ and pyproject.toml — reusable Python bootstrap package for IPC plugins.
+- kicad_unstable_api/ and pyproject.toml — reusable Python bootstrap package, canonical plugin-manifest reader and native metadata-header generator for IPC plugins.
 - docs/api/reference.md — function-by-function reference for every current KUA_HostApi member and the shared ABI contracts.
 - docs/api-capability-catalog.md — architecture/capability roadmap for windows, menus, AUI docking, notebooks, Properties grids, objects and tools; it distinguishes implemented bindings from open gaps.
 - docs/platform-loader.md — platform mechanics, installation, recovery and validation plan.

@@ -40,6 +40,17 @@ set_target_properties(example_kua_extension PROPERTIES
 
 The loader searches for extension modules in a directory named `kicad-unstable-api/extensions` beside the proxy module. Use the platform-native module suffix: `.dll` on Windows, `.dylib` on macOS, and `.so` on Linux. Only use a disposable KiCad build/install tree while testing; the installer replaces the editor's KIFACE modules and must be treated as experimental and reversible.
 
+
+## One plugin identity for Python and C
+
+For IPC add-ons, keep extension_id, plugin_version and the relative
+native-module paths in one kua-plugin.json file. The bootstrap reads that
+file directly. The native build generates KUA_PLUGIN_EXTENSION_ID from the
+same manifest using the kua-generate-plugin-metadata command, then includes
+<kicad_unstable_api/plugin_metadata.h>. That wrapper includes the generated
+header and fails compilation if it is missing. Do not repeat the extension ID
+as a C string literal.
+
 ## Minimal extension
 
 This example logs the active document path when a primary editor frame becomes ready. It demonstrates ABI checks, the extension descriptor, borrowed context handling, opaque window handles and bounded UTF-8 output.
@@ -96,10 +107,12 @@ static void on_editor_window_created(const KUA_EditorContext *context)
     }
 }
 
+#include <kicad_unstable_api/plugin_metadata.h>
+
 static const KUA_ExtensionApi g_extension = {
     KUA_EXTENSION_ABI_V1,
     sizeof(KUA_ExtensionApi),
-    "org.example.kua-document-path",
+    KUA_PLUGIN_EXTENSION_ID,
     &initialize,
     &on_editor_window_created,
     NULL,

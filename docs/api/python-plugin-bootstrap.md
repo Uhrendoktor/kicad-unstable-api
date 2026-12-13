@@ -1,18 +1,87 @@
 # Python IPC plugin bootstrap
 
-The repository now ships a reusable Python package for IPC add-ons that need KUA's
-native KIFACE proxy and one or more native extension modules. Import it as
-`kicad_unstable_api`; install the Python helper package with
-`python -m pip install .` from this repository, or package the Python package
-with the IPC add-on.
+The reusable package kicad_unstable_api lets an IPC add-on deploy the KUA
+KIFACE proxy and its native extension modules safely. Install the helper with
+python -m pip install . from this repository, or package
+kicad_unstable_api with the IPC add-on.
 
-This package does not build or download KIFACE proxies. The add-on must provide
-proxy binaries built for the exact KiCad headers, compiler ABI and KiCad build
-that it supports. A generic proxy cannot safely target arbitrary KiCad builds.
+The extension identity has one source of truth: the add-on's
+kua-plugin.json manifest. The Python installer reads extension_id,
+plugin_version and native module paths from this file. The native C build
+generates KUA_PLUGIN_EXTENSION_ID from that exact same file. Do not hard-code
+a second copy of the ID in C or Python.
+
+## Canonical plugin manifest
+
+Place the manifest beside the add-on's native distribution files:
+
+<pre><code class="language-json">
+{
+  "schema": 1,
+  "extension_id": "org.example.my-plugin",
+  "plugin_version": "1.4.0",
+  "extension_modules": [
+    "native/my_plugin.so"
+  ]
+}
+</code></pre>
+
+All module paths are relative to the manifest directory and must stay within
+that directory. Package a platform-specific manifest and matching binary for
+each target platform. Use .dll on Windows, .dylib on macOS and .so on Linux.
+
+## Generate the native C identity
+
+Install this Python package in the native build environment. The generator
+reads the manifest and creates a header; the generated ID macro must be used
+for KUA_ExtensionApi.extension_id.
+
+A CMake build can generate the header as part of the target:
+
+<pre><code class="language-cmake">
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+find_program(KUA_PLUGIN_METADATA_GENERATOR
+    NAMES kua-generate-plugin-metadata REQUIRED)
+
+set(KUA_PLUGIN_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.json")
+set(KUA_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(KUA_PLUGIN_METADATA_HEADER
+    "${KUA_GENERATED_DIR}/kicad_unstable_api/kua_plugin_metadata.h")
+
+add_custom_command(
+    OUTPUT "${KUA_PLUGIN_METADATA_HEADER}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory
+            "${KUA_GENERATED_DIR}/kicad_unstable_api"
+    COMMAND "${KUA_PLUGIN_METADATA_GENERATOR}"
+            --manifest "${KUA_PLUGIN_MANIFEST}"
+            --output "${KUA_PLUGIN_METADATA_HEADER}"
+    DEPENDS "${KUA_PLUGIN_MANIFEST}"
+    VERBATIM)
+
+target_sources(my_plugin PRIVATE "${KUA_PLUGIN_METADATA_HEADER}")
+target_include_directories(my_plugin PRIVATE "${KUA_GENERATED_DIR}")
+</code></pre>
+
+Include the KUA wrapper header in the native source:
+
+<pre><code class="language-c">
+#include &lt;kicad_unstable_api/extension_api.h&gt;
+#include &lt;kicad_unstable_api/plugin_metadata.h&gt;
+
+static const KUA_ExtensionApi g_extension = {
+    KUA_EXTENSION_ABI_V1,
+    sizeof(KUA_ExtensionApi),
+    KUA_PLUGIN_EXTENSION_ID,
+    /* initialize and optional lifecycle callbacks */
+};
+</code></pre>
+
+The wrapper intentionally fails compilation when the generated metadata
+header is missing. This makes the shared-manifest build path explicit.
 
 ## Install from a running IPC add-on
 
-```python
+<pre><code class="language-python">
 from pathlib import Path
 
 from kicad_unstable_api import schedule_plugin_install
@@ -21,11 +90,7 @@ install = schedule_plugin_install(
     install_dir=Path("/path/to/kicad/plugins"),
     proxy_dir=Path(__file__).parent / "native" / "matching-kicad-build",
     kua_version="0.1.0",
-    plugin_id="org.example.my-plugin",
-    plugin_version="1.4.0",
-    extension_modules={
-        "my_plugin.so": Path(__file__).parent / "native" / "my_plugin.so",
-    },
+    plugin_manifest=Path(__file__).with_name("kua-plugin.json"),
     # Supply every KiCad process that may have this installation's KIFACE loaded.
     host_pids=[eeschema_pid, pcbnew_pid],
     # Optional: pin a PID to the exact executable path reported by your IPC host.
@@ -40,11 +105,7 @@ install = schedule_plugin_install(
 if install.scheduled:
     # Ask KiCad to exit gracefully through the IPC API; do not terminate it.
     request_kicad_shutdown()
-```
-
-Use the platform-native suffix for the extension module: `.dll` on Windows,
-`.dylib` on macOS, and `.so` on Linux. KIFACE proxy suffixes are `.dll` on
-Windows and `.kiface` on Linux/macOS.
+</code></pre>
 
 The add-on supplies all process IDs that may have the target installation
 loaded. The helper verifies that each supplied PID is a recognized KiCad
@@ -53,30 +114,32 @@ It does not discover omitted processes; the caller must enumerate every KiCad
 process using the installation. Do not schedule a swap and leave another editor
 process using the same KIFACE files.
 
-The returned `PluginInstallSchedule` has `scheduled`, `helper_pid` and
-`reason` fields. If nothing needs changing, `scheduled` is false and no
-restart is requested. Otherwise the add-on should request a normal, graceful
-KiCad shutdown. The detached helper waits for process exit, then:
+The returned PluginInstallSchedule has scheduled, helper_pid and reason
+fields. If nothing needs changing, scheduled is false and no restart is
+requested. Otherwise the add-on should request a normal, graceful KiCad
+shutdown. The detached helper waits for process exit, then:
 
 1. Installs KUA when no managed installation exists.
 2. Compares the recorded KUA version with the requested version. A lower or
    unknown version is upgraded while preserving the original KIFACE backups;
    an equal or newer version is kept, so plugins do not downgrade KUA.
-3. Copies this plugin's native module(s) into the directory actually scanned by
-   the proxy: `<KIFACE directory>/kicad-unstable-api/extensions`.
-4. Verifies the copied hashes and records plugin-owned files in a per-plugin
-   manifest. Unmanaged files and files modified after installation are not
-   overwritten or removed.
-5. Starts `restart_command`, when supplied, as a normal process with no special
-   KiCad startup flags. Without it, the user starts KiCad normally.
+3. Copies this add-on's native module(s) into the directory scanned by the
+   proxy: <KIFACE directory>/kicad-unstable-api/extensions.
+4. Verifies copied hashes and records files under the manifest's
+   extension_id. Unmanaged files and files modified after installation are
+   not overwritten or removed.
+5. Starts restart_command, when supplied, as a normal process with no
+   special KiCad startup flags. Without it, the user starts KiCad normally.
 
-The KUA version in the install manifest is the source of truth. Use a dotted
-numeric version such as `0.1.0`; this version identifies the proxy distribution,
-not the consuming plugin. `plugin_version` is tracked separately.
+The KUA version is supplied separately because it identifies the proxy
+distribution, not the consuming plugin. The plugin release version and
+extension identity are read from kua-plugin.json.
 
 ## Check state and uninstall
 
-```python
+<pre><code class="language-python">
+from pathlib import Path
+
 from kicad_unstable_api import get_installation_info, schedule_plugin_uninstall
 
 state = get_installation_info("/path/to/kicad/plugins")
@@ -84,16 +147,16 @@ state = get_installation_info("/path/to/kicad/plugins")
 
 scheduled = schedule_plugin_uninstall(
     install_dir="/path/to/kicad/plugins",
-    plugin_id="org.example.my-plugin",
+    plugin_manifest=Path(__file__).with_name("kua-plugin.json"),
     host_pids=[eeschema_pid, pcbnew_pid],
     uninstall_kua=False,
 )
-```
+</code></pre>
 
-Uninstall removes only the calling plugin's extension modules by default;
-KUA remains installed for other add-ons. Set `uninstall_kua=True` only when
-no other KUA-backed plugin needs it. The helper refuses to restore KIFACE
-modules while other per-plugin extension manifests remain.
+Uninstall removes only the calling add-on's native modules by reading the same
+manifest identity. KUA remains installed for other add-ons by default. Set
+uninstall_kua=True only when no other KUA-backed plugin needs it. The helper
+refuses to restore KIFACE modules while other per-extension manifests remain.
 
 ## Operational constraints
 

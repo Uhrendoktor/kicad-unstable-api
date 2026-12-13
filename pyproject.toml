@@ -9,5 +9,8 @@ description = "Python install/update helpers for KUA-backed KiCad native extensi
 requires-python = ">=3.10"
 dependencies = []
 
+[project.scripts]
+kua-generate-plugin-metadata = "kicad_unstable_api.manifest:main"
+
 [tool.setuptools]
 packages = ["kicad_unstable_api"]

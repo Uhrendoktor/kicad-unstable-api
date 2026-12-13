@@ -23,8 +23,10 @@ from typing import Iterable, Mapping, Sequence
 
 try:
     from . import modloader as _modloader
+    from .manifest import PluginManifestError, read_plugin_manifest
 except ImportError:  # Running the detached helper as a script.
     from kicad_unstable_api import modloader as _modloader
+    from kicad_unstable_api.manifest import PluginManifestError, read_plugin_manifest
 
 
 _EXTENSION_DIRECTORY = Path("kicad-unstable-api") / "extensions"
@@ -62,12 +64,12 @@ def _version_key(version: str) -> tuple[int, ...]:
     return tuple(parts)
 
 
-def _validate_plugin_id(plugin_id: str) -> str:
-    if not _PLUGIN_ID_PATTERN.fullmatch(plugin_id):
+def _validate_extension_id(extension_id: str) -> str:
+    if not _PLUGIN_ID_PATTERN.fullmatch(extension_id):
         raise PluginInstallError(
-            "plugin_id must contain only letters, digits, dots, underscores or hyphens."
+            "extension_id must contain only letters, digits, dots, underscores or hyphens."
         )
-    return plugin_id
+    return extension_id
 
 
 def _extension_suffix() -> str:
@@ -114,9 +116,30 @@ def _normalize_extension_modules(
         raise PluginInstallError("At least one native extension module is required.")
     return normalized
 
+def _load_plugin_bundle(
+    manifest_path: os.PathLike[str] | str,
+    *,
+    require_modules: bool = True,
+) -> tuple[str, str, dict[str, Path]]:
+    """Resolve deployment identity, version and native files from one manifest."""
+    try:
+        manifest = read_plugin_manifest(
+            manifest_path, require_module_files=require_modules
+        )
+    except PluginManifestError as exc:
+        raise PluginInstallError(str(exc)) from exc
 
-def _plugin_manifest_path(extension_dir: Path, plugin_id: str) -> Path:
-    return extension_dir / f"{_PLUGIN_MANIFEST_PREFIX}{plugin_id}.json"
+    extension_id = _validate_extension_id(manifest.extension_id)
+    desired = (
+        _normalize_extension_modules(manifest.extension_modules)
+        if require_modules else {}
+    )
+    return extension_id, manifest.plugin_version, desired
+
+
+
+def _plugin_manifest_path(extension_dir: Path, extension_id: str) -> Path:
+    return extension_dir / f"{_PLUGIN_MANIFEST_PREFIX}{extension_id}.json"
 
 
 def _read_json(path: Path, description: str) -> dict:
@@ -266,12 +289,12 @@ def _update_kua_installation(
             raise
 
 
-def _read_plugin_extension_manifest(extension_dir: Path, plugin_id: str) -> dict | None:
-    path = _plugin_manifest_path(extension_dir, plugin_id)
+def _read_plugin_extension_manifest(extension_dir: Path, extension_id: str) -> dict | None:
+    path = _plugin_manifest_path(extension_dir, extension_id)
     if not path.exists():
         return None
-    manifest = _read_json(path, f"extension manifest for {plugin_id}")
-    if manifest.get("plugin_id") != plugin_id or manifest.get("state") != "installed":
+    manifest = _read_json(path, f"extension manifest for {extension_id}")
+    if manifest.get("extension_id", manifest.get("plugin_id")) != extension_id or manifest.get("state") != "installed":
         raise PluginInstallError(f"Extension manifest identity/state mismatch: {path}")
     files = manifest.get("files")
     if not isinstance(files, dict):
@@ -284,7 +307,7 @@ def _read_plugin_extension_manifest(extension_dir: Path, plugin_id: str) -> dict
 
 def _check_extension_ownership(
     extension_dir: Path,
-    plugin_id: str,
+    extension_id: str,
     desired_names: set[str],
     old_manifest: dict | None,
 ) -> None:
@@ -299,14 +322,14 @@ def _check_extension_ownership(
             raise PluginInstallError(f"Refusing to overwrite a modified plugin-owned extension: {path}")
 
     for other_manifest_path in extension_dir.glob(f"{_PLUGIN_MANIFEST_PREFIX}*.json"):
-        if other_manifest_path == _plugin_manifest_path(extension_dir, plugin_id):
+        if other_manifest_path == _plugin_manifest_path(extension_dir, extension_id):
             continue
         other = _read_json(other_manifest_path, "other plugin extension manifest")
         other_files = other.get("files", {})
         conflicts = desired_names.intersection(other_files if isinstance(other_files, dict) else {})
         if conflicts:
             raise PluginInstallError(
-                f"Extension filename is already managed by {other.get('plugin_id')}: "
+                f"Extension filename is already managed by {other.get('extension_id')}: "
                 + ", ".join(sorted(conflicts))
             )
 
@@ -316,20 +339,20 @@ def _check_extension_ownership(
             raise PluginInstallError(f"Refusing to replace a symlinked extension module: {target}")
         if target.exists() and name not in old_files:
             raise PluginInstallError(
-                f"Refusing to overwrite an extension not owned by {plugin_id}: {target}"
+                f"Refusing to overwrite an extension not owned by {extension_id}: {target}"
             )
 
 
 def _extensions_are_current(
     extension_dir: Path,
-    plugin_id: str,
+    extension_id: str,
     plugin_version: str,
     desired: Mapping[str, Path],
 ) -> bool:
-    manifest = _read_plugin_extension_manifest(extension_dir, plugin_id)
+    manifest = _read_plugin_extension_manifest(extension_dir, extension_id)
     if manifest is None:
         return False
-    _check_extension_ownership(extension_dir, plugin_id, set(desired), manifest)
+    _check_extension_ownership(extension_dir, extension_id, set(desired), manifest)
     expected_hashes = {name: _modloader.sha256(source) for name, source in desired.items()}
     if manifest.get("plugin_version") != plugin_version or manifest.get("files") != expected_hashes:
         return False
@@ -342,19 +365,19 @@ def _extensions_are_current(
 
 def _install_extension_modules(
     extension_dir: Path,
-    plugin_id: str,
+    extension_id: str,
     plugin_version: str,
     staged_modules: Mapping[str, Path],
 ) -> dict:
     extension_dir.mkdir(parents=True, exist_ok=True)
-    old_manifest = _read_plugin_extension_manifest(extension_dir, plugin_id)
+    old_manifest = _read_plugin_extension_manifest(extension_dir, extension_id)
     desired_names = set(staged_modules)
-    _check_extension_ownership(extension_dir, plugin_id, desired_names, old_manifest)
+    _check_extension_ownership(extension_dir, extension_id, desired_names, old_manifest)
     old_files = old_manifest.get("files", {}) if old_manifest else {}
     new_hashes = {name: _modloader.sha256(source) for name, source in staged_modules.items()}
     affected_names = set(old_files).union(desired_names)
 
-    with tempfile.TemporaryDirectory(prefix=f".{plugin_id}-extensions-", dir=extension_dir) as temp:
+    with tempfile.TemporaryDirectory(prefix=f".{extension_id}-extensions-", dir=extension_dir) as temp:
         temp_dir = Path(temp)
         snapshots: dict[str, Path] = {}
         staged: list[tuple[Path, Path]] = []
@@ -386,11 +409,11 @@ def _install_extension_modules(
             manifest = {
                 "schema": 1,
                 "state": "installed",
-                "plugin_id": plugin_id,
+                "extension_id": extension_id,
                 "plugin_version": plugin_version,
                 "files": new_hashes,
             }
-            _write_json_atomic(_plugin_manifest_path(extension_dir, plugin_id), manifest)
+            _write_json_atomic(_plugin_manifest_path(extension_dir, extension_id), manifest)
             return manifest
         except Exception:
             for name in affected_names:
@@ -403,10 +426,10 @@ def _install_extension_modules(
             raise
 
 
-def _uninstall_extension_modules(extension_dir: Path, plugin_id: str) -> dict:
-    manifest = _read_plugin_extension_manifest(extension_dir, plugin_id)
+def _uninstall_extension_modules(extension_dir: Path, extension_id: str) -> dict:
+    manifest = _read_plugin_extension_manifest(extension_dir, extension_id)
     if manifest is None:
-        return {"state": "not-installed", "plugin_id": plugin_id}
+        return {"state": "not-installed", "extension_id": extension_id}
 
     files = manifest["files"]
     for name, expected_hash in files.items():
@@ -418,7 +441,7 @@ def _uninstall_extension_modules(extension_dir: Path, plugin_id: str) -> dict:
         ):
             raise PluginInstallError(f"Refusing to remove a modified plugin-owned extension: {target}")
 
-    with tempfile.TemporaryDirectory(prefix=f".{plugin_id}-uninstall-", dir=extension_dir) as temp:
+    with tempfile.TemporaryDirectory(prefix=f".{extension_id}-uninstall-", dir=extension_dir) as temp:
         temp_dir = Path(temp)
         snapshots: dict[str, Path] = {}
         try:
@@ -430,14 +453,14 @@ def _uninstall_extension_modules(extension_dir: Path, plugin_id: str) -> dict:
                     snapshots[name] = snapshot
             for name in files:
                 (extension_dir / name).unlink(missing_ok=True)
-            _plugin_manifest_path(extension_dir, plugin_id).unlink()
+            _plugin_manifest_path(extension_dir, extension_id).unlink()
         except Exception:
             for name, snapshot in snapshots.items():
                 if snapshot.is_file():
                     _modloader._atomic_copy(snapshot, extension_dir / name)
             raise
 
-    return {"state": "uninstalled", "plugin_id": plugin_id, "removed": sorted(files)}
+    return {"state": "uninstalled", "extension_id": extension_id, "removed": sorted(files)}
 
 
 def install_plugin_now(
@@ -445,9 +468,7 @@ def install_plugin_now(
     install_dir: os.PathLike[str] | str,
     proxy_dir: os.PathLike[str] | str,
     kua_version: str,
-    plugin_id: str,
-    plugin_version: str,
-    extension_modules: Mapping[str, os.PathLike[str] | str] | Iterable[os.PathLike[str] | str],
+    plugin_manifest: os.PathLike[str] | str,
     modules: Sequence[str] = ("_eeschema", "_pcbnew"),
     suffix: str | None = None,
 ) -> dict:
@@ -456,14 +477,11 @@ def install_plugin_now(
     This is the synchronous worker operation. IPC add-ons should normally call
     schedule_plugin_install instead.
     """
-    plugin_id = _validate_plugin_id(plugin_id)
+    extension_id, plugin_version, desired_extensions = _load_plugin_bundle(plugin_manifest)
     _version_key(kua_version)
-    if not plugin_version:
-        raise PluginInstallError("plugin_version must be a non-empty string.")
     install_path = Path(install_dir).expanduser().resolve()
     proxy_path = Path(proxy_dir).expanduser().resolve()
     module_suffix = suffix or (".dll" if os.name == "nt" else ".kiface")
-    desired_extensions = _normalize_extension_modules(extension_modules)
     extension_dir = install_path / _EXTENSION_DIRECTORY
 
     current_manifest = _read_kua_manifest(install_path)
@@ -491,13 +509,13 @@ def install_plugin_now(
             )
 
     extension_manifest = _install_extension_modules(
-        extension_dir, plugin_id, plugin_version, desired_extensions
+        extension_dir, extension_id, plugin_version, desired_extensions
     )
     return {
         "state": "installed",
         "kua_action": core_action,
         "kua_version": result_manifest.get("kua_version"),
-        "plugin_id": plugin_id,
+        "extension_id": extension_id,
         "plugin_version": plugin_version,
         "extension_dir": str(extension_dir),
         "extensions": sorted(extension_manifest["files"]),
@@ -664,7 +682,22 @@ def _stage_request(
                 destination = staged_extensions / name
                 shutil.copy2(source, destination)
                 staged_map[name] = str(destination)
-            request["extension_modules"] = staged_map
+            staged_manifest = payload / "kua-plugin.json"
+            staged_manifest.write_text(
+                json.dumps(
+                    {
+                        "schema": 1,
+                        "extension_id": request["extension_id"],
+                        "plugin_version": request["plugin_version"],
+                        "extension_modules": [
+                            f"extensions/{name}" for name in sorted(staged_map)
+                        ],
+                    },
+                    indent=2,
+                ),
+                encoding="utf-8",
+            )
+            request["plugin_manifest"] = str(staged_manifest)
         request["staging_root"] = str(staging_root)
         request_path = staging_root / "request.json"
         request_path.write_text(json.dumps(request, indent=2), encoding="utf-8")
@@ -727,9 +760,7 @@ def schedule_plugin_install(
     install_dir: os.PathLike[str] | str,
     proxy_dir: os.PathLike[str] | str,
     kua_version: str,
-    plugin_id: str,
-    plugin_version: str,
-    extension_modules: Mapping[str, os.PathLike[str] | str] | Iterable[os.PathLike[str] | str],
+    plugin_manifest: os.PathLike[str] | str,
     host_pids: int | Iterable[int],
     modules: Sequence[str] = ("_eeschema", "_pcbnew"),
     suffix: str | None = None,
@@ -746,16 +777,13 @@ def schedule_plugin_install(
     request a graceful KiCad exit through the IPC API. The detached helper waits
     for all supplied processes before replacing any loaded native module.
     """
-    plugin_id = _validate_plugin_id(plugin_id)
+    extension_id, plugin_version, desired_extensions = _load_plugin_bundle(plugin_manifest)
     _version_key(kua_version)
-    if not plugin_version:
-        raise PluginInstallError("plugin_version must be a non-empty string.")
     pids = _normalize_host_pids(host_pids)
     expected = _prepare_host_expectations(pids, expected_executables, verify_pids)
     install_path = Path(install_dir).expanduser().resolve()
     proxy_path = Path(proxy_dir).expanduser().resolve()
     module_suffix = suffix or (".dll" if os.name == "nt" else ".kiface")
-    desired_extensions = _normalize_extension_modules(extension_modules)
     extension_dir = install_path / _EXTENSION_DIRECTORY
 
     manifest = _read_kua_manifest(install_path)
@@ -770,7 +798,7 @@ def schedule_plugin_install(
             or _version_key(installed_version) < _version_key(kua_version)
         )
     needs_extensions = not _extensions_are_current(
-        extension_dir, plugin_id, plugin_version, desired_extensions
+        extension_dir, extension_id, plugin_version, desired_extensions
     )
     if not needs_core and not needs_extensions:
         return PluginInstallSchedule(
@@ -781,7 +809,7 @@ def schedule_plugin_install(
         "action": "install",
         "install_dir": str(install_path),
         "kua_version": kua_version,
-        "plugin_id": plugin_id,
+        "extension_id": extension_id,
         "plugin_version": plugin_version,
         "modules": list(modules),
         "suffix": module_suffix,
@@ -802,7 +830,7 @@ def schedule_plugin_install(
 def schedule_plugin_uninstall(
     *,
     install_dir: os.PathLike[str] | str,
-    plugin_id: str,
+    plugin_manifest: os.PathLike[str] | str,
     host_pids: int | Iterable[int],
     uninstall_kua: bool = False,
     expected_executables: Mapping[int, os.PathLike[str] | str] | None = None,
@@ -816,12 +844,12 @@ def schedule_plugin_uninstall(
     KUA itself is retained by default because other plugins may depend on it.
     Set uninstall_kua=True only when no other KUA-backed plugin needs it.
     """
-    plugin_id = _validate_plugin_id(plugin_id)
+    extension_id, _, _ = _load_plugin_bundle(plugin_manifest, require_modules=False)
     pids = _normalize_host_pids(host_pids)
     expected = _prepare_host_expectations(pids, expected_executables, verify_pids)
     install_path = Path(install_dir).expanduser().resolve()
     extension_dir = install_path / _EXTENSION_DIRECTORY
-    manifest_path = _plugin_manifest_path(extension_dir, plugin_id)
+    manifest_path = _plugin_manifest_path(extension_dir, extension_id)
     if not manifest_path.is_file() and not uninstall_kua:
         return PluginInstallSchedule(False, None, "This plugin has no managed native extensions.")
 
@@ -843,7 +871,7 @@ def schedule_plugin_uninstall(
     request = {
         "action": "uninstall",
         "install_dir": str(install_path),
-        "plugin_id": plugin_id,
+        "extension_id": extension_id,
         "uninstall_kua": bool(uninstall_kua),
         "host_pids": pids,
         "expected_executables": expected,
@@ -871,17 +899,11 @@ def apply_scheduled_request(request_path: os.PathLike[str] | str) -> dict:
         action = request.get("action")
         install_path = Path(request["install_dir"])
         if action == "install":
-            extension_map = {
-                name: Path(path)
-                for name, path in request["extension_modules"].items()
-            }
             result = install_plugin_now(
                 install_dir=install_path,
                 proxy_dir=request.get("proxy_dir") or install_path,
                 kua_version=request["kua_version"],
-                plugin_id=request["plugin_id"],
-                plugin_version=request["plugin_version"],
-                extension_modules=extension_map,
+                plugin_manifest=request["plugin_manifest"],
                 modules=request.get("modules", ("_eeschema", "_pcbnew")),
                 suffix=request.get("suffix"),
             )
@@ -891,14 +913,14 @@ def apply_scheduled_request(request_path: os.PathLike[str] | str) -> dict:
                 other_manifests = [
                     path for path in extension_dir.glob(f"{_PLUGIN_MANIFEST_PREFIX}*.json")
                     if path.is_file()
-                    and path != _plugin_manifest_path(extension_dir, request["plugin_id"])
+                    and path != _plugin_manifest_path(extension_dir, request["extension_id"])
                 ]
                 if other_manifests:
                     raise PluginInstallError(
                         "Cannot uninstall KUA while other plugin extension manifests remain: "
                         + ", ".join(path.name for path in other_manifests)
                     )
-            result = _uninstall_extension_modules(extension_dir, request["plugin_id"])
+            result = _uninstall_extension_modules(extension_dir, request["extension_id"])
             if request.get("uninstall_kua"):
                 result["kua"] = _modloader.uninstall(install_path)
         else:
