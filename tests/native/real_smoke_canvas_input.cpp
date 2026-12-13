@@ -274,6 +274,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         const bool motion_passed_to_native = native_handlers.motion_count == native_motion_before_dispatch + 1;
 
         const int native_enter_before_dispatch = native_handlers.enter_count;
+        probe.pointer_enter_seen = false;
+        probe.pointer_enter_coordinates_ok = false;
         wxMouseEvent pointer_enter(wxEVT_ENTER_WINDOW);
         pointer_enter.SetEventObject(canvas);
         pointer_enter.SetPosition(first_local);
@@ -281,6 +283,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         const bool enter_passed_to_native = native_handlers.enter_count == native_enter_before_dispatch + 1;
 
         const int native_leave_before_dispatch = native_handlers.leave_count;
+        probe.pointer_leave_seen = false;
+        probe.pointer_leave_coordinates_ok = false;
         wxMouseEvent pointer_leave(wxEVT_LEAVE_WINDOW);
         pointer_leave.SetEventObject(canvas);
         pointer_leave.SetPosition(first_local);
@@ -321,7 +325,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
 
         result.input_ops_ok = result.subscription_registered && motion_dispatched && motion_passed_to_native &&
                               result.pointer_move_seen && result.pointer_coordinates_ok && enter_dispatched &&
-                              probe.pointer_enter_seen && probe.pointer_enter_coordinates_ok && enter_passed_to_native &&
+                              probe.pointer_enter_seen && probe.pointer_enter_coordinates_ok &&
+                              enter_passed_to_native &&
                               leave_dispatched && probe.pointer_leave_seen && probe.pointer_leave_coordinates_ok &&
                               leave_passed_to_native && right_down_dispatched &&
                               result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
