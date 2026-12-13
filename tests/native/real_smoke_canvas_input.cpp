@@ -229,8 +229,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         // wxUIActionSimulator reports success under Xvfb but does not always
         // cause wxGTK to dispatch mouse/key event objects to GL child windows.
         // Process real wx event objects through the target canvas handler so
-        // the production global event filter sees the same event path as a
-        // native input event and can explicitly pass or consume it.
+        // the production per-window canvas binding sees the same event path
+        // as native input and can explicitly pass or consume it.
         const int native_motion_before_dispatch = native_handlers.motion_count;
         wxMouseEvent motion(wxEVT_MOTION);
         motion.SetEventObject(canvas);

@@ -2915,8 +2915,9 @@ typedef struct KUA_HostApi
     uint64_t (*ui_canvas_input_subscribe)(uint64_t editor_frame, KUA_UiCanvasInputCallback callback, void* user_data);
     /**
      * @brief Remove a native canvas input subscription.
-     * @details Stops future callbacks for this token. The global event filter remains installed until host shutdown
-     * and becomes a no-op when no subscriptions are active.
+     * @details Stops future callbacks for this token. Native event handlers are removed from canvas windows that are
+     * no longer covered by an active subscription; handlers for windows currently processing destruction are retained
+     * until wxWidgets finishes dispatching their destroy event.
      * @param subscription Nonzero token returned by ui_canvas_input_subscribe.
      * @return Returns 1 when the subscription is removed; returns -1 for an unknown/stale token or a call off the
      * GUI thread. This member does not use 0.
