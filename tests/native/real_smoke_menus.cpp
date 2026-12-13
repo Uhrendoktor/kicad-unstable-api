@@ -434,6 +434,14 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
                   radio_snapshot_id, radio_snapshot_kind, radio_snapshot_enabled, radio_snapshot_checked,
                   radio_snapshot_submenu, radio_snapshot_label, radio_snapshot_help);
     record("menu-radio-snapshot", context->editor_kind, radio_snapshot_diagnostics);
+    char menu_snapshot_checks[192]{};
+    std::snprintf(menu_snapshot_checks, sizeof(menu_snapshot_checks),
+                  "submenu=%d|radio=%d|normal=%d|separator=%d|check=%d|short=%d|invalid=%d",
+                  append_submenu_snapshot_ok ? 1 : 0, radio_snapshot_ok ? 1 : 0,
+                  normal_snapshot_ok ? 1 : 0, separator_snapshot_ok ? 1 : 0,
+                  check_snapshot_ok ? 1 : 0, short_buffer_unchanged ? 1 : 0,
+                  invalid_index_unchanged ? 1 : 0);
+    record("menu-snapshot-checks", context->editor_kind, menu_snapshot_checks);
     const int32_t menu_toggle_delete = menu ? state.host->ui_menu_delete(menu, smoke_toggle_id) : -1;
     const int32_t menu_item_count_after_delete = menu ? state.host->ui_menu_get_item_count(menu) : -1;
 
