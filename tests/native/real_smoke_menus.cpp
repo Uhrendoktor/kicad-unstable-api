@@ -354,7 +354,7 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const bool radio_snapshot_ok = radio_snapshot_result == 1 && radio_snapshot_id == smoke_radio_id &&
                                    radio_snapshot_kind == KUA_UI_MENU_RADIO && radio_snapshot_enabled == 1 &&
                                    radio_snapshot_submenu == 0 && std::strcmp(radio_snapshot_label, "KUA radio") == 0 &&
-                                   radio_snapshot_help[0] == '\\0';
+                                   radio_snapshot_help[0] == '\0';
 
     const bool normal_snapshot_ok = menu_item_matches(1, smoke_menu_id, KUA_UI_MENU_NORMAL, "KUA UI binding smoke",
                                                       "KUA menu metadata help", 1, 0, 0);
@@ -375,7 +375,7 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const bool separator_snapshot_ok = separator_snapshot_result == 1 &&
                                        separator_snapshot_kind == KUA_UI_MENU_SEPARATOR &&
                                        separator_snapshot_checked == 0 && separator_snapshot_submenu == 0 &&
-                                       separator_snapshot_label[0] == '\\0' && separator_snapshot_help[0] == '\\0';
+                                       separator_snapshot_label[0] == '\0' && separator_snapshot_help[0] == '\0';
 
     int32_t short_buffer_id = 1234;
     uint32_t short_buffer_kind = 5678;
