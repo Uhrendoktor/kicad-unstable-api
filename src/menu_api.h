@@ -54,4 +54,8 @@ int32_t ui_menu_set_label(uint64_t menu_handle, int32_t id, const char* label);
 
 int32_t ui_menu_get_label(uint64_t menu_handle, int32_t id, char* buffer, uint32_t capacity);
 
+int32_t ui_menu_get_item_details(uint64_t menu_handle, uint32_t index, int32_t* item_id, uint32_t* kind,
+                                 int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,
+                                 uint32_t label_capacity, char* help, uint32_t help_capacity);
+
 } // namespace kua::proxy_internal

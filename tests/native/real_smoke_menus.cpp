@@ -156,8 +156,9 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
 
     const uint64_t menu = menu_bar ? state.host->ui_menu_create(frame_window) : 0;
     constexpr int32_t smoke_menu_id = 61000;
-    const int32_t menu_item =
-        menu ? state.host->ui_menu_append(menu, smoke_menu_id, "KUA UI binding smoke", "", KUA_UI_MENU_NORMAL) : -1;
+    const int32_t menu_item = menu ? state.host->ui_menu_append(menu, smoke_menu_id, "KUA UI binding smoke",
+                                                                "KUA menu metadata help", KUA_UI_MENU_NORMAL)
+                                   : -1;
     const int32_t menu_attached = menu_item > 0 ? state.host->ui_menu_bar_append(menu_bar, menu, "KUA Smoke") : -1;
     const uint64_t shutdown_detached_menu = menu_bar ? state.host->ui_menu_create(frame_window) : 0;
     const int32_t shutdown_detached_item =
@@ -177,6 +178,27 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         append_submenu_item > 0
             ? state.host->ui_menu_append_submenu(menu, append_submenu, 61050, "KUA appended submenu", "append")
             : -1;
+    int32_t append_submenu_snapshot_id = -1;
+    uint32_t append_submenu_snapshot_kind = UINT32_MAX;
+    int32_t append_submenu_snapshot_enabled = -1;
+    int32_t append_submenu_snapshot_checked = -1;
+    int32_t append_submenu_snapshot_has_submenu = -1;
+    char append_submenu_snapshot_label[96]{};
+    char append_submenu_snapshot_help[96]{};
+    const int32_t append_submenu_snapshot_result =
+        append_submenu_result > 0
+            ? state.host->ui_menu_get_item_details(menu, 1, &append_submenu_snapshot_id, &append_submenu_snapshot_kind,
+                                                   &append_submenu_snapshot_enabled, &append_submenu_snapshot_checked,
+                                                   &append_submenu_snapshot_has_submenu, append_submenu_snapshot_label,
+                                                   sizeof(append_submenu_snapshot_label), append_submenu_snapshot_help,
+                                                   sizeof(append_submenu_snapshot_help))
+            : -1;
+    const bool append_submenu_snapshot_ok =
+        append_submenu_snapshot_result == 1 && append_submenu_snapshot_id == 61050 &&
+        append_submenu_snapshot_kind == KUA_UI_MENU_NORMAL && append_submenu_snapshot_enabled == 1 &&
+        append_submenu_snapshot_checked == 0 && append_submenu_snapshot_has_submenu == 1 &&
+        std::strcmp(append_submenu_snapshot_label, "KUA appended submenu") == 0 &&
+        std::strcmp(append_submenu_snapshot_help, "append") == 0;
     const int32_t append_submenu_destroy_rejected =
         append_submenu_result > 0 ? state.host->ui_menu_destroy(append_submenu) : -2;
     const int32_t append_submenu_parent_delete =
@@ -292,6 +314,105 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const int32_t menu_separator_append = menu ? state.host->ui_menu_append_separator(menu) : -1;
     const int32_t menu_separator_insert = menu ? state.host->ui_menu_insert_separator(menu, 2) : -1;
     const int32_t menu_item_count_built = menu ? state.host->ui_menu_get_item_count(menu) : -1;
+
+    auto menu_item_matches = [&](uint32_t index, int32_t expected_id, uint32_t expected_kind,
+                                 const char* expected_label, const char* expected_help, int32_t expected_enabled,
+                                 int32_t expected_checked, int32_t expected_has_submenu) {
+        int32_t actual_id = -1;
+        uint32_t actual_kind = UINT32_MAX;
+        int32_t actual_enabled = -1;
+        int32_t actual_checked = -1;
+        int32_t actual_has_submenu = -1;
+        char actual_label[128]{};
+        char actual_help[128]{};
+        const int32_t query_result =
+            menu ? state.host->ui_menu_get_item_details(menu, index, &actual_id, &actual_kind, &actual_enabled,
+                                                        &actual_checked, &actual_has_submenu, actual_label,
+                                                        sizeof(actual_label), actual_help, sizeof(actual_help))
+                 : -1;
+        return query_result == 1 && actual_id == expected_id && actual_kind == expected_kind &&
+               actual_enabled == expected_enabled && actual_checked == expected_checked &&
+               actual_has_submenu == expected_has_submenu && std::strcmp(actual_label, expected_label) == 0 &&
+               std::strcmp(actual_help, expected_help) == 0;
+    };
+
+    // The first native radio item can be selected by wxWidgets when the menu is built.
+    // Validate its identity and kind while preserving the native checked state in the snapshot.
+    int32_t radio_snapshot_id = -1;
+    uint32_t radio_snapshot_kind = UINT32_MAX;
+    int32_t radio_snapshot_enabled = -1;
+    int32_t radio_snapshot_checked = -1;
+    int32_t radio_snapshot_submenu = -1;
+    char radio_snapshot_label[128]{};
+    char radio_snapshot_help[128]{};
+    const int32_t radio_snapshot_result =
+        menu ? state.host->ui_menu_get_item_details(
+                   menu, 0, &radio_snapshot_id, &radio_snapshot_kind, &radio_snapshot_enabled, &radio_snapshot_checked,
+                   &radio_snapshot_submenu, radio_snapshot_label, sizeof(radio_snapshot_label), radio_snapshot_help,
+                   sizeof(radio_snapshot_help))
+             : -1;
+    const bool radio_snapshot_ok = radio_snapshot_result == 1 && radio_snapshot_id == smoke_radio_id &&
+                                   radio_snapshot_kind == KUA_UI_MENU_RADIO && radio_snapshot_enabled == 1 &&
+                                   radio_snapshot_submenu == 0 && std::strcmp(radio_snapshot_label, "KUA radio") == 0 &&
+                                   radio_snapshot_help[0] == '\0';
+
+    const bool normal_snapshot_ok = menu_item_matches(1, smoke_menu_id, KUA_UI_MENU_NORMAL, "KUA UI binding smoke",
+                                                      "KUA menu metadata help", 1, 0, 0);
+
+    int32_t separator_snapshot_id = -1;
+    uint32_t separator_snapshot_kind = UINT32_MAX;
+    int32_t separator_snapshot_enabled = -1;
+    int32_t separator_snapshot_checked = -1;
+    int32_t separator_snapshot_submenu = -1;
+    char separator_snapshot_label[32]{};
+    char separator_snapshot_help[32]{};
+    const int32_t separator_snapshot_result =
+        menu ? state.host->ui_menu_get_item_details(
+                   menu, 2, &separator_snapshot_id, &separator_snapshot_kind, &separator_snapshot_enabled,
+                   &separator_snapshot_checked, &separator_snapshot_submenu, separator_snapshot_label,
+                   sizeof(separator_snapshot_label), separator_snapshot_help, sizeof(separator_snapshot_help))
+             : -1;
+    const bool separator_snapshot_ok = separator_snapshot_result == 1 &&
+                                       separator_snapshot_kind == KUA_UI_MENU_SEPARATOR &&
+                                       separator_snapshot_checked == 0 && separator_snapshot_submenu == 0 &&
+                                       separator_snapshot_label[0] == '\0' && separator_snapshot_help[0] == '\0';
+
+    int32_t short_buffer_id = 1234;
+    uint32_t short_buffer_kind = 5678;
+    int32_t short_buffer_enabled = 1234;
+    int32_t short_buffer_checked = 1234;
+    int32_t short_buffer_submenu = 1234;
+    char short_label[1] = {'L'};
+    char short_help[64] = "unchanged help";
+    const int32_t short_buffer_result =
+        menu ? state.host->ui_menu_get_item_details(menu, 1, &short_buffer_id, &short_buffer_kind,
+                                                    &short_buffer_enabled, &short_buffer_checked, &short_buffer_submenu,
+                                                    short_label, sizeof(short_label), short_help, sizeof(short_help))
+             : -1;
+    const bool short_buffer_unchanged = short_buffer_result == -1 && short_buffer_id == 1234 &&
+                                        short_buffer_kind == 5678 && short_buffer_enabled == 1234 &&
+                                        short_buffer_checked == 1234 && short_buffer_submenu == 1234 &&
+                                        short_label[0] == 'L' && std::strcmp(short_help, "unchanged help") == 0;
+
+    int32_t invalid_index_id = 4321;
+    uint32_t invalid_index_kind = 5432;
+    int32_t invalid_index_enabled = 4321;
+    int32_t invalid_index_checked = 4321;
+    int32_t invalid_index_submenu = 4321;
+    char invalid_index_label[64] = "unchanged label";
+    char invalid_index_help[64] = "unchanged help";
+    const int32_t invalid_index_result =
+        menu ? state.host->ui_menu_get_item_details(
+                   menu, 999, &invalid_index_id, &invalid_index_kind, &invalid_index_enabled, &invalid_index_checked,
+                   &invalid_index_submenu, invalid_index_label, sizeof(invalid_index_label), invalid_index_help,
+                   sizeof(invalid_index_help))
+             : -1;
+    const bool invalid_index_unchanged = invalid_index_result == -1 && invalid_index_id == 4321 &&
+                                         invalid_index_kind == 5432 && invalid_index_enabled == 4321 &&
+                                         invalid_index_checked == 4321 && invalid_index_submenu == 4321 &&
+                                         std::strcmp(invalid_index_label, "unchanged label") == 0 &&
+                                         std::strcmp(invalid_index_help, "unchanged help") == 0;
+
     const int32_t menu_toggle_disable = menu ? state.host->ui_menu_enable(menu, smoke_toggle_id, 0) : -1;
     const int32_t menu_toggle_disabled = menu ? state.host->ui_menu_is_enabled(menu, smoke_toggle_id) : -1;
     const int32_t menu_toggle_enable = menu ? state.host->ui_menu_enable(menu, smoke_toggle_id, 1) : -1;
@@ -305,6 +426,21 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     char menu_toggle_label[96]{};
     const int32_t menu_toggle_get_label =
         menu ? state.host->ui_menu_get_label(menu, smoke_toggle_id, menu_toggle_label, sizeof(menu_toggle_label)) : -1;
+    const bool check_snapshot_ok =
+        menu_item_matches(3, smoke_toggle_id, KUA_UI_MENU_CHECK, "KUA toggle revised", "", 1, 0, 0);
+    char radio_snapshot_diagnostics[192]{};
+    std::snprintf(radio_snapshot_diagnostics, sizeof(radio_snapshot_diagnostics),
+                  "result=%d|id=%d|kind=%u|enabled=%d|checked=%d|submenu=%d|label=%s|help=%s", radio_snapshot_result,
+                  radio_snapshot_id, radio_snapshot_kind, radio_snapshot_enabled, radio_snapshot_checked,
+                  radio_snapshot_submenu, radio_snapshot_label, radio_snapshot_help);
+    record("menu-radio-snapshot", context->editor_kind, radio_snapshot_diagnostics);
+    char menu_snapshot_checks[192]{};
+    std::snprintf(menu_snapshot_checks, sizeof(menu_snapshot_checks),
+                  "submenu=%d|radio=%d|normal=%d|separator=%d|check=%d|short=%d|invalid=%d",
+                  append_submenu_snapshot_ok ? 1 : 0, radio_snapshot_ok ? 1 : 0, normal_snapshot_ok ? 1 : 0,
+                  separator_snapshot_ok ? 1 : 0, check_snapshot_ok ? 1 : 0, short_buffer_unchanged ? 1 : 0,
+                  invalid_index_unchanged ? 1 : 0);
+    record("menu-snapshot-checks", context->editor_kind, menu_snapshot_checks);
     const int32_t menu_toggle_delete = menu ? state.host->ui_menu_delete(menu, smoke_toggle_id) : -1;
     const int32_t menu_item_count_after_delete = menu ? state.host->ui_menu_get_item_count(menu) : -1;
 
@@ -347,9 +483,10 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         menu_item_count_built == 5 && menu_toggle_disable > 0 && menu_toggle_disabled == 0 && menu_toggle_enable > 0 &&
         menu_toggle_enabled == 1 && menu_toggle_check > 0 && menu_toggle_checked == 1 && menu_toggle_uncheck > 0 &&
         menu_toggle_unchecked == 0 && menu_toggle_set_label > 0 && menu_toggle_get_label > 0 &&
-        std::strcmp(menu_toggle_label, "KUA toggle revised") == 0 && menu_toggle_delete > 0 &&
-        menu_item_count_after_delete == 4 && submenu_ops_ok && menu_replace_ops_ok && menu_replace_invalids_ok &&
-        menu_replace_cleanup_ok && menu_bar_insert > 0 &&
+        std::strcmp(menu_toggle_label, "KUA toggle revised") == 0 && radio_snapshot_ok && normal_snapshot_ok &&
+        separator_snapshot_ok && append_submenu_snapshot_ok && check_snapshot_ok && short_buffer_unchanged &&
+        invalid_index_unchanged && menu_toggle_delete > 0 && menu_item_count_after_delete == 4 && submenu_ops_ok &&
+        menu_replace_ops_ok && menu_replace_invalids_ok && menu_replace_cleanup_ok && menu_bar_insert > 0 &&
         menu_bar_count_after_insert == menu_bar_count_after_append + 1 && first_bar_menu &&
         first_bar_menu_item_count == 1 && first_bar_menu_label_set > 0 && first_bar_menu_label_get > 0 &&
         std::strcmp(first_bar_menu_label, "KUA First Renamed") == 0;

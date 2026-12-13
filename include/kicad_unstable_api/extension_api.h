@@ -208,7 +208,9 @@ typedef enum KUA_UiMenuItemKind
     /** @brief Checkable menu item. */
     KUA_UI_MENU_CHECK = 1,
     /** @brief Radio menu item. */
-    KUA_UI_MENU_RADIO = 2
+    KUA_UI_MENU_RADIO = 2,
+    /** @brief Separator item; returned by ui_menu_get_item_details, not accepted by append/insert. */
+    KUA_UI_MENU_SEPARATOR = 3
 } KUA_UiMenuItemKind;
 
 /** @brief Initial or reported wxAuiManager pane docking directions. */
@@ -2650,6 +2652,31 @@ typedef struct KUA_HostApi
      * thread. It never returns 0.
      */
     int32_t (*ui_selection_unobserve)(uint64_t observer_token);
+    /**
+     * @brief Copy metadata for a menu item selected by zero-based position.
+     * @details The label is returned without mnemonic markers; help is the native wxMenuItem help text.
+     * The kind output is KUA_UI_MENU_NORMAL, KUA_UI_MENU_CHECK, KUA_UI_MENU_RADIO or
+     * KUA_UI_MENU_SEPARATOR. The separator value is output-only; create separators with the dedicated
+     * append/insert separator functions. checked is zero for non-checkable items. No wxMenuItem or
+     * submenu pointer crosses the C ABI.
+     * @param menu Live opaque menu handle owned by or borrowed from the same editor context.
+     * @param index Zero-based item position in the menu's current item list.
+     * @param item_id Required output receiving the native wxWidgets command ID.
+     * @param kind Required output receiving a KUA_UiMenuItemKind value, including the output-only separator kind.
+     * @param enabled Required output receiving 1 when the item is enabled, otherwise 0.
+     * @param checked Required output receiving 1 when a checkable item is checked, otherwise 0.
+     * @param has_submenu Required output receiving 1 when the item currently owns a submenu, otherwise 0.
+     * @param label Required UTF-8 output buffer for the item label; capacity includes the terminating NUL.
+     * @param label_capacity Label buffer capacity in bytes, including space for the terminating NUL.
+     * @param help Required UTF-8 output buffer for the item's help text; capacity includes the terminating NUL.
+     * @param help_capacity Help buffer capacity in bytes, including space for the terminating NUL.
+     * @return Returns 1 after copying item ID, kind, enabled/checked state, submenu presence, label and help text;
+     * returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string
+     * buffers, or a call off the GUI thread. No output is modified on failure.
+     */
+    int32_t (*ui_menu_get_item_details)(uint64_t menu, uint32_t index, int32_t* item_id, uint32_t* kind,
+                                        int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,
+                                        uint32_t label_capacity, char* help, uint32_t help_capacity);
     /**
      * @brief Set an existing pane's native dock direction, layer, row and position.
      * @details This changes the pane's wxAuiPaneInfo docking settings without exposing a native reference. Non-floating
