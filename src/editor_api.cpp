@@ -631,5 +631,42 @@ int32_t ui_view_set_layer_display_only(uint64_t editor_frame_handle, int32_t lay
     return 1;
 }
 
+int32_t ui_view_fit_bounds(uint64_t editor_frame_handle, double left, double top, double right, double bottom,
+                           double margin_fraction)
+{
+    if (!gui_thread_callbacks_enabled() || !std::isfinite(left) || !std::isfinite(top) || !std::isfinite(right) ||
+        !std::isfinite(bottom) || !(left < right) || !(top < bottom) || !std::isfinite(margin_fraction) ||
+        margin_fraction < 0.0 || margin_fraction >= 0.5)
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    EDA_DRAW_PANEL_GAL* canvas = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
+        return -1;
+
+    const VECTOR2I screen_size = view->GetScreenPixelSize();
+    if (screen_size.x <= 0 || screen_size.y <= 0)
+        return -1;
+
+    const double world_width = right - left;
+    const double world_height = bottom - top;
+    const double usable_fraction = 1.0 - 2.0 * margin_fraction;
+    const double scale_x = static_cast<double>(screen_size.x) * usable_fraction / world_width;
+    const double scale_y = static_cast<double>(screen_size.y) * usable_fraction / world_height;
+    const double requested_scale = std::min(scale_x, scale_y);
+    const double center_x = left + world_width * 0.5;
+    const double center_y = top + world_height * 0.5;
+
+    if (!std::isfinite(world_width) || !std::isfinite(world_height) || !std::isfinite(requested_scale) ||
+        requested_scale <= 0.0 || !std::isfinite(center_x) || !std::isfinite(center_y))
+        return -1;
+
+    // Preserve native VIEW minimum/maximum zoom and drawing-boundary clamping.
+    view->SetScale(requested_scale);
+    view->SetCenter(VECTOR2D(center_x, center_y));
+    canvas->Refresh(false);
+    return 1;
+}
+
 } // namespace kua::proxy_internal
 

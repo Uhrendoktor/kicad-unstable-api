@@ -57,6 +57,8 @@ int32_t ui_view_get_viewport(uint64_t editor_frame_handle, double* left,
 int32_t ui_view_refresh(uint64_t editor_frame_handle);
 int32_t ui_view_set_scale(uint64_t editor_frame_handle, double scale);
 int32_t ui_view_set_center(uint64_t editor_frame_handle, double center_x, double center_y);
+int32_t ui_view_fit_bounds(uint64_t editor_frame_handle, double left, double top, double right, double bottom,
+                           double margin_fraction);
 int32_t ui_view_set_layer_visible(uint64_t editor_frame_handle, int32_t layer,
                                   int32_t visible);
 int32_t ui_view_set_layer_display_only(uint64_t editor_frame_handle, int32_t layer,

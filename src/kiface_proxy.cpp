@@ -1860,6 +1860,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
     host.ui_document_get_identity = &kua::proxy_internal::ui_document_get_identity;
     host.ui_selection_get_item_bounds = &kua::proxy_internal::ui_selection_get_item_bounds;
+    host.ui_view_fit_bounds = &kua::proxy_internal::ui_view_fit_bounds;
     return host;
 }
 

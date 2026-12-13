@@ -72,6 +72,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | `ui_view_to_world/ui_view_to_screen` | Convert between GAL screen-space pixels and KiCad world coordinates using an editor-frame handle; supports point and vector transforms | Implemented; exact-source live smoke covers inverse round-trips and invalid inputs in Eeschema and PCB Editor (run 48098279259) |
 | `ui_view_get_scale/get_center/get_screen_pixel_size/get_viewport/refresh` | Read native VIEW scale, world center, screen pixel size and world viewport bounds; refresh the owning GAL canvas | Implemented; exact-source live smoke covers all getters, refresh and invalid arguments in Eeschema and PCB Editor |
 | `ui_view_set_scale/set_center` | Set native GAL VIEW scale and world-space center; retain KiCad's native scale/boundary clamping and refresh the owning canvas | Implemented and validated in [PR #29](https://github.com/Uhrendoktor/kicad-unstable-api/pull/29); Ubuntu/Windows/macOS matrix [48421804176](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48421804176) and exact-source Eeschema/PCB smoke [48421739883](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48421739883) passed. |
+| `ui_view_fit_bounds` | Fit a non-degenerate world-space IU rectangle into the canvas with a per-side margin; apply the native GAL scale/center setters and refresh while retaining KiCad's normal zoom/boundary clamps | Implemented in this slice; exact-source Eeschema/PCB smoke validates viewport containment, invalid bounds/margins and restoration of the original scale/center. |
 | `overlay_segment/arc/polygon/polyline/bitmap_text` | Expose native GAL segment, arc, polygon and bitmap text primitives; polyline is an equivalent sequence of native line calls to retain double-IU precision | Implemented; exact-source smoke checks every primitive and invalid inputs in both editors |
 | `ui_view_set_layer_visible/set_layer_display_only` | Call native VIEW layer visibility/display-only setters for an editor-frame layer ID | Implemented; exact-source smoke covers both setters and invalid handles/flags in both editors |
 | `KUA_EditorContext.frame/canvas/view` | Borrowed editor handles | Implemented |
@@ -483,7 +484,7 @@ registered editor-frame handle returned by `ui_window_get_handle`. Set `absolute
 `ui_view_get_viewport` return native VIEW state as fixed-width scalar outputs; world positions
 and bounds are in IU, while pixel dimensions are screen pixels. `ui_view_set_scale` and
 `ui_view_set_center` call the corresponding native VIEW methods, preserve KiCad's scale and
-drawing-boundary clamps, and refresh the canvas after the camera update. Scale must be positive
+drawing-boundary clamps, and refresh the canvas after the camera update. `ui_view_fit_bounds` computes a uniform scale from the requested world-space rectangle, current canvas pixel size and per-side margin fraction, then centers and refreshes the view; native scale limits and drawing-boundary clamps remain in force, so query `ui_view_get_viewport` for the actual result. Scale must be positive
 and finite; center coordinates are finite world-space IU. `ui_view_refresh` refreshes the
 owning GAL canvas. The appended layer setters call the native void
 `VIEW::SetLayerVisible` and `VIEW::SetLayerDisplayOnly` methods; as in KiCad, unknown layer IDs
