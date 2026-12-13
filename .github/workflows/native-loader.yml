@@ -190,6 +190,7 @@ jobs:
          github.ref == 'refs/heads/feature/selection-identity' ||
          github.ref == 'refs/heads/feature/native-view-zoom-pan' ||
          github.ref == 'refs/heads/feature/native-menu-item-snapshot' ||
+         github.ref == 'refs/heads/feature/symbol-editor-frame-discovery' ||
          github.ref == 'refs/heads/feature/selection-item-bounds' ||
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
          github.ref == 'refs/heads/feature/view-fit-bounds' ||
