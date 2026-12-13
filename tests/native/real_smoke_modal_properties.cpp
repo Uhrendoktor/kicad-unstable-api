@@ -277,11 +277,11 @@ class CanvasDoubleClickTimer final : public wxTimer
         event.SetId(canvas->GetId());
         record("modal-properties-second-click-callback", m_editor_kind,
                "entered=1|canvas_available=1|dispatch=wx-handler-ProcessEvent");
-        // Dispatch through wxWindow's event handler chain. This reaches the
-        // GAL canvas event table without referencing hidden KiCad RTTI or
-        // private symbols. The watchdog is already active if the action opens
+        // Dispatch through the canvas itself: KiCad connected the GAL mouse
+        // events to this window during construction. GetEventHandler() may
+        // return a pushed scrolled-window helper rather than that event table. The watchdog is already active if the action opens
         // a quasi-modal Properties dialog.
-        const bool processed = canvas->GetEventHandler()->ProcessEvent(event);
+        const bool processed = canvas->ProcessEvent(event);
         m_probe.second_click_event_processed = processed;
         char result[96]{};
         std::snprintf(result, sizeof(result), "entered=1|canvas_available=1|handler_returned=1|processed=%d",
