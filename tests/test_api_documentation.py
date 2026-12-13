@@ -97,7 +97,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_menu_popup_documents_native_ownership_and_nested_loop(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
-        declaration = re.search(r"(?m)^[ \\t]*int32_t\\s*\\(\\s*\\*ui_menu_popup\\s*\\)", host)
+        declaration = re.search(r"(?m)^[ \t]*int32_t\s*\(\s*\*ui_menu_popup\s*\)", host)
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())
         for phrase in ("KUA-owned detached", "nested GUI event loop", "client coordinates",

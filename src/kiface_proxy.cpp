@@ -920,8 +920,8 @@ int32_t ui_menu_popup(uint64_t window_handle, uint64_t menu_handle, int32_t x, i
 
     UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
     UiHandleEntry* menu_entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    if (!window_entry || !menu_entry || !window_entry->pointer || !menu_entry->pointer ||
-        window_entry->frame != menu_entry->frame || !menu_entry->menu_owned ||
+    if ((x == -1) != (y == -1) || !window_entry || !menu_entry || !window_entry->pointer ||
+        !menu_entry->pointer || window_entry->frame != menu_entry->frame || !menu_entry->menu_owned ||
         menu_entry->menu_attached || menu_entry->menu_parent != 0 || menu_entry->menu_popup_active)
         return -1;
 
@@ -1531,6 +1531,20 @@ void destroy_overlays_for_frame(void* frame)
     }
 }
 
+bool menu_has_active_popup_ancestor(uint64_t menu_handle)
+{
+    size_t depth = 0;
+    for (uint64_t current = menu_handle; current != 0 && depth++ <= 64;) {
+        const auto it = g_ui_handles.find(current);
+        if (it == g_ui_handles.end() || it->second.kind != UiHandleKind::Menu)
+            return false;
+        if (it->second.menu_popup_active)
+            return true;
+        current = it->second.menu_parent;
+    }
+    return false;
+}
+
 void destroy_owned_submenus_for_shutdown()
 {
     std::vector<uint64_t> submenu_handles;
@@ -1550,7 +1564,7 @@ void destroy_owned_submenus_for_shutdown()
 
     for (uint64_t submenu_handle : submenu_handles) {
         auto submenu_it = g_ui_handles.find(submenu_handle);
-        if (submenu_it == g_ui_handles.end())
+        if (submenu_it == g_ui_handles.end() || menu_has_active_popup_ancestor(submenu_handle))
             continue;
 
         const uint64_t parent_handle = submenu_it->second.menu_parent;
