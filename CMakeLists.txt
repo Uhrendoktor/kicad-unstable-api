@@ -20,6 +20,7 @@ add_library(kua_real_smoke_extension MODULE
     tests/native/real_smoke_windows.cpp
     tests/native/real_smoke_aui.cpp
     tests/native/real_smoke_menus.cpp
+    tests/native/real_smoke_canvas_input.cpp
     tests/native/real_smoke_property_grid.cpp)
 target_include_directories(kua_real_smoke_extension PRIVATE include)
 set_target_properties(kua_real_smoke_extension PROPERTIES

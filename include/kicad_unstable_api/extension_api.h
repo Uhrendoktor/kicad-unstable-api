@@ -187,6 +187,125 @@ typedef enum KUA_UiWindowEventKind
     /** @brief Window destruction is beginning; its event handle is valid only during this callback. */
     KUA_UI_WINDOW_DESTROYING = 3
 } KUA_UiWindowEventKind;
+
+/**
+ * @brief Native input event kinds observed on an editor's GAL canvas subtree.
+ * @details Events are delivered synchronously before the target wxWidgets handler processes them. The callback may
+ * consume an event explicitly; all other callback return values preserve normal KiCad event processing.
+ */
+typedef enum KUA_UiCanvasInputEventKind
+{
+    /** @brief The pointer entered a canvas or one of its native child windows. */
+    KUA_UI_CANVAS_POINTER_ENTER = 1,
+    /** @brief The pointer left a canvas or one of its native child windows. */
+    KUA_UI_CANVAS_POINTER_LEAVE = 2,
+    /** @brief The pointer moved within a canvas or one of its native child windows. */
+    KUA_UI_CANVAS_POINTER_MOVE = 3,
+    /** @brief The left mouse button was pressed. */
+    KUA_UI_CANVAS_LEFT_DOWN = 4,
+    /** @brief The left mouse button was released. */
+    KUA_UI_CANVAS_LEFT_UP = 5,
+    /** @brief The native double-click event for the left mouse button. */
+    KUA_UI_CANVAS_LEFT_DOUBLE_CLICK = 6,
+    /** @brief The middle mouse button was pressed. */
+    KUA_UI_CANVAS_MIDDLE_DOWN = 7,
+    /** @brief The middle mouse button was released. */
+    KUA_UI_CANVAS_MIDDLE_UP = 8,
+    /** @brief The native double-click event for the middle mouse button. */
+    KUA_UI_CANVAS_MIDDLE_DOUBLE_CLICK = 9,
+    /** @brief The right mouse button was pressed. */
+    KUA_UI_CANVAS_RIGHT_DOWN = 10,
+    /** @brief The right mouse button was released. */
+    KUA_UI_CANVAS_RIGHT_UP = 11,
+    /** @brief The native double-click event for the right mouse button. */
+    KUA_UI_CANVAS_RIGHT_DOUBLE_CLICK = 12,
+    /** @brief The mouse wheel was rotated. */
+    KUA_UI_CANVAS_WHEEL = 13,
+    /** @brief A keyboard key was pressed. */
+    KUA_UI_CANVAS_KEY_DOWN = 14,
+    /** @brief A keyboard key was released. */
+    KUA_UI_CANVAS_KEY_UP = 15,
+    /** @brief A translated character event was received. */
+    KUA_UI_CANVAS_KEY_CHAR = 16,
+    /** @brief A character-hook event was received before normal key processing. */
+    KUA_UI_CANVAS_KEY_CHAR_HOOK = 17
+} KUA_UiCanvasInputEventKind;
+
+/** @brief Modifier flags carried by a native canvas input event. */
+typedef enum KUA_UiCanvasInputModifier
+{
+    /** @brief Shift was held while the event was generated. */
+    KUA_UI_CANVAS_MOD_SHIFT = 1u << 0,
+    /** @brief Control was held while the event was generated. */
+    KUA_UI_CANVAS_MOD_CONTROL = 1u << 1,
+    /** @brief Alt was held while the event was generated. */
+    KUA_UI_CANVAS_MOD_ALT = 1u << 2,
+    /** @brief Meta/Command was held while the event was generated. */
+    KUA_UI_CANVAS_MOD_META = 1u << 3
+} KUA_UiCanvasInputModifier;
+
+/** @brief Mouse-button state flags carried by a native canvas input event. */
+typedef enum KUA_UiCanvasInputButton
+{
+    /** @brief The left mouse button is down. */
+    KUA_UI_CANVAS_BUTTON_LEFT = 1u << 0,
+    /** @brief The middle mouse button is down. */
+    KUA_UI_CANVAS_BUTTON_MIDDLE = 1u << 1,
+    /** @brief The right mouse button is down. */
+    KUA_UI_CANVAS_BUTTON_RIGHT = 1u << 2
+} KUA_UiCanvasInputButton;
+
+/**
+ * @brief Copied coordinates and input state for one native canvas event.
+ * @details The struct is owned by the host and valid only for the duration of the callback. screen_x/screen_y are
+ * desktop screen pixels; canvas_x/canvas_y are client pixels relative to the owning GAL canvas; world_x/world_y are
+ * KiCad world coordinates in internal units (IU). Keyboard events use the current pointer position for their
+ * coordinate context. Button flags are populated for mouse events; key events report no mouse-button flags.
+ */
+typedef struct KUA_UiCanvasInputEvent
+{
+    /** @brief Size in bytes of this event snapshot. */
+    uint32_t struct_size;
+    /** @brief KUA_UiCanvasInputEventKind value identifying the native event. */
+    uint32_t event_kind;
+    /** @brief Bitwise OR of KUA_UiCanvasInputModifier values active for the event. */
+    uint32_t modifiers;
+    /** @brief Bitwise OR of KUA_UiCanvasInputButton values currently down for a mouse event. */
+    uint32_t buttons;
+    /** @brief Desktop screen X coordinate in pixels. */
+    int32_t screen_x;
+    /** @brief Desktop screen Y coordinate in pixels. */
+    int32_t screen_y;
+    /** @brief X coordinate in pixels relative to the owning GAL canvas client area. */
+    int32_t canvas_x;
+    /** @brief Y coordinate in pixels relative to the owning GAL canvas client area. */
+    int32_t canvas_y;
+    /** @brief KiCad world-space X coordinate in internal units (IU). */
+    double world_x;
+    /** @brief KiCad world-space Y coordinate in internal units (IU). */
+    double world_y;
+    /** @brief Native wheel rotation for KUA_UI_CANVAS_WHEEL; otherwise zero. */
+    int32_t wheel_rotation;
+    /** @brief Native wheel delta for KUA_UI_CANVAS_WHEEL; otherwise zero. */
+    int32_t wheel_delta;
+    /** @brief wxWidgets key code for a keyboard event; otherwise zero. */
+    int32_t key_code;
+} KUA_UiCanvasInputEvent;
+
+/**
+ * @brief Receives a native event before KiCad's canvas child handler processes it.
+ * @details Runs synchronously on the GUI thread. The event snapshot is borrowed and valid only until the callback
+ * returns. Return exactly 1 to consume the native event; every other value allows normal wxWidgets/KiCad processing.
+ * All subscriptions matching the same event are notified in token order; the event is consumed if any returns 1.
+ * Keep the callback short and do not block the editor.
+ * @param editor_frame Opaque handle for the primary editor frame that owns the canvas subscription.
+ * @param event Borrowed coordinate/input snapshot valid only for this callback.
+ * @param user_data Extension-owned context supplied when subscribing.
+ * @return Exactly 1 to consume the event; all other values pass it through to normal KiCad processing.
+ */
+typedef int32_t (*KUA_UiCanvasInputCallback)(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
+                                             void* user_data);
+
 /** @brief Coalesced changes to a native editor's selected-item identity snapshot. */
 typedef enum KUA_UiSelectionEventKind
 {
@@ -2759,6 +2878,51 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_view_fit_bounds)(uint64_t editor_frame, double left, double top, double right, double bottom,
                                   double margin_fraction);
+    /**
+     * @brief Display a KUA-owned detached menu as a native popup on an editor window.
+     * @details The menu remains KUA-owned and detached after the popup closes. Menu command events continue through
+     * the normal wxWidgets command-event path and can be handled with ui_menu_bind on the owning editor frame.
+     * The call runs wxWindow::PopupMenu synchronously, including its nested GUI event loop; do not destroy, attach or
+     * reuse the menu until this function returns. x and y are client coordinates relative to the parent window;
+     * pass (-1, -1) to let wxWidgets choose the default position.
+     * @param window Live window handle belonging to the same editor frame as menu; for a canvas context menu, pass
+     * the borrowed canvas window handle.
+     * @param menu Live KUA-owned detached root menu created with ui_menu_create or returned by a menu detach/replace
+     * operation. Borrowed menus, attached menus and submenus are rejected.
+     * @param x Popup X position in the parent window's client coordinate system, or -1 with y=-1 for the native
+     * default position.
+     * @param y Popup Y position in the parent window's client coordinate system, or -1 with x=-1 for the native
+     * default position.
+     * @return Returns 1 when wxWindow::PopupMenu displays the menu, 0 when the native call declines to display it,
+     * and -1 for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the
+     * GUI thread.
+     */
+    int32_t (*ui_menu_popup)(uint64_t window, uint64_t menu, int32_t x, int32_t y);
+    /**
+     * @brief Subscribe to native pointer and keyboard events on an editor's GAL canvas.
+     * @details The host observes events targeted at the canvas or its native child windows, not the editor's other UI.
+     * Callbacks run synchronously before normal event handling. The event contains desktop screen pixels, canvas-client
+     * pixels and world-space IU coordinates; its pointer is valid only for the callback. Return exactly 1 to consume
+     * an event, or any other value to let KiCad process it normally. Multiple matching subscriptions are notified in
+     * token order; any callback returning 1 consumes the event. The subscription ends when explicitly removed or
+     * when its editor frame/canvas is destroyed, the editor begins closing, or host shutdown starts.
+     * @param editor_frame Live primary Eeschema/PCB editor-frame handle with an available GAL canvas and VIEW.
+     * @param callback Callback receiving the copied native event snapshot; must not block the GUI thread.
+     * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
+     * @return Nonzero subscription token on success; returns 0 for a null callback, invalid/stale/non-primary frame,
+     * unavailable canvas/view or a call off the GUI thread.
+     */
+    uint64_t (*ui_canvas_input_subscribe)(uint64_t editor_frame, KUA_UiCanvasInputCallback callback, void* user_data);
+    /**
+     * @brief Remove a native canvas input subscription.
+     * @details Stops future callbacks for this token. Native event handlers are removed from canvas windows that are
+     * no longer covered by an active subscription; handlers for windows currently processing destruction are retained
+     * until wxWidgets finishes dispatching their destroy event.
+     * @param subscription Nonzero token returned by ui_canvas_input_subscribe.
+     * @return Returns 1 when the subscription is removed; returns -1 for an unknown/stale token or a call off the
+     * GUI thread. This member does not use 0.
+     */
+    int32_t (*ui_canvas_input_unsubscribe)(uint64_t subscription);
 } KUA_HostApi;
 
 /**

@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 167 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 175 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -131,6 +131,8 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_selection_get_item_bounds` | Returns `1` after copying the selected item's bounds-availability flag and all four world-space IU coordinates; items without an initialized native bounding box receive `has_bounds=0` and zero coordinates. Returns `-1` for invalid arguments, editor/selection handles, an invalid index/item, overlapping output storage, or a calling-thread violation. No output is modified on failure. |
 | `host->ui_selection_observe` | Nonzero observer token on success; returns `0` for a null callback, invalid frame, timer-start failure, or a call off the GUI thread. |
 | `host->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
+| `host->ui_canvas_input_subscribe` | Nonzero subscription token on success; returns `0` for a null callback, invalid/stale/non-primary frame, unavailable canvas/view or a call off the GUI thread. |
+| `host->ui_canvas_input_unsubscribe` | Returns `1` when the subscription is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. This member does not use `0`. |
 
 ### Menu item snapshots returning `1` or `-1`
 
@@ -142,6 +144,7 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
+| `host->ui_menu_popup` | Returns `1` when wxWindow::PopupMenu displays the menu, `0` when the native call declines to display it, and `-1` for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the GUI thread. |
 | `host->ui_window_destroy` | Returns `1` when the native operation succeeds, `0` when wxWindow::Destroy() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
 | `host->ui_window_layout` | Returns `1` when the native operation succeeds, `0` when wxWindow::Layout() returns false for the valid window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
@@ -341,6 +344,7 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 | `host->ui_menu_set_label` | Change an item's label by command ID. |
 | `host->ui_menu_get_label` | Copy an item's label into a bounded UTF-8 buffer. |
 | `host->ui_menu_destroy` | Destroy a KUA-owned detached menu; attached or borrowed menus are rejected. |
+| `host->ui_menu_popup` | Display a KUA-owned detached menu on an editor window; the menu remains KUA-owned after dismissal. |
 | `host->ui_menu_append_submenu` | Attach a detached submenu to a parent menu and transfer ownership. |
 | `host->ui_menu_insert_submenu` | Insert a detached submenu at an index and transfer ownership. |
 | `host->ui_menu_bar_replace` | Replace a menu at an index and return the displaced menu as a detached KUA-owned handle. |
@@ -445,6 +449,15 @@ These are read-only snapshots for the active primary editor frame, not persisten
 
 ### GAL view state and transforms
 
+Canvas input subscriptions observe only events targeted at the primary editor's GAL canvas or its native child windows.
+They do not intercept window, menu or other editor controls. Pointer events carry desktop screen coordinates, canvas
+client pixels and transformed world-space IU coordinates. Keyboard events use the current pointer location for their
+coordinate context and include the native key code/modifier state. Callbacks run synchronously before KiCad's normal
+canvas handler; returning exactly 1 consumes the event, while any other result preserves normal KiCad selection,
+snapping, hotkeys and tool behavior. All matching subscriptions run in token order and the event is consumed if any
+callback returns 1. Subscriptions are removed explicitly or automatically when the frame/canvas is destroyed, the
+frame begins closing or host shutdown starts. Callbacks must return promptly.
+
 View handles are resolved through the active editor-frame registry. `to_world` and `to_screen` convert between screen pixels and IU; `absolute=1` transforms points including translation and `absolute=0` transforms direction vectors. Scale must be positive and finite. Camera setters refresh the native canvas.
 
 | Function | Contract |
@@ -462,6 +475,9 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 | `host->ui_view_set_center` | Set the GAL view's world-space center in IU and refresh. |
 | `host->ui_view_fit_bounds` | Fit a world-space IU rectangle into the canvas with a per-side margin, then refresh; native VIEW zoom and drawing-boundary clamps still apply. |
 
+| `host->ui_canvas_input_subscribe` | Subscribe to synchronous pointer and keyboard events targeted at the editor's GAL canvas subtree; callbacks receive copied screen, canvas-client and world-space coordinates, and return exactly 1 to consume or another value to pass through. |
+| `host->ui_canvas_input_unsubscribe` | Remove a canvas input subscription token; editor/canvas destruction and frame close also remove subscriptions. |
+
 ## Structs and enums
 
 The public header also defines:
@@ -472,7 +488,7 @@ The public header also defines:
 - `KUA_AuiPaneState`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_AuiPaneState)`; the getter requires the full current struct.
 - `KUA_AuiPaneDetails`: caller-sized output snapshot. The getter accepts the original prefix size; it writes appended fields such as `is_toolbar` and `has_icon` only when the supplied `struct_size` covers them.
 - `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
-- `KUA_UiWindowEventKind`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
+- `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
 ## Known limits
 

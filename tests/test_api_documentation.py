@@ -62,7 +62,7 @@ class ApiDocumentationTests(unittest.TestCase):
         function_index = reference.split("## Function index", 1)[1].split("## Structs and enums", 1)[0]
         documented = re.findall(r"`host->([A-Za-z_]\w*)`", function_index)
 
-        self.assertEqual(len(functions), 172)
+        self.assertEqual(len(functions), 175)
         self.assertEqual(len(documented), len(set(documented)))
         self.assertEqual(set(documented), set(functions))
         self.assertNotIn("${", reference, "Unresolved documentation template placeholder")
@@ -79,7 +79,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 block,
             )
         )
-        self.assertEqual(len(declarations), 172)
+        self.assertEqual(len(declarations), 175)
 
         for declaration in declarations:
             function_name = declaration.group(2)
@@ -93,6 +93,32 @@ class ApiDocumentationTests(unittest.TestCase):
                 )
 
 
+
+    def test_menu_popup_documents_native_ownership_and_nested_loop(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        declaration = re.search(r"(?m)^[ \t]*int32_t\s*\(\s*\*ui_menu_popup\s*\)", host)
+        self.assertIsNotNone(declaration)
+        comment = preceding_doxygen_comment(host, declaration.start())
+        for phrase in ("KUA-owned detached", "nested GUI event loop", "client coordinates",
+                       "same editor frame", "menu remains KUA-owned"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, comment)
+
+    def test_canvas_input_documents_coordinates_and_pass_through(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        self.assertIn("typedef struct KUA_UiCanvasInputEvent", source)
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        declaration = re.search(
+            r"(?m)^[ \t]*uint64_t\s*\(\s*\*ui_canvas_input_subscribe\s*\)", host
+        )
+        self.assertIsNotNone(declaration)
+        comment = preceding_doxygen_comment(host, declaration.start())
+        for phrase in ("GAL canvas", "screen pixels", "world-space IU",
+                       "Return exactly 1 to consume", "normal event handling",
+                       "editor frame/canvas is destroyed"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, comment)
 
     def test_function_return_contracts_are_not_misleading(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -116,7 +142,7 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertNotEqual(brief, result)
 
 
-    def test_per_function_return_map_covers_all_124_explicit_contracts(self) -> None:
+    def test_per_function_return_map_covers_all_127_explicit_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         reference = REFERENCE.read_text(encoding="utf-8")
         section = reference.split("## Per-function return contracts", 1)[1].split(
@@ -128,8 +154,8 @@ class ApiDocumentationTests(unittest.TestCase):
             for match in re.finditer(r"(?m)^\| `host->([A-Za-z_]\w*)` \| (.*) \|$", section)
         }
         self.assertEqual(set(members), set(reference_contracts))
-        self.assertEqual(len(members), 124)
-        self.assertEqual(len(set(members)), 124)
+        self.assertEqual(len(members), 127)
+        self.assertEqual(len(set(members)), 127)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for name in members:
             with self.subTest(member=name):

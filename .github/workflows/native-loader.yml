@@ -29,6 +29,7 @@ on:
       - feature/selection-identity-validation
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
+      - feature/native-canvas-input
       - feature/aui-pane-serialization-maximize
       - feature/aui-pane-presets-icons
       - feature/menu-bar-replace-ownership
@@ -114,7 +115,8 @@ jobs:
         github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
         github.ref == 'refs/heads/fix/main-clang-format' ||
         github.ref == 'refs/heads/fix/format-check-authored-lines' ||
-        github.ref == 'refs/heads/feature/native-selection-observer-api') &&
+        github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+        github.ref == 'refs/heads/feature/native-canvas-input') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
@@ -169,6 +171,8 @@ jobs:
   real-kicad-linux:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.full_editor_validation) ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.ref == 'feature/native-canvas-input') ||
       (github.event_name == 'push' &&
        (
          github.ref == 'refs/heads/test/graceful-kiface-shutdown' ||
@@ -218,7 +222,8 @@ jobs:
         github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
          github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
          github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
-         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions'
+         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
+         github.ref == 'refs/heads/feature/native-canvas-input'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke

@@ -29,6 +29,7 @@
 #include <wx/menu.h>
 #include <wx/eventfilter.h>
 #include <wx/event.h>
+#include <wx/utils.h>
 #include <wx/aui/aui.h>
 #include <wx/propgrid/propgrid.h>
 #include <wx/propgrid/advprops.h>
@@ -112,6 +113,7 @@ struct UiHandleEntry
     wxSizer* parent_sizer{};
     bool menu_owned{};
     bool menu_attached{};
+    bool menu_popup_active{};
     uint64_t menu_parent{};
 };
 
@@ -160,11 +162,24 @@ struct SelectionObserverEntry
     void* user_data{};
 };
 
+class KuaCanvasInputEventHandler;
+
+struct CanvasInputSubscriptionEntry
+{
+    wxWindow* frame{};
+    EDA_DRAW_PANEL_GAL* canvas{};
+    uint64_t editor_frame_handle{};
+    KUA_UiCanvasInputCallback callback{};
+    void* user_data{};
+};
+
 std::unordered_map<uint64_t, UiHandleEntry> g_ui_handles;
 std::unordered_map<uint64_t, MenuBindingEntry> g_menu_bindings;
 std::unordered_map<uint64_t, PropertyGridBindingEntry> g_property_grid_bindings;
 std::unordered_map<uint64_t, WindowObserverEntry> g_window_observers;
 std::unordered_map<uint64_t, SelectionObserverEntry> g_selection_observers;
+std::unordered_map<uint64_t, CanvasInputSubscriptionEntry> g_canvas_input_subscriptions;
+std::unordered_map<wxWindow*, std::shared_ptr<KuaCanvasInputEventHandler>> g_canvas_input_window_bindings;
 std::unordered_set<wxWindow*> g_watched_ui_windows;
 uint64_t g_next_ui_handle = 1;
 bool g_window_event_filter_installed = false;
@@ -172,6 +187,10 @@ bool g_window_event_filter_installed = false;
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
 void clear_selection_observers_for_frame(wxWindow* frame);
+void ensure_canvas_input_binding_for_window(wxWindow* window);
+void ensure_canvas_input_bindings_for_tree(wxWindow* window);
+void cleanup_canvas_input_window_bindings();
+void mark_canvas_input_window_destroying(wxWindow* window);
 
 uint64_t allocate_ui_token()
 {
@@ -186,7 +205,8 @@ uint64_t allocate_ui_token()
             g_menu_bindings.find(candidate) != g_menu_bindings.end() ||
             g_property_grid_bindings.find(candidate) != g_property_grid_bindings.end() ||
             g_window_observers.find(candidate) != g_window_observers.end() ||
-            g_selection_observers.find(candidate) != g_selection_observers.end())
+            g_selection_observers.find(candidate) != g_selection_observers.end() ||
+            g_canvas_input_subscriptions.find(candidate) != g_canvas_input_subscriptions.end())
             continue;
 
         return candidate;
@@ -209,7 +229,7 @@ uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame, wxWin
     }
 
     const uint64_t handle = allocate_ui_token();
-    g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window, nullptr, false, false, 0});
+    g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window, nullptr, false, false, false, 0});
     return handle;
 }
 
@@ -301,7 +321,8 @@ void erase_menu_descendant_handles(uint64_t parent_menu_handle)
 
 void destroy_owned_detached_menu(uint64_t menu_handle, UiHandleEntry& entry)
 {
-    if (entry.kind != UiHandleKind::Menu || !entry.menu_owned || entry.menu_attached || !entry.pointer)
+    if (entry.kind != UiHandleKind::Menu || !entry.menu_owned || entry.menu_attached || entry.menu_popup_active ||
+        !entry.pointer)
         return;
 
     auto* menu = static_cast<wxMenu*>(entry.pointer);
@@ -334,11 +355,43 @@ void invalidate_ui_owner_handles(wxWindow* owner_window)
     }
 }
 
+void clear_canvas_input_subscriptions_for_frame(wxWindow* frame)
+{
+    if (!frame)
+        return;
+
+    for (auto it = g_canvas_input_subscriptions.begin(); it != g_canvas_input_subscriptions.end();) {
+        if (it->second.frame == frame)
+            it = g_canvas_input_subscriptions.erase(it);
+        else
+            ++it;
+    }
+
+    cleanup_canvas_input_window_bindings();
+}
+
+void clear_canvas_input_subscriptions_for_canvas(wxWindow* canvas)
+{
+    if (!canvas)
+        return;
+
+    for (auto it = g_canvas_input_subscriptions.begin(); it != g_canvas_input_subscriptions.end();) {
+        if (static_cast<wxWindow*>(it->second.canvas) == canvas)
+            it = g_canvas_input_subscriptions.erase(it);
+        else
+            ++it;
+    }
+
+    cleanup_canvas_input_window_bindings();
+}
+
 void invalidate_ui_window(wxWindow* window, bool destroying = false)
 {
     if (!window)
         return;
 
+    clear_canvas_input_subscriptions_for_canvas(window);
+    clear_canvas_input_subscriptions_for_frame(window);
     remove_property_grid_bindings_for_window(window);
     clear_selection_observers_for_frame(window);
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
@@ -397,6 +450,7 @@ void forget_ui_handles_for_frame(void* frame)
     remove_property_grid_bindings_for_window(static_cast<wxWindow*>(frame));
     clear_window_observers_for_frame(static_cast<wxWindow*>(frame));
     clear_selection_observers_for_frame(static_cast<wxWindow*>(frame));
+    clear_canvas_input_subscriptions_for_frame(static_cast<wxWindow*>(frame));
 
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if (it->second.frame == frame) {
@@ -461,6 +515,9 @@ public:
         if (!window || !on_gui_thread())
             return Event_Skip;
 
+        if (event_kind == KUA_UI_WINDOW_SHOWN)
+            ensure_canvas_input_binding_for_window(window);
+
         std::vector<WindowObserverEntry> observers;
         observers.reserve(g_window_observers.size());
         for (const auto& [handle, observer] : g_window_observers)
@@ -469,6 +526,11 @@ public:
             if (window_belongs_to_editor(window, observer.frame))
                 observers.push_back(observer);
         }
+
+        // wxWidgets is still traversing this window's destroy-event handlers.
+        // Mark its bound canvas handler now, but retain it until CallAfter runs.
+        if (destroying)
+            mark_canvas_input_window_destroying(window);
 
         // wxWidgets emits wxEVT_DESTROY from the base wxWindow destructor,
         // after a derived window's members have already been destroyed. Revoke
@@ -494,6 +556,372 @@ public:
 };
 
 KuaWindowEventFilter g_window_event_filter;
+
+bool window_is_descendant_of(wxWindow* window, wxWindow* ancestor)
+{
+    for (wxWindow* current = window; current; current = current->GetParent()) {
+        if (current == ancestor)
+            return true;
+    }
+    return false;
+}
+
+uint32_t canvas_input_event_kind(wxEventType type)
+{
+    if (type == wxEVT_ENTER_WINDOW)
+        return KUA_UI_CANVAS_POINTER_ENTER;
+    if (type == wxEVT_LEAVE_WINDOW)
+        return KUA_UI_CANVAS_POINTER_LEAVE;
+    if (type == wxEVT_MOTION)
+        return KUA_UI_CANVAS_POINTER_MOVE;
+    if (type == wxEVT_LEFT_DOWN)
+        return KUA_UI_CANVAS_LEFT_DOWN;
+    if (type == wxEVT_LEFT_UP)
+        return KUA_UI_CANVAS_LEFT_UP;
+    if (type == wxEVT_LEFT_DCLICK)
+        return KUA_UI_CANVAS_LEFT_DOUBLE_CLICK;
+    if (type == wxEVT_MIDDLE_DOWN)
+        return KUA_UI_CANVAS_MIDDLE_DOWN;
+    if (type == wxEVT_MIDDLE_UP)
+        return KUA_UI_CANVAS_MIDDLE_UP;
+    if (type == wxEVT_MIDDLE_DCLICK)
+        return KUA_UI_CANVAS_MIDDLE_DOUBLE_CLICK;
+    if (type == wxEVT_RIGHT_DOWN)
+        return KUA_UI_CANVAS_RIGHT_DOWN;
+    if (type == wxEVT_RIGHT_UP)
+        return KUA_UI_CANVAS_RIGHT_UP;
+    if (type == wxEVT_RIGHT_DCLICK)
+        return KUA_UI_CANVAS_RIGHT_DOUBLE_CLICK;
+    if (type == wxEVT_MOUSEWHEEL)
+        return KUA_UI_CANVAS_WHEEL;
+    if (type == wxEVT_KEY_DOWN)
+        return KUA_UI_CANVAS_KEY_DOWN;
+    if (type == wxEVT_KEY_UP)
+        return KUA_UI_CANVAS_KEY_UP;
+    if (type == wxEVT_CHAR)
+        return KUA_UI_CANVAS_KEY_CHAR;
+    if (type == wxEVT_CHAR_HOOK)
+        return KUA_UI_CANVAS_KEY_CHAR_HOOK;
+    return 0;
+}
+
+void add_canvas_input_modifiers(KUA_UiCanvasInputEvent& output, bool shift, bool control, bool alt, bool meta)
+{
+    if (shift)
+        output.modifiers |= KUA_UI_CANVAS_MOD_SHIFT;
+    if (control)
+        output.modifiers |= KUA_UI_CANVAS_MOD_CONTROL;
+    if (alt)
+        output.modifiers |= KUA_UI_CANVAS_MOD_ALT;
+    if (meta)
+        output.modifiers |= KUA_UI_CANVAS_MOD_META;
+}
+
+bool dispatch_canvas_input_event(wxWindow* source_window, wxEvent& event)
+{
+    if (!source_window || !g_gui_callbacks_enabled.load(std::memory_order_acquire) || !on_gui_thread())
+        return false;
+
+    const uint32_t event_kind = canvas_input_event_kind(event.GetEventType());
+    if (!event_kind)
+        return false;
+
+    auto* mouse_event = dynamic_cast<wxMouseEvent*>(&event);
+    auto* key_event = dynamic_cast<wxKeyEvent*>(&event);
+    if (!mouse_event && !key_event)
+        return false;
+
+    struct CallbackSnapshot
+    {
+        uint64_t token{};
+        wxWindow* frame{};
+        EDA_DRAW_PANEL_GAL* canvas{};
+        uint64_t editor_frame_handle{};
+        KUA_UiCanvasInputCallback callback{};
+        void* user_data{};
+    };
+
+    std::vector<CallbackSnapshot> callbacks;
+    callbacks.reserve(g_canvas_input_subscriptions.size());
+    for (const auto& [token, entry] : g_canvas_input_subscriptions) {
+        if (entry.callback && window_is_descendant_of(source_window, static_cast<wxWindow*>(entry.canvas))) {
+            callbacks.push_back(
+                {token, entry.frame, entry.canvas, entry.editor_frame_handle, entry.callback, entry.user_data});
+        }
+    }
+
+    if (callbacks.empty())
+        return false;
+
+    std::sort(callbacks.begin(), callbacks.end(),
+              [](const CallbackSnapshot& left, const CallbackSnapshot& right) { return left.token < right.token; });
+
+    const wxPoint screen_position =
+        mouse_event ? source_window->ClientToScreen(mouse_event->GetPosition()) : wxGetMousePosition();
+
+    bool consumed = false;
+    for (const CallbackSnapshot& snapshot : callbacks) {
+        const auto current = g_canvas_input_subscriptions.find(snapshot.token);
+        if (current == g_canvas_input_subscriptions.end() || current->second.frame != snapshot.frame ||
+            current->second.canvas != snapshot.canvas ||
+            current->second.editor_frame_handle != snapshot.editor_frame_handle ||
+            current->second.callback != snapshot.callback || current->second.user_data != snapshot.user_data)
+            continue;
+
+        const auto frame_state = g_editor_frames.find(snapshot.frame);
+        wxWindow* frame = snapshot.frame;
+        wxWindow* canvas = snapshot.canvas;
+        if (frame_state == g_editor_frames.end() || frame->IsBeingDeleted() || canvas->IsBeingDeleted() ||
+            frame_state->second.canvas != snapshot.canvas || !frame_state->second.view ||
+            snapshot.canvas->GetView() != frame_state->second.view)
+            continue;
+
+        const wxPoint canvas_position = canvas->ScreenToClient(screen_position);
+        const VECTOR2D world_position =
+            frame_state->second.view->ToWorld(VECTOR2D(canvas_position.x, canvas_position.y), true);
+        if (!std::isfinite(world_position.x) || !std::isfinite(world_position.y))
+            continue;
+
+        KUA_UiCanvasInputEvent payload{};
+        payload.struct_size = sizeof(payload);
+        payload.event_kind = event_kind;
+        payload.screen_x = screen_position.x;
+        payload.screen_y = screen_position.y;
+        payload.canvas_x = canvas_position.x;
+        payload.canvas_y = canvas_position.y;
+        payload.world_x = world_position.x;
+        payload.world_y = world_position.y;
+
+        if (mouse_event) {
+            add_canvas_input_modifiers(payload, mouse_event->ShiftDown(), mouse_event->ControlDown(),
+                                       mouse_event->AltDown(), mouse_event->MetaDown());
+            if (mouse_event->LeftIsDown())
+                payload.buttons |= KUA_UI_CANVAS_BUTTON_LEFT;
+            if (mouse_event->MiddleIsDown())
+                payload.buttons |= KUA_UI_CANVAS_BUTTON_MIDDLE;
+            if (mouse_event->RightIsDown())
+                payload.buttons |= KUA_UI_CANVAS_BUTTON_RIGHT;
+            if (event_kind == KUA_UI_CANVAS_WHEEL) {
+                payload.wheel_rotation = mouse_event->GetWheelRotation();
+                payload.wheel_delta = mouse_event->GetWheelDelta();
+            }
+        } else {
+            add_canvas_input_modifiers(payload, key_event->ShiftDown(), key_event->ControlDown(), key_event->AltDown(),
+                                       key_event->MetaDown());
+            payload.key_code = key_event->GetKeyCode();
+        }
+
+        const int32_t callback_result = kua::proxy_internal::detail::invoke_extension_callback(
+            "canvas input", snapshot.callback, snapshot.editor_frame_handle, &payload, snapshot.user_data);
+        if (callback_result == 1)
+            consumed = true;
+    }
+
+    return consumed;
+}
+
+class KuaCanvasInputEventHandler final
+{
+  public:
+    explicit KuaCanvasInputEventHandler(wxWindow* window) : m_window(window)
+    {
+        if (!window)
+            return;
+
+        window->Bind(wxEVT_ENTER_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_LEAVE_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MOTION, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_LEFT_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_LEFT_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_LEFT_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MIDDLE_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MIDDLE_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MIDDLE_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_RIGHT_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_RIGHT_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_RIGHT_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MOUSEWHEEL, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_KEY_DOWN, &KuaCanvasInputEventHandler::on_key, this);
+        window->Bind(wxEVT_KEY_UP, &KuaCanvasInputEventHandler::on_key, this);
+        window->Bind(wxEVT_CHAR, &KuaCanvasInputEventHandler::on_key, this);
+        window->Bind(wxEVT_CHAR_HOOK, &KuaCanvasInputEventHandler::on_key, this);
+        window->Bind(wxEVT_DESTROY, &KuaCanvasInputEventHandler::on_destroy, this);
+    }
+
+    ~KuaCanvasInputEventHandler()
+    {
+        wxWindow* window = m_window;
+        if (m_destroying || !window || window->IsBeingDeleted())
+            return;
+
+        window->Unbind(wxEVT_ENTER_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_LEAVE_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MOTION, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_LEFT_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_LEFT_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_LEFT_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MIDDLE_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MIDDLE_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MIDDLE_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_RIGHT_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_RIGHT_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_RIGHT_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MOUSEWHEEL, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_KEY_DOWN, &KuaCanvasInputEventHandler::on_key, this);
+        window->Unbind(wxEVT_KEY_UP, &KuaCanvasInputEventHandler::on_key, this);
+        window->Unbind(wxEVT_CHAR, &KuaCanvasInputEventHandler::on_key, this);
+        window->Unbind(wxEVT_CHAR_HOOK, &KuaCanvasInputEventHandler::on_key, this);
+        window->Unbind(wxEVT_DESTROY, &KuaCanvasInputEventHandler::on_destroy, this);
+    }
+
+    wxWindow* window() const { return m_window; }
+    bool destroying() const { return m_destroying; }
+    void mark_destroying()
+    {
+        m_destroying = true;
+        m_window = nullptr;
+    }
+
+  private:
+    void on_mouse(wxMouseEvent& event)
+    {
+        wxWindow* window = m_window;
+        auto* event_window = dynamic_cast<wxWindow*>(event.GetEventObject());
+        if (!window || (event_window && event_window != window)) {
+            event.Skip();
+            return;
+        }
+
+        const auto binding = g_canvas_input_window_bindings.find(window);
+        const std::shared_ptr<KuaCanvasInputEventHandler> keep_alive =
+            binding != g_canvas_input_window_bindings.end() ? binding->second : nullptr;
+        (void)keep_alive;
+
+        if (!dispatch_canvas_input_event(window, event))
+            event.Skip();
+    }
+
+    void on_key(wxKeyEvent& event)
+    {
+        wxWindow* window = m_window;
+        auto* event_window = dynamic_cast<wxWindow*>(event.GetEventObject());
+        if (!window || (event_window && event_window != window)) {
+            event.Skip();
+            return;
+        }
+
+        const auto binding = g_canvas_input_window_bindings.find(window);
+        const std::shared_ptr<KuaCanvasInputEventHandler> keep_alive =
+            binding != g_canvas_input_window_bindings.end() ? binding->second : nullptr;
+        (void)keep_alive;
+
+        if (!dispatch_canvas_input_event(window, event))
+            event.Skip();
+    }
+
+    void on_destroy(wxWindowDestroyEvent& event)
+    {
+        if (event.GetWindow() == m_window)
+            m_window = nullptr;
+        event.Skip();
+    }
+
+    wxWindow* m_window{};
+    bool m_destroying{};
+};
+
+void ensure_canvas_input_binding_for_window(wxWindow* window)
+{
+    if (!window || window->IsBeingDeleted())
+        return;
+
+    bool belongs_to_subscribed_canvas = false;
+    for (const auto& [token, subscription] : g_canvas_input_subscriptions) {
+        (void)token;
+        if (subscription.canvas && window_is_descendant_of(window, static_cast<wxWindow*>(subscription.canvas))) {
+            belongs_to_subscribed_canvas = true;
+            break;
+        }
+    }
+
+    if (!belongs_to_subscribed_canvas)
+        return;
+
+    const auto it = g_canvas_input_window_bindings.find(window);
+    if (it != g_canvas_input_window_bindings.end() && it->second && it->second->window() == window)
+        return;
+
+    g_canvas_input_window_bindings[window] = std::make_shared<KuaCanvasInputEventHandler>(window);
+}
+
+void ensure_canvas_input_bindings_for_tree(wxWindow* root)
+{
+    if (!root || root->IsBeingDeleted())
+        return;
+
+    ensure_canvas_input_binding_for_window(root);
+
+    std::vector<wxWindow*> children;
+    const wxWindowList& native_children = root->GetChildren();
+    for (wxWindowList::compatibility_iterator node = native_children.GetFirst(); node; node = node->GetNext())
+        children.push_back(node->GetData());
+
+    for (wxWindow* child : children)
+        ensure_canvas_input_bindings_for_tree(child);
+}
+
+void cleanup_canvas_input_window_bindings()
+{
+    for (auto it = g_canvas_input_window_bindings.begin(); it != g_canvas_input_window_bindings.end();) {
+        if (it->second && it->second->destroying()) {
+            ++it;
+            continue;
+        }
+
+        wxWindow* window = it->second ? it->second->window() : nullptr;
+        if (window && window->IsBeingDeleted()) {
+            mark_canvas_input_window_destroying(window);
+            ++it;
+            continue;
+        }
+
+        bool still_needed = false;
+        if (window) {
+            for (const auto& [token, subscription] : g_canvas_input_subscriptions) {
+                (void)token;
+                if (subscription.canvas &&
+                    window_is_descendant_of(window, static_cast<wxWindow*>(subscription.canvas))) {
+                    still_needed = true;
+                    break;
+                }
+            }
+        }
+
+        if (!still_needed)
+            it = g_canvas_input_window_bindings.erase(it);
+        else
+            ++it;
+    }
+}
+
+void mark_canvas_input_window_destroying(wxWindow* window)
+{
+    const auto it = g_canvas_input_window_bindings.find(window);
+    if (it == g_canvas_input_window_bindings.end() || !it->second || it->second->destroying())
+        return;
+
+    it->second->mark_destroying();
+    if (!wxTheApp)
+        return;
+
+    // wxWidgets is still dispatching this window's destroy event. Keep the
+    // bound handler alive until the event loop has unwound that dispatch.
+    wxTheApp->CallAfter([window]() {
+        const auto pending = g_canvas_input_window_bindings.find(window);
+        if (pending != g_canvas_input_window_bindings.end() && pending->second && pending->second->destroying())
+            g_canvas_input_window_bindings.erase(pending);
+    });
+}
 
 void clear_window_observers_for_frame(wxWindow* frame)
 {
@@ -634,6 +1062,52 @@ int32_t ui_window_unobserve(uint64_t observer)
         return -1;
     g_window_observers.erase(it);
     // The filter remains installed and becomes a no-op until host shutdown.
+    return 1;
+}
+
+uint64_t ui_canvas_input_subscribe(uint64_t editor_frame_handle, KUA_UiCanvasInputCallback callback, void* user_data)
+{
+    if (!on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire) || !callback)
+        return 0;
+
+    wxWindow* frame = find_ui_window(editor_frame_handle);
+    if (!frame)
+        return 0;
+
+    const auto frame_state = g_editor_frames.find(frame);
+    if (frame_state == g_editor_frames.end() || !frame_state->second.canvas || !frame_state->second.view ||
+        frame->IsBeingDeleted() || frame_state->second.canvas->IsBeingDeleted() ||
+        frame_state->second.canvas->GetView() != frame_state->second.view)
+        return 0;
+
+    EDA_DRAW_PANEL_GAL* canvas = frame_state->second.canvas;
+    if (!register_ui_window(canvas, frame))
+        return 0;
+
+    const uint64_t token = allocate_ui_token();
+    g_canvas_input_subscriptions.emplace(
+        token, CanvasInputSubscriptionEntry{frame, canvas, editor_frame_handle, callback, user_data});
+    ensure_canvas_input_bindings_for_tree(canvas);
+
+    if (!g_window_event_filter_installed) {
+        wxEvtHandler::AddFilter(&g_window_event_filter);
+        g_window_event_filter_installed = true;
+    }
+
+    return token;
+}
+
+int32_t ui_canvas_input_unsubscribe(uint64_t subscription)
+{
+    if (!on_gui_thread())
+        return -1;
+
+    const auto it = g_canvas_input_subscriptions.find(subscription);
+    if (it == g_canvas_input_subscriptions.end())
+        return -1;
+
+    g_canvas_input_subscriptions.erase(it);
+    cleanup_canvas_input_window_bindings();
     return 1;
 }
 
@@ -893,8 +1367,8 @@ int32_t ui_menu_destroy(uint64_t menu_handle)
     if (!on_gui_thread())
         return -1;
     auto it = g_ui_handles.find(menu_handle);
-    if (it == g_ui_handles.end() || it->second.kind != UiHandleKind::Menu ||
-        !it->second.menu_owned || !it->second.pointer)
+    if (it == g_ui_handles.end() || it->second.kind != UiHandleKind::Menu || !it->second.menu_owned ||
+        it->second.menu_popup_active || !it->second.pointer)
         return -1;
 
     auto* menu = static_cast<wxMenu*>(it->second.pointer);
@@ -911,13 +1385,48 @@ int32_t ui_menu_destroy(uint64_t menu_handle)
     return 1;
 }
 
+int32_t ui_menu_popup(uint64_t window_handle, uint64_t menu_handle, int32_t x, int32_t y)
+{
+    if (!on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        return -1;
+
+    UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
+    UiHandleEntry* menu_entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
+    if ((x == -1) != (y == -1) || !window_entry || !menu_entry || !window_entry->pointer || !menu_entry->pointer ||
+        window_entry->frame != menu_entry->frame || !menu_entry->menu_owned || menu_entry->menu_attached ||
+        menu_entry->menu_parent != 0 || menu_entry->menu_popup_active)
+        return -1;
+
+    auto* window = static_cast<wxWindow*>(window_entry->pointer);
+    auto* menu = static_cast<wxMenu*>(menu_entry->pointer);
+    // Only a KUA-owned detached root menu can be shown. Borrowed menu-bar
+    // menus and submenus remain under their native parent's ownership.
+    if (menu->IsAttached() || menu->GetParent())
+        return -1;
+
+    // PopupMenu runs a nested GUI event loop. Keep the menu alive if its owner
+    // is destroyed from that loop; the pointer is reclaimed when PopupMenu
+    // returns and the frame-scoped handle has already been revoked.
+    menu_entry->menu_popup_active = true;
+    const bool shown = window->PopupMenu(menu, wxPoint(x, y));
+
+    uint64_t live_handle = 0;
+    UiHandleEntry* live_entry = find_menu_handle_by_pointer(menu, &live_handle);
+    if (live_entry)
+        live_entry->menu_popup_active = false;
+    else
+        delete menu;
+
+    return shown ? 1 : 0;
+}
+
 int32_t ui_menu_delete(uint64_t menu_handle, int32_t id)
 {
     if (!on_gui_thread())
         return -1;
 
     UiHandleEntry* entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    if (!entry || !entry->pointer)
+    if (!entry || entry->menu_popup_active || !entry->pointer)
         return -1;
 
     auto* menu = static_cast<wxMenu*>(entry->pointer);
@@ -969,9 +1478,9 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
 
     UiHandleEntry* parent_entry = find_ui_handle(parent_menu_handle, UiHandleKind::Menu);
     UiHandleEntry* submenu_entry = find_ui_handle(submenu_handle, UiHandleKind::Menu);
-    if (!parent_entry || !submenu_entry || !parent_entry->pointer ||
-        !submenu_entry->pointer || parent_entry->frame != submenu_entry->frame ||
-        !submenu_entry->menu_owned || submenu_entry->menu_attached ||
+    if (!parent_entry || !submenu_entry || !parent_entry->pointer || !submenu_entry->pointer ||
+        parent_entry->frame != submenu_entry->frame || parent_entry->menu_popup_active ||
+        submenu_entry->menu_popup_active || !submenu_entry->menu_owned || submenu_entry->menu_attached ||
         submenu_entry->menu_parent != 0)
         return -1;
 
@@ -1057,7 +1566,8 @@ int32_t ui_menu_bar_append(uint64_t menu_bar_handle, uint64_t menu_handle, const
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu->pointer);
-    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu->menu_parent != 0)
+    if (menu->menu_popup_active || !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) ||
+        menu->menu_parent != 0)
         return -1;
 
     const int32_t result =
@@ -1127,7 +1637,8 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
+    if (menu_entry->menu_popup_active || !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) ||
+        menu_entry->menu_parent != 0)
         return -1;
 
     const int32_t result = kua::proxy_internal::native_menu_bar_insert(static_cast<wxMenuBar*>(bar_entry->pointer),
@@ -1151,7 +1662,8 @@ int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
+    if (menu_entry->menu_popup_active || !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) ||
+        menu_entry->menu_parent != 0)
         return -1;
 
     // Save these before registering the displaced menu because the registry may rehash.
@@ -1491,6 +2003,20 @@ void destroy_overlays_for_frame(void* frame)
     }
 }
 
+bool menu_has_active_popup_ancestor(uint64_t menu_handle)
+{
+    size_t depth = 0;
+    for (uint64_t current = menu_handle; current != 0 && depth++ <= 64;) {
+        const auto it = g_ui_handles.find(current);
+        if (it == g_ui_handles.end() || it->second.kind != UiHandleKind::Menu)
+            return false;
+        if (it->second.menu_popup_active)
+            return true;
+        current = it->second.menu_parent;
+    }
+    return false;
+}
+
 void destroy_owned_submenus_for_shutdown()
 {
     std::vector<uint64_t> submenu_handles;
@@ -1510,7 +2036,7 @@ void destroy_owned_submenus_for_shutdown()
 
     for (uint64_t submenu_handle : submenu_handles) {
         auto submenu_it = g_ui_handles.find(submenu_handle);
-        if (submenu_it == g_ui_handles.end())
+        if (submenu_it == g_ui_handles.end() || menu_has_active_popup_ancestor(submenu_handle))
             continue;
 
         const uint64_t parent_handle = submenu_it->second.menu_parent;
@@ -1551,6 +2077,10 @@ void destroy_owned_menus_for_shutdown()
     destroy_owned_submenus_for_shutdown();
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         UiHandleEntry& entry = it->second;
+        if (entry.menu_popup_active) {
+            ++it;
+            continue;
+        }
         if (entry.kind != UiHandleKind::Menu || !entry.menu_owned) {
             ++it;
             continue;
@@ -1611,6 +2141,8 @@ void destroy_all_overlays()
     for (wxWindow* frame : menu_frames)
         remove_menu_bindings_for_window(frame);
     destroy_owned_menus_for_shutdown();
+    g_canvas_input_subscriptions.clear();
+    g_canvas_input_window_bindings.clear();
     if (g_window_event_filter_installed) {
         wxEvtHandler::RemoveFilter(&g_window_event_filter);
         g_window_event_filter_installed = false;
@@ -1870,6 +2402,9 @@ KUA_HostApi make_host_api_internal()
     host.ui_document_get_identity = &kua::proxy_internal::ui_document_get_identity;
     host.ui_selection_get_item_bounds = &kua::proxy_internal::ui_selection_get_item_bounds;
     host.ui_view_fit_bounds = &kua::proxy_internal::ui_view_fit_bounds;
+    host.ui_menu_popup = &ui_menu_popup;
+    host.ui_canvas_input_subscribe = &ui_canvas_input_subscribe;
+    host.ui_canvas_input_unsubscribe = &ui_canvas_input_unsubscribe;
     return host;
 }
 
@@ -1895,6 +2430,8 @@ void disable_gui_callbacks_for_shutdown()
     }
 
     g_selection_observers.clear();
+    g_canvas_input_subscriptions.clear();
+    g_canvas_input_window_bindings.clear();
 
     for (uint64_t editor_frame_handle : editor_frames)
         kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
@@ -1914,6 +2451,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
             // before the close handler proceeds, so the timer never samples partially torn-down
             // document selection state. A vetoed close requires a fresh subscription.
             clear_selection_observers_for_frame(window);
+            clear_canvas_input_subscriptions_for_frame(window);
             destroy_overlays_for_frame(window);
             event.Skip();
         });

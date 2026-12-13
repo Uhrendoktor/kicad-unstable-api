@@ -231,6 +231,7 @@ Expose wxMenuBar/wxMenu methods and events so plugins can insert their own menu 
 - `UI.Menu.Remove/Delete(menu, id)`, `UI.Menu.Enable/Check(menu, id, state)`
 - `UI.Menu.SetLabel(menu, id, label)`
 - `UI.Menu.GetItemDetails(menu, index)` — copy the command ID, item kind, enabled/checked state, submenu presence, label and help text for an existing item without exposing native pointers.
+- `UI.Menu.Popup(window, menu, x, y)` — show a KUA-owned detached menu at a native window's client-coordinate position; menu command events use the existing frame bindings.
 - `UI.Menu.BindEvent/UnbindEvent(frame, menu_id, callback_id)`
 
 Menu-bar bindings expose count/index lookup, insertion, replacement, title get/set, append and
@@ -249,7 +250,11 @@ handle; extensions should retain the handle returned by Create or obtain it thro
 removal. `ui_menu_destroy` accepts only detached owned menus and rejects attached/borrowed handles.
 Detached owned menus are reclaimed on editor destruction; KIFACE shutdown removes and destroys
 KUA-owned menus still attached to a live editor bar. Native KiCad menus returned by GetMenu are
-borrowed until Remove transfers ownership.
+borrowed until Remove transfers ownership. `ui_menu_popup` accepts only a detached KUA-owned
+root menu and a window from the same editor frame. It keeps the menu alive through the native
+nested popup loop, including owner-destruction cleanup, and returns it to detached KUA ownership
+when the call completes. The popup position is relative to the supplied window's client area;
+(-1,-1) requests wxWidgets' default placement.
 
 Use unique IDs. Menu callbacks use a per-binding wxEvtHandler object attached to the target frame;
 dispatch is independent of wxCommandEvent::GetEventObject(), which wxWidgets sets to the source
@@ -477,6 +482,7 @@ Expose existing EDA_DRAW_PANEL_GAL, VIEW and VIEW_OVERLAY:
 - `Overlay.Clear/Line/Segment/Circle/Arc/Rectangle/Polygon/Polyline/BitmapText`
 - `Overlay.SetStrokeColor/SetFillColor/SetLineWidth/SetIsFill/SetIsStroke/SetGlyphSize`
 - `View.SetLayerVisible/SetLayerDisplayOnly`
+- `Canvas.SubscribeInput/UnsubscribeInput(frame, callback, user_data)` — opt in to pointer enter/leave/move, mouse buttons/double-click/wheel and key down/up/char events on the native canvas subtree.
 
 KUA overlay geometry uses KiCad internal units (IU). The `ui_view_to_world` and
 `ui_view_to_screen` calls convert between screen-space pixels and world-space IU using the
@@ -496,10 +502,14 @@ because KiCad's `Polyline` signature accepts integer `SHAPE_LINE_CHAIN` coordina
 preserves the double-IU precision of its other overlay geometry. Polygon and polyline inputs are
 bounded to 4096 points; their coordinates are interleaved x,y pairs. Arc angles use degrees.
 Bitmap-text positions are integer world coordinates and glyph
-dimensions use native GAL glyph-size units. These calls are GUI-thread-only and reject
-stale/foreign handles, invalid arguments and non-finite coordinates. Native `VIEW` and
-`VIEW_OVERLAY` pointers remain host-owned and never cross the C ABI. Overlays are view-owned
-transient drawing; plugins decide what and when to draw.
+dimensions use native GAL glyph-size units. Canvas input callbacks receive the native event kind, desktop screen
+coordinates, canvas-client coordinates, transformed world-space IU coordinates, active modifiers, pressed mouse
+buttons, wheel rotation/delta and keyboard key code. Keyboard events use the current pointer location for coordinates.
+The callback returns exactly `1` to consume the event; any other value passes it through to normal KiCad handlers.
+Callbacks are synchronous on the GUI thread and receive a borrowed event snapshot valid only until they return.
+Subscriptions are scoped to one primary editor's GAL canvas subtree and are revoked when the frame/canvas is destroyed,
+the frame begins closing, or host shutdown starts. Native `VIEW` and `VIEW_OVERLAY` pointers remain host-owned and
+never cross the C ABI. Overlays are view-owned transient drawing; plugins decide what and when to draw.
 
 
 ### Native preview-context boundary

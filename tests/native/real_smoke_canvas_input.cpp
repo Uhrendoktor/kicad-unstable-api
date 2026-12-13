@@ -1,0 +1,320 @@
+#include "real_smoke_test_support.h"
+
+#include <cmath>
+
+#if defined(KUA_SMOKE_WITH_WX)
+#include <wx/app.h>
+#include <wx/timer.h>
+#include <wx/uiaction.h>
+#include <wx/utils.h>
+#include <wx/window.h>
+#endif
+
+namespace kua::smoke
+{
+#if defined(KUA_SMOKE_WITH_WX)
+namespace
+{
+
+struct CanvasInputProbe
+{
+    SmokeRuntime& runtime;
+    CanvasInputSmokeResult& result;
+    uint64_t frame_handle{};
+    uint64_t canvas_handle{};
+    uint64_t menu_handle{};
+    wxTimer* popup_dismiss_timer{};
+    int callback_count{};
+};
+
+struct CanvasNativeHandlerProbe
+{
+    int motion_count{};
+    int right_down_count{};
+    int key_down_count{};
+};
+
+class CanvasPopupDismissTimer final : public wxTimer
+{
+  public:
+    bool Arm() { return StartOnce(150); }
+
+    void Notify() override
+    {
+        ++m_attempts;
+        if (m_simulator.Char(WXK_ESCAPE))
+            m_fired = true;
+
+        // GTK's native popup loop processes X11 input directly rather than
+        // dispatching it as a wxKeyEvent. Retry Escape briefly until the
+        // native GTK menu closes; the caller stops this timer on return.
+        if (m_attempts < 5)
+            StartOnce(100);
+    }
+
+    bool Fired() const { return m_fired; }
+    void StopDismissal() { Stop(); }
+
+  private:
+    wxUIActionSimulator m_simulator;
+    int m_attempts{};
+    bool m_fired{};
+};
+
+bool window_is_descendant_of(wxWindow* window, wxWindow* ancestor)
+{
+    for (wxWindow* current = window; current; current = current->GetParent()) {
+        if (current == ancestor)
+            return true;
+    }
+
+    return false;
+}
+
+int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event, void* user_data)
+{
+    auto* probe = static_cast<CanvasInputProbe*>(user_data);
+    if (!probe || !event || editor_frame != probe->frame_handle || event->struct_size < sizeof(KUA_UiCanvasInputEvent))
+        return 0;
+
+    ++probe->callback_count;
+
+    if (event->event_kind == KUA_UI_CANVAS_POINTER_MOVE) {
+        probe->result.pointer_move_seen = true;
+
+        double expected_world_x = 0.0;
+        double expected_world_y = 0.0;
+        const int32_t transform_result = probe->runtime.host->ui_view_to_world(
+            probe->frame_handle, 1, event->canvas_x, event->canvas_y, &expected_world_x, &expected_world_y);
+        probe->result.pointer_coordinates_ok = transform_result == 1 && event->screen_x >= 0 && event->screen_y >= 0 &&
+                                               std::abs(expected_world_x - event->world_x) < 1e-6 &&
+                                               std::abs(expected_world_y - event->world_y) < 1e-6;
+        return 0; // Default behavior: preserve KiCad's native canvas handling.
+    }
+
+    if (event->event_kind == KUA_UI_CANVAS_RIGHT_DOWN) {
+        probe->result.right_down_seen = true;
+        auto* timer = static_cast<CanvasPopupDismissTimer*>(probe->popup_dismiss_timer);
+        if (!timer || !timer->Arm())
+            return 0;
+
+        probe->result.popup_timer_started = true;
+        // A plugin can open the same native popup menu from the pointer
+        // callback at the exact canvas-local event position.
+        probe->result.popup_result = probe->runtime.host->ui_menu_popup(probe->canvas_handle, probe->menu_handle,
+                                                                        event->canvas_x, event->canvas_y);
+        probe->result.popup_timer_fired = timer->Fired();
+        probe->result.right_down_consumed = true;
+        return 1; // Explicitly consume the right-click after showing the menu.
+    }
+
+    if (event->event_kind == KUA_UI_CANVAS_KEY_DOWN && event->key_code == WXK_F13) {
+        probe->result.key_down_seen = true;
+        probe->result.key_down_consumed = true;
+        return 1; // This test-only key is consumed before KiCad can bind a tool to it.
+    }
+
+    return 0;
+}
+
+} // namespace
+#endif
+
+CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_EditorContext* context,
+                                              uint64_t frame_window)
+{
+    CanvasInputSmokeResult result{};
+#if defined(KUA_SMOKE_WITH_WX)
+    if (!context || context->editor_kind != state.editor_kind || !context->frame || !context->canvas ||
+        !context->view || !state.host || !frame_window || !state.host->ui_canvas_input_subscribe ||
+        !state.host->ui_canvas_input_unsubscribe || !state.host->ui_view_to_world || !state.host->ui_menu_create ||
+        !state.host->ui_menu_append || !state.host->ui_menu_popup || !state.host->ui_menu_destroy || !wxTheApp)
+        return result;
+
+    auto* frame = static_cast<wxWindow*>(context->frame);
+    auto* canvas = static_cast<wxWindow*>(context->canvas);
+    const wxSize client_size = canvas->GetClientSize();
+    if (frame->IsBeingDeleted() || canvas->IsBeingDeleted() || client_size.x < 80 || client_size.y < 80)
+        return result;
+
+    frame->Raise();
+    frame->SetFocus();
+    canvas->SetFocus();
+    wxTheApp->Yield(true);
+
+    // KiCad's docked tool panels can overlap part of the canvas's outer
+    // rectangle. Only inject input at screen points whose actual native hit
+    // target is the GAL canvas or one of its native child windows.
+    wxUIActionSimulator simulator;
+    wxPoint usable_points[2]{};
+    int usable_count = 0;
+    for (int row = 1; row <= 5 && usable_count < 2; ++row) {
+        for (int column = 1; column <= 5 && usable_count < 2; ++column) {
+            const wxPoint local(client_size.x * column / 6, client_size.y * row / 6);
+            const wxPoint global = canvas->ClientToScreen(local);
+            if (!simulator.MouseMove(global))
+                continue;
+
+            wxTheApp->Yield(true);
+            wxTheApp->ProcessIdle();
+            wxPoint pointer_position = global;
+            wxWindow* hit_window = wxFindWindowAtPointer(pointer_position);
+            if (!hit_window || !window_is_descendant_of(hit_window, canvas))
+                continue;
+
+            bool distinct = true;
+            for (int index = 0; index < usable_count; ++index) {
+                if (std::abs(usable_points[index].x - local.x) < 30 && std::abs(usable_points[index].y - local.y) < 30)
+                    distinct = false;
+            }
+
+            if (distinct)
+                usable_points[usable_count++] = local;
+        }
+    }
+
+    result.hit_test_ok = usable_count == 2;
+    if (!result.hit_test_ok) {
+        record("canvas-input-hit-test-failed", context->editor_kind, "two-visible-canvas-points-not-found");
+        return result;
+    }
+
+    const uint64_t canvas_handle = state.host->ui_window_get_handle(context->canvas);
+    const uint64_t menu = state.host->ui_menu_create(frame_window);
+    constexpr int32_t menu_id = 65321;
+    const int32_t menu_item = menu ? state.host->ui_menu_append(menu, menu_id, "KUA canvas input smoke",
+                                                                "Dismiss with Escape", KUA_UI_MENU_NORMAL)
+                                   : -1;
+    CanvasPopupDismissTimer popup_dismiss_timer;
+    CanvasInputProbe probe{state, result, frame_window, canvas_handle, menu, &popup_dismiss_timer};
+    CanvasNativeHandlerProbe native_handlers{};
+    bool native_handler_removed = false;
+    auto on_motion = [&native_handlers](wxMouseEvent& event) {
+        ++native_handlers.motion_count;
+        event.Skip();
+    };
+    auto on_right_down = [&native_handlers](wxMouseEvent& event) {
+        ++native_handlers.right_down_count;
+        event.Skip();
+    };
+    auto on_key_down = [&native_handlers](wxKeyEvent& event) {
+        ++native_handlers.key_down_count;
+        event.Skip();
+    };
+
+    // wxWidgets dynamic handlers are LIFO. Bind this sentinel first so the
+    // KUA handlers installed by subscribe run before it: consumed input stops
+    // at KUA, while pass-through input reaches the sentinel.
+    canvas->Bind(wxEVT_MOTION, on_motion);
+    canvas->Bind(wxEVT_RIGHT_DOWN, on_right_down);
+    canvas->Bind(wxEVT_KEY_DOWN, on_key_down);
+
+    const uint64_t subscription = canvas_handle && menu_item > 0
+                                      ? state.host->ui_canvas_input_subscribe(frame_window, &on_canvas_input, &probe)
+                                      : 0;
+    result.subscription_registered = subscription != 0;
+
+    if (subscription) {
+        frame->Raise();
+        frame->SetFocus();
+        canvas->SetFocus();
+        wxTheApp->Yield(true);
+
+        const wxPoint first_local = usable_points[0];
+        const wxPoint first_global = canvas->ClientToScreen(first_local);
+        result.mouse_move_generated = simulator.MouseMove(first_global);
+        wxTheApp->Yield(true);
+        wxTheApp->ProcessIdle();
+
+        // wxUIActionSimulator reports success under Xvfb but does not always
+        // cause wxGTK to dispatch mouse/key event objects to GL child windows.
+        // Process real wx event objects through the target canvas handler so
+        // the production per-window canvas binding sees the same event path
+        // as native input and can explicitly pass or consume it.
+        const int native_motion_before_dispatch = native_handlers.motion_count;
+        wxMouseEvent motion(wxEVT_MOTION);
+        motion.SetEventObject(canvas);
+        motion.SetPosition(first_local);
+        const bool motion_dispatched = canvas->ProcessWindowEvent(motion);
+        const bool motion_passed_to_native = native_handlers.motion_count == native_motion_before_dispatch + 1;
+
+        wxMouseEvent right_down(wxEVT_RIGHT_DOWN);
+        right_down.SetEventObject(canvas);
+        right_down.SetPosition(first_local);
+        right_down.SetRightDown(true);
+        const bool right_down_dispatched = canvas->ProcessWindowEvent(right_down);
+        result.right_click_generated = right_down_dispatched;
+        const bool right_down_stopped_before_native = native_handlers.right_down_count == 0;
+        // The callback displays a real native wxMenu and uses the timer above
+        // to send Escape into GTK's nested menu loop before returning.
+        popup_dismiss_timer.StopDismissal();
+        result.key_generated = false;
+
+        canvas->SetFocus();
+        wxTheApp->Yield(true);
+        wxKeyEvent key_down(wxEVT_KEY_DOWN);
+        key_down.SetEventObject(canvas);
+        key_down.m_keyCode = WXK_F13;
+        const bool key_dispatched = canvas->ProcessWindowEvent(key_down);
+        result.key_generated = key_dispatched;
+        const bool key_stopped_before_native = native_handlers.key_down_count == 0;
+
+        const int callback_count_before_unsubscribe = probe.callback_count;
+        result.unsubscribe_ok = state.host->ui_canvas_input_unsubscribe(subscription) == 1;
+        result.stale_unsubscribe_result = state.host->ui_canvas_input_unsubscribe(subscription);
+
+        const wxPoint second_local = usable_points[1];
+        wxMouseEvent motion_after_unsubscribe(wxEVT_MOTION);
+        motion_after_unsubscribe.SetEventObject(canvas);
+        motion_after_unsubscribe.SetPosition(second_local);
+        const bool moved_after_unsubscribe = canvas->ProcessWindowEvent(motion_after_unsubscribe);
+        result.callbacks_stopped = probe.callback_count == callback_count_before_unsubscribe;
+
+        result.input_ops_ok = result.subscription_registered && motion_dispatched && motion_passed_to_native &&
+                              result.pointer_move_seen && result.pointer_coordinates_ok && right_down_dispatched &&
+                              result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
+                              result.popup_result == 1 && result.right_down_consumed &&
+                              right_down_stopped_before_native && key_dispatched && result.key_down_seen &&
+                              result.key_down_consumed && key_stopped_before_native && result.unsubscribe_ok &&
+                              result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
+                              result.callbacks_stopped;
+    }
+
+    const bool motion_handler_removed = canvas->Unbind(wxEVT_MOTION, on_motion);
+    const bool right_handler_removed = canvas->Unbind(wxEVT_RIGHT_DOWN, on_right_down);
+    const bool key_handler_removed = canvas->Unbind(wxEVT_KEY_DOWN, on_key_down);
+    native_handler_removed = motion_handler_removed && right_handler_removed && key_handler_removed;
+    result.input_ops_ok = result.input_ops_ok && native_handler_removed;
+
+    const int32_t menu_destroyed = menu ? state.host->ui_menu_destroy(menu) : -1;
+    const int32_t stale_menu_count = menu ? state.host->ui_menu_get_item_count(menu) : -2;
+    result.input_ops_ok = result.input_ops_ok && menu_destroyed == 1 && stale_menu_count == -1;
+
+    char details[512]{};
+    std::snprintf(details, sizeof(details),
+                  "subscribed=%d|hit_test=%d|move=%d|coordinates=%d|right_down=%d|popup_timer=%d|"
+                  "popup_timer_fired=%d|popup_result=%d|right_consumed=%d|key_down=%d|"
+                  "key_consumed=%d|unsubscribed=%d|stale_unsubscribe=%d|callbacks_stopped=%d|"
+                  "mouse_move_generated=%d|right_click_generated=%d|key_generated=%d|"
+                  "native_motion=%d|native_right_down=%d|native_key_down=%d|handler_removed=%d|"
+                  "menu_destroyed=%d|stale_menu=%d|callbacks=%d|input_ok=%d",
+                  result.subscription_registered ? 1 : 0, result.hit_test_ok ? 1 : 0, result.pointer_move_seen ? 1 : 0,
+                  result.pointer_coordinates_ok ? 1 : 0, result.right_down_seen ? 1 : 0,
+                  result.popup_timer_started ? 1 : 0, result.popup_timer_fired ? 1 : 0, result.popup_result,
+                  result.right_down_consumed ? 1 : 0, result.key_down_seen ? 1 : 0, result.key_down_consumed ? 1 : 0,
+                  result.unsubscribe_ok ? 1 : 0, result.stale_unsubscribe_result, result.callbacks_stopped ? 1 : 0,
+                  result.mouse_move_generated ? 1 : 0, result.right_click_generated ? 1 : 0,
+                  result.key_generated ? 1 : 0, native_handlers.motion_count, native_handlers.right_down_count,
+                  native_handlers.key_down_count, native_handler_removed ? 1 : 0, menu_destroyed, stale_menu_count,
+                  probe.callback_count, result.input_ops_ok ? 1 : 0);
+    record(result.input_ops_ok ? "canvas-input-smoke-ok" : "canvas-input-smoke-failed",
+           context ? context->editor_kind : KUA_EDITOR_UNKNOWN, details);
+#else
+    (void)state;
+    (void)context;
+    (void)frame_window;
+#endif
+    return result;
+}
+
+} // namespace kua::smoke
