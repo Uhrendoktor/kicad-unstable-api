@@ -69,6 +69,13 @@ SELECTION_FIELDS = (
     "sheet_path=1",
     "invalids=1",
     "restore=1",
+    "observer=1",
+    "primary_changed=1",
+    "primary_reentrant_unbind=1",
+    "primary_stale=1",
+    "primary_count=1",
+    "secondary_changed_after_unbind=1",
+    "secondary_count_after_remove=1",
 )
 
 AUI_CONFIG_FIELDS = (
@@ -269,6 +276,7 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         "detached_stale=-1",
         "property_grid_event_owner_cleanup=1",
         "submenu_stale=-1",
+        "selection_observer_cleanup=1",
     )
     missing_shutdown = [field for field in shutdown_required if field not in shutdown_fields]
     if missing_shutdown:
