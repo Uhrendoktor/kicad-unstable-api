@@ -149,7 +149,8 @@ jobs:
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
   # This is the release gate for native wx event routing, including vetoable
   # PropertyGrid edits, GL-child mouse forwarding, parent GAL dispatch and the
-  # real Symbol/Footprint Properties notebook lifecycle.
+  # real Symbol/Footprint Properties notebook lifecycle. Runtime wxDialog class
+  # and editor-specific built-in notebook page identities are checked separately.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
