@@ -198,7 +198,8 @@ int initialize(const KUA_HostApi* host)
         !host->ui_view_get_viewport || !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
-        !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_view_set_scale ||
+        !host->ui_document_get_identity || !host->ui_document_is_modified ||
+        !host->ui_selection_set_item_selected || !host->ui_selection_clear || !host->ui_view_set_scale ||
         !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event || !host->ui_menu_popup ||
         !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
@@ -275,7 +276,7 @@ void on_window(const KUA_EditorContext* context)
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
-        document_view.document_summary_ok && document_view.view_coordinates_ok && document_view.view_invalids_ok &&
+        document_view.selection_mutation_ok && document_view.document_summary_ok && document_view.view_coordinates_ok && document_view.view_invalids_ok &&
         document_view.view_state_ok && document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
         document_view.view_navigation_invalids_ok && document_view.view_layer_ops_ok &&
         document_view.view_layer_invalids_ok && document_view.selection_ok && windows.top_level_initial > 0 &&
@@ -295,7 +296,7 @@ void on_window(const KUA_EditorContext* context)
 
     std::snprintf(
         ui_details, sizeof(ui_details),
-        "frame=%d|document=%d|document_identity=%d|document_path_len=%d|document_modified=%d|"
+        "frame=%d|document=%d|document_identity=%d|document_path_len=%d|document_modified=%d|selection_mutation=%d|"
         "view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|"
         "view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|"
         "view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|"
@@ -322,7 +323,8 @@ void on_window(const KUA_EditorContext* context)
         "canvas_coordinates=%d|canvas_right_down=%d|canvas_popup=%d|canvas_key_down=%d|"
         "canvas_unsubscribed=%d|canvas_callbacks_stopped=%d",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
-        document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
+        document_view.document_path_length, document_view.document_modified,
+        document_view.selection_mutation_ok ? 1 : 0, document_view.view_coordinates_ok ? 1 : 0,
         document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
         document_view.view_state_invalids_ok ? 1 : 0, document_view.view_navigation_ok ? 1 : 0,
         document_view.view_navigation_invalids_ok ? 1 : 0, document_view.view_layer_ops_ok ? 1 : 0,

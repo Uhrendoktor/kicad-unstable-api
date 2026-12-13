@@ -17,6 +17,7 @@ add_library(kua_real_smoke_extension MODULE
     tests/native/test_real_smoke_extension.cpp
     tests/native/real_smoke_test_support.cpp
     tests/native/real_smoke_document_view.cpp
+    tests/native/real_smoke_selection_mutation.cpp
     tests/native/real_smoke_windows.cpp
     tests/native/real_smoke_aui.cpp
     tests/native/real_smoke_menus.cpp

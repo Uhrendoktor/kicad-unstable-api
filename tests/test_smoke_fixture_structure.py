@@ -53,6 +53,10 @@ class SmokeFixtureStructureTests(unittest.TestCase):
                 self.assertIn(function_name, source)
                 self.assertIn(function_name, header)
 
+        selection_document_source = (NATIVE / "real_smoke_document_view.cpp").read_text(encoding="utf-8")
+        self.assertIn("run_selection_mutation_smoke", selection_document_source)
+        self.assertIn("run_selection_mutation_smoke", header)
+
         for result_type in (
             "DocumentViewResult",
             "WindowSmokeResult",

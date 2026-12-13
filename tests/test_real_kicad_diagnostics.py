@@ -19,7 +19,7 @@ from tools.validate_real_kicad_diagnostics import (
 
 NATIVE_FIELDS = (
     "document=1", "document_identity=1", "menu_ops=1", "menu_replace=1", "menu_replace_invalids=1",
-    "menu_owner_destroy=1", "menu_lifetime=1", "selection=1",
+    "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "selection_mutation=1",
     "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1",
     "property_grid_attributes=1", "property_grid_categories=1",
     "property_grid_events=1", "property_grid_changing=1",

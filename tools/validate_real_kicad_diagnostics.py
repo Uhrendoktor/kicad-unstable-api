@@ -17,6 +17,7 @@ NATIVE_UI_FIELDS = (
     "menu_owner_destroy=1",
     "menu_lifetime=1",
     "selection=1",
+    "selection_mutation=1",
     "aui_enumeration=1",
     "aui_floating=1",
     "property_grid_typed=1",

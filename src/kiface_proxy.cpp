@@ -2405,6 +2405,8 @@ KUA_HostApi make_host_api_internal()
     host.ui_menu_popup = &ui_menu_popup;
     host.ui_canvas_input_subscribe = &ui_canvas_input_subscribe;
     host.ui_canvas_input_unsubscribe = &ui_canvas_input_unsubscribe;
+    host.ui_selection_set_item_selected = &kua::proxy_internal::ui_selection_set_item_selected;
+    host.ui_selection_clear = &kua::proxy_internal::ui_selection_clear;
     return host;
 }
 
