@@ -111,11 +111,34 @@ wxWeakRef<wxWindow> weak_dialog_for_handle(ModalState& s)
 void close_dialog_later(ModalState& s)
 {
     wxWeakRef<wxWindow> weak = s.dialog_window;
-    if (wxTheApp && weak.get())
-        wxTheApp->CallAfter([weak]() mutable {
-            if (wxWindow* dialog = weak.get())
-                dialog->Close(true);
-        });
+    const uint32_t editor = s.editor;
+    if (!wxTheApp || !weak.get()) {
+        record("modal-properties-close-schedule", editor, "scheduled=0|dialog_available=0");
+        return;
+    }
+
+    record("modal-properties-close-schedule", editor, "scheduled=1|dialog_available=1");
+    wxTheApp->CallAfter([weak, editor]() mutable {
+        record("modal-properties-close-callback", editor, "entered=1");
+        wxWindow* dialog = weak.get();
+        if (!dialog) {
+            record("modal-properties-close-callback", editor, "entered=1|dialog_available=0");
+            return;
+        }
+
+        wxDialog* native_dialog = wxDynamicCast(dialog, wxDialog);
+        char details[256]{};
+        std::snprintf(details, sizeof(details),
+                      "entered=1|dialog_available=1|shown=%d|modal=%d|id=%d",
+                      dialog->IsShown() ? 1 : 0,
+                      native_dialog && native_dialog->IsModal() ? 1 : 0,
+                      dialog->GetId());
+        const bool close_accepted = dialog->Close(true);
+        const size_t used = std::strlen(details);
+        std::snprintf(details + used, sizeof(details) - used,
+                      "|close_accepted=%d", close_accepted ? 1 : 0);
+        record("modal-properties-close-callback", editor, details);
+    });
 }
 
 void on_modal_window(uint64_t window, uint32_t kind, void* data)
@@ -135,7 +158,10 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
     record("modal-properties-window-event", s->editor, event_details);
 
     if (kind == KUA_UI_WINDOW_DESTROYING) {
-        if (std::strcmp(class_name, s->expected_class) == 0)
+        // wx emits DESTROY from the base wxWindow destructor, after the
+        // derived DIALOG_SHIM class metadata has disappeared. The opaque
+        // handle captured at SHOWN is the stable identity for this lifecycle.
+        if (window == s->dialog)
             s->destroyed = true;
         return;
     }
@@ -184,7 +210,17 @@ class ModalWatchdog final : public wxTimer
     {
         m_state.watchdog = true;
         if (wxWindow* dialog = m_state.dialog_window.get()) {
-            dialog->Close(true);
+            wxDialog* native_dialog = wxDynamicCast(dialog, wxDialog);
+            char details[192]{};
+            std::snprintf(details, sizeof(details), "shown=%d|modal=%d|id=%d",
+                          dialog->IsShown() ? 1 : 0,
+                          native_dialog && native_dialog->IsModal() ? 1 : 0,
+                          dialog->GetId());
+            const bool close_accepted = dialog->Close(true);
+            const size_t used = std::strlen(details);
+            std::snprintf(details + used, sizeof(details) - used,
+                          "|close_accepted=%d", close_accepted ? 1 : 0);
+            record("modal-properties-watchdog-close", m_state.editor, details);
             return;
         }
         wxWindow* editor_frame = m_state.editor_frame_window.get();
@@ -758,7 +794,10 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     }
 
     frame->GetCanvas()->Refresh();
-    result.selection_restored = frame->GetCurrentSelection().Empty() && !target->IsSelected();
+    const SELECTION& final_selection = frame->GetCurrentSelection();
+    result.fixture_selection_preserved = final_selection.GetSize() == 1 && target->IsSelected();
+    for (EDA_ITEM* selected : final_selection)
+        result.fixture_selection_preserved = result.fixture_selection_preserved && selected == target;
 
     char details[800]{};
     std::snprintf(
@@ -777,7 +816,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         "second_click_system_dclick_y=%d|second_click_callback_delta_ms=%lld|dialog=%d|"
         "class=%d|top_level=%d|notebook=%d|identity=%d|"
         "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
-        "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
+        "fixture_selection_preserved=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
         "page_stale=%d|observer_removed=%d|watchdog=%d",
         result.item_found, result.observer_registered, result.input_dispatched, result.first_click_selection_count,
         result.first_click_contains_target ? 1 : 0, result.first_click_target_selected ? 1 : 0,
@@ -811,7 +850,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.page_count_after == result.page_count_before + 1 && result.page_selection == result.page_count_before &&
         result.page_label_matched && result.restored_selection > 0 && result.dialog_destroyed &&
         !result.watchdog_fired && result.dialog_stale == -1 && result.notebook_stale == -1 && result.page_stale == -1 &&
-        result.observer_removed > 0 && result.selection_restored;
+        result.observer_removed > 0 && result.fixture_selection_preserved;
     record(success ? "modal-properties-ready" : "modal-properties-failed", context->editor_kind, details);
 #else
     (void)runtime_state;
