@@ -352,7 +352,7 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("void release_native_selection_observer", header)
         self.assertIn("class KuaSelectionObserverTimer final : public wxTimer", api)
         self.assertIn("kSelectionObserverPollIntervalMs = 100", api)
-        self.assertIn("Start( kSelectionObserverPollIntervalMs )", api)
+        self.assertIn("Start(kSelectionObserverPollIntervalMs)", api)
         self.assertIn("void Notify() override", api)
         self.assertIn("GetCurrentSelection()", api)
         self.assertIn("selection.Items()", api)
