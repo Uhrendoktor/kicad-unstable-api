@@ -231,6 +231,7 @@ Expose wxMenuBar/wxMenu methods and events so plugins can insert their own menu 
 - `UI.Menu.Remove/Delete(menu, id)`, `UI.Menu.Enable/Check(menu, id, state)`
 - `UI.Menu.SetLabel(menu, id, label)`
 - `UI.Menu.GetItemDetails(menu, index)` — copy the command ID, item kind, enabled/checked state, submenu presence, label and help text for an existing item without exposing native pointers.
+- `UI.Menu.Popup(window, menu, x, y)` — show a KUA-owned detached menu at a native window's client-coordinate position; menu command events use the existing frame bindings.
 - `UI.Menu.BindEvent/UnbindEvent(frame, menu_id, callback_id)`
 
 Menu-bar bindings expose count/index lookup, insertion, replacement, title get/set, append and
@@ -249,7 +250,11 @@ handle; extensions should retain the handle returned by Create or obtain it thro
 removal. `ui_menu_destroy` accepts only detached owned menus and rejects attached/borrowed handles.
 Detached owned menus are reclaimed on editor destruction; KIFACE shutdown removes and destroys
 KUA-owned menus still attached to a live editor bar. Native KiCad menus returned by GetMenu are
-borrowed until Remove transfers ownership.
+borrowed until Remove transfers ownership. `ui_menu_popup` accepts only a detached KUA-owned
+root menu and a window from the same editor frame. It keeps the menu alive through the native
+nested popup loop, including owner-destruction cleanup, and returns it to detached KUA ownership
+when the call completes. The popup position is relative to the supplied window's client area;
+(-1,-1) requests wxWidgets' default placement.
 
 Use unique IDs. Menu callbacks use a per-binding wxEvtHandler object attached to the target frame;
 dispatch is independent of wxCommandEvent::GetEventObject(), which wxWidgets sets to the source

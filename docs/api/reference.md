@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 167 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 173 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -142,6 +142,7 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
+| `host->ui_menu_popup` | Returns `1` when wxWindow::PopupMenu displays the menu, `0` when the native call declines to display it, and `-1` for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a GUI-thread violation. The menu remains KUA-owned and detached after return. |
 | `host->ui_window_destroy` | Returns `1` when the native operation succeeds, `0` when wxWindow::Destroy() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
 | `host->ui_window_layout` | Returns `1` when the native operation succeeds, `0` when wxWindow::Layout() returns false for the valid window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
@@ -341,6 +342,7 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 | `host->ui_menu_set_label` | Change an item's label by command ID. |
 | `host->ui_menu_get_label` | Copy an item's label into a bounded UTF-8 buffer. |
 | `host->ui_menu_destroy` | Destroy a KUA-owned detached menu; attached or borrowed menus are rejected. |
+| `host->ui_menu_popup` | Display a KUA-owned detached menu on an editor window; the menu remains KUA-owned after dismissal. |
 | `host->ui_menu_append_submenu` | Attach a detached submenu to a parent menu and transfer ownership. |
 | `host->ui_menu_insert_submenu` | Insert a detached submenu at an index and transfer ownership. |
 | `host->ui_menu_bar_replace` | Replace a menu at an index and return the displaced menu as a detached KUA-owned handle. |

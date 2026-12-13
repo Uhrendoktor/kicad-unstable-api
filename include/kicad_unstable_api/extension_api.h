@@ -2759,6 +2759,26 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_view_fit_bounds)(uint64_t editor_frame, double left, double top, double right, double bottom,
                                   double margin_fraction);
+    /**
+     * @brief Display a KUA-owned detached menu as a native popup on an editor window.
+     * @details The menu remains KUA-owned and detached after the popup closes. Menu command events continue through
+     * the normal wxWidgets command-event path and can be handled with ui_menu_bind on the owning editor frame.
+     * The call runs wxWindow::PopupMenu synchronously, including its nested GUI event loop; do not destroy, attach or
+     * reuse the menu until this function returns. x and y are client coordinates relative to the parent window;
+     * pass (-1, -1) to let wxWidgets choose the default position.
+     * @param window Live window handle belonging to the same editor frame as menu; for a canvas context menu, pass
+     * the borrowed canvas window handle.
+     * @param menu Live KUA-owned detached root menu created with ui_menu_create or returned by a menu detach/replace
+     * operation. Borrowed menus, attached menus and submenus are rejected.
+     * @param x Popup X position in the parent window's client coordinate system, or -1 with y=-1 for the native
+     * default position.
+     * @param y Popup Y position in the parent window's client coordinate system, or -1 with x=-1 for the native
+     * default position.
+     * @return Returns 1 when wxWindow::PopupMenu displays the menu, 0 when the native call declines to display it,
+     * and -1 for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the
+     * GUI thread.
+     */
+    int32_t (*ui_menu_popup)(uint64_t window, uint64_t menu, int32_t x, int32_t y);
 } KUA_HostApi;
 
 /**

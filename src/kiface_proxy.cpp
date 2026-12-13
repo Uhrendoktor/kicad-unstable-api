@@ -112,6 +112,7 @@ struct UiHandleEntry
     wxSizer* parent_sizer{};
     bool menu_owned{};
     bool menu_attached{};
+    bool menu_popup_active{};
     uint64_t menu_parent{};
 };
 
@@ -209,7 +210,7 @@ uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame, wxWin
     }
 
     const uint64_t handle = allocate_ui_token();
-    g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window, nullptr, false, false, 0});
+    g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window, nullptr, false, false, false, 0});
     return handle;
 }
 
@@ -301,7 +302,8 @@ void erase_menu_descendant_handles(uint64_t parent_menu_handle)
 
 void destroy_owned_detached_menu(uint64_t menu_handle, UiHandleEntry& entry)
 {
-    if (entry.kind != UiHandleKind::Menu || !entry.menu_owned || entry.menu_attached || !entry.pointer)
+    if (entry.kind != UiHandleKind::Menu || !entry.menu_owned || entry.menu_attached ||
+        entry.menu_popup_active || !entry.pointer)
         return;
 
     auto* menu = static_cast<wxMenu*>(entry.pointer);
@@ -894,7 +896,7 @@ int32_t ui_menu_destroy(uint64_t menu_handle)
         return -1;
     auto it = g_ui_handles.find(menu_handle);
     if (it == g_ui_handles.end() || it->second.kind != UiHandleKind::Menu ||
-        !it->second.menu_owned || !it->second.pointer)
+        !it->second.menu_owned || it->second.menu_popup_active || !it->second.pointer)
         return -1;
 
     auto* menu = static_cast<wxMenu*>(it->second.pointer);
@@ -911,13 +913,48 @@ int32_t ui_menu_destroy(uint64_t menu_handle)
     return 1;
 }
 
+int32_t ui_menu_popup(uint64_t window_handle, uint64_t menu_handle, int32_t x, int32_t y)
+{
+    if (!on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        return -1;
+
+    UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
+    UiHandleEntry* menu_entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
+    if (!window_entry || !menu_entry || !window_entry->pointer || !menu_entry->pointer ||
+        window_entry->frame != menu_entry->frame || !menu_entry->menu_owned ||
+        menu_entry->menu_attached || menu_entry->menu_parent != 0 || menu_entry->menu_popup_active)
+        return -1;
+
+    auto* window = static_cast<wxWindow*>(window_entry->pointer);
+    auto* menu = static_cast<wxMenu*>(menu_entry->pointer);
+    // Only a KUA-owned detached root menu can be shown. Borrowed menu-bar
+    // menus and submenus remain under their native parent's ownership.
+    if (menu->IsAttached() || menu->GetParent())
+        return -1;
+
+    // PopupMenu runs a nested GUI event loop. Keep the menu alive if its owner
+    // is destroyed from that loop; the pointer is reclaimed when PopupMenu
+    // returns and the frame-scoped handle has already been revoked.
+    menu_entry->menu_popup_active = true;
+    const bool shown = window->PopupMenu(menu, wxPoint(x, y));
+
+    uint64_t live_handle = 0;
+    UiHandleEntry* live_entry = find_menu_handle_by_pointer(menu, &live_handle);
+    if (live_entry)
+        live_entry->menu_popup_active = false;
+    else
+        delete menu;
+
+    return shown ? 1 : 0;
+}
+
 int32_t ui_menu_delete(uint64_t menu_handle, int32_t id)
 {
     if (!on_gui_thread())
         return -1;
 
     UiHandleEntry* entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    if (!entry || !entry->pointer)
+    if (!entry || entry->menu_popup_active || !entry->pointer)
         return -1;
 
     auto* menu = static_cast<wxMenu*>(entry->pointer);
@@ -971,8 +1008,8 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
     UiHandleEntry* submenu_entry = find_ui_handle(submenu_handle, UiHandleKind::Menu);
     if (!parent_entry || !submenu_entry || !parent_entry->pointer ||
         !submenu_entry->pointer || parent_entry->frame != submenu_entry->frame ||
-        !submenu_entry->menu_owned || submenu_entry->menu_attached ||
-        submenu_entry->menu_parent != 0)
+        parent_entry->menu_popup_active || submenu_entry->menu_popup_active ||
+        !submenu_entry->menu_owned || submenu_entry->menu_attached || submenu_entry->menu_parent != 0)
         return -1;
 
     // Walk the tracked parent chain so a root cannot be attached beneath one
@@ -1057,7 +1094,8 @@ int32_t ui_menu_bar_append(uint64_t menu_bar_handle, uint64_t menu_handle, const
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu->pointer);
-    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu->menu_parent != 0)
+    if (menu->menu_popup_active || !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) ||
+        menu->menu_parent != 0)
         return -1;
 
     const int32_t result =
@@ -1127,7 +1165,8 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
+    if (menu_entry->menu_popup_active ||
+        !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
         return -1;
 
     const int32_t result = kua::proxy_internal::native_menu_bar_insert(static_cast<wxMenuBar*>(bar_entry->pointer),
@@ -1151,7 +1190,8 @@ int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (!kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
+    if (menu_entry->menu_popup_active ||
+        !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
         return -1;
 
     // Save these before registering the displaced menu because the registry may rehash.
@@ -1551,6 +1591,10 @@ void destroy_owned_menus_for_shutdown()
     destroy_owned_submenus_for_shutdown();
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         UiHandleEntry& entry = it->second;
+        if (entry.menu_popup_active) {
+            ++it;
+            continue;
+        }
         if (entry.kind != UiHandleKind::Menu || !entry.menu_owned) {
             ++it;
             continue;
@@ -1870,6 +1914,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_document_get_identity = &kua::proxy_internal::ui_document_get_identity;
     host.ui_selection_get_item_bounds = &kua::proxy_internal::ui_selection_get_item_bounds;
     host.ui_view_fit_bounds = &kua::proxy_internal::ui_view_fit_bounds;
+    host.ui_menu_popup = &ui_menu_popup;
     return host;
 }
 
