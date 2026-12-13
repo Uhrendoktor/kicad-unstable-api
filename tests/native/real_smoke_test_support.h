@@ -213,7 +213,7 @@ struct ModalPropertiesSmokeResult
     int32_t page_stale{-999};
     int32_t observer_removed{-1};
     bool watchdog_fired{};
-    bool selection_restored{};
+    bool fixture_selection_preserved{};
 };
 
 struct PropertyGridSmokeResult
