@@ -75,7 +75,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install pinned clang-format
@@ -105,7 +105,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install pinned clang-format
@@ -123,7 +123,7 @@ jobs:
         run: python tools/export_clang_format_preview.py build/clang-format-preview
       - name: Upload formatter preview
         if: failure() && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
@@ -204,7 +204,7 @@ jobs:
       KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
       KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       - name: Refresh Ubuntu package index
         timeout-minutes: 4
@@ -450,7 +450,7 @@ jobs:
           ls -lh build/real-kicad/_eeschema.kiface build/real-kicad/_pcbnew.kiface \
             build/smoke-extension/kua_real_smoke_extension.so 2>/dev/null || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: real-kicad-linux-proxies-and-diagnostics
