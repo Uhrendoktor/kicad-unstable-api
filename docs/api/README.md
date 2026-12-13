@@ -19,7 +19,7 @@ The current validation boundary is deliberately conservative: the cross-platform
 
 ## Python IPC plugin bootstrap
 
-The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version, schedule safe KIFACE deployment after host exit, and install/uninstall its native extension modules. This repository does not include the downstream IPC add-on; the bootstrap is the integration library it can import.
+The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version, schedule safe KIFACE deployment after host exit, and install/uninstall its native extension modules. The Python package is split by responsibility: `plugin.py` exposes the small public API; `_plugin_types.py` defines immutable value types; `_plugin_installation.py` validates on-disk state and owns file transactions; `_plugin_process.py` verifies process identities and waits for all hosts; `_plugin_worker.py` validates and runs detached requests; and `modloader.py` provides the one low-level KIFACE file implementation. Import the package API rather than copying the loader or building a second wrapper script. This repository does not include the downstream IPC add-on itself.
 
 ## Build a C extension
 

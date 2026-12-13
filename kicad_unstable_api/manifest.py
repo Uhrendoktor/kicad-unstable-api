@@ -1,4 +1,20 @@
-"""Canonical TOML metadata shared by KUA's Python bootstrap and native extensions."""
+"""Read the canonical TOML manifest shared by Python and native plugin builds.
+
+A manifest follows the familiar pyproject.toml structure::
+
+    [project]
+    name = "my-plugin"
+    version = "1.4.0"
+
+    [tool.kicad-unstable-api]
+    manifest-version = 1
+    extension-id = "org.example.my-plugin"
+    extension-modules = ["native/my_plugin.so"]
+
+Use read_plugin_manifest to validate it, or write_plugin_metadata_header to
+generate the C header from the same extension ID. Module paths are relative to
+the manifest and cannot escape its directory.
+"""
 from __future__ import annotations
 
 import argparse
@@ -22,7 +38,15 @@ class PluginManifestError(ValueError):
 
 @dataclass(frozen=True)
 class PluginManifest:
-    """Validated metadata and source paths from one IPC plugin manifest."""
+    """Validated identity and native-module paths from a plugin manifest.
+
+    Attributes:
+        path: Resolved path to the TOML manifest.
+        name: Distribution name from project.name.
+        extension_id: Canonical KUA extension ID from the tool table.
+        plugin_version: Release version from project.version.
+        extension_modules: Resolved paths listed in extension-modules.
+    """
 
     path: Path
     name: str
@@ -36,7 +60,27 @@ def read_plugin_manifest(
     *,
     require_module_files: bool = True,
 ) -> PluginManifest:
-    """Read the canonical pyproject-style TOML manifest."""
+    """Parse and validate a plugin's canonical TOML manifest.
+
+    Example::
+
+        from kicad_unstable_api import read_plugin_manifest
+
+        metadata = read_plugin_manifest("kua-plugin.toml")
+        print(metadata.extension_id, metadata.plugin_version)
+
+    Args:
+        manifest_path: Path to the plugin TOML file.
+        require_module_files: Require every listed native binary to exist.
+            Set false when only generating the native identity header.
+
+    Returns:
+        Validated metadata and resolved native-module source paths.
+
+    Raises:
+        PluginManifestError: If TOML, required tables/keys, extension identity,
+            module paths, or (when requested) module files are invalid.
+    """
     path = Path(manifest_path).expanduser().resolve()
     try:
         payload = tomllib.loads(path.read_text(encoding="utf-8"))
@@ -123,7 +167,28 @@ def write_plugin_metadata_header(
     manifest_path: os.PathLike[str] | str,
     output_path: os.PathLike[str] | str,
 ) -> Path:
-    """Generate the C header consumed by KUA_ExtensionApi from the same TOML manifest."""
+    """Generate the C identity header from the canonical TOML manifest.
+
+    The generated KUA_PLUGIN_EXTENSION_ID macro is the value to assign to
+    KUA_ExtensionApi.extension_id. The output is replaced atomically.
+
+    Example::
+
+        write_plugin_metadata_header(
+            "kua-plugin.toml",
+            "build/generated/kicad_unstable_api/kua_plugin_metadata.h",
+        )
+
+    Args:
+        manifest_path: Canonical plugin TOML file.
+        output_path: Destination for the generated C header.
+
+    Returns:
+        The resolved output path.
+
+    Raises:
+        PluginManifestError: If the manifest cannot be parsed or validated.
+    """
     manifest = read_plugin_manifest(manifest_path, require_module_files=False)
     output = Path(output_path).expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)

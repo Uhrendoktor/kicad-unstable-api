@@ -1,9 +1,23 @@
-#!/usr/bin/env python3
-"""Reversible KIFACE proxy installer prototype.
+"""Low-level, reversible KIFACE file operations.
 
-A live IPC add-on must not replace a KIFACE module that KiCad currently has
-loaded. Use schedule_install/schedule_uninstall with a verified host PID. A
-detached helper waits for KiCad to exit, then performs the atomic file swap.
+This module is the single implementation of the backup, staged replacement,
+hash verification, rollback and restoration primitives used by the higher-
+level KUA plugin bootstrap.
+
+Do not call install or uninstall while KiCad has the target KIFACE modules
+loaded. A live IPC add-on should use schedule_plugin_install or
+schedule_plugin_uninstall from the package API. The low-level scheduler waits
+for one caller-supplied PID only and does not verify its identity or discover
+other KiCad processes.
+
+Controlled offline use::
+
+    python -m kicad_unstable_api.modloader install \
+        --install-dir /path/to/kicad/plugins \
+        --proxy-dir /path/to/matching-proxies
+
+    python -m kicad_unstable_api.modloader uninstall \
+        --install-dir /path/to/kicad/plugins
 """
 from __future__ import annotations
 
@@ -24,10 +38,11 @@ MANIFEST_NAME = ".kicad-unstable-api-install.json"
 
 
 class ModloaderError(RuntimeError):
-    """Raised when installation safety checks fail."""
+    """Raised when a KIFACE file transaction cannot be completed safely."""
 
 
 def sha256(path: Path) -> str:
+    """Return a file's SHA-256 digest without loading it into memory."""
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
@@ -36,6 +51,12 @@ def sha256(path: Path) -> str:
 
 
 def atomic_copy(source: Path, destination: Path) -> None:
+    """Copy one file through a temporary sibling and atomic replacement.
+
+    Example::
+
+        atomic_copy(Path("proxy.kiface"), Path("install/_eeschema.kiface"))
+    """
     destination.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{destination.name}.", suffix=".staged", dir=destination.parent
@@ -53,6 +74,7 @@ def atomic_copy(source: Path, destination: Path) -> None:
 
 
 def write_json_atomic(path: Path, value: dict) -> None:
+    """Write an internal JSON state file through an atomic sibling file."""
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".json", dir=path.parent
     )
@@ -88,7 +110,38 @@ def install(
     modules: Iterable[str] = ("_eeschema", "_pcbnew"),
     suffix: str = ".kiface",
 ) -> dict:
-    """Install proxy modules with verified originals and rollback on failure."""
+    """Install proxy modules after every process using them has exited.
+
+    Original modules are backed up before any target is replaced. Replacements
+    are staged beside their targets, atomically moved into place, and verified
+    against SHA-256 hashes. Failed transactions restore any target for which
+    an original backup exists.
+
+    Example::
+
+        from pathlib import Path
+        from kicad_unstable_api.modloader import install
+
+        result = install(
+            Path("/path/to/kicad/plugins"),
+            Path("/path/to/matching-proxies"),
+        )
+        print(result["state"])
+
+    Args:
+        install_dir: Directory containing original KIFACE files.
+        proxy_dir: Directory containing matching proxy KIFACE files.
+        modules: KIFACE basenames; only _eeschema and _pcbnew are supported.
+        suffix: KIFACE file suffix, normally .kiface or .dll.
+
+    Returns:
+        The JSON-compatible KUA installation manifest.
+
+    Raises:
+        ModloaderError: If paths, backups, installation state, or hashes are
+            invalid.
+        OSError: If a filesystem operation fails.
+    """
     install_dir = install_dir.resolve()
     proxy_dir = proxy_dir.resolve()
     manifest_path = install_dir / MANIFEST_NAME
@@ -164,7 +217,30 @@ def install(
 
 
 def uninstall(install_dir: Path) -> dict:
-    """Restore verified originals; refuse to overwrite unexpected user changes."""
+    """Restore the preserved original KIFACE files from a managed install.
+
+    The installed proxy and original backup hashes are verified before any
+    replacement occurs. A modified proxy or missing/corrupt backup is never
+    overwritten.
+
+    Example::
+
+        from pathlib import Path
+        from kicad_unstable_api.modloader import uninstall
+
+        result = uninstall(Path("/path/to/kicad/plugins"))
+        print(result["restored"])
+
+    Args:
+        install_dir: Directory containing the managed KIFACE installation.
+
+    Returns:
+        A summary of restored files and backups that could not be cleaned up.
+
+    Raises:
+        ModloaderError: If the recorded proxy or backup state does not match.
+        OSError: If a restore or manifest operation fails.
+    """
     install_dir = install_dir.resolve()
     manifest_path = install_dir / MANIFEST_NAME
     if not manifest_path.is_file():
@@ -218,7 +294,23 @@ def uninstall(install_dir: Path) -> dict:
 
 
 def wait_for_process_exit(pid: int, poll_seconds: float = 0.25) -> None:
-    """Wait for a host process to exit without injecting into or suspending it."""
+    """Wait for one process to exit without terminating or suspending it.
+
+    This primitive waits for exactly one PID. It does not identify the process
+    or discover other KiCad instances; callers must perform those checks.
+
+    Example::
+
+        wait_for_process_exit(kicad_pid)
+
+    Args:
+        pid: Positive process ID.
+        poll_seconds: POSIX polling interval; Windows uses a process-handle wait.
+
+    Raises:
+        ModloaderError: If pid is not positive.
+        OSError: If the operating system cannot wait for the process.
+    """
     if pid <= 0:
         raise ModloaderError("Host PID must be a positive integer.")
 
@@ -296,7 +388,11 @@ def schedule_install(
     suffix: str = ".kiface",
     log_path: Path | None = None,
 ) -> int:
-    """Schedule install after the caller-verified KiCad host process exits."""
+    """Schedule low-level installation after one caller-verified PID exits.
+
+    This helper does not validate process identity or wait for other KiCad
+    processes. Prefer schedule_plugin_install from a live IPC add-on.
+    """
     command = [
         sys.executable, str(Path(__file__).resolve()), "install",
         "--install-dir", str(install_dir.resolve()),
@@ -308,7 +404,11 @@ def schedule_install(
 
 
 def schedule_uninstall(install_dir: Path, host_pid: int, log_path: Path | None = None) -> int:
-    """Schedule restore after the caller-verified KiCad host process exits."""
+    """Schedule low-level restoration after one caller-verified PID exits.
+
+    This helper does not validate process identity or wait for other KiCad
+    processes. Prefer schedule_plugin_uninstall from a live IPC add-on.
+    """
     command = [
         sys.executable, str(Path(__file__).resolve()), "uninstall",
         "--install-dir", str(install_dir.resolve()),
