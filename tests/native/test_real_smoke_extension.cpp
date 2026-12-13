@@ -265,7 +265,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
         modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
         modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
-        modal.observer_removed > 0 && modal.selection_restored;
+        modal.observer_removed > 0 && modal.fixture_selection_preserved;
 
     std::snprintf(
         ui_details, sizeof(ui_details),
@@ -308,7 +308,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_page_added=%d|modal_page_"
         "count=%d|"
         "modal_page_selected=%d|"
-        "modal_page_label=%d|modal_selection_restored=%d|modal_closed=%d|"
+        "modal_page_label=%d|modal_fixture_selection_preserved=%d|modal_closed=%d|"
         "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
         "modal_observer_removed=%d|modal_watchdog=%d|property_grid_event_callback_property=%s",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_path_length,
@@ -355,7 +355,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
         static_cast<long long>(modal.second_click_callback_delta_ms), modal.page_added, modal.page_count_after,
         modal.page_selection == modal.page_count_before ? 1 : 0, modal.page_label_matched ? 1 : 0,
-        modal.selection_restored ? 1 : 0, modal.dialog_destroyed ? 1 : 0, modal.dialog_stale, modal.notebook_stale,
+        modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0, modal.dialog_stale, modal.notebook_stale,
         modal.page_stale, modal.observer_removed, modal.watchdog_fired ? 1 : 0, state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
