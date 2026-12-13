@@ -187,37 +187,38 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                                    : -1;
     CanvasPopupDismissTimer popup_dismiss_timer;
     CanvasInputProbe probe{state, result, frame_window, canvas_handle, menu, &popup_dismiss_timer};
+    CanvasNativeHandlerProbe native_handlers{};
+    bool native_handler_removed = false;
+    auto on_motion = [&native_handlers](wxMouseEvent& event) {
+        ++native_handlers.motion_count;
+        event.Skip();
+    };
+    auto on_right_down = [&native_handlers](wxMouseEvent& event) {
+        ++native_handlers.right_down_count;
+        event.Skip();
+    };
+    auto on_key_down = [&native_handlers](wxKeyEvent& event) {
+        ++native_handlers.key_down_count;
+        event.Skip();
+    };
+
+    // wxWidgets dynamic handlers are LIFO. Bind this sentinel first so the
+    // KUA handlers installed by subscribe run before it: consumed input stops
+    // at KUA, while pass-through input reaches the sentinel.
+    canvas->Bind(wxEVT_MOTION, on_motion);
+    canvas->Bind(wxEVT_RIGHT_DOWN, on_right_down);
+    canvas->Bind(wxEVT_KEY_DOWN, on_key_down);
 
     const uint64_t subscription = canvas_handle && menu_item > 0
                                       ? state.host->ui_canvas_input_subscribe(frame_window, &on_canvas_input, &probe)
                                       : 0;
     result.subscription_registered = subscription != 0;
-    CanvasNativeHandlerProbe native_handlers{};
-    bool native_handler_removed = false;
 
     if (subscription) {
         frame->Raise();
         frame->SetFocus();
         canvas->SetFocus();
         wxTheApp->Yield(true);
-
-        wxEvtHandler native_handler_probe;
-        native_handler_probe.Bind(wxEVT_MOTION, [&native_handlers](wxMouseEvent& event) {
-            ++native_handlers.motion_count;
-            event.Skip();
-        });
-        native_handler_probe.Bind(wxEVT_RIGHT_DOWN, [&native_handlers](wxMouseEvent& event) {
-            ++native_handlers.right_down_count;
-            event.Skip();
-        });
-        native_handler_probe.Bind(wxEVT_KEY_DOWN, [&native_handlers](wxKeyEvent& event) {
-            ++native_handlers.key_down_count;
-            event.Skip();
-        });
-        // Push the sentinel ahead of KiCad's existing canvas event table.
-        // A normal Bind() on the canvas is ordered behind class handlers and
-        // therefore cannot prove that a pass-through event reached the chain.
-        canvas->PushEventHandler(&native_handler_probe);
 
         const wxPoint first_local = usable_points[0];
         const wxPoint first_global = canvas->ClientToScreen(first_local);
@@ -230,11 +231,12 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         // Process real wx event objects through the target canvas handler so
         // the production global event filter sees the same event path as a
         // native input event and can explicitly pass or consume it.
+        const int native_motion_before_dispatch = native_handlers.motion_count;
         wxMouseEvent motion(wxEVT_MOTION);
         motion.SetEventObject(canvas);
         motion.SetPosition(first_local);
         const bool motion_dispatched = canvas->ProcessWindowEvent(motion);
-        const bool motion_passed_to_native = native_handlers.motion_count == 1;
+        const bool motion_passed_to_native = native_handlers.motion_count == native_motion_before_dispatch + 1;
 
         wxMouseEvent right_down(wxEVT_RIGHT_DOWN);
         right_down.SetEventObject(canvas);
@@ -268,8 +270,6 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         const bool moved_after_unsubscribe = canvas->ProcessWindowEvent(motion_after_unsubscribe);
         result.callbacks_stopped = probe.callback_count == callback_count_before_unsubscribe;
 
-        native_handler_removed = canvas->PopEventHandler(false) == &native_handler_probe;
-
         result.input_ops_ok = result.subscription_registered && motion_dispatched && motion_passed_to_native &&
                               result.pointer_move_seen && result.pointer_coordinates_ok && right_down_dispatched &&
                               result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
@@ -279,6 +279,12 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                               result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
                               result.callbacks_stopped && native_handler_removed;
     }
+
+    const bool motion_handler_removed = canvas->Unbind(wxEVT_MOTION, on_motion);
+    const bool right_handler_removed = canvas->Unbind(wxEVT_RIGHT_DOWN, on_right_down);
+    const bool key_handler_removed = canvas->Unbind(wxEVT_KEY_DOWN, on_key_down);
+    native_handler_removed = motion_handler_removed && right_handler_removed && key_handler_removed;
+    result.input_ops_ok = result.input_ops_ok && native_handler_removed;
 
     const int32_t menu_destroyed = menu ? state.host->ui_menu_destroy(menu) : -1;
     const int32_t stale_menu_count = menu ? state.host->ui_menu_get_item_count(menu) : -2;
