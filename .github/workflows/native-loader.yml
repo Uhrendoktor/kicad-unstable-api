@@ -152,7 +152,8 @@ jobs:
   # real Symbol/Footprint Properties notebook lifecycle. Runtime wxDialog class
   # and editor-specific built-in notebook page identities are checked separately.
   # The modal smoke verifies destruction by handle identity and preserves the
-  # fixture selection that the real double-click created.
+  # fixture selection that the real double-click created. It records the
+  # asynchronous close callback state and watchdog fallback result.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
