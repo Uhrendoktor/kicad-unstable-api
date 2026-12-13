@@ -71,7 +71,6 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             "PCB_BASE_FRAME*>(context->frame)",
             "screen->Items().OfType(SCH_SYMBOL_T)",
             "board->Footprints().front()",
-            "item_deadline",
             "wxTheApp->Yield(true)",
             "selection.Add(target)",
             "target->ClearFlags(SELECTED)",
@@ -101,6 +100,18 @@ class SmokeFixtureStructureTests(unittest.TestCase):
         self.assertIn('(symbol (lib_id "Regulator_Linear:LP3982ILD-3.3")', schematic)
         self.assertIn('(footprint "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"', board)
         self.assertIn('(footprint "Resistor_SMD:R_1206_3216Metric"', board)
+
+    def test_on_window_defers_document_smoke_without_blocking_startup(self) -> None:
+        source = (NATIVE / "test_real_smoke_extension.cpp").read_text(encoding="utf-8")
+        on_window = source.split("void on_window(", maxsplit=1)[1].split("void on_reset(", maxsplit=1)[0]
+
+        self.assertIn("class DeferredSmokeTimer final : public wxTimer", source)
+        self.assertIn("g_deferred_smoke_timer.Schedule(*context)", on_window)
+        self.assertIn("StartOnce(100)", source)
+        self.assertIn("fixture_item_available", source)
+        self.assertIn("run_window_smoke_now(&live_context)", source)
+        self.assertNotIn("run_window_smoke_now(context)", on_window)
+        self.assertNotIn("wxTheApp->Yield", on_window)
 
     def test_no_include_fragment_workaround_is_introduced(self) -> None:
         fragments = (

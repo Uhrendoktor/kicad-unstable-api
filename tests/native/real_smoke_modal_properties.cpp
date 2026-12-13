@@ -209,43 +209,25 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     PCB_BASE_FRAME* pcb_frame =
         context->editor_kind == KUA_EDITOR_PCB ? static_cast<PCB_BASE_FRAME*>(context->frame) : nullptr;
 
-    // The extension's window-created callback can run before KiCad has processed
-    // the command-line document-open event. Pump the GUI queue until the actual
-    // fixture item is present rather than treating the initial empty screen as
-    // a loaded document.
-    const auto item_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    int item_lookup_attempts = 0;
-
-    while (!target && std::chrono::steady_clock::now() < item_deadline) {
-        ++item_lookup_attempts;
-
-        if (schematic_frame) {
-            if (SCH_SCREEN* screen = schematic_frame->GetScreen()) {
-                for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
-                    target = item;
-                    break;
-                }
+    // The orchestrator calls this after its non-blocking timer has observed
+    // a document-owned item. Keep this function single-pass so it cannot block
+    // KiCad's command-line OpenProjectFiles() startup path.
+    if (schematic_frame) {
+        if (SCH_SCREEN* screen = static_cast<SCH_SCREEN*>(schematic_frame->GetScreen())) {
+            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
+                target = item;
+                break;
             }
-        } else if (pcb_frame) {
-            BOARD* board = pcb_frame->GetBoard();
-            if (board && !board->Footprints().empty())
-                target = board->Footprints().front();
         }
-
-        if (!target) {
-            // KiCad attaches command-line documents through startup idle work.
-            // Yield alone can leave that idle handler pending inside this callback.
-            wxTheApp->ProcessIdle();
-            wxTheApp->Yield(true);
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        }
+    } else if (pcb_frame) {
+        BOARD* board = pcb_frame->GetBoard();
+        if (board && !board->Footprints().empty())
+            target = board->Footprints().front();
     }
 
     result.item_found = target != nullptr;
     if (!target) {
-        char details[192]{};
-        std::snprintf(details, sizeof(details), "fixture-item-not-found|attempts=%d", item_lookup_attempts);
-        record("modal-properties-failed", context->editor_kind, details);
+        record("modal-properties-failed", context->editor_kind, "fixture-item-not-found-after-document-wait");
         return result;
     }
 

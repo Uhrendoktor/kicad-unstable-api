@@ -5,6 +5,12 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <chrono>
+
+#if defined(KUA_SMOKE_WITH_WX)
+#include <sch_edit_frame.h>
+#include <sch_symbol.h>
+#endif
 
 using namespace kua::smoke;
 
@@ -210,7 +216,7 @@ int initialize(const KUA_HostApi* host)
     return 1;
 }
 
-void on_window(const KUA_EditorContext* context)
+void run_window_smoke_now(const KUA_EditorContext* context)
 {
     if (!context || context->struct_size < sizeof(KUA_EditorContext))
         return;
@@ -331,13 +337,146 @@ void on_window(const KUA_EditorContext* context)
 #endif
 }
 
+#if defined(KUA_SMOKE_WITH_WX)
+class DeferredSmokeTimer final : public wxTimer
+{
+public:
+    void Schedule(const KUA_EditorContext& context)
+    {
+        if (m_pending || m_finished || !context.frame)
+            return;
+
+        m_context = context;
+        m_frame = wxWeakRef<wxWindow>(static_cast<wxWindow*>(context.frame));
+        m_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+        m_attempts = 0;
+        m_pending = true;
+
+        record("native-ui-deferred", context.editor_kind, "waiting-for-command-line-document");
+        StartOnce(100);
+    }
+
+    void Cancel(uint32_t editor_kind = KUA_EDITOR_UNKNOWN)
+    {
+        if (editor_kind != KUA_EDITOR_UNKNOWN && editor_kind != m_context.editor_kind)
+            return;
+
+        Stop();
+        m_pending = false;
+        m_finished = false;
+    }
+
+    void Notify() override
+    {
+        if (!m_pending)
+            return;
+
+        wxWindow* frame = m_frame.get();
+        if (!frame || frame->IsBeingDeleted())
+        {
+            m_pending = false;
+            m_finished = true;
+            record("native-ui-failed", m_context.editor_kind, "editor-frame-destroyed-before-document-ready");
+            return;
+        }
+
+        KUA_EditorContext live_context = m_context;
+        live_context.frame = frame;
+
+        auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(frame);
+        live_context.canvas = draw_frame->GetCanvas();
+        live_context.view = live_context.canvas ? live_context.canvas->GetView() : nullptr;
+
+        ++m_attempts;
+        const bool item_ready = fixture_item_available(live_context);
+        if (!item_ready && std::chrono::steady_clock::now() < m_deadline)
+        {
+            // Do not block the startup stack. single_top.cpp opens the
+            // command-line document only after its initial wxSafeYield().
+            StartOnce(100);
+            return;
+        }
+
+        m_pending = false;
+        m_finished = true;
+
+        char details[128]{};
+        std::snprintf(details, sizeof(details), "attempts=%d|item=%d", m_attempts, item_ready ? 1 : 0);
+        record(item_ready ? "native-ui-document-ready" : "native-ui-document-not-ready",
+               live_context.editor_kind, details);
+
+        run_window_smoke_now(&live_context);
+    }
+
+private:
+    bool fixture_item_available(const KUA_EditorContext& context) const
+    {
+        if (context.editor_kind == KUA_EDITOR_SCHEMATIC)
+        {
+            auto* frame = static_cast<SCH_EDIT_FRAME*>(context.frame);
+            SCH_SCREEN* screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
+            if (!screen)
+                return false;
+
+            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T))
+            {
+                if (item)
+                    return true;
+            }
+        }
+        else if (context.editor_kind == KUA_EDITOR_PCB)
+        {
+            auto* frame = static_cast<PCB_BASE_FRAME*>(context.frame);
+            BOARD* board = frame ? frame->GetBoard() : nullptr;
+            return board && !board->Footprints().empty();
+        }
+
+        return false;
+    }
+
+    KUA_EditorContext m_context{};
+    wxWeakRef<wxWindow> m_frame;
+    std::chrono::steady_clock::time_point m_deadline{};
+    int m_attempts{};
+    bool m_pending{};
+    bool m_finished{};
+};
+
+DeferredSmokeTimer g_deferred_smoke_timer;
+#endif
+
+void on_window(const KUA_EditorContext* context)
+{
+    if (!context || context->struct_size < sizeof(KUA_EditorContext))
+        return;
+
+#if defined(KUA_SMOKE_WITH_WX)
+    if (!wxTheApp)
+        return;
+
+    // The proxy queues this callback during frame creation. KiCad's
+    // single_top.cpp still has to call OpenProjectFiles() after its initial
+    // wxSafeYield(), so document-dependent work must be deferred and polled
+    // without blocking the startup event stack.
+    g_deferred_smoke_timer.Schedule(*context);
+#else
+    run_window_smoke_now(context);
+#endif
+}
+
 void on_reset(uint32_t editor_kind)
 {
+#if defined(KUA_SMOKE_WITH_WX)
+    g_deferred_smoke_timer.Cancel(editor_kind);
+#endif
     record("reset", editor_kind);
 }
 
 void shutdown()
 {
+#if defined(KUA_SMOKE_WITH_WX)
+    g_deferred_smoke_timer.Cancel();
+#endif
     auto& state = runtime();
     // KIFACE shutdown clears native PropertyGrid bindings before calling this
     // extension callback. If the panel destroy observer did not run first,
