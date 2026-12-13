@@ -185,9 +185,8 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         restored_pane_state.layer == 1 && restored_pane_state.row == 0 && restored_pane_state.position == 0;
 
     const int32_t pane_center_set =
-        pane_redock_restored_ok
-            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_CENTER, 0, 0, 0)
-            : -1;
+        pane_redock_restored_ok ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_CENTER, 0, 0, 0)
+                                : -1;
     const int32_t pane_center_update = pane_center_set > 0 ? state.host->ui_aui_update(manager) : -1;
     KUA_AuiPaneState centered_pane_state{};
     centered_pane_state.struct_size = sizeof(centered_pane_state);
@@ -201,11 +200,8 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         centered_pane_state.is_floatable == 1 && centered_pane_state.is_dockable == 1;
 
     const int32_t pane_center_restore =
-        pane_redock_center_ok
-            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0)
-            : -1;
-    const int32_t pane_center_restore_update =
-        pane_center_restore > 0 ? state.host->ui_aui_update(manager) : -1;
+        pane_redock_center_ok ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0) : -1;
+    const int32_t pane_center_restore_update = pane_center_restore > 0 ? state.host->ui_aui_update(manager) : -1;
     const int32_t pane_float_set =
         pane_center_restore_update > 0
             ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_FLOATING, 1, 0, 0)
@@ -215,24 +211,20 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     floating_pane_state.struct_size = sizeof(floating_pane_state);
     const int32_t floating_pane_state_read =
         pane_float_update > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &floating_pane_state) : -1;
-    const bool pane_redock_float_ok =
-        floating_pane_state_read > 0 && floating_pane_state.is_floating == 1 &&
-        floating_pane_state.is_docked == 0 && floating_pane_state.direction == KUA_AUI_FLOATING &&
-        floating_pane_state.is_movable == 1 && floating_pane_state.is_resizable == 1 &&
-        floating_pane_state.is_floatable == 1 && floating_pane_state.is_dockable == 1;
+    const bool pane_redock_float_ok = floating_pane_state_read > 0 && floating_pane_state.is_floating == 1 &&
+                                      floating_pane_state.is_docked == 0 &&
+                                      floating_pane_state.direction == KUA_AUI_FLOATING &&
+                                      floating_pane_state.is_movable == 1 && floating_pane_state.is_resizable == 1 &&
+                                      floating_pane_state.is_floatable == 1 && floating_pane_state.is_dockable == 1;
 
     const int32_t pane_float_restore =
-        pane_redock_float_ok
-            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0)
-            : -1;
-    const int32_t pane_float_restore_update =
-        pane_float_restore > 0 ? state.host->ui_aui_update(manager) : -1;
+        pane_redock_float_ok ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0) : -1;
+    const int32_t pane_float_restore_update = pane_float_restore > 0 ? state.host->ui_aui_update(manager) : -1;
     KUA_AuiPaneState float_restored_pane_state{};
     float_restored_pane_state.struct_size = sizeof(float_restored_pane_state);
     const int32_t float_restored_pane_state_read =
-        pane_float_restore_update > 0
-            ? state.host->ui_aui_get_pane_state(manager, panel, &float_restored_pane_state)
-            : -1;
+        pane_float_restore_update > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &float_restored_pane_state)
+                                      : -1;
     const bool pane_redock_float_restored_ok =
         float_restored_pane_state_read > 0 && float_restored_pane_state.is_floating == 0 &&
         float_restored_pane_state.is_docked == 1 && float_restored_pane_state.direction == KUA_AUI_RIGHT &&

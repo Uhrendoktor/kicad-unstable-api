@@ -2655,14 +2655,15 @@ typedef struct KUA_HostApi
      * @details This changes the pane's wxAuiPaneInfo docking settings without exposing a native reference. Non-floating
      * directions clear the native floating state while preserving the pane's other flags. KUA_AUI_CENTER requires
      * layer, row and position to be zero. Call ui_aui_update(manager) to apply the updated layout; several pane changes
-     * may be batched before that call. wxAuiManager may normalize positions in non-fixed rows to contiguous order during
-     * Update(), so query ui_aui_get_pane_state() for the final native location.
+     * may be batched before that call. wxAuiManager may normalize positions in non-fixed rows to contiguous order
+     * during Update(), so query ui_aui_get_pane_state() for the final native location.
      * @param manager Live AUI manager handle for the editor that owns the pane.
      * @param window Live editor-owned window handle for a pane managed by manager.
      * @param direction One of the KUA_AuiDirection values: left, right, top, bottom, center or floating.
      * @param layer Non-negative AUI dock layer.
      * @param row Non-negative row within the selected dock layer.
-     * @param position Non-negative requested position within the selected dock row; the manager may normalize it during Update().
+     * @param position Non-negative requested position within the selected dock row; the manager may normalize it during
+     * Update().
      * @return Returns 1 after setting the pane's direction/layer/row/position (call ui_aui_update to apply it), 0
      * when the valid manager has no pane for the supplied window handle, and -1 for a direction outside
      * KUA_AuiDirection, negative layer/row/position values, nonzero layer/row/position for KUA_AUI_CENTER, an invalid
