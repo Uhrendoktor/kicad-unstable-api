@@ -315,8 +315,8 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
 
     canvas->SetFocus();
     const wxPoint client_point(x, y);
-    const wxPoint screen_point = canvas->ClientToScreen(client_point);
-    if (!simulator.MouseMove(screen_point) || !simulator.MouseClick(wxMOUSE_BTN_LEFT)) {
+    const wxPoint global_point = canvas->ClientToScreen(client_point);
+    if (!simulator.MouseMove(global_point) || !simulator.MouseClick(wxMOUSE_BTN_LEFT)) {
         record("modal-properties-input-failed", editor_kind, "platform-mouse-simulator-first-click-failed");
         return false;
     }
