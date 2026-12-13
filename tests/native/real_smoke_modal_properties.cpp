@@ -683,14 +683,29 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
         return false;
 
     const VECTOR2I world_point = target->GetBoundingBox().Centre();
+    const VECTOR2D previous_view_center = view->GetCenter();
+
+    // In PCB Editor, a docked side panel can overlap part of the GAL window's
+    // reported client rectangle. Center the fixture footprint in the real
+    // drawing viewport so platform hit-testing does not click the sibling
+    // panel that covers the footprint's original screen position.
+    if (editor_kind == KUA_EDITOR_PCB) {
+        view->SetCenter(VECTOR2D(world_point));
+        canvas->Refresh();
+        wxTheApp->Yield(true);
+    }
+
     const VECTOR2D screen_point = view->ToScreen(VECTOR2D(world_point));
     const VECTOR2I screen_size = view->GetScreenPixelSize();
     const int x = static_cast<int>(std::lround(screen_point.x));
     const int y = static_cast<int>(std::lround(screen_point.y));
 
-    char details[192]{};
-    std::snprintf(details, sizeof(details), "screen_x=%d|screen_y=%d|screen_width=%d|screen_height=%d", x, y,
-                  screen_size.x, screen_size.y);
+    char details[320]{};
+    std::snprintf(details, sizeof(details),
+                  "screen_x=%d|screen_y=%d|screen_width=%d|screen_height=%d|"
+                  "viewport_centered=%d|previous_center_x=%.3f|previous_center_y=%.3f",
+                  x, y, screen_size.x, screen_size.y, editor_kind == KUA_EDITOR_PCB ? 1 : 0,
+                  previous_view_center.x, previous_view_center.y);
 
     if (x < 0 || y < 0 || x >= screen_size.x || y >= screen_size.y) {
         record("modal-properties-input-failed", editor_kind, details);
