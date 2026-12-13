@@ -261,7 +261,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.second_click_parent_event_seen && modal.second_click_parent_event_is_gl_child &&
         modal.second_click_parent_event_position_matched && modal.second_click_parent_monitor_removed &&
         modal.dialog_seen && modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
-        modal.notebook_identity_matched && modal.page_added > 0 &&
+        modal.notebook_identity_matched && modal.close_timer_started && modal.close_quasi_modal_observed &&
+        modal.close_end_dialog_shim_called && modal.page_added > 0 &&
         modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
         modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
         modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
@@ -305,6 +306,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_second_click_event_filter_x=%d|modal_second_click_event_filter_y=%d|"
         "modal_second_click_system_dclick_ms=%d|modal_second_click_system_dclick_x=%d|"
         "modal_second_click_system_dclick_y=%d|modal_second_click_callback_delta_ms=%lld|"
+        "modal_close_timer_started=%d|modal_close_quasi_modal=%d|modal_end_dialog_shim=%d|"
         "modal_page_added=%d|modal_page_"
         "count=%d|"
         "modal_page_selected=%d|"
@@ -353,7 +355,9 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.second_click_parent_monitor_removed ? 1 : 0, modal.second_click_event_filter_id,
         modal.second_click_event_filter_x, modal.second_click_event_filter_y, modal.second_click_system_dclick_ms,
         modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
-        static_cast<long long>(modal.second_click_callback_delta_ms), modal.page_added, modal.page_count_after,
+        static_cast<long long>(modal.second_click_callback_delta_ms), modal.close_timer_started ? 1 : 0,
+        modal.close_quasi_modal_observed ? 1 : 0, modal.close_end_dialog_shim_called ? 1 : 0,
+        modal.page_added, modal.page_count_after,
         modal.page_selection == modal.page_count_before ? 1 : 0, modal.page_label_matched ? 1 : 0,
         modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0, modal.dialog_stale,
         modal.notebook_stale, modal.page_stale, modal.observer_removed, modal.watchdog_fired ? 1 : 0,
