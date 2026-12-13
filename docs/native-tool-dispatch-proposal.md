@@ -1,0 +1,211 @@
+# Native action discovery, dispatch and commit boundary
+
+**Status:** pinned-source audit and integration proposal. This document does not claim that KUA currently enumerates or dispatches KiCad actions through its C ABI.  
+**Audit baseline:** KiCad source mirror commit [`b7066f886375b186ca8fa469de3a6382f6bba400`](https://github.com/KiCad/kicad-source-mirror/tree/b7066f886375b186ca8fa469de3a6382f6bba400), the exact source revision pinned by the repository's production live-editor workflow.  
+**Scope:** parent issue #3, “Menus and actions”; child issue #31, section 5, native tool dispatch and undoable move/commit handoff.
+
+## Executive summary
+
+The native tool API is not one uniform boundary:
+
+1. **Action descriptor discovery has a viable KiCad-owned route.** `KIFACE::GetActions()` is a virtual interface method. The production KUA KIFACE forwarding adapter already forwards it to the original editor KIFACE. `KIFACE_BASE::GetActions()` implements it by appending KiCad's static `ACTION_MANAGER::GetActionList()`. Several useful `TOOL_ACTION` metadata getters are inline in the pinned headers. KUA can potentially copy a deliberately small metadata snapshot without calling the hidden `ACTION_MANAGER` registry methods.
+2. **Action execution is still blocked at the binary boundary.** `TOOL_MANAGER::PostAPIAction()` is inline but delegates into `TOOL_MANAGER::doRunAction()`, which is implemented in KiCad's common library and is not exported by the pinned editor KIFACE modules. `RunAction()`, `PostAction()` and `ProcessEvent()` likewise do not provide a usable exported call path from the separately loaded KUA module. Do not infer safety from a public header declaration.
+3. **Undoable interactive operations need a KiCad-owned commit bridge.** `PostAPIAction()` itself contains a TODO warning that user events can interleave between API actions and tangle commits, leading to bad-pointer crashes. A `COMMIT*` must not cross the C ABI, and KUA must not stage native model pointers or emulate KiCad's move/snap/undo machinery.
+
+The recommended sequence is to implement read-only action descriptor snapshots through the existing virtual KIFACE boundary first, then obtain a small exported/virtual KiCad action-dispatch service with explicit parameter schemas. Treat interactive move and commit handoff as a separate document-scoped service.
+
+## 1. Source audit
+
+All KiCad source links in this section refer to revision `b7066f886375b186ca8fa469de3a6382f6bba400`.
+
+### 1.1 KIFACE exposes a virtual action-list hook
+
+[`include/kiway.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/kiway.h#L255-L260) declares:
+
+```cpp
+virtual void GetActions( std::vector<TOOL_ACTION*>& aActions ) const = 0;
+```
+
+The interface comment describes this as appending the KIFACE's registered actions.
+
+[`include/kiface_base.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/kiface_base.h#L115-L119) supplies the common implementation:
+
+```cpp
+void GetActions( std::vector<TOOL_ACTION*>& aActions ) const override
+{
+    for( TOOL_ACTION* action : ACTION_MANAGER::GetActionList() )
+        aActions.push_back( action );
+}
+```
+
+[`include/tool/action_manager.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/action_manager.h#L189-L199) defines `GetActionList()` inline. It returns a process-local static list to which `TOOL_ACTION` instances add themselves during construction.
+
+KUA's [production `KIFACE_PROXY` adapter](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/kiface_adapter.cpp#L80-L96) already forwards `GetActions(std::vector<TOOL_ACTION*>&)` to the preserved original KIFACE. The original interface and its module are retained by [`extension_runtime.cpp`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/extension_runtime.cpp#L20-L72). This is a more promising enumeration seam than directly querying an `ACTION_MANAGER` instance.
+
+The action list is borrowed native state. A KUA wrapper must enumerate and copy it synchronously on the GUI thread; it must not return `TOOL_ACTION*`, retain a descriptor pointer, or cache a native pointer between calls. The original KIFACE module must remain loaded for the entire call.
+
+### 1.2 A limited set of TOOL_ACTION metadata getters is inline
+
+[`include/tool/tool_action.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tool_action.h#L328-L378) implements these getters inline:
+
+- `GetName()` — stable action name string; the documented convention is `app.tool.actionName`.
+- `GetDefaultHotKey()` and `GetDefaultHotKeyAlt()`.
+- `GetHotKey()` and `GetHotKeyAlt()`.
+- `GetId()` and `GetUIId()`.
+- `HasCustomUIId()`.
+
+[`IsActivation()`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tool_action.h#L440-L456) and `IsNotification()` are also inline flag accessors.
+
+These are plausible snapshot fields when KUA compiles against the exact editor headers:
+
+| Snapshot field | Native source | Notes |
+| --- | --- | --- |
+| action name | `GetName()` | Copy the complete UTF-8 name; do not retain its `std::string` reference. |
+| action ID | `GetId()` | The header explicitly says this ID is valid only after registration; a negative ID must be reported as unregistered, not converted into a fabricated value. |
+| UI command ID | `GetUIId()` | Inline value derived from the action's explicit UI ID or the base offset plus action ID. |
+| default primary/alternate hotkeys | `GetDefaultHotKey()`, `GetDefaultHotKeyAlt()` | Integer key codes, not translated display strings. |
+| current primary/alternate hotkeys | `GetHotKey()`, `GetHotKeyAlt()` | Snapshot only; user configuration can change. |
+| flags | `IsActivation()`, `IsNotification()`, `HasCustomUIId()` | Return documented KUA flag bits, not KiCad's private `m_flags` layout. |
+
+Do not expand the first snapshot to call non-inline methods such as `GetMenuLabel()`, `GetMenuItem()`, `GetTooltip()`, `GetButtonTooltip()`, `GetDescription()` or `GetToolName()`. Those are implemented out of line in the KiCad libraries and are not a safe direct dependency for the separately loaded module. Likewise, do not call the non-inline `ACTION_MANAGER::GetActions()` or `FindAction()` methods from KUA.
+
+This is a per-build C++ boundary, not a stable third-party KiCad ABI. Production compilation must use the same source/generated headers and binary package as the editor being loaded.
+
+### 1.3 TOOL_MANAGER action dispatch is not a usable direct module call
+
+[`include/tool/tool_manager.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tool_manager.h#L276-L285) declares inline `PostAPIAction()`:
+
+```cpp
+bool PostAPIAction( const TOOL_ACTION& aAction, COMMIT* aCommit )
+{
+    ki::any a;
+    return doRunAction( aAction, false, a, aCommit, true );
+}
+```
+
+The call immediately reaches `TOOL_MANAGER::doRunAction()`, whose implementation is in [`common/tool/tool_manager.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/tool/tool_manager.cpp#L336-L357). The string overload also resolves an action through `ACTION_MANAGER::FindAction()` before invoking the same dispatch implementation ([source](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/tool/tool_manager.cpp#L297-L314)).
+
+The inline `TOOLS_HOLDER::GetToolManager()` accessor ([header](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tools_holder.h#L46-L53)) can expose a borrowed manager pointer inside the exact-build KUA proxy, but it does not make the manager's non-inline methods callable from the separately loaded proxy. Do not call `PostAPIAction()` merely because its wrapper body is inline: the generated module still has to resolve the called `doRunAction()` symbol.
+
+The pinned source therefore supports **discovery**, but does not establish a safe direct KUA-to-TOOL_MANAGER dispatch path. Do not substitute any of the following without a KiCad-owned bridge and real-editor validation:
+
+- Calling hidden `TOOL_MANAGER` or `ACTION_MANAGER` methods through guessed function pointers or private object layout.
+- Referring to static `SCH_ACTIONS::move` / PCB action objects from another module and assuming those variables are exported.
+- Calling `TOOL_ACTION::MakeEvent()` and trying to deliver the result through an unverified synthetic wx command event.
+- Treating a `wxEVT_MENU` event as a supported general-purpose action-dispatch API. The native `TOOL_DISPATCHER` has special handling for menu and keyboard events; a plugin-generated event has not been proven equivalent to a native user action.
+
+The old direct ACTION_MANAGER metadata approach in [PR #30](https://github.com/Uhrendoktor/kicad-unstable-api/pull/30) was closed unmerged because the pinned editor module did not export the required methods. The KIFACE virtual enumeration hook is a distinct, narrower route; it does not remove the dispatch limitation.
+
+### 1.4 COMMIT cannot be passed through as an opaque-looking pointer
+
+The inline `PostAPIAction()` body includes this explicit TODO:
+
+> we need a way to guarantee that user events can't be processed in between API actions. Otherwise the COMMITs will get tangled up and we'll crash on bad pointers.
+
+A `COMMIT` stages native `EDA_ITEM` pointers and document-specific model state. Turning that pointer into `void*` or an integer token does not solve ownership, document identity, undo-stack ordering, or cancellation. A commit handle must be owned and resolved entirely inside the native editor context, and all staged objects must be resolved from copied item identity immediately before native use.
+
+## 2. Recommended first C ABI slice: read-only action snapshots
+
+After confirming the exact-source behavior in both live editors, append action snapshot operations to `KUA_HostApi`:
+
+```c
+int32_t (*ui_action_get_count)(uint64_t editor_frame);
+
+int32_t (*ui_action_get_info)(
+    uint64_t editor_frame,
+    uint32_t index,
+    char* action_name, uint32_t action_name_capacity,
+    int32_t* action_id,
+    int32_t* ui_id,
+    int32_t* default_hotkey,
+    int32_t* default_hotkey_alt,
+    int32_t* hotkey,
+    int32_t* hotkey_alt,
+    uint32_t* flags);
+```
+
+The exact names can change during implementation; the semantics should remain narrow:
+
+- Accept only a live primary Eeschema or PCB editor-frame handle, on the owning GUI thread and while KUA callbacks are enabled.
+- Require the editor's native tool manager to be initialized before reporting action IDs as registered. A negative native ID is returned as such with an explicit unregistered flag/state; it is never mapped to a guessed UI ID.
+- Enumerate the preserved original KIFACE's virtual `GetActions()` list. Skip null descriptors and deduplicate repeated descriptor pointers inside the one synchronous call. The action list order is an enumeration order only and must not be used as a permanent ordinal or stable identity.
+- Copy the name and scalar metadata into caller-owned outputs. The returned action name is the stable lookup identity for this snapshot; IDs and hotkeys are contextual/current values and can change after configuration or editor initialization.
+- Do not return or retain a native descriptor, manager, frame, tool or commit pointer.
+- Validate the complete output argument set and string capacity before writing. On invalid input or an undersized string buffer, return `-1` and leave every output unchanged. Use the repository's exact-buffer helper rather than truncating an action name silently.
+- Return a count or per-item snapshot only. Do not claim that every descriptor is currently enabled, visible, context-appropriate, or executable in the active tool state. Those are separate native action-manager conditions.
+- Do not expose translated menu labels or tooltips in this first slice; their native getters are not inline in the pinned headers. Extensions can continue using their own menu labels through the existing KUA wxMenu APIs.
+
+This provides extensions with copied names, command IDs and hotkey metadata for a native action catalogue. It does **not** make action invocation possible and does not complete the parent issue's dispatch/toolbar requirements.
+
+## 3. KiCad-owned action-dispatch service required next
+
+The next boundary should be implemented in KiCad, where it can call its own hidden manager methods and validate the active frame. Suitable shapes include a new virtual KIFACE service or another KiCad-exported editor service that accepts the owning native frame and an action name. It should:
+
+1. Validate that the requested frame belongs to the current KIFACE/face and has a live tool manager.
+2. Resolve the name against that frame's registered action manager; do not trust a numeric ID supplied by the extension as the authority.
+3. Expose a first set of **parameterless** command/activation actions, with a documented result distinguishing unknown, unavailable/disabled, rejected and queued/started outcomes.
+4. Invoke the native tool-manager path from the editor's GUI thread and preserve its normal mouse position, action state, event ordering, cancellation and cleanup behavior.
+5. Reject notification-only actions unless the KiCad service explicitly supports them. Do not invoke arbitrary notifications merely because they appear in the descriptor list.
+6. Add typed parameter schemas for specific actions only when their semantics are audited. Do not pass an untyped `ki::any`, borrowed C++ object, arbitrary pointer or guessed byte blob across the extension boundary.
+7. Keep action discovery independent from action invocation. An action can be discoverable but not appropriate to run in the current selection/tool/document state.
+
+A native `TOOL_DISPATCHER` input adapter is still needed for operations whose semantics depend on physical pointer/key interaction. It should subscribe/translate native input rather than synthesize operating-system mouse or keyboard events. A command dispatcher and an interactive-input adapter are different capabilities.
+
+## 4. Separate document-scoped commit and move service
+
+Do not combine general action discovery with interactive placement. The Blocks placement use case needs a dedicated native transaction service.
+
+A safe future service should create an opaque commit token tied to the exact editor frame and root document identity, then support operations such as:
+
+- Begin a commit after validating a live primary editor and its current document UUID.
+- Stage a native add/modify/remove using copied item UUID, runtime class, root document UUID and (for Eeschema) an unambiguous sheet-instance path. Resolve the native model object inside KiCad at stage time; do not accept native pointers.
+- Invoke the native Eeschema move tool using the inserted facade, selected/reference item and native `SCH_COMMIT` only after a KiCad-owned adapter has validated how the move action consumes its input.
+- Expose the corresponding native PCB interactive-move path without implementing a second placement engine.
+- Push once on confirmation, revert on Escape/cancel, and make the operation appear as one native undo step.
+- Reject stale tokens, changed document identity, frame close/reset, mismatched sheet paths and reentrant/concurrent commits.
+- Invalidate and release all outstanding commit tokens before document/frame teardown and KIFACE shutdown.
+
+This is not a proposal to expose `SCH_COMMIT*` or `BOARD_COMMIT*` as C handles. The KUA token is only an identifier for state owned and executed entirely within the native host.
+
+## 5. Acceptance tests
+
+### Action snapshot
+
+- Run in a real Eeschema frame and a real PCB Editor frame after the native tool manager is initialized.
+- Verify that the returned action count is nonzero and includes editor-specific action names; copy each action name and scalar metadata, and compare selected entries against the same native descriptors within the live smoke fixture.
+- Verify name-buffer sizing, zero/undersized capacity, null output pointers, invalid frame, stale frame, off-GUI-thread and invalid index behavior. Invalid calls must leave all outputs unchanged.
+- Verify no KUA API or extension can obtain or retain `TOOL_ACTION*`, `ACTION_MANAGER*` or `TOOL_MANAGER*` pointers.
+- Verify editor reset/close and KIFACE shutdown reject subsequent calls cleanly.
+
+### Dispatch and transaction (future KiCad service)
+
+- Exercise a parameterless action in each editor and compare it with the native menu/hotkey path.
+- Verify unknown names, disabled actions, unsupported parameter types and wrong-editor actions are rejected without changing selection/document state.
+- Exercise interactive start, pointer follow, native snapping, confirm, Escape rollback and cancellation.
+- Verify one undo restores the complete operation; redo reapplies it; a second editor/document cannot consume the first editor's commit token.
+- Attempt document change, frame close, reset, extension unload and reentrant action delivery during an active transaction. The native bridge must cancel/reject safely with no dangling items or callbacks.
+
+Run the exact-source production KIFACE build and live Eeschema/PCB smoke, plus the Ubuntu/Windows/macOS adapter and C ABI checks. Discovery passing does not count as dispatch or commit acceptance.
+
+## Pinned source references
+
+- [KIFACE virtual action list](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/kiway.h#L255-L260)
+- [KIFACE_BASE implementation of GetActions](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/kiface_base.h#L115-L119)
+- [Static ACTION_MANAGER action list](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/action_manager.h#L189-L199)
+- [Inline TOOL_ACTION name and hotkey getters](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tool_action.h#L328-L354)
+- [Inline TOOL_ACTION IDs and custom UI-ID flag](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tool_action.h#L357-L383)
+- [Inline activation/notification flags](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tool_action.h#L440-L456)
+- [Inline TOOL_MANAGER::PostAPIAction and commit-ordering TODO](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tool_manager.h#L276-L285)
+- [Non-inline doRunAction implementations](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/tool/tool_manager.cpp#L297-L357)
+- [Non-inline ACTION_MANAGER::GetActions](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/tool/action_manager.cpp#L316-L320)
+- [Inline TOOLS_HOLDER manager access](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/tool/tools_holder.h#L46-L53)
+- [KUA production KIFACE GetActions forwarding](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/kiface_adapter.cpp#L80-L96)
+- [KUA original KIFACE/module lifetime](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/extension_runtime.cpp#L20-L90)
+- [Prior direct ACTION_MANAGER metadata attempt](https://github.com/Uhrendoktor/kicad-unstable-api/pull/30)
+
+## Explicit status
+
+- Action descriptors: KiCad source provides a viable virtual enumeration path; **KUA C ABI snapshots are not yet implemented**.
+- Native action execution: **not implemented**; a KiCad-owned exported/virtual dispatch service is still required.
+- Toolbar lookup/mutation: **not implemented**; not covered by the KIFACE descriptor list alone.
+- Eeschema/PCB move and commit handoff: **not implemented**; requires native document-scoped transaction ownership.
