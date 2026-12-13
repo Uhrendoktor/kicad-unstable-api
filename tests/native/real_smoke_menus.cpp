@@ -157,7 +157,7 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const uint64_t menu = menu_bar ? state.host->ui_menu_create(frame_window) : 0;
     constexpr int32_t smoke_menu_id = 61000;
     const int32_t menu_item =
-        menu ? state.host->ui_menu_append(menu, smoke_menu_id, "KUA UI binding smoke", "", KUA_UI_MENU_NORMAL) : -1;
+        menu ? state.host->ui_menu_append(menu, smoke_menu_id, "KUA UI binding smoke", "KUA menu metadata help", KUA_UI_MENU_NORMAL) : -1;
     const int32_t menu_attached = menu_item > 0 ? state.host->ui_menu_bar_append(menu_bar, menu, "KUA Smoke") : -1;
     const uint64_t shutdown_detached_menu = menu_bar ? state.host->ui_menu_create(frame_window) : 0;
     const int32_t shutdown_detached_item =
