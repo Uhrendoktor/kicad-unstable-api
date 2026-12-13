@@ -723,7 +723,13 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     // double-click timing and distance recognition to the second click.
     const wxPoint client_point(x, y);
     const wxPoint global_point = canvas->ClientToScreen(client_point);
-    wxWindow* hit_window = wxFindWindowAtPoint(global_point);
+    const bool hit_test_mouse_move = simulator.MouseMove(global_point);
+    if (hit_test_mouse_move) {
+        wxTheApp->Yield(true);
+        wxTheApp->ProcessIdle();
+    }
+    wxPoint hit_pointer_position = global_point;
+    wxWindow* hit_window = hit_test_mouse_move ? wxFindWindowAtPointer(hit_pointer_position) : nullptr;
     wxWindow* focus_window = wxWindow::FindFocus();
     bool hit_belongs_to_canvas = false;
     size_t ancestor_count = 0;
@@ -753,11 +759,12 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     char hit_details[512]{};
     std::snprintf(hit_details, sizeof(hit_details),
                   "canvas_x=%d|canvas_y=%d|canvas_w=%d|canvas_h=%d|"
-                  "screen_x=%d|screen_y=%d|global_x=%d|global_y=%d|"
-                  "hit_class=%s|hit_name=%s|hit_id=%d|hit_canvas_descendant=%d|"
+                  "screen_x=%d|screen_y=%d|global_x=%d|global_y=%d|hit_move=%d|hit_pointer_x=%d|"
+                  "hit_pointer_y=%d|hit_class=%s|hit_name=%s|hit_id=%d|hit_canvas_descendant=%d|"
                   "ancestors=%zu|focus_class=%s|focus_id=%d",
                   canvas_screen.x, canvas_screen.y, canvas_size.x, canvas_size.y, x, y,
-                  global_point.x, global_point.y, hit_class, hit_name,
+                  global_point.x, global_point.y, hit_test_mouse_move ? 1 : 0,
+                  hit_pointer_position.x, hit_pointer_position.y, hit_class, hit_name,
                   hit_window ? hit_window->GetId() : -1, hit_belongs_to_canvas ? 1 : 0,
                   ancestor_count, focus_class, focus_window ? focus_window->GetId() : -1);
     record("modal-properties-native-hit-test", editor_kind, hit_details);
