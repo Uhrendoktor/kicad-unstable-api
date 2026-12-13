@@ -723,7 +723,7 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     // double-click timing and distance recognition to the second click.
     const wxPoint client_point(x, y);
     const wxPoint global_point = canvas->ClientToScreen(client_point);
-    wxWindow* hit_window = wxWindow::FindWindowAtPoint(global_point);
+    wxWindow* hit_window = wxFindWindowAtPoint(global_point);
     wxWindow* focus_window = wxWindow::FindFocus();
     bool hit_belongs_to_canvas = false;
     size_t ancestor_count = 0;
