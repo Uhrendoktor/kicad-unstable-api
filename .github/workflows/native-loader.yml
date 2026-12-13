@@ -147,6 +147,7 @@ jobs:
   # including selection-observer lifecycle, vetoable PropertyGrid edits, modal Properties notebook injection,
   # first-click selection, watchdog-armed canvas dispatch and modal cleanup;
   # the changed C++ ranges are checked with pinned clang-format 23.1.5.
+  # The exact-editor smoke opens the checked-in schematic/PCB fixtures explicitly.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
