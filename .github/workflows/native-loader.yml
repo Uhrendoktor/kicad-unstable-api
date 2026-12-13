@@ -151,6 +151,7 @@ jobs:
   # including vetoable PropertyGrid edits, document-scoped identity, Symbol Editor
   # lifecycle, and real quasi-modal Symbol/Footprint Properties notebook injection,
   # including fixture selection, extension page ownership and stale-handle cleanup.
+  # Verify the pointer is over the GAL canvas before sending native input.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
