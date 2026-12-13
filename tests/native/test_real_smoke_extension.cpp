@@ -251,7 +251,7 @@ void on_window(const KUA_EditorContext* context)
         modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
         modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
         modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
-        modal.observer_removed > 0 && modal.selection_restored && modal.target_removed;
+        modal.observer_removed > 0 && modal.selection_restored;
 
     std::snprintf(
         ui_details, sizeof(ui_details),
@@ -280,7 +280,7 @@ void on_window(const KUA_EditorContext* context)
         "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
         "modal_properties=%d|modal_dialog=%d|modal_top_level=%d|modal_notebook=%d|"
         "modal_identity=%d|modal_page_added=%d|modal_page_count=%d|modal_page_selected=%d|"
-        "modal_page_label=%d|modal_selection_restored=%d|modal_target_removed=%d|modal_closed=%d|"
+        "modal_page_label=%d|modal_selection_restored=%d|modal_closed=%d|"
         "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
         "modal_observer_removed=%d|modal_watchdog=%d|property_grid_event_callback_property=%s",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_path_length,

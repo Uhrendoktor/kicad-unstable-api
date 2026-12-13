@@ -174,7 +174,6 @@ struct ModalPropertiesSmokeResult
     int32_t observer_removed{-1};
     bool watchdog_fired{};
     bool selection_restored{};
-    bool target_removed{};
 };
 
 struct PropertyGridSmokeResult

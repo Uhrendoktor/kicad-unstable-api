@@ -44,7 +44,6 @@ NATIVE_UI_FIELDS = (
     "modal_page_selected=1",
     "modal_page_label=1",
     "modal_selection_restored=1",
-    "modal_target_removed=1",
     "modal_closed=1",
     "modal_dialog_stale=-1",
     "modal_notebook_stale=-1",

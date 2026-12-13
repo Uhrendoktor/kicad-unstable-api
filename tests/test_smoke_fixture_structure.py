@@ -64,19 +64,31 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             with self.subTest(result_type=result_type):
                 self.assertIn(result_type, header)
 
-    def test_modal_properties_smoke_uses_temporary_native_items(self) -> None:
+    def test_modal_properties_smoke_uses_document_owned_items(self) -> None:
         source = (NATIVE / "real_smoke_modal_properties.cpp").read_text(encoding="utf-8")
         for contract in (
-            "new SCH_SYMBOL()",
-            "schematic_screen->Append(smoke_symbol, false)",
-            "new FOOTPRINT(board)",
-            "board->Add(smoke_footprint, ADD_MODE::APPEND)",
-            "schematic_screen->Remove(smoke_symbol, false)",
-            "board->Remove(smoke_footprint, REMOVE_MODE::NORMAL)",
-            "target_removed",
+            "SCH_EDIT_FRAME*>(context->frame)",
+            "PCB_BASE_FRAME*>(context->frame)",
+            "screen->Items().OfType(SCH_SYMBOL_T)",
+            "board->Footprints().front()",
+            "item_deadline",
+            "wxTheApp->Yield(true)",
+            "selection.Add(target)",
+            "target->ClearFlags(SELECTED)",
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, source)
+
+        for hidden_boundary_call in (
+            "new SCH_SYMBOL(",
+            "new FOOTPRINT(",
+            "schematic_screen->Append(",
+            "board->Add(",
+            "schematic_screen->Remove(",
+            "board->Remove(",
+        ):
+            with self.subTest(hidden_boundary_call=hidden_boundary_call):
+                self.assertNotIn(hidden_boundary_call, source)
 
     def test_no_include_fragment_workaround_is_introduced(self) -> None:
         fragments = (

@@ -31,7 +31,7 @@ NATIVE_FIELDS = (
     "modal_properties=1", "modal_dialog=1", "modal_top_level=1",
     "modal_notebook=1", "modal_identity=1", "modal_page_added=1",
     "modal_page_selected=1", "modal_page_label=1", "modal_selection_restored=1",
-    "modal_target_removed=1", "modal_closed=1", "modal_dialog_stale=-1", "modal_notebook_stale=-1",
+    "modal_closed=1", "modal_dialog_stale=-1", "modal_notebook_stale=-1",
     "modal_page_stale=-1", "modal_observer_removed=1",
 )
 
@@ -102,13 +102,6 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         content = path.read_text(encoding="utf-8").replace("|modal_page_stale=-1", "|modal_page_stale=1")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "modal_page_stale=-1"):
-            validate_diagnostics(self.diagnostics_dir)
-
-    def test_rejects_modal_temporary_item_not_removed(self) -> None:
-        path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace("|modal_target_removed=1", "")
-        path.write_text(content, encoding="utf-8")
-        with self.assertRaisesRegex(DiagnosticsValidationError, "modal_target_removed=1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_empty_selection(self) -> None:
