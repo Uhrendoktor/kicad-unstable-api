@@ -23,37 +23,38 @@ extern "C" {
         KUA_EDITOR_SYMBOL_EDITOR = 3
     } KUA_EditorKind;
 
-/* on_editor_window_created is emitted for primary schematic/PCB frames and the native Symbol Editor frame. */
-/**
- * @brief Snapshot of a registered KiCad editor context supplied to extension lifecycle callbacks.
- * @details Use in on_editor_window_created to identify the editor and obtain a borrowed native window root. Primary
- * Eeschema and PCB contexts also include their GAL canvas/view; the Symbol Editor context has null canvas/view fields.
- * The structure and all native pointers are callback-scoped; copy scalar data and never retain the pointers.
- */
-typedef struct KUA_EditorContext
-{
-    /** @brief Size in bytes of this host-populated callback context; check it before reading fields. */
-    uint32_t struct_size;
-    /** @brief Editor identifier from KUA_EditorKind for the editor window represented by this callback. */
-    uint32_t editor_kind;
-    /** @brief Native KiCad frame class identifier for this editor window; treat as an opaque KiCad ID unless using a
-     * matching KiCad build. */
-    int32_t class_id;
-    /** @brief Borrowed native editor root wxWindow pointer; valid only during this callback. Do not retain or
-     * dereference it through an unstable KiCad C++ ABI. */
-    void* frame;
-    /** @brief Borrowed KiCad program object pointer for this callback; treat as opaque and do not retain. */
-    void* program;
-    /** @brief Borrowed KiCad KIWAY pointer for this callback; treat as opaque and do not retain. */
-    void* kiway;
-    /* Borrowed, host-owned handles; valid only while the editor frame remains alive. */
-    /** @brief Borrowed native GAL canvas pointer for primary Eeschema/PCB contexts; null for Symbol Editor. Callback-
-     * scoped; do not retain it. */
-    void* canvas;
-    /** @brief Borrowed native GAL view pointer for primary Eeschema/PCB contexts; null for Symbol Editor. Callback-
-     * scoped; do not retain it. */
-    void* view;
-} KUA_EditorContext;
+    /* on_editor_window_created is emitted for primary schematic/PCB frames and the native Symbol Editor frame. */
+    /**
+     * @brief Snapshot of a registered KiCad editor context supplied to extension lifecycle callbacks.
+     * @details Use in on_editor_window_created to identify the editor and obtain a borrowed native window root. Primary
+     * Eeschema and PCB contexts also include their GAL canvas/view; the Symbol Editor context has null canvas/view
+     * fields. The structure and all native pointers are callback-scoped; copy scalar data and never retain the
+     * pointers.
+     */
+    typedef struct KUA_EditorContext
+    {
+        /** @brief Size in bytes of this host-populated callback context; check it before reading fields. */
+        uint32_t struct_size;
+        /** @brief Editor identifier from KUA_EditorKind for the editor window represented by this callback. */
+        uint32_t editor_kind;
+        /** @brief Native KiCad frame class identifier for this editor window; treat as an opaque KiCad ID unless using
+         * a matching KiCad build. */
+        int32_t class_id;
+        /** @brief Borrowed native editor root wxWindow pointer; valid only during this callback. Do not retain or
+         * dereference it through an unstable KiCad C++ ABI. */
+        void* frame;
+        /** @brief Borrowed KiCad program object pointer for this callback; treat as opaque and do not retain. */
+        void* program;
+        /** @brief Borrowed KiCad KIWAY pointer for this callback; treat as opaque and do not retain. */
+        void* kiway;
+        /* Borrowed, host-owned handles; valid only while the editor frame remains alive. */
+        /** @brief Borrowed native GAL canvas pointer for primary Eeschema/PCB contexts; null for Symbol Editor.
+         * Callback- scoped; do not retain it. */
+        void* canvas;
+        /** @brief Borrowed native GAL view pointer for primary Eeschema/PCB contexts; null for Symbol Editor. Callback-
+         * scoped; do not retain it. */
+        void* view;
+    } KUA_EditorContext;
 
 /**
  * @brief Void callback used for menu commands and work queued with post_to_gui.
