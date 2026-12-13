@@ -290,8 +290,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         selection_observer != 0 && cleanup_observer != 0 && selection_add_notified && selection_remove_notified &&
         observer_stats.changed == 1 && cleanup_stats.changed == 2 && observer_stats.reentrant_unobserve_result == 1 &&
         primary_callback_count_ok && observer_stats.last_editor_frame == frame_window &&
-        cleanup_stats.last_editor_frame == frame_window && cleanup_stats.last_selection_count == selection_after_remove &&
-        selection_observer_invalids_ok;
+        cleanup_stats.last_editor_frame == frame_window &&
+        cleanup_stats.last_selection_count == selection_after_remove && selection_observer_invalids_ok;
 
     // The primary token was removed reentrantly by the first change callback. Its
     // next unobserve must be stale; removing the second token must stop the timer.
@@ -334,14 +334,12 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         state.host->ui_selection_observe(frame_window, &on_native_selection_event, &state.selection_observer_cleanup);
     state.selection_observer_cleanup_token = shutdown_cleanup_observer;
     const bool shutdown_observer_armed = shutdown_cleanup_observer != 0;
-    const bool selection_ok = frame_window && selection_before >= 0 &&
-                              selection_after_add ==
-                                      selection_before + (selection_probe_present && !selection_probe_was_selected ? 1 : 0) &&
-                              selection_after_remove ==
-                                      selection_before - (selection_probe_was_selected ? 1 : 0) &&
-                              selection_count == selection_after_add &&
-                              identity_ok && selection_invalids_ok && selection_restored && observer_events_ok &&
-                              unobserve_stops_callbacks && shutdown_observer_armed;
+    const bool selection_ok =
+        frame_window && selection_before >= 0 &&
+        selection_after_add == selection_before + (selection_probe_present && !selection_probe_was_selected ? 1 : 0) &&
+        selection_after_remove == selection_before - (selection_probe_was_selected ? 1 : 0) &&
+        selection_count == selection_after_add && identity_ok && selection_invalids_ok && selection_restored &&
+        observer_events_ok && unobserve_stops_callbacks && shutdown_observer_armed;
     char selection_details[9216]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
