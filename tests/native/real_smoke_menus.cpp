@@ -409,7 +409,7 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const int32_t menu_toggle_get_label =
         menu ? state.host->ui_menu_get_label(menu, smoke_toggle_id, menu_toggle_label, sizeof(menu_toggle_label)) : -1;
     const bool check_snapshot_ok =
-        menu_item_matches(3, smoke_toggle_id, KUA_UI_MENU_CHECK, "KUA toggle revised", "", 1, 0, 0);
+        menu_item_matches(4, smoke_toggle_id, KUA_UI_MENU_CHECK, "KUA toggle revised", "", 1, 0, 0);
     const int32_t menu_toggle_delete = menu ? state.host->ui_menu_delete(menu, smoke_toggle_id) : -1;
     const int32_t menu_item_count_after_delete = menu ? state.host->ui_menu_get_item_count(menu) : -1;
 
