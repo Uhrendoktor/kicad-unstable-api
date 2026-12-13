@@ -712,11 +712,55 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
         return false;
     }
 
+    // Other smoke domains may leave an auxiliary AUI frame active. Restore
+    // the editor as the native input target before sending platform mouse input.
+    frame->Raise();
+    frame->SetFocus();
     canvas->SetFocus();
+    wxTheApp->Yield(true);
+
     // Use real platform input for both clicks so wx can apply its native
     // double-click timing and distance recognition to the second click.
     const wxPoint client_point(x, y);
     const wxPoint global_point = canvas->ClientToScreen(client_point);
+    wxWindow* hit_window = wxWindow::FindWindowAtPoint(global_point);
+    wxWindow* focus_window = wxWindow::FindFocus();
+    bool hit_belongs_to_canvas = false;
+    size_t ancestor_count = 0;
+    char hit_class[128] = "none";
+    char hit_name[128] = "";
+    char focus_class[128] = "none";
+    if (hit_window) {
+        for (wxWindow* ancestor = hit_window; ancestor; ancestor = ancestor->GetParent()) {
+            ++ancestor_count;
+            hit_belongs_to_canvas = hit_belongs_to_canvas || ancestor == canvas;
+        }
+        if (const wxClassInfo* info = hit_window->GetClassInfo()) {
+            const wxScopedCharBuffer utf8 = wxString(info->GetClassName()).utf8_str();
+            std::snprintf(hit_class, sizeof(hit_class), "%s", utf8.data() ? utf8.data() : "unknown");
+        }
+        const wxScopedCharBuffer name = hit_window->GetName().utf8_str();
+        std::snprintf(hit_name, sizeof(hit_name), "%s", name.data() ? name.data() : "");
+    }
+    if (focus_window) {
+        if (const wxClassInfo* info = focus_window->GetClassInfo()) {
+            const wxScopedCharBuffer utf8 = wxString(info->GetClassName()).utf8_str();
+            std::snprintf(focus_class, sizeof(focus_class), "%s", utf8.data() ? utf8.data() : "unknown");
+        }
+    }
+    const wxPoint canvas_screen = canvas->GetScreenPosition();
+    const wxSize canvas_size = canvas->GetSize();
+    char hit_details[512]{};
+    std::snprintf(hit_details, sizeof(hit_details),
+                  "canvas_x=%d|canvas_y=%d|canvas_w=%d|canvas_h=%d|"
+                  "screen_x=%d|screen_y=%d|global_x=%d|global_y=%d|"
+                  "hit_class=%s|hit_name=%s|hit_id=%d|hit_canvas_descendant=%d|"
+                  "ancestors=%zu|focus_class=%s|focus_id=%d",
+                  canvas_screen.x, canvas_screen.y, canvas_size.x, canvas_size.y, x, y,
+                  global_point.x, global_point.y, hit_class, hit_name,
+                  hit_window ? hit_window->GetId() : -1, hit_belongs_to_canvas ? 1 : 0,
+                  ancestor_count, focus_class, focus_window ? focus_window->GetId() : -1);
+    record("modal-properties-native-hit-test", editor_kind, hit_details);
     probe.target_global_x = global_point.x;
     probe.target_global_y = global_point.y;
     probe.second_click_system_dclick_ms = wxSystemSettings::GetMetric(wxSYS_DCLICK_MSEC);
