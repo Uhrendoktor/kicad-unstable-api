@@ -18,6 +18,7 @@
 #include <wx/uiaction.h>
 #include <wx/settings.h>
 #include <wx/utils.h>
+#include <wx/window.h>
 #include <footprint.h>
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
@@ -212,6 +213,8 @@ struct DoubleClickProbe
     int32_t second_click_event_filter_y{-1};
     int screen_x{};
     int screen_y{};
+    int target_global_x{-1};
+    int target_global_y{-1};
 };
 
 class CanvasDoubleClickEventFilter final : public wxEventFilter
@@ -234,7 +237,8 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
 
         const wxMouseEvent& mouse_event = static_cast<const wxMouseEvent&>(event);
         const wxPoint position = mouse_event.GetPosition();
-        const bool same_canvas = event.GetEventObject() == canvas;
+        wxWindow* event_window = wxDynamicCast(event.GetEventObject(), wxWindow);
+        const bool same_canvas = event_window == canvas;
         const bool position_matches = position.x == m_probe.screen_x && position.y == m_probe.screen_y;
 
         if (type == wxEVT_LEFT_DOWN && same_canvas)
@@ -251,17 +255,63 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
         m_probe.second_click_event_filter_x = position.x;
         m_probe.second_click_event_filter_y = position.y;
 
-        const char* event_name =
+        wxPoint event_window_screen(-1, -1);
+        wxSize event_window_size(-1, -1);
+        wxPoint event_global(-1, -1);
+        wxPoint mapped_canvas_position(-1, -1);
+        char event_class[128] = "not-wx-window";
+        char event_name[128] = "none";
+        char ancestors[384] = "none";
+        if (event_window) {
+            event_window_screen = event_window->GetScreenPosition();
+            event_window_size = event_window->GetSize();
+            event_global = event_window->ClientToScreen(position);
+            mapped_canvas_position = canvas->ScreenToClient(event_global);
+
+            if (const wxClassInfo* info = event_window->GetClassInfo()) {
+                const wxScopedCharBuffer utf8 = wxString(info->GetClassName()).utf8_str();
+                std::snprintf(event_class, sizeof(event_class), "%s", utf8.data() ? utf8.data() : "unknown");
+            }
+
+            const wxScopedCharBuffer name_utf8 = event_window->GetName().utf8_str();
+            std::snprintf(event_name, sizeof(event_name), "%s", name_utf8.data() ? name_utf8.data() : "");
+
+            size_t used = 0;
+            for (wxWindow* ancestor = event_window; ancestor && used + 1 < sizeof(ancestors);
+                 ancestor = ancestor->GetParent()) {
+                const wxClassInfo* info = ancestor->GetClassInfo();
+                const wxScopedCharBuffer utf8 =
+                    wxString(info ? info->GetClassName() : "unknown").utf8_str();
+                const int written = std::snprintf(
+                    ancestors + used, sizeof(ancestors) - used, "%s%s#%d",
+                    used ? ">" : "", utf8.data() ? utf8.data() : "unknown", ancestor->GetId());
+                if (written <= 0)
+                    break;
+                used = std::min(sizeof(ancestors) - 1, used + static_cast<size_t>(written));
+            }
+        }
+
+        const char* event_type_name =
             type == wxEVT_LEFT_DOWN ? "left-down" : type == wxEVT_LEFT_UP ? "left-up" : "left-double-click";
-        char details[256]{};
-        std::snprintf(details, sizeof(details),
-                      "type=%s|event_id=%d|canvas_id=%d|object_matches_canvas=%d|x=%d|y=%d|"
-                      "expected_x=%d|expected_y=%d|position_matched=%d|dclick_time_ms=%d|"
-                      "dclick_x=%d|dclick_y=%d",
-                      event_name, event.GetId(), canvas->GetId(), same_canvas ? 1 : 0, position.x, position.y,
-                      m_probe.screen_x, m_probe.screen_y, position_matches ? 1 : 0,
-                      m_probe.second_click_system_dclick_ms, m_probe.second_click_system_dclick_x,
-                      m_probe.second_click_system_dclick_y);
+        const wxPoint canvas_screen = canvas->GetScreenPosition();
+        const wxSize canvas_size = canvas->GetSize();
+        char details[1200]{};
+        std::snprintf(
+            details, sizeof(details),
+            "type=%s|event_id=%d|event_class=%s|event_name=%s|canvas_id=%d|object_matches_canvas=%d|"
+            "event_window_x=%d|event_window_y=%d|event_window_w=%d|event_window_h=%d|"
+            "event_global_x=%d|event_global_y=%d|target_global_x=%d|target_global_y=%d|"
+            "canvas_screen_x=%d|canvas_screen_y=%d|canvas_w=%d|canvas_h=%d|"
+            "mapped_canvas_x=%d|mapped_canvas_y=%d|x=%d|y=%d|expected_x=%d|expected_y=%d|"
+            "position_matched=%d|dclick_time_ms=%d|dclick_x=%d|dclick_y=%d|ancestors=%s",
+            event_type_name, event.GetId(), event_class, event_name, canvas->GetId(), same_canvas ? 1 : 0,
+            event_window_screen.x, event_window_screen.y, event_window_size.x, event_window_size.y,
+            event_global.x, event_global.y, m_probe.target_global_x, m_probe.target_global_y,
+            canvas_screen.x, canvas_screen.y, canvas_size.x, canvas_size.y,
+            mapped_canvas_position.x, mapped_canvas_position.y, position.x, position.y,
+            m_probe.screen_x, m_probe.screen_y, position_matches ? 1 : 0,
+            m_probe.second_click_system_dclick_ms, m_probe.second_click_system_dclick_x,
+            m_probe.second_click_system_dclick_y, ancestors);
         record("modal-properties-event-filter", m_editor_kind, details);
 
         // Passive observer only: record down/up/double-click phases without
@@ -356,6 +406,8 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     // double-click timing and distance recognition to the second click.
     const wxPoint client_point(x, y);
     const wxPoint global_point = canvas->ClientToScreen(client_point);
+    probe.target_global_x = global_point.x;
+    probe.target_global_y = global_point.y;
     probe.second_click_system_dclick_ms = wxSystemSettings::GetMetric(wxSYS_DCLICK_MSEC);
     probe.second_click_system_dclick_x = wxSystemSettings::GetMetric(wxSYS_DCLICK_X);
     probe.second_click_system_dclick_y = wxSystemSettings::GetMetric(wxSYS_DCLICK_Y);
