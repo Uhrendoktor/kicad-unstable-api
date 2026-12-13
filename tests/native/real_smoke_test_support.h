@@ -173,6 +173,25 @@ struct MenuSmokeResult
     int32_t menu_unbound{-1};
 };
 
+struct CanvasInputSmokeResult
+{
+    bool subscription_registered{};
+    bool hit_test_ok{};
+    bool pointer_move_seen{};
+    bool pointer_coordinates_ok{};
+    bool right_down_seen{};
+    bool popup_timer_started{};
+    bool popup_timer_fired{};
+    int32_t popup_result{-2};
+    bool right_down_consumed{};
+    bool key_down_seen{};
+    bool key_down_consumed{};
+    bool unsubscribe_ok{};
+    int32_t stale_unsubscribe_result{-2};
+    bool callbacks_stopped{};
+    bool input_ops_ok{};
+};
+
 struct PropertyGridSmokeResult
 {
     uint64_t property_grid{};
@@ -211,6 +230,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContex
 WindowSmokeResult run_window_controls_smoke(SmokeRuntime&, uint64_t);
 AuiSmokeResult run_aui_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t, const WindowSmokeResult&);
 MenuSmokeResult run_menu_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
+CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 void finish_window_smoke(SmokeRuntime&, uint64_t, WindowSmokeResult&);
 

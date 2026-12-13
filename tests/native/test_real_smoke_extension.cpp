@@ -199,7 +199,8 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
         !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_view_set_scale ||
-        !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event) {
+        !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event ||
+        !host->ui_menu_popup || !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -262,6 +263,8 @@ void on_window(const KUA_EditorContext* context)
         return;
 
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
+    const CanvasInputSmokeResult canvas_input =
+        run_canvas_input_smoke(state, context, document_view.frame_window);
     const WindowSmokeResult window_result = run_window_controls_smoke(state, document_view.frame_window);
     const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
     const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
@@ -269,7 +272,7 @@ void on_window(const KUA_EditorContext* context)
     WindowSmokeResult windows = window_result;
     finish_window_smoke(state, document_view.frame_window, windows);
 
-    char ui_details[3072]{};
+    char ui_details[4096]{};
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
@@ -289,7 +292,7 @@ void on_window(const KUA_EditorContext* context)
         aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
         aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
         menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
-        (!properties.property_grid || properties.property_result > 0);
+        canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0);
 
     std::snprintf(
         ui_details, sizeof(ui_details),
@@ -316,7 +319,9 @@ void on_window(const KUA_EditorContext* context)
         "property_grid_event_property_match=%d|property_grid_event_unbound=%d|"
         "property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|"
         "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
-        "property_grid_event_callback_property=%s",
+        "property_grid_event_callback_property=%s|canvas_input=%d|canvas_move=%d|"
+        "canvas_coordinates=%d|canvas_right_down=%d|canvas_popup=%d|canvas_key_down=%d|"
+        "canvas_unsubscribed=%d|canvas_callbacks_stopped=%d",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
         document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
@@ -346,7 +351,11 @@ void on_window(const KUA_EditorContext* context)
         properties.property_grid_event_callback_kind_match, properties.property_grid_event_callback_property_match,
         properties.property_grid_event_unbound, properties.property_grid_event_callbacks_stopped,
         properties.property_grid_panel_observer, properties.property_grid_owner_binding,
-        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, state.property_grid_event_property);
+        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, state.property_grid_event_property,
+        canvas_input.input_ops_ok ? 1 : 0, canvas_input.pointer_move_seen ? 1 : 0,
+        canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0,
+        canvas_input.popup_result, canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0,
+        canvas_input.callbacks_stopped ? 1 : 0);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
