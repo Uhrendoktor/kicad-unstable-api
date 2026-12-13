@@ -536,8 +536,9 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
                       m_probe.second_click_system_dclick_y, ancestors);
         record("modal-properties-event-filter", m_editor_kind, details);
 
-        // Passive observer only: record down/up/double-click phases without
-        // consuming the native wx/GAL dispatch or any normal KiCad tool event.
+        // Passive observer for both platform-generated clicks. Record the
+        // event target and mapped coordinates without consuming native wx/GAL
+        // dispatch or changing KiCad's normal tool event flow.
         return Event_Skip;
     }
 
