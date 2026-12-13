@@ -364,6 +364,8 @@ struct DoubleClickProbe
     bool first_click_contains_target{};
     bool first_click_target_selected{};
     bool first_click_in_progress{};
+    bool first_click_mouse_down_sent{};
+    bool first_click_mouse_up_sent{};
     bool first_click_mouse_down_seen{};
     bool first_click_mouse_up_seen{};
     bool first_click_event_filter_seen{};
@@ -375,6 +377,8 @@ struct DoubleClickProbe
     bool second_click_callback_entered{};
     bool second_click_canvas_available{};
     bool second_click_mouse_click_sent{};
+    bool second_click_mouse_down_sent{};
+    bool second_click_mouse_up_sent{};
     bool second_click_mouse_down_seen{};
     bool second_click_mouse_up_seen{};
     bool second_click_event_filter_seen{};
@@ -730,7 +734,11 @@ class CanvasDoubleClickTimer final : public wxTimer
         // The first click was sent through the same platform simulator and
         // already selected the fixture item. A second native click at the
         // same screen point lets wx/OS produce the genuine double-click event.
-        const bool sent = m_simulator.MouseClick(wxMOUSE_BTN_LEFT);
+        m_probe.second_click_mouse_down_sent = m_simulator.MouseDown(wxMOUSE_BTN_LEFT);
+        // Always release even if the press reports failure, so an input
+        // backend error cannot leave the test pointer in a pressed state.
+        m_probe.second_click_mouse_up_sent = m_simulator.MouseUp(wxMOUSE_BTN_LEFT);
+        const bool sent = m_probe.second_click_mouse_down_sent && m_probe.second_click_mouse_up_sent;
         m_probe.second_click_mouse_click_sent = sent;
         if (m_probe.first_click_sent_at.time_since_epoch().count() != 0) {
             m_probe.second_click_callback_delta_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -739,8 +747,10 @@ class CanvasDoubleClickTimer final : public wxTimer
         }
         char result[160]{};
         std::snprintf(result, sizeof(result),
-                      "entered=1|canvas_available=1|mouse_click_sent=%d|delta_ms=%lld|dclick_time_ms=%d", sent ? 1 : 0,
-                      static_cast<long long>(m_probe.second_click_callback_delta_ms),
+                      "entered=1|canvas_available=1|mouse_down_sent=%d|mouse_up_sent=%d|mouse_click_sent=%d|"
+                      "delta_ms=%lld|dclick_time_ms=%d",
+                      m_probe.second_click_mouse_down_sent ? 1 : 0, m_probe.second_click_mouse_up_sent ? 1 : 0,
+                      sent ? 1 : 0, static_cast<long long>(m_probe.second_click_callback_delta_ms),
                       m_probe.second_click_system_dclick_ms);
         record("modal-properties-second-click-callback", m_editor_kind, result);
     }
@@ -886,7 +896,11 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     probe.screen_y = y;
     probe.first_click_in_progress = true;
     const bool first_mouse_move = simulator.MouseMove(global_point);
-    const bool first_mouse_click = first_mouse_move && simulator.MouseClick(wxMOUSE_BTN_LEFT);
+    probe.first_click_mouse_down_sent = first_mouse_move && simulator.MouseDown(wxMOUSE_BTN_LEFT);
+    // Always release even if MouseDown() reports failure. wxUIActionSimulator's
+    // MouseClick() helper returns true unconditionally and hides backend errors.
+    probe.first_click_mouse_up_sent = first_mouse_move && simulator.MouseUp(wxMOUSE_BTN_LEFT);
+    const bool first_mouse_click = probe.first_click_mouse_down_sent && probe.first_click_mouse_up_sent;
     if (!first_mouse_click) {
         probe.first_click_in_progress = false;
         record("modal-properties-input-failed", editor_kind, "platform-mouse-simulator-first-click-failed");
@@ -915,11 +929,13 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     record("modal-properties-first-click", editor_kind, click_details);
     char first_click_event_details[384]{};
     std::snprintf(first_click_event_details, sizeof(first_click_event_details),
-                  "mouse_move=%d|mouse_click_sent=%d|mouse_down_seen=%d|mouse_up_seen=%d|"
-                  "event_filter_seen=%d|event_object_is_gl_child=%d|position_matched=%d|"
-                  "event_id=%d|event_x=%d|event_y=%d|screen_x=%d|screen_y=%d|"
-                  "target_global_x=%d|target_global_y=%d",
-                  first_mouse_move ? 1 : 0, first_mouse_click ? 1 : 0, probe.first_click_mouse_down_seen ? 1 : 0,
+                  "mouse_move=%d|mouse_down_sent=%d|mouse_up_sent=%d|mouse_click_sent=%d|"
+                  "mouse_down_seen=%d|mouse_up_seen=%d|event_filter_seen=%d|"
+                  "event_object_is_gl_child=%d|position_matched=%d|event_id=%d|event_x=%d|event_y=%d|"
+                  "screen_x=%d|screen_y=%d|target_global_x=%d|target_global_y=%d",
+                  first_mouse_move ? 1 : 0, probe.first_click_mouse_down_sent ? 1 : 0,
+                  probe.first_click_mouse_up_sent ? 1 : 0, first_mouse_click ? 1 : 0,
+                  probe.first_click_mouse_down_seen ? 1 : 0,
                   probe.first_click_mouse_up_seen ? 1 : 0, probe.first_click_event_filter_seen ? 1 : 0,
                   probe.first_click_event_object_is_gl_child ? 1 : 0, probe.first_click_event_position_matched ? 1 : 0,
                   probe.first_click_event_filter_id, probe.first_click_event_filter_x, probe.first_click_event_filter_y,
