@@ -53,6 +53,7 @@ on:
       - quality/api-contract-and-shared-helpers
       - refactor/compact-property-grid-api
       - fix/main-clang-format
+      - test/live-modal-properties-dialog-smoke
       - fix/format-check-authored-lines
       - refactor/extract-live-diagnostic-validator
   pull_request:
@@ -100,22 +101,7 @@ jobs:
           git push origin "HEAD:$GITHUB_REF_NAME"
 
   native-loader:
-    if: >-
-      github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-      ((github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
-        github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
-        github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
-        github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
-        github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
-        github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
-        github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
-        github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
-        github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
-        github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
-        github.ref == 'refs/heads/fix/main-clang-format' ||
-        github.ref == 'refs/heads/fix/format-check-authored-lines' ||
-        github.ref == 'refs/heads/feature/native-selection-observer-api') &&
-       startsWith(github.event.head_commit.message, '[full-editor-validation]'))
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
     strategy:
@@ -162,7 +148,8 @@ jobs:
   # Full editor smoke uses the official KiCad nightly binary package built from
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
   # This is the release gate for callbacks that depend on native wx event routing,
-  # including vetoable PropertyGrid edits and their lifetime-safe unbinding.
+  # including vetoable PropertyGrid edits, document-scoped identity, Symbol Editor
+  # lifecycle, and real quasi-modal Symbol/Footprint Properties notebook injection.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
@@ -195,6 +182,7 @@ jobs:
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
          github.ref == 'refs/heads/feature/view-fit-bounds' ||
          github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+         github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||
          github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
          github.ref == 'refs/heads/feature/menu-bar-replace-ownership' ||
@@ -454,6 +442,8 @@ jobs:
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
+            --eeschema-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_sch" \
+            --pcbnew-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_pcb" \
             --diagnostics-dir build/real-kicad-diagnostics \
             --timeout 180 \
             --graceful-exit \

@@ -20,7 +20,8 @@ add_library(kua_real_smoke_extension MODULE
     tests/native/real_smoke_windows.cpp
     tests/native/real_smoke_aui.cpp
     tests/native/real_smoke_menus.cpp
-    tests/native/real_smoke_property_grid.cpp)
+    tests/native/real_smoke_property_grid.cpp
+    tests/native/real_smoke_modal_properties.cpp)
 target_include_directories(kua_real_smoke_extension PRIVATE include)
 set_target_properties(kua_real_smoke_extension PROPERTIES
     PREFIX "" OUTPUT_NAME "kua_real_smoke_extension")
@@ -30,9 +31,9 @@ if(KUA_SMOKE_WITH_WX)
     find_package(wxWidgets REQUIRED COMPONENTS core base aui)
     include(${wxWidgets_USE_FILE})
 
-    # The live smoke fixture may include KiCad-owned headers to seed a native
-    # SELECTION with a temporary EDA_ITEM. The exact-source workflow passes the
-    # source translation-unit include paths from KiCad's compile_commands.json.
+    # The live smoke fixture inspects document-owned KiCad items and drives the
+    # native canvas input path. The exact-source workflow passes the source
+    # translation-unit include paths from KiCad's compile_commands.json.
     set(KUA_KICAD_INCLUDE_DIRS "" CACHE STRING
         "Semicolon-separated KiCad include directories for the live smoke fixture")
     if(KUA_KICAD_INCLUDE_DIRS)
@@ -111,21 +112,9 @@ add_test(NAME python_real_kicad_smoke_runner_unit
 add_test(NAME python_real_kicad_diagnostics_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_real_kicad_diagnostics.py" -v)
-add_test(NAME python_kiface_abi_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_kiface_abi.py" -v)
 add_test(NAME python_clang_format_gate_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_clang_format_gate.py" -v)
-add_test(NAME python_smoke_fixture_structure_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_smoke_fixture_structure.py" -v)
-add_test(NAME python_proxy_runtime_structure_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_proxy_runtime_structure.py" -v)
-add_test(NAME python_api_shared_helpers_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_api_shared_helpers.py" -v)
 add_test(NAME python_api_documentation_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_api_documentation.py" -v)

@@ -102,12 +102,60 @@ OVERLAY_FIELDS = (
 )
 
 
+MODAL_PROPERTIES_FIELDS = (
+    "item=1",
+    "observer=1",
+    "input=1",
+    "first_contains_target=1",
+    "first_target_selected=1",
+    "second_click_timer_started=1",
+    "second_click_callback_entered=1",
+    "second_click_canvas_available=1",
+    "second_click_mouse_click_sent=1",
+    "second_click_event_filter_seen=1",
+    "second_click_event_object_is_gl_child=1",
+    "second_click_event_position_matched=1",
+    "second_click_parent_monitor_registered=1",
+    "second_click_parent_event_seen=1",
+    "second_click_parent_event_is_gl_child=1",
+    "second_click_parent_event_position_matched=1",
+    "second_click_parent_monitor_removed=1",
+    "dialog=1",
+    "class=1",
+    "top_level=1",
+    "notebook=1",
+    "identity=1",
+    "close_timer_started=1",
+    "close_quasi_modal=1",
+    "end_dialog_shim=1",
+    "page_selected=1",
+    "page_label=1",
+    "fixture_selection_preserved=1",
+    "dialog_closed=1",
+    "dialog_stale=-1",
+    "notebook_stale=-1",
+    "page_stale=-1",
+    "observer_removed=1",
+    "watchdog=0",
+)
+
+
+
 class DiagnosticsValidationError(ValueError):
     """Raised when an editor smoke log omits a required diagnostic."""
 
 
 def _fields(line: str) -> set[str]:
     return set(line.split("|"))
+
+
+def _key_values(line: str) -> dict[str, str]:
+    values: dict[str, str] = {}
+    for part in line.split("|"):
+        key, separator, value = part.partition("=")
+        if separator:
+            values[key] = value
+    return values
 
 
 def _require_record(
@@ -172,6 +220,54 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
     )
     _require_fields(editor, "overlay", overlay_lines, OVERLAY_FIELDS)
     _require_fields(editor, "native-ui-ready", matching, NATIVE_UI_FIELDS)
+
+    modal_lines = _require_record(
+        editor,
+        lines,
+        f"modal-properties-ready|editor={editor_kind}|",
+        "real modal Properties dialog",
+    )
+    modal_line = modal_lines[-1]
+    modal_fields = _fields(modal_line)
+    missing_modal = [field for field in MODAL_PROPERTIES_FIELDS if field not in modal_fields]
+    if missing_modal:
+        raise DiagnosticsValidationError(
+            f"{editor} modal Properties record lacks {', '.join(missing_modal)}"
+        )
+
+    modal_values = _key_values(modal_line)
+    try:
+        first_selection_count = int(modal_values["first_selection_count"])
+        page_added = int(modal_values["page_added"])
+        page_count_before = int(modal_values["page_count_before"])
+        page_count_after = int(modal_values["page_count_after"])
+        system_dclick_ms = int(modal_values["second_click_system_dclick_ms"])
+        system_dclick_x = int(modal_values["second_click_system_dclick_x"])
+        system_dclick_y = int(modal_values["second_click_system_dclick_y"])
+        callback_delta_ms = int(modal_values["second_click_callback_delta_ms"])
+    except (KeyError, ValueError) as error:
+        raise DiagnosticsValidationError(
+            f"{editor} modal Properties record contains invalid selection or notebook counts"
+        ) from error
+
+    if first_selection_count != 1:
+        raise DiagnosticsValidationError(
+            f"{editor} first native click selected {first_selection_count} items; expected exactly one"
+        )
+    if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
+        raise DiagnosticsValidationError(
+            f"{editor} wx did not report a valid native double-click time/distance threshold"
+        )
+    if callback_delta_ms < 0 or callback_delta_ms > system_dclick_ms:
+        raise DiagnosticsValidationError(
+            f"{editor} second platform click callback arrived outside wx double-click time "
+            f"(delta={callback_delta_ms} ms, threshold={system_dclick_ms} ms)"
+        )
+    if page_added <= 0 or page_count_before < 2 or page_count_after != page_count_before + 1:
+        raise DiagnosticsValidationError(
+            f"{editor} modal Properties notebook page insertion was not observed "
+            f"(before={page_count_before}, added={page_added}, after={page_count_after})"
+        )
 
     summary_lines = _require_record(
         editor,

@@ -5,11 +5,15 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <chrono>
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <frame_type.h>
 #include <kiway.h>
 #include <kiway_player.h>
+#include <sch_edit_frame.h>
+#include <sch_symbol.h>
+#include <wx/wizard.h>
 #endif
 
 using namespace kua::smoke;
@@ -186,19 +190,20 @@ int initialize(const KUA_HostApi* host)
     record("initialize-entered", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN));
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < sizeof(KUA_HostApi) ||
         !host->overlay_create || !host->overlay_destroy || !host->overlay_set_style || !host->overlay_line ||
-        !host->ui_window_get_handle || !host->ui_window_get_class_name || !host->overlay_circle ||
-        !host->overlay_rectangle || !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
-        !host->ui_window_unobserve || !host->ui_menu_append_submenu || !host->ui_menu_insert_submenu ||
-        !host->ui_menu_bar_replace || !host->ui_view_get_scale || !host->ui_aui_pane_get_details ||
-        !host->ui_aui_pane_get_caption || !host->ui_aui_pane_set_caption || !host->ui_aui_pane_set_sizes ||
-        !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags || !host->ui_aui_save_pane_info ||
-        !host->ui_aui_load_pane_info || !host->ui_aui_maximize_pane || !host->ui_aui_restore_pane ||
-        !host->ui_aui_restore_maximized_pane || !host->ui_aui_pane_apply_preset || !host->ui_aui_pane_set_icon ||
-        !host->ui_aui_pane_clear_icon || !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
-        !host->ui_view_get_viewport || !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
-        !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
-        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
-        !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_view_set_scale ||
+        !host->ui_window_get_handle || !host->ui_window_get_class_name ||
+        !host->overlay_circle || !host->overlay_rectangle || !host->ui_window_get_top_level_windows ||
+        !host->ui_window_observe || !host->ui_window_unobserve || !host->ui_menu_append_submenu ||
+        !host->ui_menu_insert_submenu || !host->ui_menu_bar_replace || !host->ui_view_get_scale ||
+        !host->ui_aui_pane_get_details || !host->ui_aui_pane_get_caption || !host->ui_aui_pane_set_caption ||
+        !host->ui_aui_pane_set_sizes || !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags ||
+        !host->ui_aui_save_pane_info || !host->ui_aui_load_pane_info || !host->ui_aui_maximize_pane ||
+        !host->ui_aui_restore_pane || !host->ui_aui_restore_maximized_pane || !host->ui_aui_pane_apply_preset ||
+        !host->ui_aui_pane_set_icon || !host->ui_aui_pane_clear_icon || !host->ui_view_get_center ||
+        !host->ui_view_get_screen_pixel_size || !host->ui_view_get_viewport || !host->ui_view_refresh ||
+        !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon || !host->overlay_polyline ||
+        !host->overlay_bitmap_text || !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only ||
+        !host->ui_document_get_path || !host->ui_document_get_identity || !host->ui_document_is_modified ||
+        !host->ui_view_set_scale ||
         !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
@@ -217,12 +222,358 @@ int initialize(const KUA_HostApi* host)
     return 1;
 }
 
+void run_window_smoke_now(const KUA_EditorContext* context)
+{
+    if (!context || context->struct_size < sizeof(KUA_EditorContext))
+        return;
+
+    auto& state = runtime();
+    const DocumentViewResult document_view = run_document_view_smoke(state, context);
+    // Exercise the real quasi-modal Properties dialogs before other smoke
+    // domains create, float, or destroy AUI panes and auxiliary windows.
+    const ModalPropertiesSmokeResult modal = run_modal_properties_smoke(state, context, document_view.frame_window);
+    const WindowSmokeResult window_result = run_window_controls_smoke(state, document_view.frame_window);
+    const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
+    const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
+    const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);
+    WindowSmokeResult windows = window_result;
+    finish_window_smoke(state, document_view.frame_window, windows);
+
+    char ui_details[4096]{};
+    const bool frame_window_valid = document_view.frame_window != 0;
+    const bool ui_ok =
+        frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
+        document_view.document_summary_ok &&
+        document_view.view_coordinates_ok && document_view.view_invalids_ok && document_view.view_state_ok &&
+        document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
+        document_view.view_navigation_invalids_ok && document_view.view_layer_ops_ok &&
+        document_view.view_layer_invalids_ok && document_view.selection_ok && windows.top_level_initial > 0 &&
+        windows.window_observer && windows.dialog && windows.dialog_shown > 0 && windows.dialog_hidden > 0 &&
+        windows.dialog_enumerated && windows.notebook_ops_ok && windows.dialog_destroyed > 0 &&
+        windows.stale_dialog_handle == -1 && state.destroy_event_handle_valid > 0 &&
+        windows.expired_destroy_event_handle == -1 && aui.window_observer_removed > 0 &&
+        state.window_shown_events > 0 && state.window_hidden_events > 0 && state.window_destroying_events > 0 &&
+        windows.panel && windows.panel_destroyed > 0 && windows.notebook && windows.page_added > 0 &&
+        windows.page_count == 1 && windows.class_read > 0 &&
+        std::string(windows.class_name).find("wxNotebook") != std::string::npos && windows.native_controls_ok &&
+        windows.sizer_replacement_ok && windows.sizer_owner_destroyed_ok && windows.sizer_ownership_ok &&
+        aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
+        aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
+        menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
+        (!properties.property_grid || properties.property_result > 0) && modal.item_found &&
+        modal.observer_registered && modal.first_click_selection_count == 1 && modal.first_click_contains_target &&
+        modal.first_click_target_selected && modal.second_click_timer_started && modal.second_click_callback_entered &&
+        modal.second_click_canvas_available && modal.second_click_mouse_click_sent &&
+        modal.second_click_event_filter_seen && modal.second_click_event_object_is_gl_child &&
+        modal.second_click_event_position_matched && modal.second_click_parent_monitor_registered &&
+        modal.second_click_parent_event_seen && modal.second_click_parent_event_is_gl_child &&
+        modal.second_click_parent_event_position_matched && modal.second_click_parent_monitor_removed &&
+        modal.dialog_seen && modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
+        modal.notebook_identity_matched && modal.close_timer_started && modal.close_quasi_modal_observed &&
+        modal.close_end_dialog_shim_called && modal.page_added > 0 &&
+        modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
+        modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
+        modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
+        modal.observer_removed > 0 && modal.fixture_selection_preserved;
+
+    std::snprintf(
+        ui_details, sizeof(ui_details),
+        "frame=%d|document=%d|document_identity=%d|document_path_len=%d|document_modified=%d|"
+        "view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|"
+        "view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|"
+        "view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|"
+        "enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|"
+        "destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|"
+        "hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|"
+        "notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|"
+        "window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|"
+        "aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|"
+        "enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|"
+        "aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|"
+        "menu_ops=%d|menu_replace=%d|menu_replace_invalids=%d|menu_owner_destroy=%d|"
+        "menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|"
+        "property_grid_typed=%d|property_grid_attributes=%d|"
+        "property_grid_categories=%d|property_grid_events=%d|property_grid_changing=%d|"
+        "property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|"
+        "property_grid_event_target_found=%d|property_grid_event_property_found=%d|"
+        "property_grid_event_process=%d|property_grid_event_count_delta=%d|"
+        "property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|"
+        "property_grid_event_property_match=%d|property_grid_event_unbound=%d|"
+        "property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|"
+        "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
+        "modal_properties=%d|modal_first_selection_count=%d|modal_first_contains_target=%d|"
+        "modal_first_target_selected=%d|modal_dialog=%d|modal_top_level=%d|modal_notebook=%d|"
+        "modal_identity=%d|modal_second_click_timer_started=%d|modal_second_click_callback_entered=%d|"
+        "modal_second_click_canvas_available=%d|modal_second_click_mouse_click_sent=%d|"
+        "modal_second_click_mouse_down_seen=%d|modal_second_click_mouse_up_seen=%d|"
+        "modal_second_click_event_filter_seen=%d|modal_second_click_event_object_is_gl_child=%d|"
+        "modal_second_click_event_position_matched=%d|modal_second_click_parent_monitor_registered=%d|"
+        "modal_second_click_parent_event_seen=%d|modal_second_click_parent_event_is_gl_child=%d|"
+        "modal_second_click_parent_event_position_matched=%d|modal_second_click_parent_monitor_removed=%d|"
+        "modal_second_click_event_filter_id=%d|"
+        "modal_second_click_event_filter_x=%d|modal_second_click_event_filter_y=%d|"
+        "modal_second_click_system_dclick_ms=%d|modal_second_click_system_dclick_x=%d|"
+        "modal_second_click_system_dclick_y=%d|modal_second_click_callback_delta_ms=%lld|"
+        "modal_close_timer_started=%d|modal_close_quasi_modal=%d|modal_end_dialog_shim=%d|"
+        "modal_page_added=%d|modal_page_"
+        "count=%d|"
+        "modal_page_selected=%d|"
+        "modal_page_label=%d|modal_fixture_selection_preserved=%d|modal_closed=%d|"
+        "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
+        "modal_observer_removed=%d|modal_watchdog=%d|property_grid_event_callback_property=%s",
+        frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0,
+        document_view.document_identity_ok ? 1 : 0, document_view.document_path_length,
+        document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
+        document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
+        document_view.view_state_invalids_ok ? 1 : 0, document_view.view_navigation_ok ? 1 : 0,
+        document_view.view_navigation_invalids_ok ? 1 : 0, document_view.view_layer_ops_ok ? 1 : 0,
+        document_view.view_layer_invalids_ok ? 1 : 0, document_view.selection_ok ? 1 : 0, windows.top_level_initial,
+        windows.dialog ? 1 : 0, windows.dialog_shown, windows.dialog_hidden, windows.dialog_enumerated ? 1 : 0,
+        windows.dialog_destroyed, windows.stale_dialog_handle, windows.destroy_probe ? 1 : 0,
+        windows.destroy_probe_result, windows.stale_destroy_probe, state.destroy_event_handle_valid,
+        windows.expired_destroy_event_handle, aui.window_observer_removed, state.window_shown_events,
+        state.window_hidden_events, state.window_destroying_events, windows.panel ? 1 : 0, windows.panel_destroyed,
+        windows.page_added, windows.page_count, windows.notebook_ops_ok, windows.class_read, windows.native_controls_ok,
+        windows.text_control_ok, windows.check_box_ok, windows.choice_control_ok, windows.common_window_ops_ok,
+        windows.sizer_replacement_ok, windows.sizer_owner_destroyed_ok, windows.sizer_ownership_ok, aui.manager ? 1 : 0,
+        aui.aui_owner_lifetime_ok, aui.pane_added, aui.aui_updated, aui.aui_enumeration_ok, aui.pane_count,
+        aui.enumerated_panes, aui.aui_floating_ok, aui.pane_serialization_ok ? 1 : 0, aui.pane_maximize_ok ? 1 : 0,
+        aui.pane_advanced_invalids_ok ? 1 : 0, aui.pane_detached, menus.menu_attached, aui.aui_ops_ok,
+        menus.menu_ops_ok, menus.menu_replace_ops_ok, menus.menu_replace_invalids_ok && menus.menu_replace_cleanup_ok,
+        menus.menu_owner_destroy_ok, menus.menu_lifetime_ok, menus.menu_binding != 0 ? 1 : 0, menus.menu_dispatch_ok,
+        menus.menu_callback_count, menus.menu_unbound, properties.property_result,
+        properties.property_typed_result > 0 ? 1 : 0, properties.property_attributes_result > 0 ? 1 : 0,
+        properties.property_categories_result > 0 ? 1 : 0, properties.property_grid_events_result > 0 ? 1 : 0,
+        properties.property_grid_changing_result, properties.property_grid_event_bind_valid,
+        properties.property_grid_native_grid_found, properties.property_grid_event_target_found,
+        properties.property_grid_event_property_found, properties.property_grid_event_process_result,
+        properties.property_grid_event_callback_count_delta, properties.property_grid_event_callback_grid_match,
+        properties.property_grid_event_callback_kind_match, properties.property_grid_event_callback_property_match,
+        properties.property_grid_event_unbound, properties.property_grid_event_callbacks_stopped,
+        properties.property_grid_panel_observer, properties.property_grid_owner_binding,
+        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, modal.item_found && modal.dialog_seen ? 1 : 0,
+        modal.first_click_selection_count, modal.first_click_contains_target ? 1 : 0,
+        modal.first_click_target_selected ? 1 : 0, modal.dialog_seen ? 1 : 0, modal.top_level_dialog_found ? 1 : 0,
+        modal.notebook_found ? 1 : 0, modal.notebook_identity_matched ? 1 : 0, modal.second_click_timer_started ? 1 : 0,
+        modal.second_click_callback_entered ? 1 : 0, modal.second_click_canvas_available ? 1 : 0,
+        modal.second_click_mouse_click_sent ? 1 : 0, modal.second_click_mouse_down_seen ? 1 : 0,
+        modal.second_click_mouse_up_seen ? 1 : 0, modal.second_click_event_filter_seen ? 1 : 0,
+        modal.second_click_event_object_is_gl_child ? 1 : 0, modal.second_click_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_registered ? 1 : 0, modal.second_click_parent_event_seen ? 1 : 0,
+        modal.second_click_parent_event_is_gl_child ? 1 : 0, modal.second_click_parent_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_removed ? 1 : 0, modal.second_click_event_filter_id,
+        modal.second_click_event_filter_x, modal.second_click_event_filter_y, modal.second_click_system_dclick_ms,
+        modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
+        static_cast<long long>(modal.second_click_callback_delta_ms), modal.close_timer_started ? 1 : 0,
+        modal.close_quasi_modal_observed ? 1 : 0, modal.close_end_dialog_shim_called ? 1 : 0, modal.page_added,
+        modal.page_count_after, modal.page_selection == modal.page_count_before ? 1 : 0,
+        modal.page_label_matched ? 1 : 0, modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0,
+        modal.dialog_stale, modal.notebook_stale, modal.page_stale, modal.observer_removed,
+        modal.watchdog_fired ? 1 : 0, state.property_grid_event_property);
+    record(ui_ok ? "native-ui-ready" : "native-ui-failed",
+           context->editor_kind, ui_details);
+#if defined(KUA_SMOKE_WITH_WX)
+    const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
+    if (ui_ok && context->editor_kind == KUA_EDITOR_SCHEMATIC && graceful_exit &&
+        std::strcmp(graceful_exit, "1") == 0 && wxTheApp && context->kiway) {
+        int32_t player_created = 0;
+        int32_t player_reused = 0;
+        int32_t player_shown = 0;
+        try {
+            auto* kiway = static_cast<KIWAY*>(context->kiway);
+            KIWAY_PLAYER* player = kiway->Player(FRAME_SCH_SYMBOL_EDITOR, true);
+            KIWAY_PLAYER* existing_player = kiway->Player(FRAME_SCH_SYMBOL_EDITOR, false);
+            player_created = player ? 1 : 0;
+            player_reused = player && existing_player == player ? 1 : 0;
+            if (player) {
+                player->Show();
+                player->Raise();
+                player_shown = player->IsShown() ? 1 : 0;
+            }
+        } catch (...) {
+            player_created = 0;
+        }
+
+        char symbol_open_details[160]{};
+        std::snprintf(symbol_open_details, sizeof(symbol_open_details), "player=%d|reused=%d|shown=%d", player_created,
+                      player_reused, player_shown);
+        record(player_created && player_reused && player_shown ? "symbol-editor-open-requested"
+                                                               : "symbol-editor-open-failed",
+               context->editor_kind, symbol_open_details);
+    }
+
+    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp)
+    {
+        const uint32_t editor_kind = context->editor_kind;
+        wxWeakRef<wxWindow> weak_frame(static_cast<wxWindow*>(context->frame));
+        schedule_graceful_exit(editor_kind, weak_frame);
+    }
+#endif
+}
+
+#if defined(KUA_SMOKE_WITH_WX)
+class DeferredSmokeTimer final : public wxTimer
+{
+  public:
+    void Schedule(const KUA_EditorContext& context)
+    {
+        if (m_pending || m_finished || !context.frame)
+            return;
+
+        // KUA_EditorContext contains borrowed native pointers. Keep scalar
+        // metadata and a wx weak reference only; reacquire native pointers
+        // after the deferred timer fires.
+        m_struct_size = context.struct_size;
+        m_editor_kind = context.editor_kind;
+        m_class_id = context.class_id;
+        m_kiway = context.kiway;
+        m_frame = wxWeakRef<wxWindow>(static_cast<wxWindow*>(context.frame));
+        m_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+        m_attempts = 0;
+        m_pending = true;
+
+        record("native-ui-deferred", m_editor_kind, "waiting-for-command-line-document");
+        StartOnce(100);
+    }
+
+    void Cancel(uint32_t editor_kind = KUA_EDITOR_UNKNOWN)
+    {
+        if (editor_kind != KUA_EDITOR_UNKNOWN && editor_kind != m_editor_kind)
+            return;
+
+        Stop();
+        m_pending = false;
+        m_finished = false;
+    }
+
+    void Notify() override
+    {
+        if (!m_pending)
+            return;
+
+        wxWindow* frame = m_frame.get();
+        if (!frame || frame->IsBeingDeleted()) {
+            m_pending = false;
+            m_finished = true;
+            record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-before-document-ready");
+            return;
+        }
+
+        // A first-run KiCad setup wizard runs a nested modal event loop
+        // before single_top.cpp reaches its positional-file OpenProjectFiles()
+        // call. End only that wizard so startup can resume; do not send its
+        // cancel event, which opens a confirmation dialog.
+        if (dismiss_startup_wizard()) {
+            StartOnce(100);
+            return;
+        }
+
+        // KiCad attaches the command-line document through startup idle handlers.
+        // Yield alone drains queued events but does not guarantee that this idle
+        // attachment path has run. Process it before probing the active screen.
+        wxTheApp->ProcessIdle();
+
+        // Idle processing may destroy the frame; reacquire the weak reference
+        // before borrowing any KiCad frame, canvas or screen pointers.
+        frame = m_frame.get();
+        if (!frame || frame->IsBeingDeleted()) {
+            m_pending = false;
+            m_finished = true;
+            record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-during-startup-idle");
+            return;
+        }
+
+        KUA_EditorContext live_context{};
+        live_context.struct_size = m_struct_size;
+        live_context.editor_kind = m_editor_kind;
+        live_context.class_id = m_class_id;
+        live_context.kiway = m_kiway;
+        live_context.frame = frame;
+
+        auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(frame);
+        auto* canvas = draw_frame->GetCanvas();
+        live_context.canvas = canvas;
+        live_context.view = canvas ? canvas->GetView() : nullptr;
+
+        ++m_attempts;
+        const bool item_ready = fixture_item_available(live_context);
+        if (!item_ready && std::chrono::steady_clock::now() < m_deadline) {
+            // Do not block the startup stack. single_top.cpp opens the
+            // command-line document only after its initial wxSafeYield().
+            StartOnce(100);
+            return;
+        }
+
+        m_pending = false;
+        m_finished = true;
+
+        char details[128]{};
+        std::snprintf(details, sizeof(details), "attempts=%d|item=%d", m_attempts, item_ready ? 1 : 0);
+        record(item_ready ? "native-ui-document-ready" : "native-ui-document-not-ready", m_editor_kind, details);
+
+        run_window_smoke_now(&live_context);
+    }
+
+  private:
+    bool dismiss_startup_wizard() const
+    {
+        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
+            wxWindow* window = node->GetData();
+            wxWizard* wizard = window ? wxDynamicCast(window, wxWizard) : nullptr;
+            if (!wizard || !wizard->IsModal())
+                continue;
+
+            record("startup-wizard-dismiss-begin", m_editor_kind);
+            wizard->EndModal(wxID_CANCEL);
+            record("startup-wizard-dismissed", m_editor_kind);
+            return true;
+        }
+
+        return false;
+    }
+
+    bool fixture_item_available(const KUA_EditorContext& context) const
+    {
+        if (context.editor_kind == KUA_EDITOR_SCHEMATIC) {
+            auto* frame = static_cast<SCH_EDIT_FRAME*>(context.frame);
+            SCH_SCREEN* screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
+            if (!screen)
+                return false;
+
+            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
+                if (item)
+                    return true;
+            }
+        } else if (context.editor_kind == KUA_EDITOR_PCB) {
+            auto* frame = static_cast<PCB_BASE_FRAME*>(context.frame);
+            BOARD* board = frame ? frame->GetBoard() : nullptr;
+            return board && !board->Footprints().empty();
+        }
+
+        return false;
+    }
+
+    uint32_t m_struct_size{};
+    uint32_t m_editor_kind{KUA_EDITOR_UNKNOWN};
+    int32_t m_class_id{};
+    void* m_kiway{};
+    wxWeakRef<wxWindow> m_frame;
+    std::chrono::steady_clock::time_point m_deadline{};
+    int m_attempts{};
+    bool m_pending{};
+    bool m_finished{};
+};
+
+DeferredSmokeTimer g_deferred_smoke_timer;
+#endif
+
 void on_window(const KUA_EditorContext* context)
 {
     if (!context || context->struct_size < sizeof(KUA_EditorContext))
         return;
 
     auto& state = runtime();
+#if defined(KUA_SMOKE_WITH_WX)
 #if defined(KUA_SMOKE_WITH_WX)
     if (context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR) {
         char class_name[128]{};
@@ -258,142 +609,32 @@ void on_window(const KUA_EditorContext* context)
         return;
     }
 #endif
-    if (context->editor_kind != state.editor_kind)
+    if (!wxTheApp)
         return;
 
-    const DocumentViewResult document_view = run_document_view_smoke(state, context);
-    const WindowSmokeResult window_result = run_window_controls_smoke(state, document_view.frame_window);
-    const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
-    const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
-    const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);
-    WindowSmokeResult windows = window_result;
-    finish_window_smoke(state, document_view.frame_window, windows);
-
-    char ui_details[3072]{};
-    const bool frame_window_valid = document_view.frame_window != 0;
-    const bool ui_ok =
-        frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
-        document_view.document_summary_ok && document_view.view_coordinates_ok && document_view.view_invalids_ok &&
-        document_view.view_state_ok && document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
-        document_view.view_navigation_invalids_ok && document_view.view_layer_ops_ok &&
-        document_view.view_layer_invalids_ok && document_view.selection_ok && windows.top_level_initial > 0 &&
-        windows.window_observer && windows.dialog && windows.dialog_shown > 0 && windows.dialog_hidden > 0 &&
-        windows.dialog_enumerated && windows.notebook_ops_ok && windows.dialog_destroyed > 0 &&
-        windows.stale_dialog_handle == -1 && state.destroy_event_handle_valid > 0 &&
-        windows.expired_destroy_event_handle == -1 && aui.window_observer_removed > 0 &&
-        state.window_shown_events > 0 && state.window_hidden_events > 0 && state.window_destroying_events > 0 &&
-        windows.panel && windows.panel_destroyed > 0 && windows.notebook && windows.page_added > 0 &&
-        windows.page_count == 1 && windows.class_read > 0 &&
-        std::string(windows.class_name).find("wxNotebook") != std::string::npos && windows.native_controls_ok &&
-        windows.sizer_replacement_ok && windows.sizer_owner_destroyed_ok && windows.sizer_ownership_ok &&
-        aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
-        aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
-        menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
-        (!properties.property_grid || properties.property_result > 0);
-
-    std::snprintf(
-        ui_details, sizeof(ui_details),
-        "frame=%d|document=%d|document_identity=%d|document_path_len=%d|document_modified=%d|"
-        "view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|"
-        "view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|"
-        "view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|"
-        "enumerated=%d|destroy=%d|stale=%d|probe=%d|probe_destroy=%d|probe_stale=%d|"
-        "destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|"
-        "hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|"
-        "notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|"
-        "window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|"
-        "aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|"
-        "enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|"
-        "aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|"
-        "menu_ops=%d|menu_replace=%d|menu_replace_invalids=%d|menu_owner_destroy=%d|"
-        "menu_lifetime=%d|bind=%d|menu_dispatch=%d|menu_calls=%d|unbind=%d|property=%d|"
-        "property_grid_typed=%d|property_grid_attributes=%d|"
-        "property_grid_categories=%d|property_grid_events=%d|property_grid_changing=%d|"
-        "property_grid_event_bind_valid=%d|property_grid_native_grid_found=%d|"
-        "property_grid_event_target_found=%d|property_grid_event_property_found=%d|"
-        "property_grid_event_process=%d|property_grid_event_count_delta=%d|"
-        "property_grid_event_grid_match=%d|property_grid_event_kind_match=%d|"
-        "property_grid_event_property_match=%d|property_grid_event_unbound=%d|"
-        "property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|"
-        "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
-        "property_grid_event_callback_property=%s",
-        frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
-        document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
-        document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
-        document_view.view_state_invalids_ok ? 1 : 0, document_view.view_navigation_ok ? 1 : 0,
-        document_view.view_navigation_invalids_ok ? 1 : 0, document_view.view_layer_ops_ok ? 1 : 0,
-        document_view.view_layer_invalids_ok ? 1 : 0, document_view.selection_ok ? 1 : 0, windows.top_level_initial,
-        windows.dialog ? 1 : 0, windows.dialog_shown, windows.dialog_hidden, windows.dialog_enumerated ? 1 : 0,
-        windows.dialog_destroyed, windows.stale_dialog_handle, windows.destroy_probe ? 1 : 0,
-        windows.destroy_probe_result, windows.stale_destroy_probe, state.destroy_event_handle_valid,
-        windows.expired_destroy_event_handle, aui.window_observer_removed, state.window_shown_events,
-        state.window_hidden_events, state.window_destroying_events, windows.panel ? 1 : 0, windows.panel_destroyed,
-        windows.page_added, windows.page_count, windows.notebook_ops_ok, windows.class_read, windows.native_controls_ok,
-        windows.text_control_ok, windows.check_box_ok, windows.choice_control_ok, windows.common_window_ops_ok,
-        windows.sizer_replacement_ok, windows.sizer_owner_destroyed_ok, windows.sizer_ownership_ok, aui.manager ? 1 : 0,
-        aui.aui_owner_lifetime_ok, aui.pane_added, aui.aui_updated, aui.aui_enumeration_ok, aui.pane_count,
-        aui.enumerated_panes, aui.aui_floating_ok, aui.pane_serialization_ok ? 1 : 0, aui.pane_maximize_ok ? 1 : 0,
-        aui.pane_advanced_invalids_ok ? 1 : 0, aui.pane_detached, menus.menu_attached, aui.aui_ops_ok,
-        menus.menu_ops_ok, menus.menu_replace_ops_ok, menus.menu_replace_invalids_ok && menus.menu_replace_cleanup_ok,
-        menus.menu_owner_destroy_ok, menus.menu_lifetime_ok, menus.menu_binding != 0 ? 1 : 0, menus.menu_dispatch_ok,
-        menus.menu_callback_count, menus.menu_unbound, properties.property_result,
-        properties.property_typed_result > 0 ? 1 : 0, properties.property_attributes_result > 0 ? 1 : 0,
-        properties.property_categories_result > 0 ? 1 : 0, properties.property_grid_events_result > 0 ? 1 : 0,
-        properties.property_grid_changing_result, properties.property_grid_event_bind_valid,
-        properties.property_grid_native_grid_found, properties.property_grid_event_target_found,
-        properties.property_grid_event_property_found, properties.property_grid_event_process_result,
-        properties.property_grid_event_callback_count_delta, properties.property_grid_event_callback_grid_match,
-        properties.property_grid_event_callback_kind_match, properties.property_grid_event_callback_property_match,
-        properties.property_grid_event_unbound, properties.property_grid_event_callbacks_stopped,
-        properties.property_grid_panel_observer, properties.property_grid_owner_binding,
-        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, state.property_grid_event_property);
-    record(ui_ok ? "native-ui-ready" : "native-ui-failed",
-           context->editor_kind, ui_details);
-#if defined(KUA_SMOKE_WITH_WX)
-    const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
-    if (ui_ok && context->editor_kind == KUA_EDITOR_SCHEMATIC && graceful_exit &&
-        std::strcmp(graceful_exit, "1") == 0 && wxTheApp && context->kiway) {
-        int32_t player_created = 0;
-        int32_t player_reused = 0;
-        int32_t player_shown = 0;
-        try {
-            auto* kiway = static_cast<KIWAY*>(context->kiway);
-            KIWAY_PLAYER* player = kiway->Player(FRAME_SCH_SYMBOL_EDITOR, true);
-            KIWAY_PLAYER* existing_player = kiway->Player(FRAME_SCH_SYMBOL_EDITOR, false);
-            player_created = player ? 1 : 0;
-            player_reused = player && existing_player == player ? 1 : 0;
-            if (player) {
-                player->Show();
-                player->Raise();
-                player_shown = player->IsShown() ? 1 : 0;
-            }
-        } catch (...) {
-            player_created = 0;
-        }
-
-        char symbol_open_details[160]{};
-        std::snprintf(symbol_open_details, sizeof(symbol_open_details), "player=%d|reused=%d|shown=%d", player_created,
-                      player_reused, player_shown);
-        record(player_created && player_reused && player_shown ? "symbol-editor-open-requested"
-                                                               : "symbol-editor-open-failed",
-               context->editor_kind, symbol_open_details);
-    }
-
-    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
-        const uint32_t editor_kind = context->editor_kind;
-        wxWeakRef<wxWindow> weak_frame(static_cast<wxWindow*>(context->frame));
-        schedule_graceful_exit(editor_kind, weak_frame);
-    }
+    // The proxy queues this callback during frame creation. KiCad's
+    // single_top.cpp still has to call OpenProjectFiles() after its initial
+    // wxSafeYield(), so document-dependent work must be deferred and polled
+    // without blocking the startup event stack.
+    g_deferred_smoke_timer.Schedule(*context);
+#else
+    run_window_smoke_now(context);
 #endif
 }
 
 void on_reset(uint32_t editor_kind)
 {
+#if defined(KUA_SMOKE_WITH_WX)
+    g_deferred_smoke_timer.Cancel(editor_kind);
+#endif
     record("reset", editor_kind);
 }
 
 void shutdown()
 {
+#if defined(KUA_SMOKE_WITH_WX)
+    g_deferred_smoke_timer.Cancel();
+#endif
     auto& state = runtime();
     if (state.selection_observer_cleanup_result == -2 && state.selection_observer_cleanup_token && state.host &&
         state.host->ui_selection_unobserve) {
@@ -420,8 +661,8 @@ void shutdown()
                                       : -999;
     char details[320]{};
     std::snprintf(details, sizeof(details),
-                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|selection_"
-                  "observer_cleanup=%d",
+                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|"
+                  "selection_observer_cleanup=%d",
                   attached_stale, detached_stale, submenu_stale,
                   state.property_grid_event_owner_cleanup_result == -1 ? 1 : 0,
                   state.selection_observer_cleanup_result == -1 ? 1 : 0);

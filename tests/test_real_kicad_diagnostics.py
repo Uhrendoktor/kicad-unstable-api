@@ -39,6 +39,23 @@ def make_editor_log(editor: str, kind: int) -> str:
     )
     records = [
         f"native-ui-ready|editor={kind}|" + "|".join(NATIVE_FIELDS),
+        f"modal-properties-ready|editor={kind}|item=1|observer=1|input=1|"
+        "first_selection_count=1|first_contains_target=1|first_target_selected=1|"
+        "second_click_timer_started=1|second_click_callback_entered=1|"
+        "second_click_canvas_available=1|second_click_mouse_click_sent=1|"
+        "second_click_mouse_down_seen=1|second_click_mouse_up_seen=1|"
+        "second_click_event_filter_seen=1|second_click_event_object_is_gl_child=1|"
+        "second_click_event_position_matched=1|second_click_parent_monitor_registered=1|"
+        "second_click_parent_event_seen=1|second_click_parent_event_is_gl_child=1|"
+        "second_click_parent_event_position_matched=1|second_click_parent_monitor_removed=1|"
+        "second_click_system_dclick_ms=500|"
+        "second_click_system_dclick_x=8|second_click_system_dclick_y=8|"
+        "second_click_callback_delta_ms=150|"
+        "dialog=1|class=1|top_level=1|notebook=1|identity=1|"
+        "close_timer_started=1|close_quasi_modal=1|end_dialog_shim=1|"
+        "page_count_before=6|page_added=6|page_count_after=7|page_selected=1|page_label=1|"
+        "fixture_selection_preserved=1|dialog_closed=1|dialog_stale=-1|notebook_stale=-1|page_stale=-1|"
+        "observer_removed=1|watchdog=0",
         *(
             [
                 "symbol-editor-open-requested|editor=1|player=1|reused=1|shown=1",
@@ -144,6 +161,167 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         with self.assertRaisesRegex(DiagnosticsValidationError, "Missing editor diagnostics"):
             validate_diagnostics(self.diagnostics_dir)
 
+
+    def test_rejects_missing_modal_properties_dialog_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|notebook=1", "")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "notebook=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_without_native_first_click_selection(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|first_contains_target=1", "|first_contains_target=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "first_contains_target=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_second_click_timer_did_not_start(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_timer_started=1", "|second_click_timer_started=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_timer_started=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_second_click_callback_never_entered(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_callback_entered=1", "|second_click_callback_entered=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_callback_entered=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_second_click_canvas_is_unavailable(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_canvas_available=1", "|second_click_canvas_available=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_canvas_available=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_second_platform_click_was_not_sent(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_mouse_click_sent=1", "|second_click_mouse_click_sent=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_mouse_click_sent=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_event_filter_did_not_see_canvas_event(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_event_filter_seen=1", "|second_click_event_filter_seen=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_event_filter_seen=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_native_double_click_is_not_from_gl_canvas_child(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_event_object_is_gl_child=1",
+            "|second_click_event_object_is_gl_child=0",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_event_object_is_gl_child=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_parent_gal_handler_did_not_receive_posted_double_click(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_parent_event_seen=1",
+            "|second_click_parent_event_seen=0",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_parent_event_seen=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_platform_click_exceeds_system_double_click_time(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_callback_delta_ms=150",
+            "|second_click_callback_delta_ms=600",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "outside wx double-click time"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_event_coordinates_do_not_match_target(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_event_position_matched=1",
+            "|second_click_event_position_matched=0",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_event_position_matched=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_notebook_page_count_without_increment(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|page_count_after=7", "|page_count_after=6"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "page insertion was not observed"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_closed_before_quasi_modal_loop(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|close_quasi_modal=1", "|close_quasi_modal=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "close_quasi_modal=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_fixture_selection_is_not_preserved(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|fixture_selection_preserved=1", "|fixture_selection_preserved=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "fixture_selection_preserved=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_properties_handles_that_survive_dialog_close(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|page_stale=-1", "|page_stale=1")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "page_stale=-1"):
+            validate_diagnostics(self.diagnostics_dir)
 
 if __name__ == "__main__":
     unittest.main()
