@@ -350,7 +350,6 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.first_click_contains_target = click_probe.first_click_contains_target;
         result.first_click_target_selected = click_probe.first_click_target_selected;
         result.second_click_event_posted = click_probe.second_click_event_posted;
-        result.second_click_event_processed = click_probe.second_click_event_processed;
 
         if (result.input_dispatched) {
             watchdog.StartOnce(10000);
@@ -361,6 +360,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
             }
             watchdog.Stop();
         }
+        // The CallAfter callback runs only after the event loop is pumped.
+        // Capture its result after the modal wait, not immediately after it is queued.
+        result.second_click_event_processed = click_probe.second_click_event_processed;
         for (int i = 0; i < 4; ++i) {
             wxYieldIfNeeded();
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
