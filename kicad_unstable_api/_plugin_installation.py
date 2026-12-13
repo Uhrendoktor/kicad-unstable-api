@@ -21,6 +21,7 @@ from ._plugin_types import (
     NumericVersion,
     PluginBundle,
     PluginInstallError,
+    load_plugin_bundle,
     validate_kiface_modules,
     validate_kiface_suffix,
 )
@@ -672,7 +673,7 @@ def install_plugin_now(
     installer. Every KiCad process that can load the target KIFACE files must
     already have exited. A live IPC add-on should use schedule_plugin_install.
     """
-    bundle = __import_bundle(plugin_manifest)
+    bundle = load_plugin_bundle(plugin_manifest, require_module_files=True)
     requested_version = NumericVersion.parse(kua_version)
     install_path = Path(install_dir).expanduser().resolve()
     proxy_path = Path(proxy_dir).expanduser().resolve()
@@ -733,12 +734,6 @@ def install_plugin_now(
     }
 
 
-def __import_bundle(manifest_path: os.PathLike[str] | str) -> PluginBundle:
-    from ._plugin_types import load_plugin_bundle
-
-    return load_plugin_bundle(manifest_path, require_module_files=True)
-
-
 def uninstall_plugin(
     install_dir: os.PathLike[str] | str,
     extension_id: str,
@@ -759,3 +754,11 @@ def uninstall_plugin(
     if uninstall_kua:
         result["kua"] = modloader.uninstall(Path(install_dir).expanduser().resolve())
     return result
+
+
+def has_extension_installation(
+    extension_dir: Path,
+    extension_id: str,
+) -> bool:
+    """Return whether a valid ownership manifest exists for one extension ID."""
+    return _read_extension_manifest(extension_dir, extension_id) is not None
