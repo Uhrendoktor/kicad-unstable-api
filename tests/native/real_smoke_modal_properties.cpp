@@ -712,61 +712,94 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
         return false;
     }
 
-    // Other smoke domains may leave an auxiliary AUI frame active. Restore
-    // the editor as the native input target before sending platform mouse input.
-    frame->Raise();
-    frame->SetFocus();
-    canvas->SetFocus();
-    wxTheApp->Yield(true);
-
-    // Use real platform input for both clicks so wx can apply its native
-    // double-click timing and distance recognition to the second click.
+    // Other smoke domains may leave an auxiliary AUI frame active, and
+    // startup progress windows can briefly cover the editor. Do not send a
+    // platform click until pointer hit-testing identifies a real GAL child.
     const wxPoint client_point(x, y);
     const wxPoint global_point = canvas->ClientToScreen(client_point);
-    const bool hit_test_mouse_move = simulator.MouseMove(global_point);
-    if (hit_test_mouse_move) {
-        wxTheApp->Yield(true);
-        wxTheApp->ProcessIdle();
-    }
+    bool hit_test_mouse_move = false;
     wxPoint hit_pointer_position = global_point;
-    wxWindow* hit_window = hit_test_mouse_move ? wxFindWindowAtPointer(hit_pointer_position) : nullptr;
-    wxWindow* focus_window = wxWindow::FindFocus();
+    wxWindow* hit_window = nullptr;
     bool hit_belongs_to_canvas = false;
     size_t ancestor_count = 0;
-    char hit_class[128] = "none";
-    char hit_name[128] = "";
-    char focus_class[128] = "none";
-    if (hit_window) {
+    int hit_test_attempts = 0;
+
+    for (; hit_test_attempts < 20; ++hit_test_attempts) {
+        frame->Raise();
+        frame->SetFocus();
+        canvas->SetFocus();
+        wxTheApp->Yield(true);
+
+        hit_test_mouse_move = simulator.MouseMove(global_point);
+
+        if (hit_test_mouse_move) {
+            wxTheApp->Yield(true);
+            wxTheApp->ProcessIdle();
+        }
+
+        hit_pointer_position = global_point;
+        hit_window = hit_test_mouse_move ? wxFindWindowAtPointer(hit_pointer_position) : nullptr;
+        hit_belongs_to_canvas = false;
+        ancestor_count = 0;
+
         for (wxWindow* ancestor = hit_window; ancestor; ancestor = ancestor->GetParent()) {
             ++ancestor_count;
             hit_belongs_to_canvas = hit_belongs_to_canvas || ancestor == canvas;
         }
+
+        if (hit_belongs_to_canvas)
+            break;
+
+        wxTheApp->Yield(true);
+        wxTheApp->ProcessIdle();
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
+    wxWindow* focus_window = wxWindow::FindFocus();
+    char hit_class[128] = "none";
+    char hit_name[128] = "";
+    char focus_class[128] = "none";
+
+    if (hit_window) {
         if (const wxClassInfo* info = hit_window->GetClassInfo()) {
-            const wxScopedCharBuffer utf8 = wxString(info->GetClassName()).utf8_str();
+            const wxString class_name = info->GetClassName();
+            const wxScopedCharBuffer utf8 = class_name.utf8_str();
             std::snprintf(hit_class, sizeof(hit_class), "%s", utf8.data() ? utf8.data() : "unknown");
         }
-        const wxScopedCharBuffer name = hit_window->GetName().utf8_str();
+
+        const wxString window_name = hit_window->GetName();
+        const wxScopedCharBuffer name = window_name.utf8_str();
         std::snprintf(hit_name, sizeof(hit_name), "%s", name.data() ? name.data() : "");
     }
+
     if (focus_window) {
         if (const wxClassInfo* info = focus_window->GetClassInfo()) {
-            const wxScopedCharBuffer utf8 = wxString(info->GetClassName()).utf8_str();
+            const wxString class_name = info->GetClassName();
+            const wxScopedCharBuffer utf8 = class_name.utf8_str();
             std::snprintf(focus_class, sizeof(focus_class), "%s", utf8.data() ? utf8.data() : "unknown");
         }
     }
+
     const wxPoint canvas_screen = canvas->GetScreenPosition();
     const wxSize canvas_size = canvas->GetSize();
-    char hit_details[512]{};
+    char hit_details[1024]{};
     std::snprintf(hit_details, sizeof(hit_details),
                   "canvas_x=%d|canvas_y=%d|canvas_w=%d|canvas_h=%d|"
-                  "screen_x=%d|screen_y=%d|global_x=%d|global_y=%d|hit_move=%d|hit_pointer_x=%d|"
-                  "hit_pointer_y=%d|hit_class=%s|hit_name=%s|hit_id=%d|hit_canvas_descendant=%d|"
-                  "ancestors=%zu|focus_class=%s|focus_id=%d",
+                  "screen_x=%d|screen_y=%d|global_x=%d|global_y=%d|"
+                  "hit_move=%d|hit_pointer_x=%d|hit_pointer_y=%d|"
+                  "hit_test_attempts=%d|hit_id=%d|hit_canvas_descendant=%d|ancestors=%zu|"
+                  "hit_class=%s|hit_name=%s|focus_id=%d|focus_class=%s",
                   canvas_screen.x, canvas_screen.y, canvas_size.x, canvas_size.y, x, y, global_point.x, global_point.y,
-                  hit_test_mouse_move ? 1 : 0, hit_pointer_position.x, hit_pointer_position.y, hit_class, hit_name,
-                  hit_window ? hit_window->GetId() : -1, hit_belongs_to_canvas ? 1 : 0, ancestor_count, focus_class,
-                  focus_window ? focus_window->GetId() : -1);
+                  hit_test_mouse_move ? 1 : 0, hit_pointer_position.x, hit_pointer_position.y, hit_test_attempts + 1,
+                  hit_window ? hit_window->GetId() : -1, hit_belongs_to_canvas ? 1 : 0, ancestor_count, hit_class,
+                  hit_name, focus_window ? focus_window->GetId() : -1, focus_class);
     record("modal-properties-native-hit-test", editor_kind, hit_details);
+
+    if (!hit_belongs_to_canvas) {
+        record("modal-properties-input-failed", editor_kind, "pointer-did-not-reach-gal-canvas-child");
+        return false;
+    }
+
     probe.target_global_x = global_point.x;
     probe.target_global_y = global_point.y;
     probe.second_click_system_dclick_ms = wxSystemSettings::GetMetric(wxSYS_DCLICK_MSEC);
