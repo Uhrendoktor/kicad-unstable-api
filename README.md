@@ -29,6 +29,7 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 
 - docs/research.md — KiCad loader, exported symbols, and C++ API boundaries.
 - docs/library-browser-provider-proposal.md — pinned KiCad library-tree/chooser/preview source audit and generic upstream provider API proposal.
+- docs/symbol-editor-lifecycle-proposal.md — pinned KIWAY/Symbol Editor lifecycle audit, native LIB_ID open path, save-state limits and KUA wrapper proposal.
 - docs/use-case-matrix.md — requirements derived from kicad-blocks, kicad-jlcpcb-interface and kicad-clippy.
 - docs/api/README.md — native extension developer guide: build a C module, implement the ABI lifecycle, schedule GUI work, and handle opaque ownership safely.
 - docs/api/reference.md — function-by-function reference for every current KUA_HostApi member and the shared ABI contracts.

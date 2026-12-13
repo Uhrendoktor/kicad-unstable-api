@@ -362,6 +362,12 @@ KUA-managed provider registry is needed.
 
 Expose KiCad accessors through typed requests and opaque handles.
 
+### Symbol Editor lifecycle
+
+**Binding gap:** KiCad exposes `FRAME_SCH_SYMBOL_EDITOR` as a KIWAY player. The exported `KIWAY::Player()` path can return an existing Symbol Editor or create it, and `KIWAY::ExpressMail(..., MAIL_SCH_EDIT_LIBID, ...)` asks the native editor to load a `LIB_ID`. KUA does not currently register this separate player window: its frame filter accepts only primary Eeschema/PCB frames, and its extension runtime discards the KIWAY argument from `OnKifaceStart`. The concrete `SYMBOL_EDIT_FRAME` implementation is internal/hidden and must not be called directly from extensions.
+
+The source-backed wrapper sequence, save/unsaved limitations, opaque root/lifecycle requirements and live-editor acceptance tests are documented in [`docs/symbol-editor-lifecycle-proposal.md`](symbol-editor-lifecycle-proposal.md). This is an investigated native route, not an implemented KUA capability. Keep the #31 Symbol Editor requirements open until the proxy bridge, frame-kind/handle registration, load confirmation and lifecycle smoke are implemented.
+
 ### Editor/document
 
 Implemented read-only baseline:
