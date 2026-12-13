@@ -314,6 +314,8 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     }
 
     canvas->SetFocus();
+    // Use real platform input for both clicks so wx can apply its native
+    // double-click timing and distance recognition to the second click.
     const wxPoint client_point(x, y);
     const wxPoint global_point = canvas->ClientToScreen(client_point);
     if (!simulator.MouseMove(global_point) || !simulator.MouseClick(wxMOUSE_BTN_LEFT)) {
