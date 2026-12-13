@@ -2751,8 +2751,8 @@ typedef struct KUA_HostApi
      * @param margin_fraction Fraction of canvas width and height kept as padding on each side; must be finite and in
      * [0, 0.5).
      * @return Returns 1 after fitting and refreshing the view; returns -1 for non-finite or degenerate bounds,
-     * a margin outside [0, 0.5), an unavailable frame/view/canvas, a non-positive canvas size, or a GUI-thread violation.
-     * This member does not use 0.
+     * a margin outside [0, 0.5), an unavailable frame/view/canvas, a non-positive canvas size, or a GUI-thread
+     * violation. This member does not use 0.
      */
     int32_t (*ui_view_fit_bounds)(uint64_t editor_frame, double left, double top, double right, double bottom,
                                   double margin_fraction);
