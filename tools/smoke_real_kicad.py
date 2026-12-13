@@ -118,6 +118,14 @@ def run_editor(
             while time.monotonic() < deadline:
                 last_content = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
                 missing = [event for event in required_events if event not in last_content]
+                native_ui_failure = f"native-ui-failed|editor={editor_kind}|"
+                failure_records = [
+                    line for line in last_content.splitlines()
+                    if line.startswith(native_ui_failure)
+                ]
+                if failure_records:
+                    failure = f"{name} reported native UI failure: {failure_records[-1]}"
+                    break
                 if not missing:
                     if graceful_exit:
                         try:
