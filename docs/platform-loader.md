@@ -26,7 +26,9 @@ The intended end-user flow is:
 3. The helper atomically applies the staged replacements/restoration.
 4. The user starts KiCad normally; no special launcher or startup arguments are required.
 
-The Python helper in `tools/modloader.py` implements the closed-process atomic install/uninstall step, hash verification, rollback, and a detached process-waiting helper (`schedule_install` / `schedule_uninstall`). It is not yet wired into the live IPC plugin, and it does not verify the identity of the supplied PID or provide privilege-elevation UX. The caller must verify the PID belongs to the KiCad process and ensure every process using the installation has exited. Do not swap a loaded KIFACE module in place.
+The low-level Python helper in `tools/modloader.py` implements the closed-process atomic KIFACE install/uninstall step, hash verification, rollback, and detached process waiting. The reusable `kicad_unstable_api` Python package builds on it for IPC add-ons: it checks the KUA manifest/version, installs or upgrades KIFACE proxies only when needed, deploys each plugin's native module(s) into the proxy's `kicad-unstable-api/extensions` directory, and provides a deferred plugin uninstall path. See [Python IPC plugin bootstrap](api/python-plugin-bootstrap.md) for the public API and usage example.
+
+The package verifies that every supplied PID belongs to a recognized KiCad process and waits for all supplied PIDs before changing files. The IPC add-on must still enumerate and pass every process using the target installation, request a graceful KiCad shutdown, and must not replace a loaded KIFACE module in place. Optional `restart_command` starts the normal KiCad executable after the helper succeeds; no special startup flags are added. The repository does not contain the downstream live IPC add-on itself, so the package is the reusable integration surface for that add-on rather than a hard-coded plugin modification.
 
 The install directory is commonly protected:
 - Windows may require elevation for Program Files installations.

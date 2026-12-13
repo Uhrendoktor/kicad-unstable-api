@@ -17,6 +17,10 @@ The API reference is checked by CTest: every function pointer declared in `KUA_H
 
 The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
 
+## Python IPC plugin bootstrap
+
+The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version, schedule safe KIFACE deployment after host exit, and install/uninstall its native extension modules. This repository does not include the downstream IPC add-on; the bootstrap is the integration library it can import.
+
 ## Build a C extension
 
 The public header is C-compatible. A minimal CMake module can be built with:
@@ -36,12 +40,24 @@ set_target_properties(example_kua_extension PROPERTIES
 
 The loader searches for extension modules in a directory named `kicad-unstable-api/extensions` beside the proxy module. Use the platform-native module suffix: `.dll` on Windows, `.dylib` on macOS, and `.so` on Linux. Only use a disposable KiCad build/install tree while testing; the installer replaces the editor's KIFACE modules and must be treated as experimental and reversible.
 
+
+## One plugin identity for Python and C
+
+For IPC add-ons, keep the package name and release version in the
+[project] table and the extension-id/module paths in
+[tool.kicad-unstable-api] in one kua-plugin.toml file. The bootstrap reads
+that file directly. The native build generates KUA_PLUGIN_EXTENSION_ID from
+the same manifest using the kua-generate-plugin-metadata command, then
+includes <kicad_unstable_api/plugin_metadata.h>. Do not repeat the extension
+ID as a C string literal.
+
 ## Minimal extension
 
 This example logs the active document path when a primary editor frame becomes ready. It demonstrates ABI checks, the extension descriptor, borrowed context handling, opaque window handles and bounded UTF-8 output.
 
 ```c
 #include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stddef.h>
 #include <stdint.h>
@@ -95,7 +111,7 @@ static void on_editor_window_created(const KUA_EditorContext *context)
 static const KUA_ExtensionApi g_extension = {
     KUA_EXTENSION_ABI_V1,
     sizeof(KUA_ExtensionApi),
-    "org.example.kua-document-path",
+    KUA_PLUGIN_EXTENSION_ID,
     &initialize,
     &on_editor_window_created,
     NULL,
