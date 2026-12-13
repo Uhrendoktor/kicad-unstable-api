@@ -68,7 +68,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             with (
                 mock.patch.object(smoke_real_kicad.subprocess, "Popen", side_effect=start_process),
                 mock.patch.object(smoke_real_kicad.shutil, "which", return_value=None),
-                mock.patch.object(smoke_real_kicad.os, "killpg"),
+                mock.patch.object(smoke_real_kicad.os, "killpg", create=True),
             ):
                 with self.assertRaisesRegex(
                     RuntimeError, r"reported native UI failure: native-ui-failed\|editor=1"
