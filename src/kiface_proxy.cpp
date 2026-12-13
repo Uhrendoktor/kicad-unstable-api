@@ -1896,6 +1896,10 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
 {
     if (window && is_primary_editor_frame(class_id)) {
         window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
+            // KiCad may begin document teardown before wxEVT_DESTROY. Stop selection polling
+            // before the close handler proceeds, so the timer never samples partially torn-down
+            // document selection state. A vetoed close requires a fresh subscription.
+            clear_selection_observers_for_frame(window);
             destroy_overlays_for_frame(window);
             event.Skip();
         });

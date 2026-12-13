@@ -362,6 +362,13 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("KUA_UI_SELECTION_CHANGED", api)
         self.assertIn("wxWeakRef<wxWindow>", api)
         self.assertIn("std::weak_ptr<KuaSelectionObserverTimer>", api)
+
+        close_path = extract_function_body(proxy, "void notify_editor_window_created(")
+        close_hook = close_path[close_path.index("window->Bind(wxEVT_CLOSE_WINDOW"):]
+        self.assertLess(
+            close_hook.index("clear_selection_observers_for_frame(window);"),
+            close_hook.index("event.Skip();"),
+        )
         for hidden_symbol in ("TOOL_MANAGER", "TOOL_BASE", "TOOL_EVENT", "RegisterTool", "FindTool(", "MakeToolId"):
             with self.subTest(hidden_symbol=hidden_symbol):
                 self.assertNotIn(hidden_symbol, api)

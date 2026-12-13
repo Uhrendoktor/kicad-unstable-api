@@ -2630,13 +2630,15 @@ typedef struct KUA_HostApi
      * is reverted before the next sample is not reported. This is not a TOOL_MANAGER message subscription and does not
      * distinguish point-selected, added, removed, cleared or property-modified events. It never mutates selection or
      * consumes editor input. The callback may unregister itself or other observers; the host snapshots tokens and
-     * rechecks them before each callback. The timer stops after the last unsubscription and on frame destruction.
+     * rechecks them before each callback. The timer stops after the last unsubscription and when frame close begins
+     * (even if the close is later vetoed), before KiCad document teardown; a still-open frame must re-subscribe. It
+     * also stops on frame destruction.
      * @param editor_frame Live primary editor-frame handle.
      * @param callback Extension callback for KUA_UI_SELECTION_CHANGED. Query ui_selection_get_count() and
      * ui_selection_get_item_identity() during the callback to read the current copied selection snapshot.
      * @param user_data Extension-owned context pointer passed unchanged to each notification. Callbacks may occur
      * repeatedly while subscribed. Keep it alive until unobserve and any callback already in progress has returned;
-     * frame destruction also revokes the token.
+     * frame close and destruction also revoke the token.
      * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
      * or a call off the GUI thread.
      */

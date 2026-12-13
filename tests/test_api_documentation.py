@@ -303,6 +303,8 @@ class ApiDocumentationTests(unittest.TestCase):
             "KUA_UI_SELECTION_CHANGED",
             "never mutates selection",
             "GUI thread",
+            "frame close begins",
+            "even if the close is later vetoed",
             "frame destruction",
             "unregister itself or other observers",
             "snapshots tokens and rechecks them",
