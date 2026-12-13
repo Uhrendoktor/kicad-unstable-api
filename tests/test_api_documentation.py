@@ -110,7 +110,7 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn("typedef struct KUA_UiCanvasInputEvent", source)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         declaration = re.search(
-            r"(?m)^[ \\t]*uint64_t\\s*\\(\\s*\\*ui_canvas_input_subscribe\\s*\\)", host
+            r"(?m)^[ \t]*uint64_t\s*\(\s*\*ui_canvas_input_subscribe\s*\)", host
         )
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())

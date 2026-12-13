@@ -131,7 +131,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_selection_get_item_bounds` | Returns `1` after copying the selected item's bounds-availability flag and all four world-space IU coordinates; items without an initialized native bounding box receive `has_bounds=0` and zero coordinates. Returns `-1` for invalid arguments, editor/selection handles, an invalid index/item, overlapping output storage, or a calling-thread violation. No output is modified on failure. |
 | `host->ui_selection_observe` | Nonzero observer token on success; returns `0` for a null callback, invalid frame, timer-start failure, or a call off the GUI thread. |
 | `host->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
-| `host->ui_canvas_input_subscribe` | Returns a nonzero subscription token on success; returns `0` for a null callback, invalid/stale/non-primary frame, unavailable canvas/view or a call off the GUI thread. |
+| `host->ui_canvas_input_subscribe` | Nonzero subscription token on success; returns `0` for a null callback, invalid/stale/non-primary frame, unavailable canvas/view or a call off the GUI thread. |
 | `host->ui_canvas_input_unsubscribe` | Returns `1` when the subscription is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. This member does not use `0`. |
 
 ### Menu item snapshots returning `1` or `-1`
@@ -474,8 +474,7 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 | `host->ui_view_set_scale` | Set a positive finite GAL view scale and refresh. |
 | `host->ui_view_set_center` | Set the GAL view's world-space center in IU and refresh. |
 | `host->ui_view_fit_bounds` | Fit a world-space IU rectangle into the canvas with a per-side margin, then refresh; native VIEW zoom and drawing-boundary clamps still apply. |
-| `host->ui_canvas_input_subscribe` | Subscribe to pointer/mouse/keyboard events on the editor's GAL canvas subtree. |
-| `host->ui_canvas_input_unsubscribe` | Remove a native canvas input subscription. |
+
 | `host->ui_canvas_input_subscribe` | Subscribe to synchronous pointer and keyboard events targeted at the editor's GAL canvas subtree; callbacks receive copied screen, canvas-client and world-space coordinates, and return exactly 1 to consume or another value to pass through. |
 | `host->ui_canvas_input_unsubscribe` | Remove a canvas input subscription token; editor/canvas destruction and frame close also remove subscriptions. |
 
@@ -489,7 +488,7 @@ The public header also defines:
 - `KUA_AuiPaneState`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_AuiPaneState)`; the getter requires the full current struct.
 - `KUA_AuiPaneDetails`: caller-sized output snapshot. The getter accepts the original prefix size; it writes appended fields such as `is_toolbar` and `has_icon` only when the supplied `struct_size` covers them.
 - `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
-- `KUA_UiWindowEventKind`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
+- `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
 ## Known limits
 
