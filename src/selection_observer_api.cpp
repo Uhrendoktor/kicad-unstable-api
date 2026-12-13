@@ -10,6 +10,17 @@
 #include <tool/tool_base.h>
 #include <tool/tool_manager.h>
 
+// KiCad's inline TOOL_EVENT constructors call this non-exported helper. The selection observer
+// constructs only TC_MESSAGE events, whose defaults can be initialized locally without importing
+// the host library's hidden TOOL_EVENT::init symbol.
+void TOOL_EVENT::init()
+{
+    m_passEvent = m_category == TC_MESSAGE;
+    m_hasPosition = false;
+    m_forceImmediate = false;
+    m_reactivate = false;
+}
+
 namespace
 {
 
