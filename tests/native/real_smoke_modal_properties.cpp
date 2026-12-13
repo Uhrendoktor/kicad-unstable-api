@@ -992,7 +992,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     for (EDA_ITEM* selected : final_selection)
         result.fixture_selection_preserved = result.fixture_selection_preserved && selected == target;
 
-    char details[800]{};
+    // Keep the full click, modal, notebook and cleanup evidence in the validator record.
+    char details[2048]{};
     std::snprintf(
         details, sizeof(details),
         "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
