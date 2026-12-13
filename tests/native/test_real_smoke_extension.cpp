@@ -192,8 +192,7 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon || !host->overlay_polyline ||
         !host->overlay_bitmap_text || !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only ||
         !host->ui_document_get_path || !host->ui_document_get_identity || !host->ui_document_is_modified ||
-        !host->ui_view_set_scale ||
-        !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event) {
+        !host->ui_view_set_scale || !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
