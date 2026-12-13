@@ -31,7 +31,7 @@ except ImportError:  # Running the detached helper as a script.
 
 _EXTENSION_DIRECTORY = Path("kicad-unstable-api") / "extensions"
 _PLUGIN_MANIFEST_PREFIX = ".kua-plugin-"
-_PLUGIN_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+_EXTENSION_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 _VERSION_PATTERN = re.compile(r"v?\d+(?:\.\d+)*")
 _KICAD_PROCESS_NAMES = {
     "kicad", "kicad.exe", "kicad-nightly", "kicad-nightly.exe",
@@ -65,7 +65,7 @@ def _version_key(version: str) -> tuple[int, ...]:
 
 
 def _validate_extension_id(extension_id: str) -> str:
-    if not _PLUGIN_ID_PATTERN.fullmatch(extension_id):
+    if not _EXTENSION_ID_PATTERN.fullmatch(extension_id):
         raise PluginInstallError(
             "extension_id must contain only letters, digits, dots, underscores or hyphens."
         )
