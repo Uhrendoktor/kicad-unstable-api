@@ -298,8 +298,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   result.unsubscribe_ok ? 1 : 0, result.stale_unsubscribe_result, result.callbacks_stopped ? 1 : 0,
                   result.mouse_move_generated ? 1 : 0, result.right_click_generated ? 1 : 0,
                   result.key_generated ? 1 : 0, native_handlers.motion_count, native_handlers.right_down_count,
-                  native_handlers.key_down_count, native_handler_removed ? 1 : 0, menu_destroyed,
-                  stale_menu_count, probe.callback_count, result.input_ops_ok ? 1 : 0);
+                  native_handlers.key_down_count, native_handler_removed ? 1 : 0, menu_destroyed, stale_menu_count,
+                  probe.callback_count, result.input_ops_ok ? 1 : 0);
     record(result.input_ops_ok ? "canvas-input-smoke-ok" : "canvas-input-smoke-failed",
            context ? context->editor_kind : KUA_EDITOR_UNKNOWN, details);
 #else
