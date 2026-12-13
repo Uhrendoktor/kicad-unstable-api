@@ -190,20 +190,19 @@ int initialize(const KUA_HostApi* host)
     record("initialize-entered", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN));
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < sizeof(KUA_HostApi) ||
         !host->overlay_create || !host->overlay_destroy || !host->overlay_set_style || !host->overlay_line ||
-        !host->ui_window_get_handle || !host->ui_window_get_class_name ||
-        !host->overlay_circle || !host->overlay_rectangle || !host->ui_window_get_top_level_windows ||
-        !host->ui_window_observe || !host->ui_window_unobserve || !host->ui_menu_append_submenu ||
-        !host->ui_menu_insert_submenu || !host->ui_menu_bar_replace || !host->ui_view_get_scale ||
-        !host->ui_aui_pane_get_details || !host->ui_aui_pane_get_caption || !host->ui_aui_pane_set_caption ||
-        !host->ui_aui_pane_set_sizes || !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags ||
-        !host->ui_aui_save_pane_info || !host->ui_aui_load_pane_info || !host->ui_aui_maximize_pane ||
-        !host->ui_aui_restore_pane || !host->ui_aui_restore_maximized_pane || !host->ui_aui_pane_apply_preset ||
-        !host->ui_aui_pane_set_icon || !host->ui_aui_pane_clear_icon || !host->ui_view_get_center ||
-        !host->ui_view_get_screen_pixel_size || !host->ui_view_get_viewport || !host->ui_view_refresh ||
-        !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon || !host->overlay_polyline ||
-        !host->overlay_bitmap_text || !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only ||
-        !host->ui_document_get_path || !host->ui_document_get_identity || !host->ui_document_is_modified ||
-        !host->ui_view_set_scale ||
+        !host->ui_window_get_handle || !host->ui_window_get_class_name || !host->overlay_circle ||
+        !host->overlay_rectangle || !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
+        !host->ui_window_unobserve || !host->ui_menu_append_submenu || !host->ui_menu_insert_submenu ||
+        !host->ui_menu_bar_replace || !host->ui_view_get_scale || !host->ui_aui_pane_get_details ||
+        !host->ui_aui_pane_get_caption || !host->ui_aui_pane_set_caption || !host->ui_aui_pane_set_sizes ||
+        !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags || !host->ui_aui_save_pane_info ||
+        !host->ui_aui_load_pane_info || !host->ui_aui_maximize_pane || !host->ui_aui_restore_pane ||
+        !host->ui_aui_restore_maximized_pane || !host->ui_aui_pane_apply_preset || !host->ui_aui_pane_set_icon ||
+        !host->ui_aui_pane_clear_icon || !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
+        !host->ui_view_get_viewport || !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
+        !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
+        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
+        !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_view_set_scale ||
         !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
@@ -244,9 +243,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
-        document_view.document_summary_ok &&
-        document_view.view_coordinates_ok && document_view.view_invalids_ok && document_view.view_state_ok &&
-        document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
+        document_view.document_summary_ok && document_view.view_coordinates_ok && document_view.view_invalids_ok &&
+        document_view.view_state_ok && document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
         document_view.view_navigation_invalids_ok && document_view.view_layer_ops_ok &&
         document_view.view_layer_invalids_ok && document_view.selection_ok && windows.top_level_initial > 0 &&
         windows.window_observer && windows.dialog && windows.dialog_shown > 0 && windows.dialog_hidden > 0 &&
@@ -322,9 +320,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_page_label=%d|modal_fixture_selection_preserved=%d|modal_closed=%d|"
         "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
         "modal_observer_removed=%d|modal_watchdog=%d|property_grid_event_callback_property=%s",
-        frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0,
-        document_view.document_identity_ok ? 1 : 0, document_view.document_path_length,
-        document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
+        frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
+        document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
         document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
         document_view.view_state_invalids_ok ? 1 : 0, document_view.view_navigation_ok ? 1 : 0,
         document_view.view_navigation_invalids_ok ? 1 : 0, document_view.view_layer_ops_ok ? 1 : 0,
@@ -403,8 +400,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
                context->editor_kind, symbol_open_details);
     }
 
-    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp)
-    {
+    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
         const uint32_t editor_kind = context->editor_kind;
         wxWeakRef<wxWindow> weak_frame(static_cast<wxWindow*>(context->frame));
         schedule_graceful_exit(editor_kind, weak_frame);
