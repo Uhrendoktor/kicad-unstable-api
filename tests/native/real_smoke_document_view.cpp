@@ -298,7 +298,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const int primary_changes_before_stale_unobserve = observer_stats.changed;
     const int secondary_changes_before_last_unobserve = cleanup_stats.changed;
     const int32_t primary_stale_unobserve_result = state.host->ui_selection_unobserve(selection_observer);
-    state.selection_observer_cleanup_result = state.host->ui_selection_unobserve(cleanup_observer);
+    const int32_t final_unobserve_result = state.host->ui_selection_unobserve(cleanup_observer);
     state.selection_observer_cleanup_token = 0;
 #if defined(KUA_SMOKE_WITH_WX)
     // Restore the probe's original presence, then restore KiCad's original primary item.
@@ -323,16 +323,24 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 #endif
     const bool unobserve_stops_callbacks = observer_stats.reentrant_unobserve_result == 1 &&
                                            primary_stale_unobserve_result == -1 &&
-                                           state.selection_observer_cleanup_result == 1 &&
+                                           final_unobserve_result == 1 &&
                                            observer_stats.changed == primary_changes_before_stale_unobserve &&
                                            cleanup_stats.changed == secondary_changes_before_last_unobserve &&
                                            observer_stats.last_selection_count == selection_after_add &&
                                            cleanup_stats.last_selection_count == selection_before;
+
+    // Re-arm a separate observer only for the existing KIFACE-shutdown cleanup test.
+    // The timer was already proven to stop after the final unsubscribe above.
+    const uint64_t shutdown_cleanup_observer =
+        state.host->ui_selection_observe(frame_window, &on_native_selection_event,
+                                          &state.selection_observer_cleanup);
+    state.selection_observer_cleanup_token = shutdown_cleanup_observer;
+    const bool shutdown_observer_armed = shutdown_cleanup_observer != 0;
     const bool selection_ok = frame_window && selection_before >= 0 &&
                               selection_after_add == selection_before + (selection_probe_present ? 1 : 0) &&
                               selection_after_remove == selection_before && selection_count == selection_after_add &&
                               identity_ok && selection_invalids_ok && selection_restored && observer_events_ok &&
-                              unobserve_stops_callbacks;
+                              unobserve_stops_callbacks && shutdown_observer_armed;
     char selection_details[9216]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
@@ -354,7 +362,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   document_uuid_matches ? 1 : 0, sheet_path_matches ? 1 : 0, selection_invalids_ok ? 1 : 0,
                   selection_restored ? 1 : 0, observer_events_ok ? 1 : 0, observer_stats.changed,
                   observer_stats.reentrant_unobserve_result == 1 ? 1 : 0, primary_stale_unobserve_result == -1 ? 1 : 0,
-                  primary_callback_count_ok ? 1 : 0, unobserve_stops_callbacks ? 1 : 0,
+                  primary_callback_count_ok ? 1 : 0,
                   cleanup_stats.changed == 2 ? 1 : 0, cleanup_stats.last_selection_count == selection_before ? 1 : 0,
                   expected_sheet_instances, expected_sheet_path.c_str(), selected_sheet_path);
     record(selection_ok ? "selection-ready" : "selection-failed", context->editor_kind, selection_details);
