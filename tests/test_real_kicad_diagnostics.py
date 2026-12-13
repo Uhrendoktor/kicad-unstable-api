@@ -44,8 +44,11 @@ def make_editor_log(editor: str, kind: int) -> str:
         "second_click_timer_started=1|second_click_callback_entered=1|"
         "second_click_canvas_available=1|second_click_mouse_click_sent=1|"
         "second_click_mouse_down_seen=1|second_click_mouse_up_seen=1|"
-        "second_click_event_filter_seen=1|second_click_event_object_matches_canvas=1|"
-        "second_click_event_position_matched=1|second_click_system_dclick_ms=500|"
+        "second_click_event_filter_seen=1|second_click_event_object_is_gl_child=1|"
+        "second_click_event_position_matched=1|second_click_parent_monitor_registered=1|"
+        "second_click_parent_event_seen=1|second_click_parent_event_is_gl_child=1|"
+        "second_click_parent_event_position_matched=1|second_click_parent_monitor_removed=1|"
+        "second_click_system_dclick_ms=500|"
         "second_click_system_dclick_x=8|second_click_system_dclick_y=8|"
         "second_click_callback_delta_ms=150|"
         "dialog=1|class=1|top_level=1|notebook=1|identity=1|"
@@ -174,15 +177,27 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         ):
             validate_diagnostics(self.diagnostics_dir)
 
-    def test_rejects_modal_dialog_when_double_click_event_targets_another_window(self) -> None:
+    def test_rejects_modal_dialog_when_native_double_click_is_not_from_gl_canvas_child(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
         content = path.read_text(encoding="utf-8").replace(
-            "|second_click_event_object_matches_canvas=1",
-            "|second_click_event_object_matches_canvas=0",
+            "|second_click_event_object_is_gl_child=1",
+            "|second_click_event_object_is_gl_child=0",
         )
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(
-            DiagnosticsValidationError, "second_click_event_object_matches_canvas=1"
+            DiagnosticsValidationError, "second_click_event_object_is_gl_child=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_parent_gal_handler_did_not_receive_posted_double_click(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_parent_event_seen=1",
+            "|second_click_parent_event_seen=0",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_parent_event_seen=1"
         ):
             validate_diagnostics(self.diagnostics_dir)
 
