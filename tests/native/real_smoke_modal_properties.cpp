@@ -13,6 +13,7 @@
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/utils.h>
 #include <footprint.h>
+#include <sch_edit_frame.h>
 #include <sch_symbol.h>
 #endif
 
@@ -203,21 +204,45 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
     EDA_DRAW_FRAME* frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     EDA_ITEM* target = nullptr;
-    if (context->editor_kind == KUA_EDITOR_SCHEMATIC) {
-        if (SCH_SCREEN* screen = static_cast<SCH_SCREEN*>(frame->GetScreen()))
-            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
-                target = item;
-                break;
+    SCH_EDIT_FRAME* schematic_frame =
+        context->editor_kind == KUA_EDITOR_SCHEMATIC ? static_cast<SCH_EDIT_FRAME*>(context->frame) : nullptr;
+    PCB_BASE_FRAME* pcb_frame =
+        context->editor_kind == KUA_EDITOR_PCB ? static_cast<PCB_BASE_FRAME*>(context->frame) : nullptr;
+
+    // The extension's window-created callback can run before KiCad has processed
+    // the command-line document-open event. Pump the GUI queue until the actual
+    // fixture item is present rather than treating the initial empty screen as
+    // a loaded document.
+    const auto item_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    int item_lookup_attempts = 0;
+
+    while (!target && std::chrono::steady_clock::now() < item_deadline) {
+        ++item_lookup_attempts;
+
+        if (schematic_frame) {
+            if (SCH_SCREEN* screen = schematic_frame->GetScreen()) {
+                for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
+                    target = item;
+                    break;
+                }
             }
-    } else if (context->editor_kind == KUA_EDITOR_PCB) {
-        BOARD* board = static_cast<PCB_BASE_FRAME*>(frame)->GetBoard();
-        if (board && !board->Footprints().empty())
-            target = board->Footprints().front();
+        } else if (pcb_frame) {
+            BOARD* board = pcb_frame->GetBoard();
+            if (board && !board->Footprints().empty())
+                target = board->Footprints().front();
+        }
+
+        if (!target) {
+            wxTheApp->Yield(true);
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
     }
 
     result.item_found = target != nullptr;
     if (!target) {
-        record("modal-properties-failed", context->editor_kind, "fixture-item-not-found");
+        char details[192]{};
+        std::snprintf(details, sizeof(details), "fixture-item-not-found|attempts=%d", item_lookup_attempts);
+        record("modal-properties-failed", context->editor_kind, details);
         return result;
     }
 
