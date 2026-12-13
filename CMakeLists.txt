@@ -46,6 +46,14 @@ if(KUA_SMOKE_WITH_WX)
     target_compile_features(kua_real_smoke_extension PRIVATE cxx_std_20)
     target_compile_definitions(kua_real_smoke_extension PRIVATE KUA_SMOKE_WITH_WX=1)
     target_link_libraries(kua_real_smoke_extension PRIVATE ${wxWidgets_LIBRARIES})
+
+    # The Linux-only raw GDK event probe needs GTK's public include and link
+    # flags; the KiCad compile database does not include gtk/gtk.h directly.
+    if(UNIX AND NOT APPLE)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+        target_link_libraries(kua_real_smoke_extension PRIVATE PkgConfig::GTK3)
+    endif()
 endif()
 
 # Compile the production KIFACE forwarding adapter against a narrow test-only
