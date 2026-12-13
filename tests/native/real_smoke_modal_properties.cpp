@@ -79,11 +79,11 @@ bool notebook_matches(ModalState& s, uint64_t notebook)
     size_t used = 0;
     for (int32_t i = 0; i < std::max<int32_t>(0, count); ++i) {
         char label[256]{};
-        const int32_t read = s.host->ui_notebook_get_page_text(notebook, static_cast<uint32_t>(i), label, sizeof(label));
+        const int32_t read =
+            s.host->ui_notebook_get_page_text(notebook, static_cast<uint32_t>(i), label, sizeof(label));
         if (read <= 0)
             continue;
-        const int written = std::snprintf(labels + used, sizeof(labels) - used, "%s%d:%s",
-                                          used ? ";" : "", i, label);
+        const int written = std::snprintf(labels + used, sizeof(labels) - used, "%s%d:%s", used ? ";" : "", i, label);
         if (written > 0)
             used = std::min(sizeof(labels) - 1, used + static_cast<size_t>(written));
         const std::string value = lower(label);
@@ -94,9 +94,8 @@ bool notebook_matches(ModalState& s, uint64_t notebook)
         pad_connections |= value.find("pad connections") != std::string::npos;
     }
 
-    const bool match = count >= 2 &&
-                       (s.editor == KUA_EDITOR_SCHEMATIC ? general && pin_functions && pin_map
-                                                         : general && clearances && pad_connections);
+    const bool match = count >= 2 && (s.editor == KUA_EDITOR_SCHEMATIC ? general && pin_functions && pin_map
+                                                                       : general && clearances && pad_connections);
     char details[896]{};
     std::snprintf(details, sizeof(details),
                   "notebook=%llu|page_count=%d|general=%d|pin_functions=%d|pin_map=%d|"
@@ -152,8 +151,7 @@ class ModalCloseTimer final : public wxTimer
         m_dialog = dialog;
         const bool started = Start(10, wxTIMER_CONTINUOUS);
         m_state.close_timer_started = started;
-        record("modal-properties-close-timer",
-               m_state.editor,
+        record("modal-properties-close-timer", m_state.editor,
                started ? "started=1|dialog_available=1" : "started=0|dialog_available=1");
         return started;
     }
@@ -163,18 +161,14 @@ class ModalCloseTimer final : public wxTimer
         ++m_state.close_timer_attempts;
         wxWindow* dialog = m_dialog.get();
         if (!dialog) {
-            record("modal-properties-close-poll",
-                   m_state.editor,
-                   "dialog_available=0");
+            record("modal-properties-close-poll", m_state.editor, "dialog_available=0");
             Stop();
             return;
         }
 
         auto* shim = dynamic_cast<DIALOG_SHIM*>(dialog);
         if (!shim) {
-            record("modal-properties-close-poll",
-                   m_state.editor,
-                   "dialog_available=1|dialog_shim=0");
+            record("modal-properties-close-poll", m_state.editor, "dialog_available=1|dialog_shim=0");
             Stop();
             return;
         }
@@ -182,8 +176,7 @@ class ModalCloseTimer final : public wxTimer
         if (!shim->IsQuasiModal()) {
             if (!m_state.close_timer_poll_logged) {
                 char details[128]{};
-                std::snprintf(details, sizeof(details),
-                              "dialog_shim=1|quasi_modal=0|attempt=%u",
+                std::snprintf(details, sizeof(details), "dialog_shim=1|quasi_modal=0|attempt=%u",
                               m_state.close_timer_attempts);
                 record("modal-properties-close-poll", m_state.editor, details);
                 m_state.close_timer_poll_logged = true;
@@ -193,16 +186,12 @@ class ModalCloseTimer final : public wxTimer
 
         m_state.close_quasi_modal_observed = true;
         char details[128]{};
-        std::snprintf(details, sizeof(details),
-                      "dialog_shim=1|quasi_modal=1|attempt=%u",
-                      m_state.close_timer_attempts);
+        std::snprintf(details, sizeof(details), "dialog_shim=1|quasi_modal=1|attempt=%u", m_state.close_timer_attempts);
         record("modal-properties-close-ready", m_state.editor, details);
 
         shim->EndDialogShim(wxID_CANCEL);
         m_state.close_end_dialog_shim_called = true;
-        record("modal-properties-close-issued",
-               m_state.editor,
-               "method=EndDialogShim|return_code=wxID_CANCEL");
+        record("modal-properties-close-issued", m_state.editor, "method=EndDialogShim|return_code=wxID_CANCEL");
         Stop();
     }
 
@@ -215,9 +204,7 @@ void close_dialog_later(ModalState& s)
 {
     wxWindow* dialog = s.dialog_window.get();
     if (!s.close_timer || !dialog) {
-        record("modal-properties-close-timer",
-               s.editor,
-               "started=0|timer_available=0");
+        record("modal-properties-close-timer", s.editor, "started=0|timer_available=0");
         return;
     }
 
@@ -255,8 +242,7 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
     std::set<uint64_t> visited;
     const uint64_t candidate_notebook = find_notebook(*s, window, 0, visited);
     char candidate_details[192]{};
-    std::snprintf(candidate_details, sizeof(candidate_details),
-                  "window=%llu|notebook_match=%d",
+    std::snprintf(candidate_details, sizeof(candidate_details), "window=%llu|notebook_match=%d",
                   static_cast<unsigned long long>(window), candidate_notebook ? 1 : 0);
     record("modal-properties-dialog-candidate", s->editor, candidate_details);
     if (!candidate_notebook)
@@ -526,12 +512,12 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
                       "canvas_screen_x=%d|canvas_screen_y=%d|canvas_w=%d|canvas_h=%d|"
                       "mapped_canvas_x=%d|mapped_canvas_y=%d|x=%d|y=%d|expected_x=%d|expected_y=%d|"
                       "position_matched=%d|dclick_time_ms=%d|dclick_x=%d|dclick_y=%d|ancestors=%s",
-                      phase_name, event_type_name, event.GetId(), event_class, event_name, canvas->GetId(), gl_child ? 1 : 0,
-                      event_window_screen.x, event_window_screen.y, event_window_size.x, event_window_size.y,
-                      diagnostic_event_global.x, diagnostic_event_global.y, m_probe.target_global_x,
-                      m_probe.target_global_y, canvas_screen.x, canvas_screen.y, canvas_size.x, canvas_size.y,
-                      diagnostic_mapped_canvas_position.x, diagnostic_mapped_canvas_position.y, position.x, position.y,
-                      m_probe.screen_x, m_probe.screen_y, position_matches ? 1 : 0,
+                      phase_name, event_type_name, event.GetId(), event_class, event_name, canvas->GetId(),
+                      gl_child ? 1 : 0, event_window_screen.x, event_window_screen.y, event_window_size.x,
+                      event_window_size.y, diagnostic_event_global.x, diagnostic_event_global.y,
+                      m_probe.target_global_x, m_probe.target_global_y, canvas_screen.x, canvas_screen.y, canvas_size.x,
+                      canvas_size.y, diagnostic_mapped_canvas_position.x, diagnostic_mapped_canvas_position.y,
+                      position.x, position.y, m_probe.screen_x, m_probe.screen_y, position_matches ? 1 : 0,
                       m_probe.second_click_system_dclick_ms, m_probe.second_click_system_dclick_x,
                       m_probe.second_click_system_dclick_y, ancestors);
         record("modal-properties-event-filter", m_editor_kind, details);
@@ -758,13 +744,11 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
                   "event_filter_seen=%d|event_object_is_gl_child=%d|position_matched=%d|"
                   "event_id=%d|event_x=%d|event_y=%d|screen_x=%d|screen_y=%d|"
                   "target_global_x=%d|target_global_y=%d",
-                  first_mouse_move ? 1 : 0, first_mouse_click ? 1 : 0,
-                  probe.first_click_mouse_down_seen ? 1 : 0, probe.first_click_mouse_up_seen ? 1 : 0,
-                  probe.first_click_event_filter_seen ? 1 : 0,
-                  probe.first_click_event_object_is_gl_child ? 1 : 0,
-                  probe.first_click_event_position_matched ? 1 : 0,
-                  probe.first_click_event_filter_id, probe.first_click_event_filter_x,
-                  probe.first_click_event_filter_y, x, y, global_point.x, global_point.y);
+                  first_mouse_move ? 1 : 0, first_mouse_click ? 1 : 0, probe.first_click_mouse_down_seen ? 1 : 0,
+                  probe.first_click_mouse_up_seen ? 1 : 0, probe.first_click_event_filter_seen ? 1 : 0,
+                  probe.first_click_event_object_is_gl_child ? 1 : 0, probe.first_click_event_position_matched ? 1 : 0,
+                  probe.first_click_event_filter_id, probe.first_click_event_filter_x, probe.first_click_event_filter_y,
+                  x, y, global_point.x, global_point.y);
     record("modal-properties-first-click-events", editor_kind, first_click_event_details);
     probe.first_click_sent_at = std::chrono::steady_clock::now();
 
