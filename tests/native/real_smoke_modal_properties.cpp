@@ -15,6 +15,7 @@
 #include <wx/event.h>
 #include <wx/eventfilter.h>
 #include <wx/timer.h>
+#include <wx/uiaction.h>
 #include <wx/utils.h>
 #include <footprint.h>
 #include <sch_edit_frame.h>
@@ -194,8 +195,7 @@ struct DoubleClickProbe
     bool first_click_target_selected{};
     bool second_click_callback_entered{};
     bool second_click_canvas_available{};
-    bool second_click_event_processed{};
-    bool second_click_event_skipped{};
+    bool second_click_mouse_click_sent{};
     bool second_click_event_filter_seen{};
     bool second_click_event_position_matched{};
     int32_t second_click_event_filter_id{-1};
@@ -259,6 +259,8 @@ class CanvasDoubleClickTimer final : public wxTimer
         return StartOnce(100);
     }
 
+    wxUIActionSimulator& Simulator() { return m_simulator; }
+
     void Notify() override
     {
         m_probe.second_click_callback_entered = true;
@@ -271,23 +273,14 @@ class CanvasDoubleClickTimer final : public wxTimer
         }
 
         m_probe.second_click_canvas_available = true;
-        wxMouseEvent event(wxEVT_LEFT_DCLICK);
-        event.m_x = m_probe.screen_x;
-        event.m_y = m_probe.screen_y;
-        event.SetEventObject(canvas);
-        event.SetId(canvas->GetId());
-        record("modal-properties-second-click-callback", m_editor_kind,
-               "entered=1|canvas_available=1|dispatch=wx-handler-ProcessEvent");
-        // Use wxWindow's public wrapper so dispatch follows the currently
-        // installed event-handler chain, including any pushed handlers. The
-        // watchdog is already active if the action opens a quasi-modal dialog.
-        const bool processed = canvas->ProcessWindowEvent(event);
-        const bool skipped = event.GetSkipped();
-        m_probe.second_click_event_processed = processed;
-        m_probe.second_click_event_skipped = skipped;
+        // The first click was sent through the same platform simulator and
+        // already selected the fixture item. A second native click at the
+        // same screen point lets wx/OS produce the genuine double-click event.
+        const bool sent = m_simulator.MouseClick(wxMOUSE_BTN_LEFT);
+        m_probe.second_click_mouse_click_sent = sent;
         char result[128]{};
-        std::snprintf(result, sizeof(result), "entered=1|canvas_available=1|handler_returned=1|processed=%d|skipped=%d",
-                      processed ? 1 : 0, skipped ? 1 : 0);
+        std::snprintf(result, sizeof(result), "entered=1|canvas_available=1|mouse_click_sent=%d",
+                      sent ? 1 : 0);
         record("modal-properties-second-click-callback", m_editor_kind, result);
     }
 
@@ -295,10 +288,12 @@ class CanvasDoubleClickTimer final : public wxTimer
     uint32_t m_editor_kind{};
     DoubleClickProbe& m_probe;
     wxWeakRef<wxWindow> m_canvas;
+    wxUIActionSimulator m_simulator;
 };
 
 bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, wxWindow* canvas, KIGFX::VIEW* view,
-                                  const EDA_ITEM* target, DoubleClickProbe& probe)
+                                  const EDA_ITEM* target, wxUIActionSimulator& simulator,
+                                  DoubleClickProbe& probe)
 {
     if (!canvas || !view || !target)
         return false;
@@ -319,21 +314,15 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     }
 
     canvas->SetFocus();
+    const wxPoint client_point(x, y);
+    const wxPoint screen_point = canvas->ClientToScreen(client_point);
+    if (!simulator.MouseMove(screen_point) || !simulator.MouseClick(wxMOUSE_BTN_LEFT)) {
+        record("modal-properties-input-failed", editor_kind, "platform-mouse-simulator-first-click-failed");
+        return false;
+    }
 
-    auto postMouseEvent = [canvas, x, y](wxEventType type) {
-        wxMouseEvent event(type);
-        event.m_x = x;
-        event.m_y = y;
-        event.SetEventObject(canvas);
-        event.SetId(canvas->GetId());
-        wxPostEvent(canvas, event);
-    };
-
-    // Deliver the first native click separately so the selection tool can
-    // process its hit test before the dispatcher receives the double-click.
-    postMouseEvent(wxEVT_LEFT_DOWN);
-    postMouseEvent(wxEVT_LEFT_UP);
-
+    // Pump the platform-generated first click completely before scheduling
+    // the second click; its hit-test must select exactly the fixture item.
     for (int i = 0; i < 3; ++i) {
         wxTheApp->Yield(true);
         wxTheApp->ProcessIdle();
@@ -352,13 +341,13 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
                   probe.first_click_target_selected ? 1 : 0);
     record("modal-properties-first-click", editor_kind, click_details);
 
-    // The caller schedules a one-shot wxTimer after arming its watchdog.
-    // The callback posts a normal wx mouse event to the borrowed wxWindow;
-    // no KiCad concrete canvas RTTI or hidden member function is required.
+    // The caller arms a watchdog and schedules the second platform click.
+    // The OS/wx click recognizer, not a synthetic wxMouseEvent, must identify
+    // the second click as wxEVT_LEFT_DCLICK on the GAL canvas.
     probe.screen_x = x;
     probe.screen_y = y;
 
-    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,watchdog-armed-wx-timer,wx-post-dclick",
+    std::strncat(details, "|sequence=platform-mouse-move,platform-left-click,yield,process-idle,watchdog-armed-wx-timer,platform-left-click",
                  sizeof(details) - std::strlen(details) - 1);
     record("modal-properties-double-click", editor_kind, details);
     return true;
@@ -429,7 +418,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         wxEvtHandler::AddFilter(&event_filter);
         result.input_dispatched =
             send_properties_double_click(context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
-                                         static_cast<KIGFX::VIEW*>(context->view), target, click_probe);
+                                         static_cast<KIGFX::VIEW*>(context->view), target,
+                                         click_dispatcher.Simulator(), click_probe);
         result.first_click_selection_count = click_probe.first_click_selection_count;
         result.first_click_contains_target = click_probe.first_click_contains_target;
         result.first_click_target_selected = click_probe.first_click_target_selected;
@@ -451,8 +441,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         wxEvtHandler::RemoveFilter(&event_filter);
         result.second_click_callback_entered = click_probe.second_click_callback_entered;
         result.second_click_canvas_available = click_probe.second_click_canvas_available;
-        result.second_click_event_processed = click_probe.second_click_event_processed;
-        result.second_click_event_skipped = click_probe.second_click_event_skipped;
+        result.second_click_mouse_click_sent = click_probe.second_click_mouse_click_sent;
         result.second_click_event_filter_seen = click_probe.second_click_event_filter_seen;
         result.second_click_event_position_matched = click_probe.second_click_event_position_matched;
         result.second_click_event_filter_id = click_probe.second_click_event_filter_id;
@@ -495,7 +484,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         details, sizeof(details),
         "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
         "first_target_selected=%d|second_click_timer_started=%d|second_click_callback_entered=%d|"
-        "second_click_canvas_available=%d|second_click_event_processed=%d|second_click_event_skipped=%d|"
+        "second_click_canvas_available=%d|second_click_mouse_click_sent=%d|"
         "second_click_event_filter_seen=%d|second_click_event_position_matched=%d|"
         "second_click_event_filter_id=%d|second_click_event_filter_x=%d|second_click_event_filter_y=%d|dialog=%d|"
         "class=%d|top_level=%d|notebook=%d|identity=%d|"
@@ -505,8 +494,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.item_found, result.observer_registered, result.input_dispatched, result.first_click_selection_count,
         result.first_click_contains_target ? 1 : 0, result.first_click_target_selected ? 1 : 0,
         result.second_click_timer_started ? 1 : 0, result.second_click_callback_entered ? 1 : 0,
-        result.second_click_canvas_available ? 1 : 0, result.second_click_event_processed ? 1 : 0,
-        result.second_click_event_skipped ? 1 : 0, result.second_click_event_filter_seen ? 1 : 0,
+        result.second_click_canvas_available ? 1 : 0, result.second_click_mouse_click_sent ? 1 : 0,
+        result.second_click_event_filter_seen ? 1 : 0,
         result.second_click_event_position_matched ? 1 : 0, result.second_click_event_filter_id,
         result.second_click_event_filter_x, result.second_click_event_filter_y, result.dialog_seen,
         result.dialog_class_matched, result.top_level_dialog_found, result.notebook_found,
@@ -519,7 +508,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
                          result.first_click_target_selected && result.second_click_timer_started &&
                          result.second_click_callback_entered && result.second_click_canvas_available &&
-                         result.second_click_event_processed && result.second_click_event_filter_seen &&
+                         result.second_click_mouse_click_sent && result.second_click_event_filter_seen &&
                          result.second_click_event_position_matched && result.dialog_seen &&
                          result.top_level_dialog_found && result.notebook_found && result.notebook_identity_matched &&
                          result.page_added > 0 && result.page_count_after == result.page_count_before + 1 &&
