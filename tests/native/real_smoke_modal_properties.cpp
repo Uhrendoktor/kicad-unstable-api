@@ -16,6 +16,7 @@
 #include <wx/utils.h>
 #include <footprint.h>
 #include <sch_edit_frame.h>
+#include <class_draw_panel_gal.h>
 #include <sch_symbol.h>
 #include <view/view.h>
 #endif
@@ -249,13 +250,19 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
                   probe.first_click_target_selected ? 1 : 0);
     record("modal-properties-first-click", editor_kind, click_details);
 
-    // Schedule native canvas dispatch after this function returns. KiCad's
-    // Properties action runs a nested modal loop, so the caller must arm its
-    // watchdog before the callback invokes the canvas handler.
-    wxWeakRef<wxWindow> weak_canvas(canvas);
+    // Enter the public GAL canvas event path after this function returns.
+    // Its selection action opens a nested modal loop, so the caller arms the
+    // watchdog before this callback invokes EDA_DRAW_PANEL_GAL::OnEvent().
+    auto* gal_canvas = dynamic_cast<EDA_DRAW_PANEL_GAL*>(canvas);
+    if (!gal_canvas) {
+        record("modal-properties-input-failed", editor_kind, "canvas_type_mismatch=1");
+        return false;
+    }
+
+    wxWeakRef<EDA_DRAW_PANEL_GAL> weak_canvas(gal_canvas);
     DoubleClickProbe* probe_state = &probe;
     wxTheApp->CallAfter([weak_canvas, x, y, probe_state]() mutable {
-        wxWindow* target_canvas = weak_canvas.get();
+        EDA_DRAW_PANEL_GAL* target_canvas = weak_canvas.get();
         if (!target_canvas || !probe_state)
             return;
 
@@ -264,13 +271,14 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
         event.m_y = y;
         event.SetEventObject(target_canvas);
         event.SetId(target_canvas->GetId());
-        probe_state->second_click_event_processed = target_canvas->GetEventHandler()->ProcessEvent(event);
+        target_canvas->OnEvent(event);
+        probe_state->second_click_event_processed = true;
     });
     probe.second_click_event_posted = true;
 
     record("modal-properties-second-click", editor_kind, "second_click_event_posted=1");
 
-    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,call-after-canvas-left-dclick",
+    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,call-after-gal-canvas-on-event",
                  sizeof(details) - std::strlen(details) - 1);
     record("modal-properties-double-click", editor_kind, details);
     return true;
