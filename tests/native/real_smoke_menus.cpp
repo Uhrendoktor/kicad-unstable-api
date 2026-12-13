@@ -437,9 +437,8 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     char menu_snapshot_checks[192]{};
     std::snprintf(menu_snapshot_checks, sizeof(menu_snapshot_checks),
                   "submenu=%d|radio=%d|normal=%d|separator=%d|check=%d|short=%d|invalid=%d",
-                  append_submenu_snapshot_ok ? 1 : 0, radio_snapshot_ok ? 1 : 0,
-                  normal_snapshot_ok ? 1 : 0, separator_snapshot_ok ? 1 : 0,
-                  check_snapshot_ok ? 1 : 0, short_buffer_unchanged ? 1 : 0,
+                  append_submenu_snapshot_ok ? 1 : 0, radio_snapshot_ok ? 1 : 0, normal_snapshot_ok ? 1 : 0,
+                  separator_snapshot_ok ? 1 : 0, check_snapshot_ok ? 1 : 0, short_buffer_unchanged ? 1 : 0,
                   invalid_index_unchanged ? 1 : 0);
     record("menu-snapshot-checks", context->editor_kind, menu_snapshot_checks);
     const int32_t menu_toggle_delete = menu ? state.host->ui_menu_delete(menu, smoke_toggle_id) : -1;
