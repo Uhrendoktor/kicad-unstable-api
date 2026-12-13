@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
@@ -15,6 +16,7 @@
 #include <footprint.h>
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
+#include <view/view.h>
 #endif
 
 namespace kua::smoke
@@ -182,14 +184,36 @@ class ModalWatchdog final : public wxTimer
     ModalState& m_state;
 };
 
-void send_properties_key(wxWindow* canvas)
+bool send_properties_double_click(uint32_t editor_kind, wxWindow* canvas, KIGFX::VIEW* view,
+                                 const EDA_ITEM* target)
 {
+    if (!canvas || !view || !target)
+        return false;
+
+    const VECTOR2I world_point = target->GetBoundingBox().Centre();
+    const VECTOR2D screen_point = view->ToScreen(VECTOR2D(world_point));
+    const VECTOR2I screen_size = view->GetScreenPixelSize();
+    const int x = static_cast<int>(std::lround(screen_point.x));
+    const int y = static_cast<int>(std::lround(screen_point.y));
+
+    char details[192]{};
+    std::snprintf(details, sizeof(details), "screen_x=%d|screen_y=%d|screen_width=%d|screen_height=%d", x, y,
+                  screen_size.x, screen_size.y);
+
+    if (x < 0 || y < 0 || x >= screen_size.x || y >= screen_size.y) {
+        record("modal-properties-input-failed", editor_kind, details);
+        return false;
+    }
+
     canvas->SetFocus();
-    wxKeyEvent event(wxEVT_CHAR);
-    event.m_keyCode = 'E';
-    event.m_uniChar = 'E';
+    wxMouseEvent event(wxEVT_LEFT_DCLICK);
+    event.m_x = x;
+    event.m_y = y;
     event.SetEventObject(canvas);
     wxPostEvent(canvas, event);
+
+    record("modal-properties-double-click", editor_kind, details);
+    return true;
 }
 } // namespace
 #endif
@@ -236,14 +260,6 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         record("modal-properties-failed", context->editor_kind, "editor-selection-not-empty-at-start");
         return result;
     }
-    selection.Clear();
-    selection.SetIsHover(false);
-    selection.Add(target);
-    target->SetFlags(SELECTED);
-    if (selection.GetSize() != 1 || selection.Front() != target) {
-        record("modal-properties-failed", context->editor_kind, "fixture-item-selection-failed");
-        return result;
-    }
 
     ModalState state{};
     state.host = runtime_state.host;
@@ -258,15 +274,19 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     result.observer_registered = observer != 0;
     if (observer) {
         ModalWatchdog watchdog(state);
-        watchdog.StartOnce(10000);
-        send_properties_key(static_cast<wxWindow*>(context->canvas));
+        result.input_dispatched = send_properties_double_click(
+            context->editor_kind, static_cast<wxWindow*>(context->canvas),
+            static_cast<KIGFX::VIEW*>(context->view), target);
 
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
-        while (!state.destroyed && std::chrono::steady_clock::now() < deadline) {
-            wxTheApp->Yield(true);
-            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        if (result.input_dispatched) {
+            watchdog.StartOnce(10000);
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
+            while (!state.destroyed && std::chrono::steady_clock::now() < deadline) {
+                wxTheApp->Yield(true);
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            watchdog.Stop();
         }
-        watchdog.Stop();
         for (int i = 0; i < 4; ++i) {
             wxYieldIfNeeded();
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -296,26 +316,23 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.observer_removed = state.host->ui_window_unobserve(observer);
     }
 
-    selection.Clear();
-    target->ClearFlags(SELECTED);
-    selection.SetIsHover(false);
     frame->GetCanvas()->Refresh();
-    result.selection_restored = selection.Empty() && !target->IsSelected();
+    result.selection_restored = frame->GetCurrentSelection().Empty() && !target->IsSelected();
 
     char details[640]{};
     std::snprintf(details, sizeof(details),
-                  "item=%d|observer=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
+                  "item=%d|observer=%d|input=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
                   "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
                   "page_stale=%d|observer_removed=%d|watchdog=%d",
-                  result.item_found, result.observer_registered, result.dialog_seen, result.dialog_class_matched,
+                  result.item_found, result.observer_registered, result.input_dispatched, result.dialog_seen, result.dialog_class_matched,
                   result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
                   result.page_count_before, result.page_added, result.page_count_after,
                   result.page_selection == result.page_count_before, result.page_label_matched,
                   result.selection_restored, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
                   result.page_stale, result.observer_removed, result.watchdog_fired);
 
-    const bool success = result.item_found && result.observer_registered && result.dialog_seen &&
+    const bool success = result.item_found && result.observer_registered && result.input_dispatched && result.dialog_seen &&
                          result.top_level_dialog_found && result.notebook_found && result.notebook_identity_matched &&
                          result.page_added > 0 && result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&

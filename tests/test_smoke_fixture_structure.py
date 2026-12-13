@@ -71,8 +71,11 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             "PCB_BASE_FRAME*>(context->frame)",
             "screen->Items().OfType(SCH_SYMBOL_T)",
             "board->Footprints().front()",
-            "selection.Add(target)",
-            "target->ClearFlags(SELECTED)",
+            "send_properties_double_click",
+            "target->GetBoundingBox().Centre()",
+            "view->ToScreen(VECTOR2D(world_point))",
+            "wxEVT_LEFT_DCLICK",
+            "result.input_dispatched",
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, source)
@@ -84,6 +87,11 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             "board->Add(",
             "schematic_screen->Remove(",
             "board->Remove(",
+            "selection.Add(target)",
+            "target->SetFlags(SELECTED)",
+            "target->ClearFlags(SELECTED)",
+            "send_properties_key(",
+            "wxEVT_CHAR",
         ):
             with self.subTest(hidden_boundary_call=hidden_boundary_call):
                 self.assertNotIn(hidden_boundary_call, source)

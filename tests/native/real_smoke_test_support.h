@@ -156,6 +156,7 @@ struct ModalPropertiesSmokeResult
 {
     bool item_found{};
     bool observer_registered{};
+    bool input_dispatched{};
     bool dialog_seen{};
     bool dialog_class_matched{};
     bool top_level_dialog_found{};
