@@ -332,11 +332,11 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.first_click_target_selected ? 1 : 0, modal.dialog_seen ? 1 : 0, modal.top_level_dialog_found ? 1 : 0,
         modal.notebook_found ? 1 : 0, modal.notebook_identity_matched ? 1 : 0, modal.second_click_timer_started ? 1 : 0,
         modal.second_click_callback_entered ? 1 : 0, modal.second_click_canvas_available ? 1 : 0,
-        modal.second_click_event_processed ? 1 : 0, modal.second_click_event_skipped ? 1 : 0,
-        modal.page_added, modal.page_count_after,
-        modal.page_selection == modal.page_count_before ? 1 : 0, modal.page_label_matched ? 1 : 0,
-        modal.selection_restored ? 1 : 0, modal.dialog_destroyed ? 1 : 0, modal.dialog_stale, modal.notebook_stale,
-        modal.page_stale, modal.observer_removed, modal.watchdog_fired ? 1 : 0, state.property_grid_event_property);
+        modal.second_click_event_processed ? 1 : 0, modal.second_click_event_skipped ? 1 : 0, modal.page_added,
+        modal.page_count_after, modal.page_selection == modal.page_count_before ? 1 : 0,
+        modal.page_label_matched ? 1 : 0, modal.selection_restored ? 1 : 0, modal.dialog_destroyed ? 1 : 0,
+        modal.dialog_stale, modal.notebook_stale, modal.page_stale, modal.observer_removed,
+        modal.watchdog_fired ? 1 : 0, state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)

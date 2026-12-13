@@ -286,8 +286,7 @@ class CanvasDoubleClickTimer final : public wxTimer
         m_probe.second_click_event_processed = processed;
         m_probe.second_click_event_skipped = skipped;
         char result[128]{};
-        std::snprintf(result, sizeof(result),
-                      "entered=1|canvas_available=1|handler_returned=1|processed=%d|skipped=%d",
+        std::snprintf(result, sizeof(result), "entered=1|canvas_available=1|handler_returned=1|processed=%d|skipped=%d",
                       processed ? 1 : 0, skipped ? 1 : 0);
         record("modal-properties-second-click-callback", m_editor_kind, result);
     }
@@ -508,9 +507,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.second_click_timer_started ? 1 : 0, result.second_click_callback_entered ? 1 : 0,
         result.second_click_canvas_available ? 1 : 0, result.second_click_event_processed ? 1 : 0,
         result.second_click_event_skipped ? 1 : 0, result.second_click_event_filter_seen ? 1 : 0,
-        result.second_click_event_position_matched ? 1 : 0,
-        result.second_click_event_filter_id, result.second_click_event_filter_x, result.second_click_event_filter_y,
-        result.dialog_seen, result.dialog_class_matched, result.top_level_dialog_found, result.notebook_found,
+        result.second_click_event_position_matched ? 1 : 0, result.second_click_event_filter_id,
+        result.second_click_event_filter_x, result.second_click_event_filter_y, result.dialog_seen,
+        result.dialog_class_matched, result.top_level_dialog_found, result.notebook_found,
         result.notebook_identity_matched, result.page_count_before, result.page_added, result.page_count_after,
         result.page_selection == result.page_count_before, result.page_label_matched, result.selection_restored,
         result.dialog_destroyed, result.dialog_stale, result.notebook_stale, result.page_stale, result.observer_removed,
