@@ -114,6 +114,11 @@ class SmokeFixtureStructureTests(unittest.TestCase):
         self.assertIn("wizard->EndModal(wxID_CANCEL)", source)
         self.assertIn("startup-wizard-dismissed", source)
         self.assertIn("run_window_smoke_now(&live_context)", source)
+        timer_notify = source.split("void Notify() override", maxsplit=1)[1].split("private:", maxsplit=1)[0]
+        self.assertLess(
+            timer_notify.index("dismiss_startup_wizard()"),
+            timer_notify.index("fixture_item_available(live_context)"),
+        )
         self.assertNotIn("run_window_smoke_now(context)", on_window)
         self.assertNotIn("wxTheApp->Yield", on_window)
 
