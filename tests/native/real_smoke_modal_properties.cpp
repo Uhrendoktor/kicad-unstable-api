@@ -252,6 +252,7 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     record("modal-properties-first-click", editor_kind, click_details);
 
     // Schedule native canvas dispatch outside this function. KiCad's
+    // quasi-modal loop must be entered only after its watchdog is active.
     // Properties action enters a quasi-modal loop, so the caller must start
     // its watchdog before the callback invokes the canvas handler.
     wxWeakRef<wxWindow> weak_canvas(canvas);
