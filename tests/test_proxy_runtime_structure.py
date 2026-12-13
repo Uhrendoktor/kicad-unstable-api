@@ -364,7 +364,10 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("std::weak_ptr<KuaSelectionObserverTimer>", api)
 
         close_path = extract_function_body(proxy, "void notify_editor_window_created(")
-        close_hook = close_path[close_path.index("window->Bind(wxEVT_CLOSE_WINDOW"):]
+        # Symbol Editor now has its own earlier close hook. Selection observers
+        # belong only to the primary document editor close hook below.
+        primary_close = close_path[close_path.index("if (window && is_primary_editor_frame(class_id))"):]
+        close_hook = primary_close[primary_close.index("window->Bind(wxEVT_CLOSE_WINDOW"):]
         self.assertLess(
             close_hook.index("clear_selection_observers_for_frame(window);"),
             close_hook.index("event.Skip();"),
@@ -470,10 +473,13 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         header = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
         runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
 
-        self.assertLess(header.index("void (*shutdown)(void);"),
-                        header.index("on_symbol_editor_window_created"))
-        self.assertLess(header.index("on_symbol_editor_window_created"),
-                        header.index("on_symbol_editor_window_closed"))
+        extension = header.split("typedef struct KUA_ExtensionApi", 1)[1].split(
+            "} KUA_ExtensionApi;", 1
+        )[0]
+        self.assertLess(extension.index("void (*shutdown)(void);"),
+                        extension.index("void (*on_symbol_editor_window_created)"))
+        self.assertLess(extension.index("void (*on_symbol_editor_window_created)"),
+                        extension.index("void (*on_symbol_editor_window_closed)"))
         self.assertIn("offsetof(KUA_ExtensionApi, shutdown)", runtime)
         self.assertIn("field_end", runtime)
         self.assertIn("extension_api_has_field(extension.api, field_end)", runtime)

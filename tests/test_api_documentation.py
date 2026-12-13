@@ -79,7 +79,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 block,
             )
         )
-        self.assertEqual(len(declarations), 172)
+        self.assertEqual(len(declarations), 173)
 
         for declaration in declarations:
             function_name = declaration.group(2)
@@ -369,7 +369,14 @@ class ApiDocumentationTests(unittest.TestCase):
         )
         self.assertEqual(
             {item.group(2) for item in declarations},
-            {"initialize", "on_editor_window_created", "on_editor_reset", "shutdown"},
+            {
+                "initialize",
+                "on_editor_window_created",
+                "on_editor_reset",
+                "shutdown",
+                "on_symbol_editor_window_created",
+                "on_symbol_editor_window_closed",
+            },
         )
         for declaration in declarations:
             comment = preceding_doxygen_comment(body, declaration.start())
