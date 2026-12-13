@@ -2729,9 +2729,10 @@ typedef struct KUA_HostApi
      * @param top Required output receiving the top world-space coordinate in internal units (IU).
      * @param right Required output receiving the right world-space coordinate in internal units (IU).
      * @param bottom Required output receiving the bottom world-space coordinate in internal units (IU).
-     * @return Returns 1 after copying the bounds-availability flag and all four coordinates; returns -1 for an invalid
-     * editor handle, selection index/item, null or overlapping output storage, or a call off the GUI thread. This
-     * member does not use 0.
+     * @return Returns 1 after copying the selected item's bounds-availability flag and all four world-space IU
+     * coordinates; items without an initialized native bounding box receive has_bounds=0 and zero coordinates.
+     * Returns -1 for invalid arguments, editor/selection handles, an invalid index/item, overlapping output storage,
+     * or a calling-thread violation. No output is modified on failure.
      */
     int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index, int32_t* has_bounds, double* left,
                                             double* top, double* right, double* bottom);
