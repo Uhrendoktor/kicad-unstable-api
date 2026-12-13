@@ -233,6 +233,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         }
 
         if (!target) {
+            // KiCad attaches command-line documents through startup idle work.
+            // Yield alone can leave that idle handler pending inside this callback.
+            wxTheApp->ProcessIdle();
             wxTheApp->Yield(true);
             std::this_thread::sleep_for(std::chrono::milliseconds(50));
         }
