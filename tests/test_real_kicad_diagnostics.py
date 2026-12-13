@@ -53,7 +53,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "second_click_callback_delta_ms=150|"
         "dialog=1|class=1|top_level=1|notebook=1|identity=1|"
         "page_count_before=6|page_added=6|page_count_after=7|page_selected=1|page_label=1|"
-        "selection_restored=1|dialog_closed=1|dialog_stale=-1|notebook_stale=-1|page_stale=-1|"
+        "fixture_selection_preserved=1|dialog_closed=1|dialog_stale=-1|notebook_stale=-1|page_stale=-1|"
         "observer_removed=1|watchdog=0",
         f"submenu-ready|editor={kind}|append=1|insert=1|delete=1|"
         "parent_destroy=1|owner_destroy=1|invalids=1",
@@ -233,6 +233,17 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(
             DiagnosticsValidationError, "page insertion was not observed"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_fixture_selection_is_not_preserved(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|fixture_selection_preserved=1", "|fixture_selection_preserved=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "fixture_selection_preserved=1"
         ):
             validate_diagnostics(self.diagnostics_dir)
 
