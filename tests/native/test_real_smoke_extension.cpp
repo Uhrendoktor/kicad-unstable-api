@@ -295,8 +295,11 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_identity=%d|modal_second_click_timer_started=%d|modal_second_click_callback_entered=%d|"
         "modal_second_click_canvas_available=%d|modal_second_click_mouse_click_sent=%d|"
         "modal_second_click_mouse_down_seen=%d|modal_second_click_mouse_up_seen=%d|"
-        "modal_second_click_event_filter_seen=%d|modal_second_click_event_object_matches_canvas=%d|"
-        "modal_second_click_event_position_matched=%d|modal_second_click_event_filter_id=%d|"
+        "modal_second_click_event_filter_seen=%d|modal_second_click_event_object_is_gl_child=%d|"
+        "modal_second_click_event_position_matched=%d|modal_second_click_parent_monitor_registered=%d|"
+        "modal_second_click_parent_event_seen=%d|modal_second_click_parent_event_is_gl_child=%d|"
+        "modal_second_click_parent_event_position_matched=%d|modal_second_click_parent_monitor_removed=%d|"
+        "modal_second_click_event_filter_id=%d|"
         "modal_second_click_event_filter_x=%d|modal_second_click_event_filter_y=%d|"
         "modal_second_click_system_dclick_ms=%d|modal_second_click_system_dclick_x=%d|"
         "modal_second_click_system_dclick_y=%d|modal_second_click_callback_delta_ms=%lld|"
@@ -342,7 +345,11 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.second_click_callback_entered ? 1 : 0, modal.second_click_canvas_available ? 1 : 0,
         modal.second_click_mouse_click_sent ? 1 : 0, modal.second_click_mouse_down_seen ? 1 : 0,
         modal.second_click_mouse_up_seen ? 1 : 0, modal.second_click_event_filter_seen ? 1 : 0,
-        modal.second_click_event_object_matches_canvas ? 1 : 0, modal.second_click_event_position_matched ? 1 : 0,
+        modal.second_click_event_object_is_gl_child ? 1 : 0, modal.second_click_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_registered ? 1 : 0,
+        modal.second_click_parent_event_seen ? 1 : 0, modal.second_click_parent_event_is_gl_child ? 1 : 0,
+        modal.second_click_parent_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_removed ? 1 : 0,
         modal.second_click_event_filter_id, modal.second_click_event_filter_x, modal.second_click_event_filter_y,
         modal.second_click_system_dclick_ms, modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
         static_cast<long long>(modal.second_click_callback_delta_ms), modal.page_added,
