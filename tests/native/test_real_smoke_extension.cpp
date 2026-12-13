@@ -355,8 +355,9 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
         static_cast<long long>(modal.second_click_callback_delta_ms), modal.page_added, modal.page_count_after,
         modal.page_selection == modal.page_count_before ? 1 : 0, modal.page_label_matched ? 1 : 0,
-        modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0, modal.dialog_stale, modal.notebook_stale,
-        modal.page_stale, modal.observer_removed, modal.watchdog_fired ? 1 : 0, state.property_grid_event_property);
+        modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0, modal.dialog_stale,
+        modal.notebook_stale, modal.page_stale, modal.observer_removed, modal.watchdog_fired ? 1 : 0,
+        state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)

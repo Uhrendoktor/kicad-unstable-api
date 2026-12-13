@@ -128,15 +128,11 @@ void close_dialog_later(ModalState& s)
 
         wxDialog* native_dialog = wxDynamicCast(dialog, wxDialog);
         char details[256]{};
-        std::snprintf(details, sizeof(details),
-                      "entered=1|dialog_available=1|shown=%d|modal=%d|id=%d",
-                      dialog->IsShown() ? 1 : 0,
-                      native_dialog && native_dialog->IsModal() ? 1 : 0,
-                      dialog->GetId());
+        std::snprintf(details, sizeof(details), "entered=1|dialog_available=1|shown=%d|modal=%d|id=%d",
+                      dialog->IsShown() ? 1 : 0, native_dialog && native_dialog->IsModal() ? 1 : 0, dialog->GetId());
         const bool close_accepted = dialog->Close(true);
         const size_t used = std::strlen(details);
-        std::snprintf(details + used, sizeof(details) - used,
-                      "|close_accepted=%d", close_accepted ? 1 : 0);
+        std::snprintf(details + used, sizeof(details) - used, "|close_accepted=%d", close_accepted ? 1 : 0);
         record("modal-properties-close-callback", editor, details);
     });
 }
@@ -151,10 +147,8 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
         return;
 
     char event_details[320]{};
-    std::snprintf(event_details, sizeof(event_details),
-                  "kind=%u|class=%s|expected_class=%s|window=%llu",
-                  kind, class_name, s->expected_class ? s->expected_class : "",
-                  static_cast<unsigned long long>(window));
+    std::snprintf(event_details, sizeof(event_details), "kind=%u|class=%s|expected_class=%s|window=%llu", kind,
+                  class_name, s->expected_class ? s->expected_class : "", static_cast<unsigned long long>(window));
     record("modal-properties-window-event", s->editor, event_details);
 
     if (kind == KUA_UI_WINDOW_DESTROYING) {
@@ -212,14 +206,11 @@ class ModalWatchdog final : public wxTimer
         if (wxWindow* dialog = m_state.dialog_window.get()) {
             wxDialog* native_dialog = wxDynamicCast(dialog, wxDialog);
             char details[192]{};
-            std::snprintf(details, sizeof(details), "shown=%d|modal=%d|id=%d",
-                          dialog->IsShown() ? 1 : 0,
-                          native_dialog && native_dialog->IsModal() ? 1 : 0,
-                          dialog->GetId());
+            std::snprintf(details, sizeof(details), "shown=%d|modal=%d|id=%d", dialog->IsShown() ? 1 : 0,
+                          native_dialog && native_dialog->IsModal() ? 1 : 0, dialog->GetId());
             const bool close_accepted = dialog->Close(true);
             const size_t used = std::strlen(details);
-            std::snprintf(details + used, sizeof(details) - used,
-                          "|close_accepted=%d", close_accepted ? 1 : 0);
+            std::snprintf(details + used, sizeof(details) - used, "|close_accepted=%d", close_accepted ? 1 : 0);
             record("modal-properties-watchdog-close", m_state.editor, details);
             return;
         }
@@ -264,12 +255,10 @@ class ModalWatchdog final : public wxTimer
             std::snprintf(details, sizeof(details),
                           "class=%s|label=%s|id=%d|shown=%d|parent_class=%s|parent_id=%d|"
                           "belongs_to_editor=%d|handle=%llu|handle_class=%s|notebook_pages=%d|expected_class=%s",
-                          class_utf8.data() ? class_utf8.data() : "unknown",
-                          label_utf8.data() ? label_utf8.data() : "", window->GetId(),
-                          window->IsShown() ? 1 : 0,
-                          parent_utf8.data() ? parent_utf8.data() : "none", parent ? parent->GetId() : -1,
-                          belongs_to_editor ? 1 : 0, static_cast<unsigned long long>(handle),
-                          handle_class, matching_notebook_pages,
+                          class_utf8.data() ? class_utf8.data() : "unknown", label_utf8.data() ? label_utf8.data() : "",
+                          window->GetId(), window->IsShown() ? 1 : 0, parent_utf8.data() ? parent_utf8.data() : "none",
+                          parent ? parent->GetId() : -1, belongs_to_editor ? 1 : 0,
+                          static_cast<unsigned long long>(handle), handle_class, matching_notebook_pages,
                           m_state.expected_class ? m_state.expected_class : "");
             record("modal-properties-watchdog-dialog", m_state.editor, details);
             window->Close(true);
@@ -832,9 +821,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         static_cast<long long>(result.second_click_callback_delta_ms), result.dialog_seen, result.dialog_class_matched,
         result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
         result.page_count_before, result.page_added, result.page_count_after,
-        result.page_selection == result.page_count_before, result.page_label_matched, result.fixture_selection_preserved,
-        result.dialog_destroyed, result.dialog_stale, result.notebook_stale, result.page_stale, result.observer_removed,
-        result.watchdog_fired);
+        result.page_selection == result.page_count_before, result.page_label_matched,
+        result.fixture_selection_preserved, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
+        result.page_stale, result.observer_removed, result.watchdog_fired);
 
     const bool success =
         result.item_found && result.observer_registered && result.input_dispatched &&
