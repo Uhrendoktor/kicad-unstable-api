@@ -202,10 +202,8 @@ struct DoubleClickProbe
 class CanvasDoubleClickTimer final : public wxTimer
 {
   public:
-    CanvasDoubleClickTimer(uint32_t editor_kind, DoubleClickProbe& probe)
-        : m_editor_kind(editor_kind), m_probe(probe)
-    {
-    }
+    CanvasDoubleClickTimer(uint32_t editor_kind, DoubleClickProbe& probe) : m_editor_kind(editor_kind), m_probe(probe)
+    {}
 
     bool StartForCanvas(wxWindow* canvas)
     {
@@ -385,8 +383,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         if (result.input_dispatched) {
             watchdog.StartOnce(10000);
             result.second_click_event_posted = click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context->canvas));
-            record("modal-properties-second-click",
-                   context->editor_kind,
+            record("modal-properties-second-click", context->editor_kind,
                    result.second_click_event_posted ? "second_click_event_posted=1" : "second_click_timer_started=0");
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
             while (!state.destroyed && std::chrono::steady_clock::now() < deadline) {
