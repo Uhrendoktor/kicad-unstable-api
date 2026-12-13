@@ -185,19 +185,16 @@ void notify_extensions_symbol_editor_window_created(const KUA_EditorContext& con
     if (g_extensions_shutdown)
         return;
 
-    constexpr std::size_t field_end =
-        offsetof(KUA_ExtensionApi, on_symbol_editor_window_created) +
-        sizeof(((KUA_ExtensionApi*)nullptr)->on_symbol_editor_window_created);
+    constexpr std::size_t field_end = offsetof(KUA_ExtensionApi, on_symbol_editor_window_created) +
+                                      sizeof(((KUA_ExtensionApi*)nullptr)->on_symbol_editor_window_created);
 
     for (const auto& extension : g_extensions) {
-        if (!extension.handle || !extension.api ||
-            !extension_api_has_field(extension.api, field_end) ||
+        if (!extension.handle || !extension.api || !extension_api_has_field(extension.api, field_end) ||
             !extension.api->on_symbol_editor_window_created)
             continue;
 
         kua::proxy_internal::detail::invoke_extension_callback(
-            "on_symbol_editor_window_created",
-            extension.api->on_symbol_editor_window_created, &context);
+            "on_symbol_editor_window_created", extension.api->on_symbol_editor_window_created, &context);
     }
 }
 
@@ -206,19 +203,16 @@ void notify_extensions_symbol_editor_window_closed(uint64_t editor_frame_handle)
     if (g_extensions_shutdown)
         return;
 
-    constexpr std::size_t field_end =
-        offsetof(KUA_ExtensionApi, on_symbol_editor_window_closed) +
-        sizeof(((KUA_ExtensionApi*)nullptr)->on_symbol_editor_window_closed);
+    constexpr std::size_t field_end = offsetof(KUA_ExtensionApi, on_symbol_editor_window_closed) +
+                                      sizeof(((KUA_ExtensionApi*)nullptr)->on_symbol_editor_window_closed);
 
     for (const auto& extension : g_extensions) {
-        if (!extension.handle || !extension.api ||
-            !extension_api_has_field(extension.api, field_end) ||
+        if (!extension.handle || !extension.api || !extension_api_has_field(extension.api, field_end) ||
             !extension.api->on_symbol_editor_window_closed)
             continue;
 
         kua::proxy_internal::detail::invoke_extension_callback(
-            "on_symbol_editor_window_closed",
-            extension.api->on_symbol_editor_window_closed, editor_frame_handle);
+            "on_symbol_editor_window_closed", extension.api->on_symbol_editor_window_closed, editor_frame_handle);
     }
 }
 

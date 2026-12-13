@@ -382,10 +382,8 @@ void install_ui_window_destroy_hook(wxWindow* window)
 
         const auto frame_state = g_editor_frames.find(window);
         const bool symbol_editor =
-            frame_state != g_editor_frames.end() &&
-            frame_state->second.editor_kind == KUA_EDITOR_SYMBOL_EDITOR;
-        const uint64_t editor_handle =
-            frame_state != g_editor_frames.end() ? frame_state->second.window_handle : 0;
+            frame_state != g_editor_frames.end() && frame_state->second.editor_kind == KUA_EDITOR_SYMBOL_EDITOR;
+        const uint64_t editor_handle = frame_state != g_editor_frames.end() ? frame_state->second.window_handle : 0;
 
         invalidate_ui_window(window, true);
         if (frame_state != g_editor_frames.end()) {
@@ -564,8 +562,7 @@ uint64_t ui_symbol_editor_open(uint64_t eeschema_frame_handle)
         return 0;
 
     const auto owner_state = g_editor_frames.find(owner_frame);
-    if (owner_state == g_editor_frames.end() ||
-        owner_state->second.editor_kind != KUA_EDITOR_SCHEMATIC ||
+    if (owner_state == g_editor_frames.end() || owner_state->second.editor_kind != KUA_EDITOR_SCHEMATIC ||
         owner_state->second.class_id != FRAME_SCH || !owner_state->second.kiway)
         return 0;
 
@@ -586,15 +583,13 @@ uint64_t ui_symbol_editor_open(uint64_t eeschema_frame_handle)
             // CreateKiWindow normally registers the root synchronously. Keep
             // this fallback for a native player that was opened before KUA
             // observed its creation.
-            kua::proxy_internal::notify_editor_window_created(
-                symbol_window, FRAME_SCH_SYMBOL_EDITOR, owning_program, owning_kiway);
+            kua::proxy_internal::notify_editor_window_created(symbol_window, FRAME_SCH_SYMBOL_EDITOR, owning_program,
+                                                              owning_kiway);
             symbol_state = g_editor_frames.find(symbol_window);
         }
 
-        if (symbol_state == g_editor_frames.end() ||
-            symbol_state->second.editor_kind != KUA_EDITOR_SYMBOL_EDITOR ||
-            symbol_state->second.class_id != FRAME_SCH_SYMBOL_EDITOR ||
-            symbol_state->second.kiway != owning_kiway ||
+        if (symbol_state == g_editor_frames.end() || symbol_state->second.editor_kind != KUA_EDITOR_SYMBOL_EDITOR ||
+            symbol_state->second.class_id != FRAME_SCH_SYMBOL_EDITOR || symbol_state->second.kiway != owning_kiway ||
             !symbol_state->second.window_handle)
             return 0;
 
@@ -1985,8 +1980,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
 #if !defined(KUA_BUILD_EDITOR_PCB)
     if (window && class_id == FRAME_SCH_SYMBOL_EDITOR) {
         const auto existing = g_editor_frames.find(window);
-        if (existing != g_editor_frames.end() &&
-            existing->second.editor_kind == KUA_EDITOR_SYMBOL_EDITOR)
+        if (existing != g_editor_frames.end() && existing->second.editor_kind == KUA_EDITOR_SYMBOL_EDITOR)
             return;
 
         auto* draw_frame = dynamic_cast<EDA_DRAW_FRAME*>(window);
@@ -2036,8 +2030,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
                 return;
 
             const auto frame_state = g_editor_frames.find(live_window);
-            if (frame_state == g_editor_frames.end() ||
-                frame_state->second.editor_kind != KUA_EDITOR_SYMBOL_EDITOR ||
+            if (frame_state == g_editor_frames.end() || frame_state->second.editor_kind != KUA_EDITOR_SYMBOL_EDITOR ||
                 frame_state->second.window_handle != root_handle)
                 return;
 
@@ -2346,8 +2339,7 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
         return false;
 
     const auto frame_state = g_editor_frames.find(frame);
-    if (frame_state == g_editor_frames.end() ||
-        frame_state->second.editor_kind != kEditorKind ||
+    if (frame_state == g_editor_frames.end() || frame_state->second.editor_kind != kEditorKind ||
         !is_primary_editor_frame(frame_state->second.class_id))
         return false;
 
