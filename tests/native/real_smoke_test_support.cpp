@@ -87,8 +87,7 @@ void on_native_window_event(uint64_t window, uint32_t event_kind, void*)
 void on_native_symbol_editor_window_event(uint64_t window, uint32_t event_kind, void*)
 {
     auto& state = runtime();
-    if (event_kind != KUA_UI_WINDOW_DESTROYING || !window ||
-        window != state.symbol_editor_root_handle)
+    if (event_kind != KUA_UI_WINDOW_DESTROYING || !window || window != state.symbol_editor_root_handle)
         return;
 
     ++state.symbol_editor_destroying_events;
@@ -106,18 +105,13 @@ void on_native_symbol_editor_window_event(uint64_t window, uint32_t event_kind, 
                     ? current.host->ui_window_get_class_name(root, class_name, sizeof(class_name))
                     : -2;
             current.symbol_editor_observer_stale =
-                current.host && current.host->ui_window_unobserve
-                    ? current.host->ui_window_unobserve(observer)
-                    : -2;
+                current.host && current.host->ui_window_unobserve ? current.host->ui_window_unobserve(observer) : -2;
 
             char details[160]{};
-            std::snprintf(details, sizeof(details),
-                          "destroy_events=%d|root_stale=%d|observer_stale=%d",
-                          current.symbol_editor_destroying_events,
-                          current.symbol_editor_root_stale,
+            std::snprintf(details, sizeof(details), "destroy_events=%d|root_stale=%d|observer_stale=%d",
+                          current.symbol_editor_destroying_events, current.symbol_editor_root_stale,
                           current.symbol_editor_observer_stale);
-            record(current.symbol_editor_root_stale == -1 &&
-                           current.symbol_editor_observer_stale == -1
+            record(current.symbol_editor_root_stale == -1 && current.symbol_editor_observer_stale == -1
                        ? "symbol-editor-destroyed"
                        : "symbol-editor-destroy-failed",
                    KUA_EDITOR_SYMBOL_EDITOR, details);
