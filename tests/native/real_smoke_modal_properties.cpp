@@ -41,6 +41,7 @@ struct ModalState
     uint64_t notebook{};
     uint64_t page{};
     wxWeakRef<wxWindow> dialog_window;
+    wxWeakRef<wxWindow> editor_frame_window;
     std::set<wxWindow*> initial_windows;
     bool seen{};
     bool top_level{};
@@ -125,6 +126,14 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
     char class_name[128]{};
     if (s->host->ui_window_get_class_name(window, class_name, sizeof(class_name)) <= 0)
         return;
+
+    char event_details[320]{};
+    std::snprintf(event_details, sizeof(event_details),
+                  "kind=%u|class=%s|expected_class=%s|window=%llu",
+                  kind, class_name, s->expected_class ? s->expected_class : "",
+                  static_cast<unsigned long long>(window));
+    record("modal-properties-window-event", s->editor, event_details);
+
     if (kind == KUA_UI_WINDOW_DESTROYING) {
         if (std::strcmp(class_name, s->expected_class) == 0)
             s->destroyed = true;
@@ -178,12 +187,57 @@ class ModalWatchdog final : public wxTimer
             dialog->Close(true);
             return;
         }
+        wxWindow* editor_frame = m_state.editor_frame_window.get();
         for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
             wxWindow* window = node->GetData();
-            if (window && !m_state.initial_windows.count(window) && wxDynamicCast(window, wxDialog)) {
-                window->Close(true);
-                return;
+            if (!window || m_state.initial_windows.count(window) || !wxDynamicCast(window, wxDialog))
+                continue;
+
+            const wxClassInfo* class_info = window->GetClassInfo();
+            const wxString class_text = class_info ? wxString(class_info->GetClassName()) : wxString("wxDialog");
+            const wxScopedCharBuffer class_utf8 = class_text.utf8_str();
+            const wxString label_text = window->GetLabel();
+            const wxScopedCharBuffer label_utf8 = label_text.utf8_str();
+            wxWindow* parent = window->GetParent();
+            const wxClassInfo* parent_info = parent ? parent->GetClassInfo() : nullptr;
+            const wxString parent_text = parent_info ? wxString(parent_info->GetClassName()) : wxString("none");
+            const wxScopedCharBuffer parent_utf8 = parent_text.utf8_str();
+
+            bool belongs_to_editor = false;
+            for (wxWindow* ancestor = window; ancestor; ancestor = ancestor->GetParent()) {
+                if (ancestor == editor_frame) {
+                    belongs_to_editor = true;
+                    break;
+                }
             }
+
+            const uint64_t handle = m_state.host->ui_window_get_handle(window);
+            char handle_class[128] = "not-registered";
+            if (handle)
+                m_state.host->ui_window_get_class_name(handle, handle_class, sizeof(handle_class));
+
+            int32_t matching_notebook_pages = -1;
+            if (handle) {
+                std::set<uint64_t> visited;
+                const uint64_t notebook = find_notebook(m_state, handle, 0, visited);
+                if (notebook)
+                    matching_notebook_pages = m_state.host->ui_notebook_get_page_count(notebook);
+            }
+
+            char details[768]{};
+            std::snprintf(details, sizeof(details),
+                          "class=%s|label=%s|id=%d|shown=%d|parent_class=%s|parent_id=%d|"
+                          "belongs_to_editor=%d|handle=%llu|handle_class=%s|notebook_pages=%d|expected_class=%s",
+                          class_utf8.data() ? class_utf8.data() : "unknown",
+                          label_utf8.data() ? label_utf8.data() : "", window->GetId(),
+                          window->IsShown() ? 1 : 0,
+                          parent_utf8.data() ? parent_utf8.data() : "none", parent ? parent->GetId() : -1,
+                          belongs_to_editor ? 1 : 0, static_cast<unsigned long long>(handle),
+                          handle_class, matching_notebook_pages,
+                          m_state.expected_class ? m_state.expected_class : "");
+            record("modal-properties-watchdog-dialog", m_state.editor, details);
+            window->Close(true);
+            return;
         }
     }
 
@@ -603,6 +657,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     state.host = runtime_state.host;
     state.frame = frame_window;
     state.editor = context->editor_kind;
+    state.editor_frame_window = static_cast<wxWindow*>(context->frame);
     state.expected_class =
         context->editor_kind == KUA_EDITOR_SCHEMATIC ? "DIALOG_SYMBOL_PROPERTIES" : "DIALOG_FOOTPRINT_PROPERTIES";
     for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext())
