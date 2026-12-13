@@ -144,7 +144,7 @@ jobs:
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
   # This is the release gate for callbacks that depend on native wx event routing,
   # including vetoable PropertyGrid edits, modal Properties notebook injection,
-  # and their lifetime-safe unbinding.
+  # first-click selection, double-click dispatch and their lifetime-safe unbinding.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
