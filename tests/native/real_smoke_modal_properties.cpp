@@ -389,9 +389,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
         if (result.input_dispatched) {
             watchdog.StartOnce(10000);
-            result.second_click_event_posted = click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context->canvas));
+            result.second_click_timer_started = click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context->canvas));
             record("modal-properties-second-click", context->editor_kind,
-                   result.second_click_event_posted ? "second_click_event_posted=1" : "second_click_timer_started=0");
+                   result.second_click_timer_started ? "second_click_timer_started=1" : "second_click_timer_started=0");
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
             while (!state.destroyed && std::chrono::steady_clock::now() < deadline) {
                 wxTheApp->Yield(true);
@@ -438,7 +438,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     char details[640]{};
     std::snprintf(details, sizeof(details),
                   "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
-                  "first_target_selected=%d|second_click_event_posted=%d|second_click_callback_entered=%d|"
+                  "first_target_selected=%d|second_click_timer_started=%d|second_click_callback_entered=%d|"
                   "second_click_canvas_available=%d|second_click_event_processed=%d|dialog=%d|"
                   "class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
@@ -446,7 +446,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                   "page_stale=%d|observer_removed=%d|watchdog=%d",
                   result.item_found, result.observer_registered, result.input_dispatched,
                   result.first_click_selection_count, result.first_click_contains_target ? 1 : 0,
-                  result.first_click_target_selected ? 1 : 0, result.second_click_event_posted ? 1 : 0,
+                  result.first_click_target_selected ? 1 : 0, result.second_click_timer_started ? 1 : 0,
                   result.second_click_callback_entered ? 1 : 0, result.second_click_canvas_available ? 1 : 0,
                   result.second_click_event_processed ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
                   result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
@@ -457,7 +457,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
     const bool success = result.item_found && result.observer_registered && result.input_dispatched &&
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
-                         result.first_click_target_selected && result.second_click_event_posted &&
+                         result.first_click_target_selected && result.second_click_timer_started &&
                          result.second_click_callback_entered && result.second_click_canvas_available &&
                          result.second_click_event_processed && result.dialog_seen && result.top_level_dialog_found &&
                          result.notebook_found && result.notebook_identity_matched && result.page_added > 0 &&
