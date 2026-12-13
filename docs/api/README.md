@@ -57,6 +57,7 @@ This example logs the active document path when a primary editor frame becomes r
 
 ```c
 #include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stddef.h>
 #include <stdint.h>
@@ -106,8 +107,6 @@ static void on_editor_window_created(const KUA_EditorContext *context)
             g_host->log(1, document_uuid);
     }
 }
-
-#include <kicad_unstable_api/plugin_metadata.h>
 
 static const KUA_ExtensionApi g_extension = {
     KUA_EXTENSION_ABI_V1,
