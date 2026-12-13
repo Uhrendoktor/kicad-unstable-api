@@ -179,6 +179,9 @@ struct CanvasInputSmokeResult
     bool hit_test_ok{};
     bool pointer_move_seen{};
     bool pointer_coordinates_ok{};
+    bool mouse_move_generated{};
+    bool right_click_generated{};
+    bool key_generated{};
     bool right_down_seen{};
     bool popup_timer_started{};
     bool popup_timer_fired{};

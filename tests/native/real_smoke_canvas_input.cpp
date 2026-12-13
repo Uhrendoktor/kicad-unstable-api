@@ -194,6 +194,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
 
         const wxPoint first_global = canvas->ClientToScreen(usable_points[0]);
         const bool moved = simulator.MouseMove(first_global);
+        result.mouse_move_generated = moved;
         if (moved) {
             wxTheApp->Yield(true);
             wxTheApp->ProcessIdle();
@@ -203,12 +204,14 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         // Its timer sends Escape inside the nested popup loop so this smoke
         // remains bounded and leaves the editor ready for the keyboard check.
         const bool right_clicked = moved && simulator.MouseClick(wxMOUSE_BTN_RIGHT);
+        result.right_click_generated = right_clicked;
         wxTheApp->Yield(true);
         wxTheApp->ProcessIdle();
 
         canvas->SetFocus();
         wxTheApp->Yield(true);
         const bool key_sent = simulator.Char(WXK_F13);
+        result.key_generated = key_sent;
         if (key_sent) {
             wxTheApp->Yield(true);
             wxTheApp->ProcessIdle();
@@ -243,13 +246,16 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   "subscribed=%d|hit_test=%d|move=%d|coordinates=%d|right_down=%d|popup_timer=%d|"
                   "popup_timer_fired=%d|popup_result=%d|right_consumed=%d|key_down=%d|"
                   "key_consumed=%d|unsubscribed=%d|stale_unsubscribe=%d|callbacks_stopped=%d|"
+                  "mouse_move_generated=%d|right_click_generated=%d|key_generated=%d|"
                   "menu_destroyed=%d|stale_menu=%d|callbacks=%d|input_ok=%d",
                   result.subscription_registered ? 1 : 0, result.hit_test_ok ? 1 : 0, result.pointer_move_seen ? 1 : 0,
                   result.pointer_coordinates_ok ? 1 : 0, result.right_down_seen ? 1 : 0,
                   result.popup_timer_started ? 1 : 0, result.popup_timer_fired ? 1 : 0, result.popup_result,
                   result.right_down_consumed ? 1 : 0, result.key_down_seen ? 1 : 0, result.key_down_consumed ? 1 : 0,
                   result.unsubscribe_ok ? 1 : 0, result.stale_unsubscribe_result, result.callbacks_stopped ? 1 : 0,
-                  menu_destroyed, stale_menu_count, probe.callback_count, result.input_ops_ok ? 1 : 0);
+                  result.mouse_move_generated ? 1 : 0, result.right_click_generated ? 1 : 0,
+                  result.key_generated ? 1 : 0, menu_destroyed, stale_menu_count, probe.callback_count,
+                  result.input_ops_ok ? 1 : 0);
     record(result.input_ops_ok ? "canvas-input-smoke-ok" : "canvas-input-smoke-failed",
            context ? context->editor_kind : KUA_EDITOR_UNKNOWN, details);
 #else

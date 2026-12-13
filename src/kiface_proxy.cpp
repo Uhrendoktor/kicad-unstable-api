@@ -181,6 +181,16 @@ std::unordered_set<wxWindow*> g_watched_ui_windows;
 uint64_t g_next_ui_handle = 1;
 bool g_window_event_filter_installed = false;
 bool g_canvas_input_event_filter_installed = false;
+struct CanvasInputFilterDiagnostics
+{
+    uint64_t events_seen{};
+    uint64_t input_events_seen{};
+    uint64_t source_windows_seen{};
+    uint64_t canvas_descendants_seen{};
+    uint64_t mouse_or_key_events_seen{};
+    uint64_t callbacks_invoked{};
+};
+CanvasInputFilterDiagnostics g_canvas_input_filter_diagnostics{};
 
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
@@ -607,13 +617,19 @@ class KuaCanvasInputEventFilter final : public wxEventFilter
         if (!g_gui_callbacks_enabled.load(std::memory_order_acquire) || !on_gui_thread())
             return Event_Skip;
 
+        if (g_canvas_input_subscriptions.empty())
+            return Event_Skip;
+
+        ++g_canvas_input_filter_diagnostics.events_seen;
         const uint32_t event_kind = canvas_input_event_kind(event.GetEventType());
         if (!event_kind)
             return Event_Skip;
+        ++g_canvas_input_filter_diagnostics.input_events_seen;
 
         auto* source_window = dynamic_cast<wxWindow*>(event.GetEventObject());
         if (!source_window)
             return Event_Skip;
+        ++g_canvas_input_filter_diagnostics.source_windows_seen;
 
         struct CallbackSnapshot
         {
@@ -636,6 +652,7 @@ class KuaCanvasInputEventFilter final : public wxEventFilter
 
         if (callbacks.empty())
             return Event_Skip;
+        ++g_canvas_input_filter_diagnostics.canvas_descendants_seen;
 
         std::sort(callbacks.begin(), callbacks.end(),
                   [](const CallbackSnapshot& left, const CallbackSnapshot& right) { return left.token < right.token; });
@@ -644,6 +661,7 @@ class KuaCanvasInputEventFilter final : public wxEventFilter
         auto* key_event = dynamic_cast<wxKeyEvent*>(&event);
         if (!mouse_event && !key_event)
             return Event_Skip;
+        ++g_canvas_input_filter_diagnostics.mouse_or_key_events_seen;
 
         // Mouse-event positions are relative to the actual child that received
         // the event (often KiCad's GL canvas child). Keyboard events use the
@@ -703,6 +721,7 @@ class KuaCanvasInputEventFilter final : public wxEventFilter
                 payload.key_code = key_event->GetKeyCode();
             }
 
+            ++g_canvas_input_filter_diagnostics.callbacks_invoked;
             const int32_t callback_result = kua::proxy_internal::detail::invoke_extension_callback(
                 "canvas input", snapshot.callback, snapshot.editor_frame_handle, &payload, snapshot.user_data);
             if (callback_result == 1)
@@ -898,6 +917,17 @@ int32_t ui_canvas_input_unsubscribe(uint64_t subscription)
         return -1;
 
     g_canvas_input_subscriptions.erase(it);
+    if (std::getenv("KUA_SMOKE_LD_DEBUG")) {
+        std::fprintf(stderr,
+                     "[kicad-unstable-api] canvas-input-filter-stats events=%llu input=%llu source=%llu "
+                     "canvas=%llu mouse_or_key=%llu callbacks=%llu\\n",
+                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.events_seen),
+                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.input_events_seen),
+                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.source_windows_seen),
+                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.canvas_descendants_seen),
+                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.mouse_or_key_events_seen),
+                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.callbacks_invoked));
+    }
     // Keep the filter installed until host shutdown; it becomes a no-op when
     // there are no subscriptions, and it is not removed during FilterEvent().
     return 1;
