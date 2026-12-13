@@ -291,7 +291,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_properties=%d|modal_first_selection_count=%d|modal_first_contains_target=%d|"
         "modal_first_target_selected=%d|modal_dialog=%d|modal_top_level=%d|modal_notebook=%d|"
         "modal_identity=%d|modal_second_click_timer_started=%d|modal_second_click_callback_entered=%d|"
-        "modal_second_click_canvas_available=%d|modal_second_click_queued=%d|modal_page_added=%d|modal_page_"
+        "modal_second_click_canvas_available=%d|modal_second_click_event_processed=%d|modal_page_added=%d|modal_page_"
         "count=%d|"
         "modal_page_selected=%d|"
         "modal_page_label=%d|modal_selection_restored=%d|modal_closed=%d|"
