@@ -47,7 +47,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         f"modal-properties-ready|editor={kind}|item=1|observer=1|input=1|"
         "first_selection_count=1|first_contains_target=1|first_target_selected=1|"
         "second_click_event_posted=1|second_click_callback_entered=1|"
-        "second_click_canvas_available=1|second_click_event_processed=1|"
+        "second_click_canvas_available=1|second_click_event_queued=1|"
         "dialog=1|class=1|top_level=1|notebook=1|identity=1|"
         "page_count_before=6|page_added=6|page_count_after=7|page_selected=1|page_label=1|"
         "selection_restored=1|dialog_closed=1|dialog_stale=-1|notebook_stale=-1|page_stale=-1|"
@@ -154,11 +154,11 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
     def test_rejects_modal_dialog_when_second_canvas_event_was_not_processed(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
         content = path.read_text(encoding="utf-8").replace(
-            "|second_click_event_processed=1", "|second_click_event_processed=0"
+            "|second_click_event_queued=1", "|second_click_event_queued=0"
         )
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(
-            DiagnosticsValidationError, "second_click_event_processed=1"
+            DiagnosticsValidationError, "second_click_event_queued=1"
         ):
             validate_diagnostics(self.diagnostics_dir)
 
