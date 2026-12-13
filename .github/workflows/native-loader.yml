@@ -29,6 +29,7 @@ on:
       - feature/selection-identity-validation
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
+      - feature/native-canvas-input
       - feature/aui-pane-serialization-maximize
       - feature/aui-pane-presets-icons
       - feature/menu-bar-replace-ownership
