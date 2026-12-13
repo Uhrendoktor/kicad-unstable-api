@@ -80,7 +80,7 @@ class PluginRegistrationTests(unittest.TestCase):
         self.assertEqual(arguments["host_pids"], self.host.host_pids)
         self.assertEqual(arguments["expected_executables"], self.host.expected_executables)
 
-    def test_register_does_not_shutdown_when_everything_is_current(self) -> None:
+    def test_register_reports_no_work_when_everything_is_current(self) -> None:
         current = PluginInstallSchedule(False, None, "Already current.")
         with mock.patch.object(plugin, "schedule_plugin_install", return_value=current):
             result = register_plugin(plugin_dir=self.plugin_dir, host=self.host)
@@ -112,6 +112,22 @@ class PluginRegistrationTests(unittest.TestCase):
             uninstall_kua=False,
             expected_executables=self.host.expected_executables,
         )
+
+    def test_get_installation_info_discovers_installation_when_path_is_omitted(self) -> None:
+        expected = {"installed": False, "version": None, "install_dir": str(self.install_dir)}
+        with (
+            mock.patch.object(
+                plugin,
+                "discover_kicad_host",
+                return_value=(self.install_dir, HostProcessSet((4567,))),
+            ) as discover,
+            mock.patch.object(plugin, "_get_installation_info", return_value=expected) as inspect,
+        ):
+            result = plugin.get_installation_info()
+
+        self.assertEqual(result, expected)
+        discover.assert_called_once_with()
+        inspect.assert_called_once_with(self.install_dir)
 
     def test_default_registration_discovers_host_without_author_supplied_adapter(self) -> None:
         scheduled = PluginInstallSchedule(True, 4321, "Install scheduled.")

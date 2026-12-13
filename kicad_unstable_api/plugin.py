@@ -219,27 +219,37 @@ def _restart_options(
     return RestartOptions(arguments, working_directory)
 
 
-def get_installation_info(install_dir: os.PathLike[str] | str) -> dict[str, object]:
-    """Return KUA installation status after verifying proxy and backup hashes.
+def get_installation_info(
+    install_dir: os.PathLike[str] | str | None = None,
+) -> dict[str, object]:
+    """Return verified KUA installation state.
+
+    When called from a KiCad-launched IPC add-on, omit install_dir to discover
+    the current KiCad installation automatically. Supply a path for offline
+    inspection or a custom installation.
 
     Example::
 
         from kicad_unstable_api import get_installation_info
 
-        state = get_installation_info("/path/to/kicad/plugins")
+        state = get_installation_info()
         if state["installed"]:
             print("KUA version:", state["version"])
 
     Args:
-        install_dir: Directory containing the KiCad KIFACE modules.
+        install_dir: Optional directory containing KiCad's KIFACE modules.
+            Omit it only when running inside a KiCad-launched IPC add-on.
 
     Returns:
         A mapping with installed, version, install_dir, and (when installed)
         modules.
 
     Raises:
-        PluginInstallError: If installation state or file hashes are invalid.
+        PluginInstallError: If the host cannot be discovered or installation
+            state and file hashes cannot be verified.
     """
+    if install_dir is None:
+        install_dir, _hosts = discover_kicad_host()
     return _get_installation_info(install_dir)
 
 
@@ -330,8 +340,8 @@ def schedule_plugin_install(
     The caller must pass every KiCad process which may have the target KIFACE
     modules loaded. PIDs are verified before scheduling and revalidated by the
     detached worker. The worker waits for all surviving hosts before changing
-    files. When scheduled is true, the add-on must request a graceful shutdown
-    through its IPC API; it must not terminate KiCad itself.
+    files. When scheduled is true, the user must close every KiCad manager or
+    editor window using the installation normally. KUA never terminates KiCad.
 
     Example::
 
@@ -418,7 +428,10 @@ def schedule_plugin_install(
     return PluginInstallSchedule(
         scheduled=True,
         helper_pid=helper_pid,
-        reason="Install/update scheduled after KiCad exits.",
+        reason=(
+            "Install/update scheduled after KiCad exits. Close every KiCad "
+            "manager/editor window using this installation normally."
+        ),
     )
 
 
@@ -515,5 +528,8 @@ def schedule_plugin_uninstall(
     return PluginInstallSchedule(
         scheduled=True,
         helper_pid=helper_pid,
-        reason="Uninstall scheduled after KiCad exits.",
+        reason=(
+            "Uninstall scheduled after KiCad exits. Close every KiCad "
+            "manager/editor window using this installation normally."
+        ),
     )

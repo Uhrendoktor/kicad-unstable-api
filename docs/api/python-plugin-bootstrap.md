@@ -85,7 +85,7 @@ from pathlib import Path
 from kicad_unstable_api import register_plugin
 
 result = register_plugin(plugin_dir=Path(__file__).resolve().parent)
-logger.info(result.reason)
+logger.warning(result.reason)  # Surface this instruction to the user.
 ```
 
 For a standard KiCad-launched IPC add-on, KUA uses the documented
@@ -150,10 +150,13 @@ can remove the files.
 
 ## Check installation state
 
+Inside a KiCad-launched IPC add-on, the KIFACE directory is discovered
+automatically. Outside that context, pass the explicit KIFACE directory.
+
 ```python
 from kicad_unstable_api import get_installation_info
 
-state = get_installation_info(KICAD_PLUGIN_DIR)
+state = get_installation_info()
 print("KUA version:", state["version"] if state["installed"] else "not installed")
 ```
 
