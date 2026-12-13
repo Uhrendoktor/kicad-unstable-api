@@ -20,6 +20,9 @@
 #include <wx/settings.h>
 #include <wx/utils.h>
 #include <wx/window.h>
+#if defined(__WXGTK__)
+#include <gtk/gtk.h>
+#endif
 #include <dialog_shim.h>
 #include <footprint.h>
 #include <sch_edit_frame.h>
@@ -395,6 +398,78 @@ struct DoubleClickProbe
     int target_global_x{-1};
     int target_global_y{-1};
 };
+
+#if defined(__WXGTK__)
+class GdkButtonEventMonitor
+{
+  public:
+    explicit GdkButtonEventMonitor(uint32_t editor_kind) : m_editor_kind(editor_kind) {}
+
+    bool Attach()
+    {
+        if (m_attached)
+            return false;
+        gdk_window_add_filter(nullptr, &GdkButtonEventMonitor::Filter, this);
+        m_attached = true;
+        record("modal-properties-gdk-filter", m_editor_kind, "registered=1|scope=display");
+        return true;
+    }
+
+    bool Detach()
+    {
+        if (!m_attached)
+            return false;
+        gdk_window_remove_filter(nullptr, &GdkButtonEventMonitor::Filter, this);
+        m_attached = false;
+        record("modal-properties-gdk-filter", m_editor_kind, "removed=1|scope=display");
+        return true;
+    }
+
+    ~GdkButtonEventMonitor()
+    {
+        if (m_attached)
+            Detach();
+    }
+
+  private:
+    static GdkFilterReturn Filter(GdkXEvent*, GdkEvent* event, gpointer user_data)
+    {
+        auto* self = static_cast<GdkButtonEventMonitor*>(user_data);
+        if (!self || !event)
+            return GDK_FILTER_CONTINUE;
+
+        if (event->type != GDK_BUTTON_PRESS && event->type != GDK_2BUTTON_PRESS &&
+            event->type != GDK_3BUTTON_PRESS && event->type != GDK_BUTTON_RELEASE)
+            return GDK_FILTER_CONTINUE;
+
+        const GdkEventButton& button = event->button;
+        const char* type = event->type == GDK_BUTTON_PRESS ? "GDK_BUTTON_PRESS"
+                           : event->type == GDK_2BUTTON_PRESS ? "GDK_2BUTTON_PRESS"
+                           : event->type == GDK_3BUTTON_PRESS ? "GDK_3BUTTON_PRESS"
+                                                              : "GDK_BUTTON_RELEASE";
+        gpointer window_user_data = nullptr;
+        if (button.window)
+            gdk_window_get_user_data(button.window, &window_user_data);
+
+        const char* widget_class = "none";
+        if (window_user_data && GTK_IS_WIDGET(window_user_data))
+            widget_class = G_OBJECT_TYPE_NAME(window_user_data);
+
+        char details[512]{};
+        std::snprintf(details, sizeof(details),
+                      "type=%s|time=%u|button=%u|window=%p|window_user_data=%p|widget_class=%s|"
+                      "x=%.2f|y=%.2f|root_x=%.2f|root_y=%.2f|send_event=%d|device=%p",
+                      type, button.time, button.button, static_cast<void*>(button.window), window_user_data,
+                      widget_class, button.x, button.y, button.x_root, button.y_root,
+                      button.send_event ? 1 : 0, static_cast<void*>(button.device));
+        record("modal-properties-gdk-button-event", self->m_editor_kind, details);
+        return GDK_FILTER_CONTINUE;
+    }
+
+    uint32_t m_editor_kind{};
+    bool m_attached{};
+};
+#endif
 
 class CanvasDoubleClickEventFilter final : public wxEventFilter
 {
@@ -932,6 +1007,12 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         CanvasDoubleClickTimer click_dispatcher(context->editor_kind, click_probe);
         wxWindow* canvas = static_cast<wxWindow*>(context->canvas);
         CanvasDoubleClickEventFilter event_filter(context->editor_kind, click_probe, canvas);
+#if defined(__WXGTK__)
+        GdkButtonEventMonitor gdk_monitor(context->editor_kind);
+        const bool gdk_monitor_registered = gdk_monitor.Attach();
+        if (!gdk_monitor_registered)
+            record("modal-properties-gdk-filter", context->editor_kind, "registered=0");
+#endif
         GalParentEventMonitor parent_monitor(context->editor_kind, click_probe, canvas);
         result.second_click_parent_monitor_registered = parent_monitor.attach();
         wxEvtHandler::AddFilter(&event_filter);
@@ -969,6 +1050,10 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                    added_tool_trace_mask ? "tool_stack_trace_removed=1" : "tool_stack_trace_preserved=1");
         }
         result.second_click_parent_monitor_removed = parent_monitor.detach();
+#if defined(__WXGTK__)
+        if (gdk_monitor_registered)
+            gdk_monitor.Detach();
+#endif
         wxEvtHandler::RemoveFilter(&event_filter);
         result.second_click_callback_entered = click_probe.second_click_callback_entered;
         result.second_click_canvas_available = click_probe.second_click_canvas_available;
