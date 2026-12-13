@@ -405,7 +405,10 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertIn("selection_remove_notified", fixture)
         self.assertIn("observer_stats.changed == 1", fixture)
         self.assertIn("cleanup_stats.changed == 2", fixture)
-        self.assertIn("selection_observer_cleanup_result", fixture)
+        self.assertIn("final_unobserve_result == 1", fixture)
+        self.assertIn("shutdown_cleanup_observer", fixture)
+        self.assertIn("shutdown_observer_armed", fixture)
+        self.assertIn("state.selection_observer_cleanup_token = shutdown_cleanup_observer", fixture)
         self.assertIn("primary_stale_unobserve_result == -1", fixture)
         self.assertIn("pump_selection_events_for(150)", fixture)
 
