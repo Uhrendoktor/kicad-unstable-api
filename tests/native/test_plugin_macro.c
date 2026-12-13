@@ -2,20 +2,17 @@
 
 #include <string.h>
 
-static void on_editor_window_created(const KUA_EditorContext* context)
-{
-    (void) context;
-}
+static void on_editor_window_created(const KUA_EditorContext* context) { (void)context; }
 
 KUA_DEFINE_PLUGIN(on_editor_window_created, 0, 0);
 
 int main(void)
 {
     const KUA_ExtensionApi* api = KUA_GetExtension(KUA_EXTENSION_ABI_V1);
-    KUA_HostApi host = { 0 };
+    KUA_HostApi host = {0};
 
     host.abi_version = KUA_EXTENSION_ABI_V1;
-    host.struct_size = (uint32_t) sizeof(host);
+    host.struct_size = (uint32_t)sizeof(host);
 
     if (api == 0 || strcmp(api->extension_id, "org.example.test-plugin") != 0)
         return 1;
