@@ -52,6 +52,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "second_click_system_dclick_x=8|second_click_system_dclick_y=8|"
         "second_click_callback_delta_ms=150|"
         "dialog=1|class=1|top_level=1|notebook=1|identity=1|"
+        "close_timer_started=1|close_quasi_modal=1|end_dialog_shim=1|"
         "page_count_before=6|page_added=6|page_count_after=7|page_selected=1|page_label=1|"
         "fixture_selection_preserved=1|dialog_closed=1|dialog_stale=-1|notebook_stale=-1|page_stale=-1|"
         "observer_removed=1|watchdog=0",
@@ -233,6 +234,17 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(
             DiagnosticsValidationError, "page insertion was not observed"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_closed_before_quasi_modal_loop(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|close_quasi_modal=1", "|close_quasi_modal=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "close_quasi_modal=1"
         ):
             validate_diagnostics(self.diagnostics_dir)
 
