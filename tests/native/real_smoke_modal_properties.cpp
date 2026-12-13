@@ -13,6 +13,7 @@
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/event.h>
+#include <wx/eventfilter.h>
 #include <wx/timer.h>
 #include <wx/utils.h>
 #include <footprint.h>
@@ -194,8 +195,54 @@ struct DoubleClickProbe
     bool second_click_callback_entered{};
     bool second_click_canvas_available{};
     bool second_click_event_processed{};
+    bool second_click_event_filter_seen{};
+    bool second_click_event_position_matched{};
+    int32_t second_click_event_filter_id{-1};
+    int32_t second_click_event_filter_x{-1};
+    int32_t second_click_event_filter_y{-1};
     int screen_x{};
     int screen_y{};
+};
+
+class CanvasDoubleClickEventFilter final : public wxEventFilter
+{
+  public:
+    CanvasDoubleClickEventFilter(uint32_t editor_kind, DoubleClickProbe& probe, wxWindow* canvas)
+        : m_editor_kind(editor_kind), m_probe(probe), m_canvas(canvas)
+    {}
+
+    int FilterEvent(wxEvent& event) override
+    {
+        wxWindow* canvas = m_canvas.get();
+
+        if (!m_probe.second_click_callback_entered || !canvas || event.GetEventType() != wxEVT_LEFT_DCLICK ||
+            event.GetEventObject() != canvas)
+            return Event_Skip;
+
+        const wxMouseEvent& mouse_event = static_cast<const wxMouseEvent&>(event);
+        const wxPoint position = mouse_event.GetPosition();
+        m_probe.second_click_event_filter_seen = true;
+        m_probe.second_click_event_filter_id = event.GetId();
+        m_probe.second_click_event_filter_x = position.x;
+        m_probe.second_click_event_filter_y = position.y;
+        m_probe.second_click_event_position_matched =
+            position.x == m_probe.screen_x && position.y == m_probe.screen_y;
+
+        char details[192]{};
+        std::snprintf(details, sizeof(details),
+                      "seen=1|event_id=%d|x=%d|y=%d|expected_x=%d|expected_y=%d|position_matched=%d",
+                      event.GetId(), position.x, position.y, m_probe.screen_x, m_probe.screen_y,
+                      m_probe.second_click_event_position_matched ? 1 : 0);
+        record("modal-properties-event-filter", m_editor_kind, details);
+
+        // Passive observer only: keep native wx/GAL dispatch and all normal KiCad tools in control.
+        return Event_Skip;
+    }
+
+  private:
+    uint32_t m_editor_kind{};
+    DoubleClickProbe& m_probe;
+    wxWeakRef<wxWindow> m_canvas;
 };
 
 class CanvasDoubleClickTimer final : public wxTimer
@@ -376,6 +423,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         ModalWatchdog watchdog(state);
         DoubleClickProbe click_probe{};
         CanvasDoubleClickTimer click_dispatcher(context->editor_kind, click_probe);
+        CanvasDoubleClickEventFilter event_filter(context->editor_kind, click_probe,
+                                                   static_cast<wxWindow*>(context->canvas));
+        wxEvtHandler::AddFilter(&event_filter);
         result.input_dispatched =
             send_properties_double_click(context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
                                          static_cast<KIGFX::VIEW*>(context->view), target, click_probe);
@@ -397,9 +447,15 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
             watchdog.Stop();
             click_dispatcher.Stop();
         }
+        wxEvtHandler::RemoveFilter(&event_filter);
         result.second_click_callback_entered = click_probe.second_click_callback_entered;
         result.second_click_canvas_available = click_probe.second_click_canvas_available;
         result.second_click_event_processed = click_probe.second_click_event_processed;
+        result.second_click_event_filter_seen = click_probe.second_click_event_filter_seen;
+        result.second_click_event_position_matched = click_probe.second_click_event_position_matched;
+        result.second_click_event_filter_id = click_probe.second_click_event_filter_id;
+        result.second_click_event_filter_x = click_probe.second_click_event_filter_x;
+        result.second_click_event_filter_y = click_probe.second_click_event_filter_y;
         for (int i = 0; i < 4; ++i) {
             wxYieldIfNeeded();
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -432,11 +488,13 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     frame->GetCanvas()->Refresh();
     result.selection_restored = frame->GetCurrentSelection().Empty() && !target->IsSelected();
 
-    char details[640]{};
+    char details[800]{};
     std::snprintf(details, sizeof(details),
                   "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
                   "first_target_selected=%d|second_click_timer_started=%d|second_click_callback_entered=%d|"
-                  "second_click_canvas_available=%d|second_click_event_processed=%d|dialog=%d|"
+                  "second_click_canvas_available=%d|second_click_event_processed=%d|"
+                  "second_click_event_filter_seen=%d|second_click_event_position_matched=%d|"
+                  "second_click_event_filter_id=%d|second_click_event_filter_x=%d|second_click_event_filter_y=%d|dialog=%d|"
                   "class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
                   "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
@@ -445,7 +503,10 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                   result.first_click_selection_count, result.first_click_contains_target ? 1 : 0,
                   result.first_click_target_selected ? 1 : 0, result.second_click_timer_started ? 1 : 0,
                   result.second_click_callback_entered ? 1 : 0, result.second_click_canvas_available ? 1 : 0,
-                  result.second_click_event_processed ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
+                  result.second_click_event_processed ? 1 : 0, result.second_click_event_filter_seen ? 1 : 0,
+                  result.second_click_event_position_matched ? 1 : 0, result.second_click_event_filter_id,
+                  result.second_click_event_filter_x, result.second_click_event_filter_y,
+                  result.dialog_seen, result.dialog_class_matched,
                   result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
                   result.page_count_before, result.page_added, result.page_count_after,
                   result.page_selection == result.page_count_before, result.page_label_matched,
@@ -456,7 +517,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
                          result.first_click_target_selected && result.second_click_timer_started &&
                          result.second_click_callback_entered && result.second_click_canvas_available &&
-                         result.second_click_event_processed && result.dialog_seen && result.top_level_dialog_found &&
+                         result.second_click_event_filter_seen && result.second_click_event_position_matched &&
+                         result.dialog_seen && result.top_level_dialog_found &&
                          result.notebook_found && result.notebook_identity_matched && result.page_added > 0 &&
                          result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&
