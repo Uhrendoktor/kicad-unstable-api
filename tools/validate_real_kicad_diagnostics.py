@@ -10,6 +10,7 @@ from pathlib import Path
 
 NATIVE_UI_FIELDS = (
     "document=1",
+    "document_identity=1",
     "menu_ops=1",
     "menu_replace=1",
     "menu_replace_invalids=1",
@@ -99,6 +100,7 @@ OVERLAY_FIELDS = (
     "bitmap_text=1",
     "overlay_invalids=1",
 )
+
 
 MODAL_PROPERTIES_FIELDS = (
     "item=1",
@@ -309,8 +311,40 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
     ]
 
 
+def _validate_symbol_editor(lines: list[str]) -> list[str]:
+    open_lines = _require_record(
+        "eeschema", lines, "symbol-editor-open-requested|editor=1|",
+        "native Symbol Editor player open/reuse",
+    )
+    _require_fields(
+        "eeschema", "Symbol Editor player", open_lines,
+        ("player=1", "reused=1", "shown=1"),
+    )
+    ready_lines = _require_record(
+        "eeschema", lines, "symbol-editor-ready|editor=3|",
+        "Symbol Editor frame discovery",
+    )
+    _require_fields(
+        "eeschema", "Symbol Editor frame", ready_lines,
+        ("class_id=1", "handle=1", "class_name_present=1", "top_level=1",
+         "observer=1", "canvas=0", "view=0"),
+    )
+    destroyed_lines = _require_record(
+        "eeschema", lines, "symbol-editor-destroyed|editor=3|",
+        "Symbol Editor root destruction and handle invalidation",
+    )
+    _require_fields(
+        "eeschema", "Symbol Editor destruction", destroyed_lines,
+        ("destroy_events=1", "root_stale=-1", "observer_stale=-1"),
+    )
+    return [
+        f"PASS Eeschema Symbol Editor discovery: {ready_lines[-1]}",
+        f"PASS Eeschema Symbol Editor root cleanup: {destroyed_lines[-1]}",
+    ]
+
+
 def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
-    """Validate both editor logs and return the success lines to report."""
+    """Validate both primary editor logs and Eeschema's Symbol Editor player."""
     results: list[str] = []
     for editor, editor_kind in (("eeschema", 1), ("pcbnew", 2)):
         path = diagnostics_dir / f"{editor}-extension.log"
@@ -318,6 +352,8 @@ def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
             raise DiagnosticsValidationError(f"Missing editor diagnostics: {path}")
         lines = path.read_text(errors="replace").splitlines()
         results.extend(_validate_editor(editor, editor_kind, lines))
+        if editor == "eeschema":
+            results.extend(_validate_symbol_editor(lines))
     return results
 
 
