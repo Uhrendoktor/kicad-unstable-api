@@ -154,6 +154,7 @@ jobs:
   # The modal smoke verifies destruction by handle identity and preserves the
   # fixture selection that the real double-click created. It records the
   # asynchronous close callback state and watchdog fallback result.
+  # PCB input diagnostics record wxFindWindowAtPointer and the active focus target.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
