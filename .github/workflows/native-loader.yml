@@ -150,6 +150,7 @@ jobs:
   # The second Properties click is dispatched by a watchdog-armed wxTimer.
   # The callback entry, target canvas and handler return are distinct diagnostics.
   # Re-run the exact-source smoke against the current all-platform-green PR head.
+  # Timer callback posts the GAL double-click after the watchdog is armed.
   # Modal click evidence is sampled after the deferred native GAL handler returns.
   # The exact-editor smoke opens the checked-in schematic/PCB fixtures explicitly.
   # Package-manager index refresh and dependency installation are separately bounded.
