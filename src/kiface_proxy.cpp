@@ -601,7 +601,7 @@ void add_canvas_input_modifiers(KUA_UiCanvasInputEvent& output, bool shift, bool
 
 class KuaCanvasInputEventFilter final : public wxEventFilter
 {
-public:
+  public:
     int FilterEvent(wxEvent& event) override
     {
         if (!g_gui_callbacks_enabled.load(std::memory_order_acquire) || !on_gui_thread())
@@ -628,10 +628,9 @@ public:
         std::vector<CallbackSnapshot> callbacks;
         callbacks.reserve(g_canvas_input_subscriptions.size());
         for (const auto& [token, entry] : g_canvas_input_subscriptions) {
-            if (entry.callback &&
-                window_is_descendant_of(source_window, static_cast<wxWindow*>(entry.canvas))) {
-                callbacks.push_back({token, entry.frame, entry.canvas, entry.editor_frame_handle,
-                                     entry.callback, entry.user_data});
+            if (entry.callback && window_is_descendant_of(source_window, static_cast<wxWindow*>(entry.canvas))) {
+                callbacks.push_back(
+                    {token, entry.frame, entry.canvas, entry.editor_frame_handle, entry.callback, entry.user_data});
             }
         }
 
@@ -639,9 +638,7 @@ public:
             return Event_Skip;
 
         std::sort(callbacks.begin(), callbacks.end(),
-                  [](const CallbackSnapshot& left, const CallbackSnapshot& right) {
-                      return left.token < right.token;
-                  });
+                  [](const CallbackSnapshot& left, const CallbackSnapshot& right) { return left.token < right.token; });
 
         auto* mouse_event = dynamic_cast<wxMouseEvent*>(&event);
         auto* key_event = dynamic_cast<wxKeyEvent*>(&event);
@@ -657,8 +654,8 @@ public:
         bool consumed = false;
         for (const CallbackSnapshot& snapshot : callbacks) {
             const auto current = g_canvas_input_subscriptions.find(snapshot.token);
-            if (current == g_canvas_input_subscriptions.end() ||
-                current->second.frame != snapshot.frame || current->second.canvas != snapshot.canvas ||
+            if (current == g_canvas_input_subscriptions.end() || current->second.frame != snapshot.frame ||
+                current->second.canvas != snapshot.canvas ||
                 current->second.editor_frame_handle != snapshot.editor_frame_handle ||
                 current->second.callback != snapshot.callback || current->second.user_data != snapshot.user_data)
                 continue;
@@ -666,9 +663,9 @@ public:
             const auto frame_state = g_editor_frames.find(snapshot.frame);
             wxWindow* frame = snapshot.frame;
             wxWindow* canvas = snapshot.canvas;
-            if (frame_state == g_editor_frames.end() || frame->IsBeingDeleted() ||
-                canvas->IsBeingDeleted() || frame_state->second.canvas != snapshot.canvas ||
-                !frame_state->second.view || snapshot.canvas->GetView() != frame_state->second.view)
+            if (frame_state == g_editor_frames.end() || frame->IsBeingDeleted() || canvas->IsBeingDeleted() ||
+                frame_state->second.canvas != snapshot.canvas || !frame_state->second.view ||
+                snapshot.canvas->GetView() != frame_state->second.view)
                 continue;
 
             const wxPoint canvas_position = canvas->ScreenToClient(screen_position);
@@ -706,9 +703,8 @@ public:
                 payload.key_code = key_event->GetKeyCode();
             }
 
-            const int32_t callback_result =
-                kua::proxy_internal::detail::invoke_extension_callback(
-                    "canvas input", snapshot.callback, snapshot.editor_frame_handle, &payload, snapshot.user_data);
+            const int32_t callback_result = kua::proxy_internal::detail::invoke_extension_callback(
+                "canvas input", snapshot.callback, snapshot.editor_frame_handle, &payload, snapshot.user_data);
             if (callback_result == 1)
                 consumed = true;
         }
@@ -719,8 +715,7 @@ public:
 
 KuaCanvasInputEventFilter g_canvas_input_event_filter;
 
-void clear_window_observers_for_frame(wxWindow* frame)
-void clear_window_observers_for_frame(wxWindow* frame)
+void clear_window_observers_for_frame(wxWindow* frame) void clear_window_observers_for_frame(wxWindow* frame)
 {
     if (!frame)
         return;
@@ -862,8 +857,7 @@ int32_t ui_window_unobserve(uint64_t observer)
     return 1;
 }
 
-uint64_t ui_canvas_input_subscribe(uint64_t editor_frame_handle,
-                                     KUA_UiCanvasInputCallback callback, void* user_data)
+uint64_t ui_canvas_input_subscribe(uint64_t editor_frame_handle, KUA_UiCanvasInputCallback callback, void* user_data)
 {
     if (!on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire) || !callback)
         return 0;

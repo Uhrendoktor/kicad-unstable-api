@@ -304,7 +304,7 @@ typedef struct KUA_UiCanvasInputEvent
  * @return Exactly 1 to consume the event; all other values pass it through to normal KiCad processing.
  */
 typedef int32_t (*KUA_UiCanvasInputCallback)(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
-                                              void* user_data);
+                                             void* user_data);
 
 /** @brief Coalesced changes to a native editor's selected-item identity snapshot. */
 typedef enum KUA_UiSelectionEventKind

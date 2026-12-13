@@ -390,8 +390,7 @@ _Static_assert(offsetof(KUA_HostApi, ui_menu_popup) > offsetof(KUA_HostApi, ui_v
                "Native popup-menu presentation must append after existing host calls");
 _Static_assert(offsetof(KUA_HostApi, ui_canvas_input_subscribe) > offsetof(KUA_HostApi, ui_menu_popup),
                "Canvas input subscriptions must append after existing host calls");
-_Static_assert(offsetof(KUA_HostApi, ui_canvas_input_unsubscribe) >
-                   offsetof(KUA_HostApi, ui_canvas_input_subscribe),
+_Static_assert(offsetof(KUA_HostApi, ui_canvas_input_unsubscribe) > offsetof(KUA_HostApi, ui_canvas_input_subscribe),
                "Canvas input unsubscription must follow subscription");
 
 int main(void)
