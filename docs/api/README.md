@@ -19,44 +19,62 @@ The current validation boundary is deliberately conservative: the cross-platform
 
 ## Python IPC plugin bootstrap
 
-The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version, schedule safe KIFACE deployment after host exit, and install/uninstall its native extension modules. The Python package is split by responsibility: `plugin.py` exposes the small public API; `_plugin_types.py` defines immutable value types; `_plugin_installation.py` validates on-disk state and owns file transactions; `_plugin_process.py` verifies process identities and waits for all hosts; `_plugin_worker.py` validates and runs detached requests; and `modloader.py` provides the one low-level KIFACE file implementation. Import the package API rather than copying the loader or building a second wrapper script. This repository does not include the downstream IPC add-on itself.
+The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version and safely deploy native modules after host exit. The normal Python path uses `KiCadHostAdapter`, `register_plugin` and `unregister_plugin` to discover the manifest and conventional paths; the lower-level `schedule_plugin_install` and `schedule_plugin_uninstall` functions remain available for direct control. The Python package is split by responsibility: `plugin.py` exposes the public API; `_plugin_types.py` defines immutable value types; `_plugin_installation.py` validates on-disk state and owns file transactions; `_plugin_process.py` verifies process identities and waits for all hosts; `_plugin_worker.py` validates and runs detached requests; and `modloader.py` provides the one low-level KIFACE file implementation. Import the package API rather than copying the loader or building a second wrapper script. This repository does not include the downstream IPC add-on itself.
 
 ## Build a C extension
 
-The public header is C-compatible. A minimal CMake module can be built with:
+The repository includes a CMake helper that builds the module, generates the
+identity header from `kua-plugin.toml`, and selects the platform-native suffix:
 
 ```cmake
-cmake_minimum_required(VERSION 3.20)
-project(example_kua_extension LANGUAGES C)
-
-add_library(example_kua_extension MODULE example_kua_extension.c)
-target_include_directories(example_kua_extension PRIVATE
-    /path/to/kicad-unstable-api/include)
-set_target_properties(example_kua_extension PROPERTIES
-    PREFIX ""
-    C_STANDARD 11
-    C_STANDARD_REQUIRED ON)
+include(/path/to/kicad-unstable-api/cmake/KuaExtension.cmake)
+kua_add_extension(example_kua_extension SOURCES example_kua_extension.c)
 ```
 
-The loader searches for extension modules in a directory named `kicad-unstable-api/extensions` beside the proxy module. Use the platform-native module suffix: `.dll` on Windows, `.dylib` on macOS, and `.so` on Linux. Only use a disposable KiCad build/install tree while testing; the installer replaces the editor's KIFACE modules and must be treated as experimental and reversible.
-
+By default, the module is written to `native/extensions/`. The loader searches
+for extensions in `kicad-unstable-api/extensions` beside the proxy module.
+Use `.dll` on Windows, `.dylib` on macOS and `.so` on Linux. The manifest's
+`extension-modules` entry must point to the built file. Only test against a
+disposable KiCad installation; KIFACE replacement is experimental and reversible.
 
 ## One plugin identity for Python and C
 
-For IPC add-ons, keep the package name and release version in the
-[project] table and the extension-id/module paths in
-[tool.kicad-unstable-api] in one kua-plugin.toml file. The bootstrap reads
-that file directly. The native build generates KUA_PLUGIN_EXTENSION_ID from
-the same manifest using the kua-generate-plugin-metadata command, then
-includes <kicad_unstable_api/plugin_metadata.h>. Do not repeat the extension
-ID as a C string literal.
+Keep the plugin ID in `kua-plugin.toml` only. The CMake helper generates
+`KUA_PLUGIN_EXTENSION_ID` into the build tree. Include
+`<kicad_unstable_api/plugin_metadata.h>`; do not repeat the ID in C or add a
+manual header-generation command.
 
 ## Minimal extension
 
-This example logs the active document path when a primary editor frame becomes ready. It demonstrates ABI checks, the extension descriptor, borrowed context handling, opaque window handles and bounded UTF-8 output.
+The metadata wrapper also supplies the native descriptor and exported
+`KUA_GetExtension` entry point. A plugin that does not need a custom
+initializer can register with one line:
 
 ```c
-#include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/plugin_metadata.h>
+
+static void on_editor_window_created(const KUA_EditorContext* context)
+{
+    /* Build this plugin's editor behavior. */
+}
+
+KUA_DEFINE_PLUGIN(on_editor_window_created, 0, 0);
+```
+
+The macro supplies a successful default initializer and accepts optional
+editor-reset and shutdown callbacks (pass `0` when unused). When initialization
+needs the host function table, define your initializer and use:
+
+```c
+KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, shutdown);
+```
+
+The initializer must return nonzero to accept the module. Use it to validate
+required host capabilities and retain the process-lifetime `KUA_HostApi`
+pointer. The example below shows a complete extension that reads the active
+document path:
+
+```c
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stddef.h>
@@ -97,35 +115,14 @@ static void on_editor_window_created(const KUA_EditorContext *context)
     length = g_host->ui_document_get_path(frame, path, (uint32_t) sizeof(path));
     if (length >= 0)
         g_host->log(1, path);
-
-    if (KUA_HAS_HOST_FIELD(g_host, ui_document_get_identity) &&
-        g_host->ui_document_get_identity != NULL)
-    {
-        char document_uuid[64];
-        length = g_host->ui_document_get_identity(frame, document_uuid, (uint32_t) sizeof(document_uuid));
-        if (length >= 0)
-            g_host->log(1, document_uuid);
-    }
 }
 
-static const KUA_ExtensionApi g_extension = {
-    KUA_EXTENSION_ABI_V1,
-    sizeof(KUA_ExtensionApi),
-    KUA_PLUGIN_EXTENSION_ID,
-    &initialize,
-    &on_editor_window_created,
-    NULL,
-    NULL
-};
-
-KUA_EXTENSION_EXPORT
-const KUA_ExtensionApi *KUA_GetExtension(uint32_t requested_abi)
-{
-    return requested_abi == KUA_EXTENSION_ABI_V1 ? &g_extension : NULL;
-}
+KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, 0);
 ```
 
-A successful `initialize` returns nonzero. The host currently rejects descriptors with the wrong ABI version, a `struct_size` smaller than the complete current `KUA_ExtensionApi`, or a missing `initialize` callback.
+The public wrapper is C-compatible and can also be included from C++ modules.
+Use the full [host API reference](reference.md) for function-specific
+semantics, GUI-thread requirements and handle ownership.
 
 ## Lifecycle
 

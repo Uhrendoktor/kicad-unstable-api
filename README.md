@@ -49,6 +49,8 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - src/property_grid_api.cpp and src/property_grid_event_api.cpp — typed PropertyGrid data operations and native event callback binding/dispatch.
 - src/overlay_api.cpp — stateless GAL overlay drawing/style operations; src/utf8_buffer.h — shared UTF-8 output-buffer helpers.
 - kicad_unstable_api/plugin.py — small public IPC plugin bootstrap facade.
+- cmake/KuaExtension.cmake — one-call native extension build and generated plugin identity header.
+- include/kicad_unstable_api/plugin_metadata.h — one-line C/C++ plugin descriptor and entry-point macros.
 - kicad_unstable_api/_plugin_types.py — immutable plugin, version, and schedule value types.
 - kicad_unstable_api/_plugin_installation.py — typed installation manifests, ownership checks, and reversible file transactions.
 - kicad_unstable_api/_plugin_process.py — platform process identity checks and multi-host waiting.
