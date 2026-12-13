@@ -108,6 +108,7 @@ MODAL_PROPERTIES_FIELDS = (
     "first_contains_target=1",
     "first_target_selected=1",
     "second_click_event_posted=1",
+    "second_click_event_processed=1",
     "dialog=1",
     "class=1",
     "top_level=1",
