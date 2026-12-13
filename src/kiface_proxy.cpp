@@ -190,6 +190,7 @@ void clear_selection_observers_for_frame(wxWindow* frame);
 void ensure_canvas_input_binding_for_window(wxWindow* window);
 void ensure_canvas_input_bindings_for_tree(wxWindow* window);
 void cleanup_canvas_input_window_bindings();
+void mark_canvas_input_window_destroying(wxWindow* window);
 
 uint64_t allocate_ui_token()
 {
@@ -526,6 +527,11 @@ public:
                 observers.push_back(observer);
         }
 
+        // wxWidgets is still traversing this window's destroy-event handlers.
+        // Mark its bound canvas handler now, but retain it until CallAfter runs.
+        if (destroying)
+            mark_canvas_input_window_destroying(window);
+
         // wxWidgets emits wxEVT_DESTROY from the base wxWindow destructor,
         // after a derived window's members have already been destroyed. Revoke
         // handles to owner-bound native members before extension callbacks.
@@ -745,7 +751,7 @@ class KuaCanvasInputEventHandler final
     ~KuaCanvasInputEventHandler()
     {
         wxWindow* window = m_window;
-        if (!window || window->IsBeingDeleted())
+        if (m_destroying || !window || window->IsBeingDeleted())
             return;
 
         window->Unbind(wxEVT_ENTER_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
@@ -769,6 +775,12 @@ class KuaCanvasInputEventHandler final
     }
 
     wxWindow* window() const { return m_window; }
+    bool destroying() const { return m_destroying; }
+    void mark_destroying()
+    {
+        m_destroying = true;
+        m_window = nullptr;
+    }
 
   private:
     void on_mouse(wxMouseEvent& event)
@@ -779,6 +791,11 @@ class KuaCanvasInputEventHandler final
             event.Skip();
             return;
         }
+
+        const auto binding = g_canvas_input_window_bindings.find(window);
+        const std::shared_ptr<KuaCanvasInputEventHandler> keep_alive =
+            binding != g_canvas_input_window_bindings.end() ? binding->second : nullptr;
+        (void)keep_alive;
 
         if (!dispatch_canvas_input_event(window, event))
             event.Skip();
@@ -793,6 +810,11 @@ class KuaCanvasInputEventHandler final
             return;
         }
 
+        const auto binding = g_canvas_input_window_bindings.find(window);
+        const std::shared_ptr<KuaCanvasInputEventHandler> keep_alive =
+            binding != g_canvas_input_window_bindings.end() ? binding->second : nullptr;
+        (void)keep_alive;
+
         if (!dispatch_canvas_input_event(window, event))
             event.Skip();
     }
@@ -805,6 +827,7 @@ class KuaCanvasInputEventHandler final
     }
 
     wxWindow* m_window{};
+    bool m_destroying{};
 };
 
 void ensure_canvas_input_binding_for_window(wxWindow* window)
@@ -850,7 +873,18 @@ void ensure_canvas_input_bindings_for_tree(wxWindow* root)
 void cleanup_canvas_input_window_bindings()
 {
     for (auto it = g_canvas_input_window_bindings.begin(); it != g_canvas_input_window_bindings.end();) {
+        if (it->second && it->second->destroying()) {
+            ++it;
+            continue;
+        }
+
         wxWindow* window = it->second ? it->second->window() : nullptr;
+        if (window && window->IsBeingDeleted()) {
+            mark_canvas_input_window_destroying(window);
+            ++it;
+            continue;
+        }
+
         bool still_needed = false;
         if (window) {
             for (const auto& [token, subscription] : g_canvas_input_subscriptions) {
@@ -868,6 +902,25 @@ void cleanup_canvas_input_window_bindings()
         else
             ++it;
     }
+}
+
+void mark_canvas_input_window_destroying(wxWindow* window)
+{
+    const auto it = g_canvas_input_window_bindings.find(window);
+    if (it == g_canvas_input_window_bindings.end() || !it->second || it->second->destroying())
+        return;
+
+    it->second->mark_destroying();
+    if (!wxTheApp)
+        return;
+
+    // wxWidgets is still dispatching this window's destroy event. Keep the
+    // bound handler alive until the event loop has unwound that dispatch.
+    wxTheApp->CallAfter([window]() {
+        const auto pending = g_canvas_input_window_bindings.find(window);
+        if (pending != g_canvas_input_window_bindings.end() && pending->second && pending->second->destroying())
+            g_canvas_input_window_bindings.erase(pending);
+    });
 }
 
 void clear_window_observers_for_frame(wxWindow* frame)
