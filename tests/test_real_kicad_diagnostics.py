@@ -39,6 +39,16 @@ def make_editor_log(editor: str, kind: int) -> str:
     )
     records = [
         f"native-ui-ready|editor={kind}|" + "|".join(NATIVE_FIELDS),
+        *(
+            [
+                "symbol-editor-open-requested|editor=1|player=1|reused=1|shown=1",
+                "symbol-editor-ready|editor=3|class_id=1|handle=1|class_name_present=1|"
+                "top_level=1|observer=1|canvas=0|view=0",
+                "symbol-editor-destroyed|editor=3|destroy_events=1|root_stale=-1|observer_stale=-1",
+            ]
+            if editor == "eeschema"
+            else []
+        ),
         f"submenu-ready|editor={kind}|append=1|insert=1|delete=1|"
         "parent_destroy=1|owner_destroy=1|invalids=1",
         f"selection-ready|editor={kind}|count_nonnegative=1|identity=1|"
@@ -77,9 +87,22 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_accepts_complete_eeschema_and_pcbnew_diagnostics(self) -> None:
         results = validate_diagnostics(self.diagnostics_dir)
-        self.assertEqual(len(results), 4)
+        self.assertEqual(len(results), 6)
         self.assertTrue(any("PASS eeschema:" in line for line in results))
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
+        self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
+        self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+    def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "symbol-editor-ready|editor=3|class_id=1|handle=1|class_name_present=1|"
+            "top_level=1|observer=1|canvas=0|view=0",
+            "symbol-editor-failed|editor=3|class_id=0",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "Symbol Editor frame discovery"):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_native_ui_capability(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"

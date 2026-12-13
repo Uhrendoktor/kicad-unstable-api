@@ -4,6 +4,9 @@
 #include <stdint.h>
 
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
+_Static_assert(KUA_EDITOR_SCHEMATIC == 1 && KUA_EDITOR_PCB == 2 &&
+                   KUA_EDITOR_SYMBOL_EDITOR == 3,
+               "Editor kind values must remain stable and append-only");
 _Static_assert(sizeof(((KUA_HostApi*) 0)->abi_version) == sizeof(uint32_t),
                "Host ABI version must be uint32_t");
 _Static_assert(offsetof(KUA_HostApi, overlay_create) >

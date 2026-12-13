@@ -250,11 +250,11 @@ Overlays are transient and owned by a native `KIGFX::VIEW`. Coordinates are KiCa
 
 ### Windows and controls
 
-Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borrowed native window; `ui_window_create` creates KUA-owned children. Native windows own their child controls; destroying an owner invalidates descendant handles. Child/top-level enumeration returns a count and writes up to the supplied capacity.
+Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borrowed native window belonging to a registered primary editor root or the native Symbol Editor root; `ui_window_create` creates KUA-owned children. Symbol Editor roots support generic window/class/top-level enumeration and lifecycle observation, but not primary document, selection or GAL accessors. Native windows own their child controls; destroying an owner invalidates descendant handles. Child/top-level enumeration returns a count and writes up to the supplied capacity.
 
 | Function | Contract |
 |---|---|
-| `host->ui_window_get_handle` | Wrap a borrowed native wxWindow in a frame-scoped opaque handle. |
+| `host->ui_window_get_handle` | Wrap a borrowed native wxWindow in a frame-scoped opaque handle belonging to a registered primary editor or Symbol Editor root. |
 | `host->ui_window_create` | Create a supported native child window using a `KUA_UiWindowKind`; the returned handle inherits the parent's editor scope. `id == -1` selects `wxID_ANY`. The `style` value is consumed only by dialog, frame and notebook constructors. |
 | `host->ui_window_destroy` | Request native destruction and invalidate KUA handles for the destroyed window tree. |
 | `host->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
@@ -466,7 +466,7 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 
 The public header also defines:
 
-- `KUA_EditorKind`: `UNKNOWN`, `SCHEMATIC`, `PCB`.
+- `KUA_EditorKind`: `UNKNOWN`, `SCHEMATIC`, `PCB`, `SYMBOL_EDITOR`. Symbol Editor callbacks have null GAL canvas/view fields; primary document/GAL APIs remain limited to schematic/PCB roots.
 - `KUA_EditorContext`: host-populated, versioned callback payload. Its `struct_size` describes the context supplied by the host. `frame`, `program`, `kiway`, `canvas` and `view` are borrowed host-owned pointers; **do not dereference or retain them**. Use `frame` only as an input to `ui_window_get_handle`, and use the `frame/canvas/view` tuple only as immediate inputs to `overlay_create`. The context object itself is callback-scoped.
 - `KUA_AuiPaneOptions`: caller-populated `ui_aui_add_pane` input. Set `struct_size = sizeof(KUA_AuiPaneOptions)`; the host requires the complete current options struct.
 - `KUA_AuiPaneState`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_AuiPaneState)`; the getter requires the full current struct.

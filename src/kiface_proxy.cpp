@@ -11,6 +11,7 @@
 #include "selection_observer_api.h"
 
 #include <kiway.h>
+#include <frame_type.h>
 #include <eda_draw_frame.h>
 #include <wx/app.h>
 #include <wx/thread.h>
@@ -96,6 +97,8 @@ std::unordered_map<uint64_t, std::unique_ptr<OverlayState>> g_overlays;
 uint64_t g_next_overlay_handle = 1;
 struct EditorFrameState { EDA_DRAW_PANEL_GAL* canvas{}; KIGFX::VIEW* view{}; };
 std::unordered_map<void*, EditorFrameState> g_editor_frames;
+// Symbol Editor roots are KIWAY_PLAYER windows, not EDA_DRAW_FRAME instances.
+std::unordered_set<wxWindow*> g_symbol_editor_frames;
 
 enum class UiHandleKind { Window, Sizer, MenuBar, Menu, AuiManager, PropertyGrid };
 
@@ -370,10 +373,10 @@ void install_ui_window_destroy_hook(wxWindow* window)
         }
 
         invalidate_ui_window(window, true);
-        if (g_editor_frames.find(window) != g_editor_frames.end()) {
-            g_editor_frames.erase(window);
+        const bool primary_editor = g_editor_frames.erase(window) != 0;
+        const bool symbol_editor = g_symbol_editor_frames.erase(window) != 0;
+        if (primary_editor || symbol_editor)
             forget_ui_handles_for_frame(window);
-        }
         event.Skip();
     });
 }
@@ -522,6 +525,11 @@ uint64_t ui_window_get_handle(void* borrowed_window)
         auto* editor_frame = static_cast<wxWindow*>(frame);
         if (window_belongs_to_editor(window, editor_frame))
             return register_ui_window(window, frame);
+    }
+
+    for (wxWindow* editor_frame : g_symbol_editor_frames) {
+        if (window_belongs_to_editor(window, editor_frame))
+            return register_ui_window(window, editor_frame);
     }
 
     return 0;
@@ -1610,6 +1618,7 @@ void destroy_all_overlays()
     g_window_observers.clear();
     g_watched_ui_windows.clear();
     g_editor_frames.clear();
+    g_symbol_editor_frames.clear();
     g_ui_handles.clear();
     g_menu_bindings.clear();
 }
@@ -1943,7 +1952,41 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
             live_context.view = frame_state->second.view;
             notify_extensions_window_created(live_context);
         });
+        return;
     }
+
+#if !defined(KUA_BUILD_EDITOR_PCB)
+    if (window && class_id == FRAME_SCH_SYMBOL_EDITOR) {
+        // The Symbol Editor is a KIWAY_PLAYER, not an EDA_DRAW_FRAME. Register only its
+        // wxWindow root and intentionally leave canvas/view null; primary document/GAL
+        // accessors continue to require g_editor_frames.
+        g_symbol_editor_frames.insert(window);
+        register_ui_window(window, window);
+
+        KUA_EditorContext context{};
+        context.struct_size = sizeof(KUA_EditorContext);
+        context.editor_kind = KUA_EDITOR_SYMBOL_EDITOR;
+        context.class_id = class_id;
+        context.frame = window;
+        context.program = program;
+        context.kiway = kiway;
+
+        wxWeakRef<wxWindow> weak_window(window);
+        window->CallAfter([weak_window, context]() {
+            wxWindow* live_window = weak_window.get();
+            if (!live_window || live_window->IsBeingDeleted() ||
+                !g_gui_callbacks_enabled.load(std::memory_order_acquire) ||
+                g_symbol_editor_frames.find(live_window) == g_symbol_editor_frames.end())
+                return;
+
+            KUA_EditorContext live_context = context;
+            live_context.frame = live_window;
+            live_context.canvas = nullptr;
+            live_context.view = nullptr;
+            notify_extensions_window_created(live_context);
+        });
+    }
+#endif
 }
 
 bool gui_thread_callbacks_enabled() { return on_gui_thread(); }

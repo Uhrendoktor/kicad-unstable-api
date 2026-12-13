@@ -13,43 +13,45 @@ extern "C" {
     /** @brief Identifies the editor context that owns an extension callback or native handle. */
     typedef enum KUA_EditorKind
     {
-        /** @brief Editor kind is unavailable or not one of the supported primary editors. */
+        /** @brief Editor kind is unavailable or not one of the supported editor frames. */
         KUA_EDITOR_UNKNOWN = 0,
         /** @brief Primary Eeschema editor. */
         KUA_EDITOR_SCHEMATIC = 1,
         /** @brief Primary PCB Editor. */
-        KUA_EDITOR_PCB = 2
+        KUA_EDITOR_PCB = 2,
+        /** @brief Native Symbol Editor KIWAY player created by the Eeschema KIFACE. */
+        KUA_EDITOR_SYMBOL_EDITOR = 3
     } KUA_EditorKind;
 
-/* on_editor_window_created is emitted only for the primary schematic or PCB editor frame. */
+/* on_editor_window_created is emitted for primary schematic/PCB frames and the native Symbol Editor frame. */
 /**
- * @brief Snapshot of the primary KiCad editor context supplied to extension lifecycle callbacks.
- * @details Use in on_editor_window_created to identify the editor and obtain the borrowed native frame/canvas/view
- * tuple needed by host services. The structure and all native pointers are callback-scoped; copy scalar data and never
- * retain the pointers.
+ * @brief Snapshot of a registered KiCad editor context supplied to extension lifecycle callbacks.
+ * @details Use in on_editor_window_created to identify the editor and obtain a borrowed native window root. Primary
+ * Eeschema and PCB contexts also include their GAL canvas/view; the Symbol Editor context has null canvas/view fields.
+ * The structure and all native pointers are callback-scoped; copy scalar data and never retain the pointers.
  */
 typedef struct KUA_EditorContext
 {
     /** @brief Size in bytes of this host-populated callback context; check it before reading fields. */
     uint32_t struct_size;
-    /** @brief Editor identifier from KUA_EditorKind for the current callback or host instance. */
+    /** @brief Editor identifier from KUA_EditorKind for the editor window represented by this callback. */
     uint32_t editor_kind;
-    /** @brief Native KiCad frame class identifier for the primary editor window; treat as an opaque KiCad ID unless
-     * using a matching KiCad build. */
+    /** @brief Native KiCad frame class identifier for this editor window; treat as an opaque KiCad ID unless using a
+     * matching KiCad build. */
     int32_t class_id;
-    /** @brief Borrowed native editor-frame pointer; valid only during this callback. Do not retain or dereference it
-     * through an unstable KiCad C++ ABI. */
+    /** @brief Borrowed native editor root wxWindow pointer; valid only during this callback. Do not retain or
+     * dereference it through an unstable KiCad C++ ABI. */
     void* frame;
     /** @brief Borrowed KiCad program object pointer for this callback; treat as opaque and do not retain. */
     void* program;
     /** @brief Borrowed KiCad KIWAY pointer for this callback; treat as opaque and do not retain. */
     void* kiway;
     /* Borrowed, host-owned handles; valid only while the editor frame remains alive. */
-    /** @brief Borrowed native GAL canvas pointer for this callback; do not retain it after the editor context callback
-     * returns. */
+    /** @brief Borrowed native GAL canvas pointer for primary Eeschema/PCB contexts; null for Symbol Editor. Callback-
+     * scoped; do not retain it. */
     void* canvas;
-    /** @brief Borrowed native GAL view pointer for this callback; do not retain it after the editor context callback
-     * returns. */
+    /** @brief Borrowed native GAL view pointer for primary Eeschema/PCB contexts; null for Symbol Editor. Callback-
+     * scoped; do not retain it. */
     void* view;
 } KUA_EditorContext;
 
@@ -577,8 +579,8 @@ typedef struct KUA_HostApi
     /* Wraps a borrowed wxWindow owned by one of the registered KiCad editor frames. */
     /**
      * @brief Wrap a borrowed native wxWindow in a frame-scoped opaque handle.
-     * @param borrowed_native_window Borrowed native wxWindow pointer owned by a registered editor frame. The host
-     * checks frame membership and retains no ownership of the window.
+     * @param borrowed_native_window Borrowed native wxWindow pointer owned by a registered primary editor frame or
+     * Symbol Editor root. The host checks frame membership and retains no ownership of the window.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
      */
@@ -2783,9 +2785,10 @@ typedef struct KUA_ExtensionApi
      */
     int32_t (*initialize)(const KUA_HostApi* host);
     /**
-     * @brief Notify the extension that a primary Eeschema or PCB Editor frame is ready.
+     * @brief Notify the extension that a primary editor or the native Symbol Editor frame is ready.
      * @details Use to add editor-specific UI, bind native events or initialize per-frame state after the frame's
-     * initial menu setup. Called synchronously on the GUI thread; context and its native pointers are callback-scoped.
+     * initial UI setup. The Symbol Editor is reported with KUA_EDITOR_SYMBOL_EDITOR and has null canvas/view fields.
+     * Called synchronously on the GUI thread; context and its native pointers are callback-scoped.
      * @param context Borrowed KUA_EditorContext snapshot for the newly created editor frame; do not retain the pointer
      * or native pointers inside it.
      * @return No value. Exceptions are contained and logged by the host.

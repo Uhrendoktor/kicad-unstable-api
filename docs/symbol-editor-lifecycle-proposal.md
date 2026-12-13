@@ -1,6 +1,6 @@
 # Native Symbol Editor lifecycle integration
 
-**Status:** pinned-source audit and KUA integration proposal; no Symbol Editor API is implemented by this document.  
+**Status:** pinned-source audit and integration proposal. The initial Symbol Editor frame-kind/root-registration slice is implemented by this branch; opening/loading symbols, identity confirmation, save results and a complete editor lifecycle API remain open.  
 **Audit baseline:** KiCad source mirror commit [`b7066f886375b186ca8fa469de3a6382f6bba400`](https://github.com/KiCad/kicad-source-mirror/tree/b7066f886375b186ca8fa469de3a6382f6bba400), the exact source revision pinned by the production smoke workflow.  
 **Scope:** #31, section 1 — opening, identifying and observing the native Symbol Editor.
 
@@ -59,12 +59,12 @@ Use the exported KIWAY service plus value snapshots. Do not cast an opaque windo
 
 The current KUA source confirms the gap:
 
-- [`is_primary_editor_frame()`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/kiface_proxy.cpp#L75-L83) accepts only the primary schematic and PCB Editor frame IDs.
-- [`notify_editor_window_created()`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/kiface_proxy.cpp#L1896-L1945) rejects other frame IDs, constructs a callback context using the compile-time editor kind, registers the primary frame as its own UI root and then notifies extensions.
-- The public [`KUA_EditorKind` / `KUA_EditorContext`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/include/kicad_unstable_api/extension_api.h#L14-L50) currently represents only primary schematic and PCB contexts; the header explicitly says the window-created callback is emitted only for those frames.
+- [`is_primary_editor_frame()`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/kiface_proxy.cpp#L75-L83) continues to distinguish the primary schematic and PCB EDA draw frames.
+- [`notify_editor_window_created()`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/kiface_proxy.cpp#L1900-L1970) now has a separate `FRAME_SCH_SYMBOL_EDITOR` path which registers the `KIWAY_PLAYER` root without casting it to `EDA_DRAW_FRAME` and emits `KUA_EDITOR_SYMBOL_EDITOR` with null canvas/view fields.
+- The public [`KUA_EditorKind` / `KUA_EditorContext`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/include/kicad_unstable_api/extension_api.h) now represents the Symbol Editor root in the callback. Generic window APIs can wrap/inspect it; primary document/GAL accessors remain restricted to registered primary draw frames.
 - [`initialize_extensions(PGM_BASE*, KIWAY*)`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/extension_runtime.cpp#L87-L158) currently ignores the KIWAY argument rather than retaining an internal service reference.
 
-The existing UI handle registry and window destroy tracking are useful building blocks, but the Symbol Editor can be a separate top-level player window. It must be registered as its own editor root; simply enumerating children of the primary Eeschema frame is insufficient. The registry must keep the new root's KIWAY/project scope and editor kind with its opaque handle generation.
+The existing UI handle registry and window destroy tracking now register each Symbol Editor window as its own editor root. The current slice relies on the native KIWAY player window identity for the root and does not retain a KIWAY pointer. A future open/load API must add project/KIWAY-scoped lookup when it starts initiating Player/Mail operations; it must not infer ownership by searching children of the primary Eeschema frame.
 
 ## 3. Proposed KUA API flow
 

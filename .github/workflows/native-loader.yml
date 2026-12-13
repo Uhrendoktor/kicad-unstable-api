@@ -24,6 +24,7 @@ on:
       - feature/selection-identity
       - feature/native-view-zoom-pan
       - feature/native-menu-item-snapshot
+      - feature/symbol-editor-frame-discovery
       - feature/selection-item-bounds
       - feature/selection-identity-validation
       - feature/view-fit-bounds
