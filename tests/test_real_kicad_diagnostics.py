@@ -47,7 +47,8 @@ def make_editor_log(editor: str, kind: int) -> str:
         "primary_reentrant_unbind=1|primary_stale=1|primary_count=1|"
         "secondary_changed_after_unbind=1|secondary_count_after_remove=1",
         f"aui-config-ready|editor={kind}|caption=1|sizes=1|floating=1|flags=1|"
-        "snapshot=1|compat=1|toolbar=1|redock=1|redock_invalids=1|redock_restore=1|default_preserves_toolbar=1|center=1|"
+        "snapshot=1|compat=1|toolbar=1|redock=1|redock_invalids=1|redock_restore=1|"
+        "redock_center=1|redock_float=1|redock_float_restore=1|default_preserves_toolbar=1|center=1|"
         "default=1|maximize=1|restore=1|icon_set=1|icon_clear=1|advanced=1|"
         "advanced_invalids=1|serialization_invalids=1|invalids=1",
         f"overlay-ready|editor={kind}|segment=1|arc=1|polygon=1|polyline=1|"

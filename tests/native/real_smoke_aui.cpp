@@ -146,11 +146,12 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                 redocked_pane_state.row == 3 && redocked_pane_state.position == 0;
 
     char pane_redock_diagnostics[320]{};
-    std::snprintf(pane_redock_diagnostics, sizeof(pane_redock_diagnostics),
-                  "initial_read=%d|set=%d|update=%d|state_read=%d|actual_ok=%d|direction=%d|layer=%d|row=%d|position=%d",
-                  pane_state_read, pane_redock_set, pane_redock_update, redocked_pane_state_read,
-                  redocked_pane_state.is_ok, redocked_pane_state.direction, redocked_pane_state.layer,
-                  redocked_pane_state.row, redocked_pane_state.position);
+    std::snprintf(
+        pane_redock_diagnostics, sizeof(pane_redock_diagnostics),
+        "initial_read=%d|set=%d|update=%d|state_read=%d|actual_ok=%d|direction=%d|layer=%d|row=%d|position=%d",
+        pane_state_read, pane_redock_set, pane_redock_update, redocked_pane_state_read, redocked_pane_state.is_ok,
+        redocked_pane_state.direction, redocked_pane_state.layer, redocked_pane_state.row,
+        redocked_pane_state.position);
     record("aui-pane-redock-diagnostics", context->editor_kind, pane_redock_diagnostics);
 
     const bool pane_redock_invalid_calls_ok =
@@ -158,6 +159,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, -1, 3, 4) == -1 &&
         state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, 2, -1, 4) == -1 &&
         state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, 2, 3, -1) == -1 &&
+        state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_CENTER, 1, 0, 0) == -1 &&
         state.host->ui_aui_pane_set_dock_location(0, panel, KUA_AUI_RIGHT, 1, 0, 0) == -1 &&
         state.host->ui_aui_pane_set_dock_location(manager, 0, KUA_AUI_RIGHT, 1, 0, 0) == -1;
     KUA_AuiPaneState after_invalid_redock_state{};
@@ -181,6 +183,61 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     const bool pane_redock_restored_ok =
         restored_pane_state_read > 0 && restored_pane_state.direction == KUA_AUI_RIGHT &&
         restored_pane_state.layer == 1 && restored_pane_state.row == 0 && restored_pane_state.position == 0;
+
+    const int32_t pane_center_set =
+        pane_redock_restored_ok
+            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_CENTER, 0, 0, 0)
+            : -1;
+    const int32_t pane_center_update = pane_center_set > 0 ? state.host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneState centered_pane_state{};
+    centered_pane_state.struct_size = sizeof(centered_pane_state);
+    const int32_t centered_pane_state_read =
+        pane_center_update > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &centered_pane_state) : -1;
+    const bool pane_redock_center_ok =
+        centered_pane_state_read > 0 && centered_pane_state.direction == KUA_AUI_CENTER &&
+        centered_pane_state.layer == 0 && centered_pane_state.row == 0 && centered_pane_state.position == 0 &&
+        centered_pane_state.is_docked == 1 && centered_pane_state.is_floating == 0 &&
+        centered_pane_state.is_movable == 1 && centered_pane_state.is_resizable == 1 &&
+        centered_pane_state.is_floatable == 1 && centered_pane_state.is_dockable == 1;
+
+    const int32_t pane_center_restore =
+        pane_redock_center_ok
+            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0)
+            : -1;
+    const int32_t pane_center_restore_update =
+        pane_center_restore > 0 ? state.host->ui_aui_update(manager) : -1;
+    const int32_t pane_float_set =
+        pane_center_restore_update > 0
+            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_FLOATING, 1, 0, 0)
+            : -1;
+    const int32_t pane_float_update = pane_float_set > 0 ? state.host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneState floating_pane_state{};
+    floating_pane_state.struct_size = sizeof(floating_pane_state);
+    const int32_t floating_pane_state_read =
+        pane_float_update > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &floating_pane_state) : -1;
+    const bool pane_redock_float_ok =
+        floating_pane_state_read > 0 && floating_pane_state.is_floating == 1 &&
+        floating_pane_state.is_docked == 0 && floating_pane_state.direction == KUA_AUI_FLOATING &&
+        floating_pane_state.is_movable == 1 && floating_pane_state.is_resizable == 1 &&
+        floating_pane_state.is_floatable == 1 && floating_pane_state.is_dockable == 1;
+
+    const int32_t pane_float_restore =
+        pane_redock_float_ok
+            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0)
+            : -1;
+    const int32_t pane_float_restore_update =
+        pane_float_restore > 0 ? state.host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneState float_restored_pane_state{};
+    float_restored_pane_state.struct_size = sizeof(float_restored_pane_state);
+    const int32_t float_restored_pane_state_read =
+        pane_float_restore_update > 0
+            ? state.host->ui_aui_get_pane_state(manager, panel, &float_restored_pane_state)
+            : -1;
+    const bool pane_redock_float_restored_ok =
+        float_restored_pane_state_read > 0 && float_restored_pane_state.is_floating == 0 &&
+        float_restored_pane_state.is_docked == 1 && float_restored_pane_state.direction == KUA_AUI_RIGHT &&
+        float_restored_pane_state.is_movable == 1 && float_restored_pane_state.is_resizable == 1 &&
+        float_restored_pane_state.is_floatable == 1 && float_restored_pane_state.is_dockable == 1;
 
     const int32_t pane_hidden = pane_added > 0 ? state.host->ui_aui_pane_show(manager, panel, 0) : -1;
     const int32_t pane_hide_update = pane_hidden > 0 ? state.host->ui_aui_update(manager) : -1;
@@ -286,7 +343,8 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
 
     const bool pane_config_ok = pane_caption_ok && pane_sizes_set > 0 && pane_floating_geometry_set > 0 &&
                                 pane_flags_set > 0 && pane_config_update > 0 && pane_details_ok && pane_redock_ok &&
-                                pane_redock_restored_ok;
+                                pane_redock_restored_ok && pane_redock_center_ok && pane_redock_float_ok &&
+                                pane_redock_float_restored_ok;
 
     // Save and restore native pane state without replacing the editor-owned window.
     const int32_t pane_info_required =
@@ -465,18 +523,21 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     char pane_config_details[1024]{};
     std::snprintf(pane_config_details, sizeof(pane_config_details),
                   "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|compat=%d|toolbar=%d|"
-                  "redock=%d|redock_invalids=%d|redock_restore=%d|"
+                  "redock=%d|redock_invalids=%d|redock_restore=%d|redock_center=%d|"
+                  "redock_float=%d|redock_float_restore=%d|"
                   "default_preserves_toolbar=%d|center=%d|default=%d|maximize=%d|restore=%d|"
                   "icon_set=%d|icon_clear=%d|advanced=%d|advanced_invalids=%d|"
                   "serialization_invalids=%d|invalids=%d",
                   pane_caption_ok ? 1 : 0, pane_sizes_set > 0 ? 1 : 0, pane_floating_geometry_set > 0 ? 1 : 0,
                   pane_flags_set > 0 ? 1 : 0, pane_details_ok ? 1 : 0, pane_details_prefix_compat ? 1 : 0,
                   toolbar_preset_ok ? 1 : 0, pane_redock_ok ? 1 : 0, pane_redock_invalids_ok ? 1 : 0,
-                  pane_redock_restored_ok ? 1 : 0, default_preserves_toolbar_ok ? 1 : 0, center_preset_ok ? 1 : 0,
+                  pane_redock_restored_ok ? 1 : 0, pane_redock_center_ok ? 1 : 0, pane_redock_float_ok ? 1 : 0,
+                  pane_redock_float_restored_ok ? 1 : 0, default_preserves_toolbar_ok ? 1 : 0, center_preset_ok ? 1 : 0,
                   default_preset_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, icon_set_ok ? 1 : 0,
                   icon_clear_ok ? 1 : 0, pane_advanced_ok ? 1 : 0, pane_presets_icons_invalids_ok ? 1 : 0,
                   pane_advanced_invalids_ok ? 1 : 0, pane_config_invalids_ok ? 1 : 0);
-    record(pane_config_ok && pane_config_invalids_ok && pane_redock_invalids_ok && pane_advanced_ok &&
+    record(pane_config_ok && pane_config_invalids_ok && pane_redock_invalids_ok && pane_redock_center_ok &&
+                   pane_redock_float_ok && pane_redock_float_restored_ok && pane_advanced_ok &&
                    pane_presets_icons_invalids_ok && pane_advanced_invalids_ok
                ? "aui-config-ready"
                : "aui-config-failed",

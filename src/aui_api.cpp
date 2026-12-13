@@ -262,7 +262,8 @@ int32_t ui_aui_pane_set_flags(uint64_t manager_handle, uint64_t window_handle,
 int32_t ui_aui_pane_set_dock_location(uint64_t manager_handle, uint64_t window_handle, uint32_t direction,
                                       int32_t layer, int32_t row, int32_t position)
 {
-    if (direction > KUA_AUI_FLOATING || layer < 0 || row < 0 || position < 0)
+    if (direction > KUA_AUI_FLOATING || layer < 0 || row < 0 || position < 0 ||
+        (direction == KUA_AUI_CENTER && (layer != 0 || row != 0 || position != 0)))
         return -1;
 
     wxAuiPaneInfo* pane = nullptr;
@@ -275,19 +276,19 @@ int32_t ui_aui_pane_set_dock_location(uint64_t manager_handle, uint64_t window_h
 
     switch (direction) {
     case KUA_AUI_LEFT:
-        pane->Left();
+        pane->Dock().Left();
         break;
     case KUA_AUI_RIGHT:
-        pane->Right();
+        pane->Dock().Right();
         break;
     case KUA_AUI_TOP:
-        pane->Top();
+        pane->Dock().Top();
         break;
     case KUA_AUI_BOTTOM:
-        pane->Bottom();
+        pane->Dock().Bottom();
         break;
     case KUA_AUI_CENTER:
-        pane->CenterPane();
+        pane->Dock().Center();
         break;
     case KUA_AUI_FLOATING:
         pane->Float();
