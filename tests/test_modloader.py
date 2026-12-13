@@ -72,6 +72,7 @@ class ModloaderTests(unittest.TestCase):
         )
         host = subprocess.Popen([sys.executable, "-c", child_code])
         modloader.wait_for_process_exit(host.pid)
+        self.assertEqual(host.poll(), 0)
         self.assertTrue(marker.is_file())
         self.assertEqual(marker.read_text(encoding="utf-8"), "done")
 
