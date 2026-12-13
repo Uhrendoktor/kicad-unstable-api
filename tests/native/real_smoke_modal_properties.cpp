@@ -17,7 +17,6 @@
 #include <wx/utils.h>
 #include <footprint.h>
 #include <sch_edit_frame.h>
-#include <class_draw_panel_gal.h>
 #include <sch_symbol.h>
 #include <view/view.h>
 #endif
@@ -194,7 +193,7 @@ struct DoubleClickProbe
     bool first_click_target_selected{};
     bool second_click_callback_entered{};
     bool second_click_canvas_available{};
-    bool second_click_event_processed{};
+    bool second_click_event_queued{};
     int screen_x{};
     int screen_y{};
 };
@@ -207,9 +206,9 @@ class CanvasDoubleClickTimer final : public wxTimer
 
     bool StartForCanvas(wxWindow* canvas)
     {
-        m_canvas = dynamic_cast<EDA_DRAW_PANEL_GAL*>(canvas);
-        if (!m_canvas)
+        if (!canvas)
             return false;
+        m_canvas = canvas;
         return StartOnce(100);
     }
 
@@ -218,7 +217,7 @@ class CanvasDoubleClickTimer final : public wxTimer
         m_probe.second_click_callback_entered = true;
         record("modal-properties-second-click-callback", m_editor_kind, "entered=1");
 
-        EDA_DRAW_PANEL_GAL* canvas = m_canvas.get();
+        wxWindow* canvas = m_canvas.get();
         if (!canvas) {
             record("modal-properties-second-click-callback", m_editor_kind, "entered=1|canvas_available=0");
             return;
@@ -230,15 +229,15 @@ class CanvasDoubleClickTimer final : public wxTimer
         event.m_y = m_probe.screen_y;
         event.SetEventObject(canvas);
         event.SetId(canvas->GetId());
-        canvas->OnEvent(event);
-        m_probe.second_click_event_processed = true;
-        record("modal-properties-second-click-callback", m_editor_kind, "entered=1|canvas_available=1|returned=1");
+        wxPostEvent(canvas, event);
+        m_probe.second_click_event_queued = true;
+        record("modal-properties-second-click-callback", m_editor_kind, "entered=1|canvas_available=1|event_queued=1");
     }
 
   private:
     uint32_t m_editor_kind{};
     DoubleClickProbe& m_probe;
-    wxWeakRef<EDA_DRAW_PANEL_GAL> m_canvas;
+    wxWeakRef<wxWindow> m_canvas;
 };
 
 bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, wxWindow* canvas, KIGFX::VIEW* view,
@@ -297,17 +296,12 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     record("modal-properties-first-click", editor_kind, click_details);
 
     // The caller schedules a one-shot wxTimer after arming its watchdog.
-    // A timer callback is delivered by the same native event loop as the
-    // modal action, without depending on wxApp::CallAfter dispatch.
-    if (!dynamic_cast<EDA_DRAW_PANEL_GAL*>(canvas)) {
-        record("modal-properties-input-failed", editor_kind, "canvas_type_mismatch=1");
-        return false;
-    }
-
+    // The callback posts a normal wx mouse event to the borrowed wxWindow;
+    // no KiCad concrete canvas RTTI or hidden member function is required.
     probe.screen_x = x;
     probe.screen_y = y;
 
-    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,watchdog-armed-wx-timer",
+    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,watchdog-armed-wx-timer,wx-post-dclick",
                  sizeof(details) - std::strlen(details) - 1);
     record("modal-properties-double-click", editor_kind, details);
     return true;
@@ -395,7 +389,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         }
         result.second_click_callback_entered = click_probe.second_click_callback_entered;
         result.second_click_canvas_available = click_probe.second_click_canvas_available;
-        result.second_click_event_processed = click_probe.second_click_event_processed;
+        result.second_click_event_queued = click_probe.second_click_event_queued;
         for (int i = 0; i < 4; ++i) {
             wxYieldIfNeeded();
             std::this_thread::sleep_for(std::chrono::milliseconds(10));
@@ -432,7 +426,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     std::snprintf(details, sizeof(details),
                   "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
                   "first_target_selected=%d|second_click_event_posted=%d|second_click_callback_entered=%d|"
-                  "second_click_canvas_available=%d|second_click_event_processed=%d|dialog=%d|"
+                  "second_click_canvas_available=%d|second_click_event_queued=%d|dialog=%d|"
                   "class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
                   "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
@@ -441,7 +435,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                   result.first_click_selection_count, result.first_click_contains_target ? 1 : 0,
                   result.first_click_target_selected ? 1 : 0, result.second_click_event_posted ? 1 : 0,
                   result.second_click_callback_entered ? 1 : 0, result.second_click_canvas_available ? 1 : 0,
-                  result.second_click_event_processed ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
+                  result.second_click_event_queued ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
                   result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
                   result.page_count_before, result.page_added, result.page_count_after,
                   result.page_selection == result.page_count_before, result.page_label_matched,
@@ -452,7 +446,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
                          result.first_click_target_selected && result.second_click_event_posted &&
                          result.second_click_callback_entered && result.second_click_canvas_available &&
-                         result.second_click_event_processed && result.dialog_seen && result.top_level_dialog_found &&
+                         result.second_click_event_queued && result.dialog_seen && result.top_level_dialog_found &&
                          result.notebook_found && result.notebook_identity_matched && result.page_added > 0 &&
                          result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&

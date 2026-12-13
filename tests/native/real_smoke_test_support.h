@@ -178,7 +178,7 @@ struct ModalPropertiesSmokeResult
     bool second_click_event_posted{};
     bool second_click_callback_entered{};
     bool second_click_canvas_available{};
-    bool second_click_event_processed{};
+    bool second_click_event_queued{};
     bool dialog_seen{};
     bool dialog_class_matched{};
     bool top_level_dialog_found{};
