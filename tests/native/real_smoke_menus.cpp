@@ -170,9 +170,11 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     // detaches (rather than destroys) a submenu, so the child handle returns to
     // KUA ownership and can be explicitly destroyed.
     const uint64_t append_submenu = menu ? state.host->ui_menu_create(frame_window) : 0;
-    const int32_t append_submenu_item = append_submenu
-        ? state.host->ui_menu_append(
-              append_submenu, 61051, "Append submenu command", "Append submenu help", KUA_UI_MENU_NORMAL : -1;
+    const int32_t append_submenu_item =
+        append_submenu
+            ? state.host->ui_menu_append(append_submenu, 61051, "Append submenu command",
+                                         "Append submenu help", KUA_UI_MENU_NORMAL)
+            : -1;
               const int32_t append_submenu_result =
                   append_submenu_item > 0 ? state.host->ui_menu_append_submenu(menu, append_submenu, 61050,
                                                                                "KUA appended submenu", "append")
