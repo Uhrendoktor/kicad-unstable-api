@@ -658,8 +658,10 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     state.frame = frame_window;
     state.editor = context->editor_kind;
     state.editor_frame_window = static_cast<wxWindow*>(context->frame);
-    state.expected_class =
-        context->editor_kind == KUA_EDITOR_SCHEMATIC ? "DIALOG_SYMBOL_PROPERTIES" : "DIALOG_FOOTPRINT_PROPERTIES";
+    // ui_window_get_class_name() reports wxClassInfo. Both KiCad
+    // Properties dialogs derive through DIALOG_SHIM without registering
+    // separate wx dynamic-class metadata, so the runtime class name is wxDialog.
+    state.expected_class = "wxDialog";
     for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext())
         state.initial_windows.insert(node->GetData());
 
