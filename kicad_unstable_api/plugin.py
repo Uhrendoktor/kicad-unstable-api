@@ -60,6 +60,8 @@ def _restart_options(
             raise PluginInstallError("restart_cwd requires restart_command.")
         return RestartOptions()
 
+    if isinstance(command, (str, bytes)):
+        raise PluginInstallError("restart_command must be a sequence of arguments, not a string.")
     arguments = tuple(command)
     if not arguments or any(not isinstance(argument, str) or not argument for argument in arguments):
         raise PluginInstallError("restart_command must be a non-empty argument list.")
@@ -228,7 +230,7 @@ def schedule_plugin_install(
         PluginInstallError: If a PID, manifest, version, file, ownership
             record, or existing installation fails validation.
     """
-    requested_version = NumericVersion.parse(kua_version)
+    NumericVersion.parse(kua_version)
     bundle = load_plugin_bundle(plugin_manifest)
     hosts = HostProcessSet.verify(host_pids, expected_executables)
     install_path = Path(install_dir).expanduser().resolve()
@@ -239,10 +241,7 @@ def schedule_plugin_install(
 
     needs_kua, needs_extensions = installation_needs_update(
         install_path,
-        str(requested_version.components[0]) + (
-            "." + ".".join(str(part) for part in requested_version.components[1:])
-            if len(requested_version.components) > 1 else ""
-        ),
+        kua_version,
         bundle,
         kiface_modules,
     )

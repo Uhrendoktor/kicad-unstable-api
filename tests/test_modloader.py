@@ -1,18 +1,16 @@
 from __future__ import annotations
 
-import importlib.util
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-MODULE_PATH = Path(__file__).parents[1] / "tools" / "modloader.py"
-SPEC = importlib.util.spec_from_file_location("kua_modloader", MODULE_PATH)
-assert SPEC and SPEC.loader
-modloader = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = modloader
-SPEC.loader.exec_module(modloader)
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from kicad_unstable_api import modloader
 
 
 class ModloaderTests(unittest.TestCase):

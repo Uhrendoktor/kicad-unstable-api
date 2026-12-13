@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -86,7 +87,7 @@ def platform_extension_suffix() -> str:
     """Return the native module suffix for the current Python platform."""
     if os.name == "nt":
         return ".dll"
-    if os.sys.platform == "darwin":
+    if sys.platform == "darwin":
         return ".dylib"
     return ".so"
 

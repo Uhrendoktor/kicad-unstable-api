@@ -23,6 +23,7 @@ from . import modloader
 from ._plugin_installation import install_plugin_now, uninstall_plugin
 from ._plugin_process import HostProcessSet, wait_for_hosts
 from ._plugin_types import (
+    ExtensionModule,
     NumericVersion,
     PluginBundle,
     PluginInstallError,
@@ -239,7 +240,6 @@ def _toml_string(value: str) -> str:
 def _write_staged_manifest(
     path: Path,
     bundle: PluginBundle,
-    extension_directory: Path,
 ) -> None:
     entries = ",\n".join(
         f"    {_toml_string('extensions/' + module.filename)}"
@@ -304,11 +304,11 @@ def stage_install_request(
             version=bundle.version,
             manifest_path=manifest_path,
             modules=tuple(
-                type(module)(module.filename, staged_extensions / module.filename)
+                ExtensionModule(module.filename, staged_extensions / module.filename)
                 for module in bundle.modules
             ),
         )
-        _write_staged_manifest(manifest_path, staged_bundle, staged_extensions)
+        _write_staged_manifest(manifest_path, staged_bundle)
 
         request = InstallRequest(
             staging_root=root,
@@ -376,7 +376,6 @@ def spawn_worker(
 ) -> int:
     """Launch the detached worker; remove its staged request if launch fails."""
     log_file = log_path or _DEFAULT_LOG
-    log_file.parent.mkdir(parents=True, exist_ok=True)
 
     environment = os.environ.copy()
     package_root = str(Path(__file__).resolve().parents[1])
@@ -395,6 +394,7 @@ def spawn_worker(
         str(request_path),
     ]
     try:
+        log_file.parent.mkdir(parents=True, exist_ok=True)
         with log_file.open("a", encoding="utf-8") as log_stream:
             process = subprocess.Popen(
                 command,
@@ -427,10 +427,11 @@ def _start_kicad(restart: RestartOptions) -> bool:
 def apply_request(request_path: Path) -> dict[str, object]:
     """Validate, wait for hosts, perform the transaction, then optionally restart."""
     request_file = request_path.expanduser().resolve()
-    payload = _read_request(request_file)
-    request = decode_request(payload, request_file)
+    staging_root = request_file.parent
 
     try:
+        payload = _read_request(request_file)
+        request = decode_request(payload, request_file)
         wait_for_hosts(request.hosts)
 
         if isinstance(request, InstallRequest):
@@ -452,7 +453,11 @@ def apply_request(request_path: Path) -> dict[str, object]:
         result["restart_started"] = _start_kicad(request.restart)
         return result
     finally:
-        shutil.rmtree(request.staging_root, ignore_errors=True)
+        if (
+            request_file.name == "request.json"
+            and staging_root.name.startswith("kua-plugin-request-")
+        ):
+            shutil.rmtree(staging_root, ignore_errors=True)
 
 
 def main() -> int:

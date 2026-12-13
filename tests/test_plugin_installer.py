@@ -16,6 +16,9 @@ from kicad_unstable_api import (
     write_plugin_metadata_header,
 )
 from kicad_unstable_api import plugin
+from kicad_unstable_api import _plugin_process
+from kicad_unstable_api._plugin_installation import uninstall_extension_modules
+from kicad_unstable_api._plugin_types import NumericVersion, load_plugin_bundle, platform_extension_suffix
 
 
 class PluginInstallerTests(unittest.TestCase):
@@ -31,7 +34,7 @@ class PluginInstallerTests(unittest.TestCase):
         self.proxy_dir.mkdir(parents=True)
         self.extensions_source.mkdir(parents=True)
         self.suffix = ".dll" if os.name == "nt" else ".kiface"
-        self.extension_suffix = plugin._extension_suffix()
+        self.extension_suffix = platform_extension_suffix()
         self.modules = ("_eeschema",)
         self.write_proxy("proxy-v1")
         self.extension_path = self.extensions_source / f"example{self.extension_suffix}"
@@ -181,27 +184,29 @@ class PluginInstallerTests(unittest.TestCase):
         installed_extension = extension_dir / self.extension_path.name
         installed_extension.write_bytes(b"user-modified")
         with self.assertRaises(PluginInstallError):
-            plugin._uninstall_extension_modules(extension_dir, "org.example.demo")
+            uninstall_extension_modules(extension_dir, "org.example.demo")
         self.assertEqual(installed_extension.read_bytes(), b"user-modified")
 
     def test_schedule_reports_no_work_when_versions_and_hashes_match(self) -> None:
         self.install()
-        result = schedule_plugin_install(
-            install_dir=self.install_dir,
-            proxy_dir=self.proxy_dir,
-            kua_version="0.1.0",
-            plugin_manifest=self.plugin_manifest,
-            host_pids=[os.getpid()],
-            modules=self.modules,
-            suffix=self.suffix,
-            verify_pids=False,
-        )
+        with mock.patch.object(
+            _plugin_process, "verify_kicad_process", return_value=Path("/usr/bin/pcbnew")
+        ):
+            result = schedule_plugin_install(
+                install_dir=self.install_dir,
+                proxy_dir=self.proxy_dir,
+                kua_version="0.1.0",
+                plugin_manifest=self.plugin_manifest,
+                host_pids=[os.getpid()],
+                modules=self.modules,
+                suffix=self.suffix,
+            )
         self.assertFalse(result.scheduled)
         self.assertIsNone(result.helper_pid)
 
     def test_trailing_zero_version_components_are_equivalent(self) -> None:
-        self.assertEqual(plugin._version_key("v1.2.0"), plugin._version_key("1.2"))
-        self.assertEqual(plugin._version_key("1.2.0.0"), plugin._version_key("1.2"))
+        self.assertEqual(NumericVersion.parse("v1.2.0"), NumericVersion.parse("1.2"))
+        self.assertEqual(NumericVersion.parse("1.2.0.0"), NumericVersion.parse("1.2"))
 
     def test_rejects_changed_kiface_module_set(self) -> None:
         self.install()
@@ -232,14 +237,16 @@ class PluginInstallerTests(unittest.TestCase):
             modules=self.modules,
             suffix=self.suffix,
         )
-        with self.assertRaises(PluginInstallError):
-            plugin.schedule_plugin_uninstall(
-                install_dir=self.install_dir,
-                plugin_manifest=self.plugin_manifest,
-                host_pids=[os.getpid()],
-                uninstall_kua=True,
-                verify_pids=False,
-            )
+        with mock.patch.object(
+            _plugin_process, "verify_kicad_process", return_value=Path("/usr/bin/pcbnew")
+        ):
+            with self.assertRaises(PluginInstallError):
+                plugin.schedule_plugin_uninstall(
+                    install_dir=self.install_dir,
+                    plugin_manifest=self.plugin_manifest,
+                    host_pids=[os.getpid()],
+                    uninstall_kua=True,
+                )
         extension_dir = self.install_dir / "kicad-unstable-api" / "extensions"
         self.assertTrue((extension_dir / self.extension_path.name).is_file())
         self.assertTrue((extension_dir / ".kua-plugin-org.example.demo.json").is_file())
@@ -247,8 +254,12 @@ class PluginInstallerTests(unittest.TestCase):
     def test_extension_suffix_must_match_runtime_case(self) -> None:
         uppercase = self.extensions_source / f"wrong{self.extension_suffix.upper()}"
         uppercase.write_bytes(b"library")
+        invalid_manifest = self.write_plugin_manifest(
+            module_paths=[f"extensions/{uppercase.name}"],
+            filename="wrong-suffix.toml",
+        )
         with self.assertRaises(PluginInstallError):
-            plugin._normalize_extension_modules({uppercase.name: uppercase})
+            load_plugin_bundle(invalid_manifest)
 
     def test_manifest_rejects_module_paths_that_escape_the_plugin_directory(self) -> None:
         invalid_manifest = self.write_plugin_manifest(
@@ -294,9 +305,13 @@ class PluginInstallerTests(unittest.TestCase):
             )
 
     def test_process_identity_requires_a_kicad_executable(self) -> None:
-        with mock.patch.object(plugin, "_process_executable", return_value=Path("/usr/bin/pcbnew")):
+        with mock.patch.object(
+            _plugin_process, "_process_executable", return_value=Path("/usr/bin/pcbnew")
+        ):
             self.assertEqual(verify_kicad_process(123).name, "pcbnew")
-        with mock.patch.object(plugin, "_process_executable", return_value=Path("/usr/bin/python3")):
+        with mock.patch.object(
+            _plugin_process, "_process_executable", return_value=Path("/usr/bin/python3")
+        ):
             with self.assertRaises(PluginInstallError):
                 verify_kicad_process(123)
 
