@@ -1,10 +1,11 @@
-# Exact-source KiCad binding, ownership, modular KIFACE adapter/editor/PropertyGrid/AUI/menu proxy and live-editor smoke gate.
+# Exact-source KiCad binding, ownership, modular KIFACE adapter/editor/PropertyGrid/AUI/menu proxy and modal live-editor smoke gate.
 name: Native loader prototype
 
 on:
   push:
     branches:
       - main
+      - test/live-modal-properties-dialog-smoke
       - test/graceful-kiface-shutdown
       - feature/aui-pane-enumeration
       - feature/property-grid-typed-values
@@ -77,7 +78,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install pinned clang-format
@@ -95,23 +96,10 @@ jobs:
           git commit -m "[formatted] Apply pinned clang-format to changed source ranges"
           git push origin "HEAD:$GITHUB_REF_NAME"
 
+  # Feature-branch pushes only format source or run opt-in exact-editor smoke.
+  # The pull-request event owns the three-platform ABI matrix to avoid duplicate runs.
   native-loader:
-    if: >-
-      github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-      ((github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
-        github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
-        github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
-        github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
-        github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
-        github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
-        github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
-        github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
-        github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
-        github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
-        github.ref == 'refs/heads/fix/main-clang-format' ||
-        github.ref == 'refs/heads/fix/format-check-authored-lines' ||
-        github.ref == 'refs/heads/feature/native-selection-observer-api') &&
-       startsWith(github.event.head_commit.message, '[full-editor-validation]'))
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
     strategy:
@@ -120,7 +108,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install pinned clang-format
@@ -138,7 +126,7 @@ jobs:
         run: python tools/export_clang_format_preview.py build/clang-format-preview
       - name: Upload formatter preview
         if: failure() && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
@@ -210,7 +198,8 @@ jobs:
         github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
          github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
          github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
-         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions'
+         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
+         github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
@@ -221,7 +210,7 @@ jobs:
       KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
       KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Refresh Ubuntu package index
         timeout-minutes: 4
@@ -446,6 +435,8 @@ jobs:
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
+            --eeschema-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_sch" \
+            --pcbnew-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_pcb" \
             --diagnostics-dir build/real-kicad-diagnostics \
             --timeout 180 \
             --graceful-exit \
@@ -460,7 +451,7 @@ jobs:
           ls -lh build/real-kicad/_eeschema.kiface build/real-kicad/_pcbnew.kiface \
             build/smoke-extension/kua_real_smoke_extension.so 2>/dev/null || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: real-kicad-linux-proxies-and-diagnostics
