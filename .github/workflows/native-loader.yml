@@ -75,7 +75,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Install pinned clang-format
@@ -93,23 +93,10 @@ jobs:
           git commit -m "[formatted] Apply pinned clang-format to changed source ranges"
           git push origin "HEAD:$GITHUB_REF_NAME"
 
+  # Feature-branch pushes only format source or run the opt-in exact-editor smoke.
+  # The PR event owns the ABI matrix, so a full-editor push does not duplicate its three OS jobs.
   native-loader:
-    if: >-
-      github.event_name != 'push' || github.ref == 'refs/heads/main' ||
-      ((github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
-        github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
-        github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
-        github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
-        github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
-        github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
-        github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
-        github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
-        github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
-        github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
-        github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
-        github.ref == 'refs/heads/fix/main-clang-format' ||
-        github.ref == 'refs/heads/fix/format-check-authored-lines') &&
-       startsWith(github.event.head_commit.message, '[full-editor-validation]'))
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
     strategy:
@@ -118,7 +105,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - name: Install pinned clang-format
@@ -217,7 +204,7 @@ jobs:
       KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
       KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Refresh Ubuntu package index
         timeout-minutes: 4
