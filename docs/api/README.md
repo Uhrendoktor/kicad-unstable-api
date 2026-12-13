@@ -17,6 +17,10 @@ The API reference is checked by CTest: every function pointer declared in `KUA_H
 
 The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
 
+## Python IPC plugin bootstrap
+
+The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version, schedule safe KIFACE deployment after host exit, and install/uninstall its native extension modules. This repository does not include the downstream IPC add-on; the bootstrap is the integration library it can import.
+
 ## Build a C extension
 
 The public header is C-compatible. A minimal CMake module can be built with:

@@ -33,6 +33,8 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - docs/native-preview-renderer-proposal.md — pinned symbol/footprint preview renderer audit, export/ownership limits and independent preview-context design proposal.
 - docs/use-case-matrix.md — requirements derived from kicad-blocks, kicad-jlcpcb-interface and kicad-clippy.
 - docs/api/README.md — native extension developer guide: build a C module, implement the ABI lifecycle, schedule GUI work, and handle opaque ownership safely.
+- docs/api/python-plugin-bootstrap.md — install/update KUA and deploy plugin-owned native modules from a running IPC add-on.
+- kicad_unstable_api/ and pyproject.toml — reusable Python bootstrap package for IPC plugins.
 - docs/api/reference.md — function-by-function reference for every current KUA_HostApi member and the shared ABI contracts.
 - docs/api-capability-catalog.md — architecture/capability roadmap for windows, menus, AUI docking, notebooks, Properties grids, objects and tools; it distinguishes implemented bindings from open gaps.
 - docs/platform-loader.md — platform mechanics, installation, recovery and validation plan.
@@ -45,7 +47,8 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - src/aui_api.cpp, src/menu_api.cpp and src/window_api.cpp — AUI pane state/mutations, stateless menu-item operations, window/control and notebook operations.
 - src/property_grid_api.cpp and src/property_grid_event_api.cpp — typed PropertyGrid data operations and native event callback binding/dispatch.
 - src/overlay_api.cpp — stateless GAL overlay drawing/style operations; src/utf8_buffer.h — shared UTF-8 output-buffer helpers.
-- tools/modloader.py — reversible install/uninstall prototype.
+- tools/modloader.py — low-level reversible install/uninstall helper.
+- kicad_unstable_api/plugin.py — version-aware IPC plugin bootstrap, extension deployment, PID verification and detached process-waiting helper.
 - tools/build_real_kicad_proxy.py — production proxy compilation using an exact KiCad build's compilation database.
 - tools/smoke_real_kicad.py — reversible Linux Eeschema/PCB Editor and native API smoke test.
 - docs/implementation-plan.md — capability API, project acceptance tests, platform matrix and delivery gates.
