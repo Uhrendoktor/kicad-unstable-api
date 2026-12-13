@@ -43,13 +43,13 @@ The loader searches for extension modules in a directory named `kicad-unstable-a
 
 ## One plugin identity for Python and C
 
-For IPC add-ons, keep extension_id, plugin_version and the relative
-native-module paths in one kua-plugin.json file. The bootstrap reads that
-file directly. The native build generates KUA_PLUGIN_EXTENSION_ID from the
-same manifest using the kua-generate-plugin-metadata command, then includes
-<kicad_unstable_api/plugin_metadata.h>. That wrapper includes the generated
-header and fails compilation if it is missing. Do not repeat the extension ID
-as a C string literal.
+For IPC add-ons, keep the package name and release version in the
+[project] table and the extension-id/module paths in
+[tool.kicad-unstable-api] in one kua-plugin.toml file. The bootstrap reads
+that file directly. The native build generates KUA_PLUGIN_EXTENSION_ID from
+the same manifest using the kua-generate-plugin-metadata command, then
+includes <kicad_unstable_api/plugin_metadata.h>. Do not repeat the extension
+ID as a C string literal.
 
 ## Minimal extension
 

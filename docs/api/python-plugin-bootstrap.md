@@ -6,24 +6,25 @@ python -m pip install . from this repository, or package
 kicad_unstable_api with the IPC add-on.
 
 The extension identity has one source of truth: the add-on's
-kua-plugin.json manifest. The Python installer reads extension_id,
-plugin_version and native module paths from this file. The native C build
-generates KUA_PLUGIN_EXTENSION_ID from that exact same file. Do not hard-code
-a second copy of the ID in C or Python.
+kua-plugin.toml manifest. It follows the familiar pyproject.toml layout:
+package name and release version live in [project], while KUA-specific
+metadata lives in [tool.kicad-unstable-api]. Both Python and the native C
+build read the same extension-id value. Do not hard-code a second copy of
+the ID in C or Python.
 
 ## Canonical plugin manifest
 
-Place the manifest beside the add-on's native distribution files:
+Place the manifest beside the add-on's native distribution files. The [project] table follows PEP 621; KUA-specific settings are isolated in the tool table:
 
-<pre><code class="language-json">
-{
-  "schema": 1,
-  "extension_id": "org.example.my-plugin",
-  "plugin_version": "1.4.0",
-  "extension_modules": [
-    "native/my_plugin.so"
-  ]
-}
+<pre><code class="language-toml">
+[project]
+name = "my-plugin"
+version = "1.4.0"
+
+[tool.kicad-unstable-api]
+manifest-version = 1
+extension-id = "org.example.my-plugin"
+extension-modules = ["native/my_plugin.so"]
 </code></pre>
 
 All module paths are relative to the manifest directory and must stay within
@@ -43,7 +44,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 find_program(KUA_PLUGIN_METADATA_GENERATOR
     NAMES kua-generate-plugin-metadata REQUIRED)
 
-set(KUA_PLUGIN_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.json")
+set(KUA_PLUGIN_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.toml")
 set(KUA_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 set(KUA_PLUGIN_METADATA_HEADER
     "${KUA_GENERATED_DIR}/kicad_unstable_api/kua_plugin_metadata.h")
@@ -90,7 +91,7 @@ install = schedule_plugin_install(
     install_dir=Path("/path/to/kicad/plugins"),
     proxy_dir=Path(__file__).parent / "native" / "matching-kicad-build",
     kua_version="0.1.0",
-    plugin_manifest=Path(__file__).with_name("kua-plugin.json"),
+    plugin_manifest=Path(__file__).with_name("kua-plugin.toml"),
     # Supply every KiCad process that may have this installation's KIFACE loaded.
     host_pids=[eeschema_pid, pcbnew_pid],
     # Optional: pin a PID to the exact executable path reported by your IPC host.
@@ -133,7 +134,7 @@ shutdown. The detached helper waits for process exit, then:
 
 The KUA version is supplied separately because it identifies the proxy
 distribution, not the consuming plugin. The plugin release version and
-extension identity are read from kua-plugin.json.
+extension identity are read from kua-plugin.toml.
 
 ## Check state and uninstall
 
@@ -147,7 +148,7 @@ state = get_installation_info("/path/to/kicad/plugins")
 
 scheduled = schedule_plugin_uninstall(
     install_dir="/path/to/kicad/plugins",
-    plugin_manifest=Path(__file__).with_name("kua-plugin.json"),
+    plugin_manifest=Path(__file__).with_name("kua-plugin.toml"),
     host_pids=[eeschema_pid, pcbnew_pid],
     uninstall_kua=False,
 )

@@ -26,7 +26,7 @@ class PluginInstallerTests(unittest.TestCase):
         self.distribution_dir = self.root / "distribution"
         self.proxy_dir = self.distribution_dir / "proxies"
         self.extensions_source = self.distribution_dir / "extensions"
-        self.plugin_manifest = self.distribution_dir / "kua-plugin.json"
+        self.plugin_manifest = self.distribution_dir / "kua-plugin.toml"
         self.install_dir.mkdir(parents=True)
         self.proxy_dir.mkdir(parents=True)
         self.extensions_source.mkdir(parents=True)
@@ -50,19 +50,23 @@ class PluginInstallerTests(unittest.TestCase):
         plugin_version: str = "1.0.0",
         extension_id: str = "org.example.demo",
         module_paths: list[str] | None = None,
-        filename: str = "kua-plugin.json",
+        filename: str = "kua-plugin.toml",
     ) -> Path:
         path = self.distribution_dir / filename
+        module_entries = ",\n".join(
+            f"    {json.dumps(module_path)}"
+            for module_path in (module_paths or [f"extensions/{self.extension_path.name}"])
+        )
         path.write_text(
-            json.dumps(
-                {
-                    "schema": 1,
-                    "extension_id": extension_id,
-                    "plugin_version": plugin_version,
-                    "extension_modules": module_paths or [f"extensions/{self.extension_path.name}"],
-                },
-                indent=2,
-            ),
+            "[project]\n"
+            'name = "demo-plugin"\n'
+            f"version = {json.dumps(plugin_version)}\n\n"
+            "[tool.kicad-unstable-api]\n"
+            "manifest-version = 1\n"
+            f"extension-id = {json.dumps(extension_id)}\n"
+            "extension-modules = [\n"
+            f"{module_entries}\n"
+            "]\n",
             encoding="utf-8",
         )
         return path
@@ -159,7 +163,7 @@ class PluginInstallerTests(unittest.TestCase):
         other_manifest = self.write_plugin_manifest(
             extension_id="org.example.other",
             module_paths=[f"extensions/{foreign_name}"],
-            filename="other-plugin.json",
+            filename="other-plugin.toml",
         )
         with self.assertRaises(PluginInstallError):
             install_plugin_now(
@@ -218,7 +222,7 @@ class PluginInstallerTests(unittest.TestCase):
         other_manifest = self.write_plugin_manifest(
             extension_id="org.example.other",
             module_paths=[f"extensions/{other_extension.name}"],
-            filename="other-plugin.json",
+            filename="other-plugin.toml",
         )
         install_plugin_now(
             install_dir=self.install_dir,
@@ -249,8 +253,21 @@ class PluginInstallerTests(unittest.TestCase):
     def test_manifest_rejects_module_paths_that_escape_the_plugin_directory(self) -> None:
         invalid_manifest = self.write_plugin_manifest(
             module_paths=["../outside.so"],
-            filename="invalid-plugin.json",
+            filename="invalid-plugin.toml",
         )
+        with self.assertRaises(PluginInstallError):
+            install_plugin_now(
+                install_dir=self.install_dir,
+                proxy_dir=self.proxy_dir,
+                kua_version="0.1.0",
+                plugin_manifest=invalid_manifest,
+                modules=self.modules,
+                suffix=self.suffix,
+            )
+
+    def test_manifest_rejects_invalid_toml(self) -> None:
+        invalid_manifest = self.distribution_dir / "invalid-plugin.toml"
+        invalid_manifest.write_text("[project\nname = 'broken'\n", encoding="utf-8")
         with self.assertRaises(PluginInstallError):
             install_plugin_now(
                 install_dir=self.install_dir,
@@ -264,7 +281,7 @@ class PluginInstallerTests(unittest.TestCase):
     def test_manifest_rejects_invalid_extension_identity(self) -> None:
         invalid_manifest = self.write_plugin_manifest(
             extension_id="../other",
-            filename="invalid-plugin.json",
+            filename="invalid-plugin.toml",
         )
         with self.assertRaises(PluginInstallError):
             install_plugin_now(
