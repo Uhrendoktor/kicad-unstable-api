@@ -1,0 +1,149 @@
+# Native library-browser integration point
+
+**Status:** source audit and upstream API proposal; no KUA browser/provider API is implemented by this document.  
+**Audit baseline:** KiCad source mirror commit [`b7066f886375b186ca8fa469de3a6382f6bba400`](https://github.com/KiCad/kicad-source-mirror/tree/b7066f886375b186ca8fa469de3a6382f6bba400) (the same pinned source used by the repository's exact-source validation workflow).  
+**Scope:** #31, section 7 — native library-browser integration.
+
+## Decision
+
+KiCad has reusable library-tree, search, chooser and preview implementations, but the inspected source does **not** expose a complete, safe provider extension point for a separately loaded KUA native extension.
+
+Do not directly bind KUA to `LIB_TREE`, `LIB_TREE_MODEL_ADAPTER`, `PANEL_SYMBOL_CHOOSER`, `PANEL_FOOTPRINT_CHOOSER`, `PANEL_DESIGN_BLOCK_CHOOSER`, the editor-specific tree adapters, or `SYMBOL_PREVIEW_WIDGET`. Their declarations are visible in source headers, but the classes are not marked with an export annotation and their out-of-line implementation is built into KiCad's hidden-visibility `common` or editor KIFACE targets. A public header is not proof that the corresponding constructor, vtable or methods are dynamically linkable.
+
+There are two useful, narrower source-level building blocks:
+
+- `LIB_TREE_ITEM` is marked `APIEXPORT` and defines a generic library-item metadata interface. It does not register a provider, own a browser model, or solve item identity and lifetime across an extension boundary. Its virtual interface uses KiCad/wxWidgets C++ types and therefore is not a version-independent binary contract.
+- `FOOTPRINT_PREVIEW_PANEL_BASE` is marked `APIEXPORT` and has a Kiway-backed factory. It is a footprint-renderer interface, not a generic library provider; its virtual interface exposes native C++ objects such as `BOARD` and `FOOTPRINT`. The higher-level `FOOTPRINT_PREVIEW_WIDGET` itself is not marked for export.
+
+The appropriate next step is an **upstream KiCad-owned provider interface** for library-browser records, query/search, previews and item actions. KUA should bind that interface only after KiCad exposes and documents it. KUA should not create a parallel library model or a KUA-owned shared provider registry.
+
+## 1. Source audit
+
+### Visibility and build boundary
+
+The audited KiCad top-level CMake configuration sets `CMAKE_CXX_VISIBILITY_PRESET` to `hidden` and hides inline visibility. The `kicommon` target also explicitly sets hidden visibility. Exported classes/functions must therefore opt in through an export macro such as `APIEXPORT` or `KICOMMON_API`.
+
+The generic `lib_tree_model_adapter.cpp` and `design_block_tree_model_adapter.cpp` implementations are listed in KiCad's `common` sources. Symbol chooser and symbol preview implementations are in `EESCHEMA_WIDGETS`, which is compiled into the Eeschema KIFACE object/module. These are native application implementation units, not an installed plug-in SDK.
+
+| Component | Source observation | Reuse decision |
+|---|---|---|
+| `LIB_TREE_ITEM` | `APIEXPORT` abstract mix-in for library-item name, description, `LIB_ID`, fields and search terms. | Useful design precedent for item metadata only. Not sufficient for provider registration or a stable KUA-facing ABI. |
+| `LIB_TREE_MODEL_ADAPTER` | No export annotation. Implements the `wxDataViewModel` search/model behavior; its public methods use `LIB_TREE_NODE`, `LIB_TREE_ITEM*`, `std::function` and other KiCad C++ types. | Do not call or subclass across the KUA module boundary. |
+| `LIB_TREE` | No export annotation; a concrete `wxPanel` with an out-of-line constructor/destructor and direct dependencies on the adapter and internal tree nodes. | Do not construct or bind directly. Reuse its behavior only through a future upstream host-owned facade. |
+| `PANEL_SYMBOL_CHOOSER`, `SYMBOL_TREE_MODEL_ADAPTER` | No export annotation; tied to `SCH_BASE_FRAME`, `SYMBOL_LIBRARY_ADAPTER`, symbol history, field editing and Eeschema-specific callbacks. | Eeschema implementation, not a general provider API. |
+| `SYMBOL_PREVIEW_WIDGET` | No export annotation; compiled with the Eeschema KIFACE sources and takes `KIWAY`, `LIB_ID` and `LIB_SYMBOL` inputs. | Do not instantiate or link directly from KUA. |
+| `PANEL_FOOTPRINT_CHOOSER`, `FP_TREE_MODEL_ADAPTER` | PCB-editor-specific chooser and tree adapter; no generic provider registration surface. | PCB Editor implementation, not a shared provider API. |
+| `FOOTPRINT_PREVIEW_WIDGET` | The widget class is not marked for export. Its lower-level `FOOTPRINT_PREVIEW_PANEL_BASE` is marked `APIEXPORT` and can create a native footprint preview through Kiway. | A possible future footprint-preview backend after exact binary/export and lifecycle validation; not a provider API. |
+| `PANEL_DESIGN_BLOCK_CHOOSER`, `DESIGN_BLOCK_TREE_MODEL_ADAPTER` | Reuse the same library tree, but bind it to the native design-block library adapter, design-block pane, tool context menu and KiCad's own design-block records. | Useful upstream implementation example, not a plug-in-supplied generic provider. |
+
+### Why the exported item interface is not enough
+
+`LIB_TREE_ITEM` is the strongest candidate in the current code: its interface already describes a library-browser row, including a library identity, display metadata, chooser fields and search terms. However, the browser model around it is not exported. `LIB_TREE_MODEL_ADAPTER::DoAddLibrary()` accepts vectors of native `LIB_TREE_ITEM*`, but the adapter/model/node lifetime and the concrete view remain internal. The data interface also exposes `LIB_ID`, `wxString`, `std::vector<SEARCH_TERM>` and virtual C++ methods; those are not an ABI-neutral contract for independently built extensions.
+
+Likewise, exported `LIBRARY_MANAGER_ADAPTER` is a library-table/IO loading abstraction. The symbol and footprint adapters derive from it inside their respective editor implementations. It does not provide browser-provider registration or a way to insert arbitrary plugin-owned result records into the native chooser.
+
+The source-level annotations above identify candidates, not a promise that a symbol is exported by every packaged KiCad binary. Any future attempt to reuse an exported C++ surface still requires a package-specific dynamic-symbol check and exact-version compile/runtime validation.
+
+## 2. Proposed upstream provider API
+
+KiCad should own the provider registry and the browser UI integration. The proposed contract is deliberately generic and should support symbol, footprint, design-block and future item kinds without embedding a Blocks/JLCPCB/Clippy data model.
+
+### Provider registration and identity
+
+A provider registers a descriptor and a versioned callback table with the host's library-browser service. Registration returns an opaque token. The token scopes all requests, results, previews and actions to that provider.
+
+Each record has a namespaced identity:
+
+`(provider_id, item_id)`
+
+`item_id` is an opaque, provider-stable string, not a pointer, row index, display name or `LIB_ID`. A record may optionally include a native KiCad `LIB_ID` when it really represents a normal KiCad library item; external/plugin-owned records must not be forced into that namespace.
+
+The descriptor should declare provider ID, display name, API version, supported item kinds, capabilities and optional priority/category metadata. Provider IDs must be unique within the host registry. Multiple providers may expose the same visible name without colliding.
+
+### Search and result snapshots
+
+The host sends a query request containing the search string, supported filters, requested page size and an opaque request ID. The provider returns a result snapshot containing:
+
+- namespaced item IDs and item kind;
+- group/category, display name and description;
+- searchable terms and a bounded set of named display fields;
+- optional native-library identity and a typed preview descriptor;
+- an opaque next-page token when more results are available.
+
+Queries should support cancellation and pagination. A result must be tied to the request/snapshot that produced it so a late response from a cancelled query cannot replace newer search results. The host owns global sorting, grouping and presentation policy; providers supply content and may expose optional ranking hints without taking over the shared search UI.
+
+Provider callbacks that may perform IO or remote work must not block the GUI thread. The host must marshal result application and all wxWidgets/GAL mutations onto the owning editor GUI thread.
+
+### Preview content
+
+The provider returns a typed preview descriptor rather than a native widget or renderer pointer. The first supported descriptor kinds should be:
+
+1. a native-library reference that KiCad can resolve using its own library manager; or
+2. a versioned, bounded native-content payload that KiCad's own symbol/footprint/design-block preview service can parse and render in an isolated preview context.
+
+The host creates and owns the preview context, renderer, theme/render settings and cleanup. Preview rendering must not mutate the active project, document, editor view, selection or undo stack. Unsupported or malformed preview payloads produce a bounded placeholder/error state rather than a crash.
+
+This separates provider-owned content from KiCad-owned rendering. It also leaves room for a later generic preview representation without making provider implementations depend on `SYMBOL_PREVIEW_WIDGET`, `FOOTPRINT_PREVIEW_WIDGET` or their internal child panels.
+
+### Context actions
+
+A provider may return action descriptors for an item: provider-local action ID, label, enabled/disabled state and optional presentation metadata. The host builds the native context menu and passes the namespaced item ID plus an editor/document context snapshot to the provider when the action is invoked.
+
+No `wxMenu*`, `LIB_TREE_NODE*`, `LIB_SYMBOL*`, `FOOTPRINT*` or editor C++ pointer crosses the provider ABI. A provider can request a supported host operation through a separate typed capability; the browser action callback is not a back door to mutate KiCad objects.
+
+### Lifetime, coexistence and shutdown
+
+- Registration and unregistration are explicit and idempotent.
+- Unregister cancels outstanding queries, prevents new callbacks, invalidates provider item/preview/action tokens and waits for in-flight callbacks to finish before the extension module can unload.
+- Closing an editor, switching project or disabling an extension revokes the relevant editor/project-scoped provider state.
+- Preview widgets and context menus are destroyed or detached before their provider token is revoked.
+- Each provider owns its backing data and business rules. The host owns only registration, search orchestration, presentation, native preview contexts and safe callback dispatch.
+- The host isolates provider errors and bounds result counts, field sizes, preview payload sizes and callback durations.
+
+### C-facing bridge for KUA extensions
+
+If the upstream host chooses to support KUA-loaded native modules, the provider contract should be exposed through an append-only, size-checked C callback table, not by sharing KiCad C++ object layouts. The callback table should include provider metadata, query/cancel, item detail, preview payload, action enumeration/invocation and user-data lifetime hooks. Registration returns an opaque provider handle; all strings/bytes use explicit lengths; all results are value snapshots.
+
+KiCad owns the authoritative provider registry. KUA may forward registration, cancellation and callback dispatch through its existing extension ABI once an upstream service exists, but must not build its own parallel registry or expose internal browser C++ pointers.
+
+## 3. Acceptance tests for a future implementation
+
+The upstream provider extension point should not be considered complete until these behaviors are exercised in real Eeschema and PCB Editor processes:
+
+1. Register two independent providers that both return an item with the same display name; search, selection, context actions and preview remain namespaced and deterministic.
+2. Return multi-page search results, cancel a query, and prove that late results from the cancelled request are ignored.
+3. Render a native symbol and footprint preview and a provider-supplied preview payload; verify that preview interactions do not change the active design, selection, editor view or undo stack.
+4. Invoke and dismiss provider actions; unregister while a menu is open and verify no callback reaches an unloaded extension.
+5. Switch projects, close one editor while another remains open, disable one provider and shut down KIFACE; verify that only the correct provider scopes are invalidated.
+6. Destroy a preview parent while a query or render is pending; verify stale handles are rejected and no callback touches a destroyed window.
+7. Exercise provider failures, oversized/malformed results and callback reentrancy without hanging or crashing the editor.
+8. Build the public C contract on Windows, macOS and Linux and run exact-source live-editor checks. Any reused exported KiCad C++ helper must be checked against the actual platform binaries, not inferred from a header annotation alone.
+
+## 4. Recommended implementation boundary
+
+| Layer | Responsibility |
+|---|---|
+| KiCad upstream | Public provider contract, authoritative registry, native search/tree UI, preview rendering and menu integration, provider lifetime and multi-editor/project scope. |
+| KUA | Versioned C ABI bridge to an upstream provider service, if/when one exists; opaque handles, callback safety and GUI-thread dispatch. |
+| Consuming plugin | Provider data, query policy, metadata, persistence, item-specific actions and product workflows. |
+
+Until the upstream contract exists, the safe KUA deliverable is this source-backed proposal and a documented capability gap. Do not claim that the current native library tree or preview widgets are already available to KUA extensions.
+
+## Source references (pinned KiCad revision)
+
+- [Top-level visibility defaults](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/CMakeLists.txt#L293-L294)
+- [kicommon hidden-visibility target](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/CMakeLists.txt#L470-L491)
+- [common library-tree model source list](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/CMakeLists.txt#L1008-L1010)
+- [Eeschema chooser/preview source list](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/CMakeLists.txt#L348-L360)
+- [Eeschema KIFACE object and module targets](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/CMakeLists.txt#L685-L752)
+- [APIEXPORT visibility macro](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/import_export.h)
+- [LIB_TREE_ITEM](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/lib_tree_item.h)
+- [LIB_TREE_MODEL_ADAPTER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/lib_tree_model_adapter.h)
+- [LIB_TREE](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/widgets/lib_tree.h)
+- [PANEL_SYMBOL_CHOOSER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/widgets/panel_symbol_chooser.h)
+- [SYMBOL_TREE_MODEL_ADAPTER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/symbol_tree_model_adapter.h)
+- [SYMBOL_PREVIEW_WIDGET](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/widgets/symbol_preview_widget.h)
+- [FOOTPRINT_PREVIEW_WIDGET and exported FOOTPRINT_PREVIEW_PANEL_BASE](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/widgets/footprint_preview_widget.h)
+- [PANEL_DESIGN_BLOCK_CHOOSER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/widgets/panel_design_block_chooser.h)
+- [DESIGN_BLOCK_TREE_MODEL_ADAPTER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/design_block_tree_model_adapter.h)
+- [Exported LIBRARY_MANAGER_ADAPTER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/libraries/library_manager.h)
