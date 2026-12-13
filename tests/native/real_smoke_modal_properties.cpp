@@ -1009,6 +1009,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         "second_click_system_dclick_ms=%d|second_click_system_dclick_x=%d|"
         "second_click_system_dclick_y=%d|second_click_callback_delta_ms=%lld|dialog=%d|"
         "class=%d|top_level=%d|notebook=%d|identity=%d|"
+        "close_timer_started=%d|close_quasi_modal=%d|end_dialog_shim=%d|"
         "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
         "fixture_selection_preserved=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
         "page_stale=%d|observer_removed=%d|watchdog=%d",
@@ -1025,6 +1026,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.second_click_system_dclick_ms, result.second_click_system_dclick_x, result.second_click_system_dclick_y,
         static_cast<long long>(result.second_click_callback_delta_ms), result.dialog_seen, result.dialog_class_matched,
         result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
+        result.close_timer_started ? 1 : 0, result.close_quasi_modal_observed ? 1 : 0,
+        result.close_end_dialog_shim_called ? 1 : 0,
         result.page_count_before, result.page_added, result.page_count_after,
         result.page_selection == result.page_count_before, result.page_label_matched,
         result.fixture_selection_preserved, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
