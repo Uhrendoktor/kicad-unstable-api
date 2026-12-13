@@ -9,7 +9,6 @@ from unittest import mock
 
 from kicad_unstable_api import (
     KiCadHostAdapter,
-    PluginInstallError,
     PluginInstallSchedule,
     register_plugin,
     unregister_plugin,
@@ -42,11 +41,9 @@ class PluginRegistrationTests(unittest.TestCase):
 
         self.manifest_path = self.plugin_dir / "kua-plugin.toml"
         self.write_manifest()
-        self.shutdown = mock.Mock()
         self.host = KiCadHostAdapter(
             install_dir=self.install_dir,
             host_pids=(4567, 8910),
-            request_shutdown=self.shutdown,
             expected_executables={4567: "/opt/kicad/bin/eeschema"},
         )
 
@@ -72,7 +69,8 @@ class PluginRegistrationTests(unittest.TestCase):
         with mock.patch.object(plugin, "schedule_plugin_install", return_value=scheduled) as install:
             result = register_plugin(plugin_dir=self.plugin_dir, host=self.host)
 
-        self.assertIs(result, scheduled)
+        self.assertTrue(result.scheduled)
+        self.assertIn("Close every open KiCad", result.reason)
         install.assert_called_once()
         arguments = install.call_args.kwargs
         self.assertEqual(arguments["install_dir"], self.install_dir)
@@ -81,15 +79,13 @@ class PluginRegistrationTests(unittest.TestCase):
         self.assertEqual(arguments["plugin_manifest"], self.manifest_path.resolve())
         self.assertEqual(arguments["host_pids"], self.host.host_pids)
         self.assertEqual(arguments["expected_executables"], self.host.expected_executables)
-        self.shutdown.assert_called_once_with()
 
-    def test_register_does_not_shutdown_when_everything_is_current(self) -> None:
+    def test_register_reports_no_work_when_everything_is_current(self) -> None:
         current = PluginInstallSchedule(False, None, "Already current.")
         with mock.patch.object(plugin, "schedule_plugin_install", return_value=current):
             result = register_plugin(plugin_dir=self.plugin_dir, host=self.host)
 
         self.assertFalse(result.scheduled)
-        self.shutdown.assert_not_called()
 
     def test_register_requires_proxy_version_in_manifest(self) -> None:
         self.write_manifest(include_kua_version=False)
@@ -97,7 +93,6 @@ class PluginRegistrationTests(unittest.TestCase):
             with self.assertRaisesRegex(PluginInstallError, "kua-version"):
                 register_plugin(plugin_dir=self.plugin_dir, host=self.host)
         install.assert_not_called()
-        self.shutdown.assert_not_called()
 
     def test_unregister_discovers_manifest_without_requiring_removed_binaries(self) -> None:
         self.extension_path.unlink()
@@ -117,18 +112,40 @@ class PluginRegistrationTests(unittest.TestCase):
             uninstall_kua=False,
             expected_executables=self.host.expected_executables,
         )
-        self.shutdown.assert_called_once_with()
 
-    def test_invalid_shutdown_callback_is_rejected_before_scheduling(self) -> None:
-        invalid_host = KiCadHostAdapter(
-            install_dir=self.install_dir,
-            host_pids=self.host.host_pids,
-            request_shutdown=None,  # type: ignore[arg-type]
-        )
-        with mock.patch.object(plugin, "schedule_plugin_install") as install:
-            with self.assertRaisesRegex(PluginInstallError, "graceful-shutdown callback"):
-                register_plugin(plugin_dir=self.plugin_dir, host=invalid_host)
-        install.assert_not_called()
+    def test_get_installation_info_discovers_installation_when_path_is_omitted(self) -> None:
+        expected = {"installed": False, "version": None, "install_dir": str(self.install_dir)}
+        with (
+            mock.patch.object(
+                plugin,
+                "discover_kicad_host",
+                return_value=(self.install_dir, HostProcessSet((4567,))),
+            ) as discover,
+            mock.patch.object(plugin, "_get_installation_info", return_value=expected) as inspect,
+        ):
+            result = plugin.get_installation_info()
+
+        self.assertEqual(result, expected)
+        discover.assert_called_once_with()
+        inspect.assert_called_once_with(self.install_dir)
+
+    def test_default_registration_discovers_host_without_author_supplied_adapter(self) -> None:
+        scheduled = PluginInstallSchedule(True, 4321, "Install scheduled.")
+        with (
+            mock.patch.object(
+                plugin.KiCadHostAdapter,
+                "from_current_process",
+                return_value=self.host,
+            ) as discover,
+            mock.patch.object(plugin, "schedule_plugin_install", return_value=scheduled) as install,
+        ):
+            result = register_plugin(plugin_dir=self.plugin_dir)
+
+        discover.assert_called_once_with()
+        self.assertTrue(result.scheduled)
+        self.assertIn("Close every open KiCad", result.reason)
+        self.assertEqual(install.call_args.kwargs["install_dir"], self.install_dir)
+        self.assertEqual(install.call_args.kwargs["host_pids"], self.host.host_pids)
 
     def test_scheduled_install_and_uninstall_complete_through_detached_worker_protocol(self) -> None:
         hosts = HostProcessSet((4567, 8910), ((4567, Path("/opt/kicad/bin/eeschema")),))
