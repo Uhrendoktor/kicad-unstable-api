@@ -64,6 +64,20 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             with self.subTest(result_type=result_type):
                 self.assertIn(result_type, header)
 
+    def test_modal_properties_smoke_uses_temporary_native_items(self) -> None:
+        source = (NATIVE / "real_smoke_modal_properties.cpp").read_text(encoding="utf-8")
+        for contract in (
+            "new SCH_SYMBOL()",
+            "schematic_screen->Append(smoke_symbol, false)",
+            "new FOOTPRINT(board)",
+            "board->Add(smoke_footprint, ADD_MODE::APPEND)",
+            "schematic_screen->Remove(smoke_symbol, false)",
+            "board->Remove(smoke_footprint, REMOVE_MODE::NORMAL)",
+            "target_removed",
+        ):
+            with self.subTest(contract=contract):
+                self.assertIn(contract, source)
+
     def test_no_include_fragment_workaround_is_introduced(self) -> None:
         fragments = (
             list(NATIVE.glob("*real_smoke*.inc"))

@@ -203,60 +203,77 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         return result;
 
     EDA_DRAW_FRAME* frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
-    EDA_ITEM* target = nullptr;
-    SCH_EDIT_FRAME* schematic_frame =
-        context->editor_kind == KUA_EDITOR_SCHEMATIC ? static_cast<SCH_EDIT_FRAME*>(context->frame) : nullptr;
-    PCB_BASE_FRAME* pcb_frame =
-        context->editor_kind == KUA_EDITOR_PCB ? static_cast<PCB_BASE_FRAME*>(context->frame) : nullptr;
-
-    // The extension's window-created callback can run before KiCad has processed
-    // the command-line document-open event. Pump the GUI queue until the actual
-    // fixture item is present rather than treating the initial empty screen as
-    // a loaded document.
-    const auto item_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    int item_lookup_attempts = 0;
-
-    while (!target && std::chrono::steady_clock::now() < item_deadline) {
-        ++item_lookup_attempts;
-
-        if (schematic_frame) {
-            if (SCH_SCREEN* screen = schematic_frame->GetScreen()) {
-                for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
-                    target = item;
-                    break;
-                }
-            }
-        } else if (pcb_frame) {
-            BOARD* board = pcb_frame->GetBoard();
-            if (board && !board->Footprints().empty())
-                target = board->Footprints().front();
-        }
-
-        if (!target) {
-            wxTheApp->Yield(true);
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        }
-    }
-
-    result.item_found = target != nullptr;
-    if (!target) {
-        char details[192]{};
-        std::snprintf(details, sizeof(details), "fixture-item-not-found|attempts=%d", item_lookup_attempts);
-        record("modal-properties-failed", context->editor_kind, details);
-        return result;
-    }
-
     SELECTION& selection = frame->GetCurrentSelection();
     if (!selection.Empty()) {
         record("modal-properties-failed", context->editor_kind, "editor-selection-not-empty-at-start");
         return result;
     }
-    selection.Clear();
-    selection.SetIsHover(false);
+
+    SCH_SCREEN* schematic_screen = nullptr;
+    SCH_SYMBOL* smoke_symbol = nullptr;
+    BOARD* board = nullptr;
+    FOOTPRINT* smoke_footprint = nullptr;
+    EDA_ITEM* target = nullptr;
+
+    if (context->editor_kind == KUA_EDITOR_SCHEMATIC) {
+        auto* schematic_frame = static_cast<SCH_EDIT_FRAME*>(context->frame);
+        schematic_screen = schematic_frame->GetScreen();
+        if (schematic_screen) {
+            // A default SCH_SYMBOL has the mandatory editable fields but no
+            // library part dependency. Append with cache updates disabled.
+            smoke_symbol = new SCH_SYMBOL();
+            schematic_screen->Append(smoke_symbol, false);
+            target = smoke_symbol;
+        }
+    } else if (context->editor_kind == KUA_EDITOR_PCB) {
+        auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(context->frame);
+        board = pcb_frame->GetBoard();
+        if (board) {
+            // A blank native footprint is sufficient for the real Properties
+            // dialog and owns no external library data.
+            smoke_footprint = new FOOTPRINT(board);
+            board->Add(smoke_footprint, ADD_MODE::APPEND);
+            target = smoke_footprint;
+        }
+    }
+
+    result.item_found = target != nullptr;
+    if (!target) {
+        record("modal-properties-failed", context->editor_kind, "temporary-native-item-create-failed");
+        return result;
+    }
+
+    auto cleanup_target = [&]() {
+        selection.Clear();
+        target->ClearFlags(SELECTED);
+        selection.SetIsHover(false);
+        frame->GetCanvas()->Refresh();
+        result.selection_restored = selection.Empty() && !target->IsSelected();
+
+        if (smoke_symbol && schematic_screen) {
+            result.target_removed = schematic_screen->Remove(smoke_symbol, false);
+            if (result.target_removed) {
+                delete smoke_symbol;
+                smoke_symbol = nullptr;
+            }
+        } else if (smoke_footprint && board) {
+            const size_t count_before = board->Footprints().size();
+            board->Remove(smoke_footprint, REMOVE_MODE::NORMAL);
+            result.target_removed = board->Footprints().size() + 1 == count_before;
+            if (result.target_removed) {
+                delete smoke_footprint;
+                smoke_footprint = nullptr;
+            }
+        }
+    };
+
     selection.Add(target);
     target->SetFlags(SELECTED);
-    if (selection.GetSize() != 1 || selection.Front() != target)
+    if (selection.GetSize() != 1 || selection.Front() != target) {
+        cleanup_target();
+        record("modal-properties-failed", context->editor_kind, "temporary-item-selection-failed");
         return result;
+    }
 
     ModalState state{};
     state.host = runtime_state.host;
@@ -309,31 +326,28 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.observer_removed = state.host->ui_window_unobserve(observer);
     }
 
-    selection.Clear();
-    target->ClearFlags(SELECTED);
-    selection.SetIsHover(false);
-    frame->GetCanvas()->Refresh();
-    result.selection_restored = selection.Empty() && !target->IsSelected();
+    cleanup_target();
 
     char details[640]{};
     std::snprintf(details, sizeof(details),
                   "item=%d|observer=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
-                  "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|page_stale=%d|"
-                  "observer_removed=%d|watchdog=%d",
+                  "selection_restored=%d|target_removed=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
+                  "page_stale=%d|observer_removed=%d|watchdog=%d",
                   result.item_found, result.observer_registered, result.dialog_seen, result.dialog_class_matched,
                   result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
                   result.page_count_before, result.page_added, result.page_count_after,
                   result.page_selection == result.page_count_before, result.page_label_matched,
-                  result.selection_restored, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
-                  result.page_stale, result.observer_removed, result.watchdog_fired);
+                  result.selection_restored, result.target_removed ? 1 : 0, result.dialog_destroyed,
+                  result.dialog_stale, result.notebook_stale, result.page_stale,
+                  result.observer_removed, result.watchdog_fired);
 
     const bool success = result.item_found && result.observer_registered && result.dialog_seen &&
                          result.top_level_dialog_found && result.notebook_found && result.notebook_identity_matched &&
                          result.page_added > 0 && result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&
                          result.restored_selection > 0 && result.dialog_destroyed && !result.watchdog_fired &&
-                         result.dialog_stale == -1 && result.notebook_stale == -1 && result.page_stale == -1 &&
+                         result.target_removed && result.dialog_stale == -1 && result.notebook_stale == -1 && result.page_stale == -1 &&
                          result.observer_removed > 0 && result.selection_restored;
     record(success ? "modal-properties-ready" : "modal-properties-failed", context->editor_kind, details);
 #else
