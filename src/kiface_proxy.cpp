@@ -11,6 +11,7 @@
 #include "selection_observer_api.h"
 
 #include <kiway.h>
+#include <frame_type.h>
 #include <eda_draw_frame.h>
 #include <wx/app.h>
 #include <wx/thread.h>
@@ -94,7 +95,17 @@ struct OverlayState
 
 std::unordered_map<uint64_t, std::unique_ptr<OverlayState>> g_overlays;
 uint64_t g_next_overlay_handle = 1;
-struct EditorFrameState { EDA_DRAW_PANEL_GAL* canvas{}; KIGFX::VIEW* view{}; };
+struct EditorFrameState
+{
+    EDA_DRAW_PANEL_GAL* canvas{};
+    KIGFX::VIEW* view{};
+    uint32_t editor_kind{KUA_EDITOR_UNKNOWN};
+    int class_id{};
+    PGM_BASE* program{};
+    KIWAY* kiway{};
+    uint64_t window_handle{};
+    bool symbol_ready_scheduled{};
+};
 std::unordered_map<void*, EditorFrameState> g_editor_frames;
 
 enum class UiHandleKind { Window, Sizer, MenuBar, Menu, AuiManager, PropertyGrid };
@@ -369,10 +380,21 @@ void install_ui_window_destroy_hook(wxWindow* window)
             return;
         }
 
+        const auto frame_state = g_editor_frames.find(window);
+        const bool symbol_editor =
+            frame_state != g_editor_frames.end() &&
+            frame_state->second.editor_kind == KUA_EDITOR_SYMBOL_EDITOR;
+        const uint64_t editor_handle =
+            frame_state != g_editor_frames.end() ? frame_state->second.window_handle : 0;
+
         invalidate_ui_window(window, true);
-        if (g_editor_frames.find(window) != g_editor_frames.end()) {
+        if (frame_state != g_editor_frames.end()) {
             g_editor_frames.erase(window);
             forget_ui_handles_for_frame(window);
+            // The root handle has already been revoked. This callback is a
+            // notification-only signal that the native Symbol Editor closed.
+            if (symbol_editor && editor_handle)
+                kua::proxy_internal::notify_extensions_symbol_editor_window_closed(editor_handle);
         }
         event.Skip();
     });
@@ -525,6 +547,66 @@ uint64_t ui_window_get_handle(void* borrowed_window)
     }
 
     return 0;
+}
+
+uint64_t ui_symbol_editor_open(uint64_t eeschema_frame_handle)
+{
+#if defined(KUA_BUILD_EDITOR_PCB)
+    (void)eeschema_frame_handle;
+    return 0;
+#else
+    if (!on_gui_thread())
+        return 0;
+
+    UiHandleEntry* owner_entry = find_ui_handle(eeschema_frame_handle, UiHandleKind::Window);
+    auto* owner_frame = owner_entry ? static_cast<wxWindow*>(owner_entry->pointer) : nullptr;
+    if (!owner_frame || owner_entry->frame != owner_frame || owner_entry->owner_window != owner_frame)
+        return 0;
+
+    const auto owner_state = g_editor_frames.find(owner_frame);
+    if (owner_state == g_editor_frames.end() ||
+        owner_state->second.editor_kind != KUA_EDITOR_SCHEMATIC ||
+        owner_state->second.class_id != FRAME_SCH || !owner_state->second.kiway)
+        return 0;
+
+    // Copy the KIWAY/program before Player() can re-enter CreateKiWindow()
+    // and insert another root into g_editor_frames.
+    KIWAY* owning_kiway = owner_state->second.kiway;
+    PGM_BASE* owning_program = owner_state->second.program;
+
+    try {
+        KIWAY_PLAYER* player = owning_kiway->Player(FRAME_SCH_SYMBOL_EDITOR, true);
+        auto* draw_frame = dynamic_cast<EDA_DRAW_FRAME*>(player);
+        if (!draw_frame)
+            return 0;
+
+        wxWindow* symbol_window = draw_frame;
+        auto symbol_state = g_editor_frames.find(symbol_window);
+        if (symbol_state == g_editor_frames.end()) {
+            // CreateKiWindow normally registers the root synchronously. Keep
+            // this fallback for a native player that was opened before KUA
+            // observed its creation.
+            kua::proxy_internal::notify_editor_window_created(
+                symbol_window, FRAME_SCH_SYMBOL_EDITOR, owning_program, owning_kiway);
+            symbol_state = g_editor_frames.find(symbol_window);
+        }
+
+        if (symbol_state == g_editor_frames.end() ||
+            symbol_state->second.editor_kind != KUA_EDITOR_SYMBOL_EDITOR ||
+            symbol_state->second.class_id != FRAME_SCH_SYMBOL_EDITOR ||
+            symbol_state->second.kiway != owning_kiway ||
+            !symbol_state->second.window_handle)
+            return 0;
+
+        symbol_window->Show(true);
+        symbol_window->Raise();
+        symbol_window->SetFocus();
+        return symbol_state->second.window_handle;
+    } catch (...) {
+        log_message(3, "Could not open the native Symbol Editor through the owning KIWAY.");
+        return 0;
+    }
+#endif
 }
 
 uint64_t ui_window_create(uint64_t parent_handle, uint32_t kind, int32_t id,
@@ -1861,6 +1943,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_document_get_identity = &kua::proxy_internal::ui_document_get_identity;
     host.ui_selection_get_item_bounds = &kua::proxy_internal::ui_selection_get_item_bounds;
     host.ui_view_fit_bounds = &kua::proxy_internal::ui_view_fit_bounds;
+    host.ui_symbol_editor_open = &ui_symbol_editor_open;
     return host;
 }
 
@@ -1899,6 +1982,75 @@ void log_runtime_message(int level, const char* message) { log_message(level, me
 
 void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway)
 {
+#if !defined(KUA_BUILD_EDITOR_PCB)
+    if (window && class_id == FRAME_SCH_SYMBOL_EDITOR) {
+        const auto existing = g_editor_frames.find(window);
+        if (existing != g_editor_frames.end() &&
+            existing->second.editor_kind == KUA_EDITOR_SYMBOL_EDITOR)
+            return;
+
+        auto* draw_frame = dynamic_cast<EDA_DRAW_FRAME*>(window);
+        if (!draw_frame || !kiway)
+            return;
+
+        EditorFrameState symbol_state{};
+        symbol_state.canvas = draw_frame->GetCanvas();
+        symbol_state.view = symbol_state.canvas ? symbol_state.canvas->GetView() : nullptr;
+        symbol_state.editor_kind = KUA_EDITOR_SYMBOL_EDITOR;
+        symbol_state.class_id = class_id;
+        symbol_state.program = program;
+        symbol_state.kiway = kiway;
+        g_editor_frames[window] = symbol_state;
+
+        const uint64_t root_handle = register_ui_window(window, window);
+        if (!root_handle) {
+            g_editor_frames.erase(window);
+            return;
+        }
+        g_editor_frames[window].window_handle = root_handle;
+
+        // Remove overlays before KiCad starts tearing down the native canvas.
+        window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
+            destroy_overlays_for_frame(window);
+            event.Skip();
+        });
+
+        KUA_EditorContext context{};
+        context.struct_size = sizeof(KUA_EditorContext);
+        context.editor_kind = KUA_EDITOR_SYMBOL_EDITOR;
+        context.class_id = class_id;
+        context.frame = window;
+        context.program = program;
+        context.kiway = kiway;
+        context.canvas = symbol_state.canvas;
+        context.view = symbol_state.view;
+
+        // Symbol Editor is a separate KIWAY player/root, not a child of the
+        // primary schematic frame. Notify only after native construction and
+        // its initial deferred UI setup have completed.
+        wxWeakRef<wxWindow> weak_window(window);
+        window->CallAfter([weak_window, context, root_handle]() {
+            wxWindow* live_window = weak_window.get();
+            if (!live_window || live_window->IsBeingDeleted() ||
+                !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+                return;
+
+            const auto frame_state = g_editor_frames.find(live_window);
+            if (frame_state == g_editor_frames.end() ||
+                frame_state->second.editor_kind != KUA_EDITOR_SYMBOL_EDITOR ||
+                frame_state->second.window_handle != root_handle)
+                return;
+
+            KUA_EditorContext live_context = context;
+            live_context.frame = live_window;
+            live_context.canvas = frame_state->second.canvas;
+            live_context.view = frame_state->second.view;
+            kua::proxy_internal::notify_extensions_symbol_editor_window_created(live_context);
+        });
+        return;
+    }
+#endif
+
     if (window && is_primary_editor_frame(class_id)) {
         window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
             // KiCad may begin document teardown before wxEVT_DESTROY. Stop selection polling
@@ -1921,8 +2073,15 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
         auto* canvas = draw_frame->GetCanvas();
         context.canvas = canvas;
         context.view = canvas ? canvas->GetView() : nullptr;
-        g_editor_frames[window] = {canvas, static_cast<KIGFX::VIEW*>(context.view)};
-        register_ui_window(window, window);
+        EditorFrameState primary_state{};
+        primary_state.canvas = canvas;
+        primary_state.view = static_cast<KIGFX::VIEW*>(context.view);
+        primary_state.editor_kind = kEditorKind;
+        primary_state.class_id = class_id;
+        primary_state.program = program;
+        primary_state.kiway = kiway;
+        g_editor_frames[window] = primary_state;
+        g_editor_frames[window].window_handle = register_ui_window(window, window);
         // EDA_BASE_FRAME creates its initial menu bar with CallAfter().
         // Queue extensions after that setup, while guarding the borrowed frame
         // against destruction before the callback runs.
@@ -2187,7 +2346,9 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
         return false;
 
     const auto frame_state = g_editor_frames.find(frame);
-    if (frame_state == g_editor_frames.end())
+    if (frame_state == g_editor_frames.end() ||
+        frame_state->second.editor_kind != kEditorKind ||
+        !is_primary_editor_frame(frame_state->second.class_id))
         return false;
 
     // Document and selection APIs need a live editor frame, but not a GAL

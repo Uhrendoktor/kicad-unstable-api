@@ -26,6 +26,7 @@ on:
       - feature/native-menu-item-snapshot
       - feature/selection-item-bounds
       - feature/selection-identity-validation
+      - feature/symbol-editor-lifecycle
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
       - feature/aui-pane-serialization-maximize
@@ -191,6 +192,7 @@ jobs:
          github.ref == 'refs/heads/feature/native-menu-item-snapshot' ||
          github.ref == 'refs/heads/feature/selection-item-bounds' ||
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
+         github.ref == 'refs/heads/feature/symbol-editor-lifecycle' ||
          github.ref == 'refs/heads/feature/view-fit-bounds' ||
          github.ref == 'refs/heads/feature/native-selection-observer-api' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||

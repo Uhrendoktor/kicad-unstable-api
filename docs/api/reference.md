@@ -255,6 +255,7 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | Function | Contract |
 |---|---|
 | `host->ui_window_get_handle` | Wrap a borrowed native wxWindow in a frame-scoped opaque handle. |
+| `host->ui_symbol_editor_open` | Open or focus the native Symbol Editor belonging to a live primary Eeschema frame. The host resolves the frame's KIWAY, reuses the native player for that project or creates it, shows/raises/focuses it, and returns its root handle. PCB/stale/foreign contexts return zero. It does not load a library symbol. |
 | `host->ui_window_create` | Create a supported native child window using a `KUA_UiWindowKind`; the returned handle inherits the parent's editor scope. `id == -1` selects `wxID_ANY`. The `style` value is consumed only by dialog, frame and notebook constructors. |
 | `host->ui_window_destroy` | Request native destruction and invalidate KUA handles for the destroyed window tree. |
 | `host->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
@@ -466,12 +467,12 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 
 The public header also defines:
 
-- `KUA_EditorKind`: `UNKNOWN`, `SCHEMATIC`, `PCB`.
-- `KUA_EditorContext`: host-populated, versioned callback payload. Its `struct_size` describes the context supplied by the host. `frame`, `program`, `kiway`, `canvas` and `view` are borrowed host-owned pointers; **do not dereference or retain them**. Use `frame` only as an input to `ui_window_get_handle`, and use the `frame/canvas/view` tuple only as immediate inputs to `overlay_create`. The context object itself is callback-scoped.
+- `KUA_EditorKind`: `UNKNOWN`, `SCHEMATIC`, `PCB`, `SYMBOL_EDITOR`.
+- `KUA_EditorContext`: host-populated, versioned callback payload for primary Eeschema/PCB frames and the separate Symbol Editor root. Its `struct_size` describes the context supplied by the host. `frame`, `program`, `kiway`, `canvas` and `view` are borrowed host-owned pointers; **do not dereference or retain them**. Use `frame` only as an input to `ui_window_get_handle`, and use the `frame/canvas/view` tuple only as immediate inputs to `overlay_create`. The context object itself is callback-scoped.
 - `KUA_AuiPaneOptions`: caller-populated `ui_aui_add_pane` input. Set `struct_size = sizeof(KUA_AuiPaneOptions)`; the host requires the complete current options struct.
 - `KUA_AuiPaneState`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_AuiPaneState)`; the getter requires the full current struct.
 - `KUA_AuiPaneDetails`: caller-sized output snapshot. The getter accepts the original prefix size; it writes appended fields such as `is_toolbar` and `has_icon` only when the supplied `struct_size` covers them.
-- `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
+- `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor. Older descriptors ending at `shutdown` remain valid; Symbol Editor ready/closed callbacks are optional appended fields.
 - `KUA_UiWindowEventKind`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
 ## Known limits

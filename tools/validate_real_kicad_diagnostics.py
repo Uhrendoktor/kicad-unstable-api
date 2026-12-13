@@ -143,6 +143,19 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         editor, lines, f"native-ui-ready|editor={editor_kind}|", "native UI readiness"
     )
 
+    symbol_open_lines = _require_record(
+        editor, lines, f"symbol-editor-open-ready|editor={editor_kind}|", "Symbol Editor open/reuse"
+    )
+    if editor_kind == 1:
+        _require_fields(editor, "Symbol Editor open", symbol_open_lines, ("open=1", "reuse=1", "class=1"))
+        symbol_ready_lines = _require_record(
+            editor, lines, "symbol-editor-ready|editor=3|", "Symbol Editor ready lifecycle"
+        )
+        _require_fields(editor, "Symbol Editor ready", symbol_ready_lines,
+                        ("handle_match=1", "class_match=1"))
+    else:
+        _require_fields(editor, "Symbol Editor unsupported context", symbol_open_lines, ("unsupported=1",))
+
     submenu_lines = _require_record(
         editor, lines, f"submenu-ready|editor={editor_kind}|", "submenu readiness"
     )
@@ -196,13 +209,23 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         "graceful top-level window close",
     )
     shutdown_fields = _fields(shutdown_lines[-1])
-    shutdown_required = (
+    shutdown_required = [
         "attached_stale=-1",
         "detached_stale=-1",
         "property_grid_event_owner_cleanup=1",
         "submenu_stale=-1",
         "selection_observer_cleanup=1",
-    )
+    ]
+    if editor_kind == 1:
+        symbol_closed_lines = _require_record(
+            editor, lines, "symbol-editor-closed|editor=3|", "Symbol Editor close lifecycle"
+        )
+        _require_fields(editor, "Symbol Editor closed", symbol_closed_lines,
+                        ("handle_match=1", "stale=-1"))
+        shutdown_required.extend(("symbol_editor_stale=-1", "symbol_editor_closed=1",
+                                  "symbol_editor_ready=1"))
+    else:
+        shutdown_required.append("symbol_editor_not_applicable=1")
     missing_shutdown = [field for field in shutdown_required if field not in shutdown_fields]
     if missing_shutdown:
         raise DiagnosticsValidationError(

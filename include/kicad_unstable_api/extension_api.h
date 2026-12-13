@@ -18,13 +18,17 @@ extern "C" {
         /** @brief Primary Eeschema editor. */
         KUA_EDITOR_SCHEMATIC = 1,
         /** @brief Primary PCB Editor. */
-        KUA_EDITOR_PCB = 2
+        KUA_EDITOR_PCB = 2,
+        /** @brief Native Symbol Editor player opened in an Eeschema KIWAY/project context. */
+        KUA_EDITOR_SYMBOL_EDITOR = 3
     } KUA_EditorKind;
 
-/* on_editor_window_created is emitted only for the primary schematic or PCB editor frame. */
+/* on_editor_window_created is emitted for primary schematic/PCB roots;
+ * on_symbol_editor_window_created is emitted for separately scoped Symbol Editor roots. */
 /**
- * @brief Snapshot of the primary KiCad editor context supplied to extension lifecycle callbacks.
- * @details Use in on_editor_window_created to identify the editor and obtain the borrowed native frame/canvas/view
+ * @brief Snapshot of a primary KiCad editor or native Symbol Editor context supplied to extension callbacks.
+ * @details Use in on_editor_window_created or on_symbol_editor_window_created to identify the editor and obtain
+ * the borrowed native frame/canvas/view
  * tuple needed by host services. The structure and all native pointers are callback-scoped; copy scalar data and never
  * retain the pointers.
  */
@@ -34,7 +38,7 @@ typedef struct KUA_EditorContext
     uint32_t struct_size;
     /** @brief Editor identifier from KUA_EditorKind for the current callback or host instance. */
     uint32_t editor_kind;
-    /** @brief Native KiCad frame class identifier for the primary editor window; treat as an opaque KiCad ID unless
+    /** @brief Native KiCad frame class identifier for the callback's editor window; treat as an opaque KiCad ID unless
      * using a matching KiCad build. */
     int32_t class_id;
     /** @brief Borrowed native editor-frame pointer; valid only during this callback. Do not retain or dereference it
@@ -2756,6 +2760,18 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_view_fit_bounds)(uint64_t editor_frame, double left, double top, double right, double bottom,
                                   double margin_fraction);
+    /**
+     * @brief Open or activate the native Symbol Editor belonging to an Eeschema project context.
+     * @details Call with a live primary Eeschema frame handle. The host resolves that frame's KIWAY internally and
+     * uses KIWAY::Player(FRAME_SCH_SYMBOL_EDITOR, true), which reuses the already-open player for that project or
+     * creates it when absent. The native frame is shown, raised and focused before an editor-scoped opaque window
+     * handle is returned. Calls from PCB Editor, stale/non-primary handles, non-GUI threads or builds without an
+     * owning Eeschema KIWAY return zero. This operation does not load or select a library symbol.
+     * @param eeschema_frame Live primary Eeschema frame handle returned by ui_window_get_handle.
+     * @return Nonzero opaque Symbol Editor root handle on success; zero when the owning KIWAY/player cannot be
+     * resolved or opened. The handle is invalidated when the native Symbol Editor is destroyed.
+     */
+    uint64_t (*ui_symbol_editor_open)(uint64_t eeschema_frame);
 } KUA_HostApi;
 
 /**
@@ -2807,6 +2823,25 @@ typedef struct KUA_ExtensionApi
      * @return No value. Exceptions are contained and logged so remaining extensions can shut down.
      */
     void (*shutdown)(void);
+    /**
+     * @brief Notify the extension that a native Symbol Editor player is ready.
+     * @details Called on the GUI thread after the Symbol Editor root has been registered and its deferred initial UI
+     * setup has completed. The context has editor_kind KUA_EDITOR_SYMBOL_EDITOR. The frame/canvas/view pointers and
+     * context are borrowed and callback-scoped; use ui_window_get_handle to obtain an opaque root handle and never
+     * retain or dereference native pointers through an unstable KiCad C++ ABI.
+     * @param context Borrowed Symbol Editor context snapshot; do not retain the pointer or native pointers inside it.
+     * @return No value. Exceptions are contained and logged by the host.
+     */
+    void (*on_symbol_editor_window_created)(const KUA_EditorContext* context);
+    /**
+     * @brief Notify the extension that a native Symbol Editor root has closed and its handles were revoked.
+     * @details This notification is emitted after the native root's KUA handles have been invalidated. It is
+     * notification-only: do not call host UI operations with this stale handle. Use it to discard extension-owned
+     * state associated with the editor.
+     * @param editor_frame_handle Previously returned Symbol Editor root handle; it is stale when this callback runs.
+     * @return No value. Exceptions are contained and logged by the host.
+     */
+    void (*on_symbol_editor_window_closed)(uint64_t editor_frame_handle);
 } KUA_ExtensionApi;
 
 /**

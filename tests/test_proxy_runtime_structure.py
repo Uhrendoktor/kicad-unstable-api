@@ -430,5 +430,53 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
                 self.assertIn(required_diagnostic, diagnostics)
 
 
+    def test_symbol_editor_player_is_project_scoped_and_returns_a_reused_root_handle(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        header = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
+        runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
+
+        open_symbol = extract_function_body(proxy, "uint64_t ui_symbol_editor_open(")
+        self.assertIn("owner_state->second.editor_kind != KUA_EDITOR_SCHEMATIC", open_symbol)
+        self.assertIn("owner_state->second.class_id != FRAME_SCH", open_symbol)
+        self.assertIn("KIWAY* owning_kiway = owner_state->second.kiway", open_symbol)
+        self.assertIn("Player(FRAME_SCH_SYMBOL_EDITOR, true)", open_symbol)
+        self.assertIn("symbol_window->Show(true)", open_symbol)
+        self.assertIn("symbol_window->Raise()", open_symbol)
+        self.assertIn("symbol_window->SetFocus()", open_symbol)
+        self.assertIn("symbol_state->second.window_handle", open_symbol)
+
+        registration = extract_function_body(proxy, "void notify_editor_window_created(")
+        self.assertIn("class_id == FRAME_SCH_SYMBOL_EDITOR", registration)
+        self.assertIn("editor_kind = KUA_EDITOR_SYMBOL_EDITOR", registration)
+        self.assertIn("register_ui_window(window, window)", registration)
+        self.assertIn("notify_extensions_symbol_editor_window_created(live_context)", registration)
+
+        destroy = extract_function_body(proxy, "void install_ui_window_destroy_hook(")
+        self.assertIn("notify_extensions_symbol_editor_window_closed(editor_handle)", destroy)
+        self.assertLess(destroy.index("invalidate_ui_window(window, true)"),
+                        destroy.index("notify_extensions_symbol_editor_window_closed(editor_handle)"))
+        resolver = extract_function_body(proxy, "bool resolve_editor_frame_access(")
+        self.assertIn("frame_state->second.editor_kind != kEditorKind", resolver)
+        self.assertIn("is_primary_editor_frame(frame_state->second.class_id)", resolver)
+
+        self.assertIn("ui_symbol_editor_open", header)
+        self.assertIn("KUA_EDITOR_SYMBOL_EDITOR", header)
+        self.assertIn("extension_api_has_field", runtime)
+        self.assertIn("kMinimumExtensionApiSize", runtime)
+        self.assertIn("notify_extensions_symbol_editor_window_created", runtime)
+        self.assertIn("notify_extensions_symbol_editor_window_closed", runtime)
+
+    def test_symbol_editor_lifecycle_callbacks_are_optional_append_only_descriptor_fields(self) -> None:
+        header = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
+        runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
+
+        self.assertLess(header.index("void (*shutdown)(void);"),
+                        header.index("on_symbol_editor_window_created"))
+        self.assertLess(header.index("on_symbol_editor_window_created"),
+                        header.index("on_symbol_editor_window_closed"))
+        self.assertIn("offsetof(KUA_ExtensionApi, shutdown)", runtime)
+        self.assertIn("field_end", runtime)
+        self.assertIn("extension_api_has_field(extension.api, field_end)", runtime)
+
 if __name__ == "__main__":
     unittest.main()

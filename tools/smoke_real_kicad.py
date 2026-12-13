@@ -113,7 +113,10 @@ def run_editor(
             f"window|editor={editor_kind}|",
             f"overlay-ready|editor={editor_kind}|",
             f"native-ui-ready|editor={editor_kind}|",
+            f"symbol-editor-open-ready|editor={editor_kind}|",
         )
+        if editor_kind == 1:
+            required_events += (f"symbol-editor-ready|editor={3}|",)
         try:
             while time.monotonic() < deadline:
                 last_content = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
@@ -139,9 +142,12 @@ def run_editor(
                             if line.startswith(shutdown_prefix)
                         ]
                         close_record = f"graceful-windows-close-requested|editor={editor_kind}|"
+                        shutdown_tokens = ["attached_stale=-1", "detached_stale=-1"]
+                        if editor_kind == 1:
+                            shutdown_tokens.extend(("symbol_editor_stale=-1", "symbol_editor_closed=1",
+                                                    "symbol_editor_ready=1"))
                         if exit_code == 0 and close_record in final_content and shutdown_lines and all(
-                            token in shutdown_lines[-1]
-                            for token in ("attached_stale=-1", "detached_stale=-1")
+                            token in shutdown_lines[-1] for token in shutdown_tokens
                         ):
                             print(
                                 f"PASS: {name} exited normally through KiCad OnExit/OnKifaceEnd; "

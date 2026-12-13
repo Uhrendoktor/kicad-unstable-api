@@ -54,6 +54,10 @@ struct SmokeRuntime
     int aui_manager_destroy_callback_result{};
     bool expect_aui_manager_destroy{};
     uint32_t editor_kind{KUA_EDITOR_UNKNOWN};
+    uint64_t symbol_editor_handle{};
+    int32_t symbol_editor_open_ok{-1};
+    int32_t symbol_editor_ready{};
+    int32_t symbol_editor_closed{};
     uint64_t shutdown_attached_menu{};
     uint64_t shutdown_detached_menu{};
     uint64_t shutdown_attached_submenu{};

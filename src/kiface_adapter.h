@@ -18,6 +18,8 @@ uint32_t current_editor_kind();
 void disable_gui_callbacks_for_shutdown();
 void destroy_all_overlays_for_shutdown();
 void notify_extensions_window_created(const KUA_EditorContext& context);
+void notify_extensions_symbol_editor_window_created(const KUA_EditorContext& context);
+void notify_extensions_symbol_editor_window_closed(uint64_t editor_frame_handle);
 void initialize_extensions(PGM_BASE* program, KIWAY* kiway);
 void shutdown_extensions();
 void notify_extensions_reset();

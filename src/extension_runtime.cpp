@@ -4,6 +4,7 @@
 
 #include <kiway.h>
 
+#include <cstddef>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -27,6 +28,14 @@ void* g_original_module_handle{};
 KIFACE* g_original_kiface{};
 bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
+
+constexpr std::size_t kMinimumExtensionApiSize =
+    offsetof(KUA_ExtensionApi, shutdown) + sizeof(((KUA_ExtensionApi*)nullptr)->shutdown);
+
+bool extension_api_has_field(const KUA_ExtensionApi* api, std::size_t field_end)
+{
+    return api && api->struct_size >= field_end;
+}
 
 bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_version, PGM_BASE* program)
 {
@@ -135,7 +144,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
 
         const KUA_ExtensionApi* api =
             kua::proxy_internal::detail::invoke_extension_callback("KUA_GetExtension", get_api, KUA_EXTENSION_ABI_V1);
-        if (!api || api->abi_version != KUA_EXTENSION_ABI_V1 || api->struct_size < sizeof(KUA_ExtensionApi) ||
+        if (!api || api->abi_version != KUA_EXTENSION_ABI_V1 || api->struct_size < kMinimumExtensionApiSize ||
             !api->initialize) {
             log_runtime_message(2, "Extension ABI mismatch or incomplete descriptor.");
             continue;
@@ -168,6 +177,48 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
         // retain a weak wxWindow reference for the duration of the callback.
         kua::proxy_internal::detail::invoke_extension_callback("on_editor_window_created",
                                                                extension.api->on_editor_window_created, &context);
+    }
+}
+
+void notify_extensions_symbol_editor_window_created(const KUA_EditorContext& context)
+{
+    if (g_extensions_shutdown)
+        return;
+
+    constexpr std::size_t field_end =
+        offsetof(KUA_ExtensionApi, on_symbol_editor_window_created) +
+        sizeof(((KUA_ExtensionApi*)nullptr)->on_symbol_editor_window_created);
+
+    for (const auto& extension : g_extensions) {
+        if (!extension.handle || !extension.api ||
+            !extension_api_has_field(extension.api, field_end) ||
+            !extension.api->on_symbol_editor_window_created)
+            continue;
+
+        kua::proxy_internal::detail::invoke_extension_callback(
+            "on_symbol_editor_window_created",
+            extension.api->on_symbol_editor_window_created, &context);
+    }
+}
+
+void notify_extensions_symbol_editor_window_closed(uint64_t editor_frame_handle)
+{
+    if (g_extensions_shutdown)
+        return;
+
+    constexpr std::size_t field_end =
+        offsetof(KUA_ExtensionApi, on_symbol_editor_window_closed) +
+        sizeof(((KUA_ExtensionApi*)nullptr)->on_symbol_editor_window_closed);
+
+    for (const auto& extension : g_extensions) {
+        if (!extension.handle || !extension.api ||
+            !extension_api_has_field(extension.api, field_end) ||
+            !extension.api->on_symbol_editor_window_closed)
+            continue;
+
+        kua::proxy_internal::detail::invoke_extension_callback(
+            "on_symbol_editor_window_closed",
+            extension.api->on_symbol_editor_window_closed, editor_frame_handle);
     }
 }
 

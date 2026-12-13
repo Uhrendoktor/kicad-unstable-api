@@ -192,7 +192,8 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_segment || !host->overlay_arc || !host->overlay_polygon || !host->overlay_polyline ||
         !host->overlay_bitmap_text || !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only ||
         !host->ui_document_get_path || !host->ui_document_get_identity || !host->ui_document_is_modified ||
-        !host->ui_view_set_scale || !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event) {
+        !host->ui_view_set_scale || !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event ||
+        !host->ui_symbol_editor_open) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -223,6 +224,36 @@ void on_window(const KUA_EditorContext* context)
     const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);
     WindowSmokeResult windows = window_result;
     finish_window_smoke(state, document_view.frame_window, windows);
+
+    const uint64_t symbol_editor_first =
+        state.host->ui_symbol_editor_open(document_view.frame_window);
+    const uint64_t symbol_editor_second =
+        state.host->ui_symbol_editor_open(document_view.frame_window);
+    char symbol_editor_class[128]{};
+    const int32_t symbol_editor_class_read =
+        symbol_editor_first
+            ? state.host->ui_window_get_class_name(symbol_editor_first, symbol_editor_class,
+                                                   sizeof(symbol_editor_class))
+            : -1;
+    const bool is_eeschema = context->editor_kind == KUA_EDITOR_SCHEMATIC;
+    const bool symbol_editor_class_match =
+        symbol_editor_class_read > 0 &&
+        std::string(symbol_editor_class).find("SYMBOL_EDIT_FRAME") != std::string::npos;
+    const bool symbol_editor_open_ok =
+        is_eeschema
+            ? symbol_editor_first != 0 && symbol_editor_first == symbol_editor_second &&
+                  symbol_editor_class_match
+            : symbol_editor_first == 0 && symbol_editor_second == 0;
+    state.symbol_editor_open_ok = symbol_editor_open_ok ? 1 : 0;
+    state.symbol_editor_handle = symbol_editor_first;
+    char symbol_editor_details[256]{};
+    std::snprintf(symbol_editor_details, sizeof(symbol_editor_details),
+                  "open=%d|reuse=%d|class=%d|unsupported=%d",
+                  symbol_editor_open_ok ? 1 : 0,
+                  is_eeschema && symbol_editor_first == symbol_editor_second && symbol_editor_first ? 1 : 0,
+                  is_eeschema && symbol_editor_class_match ? 1 : 0,
+                  !is_eeschema && !symbol_editor_first && !symbol_editor_second ? 1 : 0);
+    record("symbol-editor-open-ready", context->editor_kind, symbol_editor_details);
 
     char ui_details[3072]{};
     const bool frame_window_valid = document_view.frame_window != 0;
@@ -315,6 +346,55 @@ void on_window(const KUA_EditorContext* context)
 #endif
 }
 
+void on_symbol_editor_window_created(const KUA_EditorContext* context)
+{
+    auto& state = runtime();
+    uint64_t handle = 0;
+    char class_name[128]{};
+    int32_t class_read = -1;
+
+    if (context && context->struct_size >= sizeof(KUA_EditorContext) &&
+        context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR && state.host) {
+        handle = state.host->ui_window_get_handle(context->frame);
+        class_read = handle
+                         ? state.host->ui_window_get_class_name(handle, class_name, sizeof(class_name))
+                         : -1;
+    }
+
+    const bool class_match =
+        class_read > 0 && std::string(class_name).find("SYMBOL_EDIT_FRAME") != std::string::npos;
+    const bool matches_open_handle =
+        context && context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR &&
+        handle != 0 && handle == state.symbol_editor_handle && class_match;
+    state.symbol_editor_ready = matches_open_handle ? 1 : 0;
+
+    char details[256]{};
+    std::snprintf(details, sizeof(details), "handle_match=%d|class_match=%d|class_read=%d",
+                  matches_open_handle ? 1 : 0, class_match ? 1 : 0, class_read);
+    record(matches_open_handle ? "symbol-editor-ready" : "symbol-editor-failed",
+           KUA_EDITOR_SYMBOL_EDITOR, details);
+}
+
+void on_symbol_editor_window_closed(uint64_t editor_frame_handle)
+{
+    auto& state = runtime();
+    char class_name[64]{};
+    const int32_t stale_result =
+        state.host && state.host->ui_window_get_class_name
+            ? state.host->ui_window_get_class_name(editor_frame_handle, class_name, sizeof(class_name))
+            : -999;
+    const bool matched = editor_frame_handle != 0 &&
+                         editor_frame_handle == state.symbol_editor_handle &&
+                         stale_result == -1;
+    state.symbol_editor_closed = matched ? 1 : 0;
+
+    char details[160]{};
+    std::snprintf(details, sizeof(details), "handle_match=%d|stale=%d",
+                  editor_frame_handle == state.symbol_editor_handle ? 1 : 0, stale_result);
+    record(matched ? "symbol-editor-closed" : "symbol-editor-close-failed",
+           KUA_EDITOR_SYMBOL_EDITOR, details);
+}
+
 void on_reset(uint32_t editor_kind)
 {
     record("reset", editor_kind);
@@ -346,19 +426,33 @@ void shutdown()
     const int32_t submenu_stale = state.host && state.host->ui_menu_get_item_count && state.shutdown_attached_submenu
                                       ? state.host->ui_menu_get_item_count(state.shutdown_attached_submenu)
                                       : -999;
-    char details[320]{};
+    const bool symbol_editor_applicable = state.editor_kind == KUA_EDITOR_SCHEMATIC;
+    char symbol_editor_stale_class[64]{};
+    const int32_t symbol_editor_stale =
+        symbol_editor_applicable && state.symbol_editor_handle && state.host &&
+                state.host->ui_window_get_class_name
+            ? state.host->ui_window_get_class_name(state.symbol_editor_handle, symbol_editor_stale_class,
+                                                   sizeof(symbol_editor_stale_class))
+            : -2;
+
+    char details[512]{};
     std::snprintf(details, sizeof(details),
-                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|selection_"
-                  "observer_cleanup=%d",
+                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|"
+                  "selection_observer_cleanup=%d|symbol_editor_stale=%d|symbol_editor_closed=%d|"
+                  "symbol_editor_ready=%d|symbol_editor_not_applicable=%d",
                   attached_stale, detached_stale, submenu_stale,
                   state.property_grid_event_owner_cleanup_result == -1 ? 1 : 0,
-                  state.selection_observer_cleanup_result == -1 ? 1 : 0);
+                  state.selection_observer_cleanup_result == -1 ? 1 : 0,
+                  symbol_editor_stale, symbol_editor_applicable ? state.symbol_editor_closed : -2,
+                  symbol_editor_applicable ? state.symbol_editor_ready : -2,
+                  symbol_editor_applicable ? 0 : 1);
     record("shutdown", state.editor_kind, details);
 }
 
 const KUA_ExtensionApi api{
     KUA_EXTENSION_ABI_V1, sizeof(KUA_ExtensionApi), "kicad-unstable-api.real-smoke",
-    &initialize, &on_window, &on_reset, &shutdown
+    &initialize, &on_window, &on_reset, &shutdown,
+    &on_symbol_editor_window_created, &on_symbol_editor_window_closed
 };
 } // namespace
 

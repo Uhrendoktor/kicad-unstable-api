@@ -37,7 +37,13 @@ def make_editor_log(editor: str, kind: int) -> str:
         "board_counts=1" if editor == "pcbnew" else "board_counts=-1",
         "invalids=1",
     )
+    symbol_editor_open = (
+        f"symbol-editor-open-ready|editor={kind}|"
+        + ("open=1|reuse=1|class=1|unsupported=0"
+           if editor == "eeschema" else "open=1|reuse=0|class=0|unsupported=1")
+    )
     records = [
+        symbol_editor_open,
         f"native-ui-ready|editor={kind}|" + "|".join(NATIVE_FIELDS),
         f"submenu-ready|editor={kind}|append=1|insert=1|delete=1|"
         "parent_destroy=1|owner_destroy=1|invalids=1",
@@ -54,9 +60,20 @@ def make_editor_log(editor: str, kind: int) -> str:
         f"overlay-ready|editor={kind}|segment=1|arc=1|polygon=1|polyline=1|"
         "bitmap_text=1|overlay_invalids=1",
         f"document-summary-ready|editor={kind}|" + "|".join(summary),
+        *(
+            [
+                "symbol-editor-ready|editor=3|handle_match=1|class_match=1",
+                "symbol-editor-closed|editor=3|handle_match=1|stale=-1",
+            ]
+            if editor == "eeschema" else []
+        ),
         f"graceful-windows-close-requested|editor={kind}|windows=1",
         f"shutdown|editor={kind}|attached_stale=-1|detached_stale=-1|"
-        "property_grid_event_owner_cleanup=1|submenu_stale=-1|selection_observer_cleanup=1",
+        "property_grid_event_owner_cleanup=1|submenu_stale=-1|selection_observer_cleanup=1|"
+        + (
+            "symbol_editor_stale=-1|symbol_editor_closed=1|symbol_editor_ready=1"
+            if editor == "eeschema" else "symbol_editor_not_applicable=1"
+        ),
     ]
     return "\n".join(records) + "\n"
 
@@ -80,6 +97,13 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         self.assertEqual(len(results), 4)
         self.assertTrue(any("PASS eeschema:" in line for line in results))
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
+
+    def test_rejects_symbol_editor_open_without_native_player_reuse(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|reuse=1", "")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "reuse=1"):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_native_ui_capability(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
