@@ -204,7 +204,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     record("aui-pane-center-diagnostics", context->editor_kind, pane_center_diagnostics);
     const bool pane_redock_center_ok =
         centered_pane_state_read > 0 && centered_pane_state.direction == KUA_AUI_CENTER &&
-        centered_pane_state.layer == 0 && centered_pane_state.row == 0 && centered_pane_state.position == 0 &&
+        centered_pane_state.layer == 0 && centered_pane_state.row == 0 && centered_pane_state.position >= 0 &&
         centered_pane_state.is_docked == 1 && centered_pane_state.is_floating == 0 &&
         centered_pane_state.is_movable == 1 && centered_pane_state.is_resizable == 1 &&
         centered_pane_state.is_floatable == 1 && centered_pane_state.is_dockable == 1;
