@@ -81,7 +81,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | native window destroy tracking | Invalidate window and owned sizer/property handles when the wxWindow is destroyed | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | precise menu callback unbind | Remove only KUA's own `wxEVT_MENU` handler for its ID | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | wxMenu submenu composition | Append/insert KUA-owned detached submenus, transfer ownership to the parent, return ownership on Delete, and revoke descendant handles on parent/owner destruction or KIFACE shutdown (maximum nesting depth 64) | Implemented; exact-source live smoke covers append/insert/detach, cycle rejection, nested-parent destruction and owner teardown in both editors |
-| `ui_document_get_path/is_modified` | Read the active schematic screen or PCB board native file name and the `BASE_SCREEN` modified flag; UTF-8 path output supports length queries, bounded NUL-terminated copies and unsaved documents | Implemented; exact-source smoke in both editors verifies path length/copy/truncation, modified flag and invalid-handle rejection |
+| `ui_document_get_path/get_identity/is_modified` | Read the active document path, stable root schematic/board UUID (independent of selection), and `BASE_SCREEN` modified flag; string outputs support length queries and bounded NUL-terminated copies | Implemented; exact-source smoke in both editors verifies path and identity length/copy/truncation, empty-selection identity, modified flag and invalid-handle rejection |
 | `ui_schematic_get_current_sheet_path` | Read the active hierarchical `SCH_SHEET_PATH::PathRef().AsString()` in Eeschema; same length-query and bounded UTF-8 copy semantics as document paths | Implemented; exact-source smoke checks the active Eeschema sheet path and rejects PCB Editor use |
 | `ui_board_get_item_counts` | Read native PCB `BOARD` collection sizes for footprints, tracks/vias, drawings and zones into distinct 64-bit outputs | Implemented; exact-source smoke checks PCB Editor output writes and rejects Eeschema/wrong handles |
 | `ui_selection_get_count/get_item_identity` | Copy active selection count and selected item KIID, runtime class, root document UUID and uniquely-instanced Eeschema sheet path into caller buffers; no KiCad pointers escape | Implemented; exact-source smoke adds an editor-owned `SCH_SCREEN` or `BOARD`, compares all returned identity values to native values, verifies buffer/index/handle rejection, and restores the original selection in both editors |
@@ -366,7 +366,10 @@ Expose KiCad accessors through typed requests and opaque handles.
 
 Implemented read-only baseline:
 - `ui_document_get_path(frame, buffer, capacity)` reads `SCH_SCREEN::GetFileName()` in Eeschema or
-  `BOARD::GetFileName()` in PCB Editor. It returns the required UTF-8 byte count, supports a
+  `BOARD::GetFileName()` in PCB Editor. `ui_document_get_identity(frame, buffer, capacity)` returns
+  the root `SCH_SCREEN` UUID or `BOARD` UUID even when the current native selection is empty; pair
+  the UUID with the frame-scoped opaque handle to attribute events to an editor/document instance. Both
+  string APIs return the required UTF-8 byte count and support a
   NULL/zero-capacity length query, NUL-terminates truncated buffers, and returns an empty path for a
   new unsaved document.
 - `ui_document_is_modified(frame)` reads the active `BASE_SCREEN::IsContentModified()` flag.

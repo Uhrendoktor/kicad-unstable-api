@@ -80,6 +80,7 @@ struct DocumentViewResult
     uint64_t frame_window{};
     int32_t document_path_length{-1};
     int32_t document_modified{-1};
+    bool document_identity_ok{};
     bool selection_ok{};
     bool document_ops_ok{};
     bool document_summary_ok{};

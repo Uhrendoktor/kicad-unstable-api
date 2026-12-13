@@ -1858,6 +1858,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_view_set_scale = &kua::proxy_internal::ui_view_set_scale;
     host.ui_view_set_center = &kua::proxy_internal::ui_view_set_center;
     host.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
+    host.ui_document_get_identity = &kua::proxy_internal::ui_document_get_identity;
     return host;
 }
 

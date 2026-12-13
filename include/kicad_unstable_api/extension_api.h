@@ -2699,6 +2699,20 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_aui_pane_set_dock_location)(uint64_t manager, uint64_t window, uint32_t direction, int32_t layer,
                                              int32_t row, int32_t position);
+    /**
+     * @brief Return the root UUID of the active editor document, independent of selection.
+     * @details Eeschema returns the root schematic screen UUID (the first UUID of a non-root sheet instance); PCB Editor
+     * returns the active BOARD UUID. Pair this value with the supplied editor-frame handle to distinguish the same
+     * document opened in multiple editor frames. The UUID is a copied value, not a document handle. UTF-8 length/copy
+     * semantics match ui_document_get_path(): a null buffer with zero capacity is a valid length query, and a supplied
+     * buffer is NUL-terminated and truncated to capacity minus one.
+     * @param editor_frame Live primary editor-frame handle for the document to identify.
+     * @param document_uuid Optional UTF-8 output buffer for the root document UUID; NULL is allowed only with capacity 0.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL.
+     * @return Returns the required UTF-8 byte length excluding NUL; returns -1 for an invalid frame, unavailable
+     * document UUID, a null buffer with nonzero capacity, or a calling-thread violation.
+     */
+    int32_t (*ui_document_get_identity)(uint64_t editor_frame, char* document_uuid, uint32_t capacity);
 } KUA_HostApi;
 
 /**

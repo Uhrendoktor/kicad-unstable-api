@@ -116,6 +116,12 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_view_to_world` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
 | `host->ui_view_to_screen` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
 
+### Document identity returning a UTF-8 byte length or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_document_get_identity` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns `-1` for an invalid frame, unavailable document UUID, a null buffer with nonzero capacity, or a calling-thread violation. |
+
 ### Selection identity and observer results
 
 | Host-table member | Exact result semantics |
@@ -425,6 +431,7 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | Function | Contract |
 |---|---|
 | `host->ui_document_get_path` | Return required UTF-8 path length and copy a truncated active-document path when a buffer is supplied. |
+| `host->ui_document_get_identity` | Copy the active root schematic/board UUID even when the editor selection is empty; pair it with the editor-frame handle to distinguish open document contexts. |
 | `host->ui_document_is_modified` | Return 1 when the active document is modified and 0 when it is clean. |
 | `host->ui_schematic_get_current_sheet_path` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query. Returns `-1` for invalid buffers/handles, non-schematic editors, missing or ambiguous sheet-instance paths, or a wrong-thread call. |
 | `host->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
