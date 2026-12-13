@@ -263,22 +263,21 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         wxMouseEvent motion_after_unsubscribe(wxEVT_MOTION);
         motion_after_unsubscribe.SetEventObject(canvas);
         motion_after_unsubscribe.SetPosition(second_local);
-        const bool moved_after_unsubscribe =
-            canvas->GetEventHandler()->ProcessEvent(motion_after_unsubscribe);
+        const bool moved_after_unsubscribe = canvas->GetEventHandler()->ProcessEvent(motion_after_unsubscribe);
         result.callbacks_stopped = probe.callback_count == callback_count_before_unsubscribe;
 
         canvas->Unbind(wxEVT_MOTION, on_motion);
         canvas->Unbind(wxEVT_RIGHT_DOWN, on_right_down);
         canvas->Unbind(wxEVT_KEY_DOWN, on_key_down);
 
-        result.input_ops_ok =
-            result.subscription_registered && motion_dispatched && motion_passed_to_native &&
-            result.pointer_move_seen && result.pointer_coordinates_ok && right_down_dispatched &&
-            result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
-            result.popup_result == 1 && result.right_down_consumed && right_down_stopped_before_native &&
-            key_dispatched && result.key_down_seen && result.key_down_consumed && key_stopped_before_native &&
-            result.unsubscribe_ok && result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
-            result.callbacks_stopped;
+        result.input_ops_ok = result.subscription_registered && motion_dispatched && motion_passed_to_native &&
+                              result.pointer_move_seen && result.pointer_coordinates_ok && right_down_dispatched &&
+                              result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
+                              result.popup_result == 1 && result.right_down_consumed &&
+                              right_down_stopped_before_native && key_dispatched && result.key_down_seen &&
+                              result.key_down_consumed && key_stopped_before_native && result.unsubscribe_ok &&
+                              result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
+                              result.callbacks_stopped;
     }
 
     const int32_t menu_destroyed = menu ? state.host->ui_menu_destroy(menu) : -1;

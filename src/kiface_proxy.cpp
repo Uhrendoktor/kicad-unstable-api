@@ -700,8 +700,8 @@ bool dispatch_canvas_input_event(wxWindow* source_window, wxEvent& event)
                 payload.wheel_delta = mouse_event->GetWheelDelta();
             }
         } else {
-            add_canvas_input_modifiers(payload, key_event->ShiftDown(), key_event->ControlDown(),
-                                       key_event->AltDown(), key_event->MetaDown());
+            add_canvas_input_modifiers(payload, key_event->ShiftDown(), key_event->ControlDown(), key_event->AltDown(),
+                                       key_event->MetaDown());
             payload.key_code = key_event->GetKeyCode();
         }
 
