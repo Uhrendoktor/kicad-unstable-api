@@ -43,7 +43,11 @@ def make_editor_log(editor: str, kind: int) -> str:
         "first_selection_count=1|first_contains_target=1|first_target_selected=1|"
         "second_click_timer_started=1|second_click_callback_entered=1|"
         "second_click_canvas_available=1|second_click_mouse_click_sent=1|"
-        "second_click_event_filter_seen=1|second_click_event_position_matched=1|"
+        "second_click_mouse_down_seen=1|second_click_mouse_up_seen=1|"
+        "second_click_event_filter_seen=1|second_click_event_object_matches_canvas=1|"
+        "second_click_event_position_matched=1|second_click_system_dclick_ms=500|"
+        "second_click_system_dclick_x=8|second_click_system_dclick_y=8|"
+        "second_click_callback_delta_ms=150|"
         "dialog=1|class=1|top_level=1|notebook=1|identity=1|"
         "page_count_before=6|page_added=6|page_count_after=7|page_selected=1|page_label=1|"
         "selection_restored=1|dialog_closed=1|dialog_stale=-1|notebook_stale=-1|page_stale=-1|"
@@ -167,6 +171,30 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(
             DiagnosticsValidationError, "second_click_event_filter_seen=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_double_click_event_targets_another_window(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_event_object_matches_canvas=1",
+            "|second_click_event_object_matches_canvas=0",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_event_object_matches_canvas=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_platform_click_exceeds_system_double_click_time(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_callback_delta_ms=150",
+            "|second_click_callback_delta_ms=600",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "outside wx double-click time"
         ):
             validate_diagnostics(self.diagnostics_dir)
 
