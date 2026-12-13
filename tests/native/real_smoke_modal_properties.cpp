@@ -704,8 +704,8 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     std::snprintf(details, sizeof(details),
                   "screen_x=%d|screen_y=%d|screen_width=%d|screen_height=%d|"
                   "viewport_centered=%d|previous_center_x=%.3f|previous_center_y=%.3f",
-                  x, y, screen_size.x, screen_size.y, editor_kind == KUA_EDITOR_PCB ? 1 : 0,
-                  previous_view_center.x, previous_view_center.y);
+                  x, y, screen_size.x, screen_size.y, editor_kind == KUA_EDITOR_PCB ? 1 : 0, previous_view_center.x,
+                  previous_view_center.y);
 
     if (x < 0 || y < 0 || x >= screen_size.x || y >= screen_size.y) {
         record("modal-properties-input-failed", editor_kind, details);
@@ -762,11 +762,10 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
                   "screen_x=%d|screen_y=%d|global_x=%d|global_y=%d|hit_move=%d|hit_pointer_x=%d|"
                   "hit_pointer_y=%d|hit_class=%s|hit_name=%s|hit_id=%d|hit_canvas_descendant=%d|"
                   "ancestors=%zu|focus_class=%s|focus_id=%d",
-                  canvas_screen.x, canvas_screen.y, canvas_size.x, canvas_size.y, x, y,
-                  global_point.x, global_point.y, hit_test_mouse_move ? 1 : 0,
-                  hit_pointer_position.x, hit_pointer_position.y, hit_class, hit_name,
-                  hit_window ? hit_window->GetId() : -1, hit_belongs_to_canvas ? 1 : 0,
-                  ancestor_count, focus_class, focus_window ? focus_window->GetId() : -1);
+                  canvas_screen.x, canvas_screen.y, canvas_size.x, canvas_size.y, x, y, global_point.x, global_point.y,
+                  hit_test_mouse_move ? 1 : 0, hit_pointer_position.x, hit_pointer_position.y, hit_class, hit_name,
+                  hit_window ? hit_window->GetId() : -1, hit_belongs_to_canvas ? 1 : 0, ancestor_count, focus_class,
+                  focus_window ? focus_window->GetId() : -1);
     record("modal-properties-native-hit-test", editor_kind, hit_details);
     probe.target_global_x = global_point.x;
     probe.target_global_y = global_point.y;
