@@ -279,10 +279,11 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         wxMouseEvent pointer_enter(wxEVT_ENTER_WINDOW);
         pointer_enter.SetEventObject(canvas);
         pointer_enter.SetPosition(first_local);
-        const bool enter_dispatched = canvas->ProcessWindowEvent(pointer_enter);
         // Both handlers intentionally call Skip(): callback delivery and the
-        // downstream sentinel prove pass-through. ProcessWindowEvent's return
-        // value reports consumption, not whether skipped handlers ran.
+        // downstream sentinel prove pass-through. Keep the ProcessWindowEvent
+        // return value for diagnostics only; it reports consumption, not
+        // whether skipped handlers ran.
+        const bool enter_dispatched = canvas->ProcessWindowEvent(pointer_enter);
         const bool enter_passed_to_native = native_handlers.enter_count == native_enter_before_dispatch + 1;
 
         const int native_leave_before_dispatch = native_handlers.leave_count;
