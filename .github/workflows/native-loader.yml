@@ -99,6 +99,7 @@ jobs:
   # Feature-branch pushes only format source or run opt-in exact-editor smoke.
   # The pull-request event owns the three-platform ABI matrix to avoid duplicate runs.
   # The exact-editor smoke uses public wxWindow::ProcessWindowEvent with a passive event filter.
+  # Record wxEvent::GetSkipped() to separate handler-chain and tool-manager outcomes.
   native-loader:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
