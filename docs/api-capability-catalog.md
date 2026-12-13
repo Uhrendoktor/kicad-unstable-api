@@ -229,6 +229,7 @@ Expose wxMenuBar/wxMenu methods and events so plugins can insert their own menu 
 - `UI.Menu.Insert(menu, index, id, label, help, kind)`
 - `UI.Menu.Remove/Delete(menu, id)`, `UI.Menu.Enable/Check(menu, id, state)`
 - `UI.Menu.SetLabel(menu, id, label)`
+- `UI.Menu.GetItemDetails(menu, index)` — copy the command ID, item kind, enabled/checked state, submenu presence, label and help text for an existing item without exposing native pointers.
 - `UI.Menu.BindEvent/UnbindEvent(frame, menu_id, callback_id)`
 
 Menu-bar bindings expose count/index lookup, insertion, replacement, title get/set, append and
@@ -237,7 +238,7 @@ and returns the displaced detached menu under a KUA-owned handle; callers can co
 explicitly destroy the returned menu. The replacement title is applied explicitly because
 wxMenuBarBase::Replace does not consume its title parameter. Menu bindings expose item count,
 insertion of normal/check/radio items, separator append/insert, enable/check state get/set, and
-label get/set. Item operations validate IDs and checkability; menu-bar append/insert reject menus
+label get/set. Per-index snapshots copy the item ID, kind, label/help, enabled/checked state and submenu-presence flag into caller buffers without exposing wxMenuItem pointers. Output storage must be distinct and string capacities are checked before any field is written. Item operations validate IDs and checkability; menu-bar append/insert reject menus
 created for another editor or menus already attached to a menu bar. All calls execute on the editor
 GUI thread.
 
