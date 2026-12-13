@@ -121,7 +121,7 @@ This section is normative for the integer result returned by each listed host-ta
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->ui_selection_get_item_identity` | Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic sheet-instance path. This member does not use `0`. |
-| `host->ui_selection_observe` | Nonzero observer token on success; returns `0` for a null callback, invalid frame, timer-start failure or a wrong-thread call. |
+| `host->ui_selection_observe` | Nonzero observer token on success; returns `0` for a null callback, invalid frame, timer-start failure, or a call off the GUI thread. |
 | `host->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 
 ### Native operations returning `1`, `0` or `-1`

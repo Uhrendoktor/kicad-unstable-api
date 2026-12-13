@@ -330,7 +330,7 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
 
         self.assertIn("g_selection_observers", proxy)
         self.assertIn("release_native_selection_observer", extract_function_body(
-            proxy, "void clear_selection_observers_for_frame("
+            proxy, "void clear_selection_observers_for_frame(wxWindow* frame)\n{"
         ))
         self.assertIn("release_native_selection_observer", extract_function_body(
             proxy, "int32_t ui_selection_unobserve("

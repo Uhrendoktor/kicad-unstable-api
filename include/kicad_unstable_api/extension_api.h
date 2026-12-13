@@ -2634,8 +2634,9 @@ typedef struct KUA_HostApi
      * @param editor_frame Live primary editor-frame handle.
      * @param callback Extension callback for KUA_UI_SELECTION_CHANGED. Query ui_selection_get_count() and
      * ui_selection_get_item_identity() during the callback to read the current copied selection snapshot.
-     * @param user_data Extension-owned context pointer passed unchanged to each notification. Keep it alive until
-     * unobserve and any callback already in progress has returned; frame destruction also revokes the token.
+     * @param user_data Extension-owned context pointer passed unchanged to each notification. Callbacks may occur
+     * repeatedly while subscribed. Keep it alive until unobserve and any callback already in progress has returned;
+     * frame destruction also revokes the token.
      * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
      * or a call off the GUI thread.
      */
