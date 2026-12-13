@@ -514,8 +514,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
                          result.first_click_target_selected && result.second_click_timer_started &&
                          result.second_click_callback_entered && result.second_click_canvas_available &&
-                         result.second_click_event_filter_seen && result.second_click_event_position_matched &&
-                         result.dialog_seen && result.top_level_dialog_found && result.notebook_found &&
+                         result.second_click_event_processed && result.second_click_event_filter_seen &&
+                         result.second_click_event_position_matched && result.dialog_seen &&
+                         result.top_level_dialog_found && result.notebook_found &&
                          result.notebook_identity_matched && result.page_added > 0 &&
                          result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&
