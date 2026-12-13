@@ -74,13 +74,18 @@ std::string lower(std::string value)
 bool notebook_matches(ModalState& s, uint64_t notebook)
 {
     const int32_t count = s.host->ui_notebook_get_page_count(notebook);
-    if (count < 2)
-        return false;
     bool general = false, pin_functions = false, pin_map = false, clearances = false, pad_connections = false;
-    for (int32_t i = 0; i < count; ++i) {
+    char labels[640]{};
+    size_t used = 0;
+    for (int32_t i = 0; i < std::max<int32_t>(0, count); ++i) {
         char label[256]{};
-        if (s.host->ui_notebook_get_page_text(notebook, static_cast<uint32_t>(i), label, sizeof(label)) <= 0)
+        const int32_t read = s.host->ui_notebook_get_page_text(notebook, static_cast<uint32_t>(i), label, sizeof(label));
+        if (read <= 0)
             continue;
+        const int written = std::snprintf(labels + used, sizeof(labels) - used, "%s%d:%s",
+                                          used ? ";" : "", i, label);
+        if (written > 0)
+            used = std::min(sizeof(labels) - 1, used + static_cast<size_t>(written));
         const std::string value = lower(label);
         general |= value == "general";
         pin_functions |= value == "pin functions";
@@ -88,7 +93,18 @@ bool notebook_matches(ModalState& s, uint64_t notebook)
         clearances |= value.find("clearance") != std::string::npos;
         pad_connections |= value.find("pad connections") != std::string::npos;
     }
-    return general && (s.editor == KUA_EDITOR_SCHEMATIC ? pin_functions && pin_map : clearances && pad_connections);
+
+    const bool match = count >= 2 &&
+                       (s.editor == KUA_EDITOR_SCHEMATIC ? general && pin_functions && pin_map
+                                                         : general && clearances && pad_connections);
+    char details[896]{};
+    std::snprintf(details, sizeof(details),
+                  "notebook=%llu|page_count=%d|general=%d|pin_functions=%d|pin_map=%d|"
+                  "clearance=%d|pad_connections=%d|match=%d|labels=%s",
+                  static_cast<unsigned long long>(notebook), count, general ? 1 : 0, pin_functions ? 1 : 0,
+                  pin_map ? 1 : 0, clearances ? 1 : 0, pad_connections ? 1 : 0, match ? 1 : 0, labels);
+    record("modal-properties-notebook-probe", s.editor, details);
+    return match;
 }
 
 uint64_t find_notebook(ModalState& s, uint64_t parent, unsigned depth, std::set<uint64_t>& visited)
@@ -101,6 +117,12 @@ uint64_t find_notebook(ModalState& s, uint64_t parent, unsigned depth, std::set<
         return parent;
     uint64_t children[128]{};
     const int32_t count = s.host->ui_window_get_children(parent, children, 128);
+    if (depth <= 2) {
+        char details[160]{};
+        std::snprintf(details, sizeof(details), "parent=%llu|depth=%u|child_count=%d|class=%s",
+                      static_cast<unsigned long long>(parent), depth, count, class_name[0] ? class_name : "unknown");
+        record("modal-properties-child-probe", s.editor, details);
+    }
     for (int32_t i = 0; i < std::min<int32_t>(count, 128); ++i)
         if (const uint64_t found = find_notebook(s, children[i], depth + 1, visited))
             return found;
