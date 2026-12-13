@@ -340,6 +340,9 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
     wxWeakRef<wxWindow> m_canvas;
 };
 
+// Observes the event posted by OPENGL_GAL::skipMouseEvent() on its
+// registered EDA_DRAW_PANEL_GAL listener. Calling Skip() preserves KiCad's
+// own OnEvent() and TOOL_DISPATCHER chain.
 class GalParentEventMonitor final : public wxEvtHandler
 {
   public:
