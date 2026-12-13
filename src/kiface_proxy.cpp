@@ -302,8 +302,8 @@ void erase_menu_descendant_handles(uint64_t parent_menu_handle)
 
 void destroy_owned_detached_menu(uint64_t menu_handle, UiHandleEntry& entry)
 {
-    if (entry.kind != UiHandleKind::Menu || !entry.menu_owned || entry.menu_attached ||
-        entry.menu_popup_active || !entry.pointer)
+    if (entry.kind != UiHandleKind::Menu || !entry.menu_owned || entry.menu_attached || entry.menu_popup_active ||
+        !entry.pointer)
         return;
 
     auto* menu = static_cast<wxMenu*>(entry.pointer);
@@ -895,8 +895,8 @@ int32_t ui_menu_destroy(uint64_t menu_handle)
     if (!on_gui_thread())
         return -1;
     auto it = g_ui_handles.find(menu_handle);
-    if (it == g_ui_handles.end() || it->second.kind != UiHandleKind::Menu ||
-        !it->second.menu_owned || it->second.menu_popup_active || !it->second.pointer)
+    if (it == g_ui_handles.end() || it->second.kind != UiHandleKind::Menu || !it->second.menu_owned ||
+        it->second.menu_popup_active || !it->second.pointer)
         return -1;
 
     auto* menu = static_cast<wxMenu*>(it->second.pointer);
@@ -920,9 +920,9 @@ int32_t ui_menu_popup(uint64_t window_handle, uint64_t menu_handle, int32_t x, i
 
     UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
     UiHandleEntry* menu_entry = find_ui_handle(menu_handle, UiHandleKind::Menu);
-    if ((x == -1) != (y == -1) || !window_entry || !menu_entry || !window_entry->pointer ||
-        !menu_entry->pointer || window_entry->frame != menu_entry->frame || !menu_entry->menu_owned ||
-        menu_entry->menu_attached || menu_entry->menu_parent != 0 || menu_entry->menu_popup_active)
+    if ((x == -1) != (y == -1) || !window_entry || !menu_entry || !window_entry->pointer || !menu_entry->pointer ||
+        window_entry->frame != menu_entry->frame || !menu_entry->menu_owned || menu_entry->menu_attached ||
+        menu_entry->menu_parent != 0 || menu_entry->menu_popup_active)
         return -1;
 
     auto* window = static_cast<wxWindow*>(window_entry->pointer);
@@ -1006,10 +1006,10 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
 
     UiHandleEntry* parent_entry = find_ui_handle(parent_menu_handle, UiHandleKind::Menu);
     UiHandleEntry* submenu_entry = find_ui_handle(submenu_handle, UiHandleKind::Menu);
-    if (!parent_entry || !submenu_entry || !parent_entry->pointer ||
-        !submenu_entry->pointer || parent_entry->frame != submenu_entry->frame ||
-        parent_entry->menu_popup_active || submenu_entry->menu_popup_active ||
-        !submenu_entry->menu_owned || submenu_entry->menu_attached || submenu_entry->menu_parent != 0)
+    if (!parent_entry || !submenu_entry || !parent_entry->pointer || !submenu_entry->pointer ||
+        parent_entry->frame != submenu_entry->frame || parent_entry->menu_popup_active ||
+        submenu_entry->menu_popup_active || !submenu_entry->menu_owned || submenu_entry->menu_attached ||
+        submenu_entry->menu_parent != 0)
         return -1;
 
     // Walk the tracked parent chain so a root cannot be attached beneath one
@@ -1165,8 +1165,8 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (menu_entry->menu_popup_active ||
-        !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
+    if (menu_entry->menu_popup_active || !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) ||
+        menu_entry->menu_parent != 0)
         return -1;
 
     const int32_t result = kua::proxy_internal::native_menu_bar_insert(static_cast<wxMenuBar*>(bar_entry->pointer),
@@ -1190,8 +1190,8 @@ int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
         return -1;
 
     auto* native_menu = static_cast<wxMenu*>(menu_entry->pointer);
-    if (menu_entry->menu_popup_active ||
-        !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) || menu_entry->menu_parent != 0)
+    if (menu_entry->menu_popup_active || !kua::proxy_internal::native_menu_can_attach_to_bar(native_menu) ||
+        menu_entry->menu_parent != 0)
         return -1;
 
     // Save these before registering the displaced menu because the registry may rehash.

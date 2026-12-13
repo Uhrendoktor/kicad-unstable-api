@@ -386,8 +386,7 @@ static void extension_shutdown(void)
 {
 }
 
-_Static_assert(offsetof(KUA_HostApi, ui_menu_popup) >
-                   offsetof(KUA_HostApi, ui_view_fit_bounds),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_popup) > offsetof(KUA_HostApi, ui_view_fit_bounds),
                "Native popup-menu presentation must append after existing host calls");
 
 int main(void)
