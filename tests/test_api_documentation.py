@@ -469,6 +469,32 @@ class ApiDocumentationTests(unittest.TestCase):
             with self.subTest(contract=contract):
                 self.assertIn(contract, guide)
 
+
+    def test_developer_guide_documents_native_properties_notebook_contract(self) -> None:
+        guide = GUIDE.read_text(encoding="utf-8")
+        for contract in (
+            "DIALOG_SYMBOL_PROPERTIES_BASE",
+            "DIALOG_FOOTPRINT_PROPERTIES_BASE",
+            "ui_window_observe",
+            "KUA_UI_WINDOW_SHOWN",
+            "ui_window_get_children",
+            "ui_window_get_class_name",
+            "ui_notebook_get_page_text",
+            "ui_window_create",
+            "ui_notebook_add_page",
+            "ui_notebook_insert_page",
+            "callback-scoped",
+            "GUI thread",
+            "TransferDataFromWindow",
+            "The plugin must own",
+            "validation",
+            "persistence",
+            "Cancel",
+            "automatic persistence",
+        ):
+            with self.subTest(contract=contract):
+                self.assertIn(contract, guide)
+
     def test_root_readme_links_to_both_api_documents(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("docs/api/README.md", readme)

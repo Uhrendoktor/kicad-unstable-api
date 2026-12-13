@@ -131,6 +131,63 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 - API strings are UTF-8. Input strings are consumed during the call. For output buffers, some operations return the required byte length and truncate/NUL-terminate the supplied buffer, while others return 1/-1 and only provide a truncated NUL-terminated value.
 - Selection/document functions return copied snapshots, not durable document or object handles.
 
+
+## Plugin-owned pages in native Properties dialogs
+
+The Eeschema Symbol Properties dialog
+(`DIALOG_SYMBOL_PROPERTIES_BASE`) and PCB Footprint Properties dialog
+(`DIALOG_FOOTPRINT_PROPERTIES_BASE`) each contain a native `wxNotebook`.
+The corresponding notebook members are protected KiCad implementation details;
+extensions must not access them through C++ casts, private member layouts or KiCad
+symbols. Discover the native child through the public KUA window API instead.
+
+A typical GUI-thread workflow is:
+
+1. Register `ui_window_observe` for the owning editor frame and handle the
+   `KUA_UI_WINDOW_SHOWN` event. The callback's window handle is callback-scoped;
+   inspect or wrap it while the callback is running rather than retaining it.
+2. Identify the dialog by its runtime class and expected dialog context. Traverse
+   its descendants with `ui_window_get_children` (recursively where needed),
+   inspect candidates with `ui_window_get_class_name`, and query notebook page
+   labels with `ui_notebook_get_page_text`. Confirm that the notebook belongs to
+   the Symbol Properties or Footprint Properties dialog you intended to extend.
+   Do not assume the first notebook below an arbitrary top-level window is the
+   right one.
+3. Create the page as a plugin-owned `KUA_UI_WINDOW_PANEL` child of that
+   notebook using `ui_window_create`, then attach it with
+   `ui_notebook_add_page` or `ui_notebook_insert_page`. Build the controls and
+   layout on that page using the normal window and sizer APIs.
+4. Remove any observation you registered when it is no longer needed. When the
+   native dialog is destroyed, its child page is destroyed with it and the
+   dialog-scoped handles become stale; do not reuse them for another dialog.
+
+All discovery, notebook and window operations run on the GUI thread. Use the
+window observer's destroy notification or the owning dialog lifecycle to stop
+keeping dialog-specific state. The protected KiCad notebook members are not a
+public extension ABI, and runtime class names/page labels should be validated
+against each supported KiCad build.
+
+### Validation and persistence are plugin responsibilities
+
+A plugin page is an additional UI surface, not an extension of KiCad's built-in
+dialog data-transfer contract. KiCad's normal `TransferDataFromWindow` and
+built-in apply handlers do not automatically read, validate or persist values
+from third-party controls. The built-in page-change handlers commit their own
+pending fields; that does not include controls created by an extension.
+
+The plugin must own the page's value model, validation rules, conversion to its
+domain data, and persistence. On the plugin's explicit apply/commit path, read
+the plugin controls, validate them, update the plugin's model and persist the
+result through the consuming plugin's appropriate KiCad object/commit path or
+its own storage mechanism. Define what Cancel, dialog close and failed
+validation mean for pending plugin edits. Do not rely on changing notebook
+pages, closing the dialog or KiCad's built-in `TransferDataFromWindow` call to
+save third-party control values.
+
+KUA supplies child-window discovery, notebook insertion and window lifetime
+operations only. It does not provide a page registry, plugin data model,
+automatic validation, or automatic persistence for these controls.
+
 ## Compatibility and struct-size checks
 
 `KUA_EXTENSION_ABI_V1` is currently the sole ABI version. `KUA_HostApi` is a host-populated, append-only function table: preserve all existing field order and signatures. Before using a field added after the version your extension targets, verify that `host->struct_size` reaches the end of that field and then check the function pointer is non-NULL. `KUA_ExtensionApi` and `KUA_AuiPaneOptions` are caller-populated inputs; set their `struct_size` to the complete current size. `KUA_AuiPaneState` and `KUA_AuiPaneDetails` are caller-sized output snapshots: set `struct_size` before calling the getter, and use only fields covered by the supplied size. The details getter explicitly supports an older prefix; the state getter requires the complete current struct. `KUA_EditorContext` is host-populated and callback-scoped.
