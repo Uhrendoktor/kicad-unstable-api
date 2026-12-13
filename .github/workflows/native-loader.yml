@@ -144,7 +144,7 @@ jobs:
   # Full editor smoke uses the official KiCad nightly binary package built from
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
   # This is the release gate for callbacks that depend on native wx event routing,
-  # including vetoable PropertyGrid edits, modal Properties notebook injection,
+  # including selection-observer lifecycle, vetoable PropertyGrid edits, modal Properties notebook injection,
   # first-click selection, watchdog-armed canvas dispatch and modal cleanup.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
