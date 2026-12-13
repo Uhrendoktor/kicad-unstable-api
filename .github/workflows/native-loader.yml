@@ -114,7 +114,8 @@ jobs:
         github.ref == 'refs/heads/refactor/compact-property-grid-api' ||
         github.ref == 'refs/heads/fix/main-clang-format' ||
         github.ref == 'refs/heads/fix/format-check-authored-lines' ||
-        github.ref == 'refs/heads/feature/native-selection-observer-api') &&
+        github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+        github.ref == 'refs/heads/feature/native-canvas-input') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
@@ -218,7 +219,8 @@ jobs:
         github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
          github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
          github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
-         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions'
+         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
+         github.ref == 'refs/heads/feature/native-canvas-input'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: Exact-source KiCad nightly runtime and live-editor smoke
