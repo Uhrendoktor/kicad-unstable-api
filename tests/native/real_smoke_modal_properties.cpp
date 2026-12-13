@@ -20,6 +20,7 @@
 #include <wx/settings.h>
 #include <wx/utils.h>
 #include <wx/window.h>
+#include <dialog_shim.h>
 #include <footprint.h>
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
@@ -31,6 +32,8 @@ namespace kua::smoke
 #if defined(KUA_SMOKE_WITH_WX)
 namespace
 {
+class ModalCloseTimer;
+
 struct ModalState
 {
     const KUA_HostApi* host{};
@@ -53,6 +56,12 @@ struct ModalState
     int32_t page_selection{-1};
     int32_t restored{-1};
     bool label{};
+    ModalCloseTimer* close_timer{};
+    bool close_timer_started{};
+    bool close_quasi_modal_observed{};
+    bool close_end_dialog_shim_called{};
+    bool close_timer_poll_logged{};
+    uint32_t close_timer_attempts{};
 };
 
 std::string lower(std::string value)
@@ -108,33 +117,89 @@ wxWeakRef<wxWindow> weak_dialog_for_handle(ModalState& s)
     return {};
 }
 
-void close_dialog_later(ModalState& s)
+class ModalCloseTimer final : public wxTimer
 {
-    wxWeakRef<wxWindow> weak = s.dialog_window;
-    const uint32_t editor = s.editor;
-    if (!wxTheApp || !weak.get()) {
-        record("modal-properties-close-schedule", editor, "scheduled=0|dialog_available=0");
-        return;
+  public:
+    explicit ModalCloseTimer(ModalState& state) : m_state(state) {}
+
+    bool StartForDialog(wxWindow* dialog)
+    {
+        if (!dialog)
+            return false;
+
+        m_dialog = dialog;
+        const bool started = Start(10, wxTIMER_CONTINUOUS);
+        m_state.close_timer_started = started;
+        record("modal-properties-close-timer",
+               m_state.editor,
+               started ? "started=1|dialog_available=1" : "started=0|dialog_available=1");
+        return started;
     }
 
-    record("modal-properties-close-schedule", editor, "scheduled=1|dialog_available=1");
-    wxTheApp->CallAfter([weak, editor]() mutable {
-        record("modal-properties-close-callback", editor, "entered=1");
-        wxWindow* dialog = weak.get();
+    void Notify() override
+    {
+        ++m_state.close_timer_attempts;
+        wxWindow* dialog = m_dialog.get();
         if (!dialog) {
-            record("modal-properties-close-callback", editor, "entered=1|dialog_available=0");
+            record("modal-properties-close-poll",
+                   m_state.editor,
+                   "dialog_available=0");
+            Stop();
             return;
         }
 
-        wxDialog* native_dialog = wxDynamicCast(dialog, wxDialog);
-        char details[256]{};
-        std::snprintf(details, sizeof(details), "entered=1|dialog_available=1|shown=%d|modal=%d|id=%d",
-                      dialog->IsShown() ? 1 : 0, native_dialog && native_dialog->IsModal() ? 1 : 0, dialog->GetId());
-        const bool close_accepted = dialog->Close(true);
-        const size_t used = std::strlen(details);
-        std::snprintf(details + used, sizeof(details) - used, "|close_accepted=%d", close_accepted ? 1 : 0);
-        record("modal-properties-close-callback", editor, details);
-    });
+        auto* shim = dynamic_cast<DIALOG_SHIM*>(dialog);
+        if (!shim) {
+            record("modal-properties-close-poll",
+                   m_state.editor,
+                   "dialog_available=1|dialog_shim=0");
+            Stop();
+            return;
+        }
+
+        if (!shim->IsQuasiModal()) {
+            if (!m_state.close_timer_poll_logged) {
+                char details[128]{};
+                std::snprintf(details, sizeof(details),
+                              "dialog_shim=1|quasi_modal=0|attempt=%u",
+                              m_state.close_timer_attempts);
+                record("modal-properties-close-poll", m_state.editor, details);
+                m_state.close_timer_poll_logged = true;
+            }
+            return;
+        }
+
+        m_state.close_quasi_modal_observed = true;
+        char details[128]{};
+        std::snprintf(details, sizeof(details),
+                      "dialog_shim=1|quasi_modal=1|attempt=%u",
+                      m_state.close_timer_attempts);
+        record("modal-properties-close-ready", m_state.editor, details);
+
+        shim->EndDialogShim(wxID_CANCEL);
+        m_state.close_end_dialog_shim_called = true;
+        record("modal-properties-close-issued",
+               m_state.editor,
+               "method=EndDialogShim|return_code=wxID_CANCEL");
+        Stop();
+    }
+
+  private:
+    ModalState& m_state;
+    wxWeakRef<wxWindow> m_dialog;
+};
+
+void close_dialog_later(ModalState& s)
+{
+    wxWindow* dialog = s.dialog_window.get();
+    if (!s.close_timer || !dialog) {
+        record("modal-properties-close-timer",
+               s.editor,
+               "started=0|timer_available=0");
+        return;
+    }
+
+    s.close_timer->StartForDialog(dialog);
 }
 
 void on_modal_window(uint64_t window, uint32_t kind, void* data)
@@ -162,9 +227,23 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
     if (kind != KUA_UI_WINDOW_SHOWN || s->seen || std::strcmp(class_name, s->expected_class) != 0)
         return;
 
+    // wxClassInfo identifies only wxDialog for DIALOG_SHIM subclasses. Require
+    // the editor-specific built-in notebook signature before accepting a
+    // candidate; other dialogs can be shown by unrelated smoke operations.
+    std::set<uint64_t> visited;
+    const uint64_t candidate_notebook = find_notebook(*s, window, 0, visited);
+    char candidate_details[192]{};
+    std::snprintf(candidate_details, sizeof(candidate_details),
+                  "window=%llu|notebook_match=%d",
+                  static_cast<unsigned long long>(window), candidate_notebook ? 1 : 0);
+    record("modal-properties-dialog-candidate", s->editor, candidate_details);
+    if (!candidate_notebook)
+        return;
+
     // SHOWN handles are persistent; DESTROYING handles are callback-scoped.
     s->seen = true;
     s->dialog = window;
+    s->notebook = candidate_notebook;
     uint64_t top[128]{};
     const int32_t count = s->host->ui_window_get_top_level_windows(s->frame, top, 128);
     for (int32_t i = 0; i < std::min<int32_t>(count, 128); ++i)
@@ -172,8 +251,6 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
             s->top_level = true;
 
     s->dialog_window = weak_dialog_for_handle(*s);
-    std::set<uint64_t> visited;
-    s->notebook = find_notebook(*s, s->dialog, 0, visited);
     if (s->notebook) {
         s->before = s->host->ui_notebook_get_page_count(s->notebook);
         const int32_t old_selection = s->host->ui_notebook_get_selection(s->notebook);
@@ -690,6 +767,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext())
         state.initial_windows.insert(node->GetData());
 
+    ModalCloseTimer close_timer(state);
+    state.close_timer = &close_timer;
     const uint64_t observer = state.host->ui_window_observe(frame_window, &on_modal_window, &state);
     result.observer_registered = observer != 0;
     if (observer) {
@@ -728,6 +807,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
             }
             watchdog.Stop();
             click_dispatcher.Stop();
+            close_timer.Stop();
             if (added_tool_trace_mask)
                 wxLog::RemoveTraceMask(tool_trace_mask);
             record("modal-properties-tool-trace", context->editor_kind,
@@ -771,6 +851,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.restored_selection = state.restored;
         result.dialog_destroyed = state.destroyed;
         result.watchdog_fired = state.watchdog;
+        result.close_timer_started = state.close_timer_started;
+        result.close_quasi_modal_observed = state.close_quasi_modal_observed;
+        result.close_end_dialog_shim_called = state.close_end_dialog_shim_called;
 
         char class_name[128]{};
         result.dialog_stale =
