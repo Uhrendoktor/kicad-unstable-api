@@ -280,6 +280,9 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         pointer_enter.SetEventObject(canvas);
         pointer_enter.SetPosition(first_local);
         const bool enter_dispatched = canvas->ProcessWindowEvent(pointer_enter);
+        // Both handlers intentionally call Skip(): callback delivery and the
+        // downstream sentinel prove pass-through. ProcessWindowEvent's return
+        // value reports consumption, not whether skipped handlers ran.
         const bool enter_passed_to_native = native_handlers.enter_count == native_enter_before_dispatch + 1;
 
         const int native_leave_before_dispatch = native_handlers.leave_count;
@@ -325,10 +328,10 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
 
         result.input_ops_ok =
             result.subscription_registered && motion_dispatched && motion_passed_to_native &&
-            result.pointer_move_seen && result.pointer_coordinates_ok && enter_dispatched && probe.pointer_enter_seen &&
-            probe.pointer_enter_coordinates_ok && enter_passed_to_native && leave_dispatched &&
-            probe.pointer_leave_seen && probe.pointer_leave_coordinates_ok && leave_passed_to_native &&
-            right_down_dispatched && result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
+            result.pointer_move_seen && result.pointer_coordinates_ok && probe.pointer_enter_seen &&
+            probe.pointer_enter_coordinates_ok && enter_passed_to_native && probe.pointer_leave_seen &&
+            probe.pointer_leave_coordinates_ok && leave_passed_to_native && right_down_dispatched &&
+            result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
             result.popup_result == 1 && result.right_down_consumed && right_down_stopped_before_native &&
             key_dispatched && result.key_down_seen && result.key_down_consumed && key_stopped_before_native &&
             result.unsubscribe_ok && result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
@@ -352,7 +355,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     std::snprintf(details, sizeof(details),
                   "subscribed=%d|hit_test=%d|move=%d|coordinates=%d|pointer_enter=%d|pointer_leave=%d|"
                   "enter_coordinates=%d|leave_coordinates=%d|enter_passed=%d|leave_passed=%d|"
-                  "right_down=%d|popup_timer=%d|"
+                  "enter_event_result=%d|leave_event_result=%d|right_down=%d|popup_timer=%d|"
                   "popup_timer_fired=%d|popup_result=%d|right_consumed=%d|key_down=%d|"
                   "key_consumed=%d|unsubscribed=%d|stale_unsubscribe=%d|callbacks_stopped=%d|"
                   "mouse_move_generated=%d|right_click_generated=%d|key_generated=%d|"
@@ -362,7 +365,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   result.pointer_coordinates_ok ? 1 : 0, probe.pointer_enter_seen ? 1 : 0,
                   probe.pointer_leave_seen ? 1 : 0, probe.pointer_enter_coordinates_ok ? 1 : 0,
                   probe.pointer_leave_coordinates_ok ? 1 : 0, native_handlers.enter_count > 0 ? 1 : 0,
-                  native_handlers.leave_count > 0 ? 1 : 0, result.right_down_seen ? 1 : 0,
+                  native_handlers.leave_count > 0 ? 1 : 0, enter_dispatched ? 1 : 0, leave_dispatched ? 1 : 0,
+                  result.right_down_seen ? 1 : 0,
                   result.popup_timer_started ? 1 : 0, result.popup_timer_fired ? 1 : 0, result.popup_result,
                   result.right_down_consumed ? 1 : 0, result.key_down_seen ? 1 : 0, result.key_down_consumed ? 1 : 0,
                   result.unsubscribe_ok ? 1 : 0, result.stale_unsubscribe_result, result.callbacks_stopped ? 1 : 0,
