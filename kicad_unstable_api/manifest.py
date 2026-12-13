@@ -53,6 +53,7 @@ class PluginManifest:
     extension_id: str
     plugin_version: str
     extension_modules: tuple[Path, ...]
+    kua_version: str | None = None
 
 
 def read_plugin_manifest(
@@ -109,6 +110,15 @@ def read_plugin_manifest(
     if not isinstance(plugin_version, str) or not plugin_version.strip():
         raise PluginManifestError("[project].version must be a non-empty string.")
 
+    kua_version = kua_tool.get("kua-version")
+    if kua_version is not None and (
+        not isinstance(kua_version, str)
+        or not re.fullmatch(r"v?\d+(?:\.\d+)*", kua_version.strip())
+    ):
+        raise PluginManifestError(
+            "[tool.kicad-unstable-api].kua-version must be a dotted numeric version."
+        )
+
     extension_id = kua_tool.get("extension-id")
     if not isinstance(extension_id, str) or not _EXTENSION_ID_PATTERN.fullmatch(extension_id):
         raise PluginManifestError(
@@ -160,6 +170,7 @@ def read_plugin_manifest(
         extension_id=extension_id,
         plugin_version=plugin_version,
         extension_modules=tuple(modules),
+        kua_version=kua_version,
     )
 
 

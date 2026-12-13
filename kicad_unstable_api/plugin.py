@@ -24,8 +24,9 @@ Example::
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
 from ._plugin_installation import (
     get_installation_info as _get_installation_info,
@@ -43,12 +44,136 @@ from ._plugin_types import (
     validate_kiface_modules,
     validate_kiface_suffix,
 )
+from .manifest import PluginManifestError, read_plugin_manifest
 from ._plugin_worker import (
     RestartOptions,
     spawn_worker,
     stage_install_request,
     stage_uninstall_request,
 )
+
+
+@dataclass(frozen=True, slots=True)
+class KiCadHostAdapter:
+    """Host-specific facts and the safe shutdown action needed by KUA.
+
+    The adapter must identify every KiCad process that may have loaded the
+    target KIFACE modules. KUA validates the PIDs, waits for all survivors, and
+    never terminates KiCad itself.
+    """
+
+    install_dir: os.PathLike[str] | str
+    host_pids: int | Iterable[int]
+    request_shutdown: Callable[[], None]
+    expected_executables: Mapping[int, os.PathLike[str] | str] | None = None
+
+
+def _registration_manifest(
+    plugin_dir: os.PathLike[str] | str,
+    *,
+    require_module_files: bool,
+):
+    root = Path(plugin_dir).expanduser().resolve()
+    manifest_path = root / "kua-plugin.toml"
+    try:
+        manifest = read_plugin_manifest(
+            manifest_path,
+            require_module_files=require_module_files,
+        )
+    except PluginManifestError as exc:
+        raise PluginInstallError(str(exc)) from exc
+    return root, manifest_path, manifest
+
+
+def _request_host_shutdown(
+    host: KiCadHostAdapter,
+    result: PluginInstallSchedule,
+    operation: str,
+) -> None:
+    if not callable(host.request_shutdown):
+        raise PluginInstallError("KiCad host adapter requires a graceful-shutdown callback.")
+    try:
+        host.request_shutdown()
+    except Exception as exc:
+        raise PluginInstallError(
+            f"{operation} was scheduled with worker PID {result.helper_pid}, but the "
+            "host's graceful-shutdown callback failed. The worker will keep waiting "
+            "for the declared KiCad processes."
+        ) from exc
+
+
+def register_plugin(
+    *,
+    plugin_dir: os.PathLike[str] | str,
+    host: KiCadHostAdapter,
+    proxy_dir: os.PathLike[str] | str | None = None,
+    modules: Sequence[str] = ("_eeschema", "_pcbnew"),
+    suffix: str | None = None,
+) -> PluginInstallSchedule:
+    """Install or update this add-on using conventional paths and one host adapter.
+
+    The manifest is discovered as <plugin_dir>/kua-plugin.toml. It must declare
+    kua-version in [tool.kicad-unstable-api]. Native KUA proxy files default to
+    <plugin_dir>/native/proxy; plugin extensions are taken from the manifest.
+    A graceful host shutdown is requested only when work is scheduled.
+    """
+    root, manifest_path, manifest = _registration_manifest(
+        plugin_dir,
+        require_module_files=True,
+    )
+    if not manifest.kua_version:
+        raise PluginInstallError(
+            "The plugin manifest must set [tool.kicad-unstable-api].kua-version "
+            "to the version of the matching KUA proxy binaries."
+        )
+    NumericVersion.parse(manifest.kua_version)
+
+    selected_proxy_dir = (
+        Path(proxy_dir).expanduser().resolve()
+        if proxy_dir is not None
+        else root / "native" / "proxy"
+    )
+    result = schedule_plugin_install(
+        install_dir=host.install_dir,
+        proxy_dir=selected_proxy_dir,
+        kua_version=manifest.kua_version,
+        plugin_manifest=manifest_path,
+        host_pids=host.host_pids,
+        modules=modules,
+        suffix=suffix,
+        expected_executables=host.expected_executables,
+    )
+    if result.scheduled:
+        _request_host_shutdown(host, result, "Plugin installation/update")
+    return result
+
+
+def unregister_plugin(
+    *,
+    plugin_dir: os.PathLike[str] | str,
+    host: KiCadHostAdapter,
+    uninstall_kua: bool = False,
+) -> PluginInstallSchedule:
+    """Remove this add-on's native extensions using its discovered manifest.
+
+    KUA stays installed by default so other add-ons can continue using it.
+    When removal is scheduled, the adapter's graceful-shutdown callback is
+    invoked; the detached worker waits for all declared KiCad processes.
+    """
+    _root, manifest_path, _manifest = _registration_manifest(
+        plugin_dir,
+        require_module_files=False,
+    )
+    result = schedule_plugin_uninstall(
+        install_dir=host.install_dir,
+        plugin_manifest=manifest_path,
+        host_pids=host.host_pids,
+        uninstall_kua=uninstall_kua,
+        expected_executables=host.expected_executables,
+    )
+    if result.scheduled:
+        _request_host_shutdown(host, result, "Plugin uninstallation")
+    return result
 
 
 def _restart_options(

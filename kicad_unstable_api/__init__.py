@@ -1,8 +1,8 @@
 """Python integration package for KUA-backed KiCad IPC add-ons.
 
 Keep plugin metadata in kua-plugin.toml, inspect KUA state with
-get_installation_info, and use schedule_plugin_install or
-schedule_plugin_uninstall while KiCad is running. These functions defer file
+get_installation_info, and use register_plugin or unregister_plugin with a
+KiCadHostAdapter while KiCad is running. These functions defer file
 changes until all supplied KiCad processes have exited.
 
 Example::
@@ -23,16 +23,20 @@ Example::
 
 from .manifest import PluginManifest, PluginManifestError, read_plugin_manifest, write_plugin_metadata_header
 from .plugin import (
+    KiCadHostAdapter,
     PluginInstallError,
     PluginInstallSchedule,
     get_installation_info,
     install_plugin_now,
+    register_plugin,
     schedule_plugin_install,
     schedule_plugin_uninstall,
+    unregister_plugin,
     verify_kicad_process,
 )
 
 __all__ = [
+    "KiCadHostAdapter",
     "PluginInstallError",
     "PluginInstallSchedule",
     "PluginManifest",
@@ -41,7 +45,9 @@ __all__ = [
     "write_plugin_metadata_header",
     "get_installation_info",
     "install_plugin_now",
+    "register_plugin",
     "schedule_plugin_install",
     "schedule_plugin_uninstall",
+    "unregister_plugin",
     "verify_kicad_process",
 ]

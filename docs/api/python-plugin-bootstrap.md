@@ -30,14 +30,15 @@ version = "1.0.0"
 [tool.kicad-unstable-api]
 manifest-version = 1
 extension-id = "org.example.my-plugin"
+kua-version = "0.1.0"
 extension-modules = ["native/extensions/my_plugin.so"]
 ```
 
 Use the platform suffix in `extension-modules`: `.dll` on Windows,
 `.dylib` on macOS, or `.so` on Linux. Module paths are relative to the
 manifest and must stay inside the plugin directory. Keep `extension-id`
-stable between releases. The project version is your plugin version; the
-KUA proxy version passed to the installer is separate.
+stable between releases. The project version is your plugin version; kua-version identifies the
+separate KUA proxy build that will be installed.
 
 ### 3. Write the native callback and register it with one macro
 
@@ -81,31 +82,28 @@ Call the installer once when your add-on is enabled or updated:
 
 ```python
 from pathlib import Path
-from kicad_unstable_api import schedule_plugin_install
+from kicad_unstable_api import KiCadHostAdapter, register_plugin
 
-plugin_dir = Path(__file__).resolve().parent
-result = schedule_plugin_install(
-    install_dir=KICAD_PLUGIN_DIR,            # Directory containing KiCad's KIFACE modules
-    proxy_dir=plugin_dir / "native" / "proxy",  # Proxies built for this exact KiCad build
-    kua_version="0.1.0",
-    plugin_manifest=plugin_dir / "kua-plugin.toml",
-    host_pids=KICAD_HOST_PIDS,                # Every KiCad process using this installation
+host = KiCadHostAdapter(
+    install_dir=KICAD_PLUGIN_DIR,                 # Directory containing KiCad's KIFACE modules
+    host_pids=KICAD_HOST_PIDS,                    # Every KiCad process using this installation
+    request_shutdown=request_kicad_shutdown,       # Graceful IPC shutdown; never terminate KiCad
 )
-
-if result.scheduled:
-    request_kicad_shutdown()  # Ask KiCad to exit normally through its IPC API.
-else:
+result = register_plugin(plugin_dir=Path(__file__).resolve().parent, host=host)
+if not result.scheduled:
     logger.info(result.reason)
 ```
 
-`KICAD_PLUGIN_DIR`, `KICAD_HOST_PIDS` and `request_kicad_shutdown()` are
-supplied by your IPC host integration; they are not KUA globals. The process
-list must include every KiCad manager, Eeschema and PCB Editor process that
-may have loaded the target KIFACE modules. KUA verifies each PID, waits for
-all surviving processes to exit, and never kills or suspends KiCad.
+KICAD_PLUGIN_DIR, KICAD_HOST_PIDS and request_kicad_shutdown() come from your
+IPC host integration; they are not KUA globals. The adapter centralizes those
+host-specific facts. The process list must include every KiCad manager,
+Eeschema and PCB Editor process that may have loaded the target KIFACE modules.
+KUA verifies each PID, waits for all survivors, and never kills or suspends KiCad.
 
-That is the complete normal path: one TOML manifest, one CMake call, one
-registration macro, and one Python install call.
+The manifest is discovered beside the add-on entry point. The matching KUA
+proxy binaries are expected in native/proxy/; pass proxy_dir= to register_plugin
+only when your package uses a different location. The kua-version field
+identifies those proxy binaries, so no separate version argument is needed.
 
 ## What registration does
 
@@ -134,20 +132,16 @@ downgrade KUA.
 Remove this plugin's native files while KiCad is running:
 
 ```python
-from kicad_unstable_api import schedule_plugin_uninstall
+from kicad_unstable_api import unregister_plugin
 
-result = schedule_plugin_uninstall(
-    install_dir=KICAD_PLUGIN_DIR,
-    plugin_manifest=plugin_dir / "kua-plugin.toml",
-    host_pids=KICAD_HOST_PIDS,
-)
-if result.scheduled:
-    request_kicad_shutdown()
+result = unregister_plugin(plugin_dir=plugin_dir, host=host)
+if not result.scheduled:
+    logger.info(result.reason)
 ```
 
-KUA remains installed for other plugins. Set `uninstall_kua=True` only when
-no other plugin uses it; the worker refuses to restore the original KIFACE
-modules while other extension ownership records remain.
+KUA remains installed for other plugins. Set uninstall_kua=True on
+unregister_plugin only when no other plugin uses it; the worker refuses to
+restore the original KIFACE modules while other extension ownership records remain.
 
 ## Check installation state
 
