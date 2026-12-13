@@ -442,8 +442,7 @@ class DeferredSmokeTimer final : public wxTimer
   private:
     bool dismiss_startup_wizard() const
     {
-        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext())
-        {
+        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
             wxWindow* window = node->GetData();
             wxWizard* wizard = window ? wxDynamicCast(window, wxWizard) : nullptr;
             if (!wizard || !wizard->IsModal())
