@@ -201,8 +201,13 @@ struct DoubleClickProbe
     bool second_click_mouse_down_seen{};
     bool second_click_mouse_up_seen{};
     bool second_click_event_filter_seen{};
-    bool second_click_event_object_matches_canvas{};
+    bool second_click_event_object_is_gl_child{};
     bool second_click_event_position_matched{};
+    bool second_click_parent_event_seen{};
+    bool second_click_parent_event_is_gl_child{};
+    bool second_click_parent_event_position_matched{};
+    bool second_click_parent_monitor_registered{};
+    bool second_click_parent_monitor_removed{};
     int32_t second_click_event_filter_id{-1};
     int32_t second_click_system_dclick_ms{-1};
     int32_t second_click_system_dclick_x{-1};
@@ -239,15 +244,21 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
         const wxPoint position = mouse_event.GetPosition();
         wxWindow* event_window = wxDynamicCast(event.GetEventObject(), wxWindow);
         const bool same_canvas = event_window == canvas;
-        const bool position_matches = position.x == m_probe.screen_x && position.y == m_probe.screen_y;
+        const bool gl_child = event_window && event_window->GetParent() == canvas;
+        const bool belongs_to_canvas = same_canvas || gl_child;
+        const wxPoint event_global =
+            event_window ? event_window->ClientToScreen(position) : canvas->ClientToScreen(position);
+        const wxPoint mapped_canvas_position = canvas->ScreenToClient(event_global);
+        const bool position_matches =
+            mapped_canvas_position.x == m_probe.screen_x && mapped_canvas_position.y == m_probe.screen_y;
 
-        if (type == wxEVT_LEFT_DOWN && same_canvas)
+        if (type == wxEVT_LEFT_DOWN && belongs_to_canvas)
             m_probe.second_click_mouse_down_seen = true;
-        else if (type == wxEVT_LEFT_UP && same_canvas)
+        else if (type == wxEVT_LEFT_UP && belongs_to_canvas)
             m_probe.second_click_mouse_up_seen = true;
-        else if (type == wxEVT_LEFT_DCLICK && same_canvas) {
-            m_probe.second_click_event_filter_seen = true;
-            m_probe.second_click_event_object_matches_canvas = true;
+        else if (type == wxEVT_LEFT_DCLICK && belongs_to_canvas) {
+            m_probe.second_click_event_filter_seen = position_matches;
+            m_probe.second_click_event_object_is_gl_child = gl_child;
             m_probe.second_click_event_position_matched = position_matches;
         }
 
@@ -257,23 +268,25 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
 
         wxPoint event_window_screen(-1, -1);
         wxSize event_window_size(-1, -1);
-        wxPoint event_global(-1, -1);
-        wxPoint mapped_canvas_position(-1, -1);
+        wxPoint diagnostic_event_global(-1, -1);
+        wxPoint diagnostic_mapped_canvas_position(-1, -1);
         char event_class[128] = "not-wx-window";
         char event_name[128] = "none";
         char ancestors[384] = "none";
         if (event_window) {
             event_window_screen = event_window->GetScreenPosition();
             event_window_size = event_window->GetSize();
-            event_global = event_window->ClientToScreen(position);
-            mapped_canvas_position = canvas->ScreenToClient(event_global);
+            diagnostic_event_global = event_window->ClientToScreen(position);
+            diagnostic_mapped_canvas_position = canvas->ScreenToClient(diagnostic_event_global);
 
             if (const wxClassInfo* info = event_window->GetClassInfo()) {
-                const wxScopedCharBuffer utf8 = wxString(info->GetClassName()).utf8_str();
+                const wxString class_text(info->GetClassName());
+                const wxScopedCharBuffer utf8 = class_text.utf8_str();
                 std::snprintf(event_class, sizeof(event_class), "%s", utf8.data() ? utf8.data() : "unknown");
             }
 
-            const wxScopedCharBuffer name_utf8 = event_window->GetName().utf8_str();
+            const wxString name_text = event_window->GetName();
+            const wxScopedCharBuffer name_utf8 = name_text.utf8_str();
             std::snprintf(event_name, sizeof(event_name), "%s", name_utf8.data() ? name_utf8.data() : "");
 
             size_t used = 0;
@@ -300,17 +313,17 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
         char details[1200]{};
         std::snprintf(
             details, sizeof(details),
-            "type=%s|event_id=%d|event_class=%s|event_name=%s|canvas_id=%d|object_matches_canvas=%d|"
+            "type=%s|event_id=%d|event_class=%s|event_name=%s|canvas_id=%d|object_is_gl_child=%d|"
             "event_window_x=%d|event_window_y=%d|event_window_w=%d|event_window_h=%d|"
             "event_global_x=%d|event_global_y=%d|target_global_x=%d|target_global_y=%d|"
             "canvas_screen_x=%d|canvas_screen_y=%d|canvas_w=%d|canvas_h=%d|"
             "mapped_canvas_x=%d|mapped_canvas_y=%d|x=%d|y=%d|expected_x=%d|expected_y=%d|"
             "position_matched=%d|dclick_time_ms=%d|dclick_x=%d|dclick_y=%d|ancestors=%s",
-            event_type_name, event.GetId(), event_class, event_name, canvas->GetId(), same_canvas ? 1 : 0,
+            event_type_name, event.GetId(), event_class, event_name, canvas->GetId(), gl_child ? 1 : 0,
             event_window_screen.x, event_window_screen.y, event_window_size.x, event_window_size.y,
-            event_global.x, event_global.y, m_probe.target_global_x, m_probe.target_global_y,
+            diagnostic_event_global.x, diagnostic_event_global.y, m_probe.target_global_x, m_probe.target_global_y,
             canvas_screen.x, canvas_screen.y, canvas_size.x, canvas_size.y,
-            mapped_canvas_position.x, mapped_canvas_position.y, position.x, position.y,
+            diagnostic_mapped_canvas_position.x, diagnostic_mapped_canvas_position.y, position.x, position.y,
             m_probe.screen_x, m_probe.screen_y, position_matches ? 1 : 0,
             m_probe.second_click_system_dclick_ms, m_probe.second_click_system_dclick_x,
             m_probe.second_click_system_dclick_y, ancestors);
@@ -325,6 +338,85 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
     uint32_t m_editor_kind{};
     DoubleClickProbe& m_probe;
     wxWeakRef<wxWindow> m_canvas;
+};
+
+class GalParentEventMonitor final : public wxEvtHandler
+{
+  public:
+    GalParentEventMonitor(uint32_t editor_kind, DoubleClickProbe& probe, wxWindow* parent)
+        : m_editor_kind(editor_kind), m_probe(probe), m_parent(parent)
+    {
+        Bind(wxEVT_LEFT_DOWN, &GalParentEventMonitor::on_mouse, this);
+        Bind(wxEVT_LEFT_UP, &GalParentEventMonitor::on_mouse, this);
+        Bind(wxEVT_LEFT_DCLICK, &GalParentEventMonitor::on_mouse, this);
+    }
+
+    bool attach()
+    {
+        if (!m_parent || m_attached)
+            return false;
+
+        m_parent->PushEventHandler(this);
+        m_attached = m_parent->GetEventHandler() == this;
+        return m_attached;
+    }
+
+    bool detach()
+    {
+        if (!m_parent || !m_attached || m_parent->GetEventHandler() != this)
+            return false;
+
+        wxEvtHandler* removed = m_parent->PopEventHandler(false);
+        m_attached = false;
+        return removed == this;
+    }
+
+  private:
+    void on_mouse(wxMouseEvent& event)
+    {
+        if (!m_probe.second_click_callback_entered || !m_parent) {
+            event.Skip();
+            return;
+        }
+
+        const wxEventType type = event.GetEventType();
+        wxWindow* event_window = wxDynamicCast(event.GetEventObject(), wxWindow);
+        const bool gl_child = event_window && event_window->GetParent() == m_parent;
+        const bool parent_or_gl_child = event_window == m_parent || gl_child;
+        const wxPoint position = event.GetPosition();
+        const wxPoint global_position =
+            event_window ? event_window->ClientToScreen(position) : m_parent->ClientToScreen(position);
+        const wxPoint parent_position = m_parent->ScreenToClient(global_position);
+        const bool position_matches =
+            parent_position.x == m_probe.screen_x && parent_position.y == m_probe.screen_y;
+
+        if (type == wxEVT_LEFT_DCLICK && parent_or_gl_child) {
+            m_probe.second_click_parent_event_seen = true;
+            m_probe.second_click_parent_event_is_gl_child = gl_child;
+            m_probe.second_click_parent_event_position_matched = position_matches;
+        }
+
+        char details[256]{};
+        std::snprintf(details, sizeof(details),
+                      "type=%s|event_id=%d|event_object_is_gl_child=%d|"
+                      "x=%d|y=%d|mapped_parent_x=%d|mapped_parent_y=%d|"
+                      "expected_x=%d|expected_y=%d|position_matched=%d",
+                      type == wxEVT_LEFT_DOWN ? "left-down" :
+                      type == wxEVT_LEFT_UP ? "left-up" : "left-double-click",
+                      event.GetId(), gl_child ? 1 : 0, position.x, position.y,
+                      parent_position.x, parent_position.y, m_probe.screen_x, m_probe.screen_y,
+                      position_matches ? 1 : 0);
+        record("modal-properties-parent-event", m_editor_kind, details);
+
+        // Preserve the native EDA_DRAW_PANEL_GAL event table and its normal
+        // TOOL_DISPATCHER routing after observing the posted GL-child event.
+        event.Skip();
+    }
+
+    uint32_t m_editor_kind{};
+    DoubleClickProbe& m_probe;
+    wxWindow* m_parent{};
+    bool m_attached{};
 };
 
 class CanvasDoubleClickTimer final : public wxTimer
@@ -511,8 +603,10 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         ModalWatchdog watchdog(state);
         DoubleClickProbe click_probe{};
         CanvasDoubleClickTimer click_dispatcher(context->editor_kind, click_probe);
-        CanvasDoubleClickEventFilter event_filter(context->editor_kind, click_probe,
-                                                  static_cast<wxWindow*>(context->canvas));
+        wxWindow* canvas = static_cast<wxWindow*>(context->canvas);
+        CanvasDoubleClickEventFilter event_filter(context->editor_kind, click_probe, canvas);
+        GalParentEventMonitor parent_monitor(context->editor_kind, click_probe, canvas);
+        result.second_click_parent_monitor_registered = parent_monitor.attach();
         wxEvtHandler::AddFilter(&event_filter);
         result.input_dispatched =
             send_properties_double_click(context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
@@ -536,6 +630,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
             watchdog.Stop();
             click_dispatcher.Stop();
         }
+        result.second_click_parent_monitor_removed = parent_monitor.detach();
         wxEvtHandler::RemoveFilter(&event_filter);
         result.second_click_callback_entered = click_probe.second_click_callback_entered;
         result.second_click_canvas_available = click_probe.second_click_canvas_available;
@@ -543,8 +638,11 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.second_click_mouse_down_seen = click_probe.second_click_mouse_down_seen;
         result.second_click_mouse_up_seen = click_probe.second_click_mouse_up_seen;
         result.second_click_event_filter_seen = click_probe.second_click_event_filter_seen;
-        result.second_click_event_object_matches_canvas = click_probe.second_click_event_object_matches_canvas;
+        result.second_click_event_object_is_gl_child = click_probe.second_click_event_object_is_gl_child;
         result.second_click_event_position_matched = click_probe.second_click_event_position_matched;
+        result.second_click_parent_event_seen = click_probe.second_click_parent_event_seen;
+        result.second_click_parent_event_is_gl_child = click_probe.second_click_parent_event_is_gl_child;
+        result.second_click_parent_event_position_matched = click_probe.second_click_parent_event_position_matched;
         result.second_click_event_filter_id = click_probe.second_click_event_filter_id;
         result.second_click_system_dclick_ms = click_probe.second_click_system_dclick_ms;
         result.second_click_system_dclick_x = click_probe.second_click_system_dclick_x;
@@ -591,8 +689,11 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         "first_target_selected=%d|second_click_timer_started=%d|second_click_callback_entered=%d|"
         "second_click_canvas_available=%d|second_click_mouse_click_sent=%d|"
         "second_click_mouse_down_seen=%d|second_click_mouse_up_seen=%d|"
-        "second_click_event_filter_seen=%d|second_click_event_object_matches_canvas=%d|"
-        "second_click_event_position_matched=%d|second_click_event_filter_id=%d|"
+        "second_click_event_filter_seen=%d|second_click_event_object_is_gl_child=%d|"
+        "second_click_event_position_matched=%d|second_click_parent_monitor_registered=%d|"
+        "second_click_parent_event_seen=%d|second_click_parent_event_is_gl_child=%d|"
+        "second_click_parent_event_position_matched=%d|second_click_parent_monitor_removed=%d|"
+        "second_click_event_filter_id=%d|"
         "second_click_event_filter_x=%d|second_click_event_filter_y=%d|"
         "second_click_system_dclick_ms=%d|second_click_system_dclick_x=%d|"
         "second_click_system_dclick_y=%d|second_click_callback_delta_ms=%lld|dialog=%d|"
@@ -606,8 +707,14 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.second_click_canvas_available ? 1 : 0, result.second_click_mouse_click_sent ? 1 : 0,
         result.second_click_mouse_down_seen ? 1 : 0, result.second_click_mouse_up_seen ? 1 : 0,
         result.second_click_event_filter_seen ? 1 : 0,
-        result.second_click_event_object_matches_canvas ? 1 : 0,
-        result.second_click_event_position_matched ? 1 : 0, result.second_click_event_filter_id,
+        result.second_click_event_object_is_gl_child ? 1 : 0,
+        result.second_click_event_position_matched ? 1 : 0,
+        result.second_click_parent_monitor_registered ? 1 : 0,
+        result.second_click_parent_event_seen ? 1 : 0,
+        result.second_click_parent_event_is_gl_child ? 1 : 0,
+        result.second_click_parent_event_position_matched ? 1 : 0,
+        result.second_click_parent_monitor_removed ? 1 : 0,
+        result.second_click_event_filter_id,
         result.second_click_event_filter_x, result.second_click_event_filter_y,
         result.second_click_system_dclick_ms, result.second_click_system_dclick_x,
         result.second_click_system_dclick_y, static_cast<long long>(result.second_click_callback_delta_ms),
@@ -623,7 +730,12 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                          result.first_click_target_selected && result.second_click_timer_started &&
                          result.second_click_callback_entered && result.second_click_canvas_available &&
                          result.second_click_mouse_click_sent && result.second_click_event_filter_seen &&
-                         result.second_click_event_position_matched && result.dialog_seen &&
+                         result.second_click_event_object_is_gl_child &&
+                         result.second_click_event_position_matched &&
+                         result.second_click_parent_monitor_registered &&
+                         result.second_click_parent_event_seen && result.second_click_parent_event_is_gl_child &&
+                         result.second_click_parent_event_position_matched &&
+                         result.second_click_parent_monitor_removed && result.dialog_seen &&
                          result.top_level_dialog_found && result.notebook_found && result.notebook_identity_matched &&
                          result.page_added > 0 && result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&
