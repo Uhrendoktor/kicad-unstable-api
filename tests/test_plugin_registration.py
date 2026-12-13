@@ -119,6 +119,17 @@ class PluginRegistrationTests(unittest.TestCase):
         )
         self.shutdown.assert_called_once_with()
 
+    def test_invalid_shutdown_callback_is_rejected_before_scheduling(self) -> None:
+        invalid_host = KiCadHostAdapter(
+            install_dir=self.install_dir,
+            host_pids=self.host.host_pids,
+            request_shutdown=None,  # type: ignore[arg-type]
+        )
+        with mock.patch.object(plugin, "schedule_plugin_install") as install:
+            with self.assertRaisesRegex(PluginInstallError, "graceful-shutdown callback"):
+                register_plugin(plugin_dir=self.plugin_dir, host=invalid_host)
+        install.assert_not_called()
+
     def test_scheduled_install_and_uninstall_complete_through_detached_worker_protocol(self) -> None:
         hosts = HostProcessSet((4567, 8910), ((4567, Path("/opt/kicad/bin/eeschema")),))
         staged_requests: list[Path] = []

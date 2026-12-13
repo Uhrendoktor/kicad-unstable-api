@@ -82,6 +82,15 @@ def _registration_manifest(
     return root, manifest_path, manifest
 
 
+def _validate_host_adapter(host: KiCadHostAdapter) -> None:
+    try:
+        install_dir = os.fspath(host.install_dir)
+    except (AttributeError, TypeError) as exc:
+        raise PluginInstallError("KiCad host adapter requires a valid KIFACE installation directory.") from exc
+    if not isinstance(install_dir, str) or not install_dir.strip():
+        raise PluginInstallError("KiCad host adapter requires a non-empty KIFACE installation directory.")
+
+
 def _request_host_shutdown(
     host: KiCadHostAdapter,
     result: PluginInstallSchedule,
@@ -114,6 +123,7 @@ def register_plugin(
     <plugin_dir>/native/proxy; plugin extensions are taken from the manifest.
     A graceful host shutdown is requested only when work is scheduled.
     """
+    _validate_host_adapter(host)
     root, manifest_path, manifest = _registration_manifest(
         plugin_dir,
         require_module_files=True,
@@ -157,6 +167,7 @@ def unregister_plugin(
     When removal is scheduled, the adapter's graceful-shutdown callback is
     invoked; the detached worker waits for all declared KiCad processes.
     """
+    _validate_host_adapter(host)
     _root, manifest_path, _manifest = _registration_manifest(
         plugin_dir,
         require_module_files=False,
