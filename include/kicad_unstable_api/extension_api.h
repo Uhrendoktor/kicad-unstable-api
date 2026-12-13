@@ -2665,8 +2665,7 @@ typedef struct KUA_HostApi
      * KUA_AuiDirection, negative layer/row/position values, an invalid manager/window handle, or a GUI-thread
      * violation.
      */
-    int32_t (*ui_aui_pane_set_dock_location)(uint64_t manager, uint64_t window,
-                                             uint32_t direction, int32_t layer,
+    int32_t (*ui_aui_pane_set_dock_location)(uint64_t manager, uint64_t window, uint32_t direction, int32_t layer,
                                              int32_t row, int32_t position);
 } KUA_HostApi;
 

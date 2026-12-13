@@ -259,9 +259,8 @@ int32_t ui_aui_pane_set_flags(uint64_t manager_handle, uint64_t window_handle,
     return 1;
 }
 
-int32_t ui_aui_pane_set_dock_location(uint64_t manager_handle, uint64_t window_handle,
-                                     uint32_t direction, int32_t layer, int32_t row,
-                                     int32_t position)
+int32_t ui_aui_pane_set_dock_location(uint64_t manager_handle, uint64_t window_handle, uint32_t direction,
+                                      int32_t layer, int32_t row, int32_t position)
 {
     if (direction > KUA_AUI_FLOATING || layer < 0 || row < 0 || position < 0)
         return -1;
@@ -274,15 +273,27 @@ int32_t ui_aui_pane_set_dock_location(uint64_t manager_handle, uint64_t window_h
     if (!manager)
         return -1;
 
-    switch (direction)
-    {
-    case KUA_AUI_LEFT: pane->Left(); break;
-    case KUA_AUI_RIGHT: pane->Right(); break;
-    case KUA_AUI_TOP: pane->Top(); break;
-    case KUA_AUI_BOTTOM: pane->Bottom(); break;
-    case KUA_AUI_CENTER: pane->CenterPane(); break;
-    case KUA_AUI_FLOATING: pane->Float(); break;
-    default: return -1;
+    switch (direction) {
+    case KUA_AUI_LEFT:
+        pane->Left();
+        break;
+    case KUA_AUI_RIGHT:
+        pane->Right();
+        break;
+    case KUA_AUI_TOP:
+        pane->Top();
+        break;
+    case KUA_AUI_BOTTOM:
+        pane->Bottom();
+        break;
+    case KUA_AUI_CENTER:
+        pane->CenterPane();
+        break;
+    case KUA_AUI_FLOATING:
+        pane->Float();
+        break;
+    default:
+        return -1;
     }
 
     // Keep the native manager update explicit so multiple pane mutations can

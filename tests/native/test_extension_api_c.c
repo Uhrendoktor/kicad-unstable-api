@@ -327,8 +327,7 @@ _Static_assert(offsetof(KUA_HostApi, ui_property_grid_bind_changing_event) >
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
                    offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_dock_location) >
-                   offsetof(KUA_HostApi, ui_selection_unobserve),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_dock_location) > offsetof(KUA_HostApi, ui_selection_unobserve),
                "AUI pane redocking must append after the existing host API");
 _Static_assert(offsetof(KUA_ExtensionApi, shutdown) >
                    offsetof(KUA_ExtensionApi, on_editor_reset),
