@@ -216,8 +216,8 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                   pane_center_set, pane_center_update, centered_pane_state_read, centered_pane_state.is_ok,
                   centered_pane_state.direction, centered_pane_state.layer, centered_pane_state.row,
                   centered_pane_state.position, centered_pane_state.is_docked, centered_pane_state.is_floating,
-                  centered_pane_state.is_movable, centered_pane_state.is_resizable,
-                  centered_pane_state.is_floatable, centered_pane_state.is_dockable);
+                  centered_pane_state.is_movable, centered_pane_state.is_resizable, centered_pane_state.is_floatable,
+                  centered_pane_state.is_dockable);
     record("aui-pane-redock-center-diagnostics", context->editor_kind, pane_redock_center_diagnostics);
 
     const int32_t pane_center_restore =
@@ -255,8 +255,8 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                   pane_float_set, pane_float_update, floating_pane_state_read, floating_pane_state.is_ok,
                   floating_pane_state.direction, floating_pane_state.layer, floating_pane_state.row,
                   floating_pane_state.position, floating_pane_state.is_docked, floating_pane_state.is_floating,
-                  floating_pane_state.is_movable, floating_pane_state.is_resizable,
-                  floating_pane_state.is_floatable, floating_pane_state.is_dockable);
+                  floating_pane_state.is_movable, floating_pane_state.is_resizable, floating_pane_state.is_floatable,
+                  floating_pane_state.is_dockable);
     record("aui-pane-redock-float-diagnostics", context->editor_kind, pane_redock_float_diagnostics);
 
     const int32_t pane_float_restore =
