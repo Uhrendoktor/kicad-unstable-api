@@ -192,6 +192,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                                       ? state.host->ui_canvas_input_subscribe(frame_window, &on_canvas_input, &probe)
                                       : 0;
     result.subscription_registered = subscription != 0;
+    CanvasNativeHandlerProbe native_handlers{};
+    bool native_handler_removed = false;
 
     if (subscription) {
         frame->Raise();
@@ -199,7 +201,6 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         canvas->SetFocus();
         wxTheApp->Yield(true);
 
-        CanvasNativeHandlerProbe native_handlers{};
         wxEvtHandler native_handler_probe;
         native_handler_probe.Bind(wxEVT_MOTION, [&native_handlers](wxMouseEvent& event) {
             ++native_handlers.motion_count;
@@ -267,7 +268,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         const bool moved_after_unsubscribe = canvas->ProcessWindowEvent(motion_after_unsubscribe);
         result.callbacks_stopped = probe.callback_count == callback_count_before_unsubscribe;
 
-        const bool native_handler_removed = canvas->PopEventHandler(false) == &native_handler_probe;
+        native_handler_removed = canvas->PopEventHandler(false) == &native_handler_probe;
 
         result.input_ops_ok = result.subscription_registered && motion_dispatched && motion_passed_to_native &&
                               result.pointer_move_seen && result.pointer_coordinates_ok && right_down_dispatched &&
