@@ -194,8 +194,8 @@ struct DoubleClickProbe
     bool second_click_event_processed{};
 };
 
-bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, wxWindow* canvas,
-                                  KIGFX::VIEW* view, const EDA_ITEM* target, DoubleClickProbe& probe)
+bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, wxWindow* canvas, KIGFX::VIEW* view,
+                                  const EDA_ITEM* target, DoubleClickProbe& probe)
 {
     if (!canvas || !view || !target)
         return false;
@@ -231,8 +231,7 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     postMouseEvent(wxEVT_LEFT_DOWN);
     postMouseEvent(wxEVT_LEFT_UP);
 
-    for (int i = 0; i < 3; ++i)
-    {
+    for (int i = 0; i < 3; ++i) {
         wxTheApp->Yield(true);
         wxTheApp->ProcessIdle();
     }
@@ -245,8 +244,7 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
         probe.first_click_contains_target = probe.first_click_contains_target || selected == target;
 
     char click_details[256]{};
-    std::snprintf(click_details, sizeof(click_details),
-                  "selection_count=%d|contains_target=%d|target_selected=%d",
+    std::snprintf(click_details, sizeof(click_details), "selection_count=%d|contains_target=%d|target_selected=%d",
                   probe.first_click_selection_count, probe.first_click_contains_target ? 1 : 0,
                   probe.first_click_target_selected ? 1 : 0);
     record("modal-properties-first-click", editor_kind, click_details);
@@ -267,8 +265,7 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
         event.m_y = y;
         event.SetEventObject(target_canvas);
         event.SetId(target_canvas->GetId());
-        probe_state->second_click_event_processed =
-            target_canvas->GetEventHandler()->ProcessEvent(event);
+        probe_state->second_click_event_processed = target_canvas->GetEventHandler()->ProcessEvent(event);
     });
     probe.second_click_event_posted = true;
 
@@ -392,7 +389,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     char details[640]{};
     std::snprintf(details, sizeof(details),
                   "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
-                  "first_target_selected=%d|second_click_event_posted=%d|second_click_event_processed=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
+                  "first_target_selected=%d|second_click_event_posted=%d|second_click_event_processed=%d|dialog=%d|"
+                  "class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
                   "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
                   "page_stale=%d|observer_removed=%d|watchdog=%d",
@@ -408,9 +406,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
     const bool success = result.item_found && result.observer_registered && result.input_dispatched &&
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
-                         result.first_click_target_selected && result.second_click_event_posted && result.second_click_event_processed &&
-                         result.dialog_seen && result.top_level_dialog_found && result.notebook_found &&
-                         result.notebook_identity_matched && result.page_added > 0 &&
+                         result.first_click_target_selected && result.second_click_event_posted &&
+                         result.second_click_event_processed && result.dialog_seen && result.top_level_dialog_found &&
+                         result.notebook_found && result.notebook_identity_matched && result.page_added > 0 &&
                          result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&
                          result.restored_selection > 0 && result.dialog_destroyed && !result.watchdog_fired &&

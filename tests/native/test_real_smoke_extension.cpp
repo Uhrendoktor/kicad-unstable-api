@@ -253,10 +253,10 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
         menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
         (!properties.property_grid || properties.property_result > 0) && modal.item_found &&
-        modal.observer_registered && modal.first_click_selection_count == 1 &&
-        modal.first_click_contains_target && modal.first_click_target_selected && modal.second_click_event_posted && modal.second_click_event_processed &&
-        modal.dialog_seen && modal.dialog_class_matched && modal.top_level_dialog_found &&
-        modal.notebook_found && modal.notebook_identity_matched && modal.page_added > 0 &&
+        modal.observer_registered && modal.first_click_selection_count == 1 && modal.first_click_contains_target &&
+        modal.first_click_target_selected && modal.second_click_event_posted && modal.second_click_event_processed &&
+        modal.dialog_seen && modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
+        modal.notebook_identity_matched && modal.page_added > 0 &&
         modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
         modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
         modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
@@ -289,7 +289,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
         "modal_properties=%d|modal_first_selection_count=%d|modal_first_contains_target=%d|"
         "modal_first_target_selected=%d|modal_dialog=%d|modal_top_level=%d|modal_notebook=%d|"
-        "modal_identity=%d|modal_second_click_posted=%d|modal_second_click_processed=%d|modal_page_added=%d|modal_page_count=%d|"
+        "modal_identity=%d|modal_second_click_posted=%d|modal_second_click_processed=%d|modal_page_added=%d|modal_page_"
+        "count=%d|"
         "modal_page_selected=%d|"
         "modal_page_label=%d|modal_selection_restored=%d|modal_closed=%d|"
         "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
@@ -325,9 +326,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         properties.property_grid_panel_observer, properties.property_grid_owner_binding,
         state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, modal.item_found && modal.dialog_seen ? 1 : 0,
         modal.first_click_selection_count, modal.first_click_contains_target ? 1 : 0,
-        modal.first_click_target_selected ? 1 : 0, modal.dialog_seen ? 1 : 0,
-        modal.top_level_dialog_found ? 1 : 0, modal.notebook_found ? 1 : 0,
-        modal.notebook_identity_matched ? 1 : 0, modal.second_click_event_posted ? 1 : 0,
+        modal.first_click_target_selected ? 1 : 0, modal.dialog_seen ? 1 : 0, modal.top_level_dialog_found ? 1 : 0,
+        modal.notebook_found ? 1 : 0, modal.notebook_identity_matched ? 1 : 0, modal.second_click_event_posted ? 1 : 0,
         modal.second_click_event_processed ? 1 : 0, modal.page_added, modal.page_count_after,
         modal.page_selection == modal.page_count_before ? 1 : 0, modal.page_label_matched ? 1 : 0,
         modal.selection_restored ? 1 : 0, modal.dialog_destroyed ? 1 : 0, modal.dialog_stale, modal.notebook_stale,

@@ -197,7 +197,6 @@ struct ModalPropertiesSmokeResult
     bool selection_restored{};
 };
 
-
 struct PropertyGridSmokeResult
 {
     uint64_t property_grid{};
