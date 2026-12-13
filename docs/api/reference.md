@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 165 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 167 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -116,11 +116,13 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_view_to_world` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
 | `host->ui_view_to_screen` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
 
-### Selection identity returning `1` or `-1`
+### Selection identity and observer results
 
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->ui_selection_get_item_identity` | Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic sheet-instance path. This member does not use `0`. |
+| `host->ui_selection_observe` | Nonzero observer token on success; returns `0` for a null callback, invalid frame, timer-start failure, or a call off the GUI thread. |
+| `host->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 
 ### Native operations returning `1`, `0` or `-1`
 
@@ -409,7 +411,7 @@ The Properties panel and grid are borrowed KiCad-owned windows. Property rows ar
 
 ### Document and selection snapshots
 
-These are read-only snapshots for the active primary editor frame, not persistent document/object handles. Eeschema sheet paths are returned only when the active screen has a unique instance path. PCB item counts are PCB-only. Selection identity includes the item UUID/class, root document UUID and (when unambiguous) sheet path.
+These are read-only snapshots for the active primary editor frame, not persistent document/object handles. Eeschema sheet paths are returned only when the active screen has a unique instance path. PCB item counts are PCB-only. Selection identity includes the item UUID/class, root document UUID and (when unambiguous) sheet path. Selection observers use a frame-scoped wxTimer that samples selected-item UUID/pointer identities and KiCad's native last-added (primary) item every 100 ms while subscriptions are active. A changed snapshot emits one coalesced `KUA_UI_SELECTION_CHANGED` callback on the GUI thread; multiple changes within one interval may coalesce, and a change reverted before the next sample is not reported. This is not a TOOL_MANAGER message subscription: it does not distinguish point-selected, selected, unselected, cleared or selected-item-modified events, and it does not intercept input or mutate selection. Query the count and item-identity snapshot functions during the callback. The dispatcher snapshots observer tokens and rechecks each before invocation, so reentrant removals take effect in the same dispatch pass. The timer stops after the final unsubscription and at the start of the editor frame's close request, before KiCad tears down document selection state. The close request revokes all frame-scoped observer tokens even if a later handler vetoes the close; extensions that keep the frame open must subscribe again. Frame destruction and KIFACE shutdown also stop the timer. Keep `user_data` alive until unobserve or close revocation and any callback already in progress has returned.
 
 | Function | Contract |
 |---|---|
@@ -419,6 +421,8 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
 | `host->ui_selection_get_count` | Return the active native selection count. |
 | `host->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
+| `host->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
+| `host->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 
 ### GAL view state and transforms
 

@@ -85,6 +85,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | `ui_schematic_get_current_sheet_path` | Read the active hierarchical `SCH_SHEET_PATH::PathRef().AsString()` in Eeschema; same length-query and bounded UTF-8 copy semantics as document paths | Implemented; exact-source smoke checks the active Eeschema sheet path and rejects PCB Editor use |
 | `ui_board_get_item_counts` | Read native PCB `BOARD` collection sizes for footprints, tracks/vias, drawings and zones into distinct 64-bit outputs | Implemented; exact-source smoke checks PCB Editor output writes and rejects Eeschema/wrong handles |
 | `ui_selection_get_count/get_item_identity` | Copy active selection count and selected item KIID, runtime class, root document UUID and uniquely-instanced Eeschema sheet path into caller buffers; no KiCad pointers escape | Implemented; exact-source smoke adds an editor-owned `SCH_SCREEN` or `BOARD`, compares all returned identity values to native values, verifies buffer/index/handle rejection, and restores the original selection in both editors |
+`ui_selection_observe/unobserve` | Subscribe to coalesced frame-scoped selection-snapshot changes; a GUI-thread wxTimer samples selected item UUID/pointer identities and the native primary (last-added) item every 100 ms; callbacks receive the current selection count and cannot mutate or consume editor input; close requests revoke observers before document teardown | Under validation in this branch; exact-source smoke checks add/remove snapshot changes, reentrant self-unsubscribe, stale-token rejection, secondary-observer continuity, final-unsubscribe timer stop and close/frame cleanup; it does not claim per-message TOOL_MANAGER event categories |
 | menu-bar insert/list/label | Query and insert top-level menus and read/change their titles | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | menu-bar replace | Replace a top-level menu, return the displaced detached menu as a KUA-owned handle, transfer the incoming menu to wxMenuBar ownership, and apply the requested title | Implemented and validated in [PR #37](https://github.com/Uhrendoktor/kicad-unstable-api/pull/37); Ubuntu/Windows/macOS matrix [48436581584](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48436581584) and exact-source Eeschema/PCB ownership-transfer smoke [48436458013](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48436458013) passed. Both editors verified displaced-menu ownership, invalid-input rejection and graceful KIFACE shutdown. |
 | menu item insert/separator/state/label | Insert normal/check/radio items, separators, enable/check them and read/write labels | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
@@ -381,7 +382,14 @@ Implemented read-only baseline:
   `SCH_SCREEN` or `BOARD` to the selection, compares every returned identity value against the native
   source, checks no-partial-write buffer and invalid-index/handle behavior, then removes the same
   object and verifies the original selection count.
-- These are read-only snapshots, not stable document or object handles. Project/document generation
+  ``ui_selection_observe(frame, callback, user_data)` starts a frame-scoped wxTimer while observers are active.
+  It samples selected-item UUID/pointer identities and the native primary (last-added) item every 100 ms,
+  emitting a coalesced `KUA_UI_SELECTION_CHANGED` callback when the snapshot differs. Query the existing
+  count/identity functions during callbacks. This is not a TOOL_MANAGER message subscription and cannot
+  distinguish point-selected/added/removed/cleared/property-modified messages. `ui_selection_unobserve(token)`
+  removes one subscription; the timer stops after the last observer is removed and on frame/shutdown cleanup.
+
+  - These are read-only snapshots, not stable document or object handles. Project/document generation
   identity, complete schematic hierarchy enumeration, UUID-qualified object lookup and mutable item
   operations remain open.
 

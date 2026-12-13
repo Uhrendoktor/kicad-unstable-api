@@ -313,13 +313,78 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
             "g_menu_bindings",
             "g_property_grid_bindings",
             "g_window_observers",
+            "g_selection_observers",
         ):
             with self.subTest(registry=registry):
                 self.assertIn(f"{registry}.find(candidate)", allocator)
 
         self.assertIn("candidate == 0", allocator)
         self.assertEqual(proxy.count("g_next_ui_handle++"), 1)
-        self.assertEqual(proxy.count("allocate_ui_token()"), 6)  # definition plus five call sites
+        self.assertEqual(proxy.count("allocate_ui_token()"), 7)  # definition plus six call sites
+
+
+    def test_native_selection_observer_uses_exported_wx_timer_and_coalesced_snapshots(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        api = (SRC / "selection_observer_api.cpp").read_text(encoding="utf-8")
+        header = (SRC / "selection_observer_api.h").read_text(encoding="utf-8")
+
+        self.assertIn("g_selection_observers", proxy)
+        self.assertIn("release_native_selection_observer", extract_function_body(
+            proxy, "void clear_selection_observers_for_frame(wxWindow* frame)\n{"
+        ))
+        self.assertIn("release_native_selection_observer", extract_function_body(
+            proxy, "int32_t ui_selection_unobserve("
+        ))
+        self.assertIn("release_native_selection_observer", extract_function_body(
+            proxy, "void disable_gui_callbacks_for_shutdown("
+        ))
+        self.assertIn("g_selection_observers.find(candidate)", extract_function_body(
+            proxy, "uint64_t allocate_ui_token("
+        ))
+        self.assertIn("std::vector<CallbackSnapshot>", extract_function_body(
+            proxy, "void dispatch_selection_observers("
+        ))
+        self.assertIn("current->second.callback != snapshot.callback", extract_function_body(
+            proxy, "void dispatch_selection_observers("
+        ))
+
+        self.assertIn("ensure_native_selection_observer(", header)
+        self.assertIn("void release_native_selection_observer", header)
+        self.assertIn("class KuaSelectionObserverTimer final : public wxTimer", api)
+        self.assertIn("kSelectionObserverPollIntervalMs = 100", api)
+        self.assertIn("Start(kSelectionObserverPollIntervalMs)", api)
+        self.assertIn("void Notify() override", api)
+        self.assertIn("GetCurrentSelection()", api)
+        self.assertIn("selection.Items()", api)
+        self.assertIn("selection.GetLastAddedItem()", api)
+        self.assertIn("primaryAddress", api)
+        self.assertIn("m_Uuid.AsStdString()", api)
+        self.assertIn("KUA_UI_SELECTION_CHANGED", api)
+        self.assertIn("wxWeakRef<wxWindow>", api)
+        self.assertIn("std::weak_ptr<KuaSelectionObserverTimer>", api)
+
+        close_path = extract_function_body(proxy, "void notify_editor_window_created(")
+        close_hook = close_path[close_path.index("window->Bind(wxEVT_CLOSE_WINDOW"):]
+        self.assertLess(
+            close_hook.index("clear_selection_observers_for_frame(window);"),
+            close_hook.index("event.Skip();"),
+        )
+        for hidden_symbol in ("TOOL_MANAGER", "TOOL_BASE", "TOOL_EVENT", "RegisterTool", "FindTool(", "MakeToolId"):
+            with self.subTest(hidden_symbol=hidden_symbol):
+                self.assertNotIn(hidden_symbol, api)
+
+    def test_selection_observer_dispatch_uses_live_native_count_and_rechecks_tokens(self) -> None:
+        proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        dispatch = extract_function_body(proxy, "void dispatch_selection_observers(")
+
+        self.assertIn("resolve_editor_frame_access(", dispatch)
+        self.assertIn("GetCurrentSelection().GetSize()", dispatch)
+        self.assertIn("std::numeric_limits<int32_t>::max()", dispatch)
+        self.assertIn("std::vector<CallbackSnapshot>", dispatch)
+        self.assertIn("g_selection_observers.find(snapshot.token)", dispatch)
+        self.assertIn("current->second.callback != snapshot.callback", dispatch)
+        self.assertIn("current->second.user_data != snapshot.user_data", dispatch)
+        self.assertIn("invoke_extension_callback(", dispatch)
 
     def test_runtime_translation_unit_stays_below_the_size_budget(self) -> None:
         runtime = (SRC / "extension_runtime.cpp").read_text(encoding="utf-8")
@@ -328,6 +393,41 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
     def test_exact_source_build_compiles_the_runtime_translation_unit(self) -> None:
         build_tool = (ROOT / "tools" / "build_real_kicad_proxy.py").read_text(encoding="utf-8")
         self.assertIn('repository_src / "extension_runtime.cpp"', build_tool)
+
+
+    def test_selection_observer_smoke_covers_reentrant_unobserve_and_callback_counts(self) -> None:
+        support = (ROOT / "tests" / "native" / "real_smoke_test_support.cpp").read_text(encoding="utf-8")
+        support_header = (ROOT / "tests" / "native" / "real_smoke_test_support.h").read_text(encoding="utf-8")
+        fixture = (ROOT / "tests" / "native" / "real_smoke_document_view.cpp").read_text(encoding="utf-8")
+        diagnostics = (ROOT / "tools" / "validate_real_kicad_diagnostics.py").read_text(encoding="utf-8")
+
+        self.assertIn("reentrant_unobserve_token", support_header)
+        callback = extract_function_body(support, "void on_native_selection_event(")
+        self.assertIn("event_kind == KUA_UI_SELECTION_CHANGED", callback)
+        self.assertIn("ui_selection_unobserve(token)", callback)
+        self.assertIn("reentrant_unobserve_result", callback)
+
+        self.assertIn("wait_for_selection_observer_counts", fixture)
+        self.assertIn("selection_add_notified", fixture)
+        self.assertIn("selection_remove_notified", fixture)
+        self.assertIn("observer_stats.changed == 1", fixture)
+        self.assertIn("cleanup_stats.changed == 2", fixture)
+        self.assertIn("final_unobserve_result == 1", fixture)
+        self.assertIn("shutdown_cleanup_observer", fixture)
+        self.assertIn("shutdown_observer_armed", fixture)
+        self.assertIn("state.selection_observer_cleanup_token = shutdown_cleanup_observer", fixture)
+        self.assertIn("primary_stale_unobserve_result == -1", fixture)
+        self.assertIn("pump_selection_events_for(150)", fixture)
+
+        for required_diagnostic in (
+            "primary_changed=1",
+            "primary_reentrant_unbind=1",
+            "primary_count=1",
+            "secondary_changed_after_unbind=1",
+            "secondary_count_after_remove=1",
+        ):
+            with self.subTest(required_diagnostic=required_diagnostic):
+                self.assertIn(required_diagnostic, diagnostics)
 
 
 if __name__ == "__main__":

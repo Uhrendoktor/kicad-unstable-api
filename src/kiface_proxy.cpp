@@ -8,6 +8,7 @@
 #include "kiface_adapter.h"
 #include "overlay_api.h"
 #include "sizer_api.h"
+#include "selection_observer_api.h"
 
 #include <kiway.h>
 #include <eda_draw_frame.h>
@@ -31,6 +32,7 @@
 #include <wx/propgrid/propgrid.h>
 #include <wx/propgrid/advprops.h>
 #include <widgets/properties_panel.h>
+#include <tool/selection.h>
 #include <view/view.h>
 #include <view/view_overlay.h>
 #include <geometry/eda_angle.h>
@@ -147,16 +149,26 @@ struct WindowObserverEntry
     void* user_data{};
 };
 
+struct SelectionObserverEntry
+{
+    wxWindow* frame{};
+    uint64_t editor_frame_handle{};
+    KUA_UiSelectionEventCallback callback{};
+    void* user_data{};
+};
+
 std::unordered_map<uint64_t, UiHandleEntry> g_ui_handles;
 std::unordered_map<uint64_t, MenuBindingEntry> g_menu_bindings;
 std::unordered_map<uint64_t, PropertyGridBindingEntry> g_property_grid_bindings;
 std::unordered_map<uint64_t, WindowObserverEntry> g_window_observers;
+std::unordered_map<uint64_t, SelectionObserverEntry> g_selection_observers;
 std::unordered_set<wxWindow*> g_watched_ui_windows;
 uint64_t g_next_ui_handle = 1;
 bool g_window_event_filter_installed = false;
 
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
+void clear_selection_observers_for_frame(wxWindow* frame);
 
 uint64_t allocate_ui_token()
 {
@@ -170,7 +182,8 @@ uint64_t allocate_ui_token()
         if (g_ui_handles.find(candidate) != g_ui_handles.end() ||
             g_menu_bindings.find(candidate) != g_menu_bindings.end() ||
             g_property_grid_bindings.find(candidate) != g_property_grid_bindings.end() ||
-            g_window_observers.find(candidate) != g_window_observers.end())
+            g_window_observers.find(candidate) != g_window_observers.end() ||
+            g_selection_observers.find(candidate) != g_selection_observers.end())
             continue;
 
         return candidate;
@@ -324,6 +337,7 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
         return;
 
     remove_property_grid_bindings_for_window(window);
+    clear_selection_observers_for_frame(window);
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if ((it->second.kind == UiHandleKind::Window && it->second.pointer == window) ||
             (it->second.kind == UiHandleKind::PropertyGrid && it->second.pointer == window) ||
@@ -379,6 +393,7 @@ void forget_ui_handles_for_frame(void* frame)
     remove_menu_bindings_for_window(static_cast<wxWindow*>(frame));
     remove_property_grid_bindings_for_window(static_cast<wxWindow*>(frame));
     clear_window_observers_for_frame(static_cast<wxWindow*>(frame));
+    clear_selection_observers_for_frame(static_cast<wxWindow*>(frame));
 
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if (it->second.frame == frame) {
@@ -611,6 +626,113 @@ int32_t ui_window_unobserve(uint64_t observer)
         return -1;
     g_window_observers.erase(it);
     // The filter remains installed and becomes a no-op until host shutdown.
+    return 1;
+}
+
+void clear_selection_observers_for_frame(wxWindow* frame)
+{
+    if (!frame)
+        return;
+
+    std::unordered_set<uint64_t> editor_frames;
+
+    for (auto it = g_selection_observers.begin(); it != g_selection_observers.end();) {
+        if (it->second.frame == frame) {
+            editor_frames.insert(it->second.editor_frame_handle);
+            it = g_selection_observers.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    for (uint64_t editor_frame_handle : editor_frames)
+        kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
+}
+
+void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_kind)
+{
+    if (!on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        return;
+
+    kua::proxy_internal::EditorFrameAccess access{};
+    if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
+        return;
+
+    auto* frame = static_cast<EDA_DRAW_FRAME*>(access.frame);
+    const size_t native_count = frame->GetCurrentSelection().GetSize();
+    if (native_count > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return;
+    const int32_t selection_count = static_cast<int32_t>(native_count);
+
+    struct CallbackSnapshot
+    {
+        uint64_t token{};
+        KUA_UiSelectionEventCallback callback{};
+        void* user_data{};
+    };
+
+    std::vector<CallbackSnapshot> callbacks;
+    callbacks.reserve(g_selection_observers.size());
+    for (const auto& [token, observer] : g_selection_observers) {
+        (void)token;
+        if (observer.editor_frame_handle == editor_frame_handle && observer.callback)
+            callbacks.push_back({token, observer.callback, observer.user_data});
+    }
+
+    // Snapshot before invoking extension code: callbacks may unobserve themselves
+    // or other observers, or register additional observers reentrantly.
+    for (const CallbackSnapshot& snapshot : callbacks) {
+        // An earlier observer may have removed this token reentrantly.
+        const auto current = g_selection_observers.find(snapshot.token);
+        if (current == g_selection_observers.end() || current->second.callback != snapshot.callback ||
+            current->second.user_data != snapshot.user_data)
+            continue;
+
+        kua::proxy_internal::detail::invoke_extension_callback("native selection observer", snapshot.callback,
+                                                               editor_frame_handle, event_kind, selection_count,
+                                                               snapshot.user_data);
+    }
+}
+
+uint64_t ui_selection_observe(uint64_t editor_frame_handle, KUA_UiSelectionEventCallback callback, void* user_data)
+{
+    if (!callback || !on_gui_thread() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        return 0;
+
+    kua::proxy_internal::EditorFrameAccess access{};
+    if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
+        return 0;
+
+    auto* frame = static_cast<EDA_DRAW_FRAME*>(access.frame);
+    if (!kua::proxy_internal::ensure_native_selection_observer(frame, editor_frame_handle,
+                                                               &dispatch_selection_observers))
+        return 0;
+
+    const uint64_t token = allocate_ui_token();
+    g_selection_observers.emplace(token, SelectionObserverEntry{frame, editor_frame_handle, callback, user_data});
+    return token;
+}
+
+int32_t ui_selection_unobserve(uint64_t observer_token)
+{
+    if (!on_gui_thread())
+        return -1;
+
+    const auto it = g_selection_observers.find(observer_token);
+
+    if (it == g_selection_observers.end())
+        return -1;
+
+    const uint64_t editor_frame_handle = it->second.editor_frame_handle;
+    g_selection_observers.erase(it);
+
+    const bool has_remaining_observers = std::any_of(
+        g_selection_observers.begin(), g_selection_observers.end(),
+        [editor_frame_handle](const auto& entry) { return entry.second.editor_frame_handle == editor_frame_handle; });
+
+    if (!has_remaining_observers)
+        kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
+
     return 1;
 }
 
@@ -1729,6 +1851,8 @@ KUA_HostApi make_host_api_internal()
     host.ui_board_get_item_counts = &kua::proxy_internal::ui_board_get_item_counts;
     host.ui_selection_get_count = &kua::proxy_internal::ui_selection_get_count;
     host.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
+    host.ui_selection_observe = &ui_selection_observe;
+    host.ui_selection_unobserve = &ui_selection_unobserve;
     host.ui_view_set_scale = &kua::proxy_internal::ui_view_set_scale;
     host.ui_view_set_center = &kua::proxy_internal::ui_view_set_center;
     host.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
@@ -1745,7 +1869,22 @@ KUA_HostApi make_host_api() { return make_host_api_internal(); }
 
 uint32_t current_editor_kind() { return kEditorKind; }
 
-void disable_gui_callbacks_for_shutdown() { g_gui_callbacks_enabled.store(false, std::memory_order_release); }
+void disable_gui_callbacks_for_shutdown()
+{
+    g_gui_callbacks_enabled.store(false, std::memory_order_release);
+
+    std::unordered_set<uint64_t> editor_frames;
+
+    for (const auto& [token, observer] : g_selection_observers) {
+        (void)token;
+        editor_frames.insert(observer.editor_frame_handle);
+    }
+
+    g_selection_observers.clear();
+
+    for (uint64_t editor_frame_handle : editor_frames)
+        kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
+}
 
 void destroy_all_overlays_for_shutdown() { destroy_all_overlays(); }
 
@@ -1757,6 +1896,10 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
 {
     if (window && is_primary_editor_frame(class_id)) {
         window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
+            // KiCad may begin document teardown before wxEVT_DESTROY. Stop selection polling
+            // before the close handler proceeds, so the timer never samples partially torn-down
+            // document selection state. A vetoed close requires a fresh subscription.
+            clear_selection_observers_for_frame(window);
             destroy_overlays_for_frame(window);
             event.Skip();
         });

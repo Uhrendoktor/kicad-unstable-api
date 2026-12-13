@@ -84,6 +84,28 @@ void on_native_window_event(uint64_t window, uint32_t event_kind, void*)
     }
 }
 
+void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count, void* user_data)
+{
+    if (!user_data)
+        return;
+
+    auto& stats = *static_cast<SelectionObserverStats*>(user_data);
+    stats.last_editor_frame = editor_frame;
+    stats.last_selection_count = selection_count;
+
+    if (event_kind == KUA_UI_SELECTION_CHANGED)
+        ++stats.changed;
+
+    // Exercise removal from inside the proxy's snapshot-based dispatch loop.
+    if (stats.reentrant_unobserve_token && event_kind == KUA_UI_SELECTION_CHANGED) {
+        const uint64_t token = stats.reentrant_unobserve_token;
+        stats.reentrant_unobserve_token = 0;
+        const auto& state = runtime();
+        stats.reentrant_unobserve_result =
+            state.host && state.host->ui_selection_unobserve ? state.host->ui_selection_unobserve(token) : -1;
+    }
+}
+
 void on_menu_command(void* user_data)
 {
     if (user_data)
