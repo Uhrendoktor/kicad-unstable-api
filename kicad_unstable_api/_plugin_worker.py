@@ -81,7 +81,7 @@ class InstallRequest:
 
     staging_root: Path
     install_dir: Path
-    proxy_dir: Path | None
+    proxy_dir: Path
     plugin_manifest: Path
     kua_version: str
     modules: tuple[str, ...]
@@ -95,7 +95,7 @@ class InstallRequest:
             "action": "install",
             "staging_root": str(self.staging_root),
             "install_dir": str(self.install_dir),
-            "proxy_dir": str(self.proxy_dir) if self.proxy_dir else None,
+            "proxy_dir": str(self.proxy_dir),
             "plugin_manifest": str(self.plugin_manifest),
             "kua_version": self.kua_version,
             "modules": list(self.modules),
@@ -170,13 +170,9 @@ def decode_request(payload: dict, request_path: Path) -> DeferredRequest:
     action = payload.get("action")
     if action == "install":
         proxy_dir_value = payload.get("proxy_dir")
-        proxy_dir = (
-            Path(proxy_dir_value).expanduser().resolve()
-            if isinstance(proxy_dir_value, str) and proxy_dir_value
-            else None
-        )
-        if proxy_dir_value is not None and proxy_dir is None:
-            raise PluginInstallError("Deferred request contains an invalid proxy_dir.")
+        if not isinstance(proxy_dir_value, str) or not proxy_dir_value:
+            raise PluginInstallError("Deferred install request has no staged proxy directory.")
+        proxy_dir = Path(proxy_dir_value).expanduser().resolve()
         plugin_manifest = _required_path(payload, "plugin_manifest")
         kua_version = payload.get("kua_version")
         raw_modules = payload.get("modules")
@@ -195,7 +191,7 @@ def decode_request(payload: dict, request_path: Path) -> DeferredRequest:
         suffix = validate_kiface_suffix(suffix)
 
         for staged_path in (plugin_manifest, proxy_dir):
-            if staged_path is not None and not staged_path.is_relative_to(staging_root):
+            if not staged_path.is_relative_to(staging_root):
                 raise PluginInstallError("Deferred install request references files outside staging.")
 
         return InstallRequest(
@@ -269,7 +265,6 @@ def stage_install_request(
     suffix: str,
     hosts: HostProcessSet,
     restart: RestartOptions,
-    include_proxies: bool,
 ) -> Path:
     """Create an immutable worker payload and return its request-file path."""
     root = Path(tempfile.mkdtemp(prefix="kua-plugin-request-"))
@@ -277,16 +272,14 @@ def stage_install_request(
         payload_dir = root / "payload"
         payload_dir.mkdir()
 
-        staged_proxy_dir: Path | None = None
-        if include_proxies:
-            staged_proxy_dir = payload_dir / "proxies"
-            staged_proxy_dir.mkdir()
-            for module in modules:
-                filename = f"{module}{suffix}"
-                source = proxy_dir / filename
-                if source.is_symlink() or not source.is_file():
-                    raise PluginInstallError(f"KUA proxy is missing or unsafe: {source}")
-                shutil.copy2(source, staged_proxy_dir / filename)
+        staged_proxy_dir = payload_dir / "proxies"
+        staged_proxy_dir.mkdir()
+        for module in modules:
+            filename = f"{module}{suffix}"
+            source = proxy_dir / filename
+            if source.is_symlink() or not source.is_file():
+                raise PluginInstallError(f"KUA proxy is missing or unsafe: {source}")
+            shutil.copy2(source, staged_proxy_dir / filename)
 
         staged_extensions = payload_dir / "extensions"
         staged_extensions.mkdir()
@@ -437,7 +430,7 @@ def apply_request(request_path: Path) -> dict[str, object]:
         if isinstance(request, InstallRequest):
             result = install_plugin_now(
                 install_dir=request.install_dir,
-                proxy_dir=request.proxy_dir or request.install_dir,
+                proxy_dir=request.proxy_dir,
                 kua_version=request.kua_version,
                 plugin_manifest=request.plugin_manifest,
                 modules=request.modules,

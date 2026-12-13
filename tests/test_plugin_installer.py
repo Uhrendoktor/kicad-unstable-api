@@ -17,6 +17,7 @@ from kicad_unstable_api import (
 )
 from kicad_unstable_api import plugin
 from kicad_unstable_api import _plugin_process
+from kicad_unstable_api._plugin_process import HostProcessSet, wait_for_hosts
 from kicad_unstable_api._plugin_installation import uninstall_extension_modules
 from kicad_unstable_api._plugin_types import NumericVersion, load_plugin_bundle, platform_extension_suffix
 
@@ -207,6 +208,29 @@ class PluginInstallerTests(unittest.TestCase):
     def test_trailing_zero_version_components_are_equivalent(self) -> None:
         self.assertEqual(NumericVersion.parse("v1.2.0"), NumericVersion.parse("1.2"))
         self.assertEqual(NumericVersion.parse("1.2.0.0"), NumericVersion.parse("1.2"))
+
+    def test_refuses_to_change_kiface_suffix_for_managed_install(self) -> None:
+        self.install()
+        other_suffix = ".dll" if self.suffix != ".dll" else ".kiface"
+        with self.assertRaises(PluginInstallError):
+            install_plugin_now(
+                install_dir=self.install_dir,
+                proxy_dir=self.proxy_dir,
+                kua_version="0.1.0",
+                plugin_manifest=self.plugin_manifest,
+                modules=self.modules,
+                suffix=other_suffix,
+            )
+
+    def test_worker_accepts_hosts_that_exit_before_waiting_begins(self) -> None:
+        hosts = HostProcessSet.from_payload({
+            "host_pids": [123456],
+            "expected_executables": {},
+        })
+        with mock.patch.object(_plugin_process, "_pid_is_alive", return_value=False):
+            with mock.patch.object(_plugin_process, "verify_kicad_process") as verify:
+                wait_for_hosts(hosts)
+        verify.assert_not_called()
 
     def test_rejects_changed_kiface_module_set(self) -> None:
         self.install()

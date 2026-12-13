@@ -261,7 +261,6 @@ def schedule_plugin_install(
         suffix=kiface_suffix,
         hosts=hosts,
         restart=restart,
-        include_proxies=needs_kua,
     )
     helper_pid = spawn_worker(
         request_path,

@@ -159,7 +159,7 @@ def install(
         if not target.is_file():
             raise ModloaderError(f"Original KiCad module does not exist: {target}")
         if not proxy.is_file():
-            raise ModloaderError(f"Clippy proxy module does not exist: {proxy}")
+            raise ModloaderError(f"KUA proxy module does not exist: {proxy}")
         if backup.exists():
             raise ModloaderError(f"Refusing to overwrite existing backup: {backup}")
 
@@ -244,7 +244,7 @@ def uninstall(install_dir: Path) -> dict:
     install_dir = install_dir.resolve()
     manifest_path = install_dir / MANIFEST_NAME
     if not manifest_path.is_file():
-        raise ModloaderError(f"No Clippy native installation manifest at {manifest_path}")
+        raise ModloaderError(f"No KUA installation manifest at {manifest_path}")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("state") != "installed":
         raise ModloaderError("Installation manifest is not in the installed state.")
