@@ -5,7 +5,7 @@
 #include <kicad_unstable_api/kua_plugin_metadata.h>
 
 #ifndef KUA_PLUGIN_EXTENSION_ID
-#  error "KUA_PLUGIN_EXTENSION_ID must be generated from the canonical kua-plugin.json manifest."
+#error "KUA_PLUGIN_EXTENSION_ID must be generated from the canonical kua-plugin.json manifest."
 #endif
 
 #endif
