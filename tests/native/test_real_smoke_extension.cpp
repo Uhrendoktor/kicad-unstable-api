@@ -10,6 +10,7 @@
 #if defined(KUA_SMOKE_WITH_WX)
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
+#include <wx/wizard.h>
 #endif
 
 using namespace kua::smoke;
@@ -384,6 +385,15 @@ class DeferredSmokeTimer final : public wxTimer
             return;
         }
 
+        // A first-run KiCad setup wizard runs a nested modal event loop
+        // before single_top.cpp reaches its positional-file OpenProjectFiles()
+        // call. End only that wizard so startup can resume; do not send its
+        // cancel event, which opens a confirmation dialog.
+        if (dismiss_startup_wizard()) {
+            StartOnce(100);
+            return;
+        }
+
         KUA_EditorContext live_context{};
         live_context.struct_size = m_struct_size;
         live_context.editor_kind = m_editor_kind;
@@ -415,6 +425,24 @@ class DeferredSmokeTimer final : public wxTimer
     }
 
   private:
+    bool dismiss_startup_wizard() const
+    {
+        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext())
+        {
+            wxWindow* window = node->GetData();
+            wxWizard* wizard = window ? wxDynamicCast(window, wxWizard) : nullptr;
+            if (!wizard || !wizard->IsModal())
+                continue;
+
+            record("startup-wizard-dismiss-begin", m_editor_kind);
+            wizard->EndModal(wxID_CANCEL);
+            record("startup-wizard-dismissed", m_editor_kind);
+            return true;
+        }
+
+        return false;
+    }
+
     bool fixture_item_available(const KUA_EditorContext& context) const
     {
         if (context.editor_kind == KUA_EDITOR_SCHEMATIC) {
