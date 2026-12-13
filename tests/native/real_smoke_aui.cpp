@@ -145,6 +145,14 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                 redocked_pane_state.direction == KUA_AUI_BOTTOM && redocked_pane_state.layer == 2 &&
                                 redocked_pane_state.row == 3 && redocked_pane_state.position == 0;
 
+    char pane_redock_diagnostics[320]{};
+    std::snprintf(pane_redock_diagnostics, sizeof(pane_redock_diagnostics),
+                  "initial_read=%d|set=%d|update=%d|state_read=%d|actual_ok=%d|direction=%d|layer=%d|row=%d|position=%d",
+                  pane_state_read, pane_redock_set, pane_redock_update, redocked_pane_state_read,
+                  redocked_pane_state.is_ok, redocked_pane_state.direction, redocked_pane_state.layer,
+                  redocked_pane_state.row, redocked_pane_state.position);
+    record("aui-pane-redock-diagnostics", context->editor_kind, pane_redock_diagnostics);
+
     const bool pane_redock_invalid_calls_ok =
         pane_redock_ok && state.host->ui_aui_pane_set_dock_location(manager, panel, 99u, 2, 3, 4) == -1 &&
         state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, -1, 3, 4) == -1 &&
