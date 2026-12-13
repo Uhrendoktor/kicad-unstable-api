@@ -359,19 +359,28 @@ class GalParentEventMonitor final : public wxEvtHandler
         if (!m_parent || m_attached)
             return false;
 
-        m_parent->PushEventHandler(this);
-        m_attached = m_parent->GetEventHandler() == this;
-        return m_attached;
+        // EDA_DRAW_PANEL_GAL registers its native dispatcher as an explicit
+        // wx event sink. Bind on the GAL parent's event table (rather than
+        // pushing a handler onto its wxWindow chain) so this observer sees the
+        // same reposted event without replacing or intercepting that sink.
+        m_parent->Bind(wxEVT_LEFT_DOWN, &GalParentEventMonitor::on_mouse, this);
+        m_parent->Bind(wxEVT_LEFT_UP, &GalParentEventMonitor::on_mouse, this);
+        m_parent->Bind(wxEVT_LEFT_DCLICK, &GalParentEventMonitor::on_mouse, this);
+        m_attached = true;
+        return true;
     }
 
     bool detach()
     {
-        if (!m_parent || !m_attached || m_parent->GetEventHandler() != this)
+        if (!m_parent || !m_attached)
             return false;
 
-        wxEvtHandler* removed = m_parent->PopEventHandler(false);
+        const bool down_removed = m_parent->Unbind(wxEVT_LEFT_DOWN, &GalParentEventMonitor::on_mouse, this);
+        const bool up_removed = m_parent->Unbind(wxEVT_LEFT_UP, &GalParentEventMonitor::on_mouse, this);
+        const bool double_click_removed =
+            m_parent->Unbind(wxEVT_LEFT_DCLICK, &GalParentEventMonitor::on_mouse, this);
         m_attached = false;
-        return removed == this;
+        return down_removed && up_removed && double_click_removed;
     }
 
   private:
