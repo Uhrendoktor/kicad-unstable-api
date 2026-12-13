@@ -6,7 +6,6 @@ logic: callers must ensure KiCad is closed before invoking mutating operations.
 
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import re
@@ -14,7 +13,7 @@ import shutil
 import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Sequence
 
 from . import modloader
 from ._plugin_types import (
@@ -268,6 +267,7 @@ def _verify_kua_manifest(install_dir: Path, manifest: KuaInstallManifest) -> Non
 def _verify_requested_modules(
     manifest: KuaInstallManifest,
     requested_modules: Sequence[str],
+    requested_suffix: str,
 ) -> None:
     installed = {record.module for record in manifest.modules}
     requested = set(requested_modules)
@@ -275,6 +275,11 @@ def _verify_requested_modules(
         raise PluginInstallError(
             "The requested KIFACE module set differs from the managed installation; "
             "restore KUA before changing the module set."
+        )
+    if manifest.suffix != requested_suffix:
+        raise PluginInstallError(
+            "The requested KIFACE suffix differs from the managed installation; "
+            "restore KUA before changing the target platform or binary format."
         )
 
 
@@ -303,6 +308,7 @@ def installation_needs_update(
     requested_version: str,
     bundle: PluginBundle,
     modules: Sequence[str],
+    suffix: str,
 ) -> tuple[bool, bool]:
     """Return whether KUA proxies and/or this plugin's extensions need changes."""
     installed = _read_kua_manifest(install_dir)
@@ -310,7 +316,7 @@ def installation_needs_update(
         update_kua = True
     else:
         _verify_kua_manifest(install_dir, installed)
-        _verify_requested_modules(installed, modules)
+        _verify_requested_modules(installed, modules, suffix)
         current_version = (
             NumericVersion.parse(installed.kua_version)
             if installed.kua_version is not None
@@ -700,7 +706,7 @@ def install_plugin_now(
         kua_action = "installed"
     else:
         _verify_kua_manifest(install_path, current)
-        _verify_requested_modules(current, requested_modules)
+        _verify_requested_modules(current, requested_modules, module_suffix)
         current_version = (
             NumericVersion.parse(current.kua_version)
             if current.kua_version is not None

@@ -244,6 +244,7 @@ def schedule_plugin_install(
         kua_version,
         bundle,
         kiface_modules,
+        kiface_suffix,
     )
     if not needs_kua and not needs_extensions:
         return PluginInstallSchedule(
