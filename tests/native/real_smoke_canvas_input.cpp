@@ -323,18 +323,16 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         const bool moved_after_unsubscribe = canvas->ProcessWindowEvent(motion_after_unsubscribe);
         result.callbacks_stopped = probe.callback_count == callback_count_before_unsubscribe;
 
-        result.input_ops_ok = result.subscription_registered && motion_dispatched && motion_passed_to_native &&
-                              result.pointer_move_seen && result.pointer_coordinates_ok && enter_dispatched &&
-                              probe.pointer_enter_seen && probe.pointer_enter_coordinates_ok &&
-                              enter_passed_to_native &&
-                              leave_dispatched && probe.pointer_leave_seen && probe.pointer_leave_coordinates_ok &&
-                              leave_passed_to_native && right_down_dispatched &&
-                              result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
-                              result.popup_result == 1 && result.right_down_consumed &&
-                              right_down_stopped_before_native && key_dispatched && result.key_down_seen &&
-                              result.key_down_consumed && key_stopped_before_native && result.unsubscribe_ok &&
-                              result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
-                              result.callbacks_stopped;
+        result.input_ops_ok =
+            result.subscription_registered && motion_dispatched && motion_passed_to_native &&
+            result.pointer_move_seen && result.pointer_coordinates_ok && enter_dispatched && probe.pointer_enter_seen &&
+            probe.pointer_enter_coordinates_ok && enter_passed_to_native && leave_dispatched &&
+            probe.pointer_leave_seen && probe.pointer_leave_coordinates_ok && leave_passed_to_native &&
+            right_down_dispatched && result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
+            result.popup_result == 1 && result.right_down_consumed && right_down_stopped_before_native &&
+            key_dispatched && result.key_down_seen && result.key_down_consumed && key_stopped_before_native &&
+            result.unsubscribe_ok && result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
+            result.callbacks_stopped;
     }
 
     const bool enter_handler_removed = canvas->Unbind(wxEVT_ENTER_WINDOW, on_enter);
