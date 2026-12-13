@@ -2733,9 +2733,8 @@ typedef struct KUA_HostApi
      * editor handle, selection index/item, null or overlapping output storage, or a call off the GUI thread. This
      * member does not use 0.
      */
-    int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index,
-                                            int32_t* has_bounds,
-                                            double* left, double* top, double* right, double* bottom);
+    int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index, int32_t* has_bounds, double* left,
+                                            double* top, double* right, double* bottom);
 } KUA_HostApi;
 
 /**

@@ -95,8 +95,7 @@ bool resolve_selection_editor_frame(uint64_t editor_frame_handle,
     return *frame_out != nullptr;
 }
 
-bool output_ranges_overlap(const void* first, size_t first_size,
-                           const void* second, size_t second_size)
+bool output_ranges_overlap(const void* first, size_t first_size, const void* second, size_t second_size)
 {
     if (!first || !second || first_size == 0 || second_size == 0)
         return false;
@@ -378,22 +377,17 @@ int32_t ui_selection_get_item_identity(
     return 1;
 }
 
-int32_t ui_selection_get_item_bounds(uint64_t editor_frame_handle, uint32_t index,
-                                     int32_t* has_bounds,
-                                     double* left, double* top, double* right, double* bottom)
+int32_t ui_selection_get_item_bounds(uint64_t editor_frame_handle, uint32_t index, int32_t* has_bounds, double* left,
+                                     double* top, double* right, double* bottom)
 {
     if (!gui_thread_callbacks_enabled() || !has_bounds || !left || !top || !right || !bottom)
         return -1;
 
-    const void* outputs[] = { has_bounds, left, top, right, bottom };
-    const size_t output_sizes[] = {
-        sizeof(*has_bounds), sizeof(*left), sizeof(*top), sizeof(*right), sizeof(*bottom)
-    };
+    const void* outputs[] = {has_bounds, left, top, right, bottom};
+    const size_t output_sizes[] = {sizeof(*has_bounds), sizeof(*left), sizeof(*top), sizeof(*right), sizeof(*bottom)};
 
-    for (size_t i = 0; i < 5; ++i)
-    {
-        for (size_t j = i + 1; j < 5; ++j)
-        {
+    for (size_t i = 0; i < 5; ++i) {
+        for (size_t j = i + 1; j < 5; ++j) {
             if (output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
                 return -1;
         }

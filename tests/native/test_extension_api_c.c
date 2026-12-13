@@ -333,8 +333,7 @@ _Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_dock_location) > offsetof(K
                "AUI pane redocking must append after menu item snapshots");
 _Static_assert(offsetof(KUA_HostApi, ui_document_get_identity) > offsetof(KUA_HostApi, ui_aui_pane_set_dock_location),
                "Document identity must append after all existing host APIs");
-_Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_bounds) >
-                   offsetof(KUA_HostApi, ui_document_get_identity),
+_Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_bounds) > offsetof(KUA_HostApi, ui_document_get_identity),
                "Selected-item bounds must append after document identity");
 _Static_assert(offsetof(KUA_ExtensionApi, shutdown) >
                    offsetof(KUA_ExtensionApi, on_editor_reset),

@@ -308,9 +308,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double untouched_bounds_bottom = 45.0;
     const bool selection_bounds_invalid_index =
         selection_count > 0 &&
-        state.host->ui_selection_get_item_bounds(
-            frame_window, static_cast<uint32_t>(selection_count), &untouched_bounds_flag,
-            &untouched_bounds_left, &untouched_bounds_top, &untouched_bounds_right, &untouched_bounds_bottom) == -1 &&
+        state.host->ui_selection_get_item_bounds(frame_window, static_cast<uint32_t>(selection_count),
+                                                 &untouched_bounds_flag, &untouched_bounds_left, &untouched_bounds_top,
+                                                 &untouched_bounds_right, &untouched_bounds_bottom) == -1 &&
         untouched_bounds_flag == 41 && untouched_bounds_left == 42.0 && untouched_bounds_top == 43.0 &&
         untouched_bounds_right == 44.0 && untouched_bounds_bottom == 45.0;
 
@@ -320,11 +320,11 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double aliased_bounds_bottom = 54.0;
     const bool selection_bounds_overlap_rejected =
         selection_probe_index >= 0 &&
-        state.host->ui_selection_get_item_bounds(
-            frame_window, static_cast<uint32_t>(selection_probe_index), &aliased_bounds_flag,
-            &aliased_bounds_value, &aliased_bounds_value, &aliased_bounds_right, &aliased_bounds_bottom) == -1 &&
-        aliased_bounds_flag == 51 && aliased_bounds_value == 52.0 &&
-        aliased_bounds_right == 53.0 && aliased_bounds_bottom == 54.0;
+        state.host->ui_selection_get_item_bounds(frame_window, static_cast<uint32_t>(selection_probe_index),
+                                                 &aliased_bounds_flag, &aliased_bounds_value, &aliased_bounds_value,
+                                                 &aliased_bounds_right, &aliased_bounds_bottom) == -1 &&
+        aliased_bounds_flag == 51 && aliased_bounds_value == 52.0 && aliased_bounds_right == 53.0 &&
+        aliased_bounds_bottom == 54.0;
 
     int32_t invalid_bounds_flag = 61;
     double invalid_bounds_left = 62.0;
@@ -332,12 +332,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double invalid_bounds_right = 64.0;
     double invalid_bounds_bottom = 65.0;
     const bool selection_bounds_invalid_handles =
-        state.host->ui_selection_get_item_bounds(
-            0, 0, &invalid_bounds_flag, &invalid_bounds_left, &invalid_bounds_top,
-            &invalid_bounds_right, &invalid_bounds_bottom) == -1 &&
-        state.host->ui_selection_get_item_bounds(
-            frame_window, 0, nullptr, &invalid_bounds_left, &invalid_bounds_top,
-            &invalid_bounds_right, &invalid_bounds_bottom) == -1 &&
+        state.host->ui_selection_get_item_bounds(0, 0, &invalid_bounds_flag, &invalid_bounds_left, &invalid_bounds_top,
+                                                 &invalid_bounds_right, &invalid_bounds_bottom) == -1 &&
+        state.host->ui_selection_get_item_bounds(frame_window, 0, nullptr, &invalid_bounds_left, &invalid_bounds_top,
+                                                 &invalid_bounds_right, &invalid_bounds_bottom) == -1 &&
         invalid_bounds_flag == 61 && invalid_bounds_left == 62.0 && invalid_bounds_top == 63.0 &&
         invalid_bounds_right == 64.0 && invalid_bounds_bottom == 65.0;
 
@@ -415,9 +413,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         frame_window && selection_before >= 0 &&
         selection_after_add == selection_before + (selection_probe_present && !selection_probe_was_selected ? 1 : 0) &&
         selection_after_remove == selection_before - (selection_probe_was_selected ? 1 : 0) &&
-        selection_count == selection_after_add && identity_ok && selection_bounds_match &&
-        selection_invalids_ok && selection_restored && observer_events_ok &&
-        unobserve_stops_callbacks && shutdown_observer_armed;
+        selection_count == selection_after_add && identity_ok && selection_bounds_match && selection_invalids_ok &&
+        selection_restored && observer_events_ok && unobserve_stops_callbacks && shutdown_observer_armed;
     char selection_details[9216]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)

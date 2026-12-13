@@ -38,9 +38,8 @@ int32_t ui_selection_get_item_identity(
     char* item_class, uint32_t item_class_capacity,
     char* document_uuid, uint32_t document_uuid_capacity,
     char* sheet_path, uint32_t sheet_path_capacity);
-int32_t ui_selection_get_item_bounds(uint64_t editor_frame_handle, uint32_t index,
-                                     int32_t* has_bounds,
-                                     double* left, double* top, double* right, double* bottom);
+int32_t ui_selection_get_item_bounds(uint64_t editor_frame_handle, uint32_t index, int32_t* has_bounds, double* left,
+                                     double* top, double* right, double* bottom);
 
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute,
                          double screen_x, double screen_y,
