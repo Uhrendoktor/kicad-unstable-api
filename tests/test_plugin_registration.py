@@ -76,9 +76,9 @@ class PluginRegistrationTests(unittest.TestCase):
         install.assert_called_once()
         arguments = install.call_args.kwargs
         self.assertEqual(arguments["install_dir"], self.install_dir)
-        self.assertEqual(arguments["proxy_dir"], self.proxy_dir)
+        self.assertEqual(arguments["proxy_dir"], self.proxy_dir.resolve())
         self.assertEqual(arguments["kua_version"], "0.1.0")
-        self.assertEqual(arguments["plugin_manifest"], self.manifest_path)
+        self.assertEqual(arguments["plugin_manifest"], self.manifest_path.resolve())
         self.assertEqual(arguments["host_pids"], self.host.host_pids)
         self.assertEqual(arguments["expected_executables"], self.host.expected_executables)
         self.shutdown.assert_called_once_with()
@@ -112,7 +112,7 @@ class PluginRegistrationTests(unittest.TestCase):
         self.assertIs(result, scheduled)
         uninstall.assert_called_once_with(
             install_dir=self.install_dir,
-            plugin_manifest=self.manifest_path,
+            plugin_manifest=self.manifest_path.resolve(),
             host_pids=self.host.host_pids,
             uninstall_kua=False,
             expected_executables=self.host.expected_executables,
@@ -184,7 +184,7 @@ class PluginRegistrationTests(unittest.TestCase):
 
         self.assertEqual(uninstall_applied["state"], "uninstalled")
         self.assertFalse((installed_extensions / self.extension_name).exists())
-        self.assertTrue((installed_extensions / ".kua-plugin-org.example.plugin.json").exists())
+        self.assertFalse((installed_extensions / ".kua-plugin-org.example.plugin.json").exists())
         self.assertTrue((self.install_dir / f"_eeschema{self.kiface_suffix}").is_file())
         self.assertFalse(uninstall_request.parent.exists())
 
