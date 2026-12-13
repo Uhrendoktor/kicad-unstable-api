@@ -190,7 +190,7 @@ struct DoubleClickProbe
     int32_t first_click_selection_count{-1};
     bool first_click_contains_target{};
     bool first_click_target_selected{};
-    bool second_click_event_processed{};
+    bool second_click_event_posted{};
 };
 
 bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, wxWindow* canvas,
@@ -221,6 +221,7 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
         event.m_x = x;
         event.m_y = y;
         event.SetEventObject(canvas);
+        event.SetId(canvas->GetId());
         wxPostEvent(canvas, event);
     };
 
@@ -249,27 +250,15 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
                   probe.first_click_target_selected ? 1 : 0);
     record("modal-properties-first-click", editor_kind, click_details);
 
-    // Send the second click synchronously through the real canvas event
-    // handler. This avoids depending on wx's posted-event queue ordering while
-    // still exercising EDA_DRAW_PANEL_GAL::OnEvent and KiCad's dispatcher.
-    wxMouseEvent double_click(wxEVT_LEFT_DCLICK);
-    double_click.m_x = x;
-    double_click.m_y = y;
-    double_click.SetEventObject(canvas);
-    double_click.SetId(canvas->GetId());
-    probe.second_click_event_processed = canvas->GetEventHandler()->ProcessEvent(double_click);
+    // Queue the second click on the real GAL canvas. KiCad's Properties
+    // action opens a quasi-modal dialog; delivering the event synchronously
+    // would block this stack before the window observer can close that dialog.
+    postMouseEvent(wxEVT_LEFT_DCLICK);
+    probe.second_click_event_posted = true;
 
-    for (int i = 0; i < 3; ++i)
-    {
-        wxTheApp->Yield(true);
-        wxTheApp->ProcessIdle();
-    }
+    record("modal-properties-second-click", editor_kind, "second_click_event_posted=1");
 
-    std::snprintf(click_details, sizeof(click_details),
-                  "second_click_event_processed=%d", probe.second_click_event_processed ? 1 : 0);
-    record("modal-properties-second-click", editor_kind, click_details);
-
-    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,direct-left-dclick",
+    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,queued-left-dclick",
                  sizeof(details) - std::strlen(details) - 1);
     record("modal-properties-double-click", editor_kind, details);
     return true;
@@ -340,7 +329,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.first_click_selection_count = click_probe.first_click_selection_count;
         result.first_click_contains_target = click_probe.first_click_contains_target;
         result.first_click_target_selected = click_probe.first_click_target_selected;
-        result.second_click_event_processed = click_probe.second_click_event_processed;
+        result.second_click_event_posted = click_probe.second_click_event_posted;
 
         if (result.input_dispatched) {
             watchdog.StartOnce(10000);
@@ -386,13 +375,13 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     char details[640]{};
     std::snprintf(details, sizeof(details),
                   "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
-                  "first_target_selected=%d|second_click_event_processed=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
+                  "first_target_selected=%d|second_click_event_posted=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
                   "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
                   "page_stale=%d|observer_removed=%d|watchdog=%d",
                   result.item_found, result.observer_registered, result.input_dispatched,
                   result.first_click_selection_count, result.first_click_contains_target ? 1 : 0,
-                  result.first_click_target_selected ? 1 : 0, result.second_click_event_processed ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
+                  result.first_click_target_selected ? 1 : 0, result.second_click_event_posted ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
                   result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
                   result.page_count_before, result.page_added, result.page_count_after,
                   result.page_selection == result.page_count_before, result.page_label_matched,
@@ -401,7 +390,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
     const bool success = result.item_found && result.observer_registered && result.input_dispatched &&
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
-                         result.first_click_target_selected && result.second_click_event_processed &&
+                         result.first_click_target_selected && result.second_click_event_posted &&
                          result.dialog_seen && result.top_level_dialog_found && result.notebook_found &&
                          result.notebook_identity_matched && result.page_added > 0 &&
                          result.page_count_after == result.page_count_before + 1 &&
