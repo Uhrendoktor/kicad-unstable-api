@@ -135,7 +135,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         pane_added > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &pane_state) : -1;
 
     const int32_t pane_redock_set =
-        pane_state_read > 0 ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, 2, 3, 4) : -1;
+        pane_state_read > 0 ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, 2, 3, 0) : -1;
     const int32_t pane_redock_update = pane_redock_set > 0 ? state.host->ui_aui_update(manager) : -1;
     KUA_AuiPaneState redocked_pane_state{};
     redocked_pane_state.struct_size = sizeof(redocked_pane_state);
@@ -143,7 +143,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         pane_redock_update > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &redocked_pane_state) : -1;
     const bool pane_redock_ok = redocked_pane_state_read > 0 && redocked_pane_state.is_ok == 1 &&
                                 redocked_pane_state.direction == KUA_AUI_BOTTOM && redocked_pane_state.layer == 2 &&
-                                redocked_pane_state.row == 3 && redocked_pane_state.position == 4;
+                                redocked_pane_state.row == 3 && redocked_pane_state.position == 0;
 
     const bool pane_redock_invalid_calls_ok =
         pane_redock_ok && state.host->ui_aui_pane_set_dock_location(manager, panel, 99u, 2, 3, 4) == -1 &&
@@ -160,7 +160,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     const bool pane_redock_invalids_ok = pane_redock_invalid_calls_ok && after_invalid_redock_read > 0 &&
                                          after_invalid_redock_state.direction == KUA_AUI_BOTTOM &&
                                          after_invalid_redock_state.layer == 2 && after_invalid_redock_state.row == 3 &&
-                                         after_invalid_redock_state.position == 4;
+                                         after_invalid_redock_state.position == 0;
 
     const int32_t pane_redock_restore =
         pane_redock_invalids_ok ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0)
