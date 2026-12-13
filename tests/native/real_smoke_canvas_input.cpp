@@ -4,7 +4,6 @@
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/app.h>
-#include <wx/eventloop.h>
 #include <wx/timer.h>
 #include <wx/uiaction.h>
 #include <wx/utils.h>
