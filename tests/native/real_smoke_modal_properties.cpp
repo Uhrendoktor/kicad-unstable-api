@@ -14,6 +14,7 @@
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/event.h>
 #include <wx/eventfilter.h>
+#include <wx/log.h>
 #include <wx/timer.h>
 #include <wx/uiaction.h>
 #include <wx/settings.h>
@@ -626,6 +627,13 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.first_click_target_selected = click_probe.first_click_target_selected;
 
         if (result.input_dispatched) {
+            const wxString tool_trace_mask = wxT("KICAD_TOOL_STACK");
+            const bool added_tool_trace_mask = !wxLog::IsAllowedTraceMask(tool_trace_mask);
+            if (added_tool_trace_mask)
+                wxLog::AddTraceMask(tool_trace_mask);
+
+            record("modal-properties-tool-trace", context->editor_kind,
+                   added_tool_trace_mask ? "tool_stack_trace_enabled=1" : "tool_stack_trace_already_enabled=1");
             watchdog.StartOnce(10000);
             result.second_click_timer_started =
                 click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context->canvas));
@@ -638,6 +646,10 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
             }
             watchdog.Stop();
             click_dispatcher.Stop();
+            if (added_tool_trace_mask)
+                wxLog::RemoveTraceMask(tool_trace_mask);
+            record("modal-properties-tool-trace", context->editor_kind,
+                   added_tool_trace_mask ? "tool_stack_trace_removed=1" : "tool_stack_trace_preserved=1");
         }
         result.second_click_parent_monitor_removed = parent_monitor.detach();
         wxEvtHandler::RemoveFilter(&event_filter);
