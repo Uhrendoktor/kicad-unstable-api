@@ -37,8 +37,8 @@ extension-modules = ["native/extensions/my_plugin.so"]
 Use the platform suffix in `extension-modules`: `.dll` on Windows,
 `.dylib` on macOS, or `.so` on Linux. Module paths are relative to the
 manifest and must stay inside the plugin directory. Keep `extension-id`
-stable between releases. The project version is your plugin version; kua-version identifies the
-separate KUA proxy build that will be installed.
+stable between releases. The project version is your plugin version;
+`kua-version` identifies the separate KUA proxy build that will be installed.
 
 ### 3. Write the native callback and register it with one macro
 
@@ -101,9 +101,10 @@ Eeschema and PCB Editor process that may have loaded the target KIFACE modules.
 KUA verifies each PID, waits for all survivors, and never kills or suspends KiCad.
 
 The manifest is discovered beside the add-on entry point. The matching KUA
-proxy binaries are expected in native/proxy/; pass proxy_dir= to register_plugin
-only when your package uses a different location. The kua-version field
-identifies those proxy binaries, so no separate version argument is needed.
+proxy binaries are expected in `native/proxy/`; pass `proxy_dir=` to
+`register_plugin` only when your package uses a different location. The
+`kua-version` field identifies those proxy binaries, so no separate version
+argument is needed.
 
 ## What registration does
 
@@ -122,10 +123,9 @@ already current. Do not request a shutdown in that case.
 
 ## Updating
 
-Build the new native module and call `schedule_plugin_install` again with the
-same manifest identity. The installer replaces only files owned by this
-`extension-id`, retains the original KiCad KIFACE backups, and does not
-downgrade KUA.
+Build the new native module and call `register_plugin` again with the same
+manifest identity. The helper replaces only files owned by this `extension-id`,
+retains the original KiCad KIFACE backups, and does not downgrade KUA.
 
 ## Uninstalling
 
@@ -139,9 +139,10 @@ if not result.scheduled:
     logger.info(result.reason)
 ```
 
-KUA remains installed for other plugins. Set uninstall_kua=True on
-unregister_plugin only when no other plugin uses it; the worker refuses to
-restore the original KIFACE modules while other extension ownership records remain.
+KUA remains installed for other plugins. Set `uninstall_kua=True` on
+`unregister_plugin` only when no other plugin uses it; the worker refuses to
+restore the original KIFACE modules while other extension ownership records
+remain.
 
 ## Check installation state
 
@@ -156,8 +157,9 @@ print("KUA version:", state["version"] if state["installed"] else "not installed
 
 - Build the proxy modules against the exact KiCad source/build used by the
   target installation. KIFACE and KiCad's C++ ABI are not stable.
-- The installer changes files only after all supplied hosts exit. It requests
-  no shutdown itself and never terminates KiCad.
+- The worker changes files only after all supplied hosts exit. The high-level
+  helpers invoke only the host adapter's graceful-shutdown callback; KUA never
+  terminates KiCad.
 - The detached worker runs with the add-on's permissions. It does not show
   UAC, sudo/pkexec or macOS authorization prompts; protected directories need
   suitable permissions. Immutable AppImage/Flatpak layouts are unsupported.

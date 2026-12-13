@@ -9,6 +9,7 @@ A manifest follows the familiar pyproject.toml structure::
     [tool.kicad-unstable-api]
     manifest-version = 1
     extension-id = "org.example.my-plugin"
+    kua-version = "0.1.0"
     extension-modules = ["native/my_plugin.so"]
 
 Use read_plugin_manifest to validate it, or write_plugin_metadata_header to
@@ -46,6 +47,7 @@ class PluginManifest:
         extension_id: Canonical KUA extension ID from the tool table.
         plugin_version: Release version from project.version.
         extension_modules: Resolved paths listed in extension-modules.
+        kua_version: Optional KUA proxy version; required by register_plugin.
     """
 
     path: Path
@@ -68,7 +70,7 @@ def read_plugin_manifest(
         from kicad_unstable_api import read_plugin_manifest
 
         metadata = read_plugin_manifest("kua-plugin.toml")
-        print(metadata.extension_id, metadata.plugin_version)
+        print(metadata.extension_id, metadata.plugin_version, metadata.kua_version)
 
     Args:
         manifest_path: Path to the plugin TOML file.
@@ -76,7 +78,7 @@ def read_plugin_manifest(
             Set false when only generating the native identity header.
 
     Returns:
-        Validated metadata and resolved native-module source paths.
+        Validated metadata, optional KUA proxy version, and native-module paths.
 
     Raises:
         PluginManifestError: If TOML, required tables/keys, extension identity,

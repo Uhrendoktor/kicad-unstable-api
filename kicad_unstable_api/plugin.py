@@ -8,17 +8,14 @@ live in focused internal modules.
 Example::
 
     from pathlib import Path
-    from kicad_unstable_api import schedule_plugin_install
+    from kicad_unstable_api import KiCadHostAdapter, register_plugin
 
-    result = schedule_plugin_install(
-        install_dir=plugin_directory,
-        proxy_dir=Path(__file__).parent / "native" / "matching-kicad-build",
-        kua_version="0.1.0",
-        plugin_manifest=Path(__file__).with_name("kua-plugin.toml"),
-        host_pids=[eeschema_pid, pcbnew_pid],
+    host = KiCadHostAdapter(
+        install_dir=KICAD_PLUGIN_DIR,
+        host_pids=KICAD_HOST_PIDS,
+        request_shutdown=request_graceful_kicad_shutdown,
     )
-    if result.scheduled:
-        request_graceful_kicad_shutdown()  # Use IPC; never terminate KiCad.
+    result = register_plugin(plugin_dir=Path(__file__).parent, host=host)
 """
 
 from __future__ import annotations
