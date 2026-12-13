@@ -10,4 +10,4 @@ requires-python = ">=3.10"
 dependencies = []
 
 [tool.setuptools]
-packages = ["kicad_unstable_api", "tools"]
+packages = ["kicad_unstable_api"]

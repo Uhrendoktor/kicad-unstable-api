@@ -21,7 +21,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence
 
-from tools import modloader as _modloader
+try:
+    from . import modloader as _modloader
+except ImportError:  # Running the detached helper as a script.
+    from kicad_unstable_api import modloader as _modloader
 
 
 _EXTENSION_DIRECTORY = Path("kicad-unstable-api") / "extensions"
