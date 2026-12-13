@@ -16,6 +16,7 @@
 #include <wx/eventfilter.h>
 #include <wx/timer.h>
 #include <wx/uiaction.h>
+#include <wx/settings.h>
 #include <wx/utils.h>
 #include <footprint.h>
 #include <sch_edit_frame.h>
@@ -196,9 +197,17 @@ struct DoubleClickProbe
     bool second_click_callback_entered{};
     bool second_click_canvas_available{};
     bool second_click_mouse_click_sent{};
+    bool second_click_mouse_down_seen{};
+    bool second_click_mouse_up_seen{};
     bool second_click_event_filter_seen{};
+    bool second_click_event_object_matches_canvas{};
     bool second_click_event_position_matched{};
     int32_t second_click_event_filter_id{-1};
+    int32_t second_click_system_dclick_ms{-1};
+    int32_t second_click_system_dclick_x{-1};
+    int32_t second_click_system_dclick_y{-1};
+    int64_t second_click_callback_delta_ms{-1};
+    std::chrono::steady_clock::time_point first_click_sent_at{};
     int32_t second_click_event_filter_x{-1};
     int32_t second_click_event_filter_y{-1};
     int screen_x{};
@@ -216,23 +225,43 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
     {
         wxWindow* canvas = m_canvas.get();
 
-        if (!m_probe.second_click_callback_entered || !canvas || event.GetEventType() != wxEVT_LEFT_DCLICK ||
-            event.GetEventObject() != canvas)
+        if (!m_probe.second_click_callback_entered || !canvas)
+            return Event_Skip;
+
+        const wxEventType type = event.GetEventType();
+        if (type != wxEVT_LEFT_DOWN && type != wxEVT_LEFT_UP && type != wxEVT_LEFT_DCLICK)
             return Event_Skip;
 
         const wxMouseEvent& mouse_event = static_cast<const wxMouseEvent&>(event);
         const wxPoint position = mouse_event.GetPosition();
-        m_probe.second_click_event_filter_seen = true;
+        const bool same_canvas = event.GetEventObject() == canvas;
+        const bool position_matches = position.x == m_probe.screen_x && position.y == m_probe.screen_y;
+
+        if (type == wxEVT_LEFT_DOWN && same_canvas)
+            m_probe.second_click_mouse_down_seen = true;
+        else if (type == wxEVT_LEFT_UP && same_canvas)
+            m_probe.second_click_mouse_up_seen = true;
+        else if (type == wxEVT_LEFT_DCLICK && same_canvas) {
+            m_probe.second_click_event_filter_seen = true;
+            m_probe.second_click_event_object_matches_canvas = true;
+            m_probe.second_click_event_position_matched = position_matches;
+        }
+
         m_probe.second_click_event_filter_id = event.GetId();
         m_probe.second_click_event_filter_x = position.x;
         m_probe.second_click_event_filter_y = position.y;
-        m_probe.second_click_event_position_matched = position.x == m_probe.screen_x && position.y == m_probe.screen_y;
 
-        char details[192]{};
+        const char* event_name =
+            type == wxEVT_LEFT_DOWN ? "left-down" : type == wxEVT_LEFT_UP ? "left-up" : "left-double-click";
+        char details[256]{};
         std::snprintf(details, sizeof(details),
-                      "seen=1|event_id=%d|x=%d|y=%d|expected_x=%d|expected_y=%d|position_matched=%d", event.GetId(),
-                      position.x, position.y, m_probe.screen_x, m_probe.screen_y,
-                      m_probe.second_click_event_position_matched ? 1 : 0);
+                      "type=%s|event_id=%d|canvas_id=%d|object_matches_canvas=%d|x=%d|y=%d|"
+                      "expected_x=%d|expected_y=%d|position_matched=%d|dclick_time_ms=%d|"
+                      "dclick_x=%d|dclick_y=%d",
+                      event_name, event.GetId(), canvas->GetId(), same_canvas ? 1 : 0, position.x, position.y,
+                      m_probe.screen_x, m_probe.screen_y, position_matches ? 1 : 0,
+                      m_probe.second_click_system_dclick_ms, m_probe.second_click_system_dclick_x,
+                      m_probe.second_click_system_dclick_y);
         record("modal-properties-event-filter", m_editor_kind, details);
 
         // Passive observer only: keep native wx/GAL dispatch and all normal KiCad tools in control.
@@ -278,9 +307,17 @@ class CanvasDoubleClickTimer final : public wxTimer
         // same screen point lets wx/OS produce the genuine double-click event.
         const bool sent = m_simulator.MouseClick(wxMOUSE_BTN_LEFT);
         m_probe.second_click_mouse_click_sent = sent;
-        char result[128]{};
-        std::snprintf(result, sizeof(result), "entered=1|canvas_available=1|mouse_click_sent=%d",
-                      sent ? 1 : 0);
+        if (m_probe.first_click_sent_at.time_since_epoch().count() != 0) {
+            m_probe.second_click_callback_delta_ms =
+                std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - m_probe.first_click_sent_at)
+                    .count();
+        }
+        char result[160]{};
+        std::snprintf(result, sizeof(result),
+                      "entered=1|canvas_available=1|mouse_click_sent=%d|delta_ms=%lld|dclick_time_ms=%d",
+                      sent ? 1 : 0, static_cast<long long>(m_probe.second_click_callback_delta_ms),
+                      m_probe.second_click_system_dclick_ms);
         record("modal-properties-second-click-callback", m_editor_kind, result);
     }
 
@@ -318,6 +355,9 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     // double-click timing and distance recognition to the second click.
     const wxPoint client_point(x, y);
     const wxPoint global_point = canvas->ClientToScreen(client_point);
+    probe.second_click_system_dclick_ms = wxSystemSettings::GetMetric(wxSYS_DCLICK_MSEC);
+    probe.second_click_system_dclick_x = wxSystemSettings::GetMetric(wxSYS_DCLICK_X);
+    probe.second_click_system_dclick_y = wxSystemSettings::GetMetric(wxSYS_DCLICK_Y);
     if (!simulator.MouseMove(global_point) || !simulator.MouseClick(wxMOUSE_BTN_LEFT)) {
         record("modal-properties-input-failed", editor_kind, "platform-mouse-simulator-first-click-failed");
         return false;
@@ -342,6 +382,7 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
                   probe.first_click_selection_count, probe.first_click_contains_target ? 1 : 0,
                   probe.first_click_target_selected ? 1 : 0);
     record("modal-properties-first-click", editor_kind, click_details);
+    probe.first_click_sent_at = std::chrono::steady_clock::now();
 
     // The caller arms a watchdog and schedules the second platform click.
     // The OS/wx click recognizer, not a synthetic wxMouseEvent, must identify
@@ -444,9 +485,16 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.second_click_callback_entered = click_probe.second_click_callback_entered;
         result.second_click_canvas_available = click_probe.second_click_canvas_available;
         result.second_click_mouse_click_sent = click_probe.second_click_mouse_click_sent;
+        result.second_click_mouse_down_seen = click_probe.second_click_mouse_down_seen;
+        result.second_click_mouse_up_seen = click_probe.second_click_mouse_up_seen;
         result.second_click_event_filter_seen = click_probe.second_click_event_filter_seen;
+        result.second_click_event_object_matches_canvas = click_probe.second_click_event_object_matches_canvas;
         result.second_click_event_position_matched = click_probe.second_click_event_position_matched;
         result.second_click_event_filter_id = click_probe.second_click_event_filter_id;
+        result.second_click_system_dclick_ms = click_probe.second_click_system_dclick_ms;
+        result.second_click_system_dclick_x = click_probe.second_click_system_dclick_x;
+        result.second_click_system_dclick_y = click_probe.second_click_system_dclick_y;
+        result.second_click_callback_delta_ms = click_probe.second_click_callback_delta_ms;
         result.second_click_event_filter_x = click_probe.second_click_event_filter_x;
         result.second_click_event_filter_y = click_probe.second_click_event_filter_y;
         for (int i = 0; i < 4; ++i) {
@@ -487,8 +535,12 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
         "first_target_selected=%d|second_click_timer_started=%d|second_click_callback_entered=%d|"
         "second_click_canvas_available=%d|second_click_mouse_click_sent=%d|"
-        "second_click_event_filter_seen=%d|second_click_event_position_matched=%d|"
-        "second_click_event_filter_id=%d|second_click_event_filter_x=%d|second_click_event_filter_y=%d|dialog=%d|"
+        "second_click_mouse_down_seen=%d|second_click_mouse_up_seen=%d|"
+        "second_click_event_filter_seen=%d|second_click_event_object_matches_canvas=%d|"
+        "second_click_event_position_matched=%d|second_click_event_filter_id=%d|"
+        "second_click_event_filter_x=%d|second_click_event_filter_y=%d|"
+        "second_click_system_dclick_ms=%d|second_click_system_dclick_x=%d|"
+        "second_click_system_dclick_y=%d|second_click_callback_delta_ms=%lld|dialog=%d|"
         "class=%d|top_level=%d|notebook=%d|identity=%d|"
         "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
         "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
@@ -497,9 +549,14 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.first_click_contains_target ? 1 : 0, result.first_click_target_selected ? 1 : 0,
         result.second_click_timer_started ? 1 : 0, result.second_click_callback_entered ? 1 : 0,
         result.second_click_canvas_available ? 1 : 0, result.second_click_mouse_click_sent ? 1 : 0,
+        result.second_click_mouse_down_seen ? 1 : 0, result.second_click_mouse_up_seen ? 1 : 0,
         result.second_click_event_filter_seen ? 1 : 0,
+        result.second_click_event_object_matches_canvas ? 1 : 0,
         result.second_click_event_position_matched ? 1 : 0, result.second_click_event_filter_id,
-        result.second_click_event_filter_x, result.second_click_event_filter_y, result.dialog_seen,
+        result.second_click_event_filter_x, result.second_click_event_filter_y,
+        result.second_click_system_dclick_ms, result.second_click_system_dclick_x,
+        result.second_click_system_dclick_y, static_cast<long long>(result.second_click_callback_delta_ms),
+        result.dialog_seen,
         result.dialog_class_matched, result.top_level_dialog_found, result.notebook_found,
         result.notebook_identity_matched, result.page_count_before, result.page_added, result.page_count_after,
         result.page_selection == result.page_count_before, result.page_label_matched, result.selection_restored,
