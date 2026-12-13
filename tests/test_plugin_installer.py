@@ -150,6 +150,56 @@ class PluginInstallerTests(unittest.TestCase):
         self.assertFalse(result.scheduled)
         self.assertIsNone(result.helper_pid)
 
+    def test_trailing_zero_version_components_are_equivalent(self) -> None:
+        self.assertEqual(plugin._version_key("v1.2.0"), plugin._version_key("1.2"))
+        self.assertEqual(plugin._version_key("1.2.0.0"), plugin._version_key("1.2"))
+
+    def test_rejects_changed_kiface_module_set(self) -> None:
+        self.install()
+        with self.assertRaises(PluginInstallError):
+            install_plugin_now(
+                install_dir=self.install_dir,
+                proxy_dir=self.proxy_dir,
+                kua_version="0.1.0",
+                plugin_id="org.example.demo",
+                plugin_version="1.0.0",
+                extension_modules={self.extension_path.name: self.extension_path},
+                modules=("_eeschema", "_pcbnew"),
+                suffix=self.suffix,
+            )
+
+    def test_uninstall_kua_checks_other_plugins_before_removing_this_one(self) -> None:
+        self.install()
+        other_extension = self.extensions_source / f"other{self.extension_suffix}"
+        other_extension.write_bytes(b"other-plugin")
+        install_plugin_now(
+            install_dir=self.install_dir,
+            proxy_dir=self.proxy_dir,
+            kua_version="0.1.0",
+            plugin_id="org.example.other",
+            plugin_version="1.0.0",
+            extension_modules={other_extension.name: other_extension},
+            modules=self.modules,
+            suffix=self.suffix,
+        )
+        with self.assertRaises(PluginInstallError):
+            plugin.schedule_plugin_uninstall(
+                install_dir=self.install_dir,
+                plugin_id="org.example.demo",
+                host_pids=[os.getpid()],
+                uninstall_kua=True,
+                verify_pids=False,
+            )
+        extension_dir = self.install_dir / "kicad-unstable-api" / "extensions"
+        self.assertTrue((extension_dir / self.extension_path.name).is_file())
+        self.assertTrue((extension_dir / ".kua-plugin-org.example.demo.json").is_file())
+
+    def test_extension_suffix_must_match_runtime_case(self) -> None:
+        uppercase = self.extensions_source / f"wrong{self.extension_suffix.upper()}"
+        uppercase.write_bytes(b"library")
+        with self.assertRaises(PluginInstallError):
+            plugin._normalize_extension_modules({uppercase.name: uppercase})
+
     def test_process_identity_requires_a_kicad_executable(self) -> None:
         with mock.patch.object(plugin, "_process_executable", return_value=Path("/usr/bin/pcbnew")):
             self.assertEqual(verify_kicad_process(123).name, "pcbnew")
