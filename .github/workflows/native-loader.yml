@@ -152,6 +152,7 @@ jobs:
   # Re-run the exact-source smoke against the current all-platform-green PR head.
   # Format the timer-dispatched GAL OnEvent experiment with pinned clang-format.
   # Verify the handler opens and closes both real modal Properties dialogs.
+  # The wx ProcessEvent route avoids hidden KiCad RTTI references.
   # Timer callback posts the GAL double-click after the watchdog is armed.
   # Modal click evidence is sampled after the deferred native GAL handler returns.
   # The exact-editor smoke opens the checked-in schematic/PCB fixtures explicitly.
