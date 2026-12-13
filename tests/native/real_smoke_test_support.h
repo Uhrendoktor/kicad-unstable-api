@@ -179,9 +179,16 @@ struct ModalPropertiesSmokeResult
     bool second_click_callback_entered{};
     bool second_click_canvas_available{};
     bool second_click_mouse_click_sent{};
+    bool second_click_mouse_down_seen{};
+    bool second_click_mouse_up_seen{};
     bool second_click_event_filter_seen{};
+    bool second_click_event_object_matches_canvas{};
     bool second_click_event_position_matched{};
     int32_t second_click_event_filter_id{-1};
+    int32_t second_click_system_dclick_ms{-1};
+    int32_t second_click_system_dclick_x{-1};
+    int32_t second_click_system_dclick_y{-1};
+    int64_t second_click_callback_delta_ms{-1};
     int32_t second_click_event_filter_x{-1};
     int32_t second_click_event_filter_y{-1};
     bool dialog_seen{};
