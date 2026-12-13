@@ -148,6 +148,8 @@ class SmokeFixtureStructureTests(unittest.TestCase):
         self.assertIn("probe.first_click_target_selected = target->IsSelected()", source)
         self.assertIn("probe.first_click_contains_target = probe.first_click_contains_target || selected == target", source)
         self.assertIn("wxMouseEvent double_click(wxEVT_LEFT_DCLICK)", source)
+        self.assertIn("double_click.SetId(canvas->GetId())", source)
+        self.assertIn("GetEventHandler()->ProcessEvent(double_click)", source)
         self.assertIn("second_click_event_processed", source)
         self.assertNotIn("postMouseEvent(wxEVT_LEFT_DCLICK)", source)
         self.assertLess(source.index("postMouseEvent(wxEVT_LEFT_DOWN);"), first_click_record)
