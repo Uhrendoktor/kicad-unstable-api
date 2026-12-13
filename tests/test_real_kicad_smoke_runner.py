@@ -69,7 +69,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 mock.patch.object(smoke_real_kicad.os, "killpg"),
             ):
                 with self.assertRaisesRegex(
-                    RuntimeError, r"reported native UI failure: native-ui-failed\\|editor=1"
+                    RuntimeError, r"reported native UI failure: native-ui-failed\|editor=1"
                 ):
                     smoke_real_kicad.run_editor(
                         "Eeschema",
