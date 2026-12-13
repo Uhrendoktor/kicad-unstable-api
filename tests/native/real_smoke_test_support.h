@@ -167,6 +167,37 @@ struct MenuSmokeResult
     int32_t menu_unbound{-1};
 };
 
+struct ModalPropertiesSmokeResult
+{
+    bool item_found{};
+    bool observer_registered{};
+    bool input_dispatched{};
+    int32_t first_click_selection_count{-1};
+    bool first_click_contains_target{};
+    bool first_click_target_selected{};
+    bool second_click_event_posted{};
+    bool second_click_event_processed{};
+    bool dialog_seen{};
+    bool dialog_class_matched{};
+    bool top_level_dialog_found{};
+    bool notebook_found{};
+    bool notebook_identity_matched{};
+    int32_t page_count_before{-1};
+    int32_t page_added{-1};
+    int32_t page_count_after{-1};
+    int32_t page_selection{-1};
+    bool page_label_matched{};
+    int32_t restored_selection{-1};
+    bool dialog_destroyed{};
+    int32_t dialog_stale{-999};
+    int32_t notebook_stale{-999};
+    int32_t page_stale{-999};
+    int32_t observer_removed{-1};
+    bool watchdog_fired{};
+    bool selection_restored{};
+};
+
+
 struct PropertyGridSmokeResult
 {
     uint64_t property_grid{};
@@ -205,6 +236,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime&, uint64_t);
 AuiSmokeResult run_aui_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t, const WindowSmokeResult&);
 MenuSmokeResult run_menu_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
+ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 void finish_window_smoke(SmokeRuntime&, uint64_t, WindowSmokeResult&);
 
 } // namespace kua::smoke

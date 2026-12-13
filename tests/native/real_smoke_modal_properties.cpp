@@ -1,0 +1,426 @@
+#include "real_smoke_test_support.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cctype>
+#include <cstdio>
+#include <cstring>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+
+#if defined(KUA_SMOKE_WITH_WX)
+#include <wx/event.h>
+#include <wx/utils.h>
+#include <footprint.h>
+#include <sch_edit_frame.h>
+#include <sch_symbol.h>
+#include <view/view.h>
+#endif
+
+namespace kua::smoke
+{
+#if defined(KUA_SMOKE_WITH_WX)
+namespace
+{
+struct ModalState
+{
+    const KUA_HostApi* host{};
+    uint64_t frame{};
+    uint32_t editor{};
+    const char* expected_class{};
+    uint64_t dialog{};
+    uint64_t notebook{};
+    uint64_t page{};
+    wxWeakRef<wxWindow> dialog_window;
+    std::set<wxWindow*> initial_windows;
+    bool seen{};
+    bool top_level{};
+    bool destroyed{};
+    bool watchdog{};
+    int32_t before{-1};
+    int32_t add{-1};
+    int32_t after{-1};
+    int32_t page_selection{-1};
+    int32_t restored{-1};
+    bool label{};
+};
+
+std::string lower(std::string value)
+{
+    std::transform(value.begin(), value.end(), value.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    return value;
+}
+
+bool notebook_matches(ModalState& s, uint64_t notebook)
+{
+    const int32_t count = s.host->ui_notebook_get_page_count(notebook);
+    if (count < 2)
+        return false;
+    bool general = false, pin_functions = false, pin_map = false, clearances = false, pad_connections = false;
+    for (int32_t i = 0; i < count; ++i) {
+        char label[256]{};
+        if (s.host->ui_notebook_get_page_text(notebook, static_cast<uint32_t>(i), label, sizeof(label)) <= 0)
+            continue;
+        const std::string value = lower(label);
+        general |= value == "general";
+        pin_functions |= value == "pin functions";
+        pin_map |= value == "pin map";
+        clearances |= value.find("clearance") != std::string::npos;
+        pad_connections |= value.find("pad connections") != std::string::npos;
+    }
+    return general && (s.editor == KUA_EDITOR_SCHEMATIC ? pin_functions && pin_map : clearances && pad_connections);
+}
+
+uint64_t find_notebook(ModalState& s, uint64_t parent, unsigned depth, std::set<uint64_t>& visited)
+{
+    if (!parent || depth > 16 || !visited.insert(parent).second)
+        return 0;
+    char class_name[128]{};
+    if (s.host->ui_window_get_class_name(parent, class_name, sizeof(class_name)) > 0 &&
+        std::strstr(class_name, "wxNotebook") && notebook_matches(s, parent))
+        return parent;
+    uint64_t children[128]{};
+    const int32_t count = s.host->ui_window_get_children(parent, children, 128);
+    for (int32_t i = 0; i < std::min<int32_t>(count, 128); ++i)
+        if (const uint64_t found = find_notebook(s, children[i], depth + 1, visited))
+            return found;
+    return 0;
+}
+
+wxWeakRef<wxWindow> weak_dialog_for_handle(ModalState& s)
+{
+    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
+        wxWindow* window = node->GetData();
+        if (window && s.host->ui_window_get_handle(window) == s.dialog)
+            return wxWeakRef<wxWindow>(window);
+    }
+    return {};
+}
+
+void close_dialog_later(ModalState& s)
+{
+    wxWeakRef<wxWindow> weak = s.dialog_window;
+    if (wxTheApp && weak.get())
+        wxTheApp->CallAfter([weak]() mutable {
+            if (wxWindow* dialog = weak.get())
+                dialog->Close(true);
+        });
+}
+
+void on_modal_window(uint64_t window, uint32_t kind, void* data)
+{
+    auto* s = static_cast<ModalState*>(data);
+    if (!s || !window)
+        return;
+    char class_name[128]{};
+    if (s->host->ui_window_get_class_name(window, class_name, sizeof(class_name)) <= 0)
+        return;
+    if (kind == KUA_UI_WINDOW_DESTROYING) {
+        if (std::strcmp(class_name, s->expected_class) == 0)
+            s->destroyed = true;
+        return;
+    }
+    if (kind != KUA_UI_WINDOW_SHOWN || s->seen || std::strcmp(class_name, s->expected_class) != 0)
+        return;
+
+    // SHOWN handles are persistent; DESTROYING handles are callback-scoped.
+    s->seen = true;
+    s->dialog = window;
+    uint64_t top[128]{};
+    const int32_t count = s->host->ui_window_get_top_level_windows(s->frame, top, 128);
+    for (int32_t i = 0; i < std::min<int32_t>(count, 128); ++i)
+        if (top[i] == window)
+            s->top_level = true;
+
+    s->dialog_window = weak_dialog_for_handle(*s);
+    std::set<uint64_t> visited;
+    s->notebook = find_notebook(*s, s->dialog, 0, visited);
+    if (s->notebook) {
+        s->before = s->host->ui_notebook_get_page_count(s->notebook);
+        const int32_t old_selection = s->host->ui_notebook_get_selection(s->notebook);
+        s->page = s->host->ui_window_create(s->notebook, KUA_UI_WINDOW_PANEL, -1, "KUA Modal Properties Smoke", 0);
+        s->add = s->page ? s->host->ui_notebook_add_page(s->notebook, s->page, "KUA Extension", 1) : -1;
+        s->after = s->host->ui_notebook_get_page_count(s->notebook);
+        s->page_selection = s->host->ui_notebook_get_selection(s->notebook);
+        if (s->add > 0 && s->after == s->before + 1) {
+            char label[128]{};
+            s->label = s->host->ui_notebook_get_page_text(s->notebook, static_cast<uint32_t>(s->before), label,
+                                                          sizeof(label)) > 0 &&
+                       std::strcmp(label, "KUA Extension") == 0;
+        }
+        if (old_selection >= 0) {
+            const int32_t set = s->host->ui_notebook_set_selection(s->notebook, old_selection);
+            s->restored = set > 0 && s->host->ui_notebook_get_selection(s->notebook) == old_selection ? 1 : -1;
+        }
+    }
+    // DIALOG_SHIM's close handler ends the real quasi-modal loop.
+    close_dialog_later(*s);
+}
+
+class ModalWatchdog final : public wxTimer
+{
+  public:
+    explicit ModalWatchdog(ModalState& state) : m_state(state) {}
+    void Notify() override
+    {
+        m_state.watchdog = true;
+        if (wxWindow* dialog = m_state.dialog_window.get()) {
+            dialog->Close(true);
+            return;
+        }
+        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
+            wxWindow* window = node->GetData();
+            if (window && !m_state.initial_windows.count(window) && wxDynamicCast(window, wxDialog)) {
+                window->Close(true);
+                return;
+            }
+        }
+    }
+
+  private:
+    ModalState& m_state;
+};
+
+struct DoubleClickProbe
+{
+    int32_t first_click_selection_count{-1};
+    bool first_click_contains_target{};
+    bool first_click_target_selected{};
+    bool second_click_event_posted{};
+    bool second_click_event_processed{};
+};
+
+bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, wxWindow* canvas,
+                                  KIGFX::VIEW* view, const EDA_ITEM* target, DoubleClickProbe& probe)
+{
+    if (!canvas || !view || !target)
+        return false;
+
+    const VECTOR2I world_point = target->GetBoundingBox().Centre();
+    const VECTOR2D screen_point = view->ToScreen(VECTOR2D(world_point));
+    const VECTOR2I screen_size = view->GetScreenPixelSize();
+    const int x = static_cast<int>(std::lround(screen_point.x));
+    const int y = static_cast<int>(std::lround(screen_point.y));
+
+    char details[192]{};
+    std::snprintf(details, sizeof(details), "screen_x=%d|screen_y=%d|screen_width=%d|screen_height=%d", x, y,
+                  screen_size.x, screen_size.y);
+
+    if (x < 0 || y < 0 || x >= screen_size.x || y >= screen_size.y) {
+        record("modal-properties-input-failed", editor_kind, details);
+        return false;
+    }
+
+    canvas->SetFocus();
+
+    auto postMouseEvent = [canvas, x, y](wxEventType type) {
+        wxMouseEvent event(type);
+        event.m_x = x;
+        event.m_y = y;
+        event.SetEventObject(canvas);
+        event.SetId(canvas->GetId());
+        wxPostEvent(canvas, event);
+    };
+
+    // Deliver the first native click separately so the selection tool can
+    // process its hit test before the dispatcher receives the double-click.
+    postMouseEvent(wxEVT_LEFT_DOWN);
+    postMouseEvent(wxEVT_LEFT_UP);
+
+    for (int i = 0; i < 3; ++i)
+    {
+        wxTheApp->Yield(true);
+        wxTheApp->ProcessIdle();
+    }
+
+    const SELECTION& first_click_selection = frame->GetCurrentSelection();
+    probe.first_click_selection_count = static_cast<int32_t>(first_click_selection.GetSize());
+    probe.first_click_target_selected = target->IsSelected();
+
+    for (EDA_ITEM* selected : first_click_selection)
+        probe.first_click_contains_target = probe.first_click_contains_target || selected == target;
+
+    char click_details[256]{};
+    std::snprintf(click_details, sizeof(click_details),
+                  "selection_count=%d|contains_target=%d|target_selected=%d",
+                  probe.first_click_selection_count, probe.first_click_contains_target ? 1 : 0,
+                  probe.first_click_target_selected ? 1 : 0);
+    record("modal-properties-first-click", editor_kind, click_details);
+
+    // Schedule native canvas dispatch outside this function. KiCad's
+    // Properties action enters a quasi-modal loop, so the caller must start
+    // its watchdog before the callback invokes the canvas handler.
+    wxWeakRef<wxWindow> weak_canvas(canvas);
+    DoubleClickProbe* probe_state = &probe;
+    wxTheApp->CallAfter([weak_canvas, x, y, probe_state]() mutable {
+        wxWindow* target_canvas = weak_canvas.get();
+        if (!target_canvas || !probe_state)
+            return;
+
+        wxMouseEvent event(wxEVT_LEFT_DCLICK);
+        event.m_x = x;
+        event.m_y = y;
+        event.SetEventObject(target_canvas);
+        event.SetId(target_canvas->GetId());
+        probe_state->second_click_event_processed =
+            target_canvas->GetEventHandler()->ProcessEvent(event);
+    });
+    probe.second_click_event_posted = true;
+
+    record("modal-properties-second-click", editor_kind, "second_click_event_posted=1");
+
+    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,call-after-canvas-left-dclick",
+                 sizeof(details) - std::strlen(details) - 1);
+    record("modal-properties-double-click", editor_kind, details);
+    return true;
+}
+} // namespace
+#endif
+
+ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_state, const KUA_EditorContext* context,
+                                                      uint64_t frame_window)
+{
+    ModalPropertiesSmokeResult result{};
+#if defined(KUA_SMOKE_WITH_WX)
+    if (!runtime_state.host || !context || !context->frame || !context->canvas || !frame_window || !wxTheApp)
+        return result;
+
+    EDA_DRAW_FRAME* frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
+    EDA_ITEM* target = nullptr;
+    SCH_EDIT_FRAME* schematic_frame =
+        context->editor_kind == KUA_EDITOR_SCHEMATIC ? static_cast<SCH_EDIT_FRAME*>(context->frame) : nullptr;
+    PCB_BASE_FRAME* pcb_frame =
+        context->editor_kind == KUA_EDITOR_PCB ? static_cast<PCB_BASE_FRAME*>(context->frame) : nullptr;
+
+    // The orchestrator calls this after its non-blocking timer has observed
+    // a document-owned item. Keep this function single-pass so it cannot block
+    // KiCad's command-line OpenProjectFiles() startup path.
+    if (schematic_frame) {
+        if (SCH_SCREEN* screen = static_cast<SCH_SCREEN*>(schematic_frame->GetScreen())) {
+            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
+                target = item;
+                break;
+            }
+        }
+    } else if (pcb_frame) {
+        BOARD* board = pcb_frame->GetBoard();
+        if (board && !board->Footprints().empty())
+            target = board->Footprints().front();
+    }
+
+    result.item_found = target != nullptr;
+    if (!target) {
+        record("modal-properties-failed", context->editor_kind, "fixture-item-not-found-after-document-wait");
+        return result;
+    }
+
+    SELECTION& selection = frame->GetCurrentSelection();
+    if (!selection.Empty()) {
+        record("modal-properties-failed", context->editor_kind, "editor-selection-not-empty-at-start");
+        return result;
+    }
+
+    ModalState state{};
+    state.host = runtime_state.host;
+    state.frame = frame_window;
+    state.editor = context->editor_kind;
+    state.expected_class =
+        context->editor_kind == KUA_EDITOR_SCHEMATIC ? "DIALOG_SYMBOL_PROPERTIES" : "DIALOG_FOOTPRINT_PROPERTIES";
+    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext())
+        state.initial_windows.insert(node->GetData());
+
+    const uint64_t observer = state.host->ui_window_observe(frame_window, &on_modal_window, &state);
+    result.observer_registered = observer != 0;
+    if (observer) {
+        ModalWatchdog watchdog(state);
+        DoubleClickProbe click_probe{};
+        result.input_dispatched =
+            send_properties_double_click(context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
+                                         static_cast<KIGFX::VIEW*>(context->view), target, click_probe);
+        result.first_click_selection_count = click_probe.first_click_selection_count;
+        result.first_click_contains_target = click_probe.first_click_contains_target;
+        result.first_click_target_selected = click_probe.first_click_target_selected;
+        result.second_click_event_posted = click_probe.second_click_event_posted;
+        result.second_click_event_processed = click_probe.second_click_event_processed;
+
+        if (result.input_dispatched) {
+            watchdog.StartOnce(10000);
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
+            while (!state.destroyed && std::chrono::steady_clock::now() < deadline) {
+                wxTheApp->Yield(true);
+                std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            }
+            watchdog.Stop();
+        }
+        for (int i = 0; i < 4; ++i) {
+            wxYieldIfNeeded();
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+
+        result.dialog_seen = state.seen;
+        result.dialog_class_matched = state.seen;
+        result.top_level_dialog_found = state.top_level;
+        result.notebook_found = state.notebook != 0;
+        result.notebook_identity_matched = result.notebook_found;
+        result.page_count_before = state.before;
+        result.page_added = state.add;
+        result.page_count_after = state.after;
+        result.page_selection = state.page_selection;
+        result.page_label_matched = state.label;
+        result.restored_selection = state.restored;
+        result.dialog_destroyed = state.destroyed;
+        result.watchdog_fired = state.watchdog;
+
+        char class_name[128]{};
+        result.dialog_stale =
+            state.dialog ? state.host->ui_window_get_class_name(state.dialog, class_name, sizeof(class_name)) : 0;
+        result.notebook_stale =
+            state.notebook ? state.host->ui_window_get_class_name(state.notebook, class_name, sizeof(class_name)) : 0;
+        result.page_stale =
+            state.page ? state.host->ui_window_get_class_name(state.page, class_name, sizeof(class_name)) : 0;
+        result.observer_removed = state.host->ui_window_unobserve(observer);
+    }
+
+    frame->GetCanvas()->Refresh();
+    result.selection_restored = frame->GetCurrentSelection().Empty() && !target->IsSelected();
+
+    char details[640]{};
+    std::snprintf(details, sizeof(details),
+                  "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
+                  "first_target_selected=%d|second_click_event_posted=%d|second_click_event_processed=%d|dialog=%d|class=%d|top_level=%d|notebook=%d|identity=%d|"
+                  "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
+                  "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
+                  "page_stale=%d|observer_removed=%d|watchdog=%d",
+                  result.item_found, result.observer_registered, result.input_dispatched,
+                  result.first_click_selection_count, result.first_click_contains_target ? 1 : 0,
+                  result.first_click_target_selected ? 1 : 0, result.second_click_event_posted ? 1 : 0,
+                  result.second_click_event_processed ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
+                  result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
+                  result.page_count_before, result.page_added, result.page_count_after,
+                  result.page_selection == result.page_count_before, result.page_label_matched,
+                  result.selection_restored, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
+                  result.page_stale, result.observer_removed, result.watchdog_fired);
+
+    const bool success = result.item_found && result.observer_registered && result.input_dispatched &&
+                         result.first_click_selection_count == 1 && result.first_click_contains_target &&
+                         result.first_click_target_selected && result.second_click_event_posted && result.second_click_event_processed &&
+                         result.dialog_seen && result.top_level_dialog_found && result.notebook_found &&
+                         result.notebook_identity_matched && result.page_added > 0 &&
+                         result.page_count_after == result.page_count_before + 1 &&
+                         result.page_selection == result.page_count_before && result.page_label_matched &&
+                         result.restored_selection > 0 && result.dialog_destroyed && !result.watchdog_fired &&
+                         result.dialog_stale == -1 && result.notebook_stale == -1 && result.page_stale == -1 &&
+                         result.observer_removed > 0 && result.selection_restored;
+    record(success ? "modal-properties-ready" : "modal-properties-failed", context->editor_kind, details);
+#else
+    (void)runtime_state;
+    (void)context;
+    (void)frame_window;
+#endif
+    return result;
+}
+} // namespace kua::smoke

@@ -2,11 +2,16 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 SCRIPT = ROOT / "tools" / "smoke_real_kicad.py"
+from tools import smoke_real_kicad
 
 
 class RealKiCadSmokeRunnerTests(unittest.TestCase):
@@ -23,6 +28,61 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertIn("--pcbnew-install-dir", result.stdout)
         self.assertIn("--proxy-dir", result.stdout)
         self.assertIn("--diagnostics-dir", result.stdout)
+
+    def test_native_ui_failure_record_stops_editor_wait_immediately(self) -> None:
+        class FakeProcess:
+            pid = 12345
+
+            def __init__(self) -> None:
+                self.returncode: int | None = None
+                self.wait_called = False
+
+            def poll(self) -> int | None:
+                return self.returncode
+
+            def wait(self, timeout: float | None = None) -> int:
+                self.wait_called = True
+                self.returncode = -15
+                return self.returncode
+
+        fake_process = FakeProcess()
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            log_file = root / "extension.log"
+            output_log = root / "process.log"
+            executable = root / "eeschema"
+
+            def start_process(*args, **kwargs):
+                Path(kwargs["env"]["KUA_SMOKE_LOG"]).write_text(
+                    "initialize|editor=1|\n"
+                    "window|editor=1|\n"
+                    "overlay-ready|editor=1|\n"
+                    "native-ui-failed|editor=1|modal_dialog=0|watchdog=1\n",
+                    encoding="utf-8",
+                )
+                return fake_process
+
+            with (
+                mock.patch.object(smoke_real_kicad.subprocess, "Popen", side_effect=start_process),
+                mock.patch.object(smoke_real_kicad.shutil, "which", return_value=None),
+                mock.patch.object(smoke_real_kicad.os, "killpg"),
+            ):
+                with self.assertRaisesRegex(
+                    RuntimeError, r"reported native UI failure: native-ui-failed\|editor=1"
+                ):
+                    smoke_real_kicad.run_editor(
+                        "Eeschema",
+                        1,
+                        executable,
+                        [],
+                        log_file,
+                        output_log,
+                        timeout_seconds=120,
+                    )
+
+            self.assertTrue(fake_process.wait_called)
+            self.assertEqual(fake_process.returncode, -15)
 
 
 if __name__ == "__main__":
