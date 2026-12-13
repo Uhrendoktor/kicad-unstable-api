@@ -14,6 +14,7 @@
 #include <sch_edit_frame.h>
 #include <sch_sheet_path.h>
 #endif
+#endif
 
 namespace kua::smoke
 {
