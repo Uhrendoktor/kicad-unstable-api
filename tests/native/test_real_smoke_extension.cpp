@@ -346,19 +346,24 @@ class DeferredSmokeTimer final : public wxTimer
         if (m_pending || m_finished || !context.frame)
             return;
 
-        m_context = context;
+        // KUA_EditorContext contains borrowed native pointers. Keep scalar
+        // metadata and a wx weak reference only; reacquire native pointers
+        // after the deferred timer fires.
+        m_struct_size = context.struct_size;
+        m_editor_kind = context.editor_kind;
+        m_class_id = context.class_id;
         m_frame = wxWeakRef<wxWindow>(static_cast<wxWindow*>(context.frame));
         m_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
         m_attempts = 0;
         m_pending = true;
 
-        record("native-ui-deferred", context.editor_kind, "waiting-for-command-line-document");
+        record("native-ui-deferred", m_editor_kind, "waiting-for-command-line-document");
         StartOnce(100);
     }
 
     void Cancel(uint32_t editor_kind = KUA_EDITOR_UNKNOWN)
     {
-        if (editor_kind != KUA_EDITOR_UNKNOWN && editor_kind != m_context.editor_kind)
+        if (editor_kind != KUA_EDITOR_UNKNOWN && editor_kind != m_editor_kind)
             return;
 
         Stop();
@@ -372,23 +377,29 @@ class DeferredSmokeTimer final : public wxTimer
             return;
 
         wxWindow* frame = m_frame.get();
-        if (!frame || frame->IsBeingDeleted()) {
+        if (!frame || frame->IsBeingDeleted())
+        {
             m_pending = false;
             m_finished = true;
-            record("native-ui-failed", m_context.editor_kind, "editor-frame-destroyed-before-document-ready");
+            record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-before-document-ready");
             return;
         }
 
-        KUA_EditorContext live_context = m_context;
+        KUA_EditorContext live_context{};
+        live_context.struct_size = m_struct_size;
+        live_context.editor_kind = m_editor_kind;
+        live_context.class_id = m_class_id;
         live_context.frame = frame;
 
         auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(frame);
-        live_context.canvas = draw_frame->GetCanvas();
-        live_context.view = live_context.canvas ? live_context.canvas->GetView() : nullptr;
+        auto* canvas = draw_frame->GetCanvas();
+        live_context.canvas = canvas;
+        live_context.view = canvas ? canvas->GetView() : nullptr;
 
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
-        if (!item_ready && std::chrono::steady_clock::now() < m_deadline) {
+        if (!item_ready && std::chrono::steady_clock::now() < m_deadline)
+        {
             // Do not block the startup stack. single_top.cpp opens the
             // command-line document only after its initial wxSafeYield().
             StartOnce(100);
@@ -400,8 +411,7 @@ class DeferredSmokeTimer final : public wxTimer
 
         char details[128]{};
         std::snprintf(details, sizeof(details), "attempts=%d|item=%d", m_attempts, item_ready ? 1 : 0);
-        record(item_ready ? "native-ui-document-ready" : "native-ui-document-not-ready", live_context.editor_kind,
-               details);
+        record(item_ready ? "native-ui-document-ready" : "native-ui-document-not-ready", m_editor_kind, details);
 
         run_window_smoke_now(&live_context);
     }
@@ -409,17 +419,21 @@ class DeferredSmokeTimer final : public wxTimer
   private:
     bool fixture_item_available(const KUA_EditorContext& context) const
     {
-        if (context.editor_kind == KUA_EDITOR_SCHEMATIC) {
+        if (context.editor_kind == KUA_EDITOR_SCHEMATIC)
+        {
             auto* frame = static_cast<SCH_EDIT_FRAME*>(context.frame);
             SCH_SCREEN* screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
             if (!screen)
                 return false;
 
-            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
+            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T))
+            {
                 if (item)
                     return true;
             }
-        } else if (context.editor_kind == KUA_EDITOR_PCB) {
+        }
+        else if (context.editor_kind == KUA_EDITOR_PCB)
+        {
             auto* frame = static_cast<PCB_BASE_FRAME*>(context.frame);
             BOARD* board = frame ? frame->GetBoard() : nullptr;
             return board && !board->Footprints().empty();
@@ -428,7 +442,9 @@ class DeferredSmokeTimer final : public wxTimer
         return false;
     }
 
-    KUA_EditorContext m_context{};
+    uint32_t m_struct_size{};
+    uint32_t m_editor_kind{KUA_EDITOR_UNKNOWN};
+    int32_t m_class_id{};
     wxWeakRef<wxWindow> m_frame;
     std::chrono::steady_clock::time_point m_deadline{};
     int m_attempts{};
