@@ -20,14 +20,14 @@ class PluginInstallSchedule:
     """Outcome of scheduling a deferred plugin installation or removal.
 
     scheduled is false when no filesystem changes are needed. When true,
-    helper_pid is the detached worker PID; the add-on should then request a
-    normal KiCad shutdown through its IPC API.
+    helper_pid is the detached worker PID. The user should close every affected
+    KiCad window normally; the worker applies the operation after those hosts exit.
 
     Example::
 
-        result = schedule_plugin_install(...)
+        result = register_plugin(plugin_dir=Path(__file__).parent)
         if result.scheduled:
-            request_graceful_kicad_shutdown()
+            print(result.reason)
     """
 
     scheduled: bool

@@ -1,10 +1,9 @@
 """Python integration package for KUA-backed KiCad IPC add-ons.
 
-Keep plugin metadata in kua-plugin.toml. Use KiCadHostAdapter to provide the
-exact KIFACE directory, complete KiCad process set, and graceful-shutdown
-callback from the IPC integration, then call register_plugin or
-unregister_plugin. The low-level schedule_* functions remain available for
-integrations that need direct control over shutdown.
+For standard IPC add-ons, register_plugin and unregister_plugin discover the
+current KiCad installation and visible KiCad processes using it. Supply an
+explicit KiCadHostAdapter only for custom installation or process layouts.
+The worker changes files only after all matching KiCad processes exit.
 """
 
 from .manifest import PluginManifest, PluginManifestError, read_plugin_manifest, write_plugin_metadata_header

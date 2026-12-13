@@ -82,29 +82,31 @@ Call the installer once when your add-on is enabled or updated:
 
 ```python
 from pathlib import Path
-from kicad_unstable_api import KiCadHostAdapter, register_plugin
+from kicad_unstable_api import register_plugin
 
-host = KiCadHostAdapter(
-    install_dir=KICAD_PLUGIN_DIR,                 # Directory containing KiCad's KIFACE modules
-    host_pids=KICAD_HOST_PIDS,                    # Every KiCad process using this installation
-    request_shutdown=request_kicad_shutdown,       # Graceful IPC shutdown; never terminate KiCad
-)
-result = register_plugin(plugin_dir=Path(__file__).resolve().parent, host=host)
-if not result.scheduled:
-    logger.info(result.reason)
+result = register_plugin(plugin_dir=Path(__file__).resolve().parent)
+logger.warning(result.reason)  # Surface this instruction to the user.
 ```
 
-KICAD_PLUGIN_DIR, KICAD_HOST_PIDS and request_kicad_shutdown() come from your
-IPC host integration; they are not KUA globals. The adapter centralizes those
-host-specific facts. The process list must include every KiCad manager,
-Eeschema and PCB Editor process that may have loaded the target KIFACE modules.
-KUA verifies each PID, waits for all survivors, and never kills or suspends KiCad.
+For a standard KiCad-launched IPC add-on, KUA uses the documented
+`KICAD_API_SOCKET` launch environment to verify the parent KiCad process.
+It derives the standard KIFACE directory from that executable and discovers
+visible KiCad manager/editor processes whose executable paths resolve to the
+same installation. Each process identity is checked before scheduling and
+again by the detached worker.
 
 The manifest is discovered beside the add-on entry point. The matching KUA
 proxy binaries are expected in `native/proxy/`; pass `proxy_dir=` to
 `register_plugin` only when your package uses a different location. The
 `kua-version` field identifies those proxy binaries, so no separate version
 argument is needed.
+
+For a custom KiCad build, nonstandard KIFACE location, or a controlled process
+list, pass an explicit `KiCadHostAdapter(install_dir=..., host_pids=...)`.
+KUA does not issue a shutdown request: the public IPC client API has no generic
+application-quit operation. When installation is scheduled, tell the user to
+close all KiCad windows using that installation normally. The detached worker
+waits for those processes to exit; it never kills or suspends KiCad.
 
 ## What registration does
 
@@ -124,8 +126,10 @@ already current. Do not request a shutdown in that case.
 ## Updating
 
 Build the new native module and call `register_plugin` again with the same
-manifest identity. The helper replaces only files owned by this `extension-id`,
-retains the original KiCad KIFACE backups, and does not downgrade KUA.
+manifest identity. If it schedules an update, close all KiCad windows using
+the target installation normally. The worker replaces only files owned by
+this `extension-id`, retains the original KIFACE backups, and does not
+downgrade KUA.
 
 ## Uninstalling
 
@@ -134,22 +138,25 @@ Remove this plugin's native files while KiCad is running:
 ```python
 from kicad_unstable_api import unregister_plugin
 
-result = unregister_plugin(plugin_dir=plugin_dir, host=host)
-if not result.scheduled:
-    logger.info(result.reason)
+result = unregister_plugin(plugin_dir=plugin_dir)
+logger.info(result.reason)
 ```
 
 KUA remains installed for other plugins. Set `uninstall_kua=True` on
 `unregister_plugin` only when no other plugin uses it; the worker refuses to
 restore the original KIFACE modules while other extension ownership records
-remain.
+remain. If uninstallation is scheduled, close KiCad normally so the worker
+can remove the files.
 
 ## Check installation state
+
+Inside a KiCad-launched IPC add-on, the KIFACE directory is discovered
+automatically. Outside that context, pass the explicit KIFACE directory.
 
 ```python
 from kicad_unstable_api import get_installation_info
 
-state = get_installation_info(KICAD_PLUGIN_DIR)
+state = get_installation_info()
 print("KUA version:", state["version"] if state["installed"] else "not installed")
 ```
 
@@ -157,9 +164,8 @@ print("KUA version:", state["version"] if state["installed"] else "not installed
 
 - Build the proxy modules against the exact KiCad source/build used by the
   target installation. KIFACE and KiCad's C++ ABI are not stable.
-- The worker changes files only after all supplied hosts exit. The high-level
-  helpers invoke only the host adapter's graceful-shutdown callback; KUA never
-  terminates KiCad.
+- The worker changes files only after all discovered or explicitly supplied
+  KiCad hosts exit. KUA never terminates KiCad; close it normally when asked.
 - The detached worker runs with the add-on's permissions. It does not show
   UAC, sudo/pkexec or macOS authorization prompts; protected directories need
   suitable permissions. Immutable AppImage/Flatpak layouts are unsupported.
