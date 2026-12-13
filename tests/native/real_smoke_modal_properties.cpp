@@ -184,8 +184,7 @@ class ModalWatchdog final : public wxTimer
     ModalState& m_state;
 };
 
-bool send_properties_double_click(uint32_t editor_kind, wxWindow* canvas, KIGFX::VIEW* view,
-                                 const EDA_ITEM* target)
+bool send_properties_double_click(uint32_t editor_kind, wxWindow* canvas, KIGFX::VIEW* view, const EDA_ITEM* target)
 {
     if (!canvas || !view || !target)
         return false;
@@ -222,8 +221,7 @@ bool send_properties_double_click(uint32_t editor_kind, wxWindow* canvas, KIGFX:
     postMouseEvent(wxEVT_LEFT_UP);
     postMouseEvent(wxEVT_LEFT_DCLICK);
 
-    std::strncat(details, "|sequence=left-down,left-up,left-dclick",
-                 sizeof(details) - std::strlen(details) - 1);
+    std::strncat(details, "|sequence=left-down,left-up,left-dclick", sizeof(details) - std::strlen(details) - 1);
     record("modal-properties-double-click", editor_kind, details);
     return true;
 }
@@ -286,9 +284,9 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     result.observer_registered = observer != 0;
     if (observer) {
         ModalWatchdog watchdog(state);
-        result.input_dispatched = send_properties_double_click(
-            context->editor_kind, static_cast<wxWindow*>(context->canvas),
-            static_cast<KIGFX::VIEW*>(context->view), target);
+        result.input_dispatched =
+            send_properties_double_click(context->editor_kind, static_cast<wxWindow*>(context->canvas),
+                                         static_cast<KIGFX::VIEW*>(context->view), target);
 
         if (result.input_dispatched) {
             watchdog.StartOnce(10000);
@@ -337,16 +335,17 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
                   "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
                   "page_stale=%d|observer_removed=%d|watchdog=%d",
-                  result.item_found, result.observer_registered, result.input_dispatched, result.dialog_seen, result.dialog_class_matched,
-                  result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
-                  result.page_count_before, result.page_added, result.page_count_after,
-                  result.page_selection == result.page_count_before, result.page_label_matched,
+                  result.item_found, result.observer_registered, result.input_dispatched, result.dialog_seen,
+                  result.dialog_class_matched, result.top_level_dialog_found, result.notebook_found,
+                  result.notebook_identity_matched, result.page_count_before, result.page_added,
+                  result.page_count_after, result.page_selection == result.page_count_before, result.page_label_matched,
                   result.selection_restored, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
                   result.page_stale, result.observer_removed, result.watchdog_fired);
 
-    const bool success = result.item_found && result.observer_registered && result.input_dispatched && result.dialog_seen &&
-                         result.top_level_dialog_found && result.notebook_found && result.notebook_identity_matched &&
-                         result.page_added > 0 && result.page_count_after == result.page_count_before + 1 &&
+    const bool success = result.item_found && result.observer_registered && result.input_dispatched &&
+                         result.dialog_seen && result.top_level_dialog_found && result.notebook_found &&
+                         result.notebook_identity_matched && result.page_added > 0 &&
+                         result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&
                          result.restored_selection > 0 && result.dialog_destroyed && !result.watchdog_fired &&
                          result.dialog_stale == -1 && result.notebook_stale == -1 && result.page_stale == -1 &&
