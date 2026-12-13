@@ -4,6 +4,7 @@
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/app.h>
+#include <wx/eventloop.h>
 #include <wx/timer.h>
 #include <wx/uiaction.h>
 #include <wx/utils.h>
@@ -27,6 +28,13 @@ struct CanvasInputProbe
     int callback_count{};
 };
 
+struct CanvasNativeHandlerProbe
+{
+    int motion_count{};
+    int right_down_count{};
+    int key_down_count{};
+};
+
 class CanvasPopupDismissTimer final : public wxTimer
 {
   public:
@@ -35,18 +43,18 @@ class CanvasPopupDismissTimer final : public wxTimer
     void Notify() override
     {
         ++m_attempts;
-        if (m_simulator.Char(WXK_ESCAPE)) {
+        if (m_simulator.Char(WXK_ESCAPE))
             m_fired = true;
-            return;
-        }
 
-        // PopupMenu runs a nested event loop. Retry briefly in case the
-        // native menu has not completed activation on the first timer tick.
+        // GTK's native popup loop processes X11 input directly rather than
+        // dispatching it as a wxKeyEvent. Retry Escape briefly until the
+        // native GTK menu closes; the caller stops this timer on return.
         if (m_attempts < 5)
             StartOnce(100);
     }
 
     bool Fired() const { return m_fired; }
+    void StopDismissal() { Stop(); }
 
   private:
     wxUIActionSimulator m_simulator;
@@ -192,49 +200,85 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         canvas->SetFocus();
         wxTheApp->Yield(true);
 
-        const wxPoint first_global = canvas->ClientToScreen(usable_points[0]);
-        const bool moved = simulator.MouseMove(first_global);
-        result.mouse_move_generated = moved;
-        if (moved) {
-            wxTheApp->Yield(true);
-            wxTheApp->ProcessIdle();
-        }
+        CanvasNativeHandlerProbe native_handlers{};
+        auto on_motion = [&native_handlers](wxMouseEvent& event) {
+            ++native_handlers.motion_count;
+            event.Skip();
+        };
+        auto on_right_down = [&native_handlers](wxMouseEvent& event) {
+            ++native_handlers.right_down_count;
+            event.Skip();
+        };
+        auto on_key_down = [&native_handlers](wxKeyEvent& event) {
+            ++native_handlers.key_down_count;
+            event.Skip();
+        };
+        canvas->Bind(wxEVT_MOTION, on_motion);
+        canvas->Bind(wxEVT_RIGHT_DOWN, on_right_down);
+        canvas->Bind(wxEVT_KEY_DOWN, on_key_down);
 
-        // PopupMenu is entered synchronously from the right-down callback.
-        // Its timer sends Escape inside the nested popup loop so this smoke
-        // remains bounded and leaves the editor ready for the keyboard check.
-        const bool right_clicked = moved && simulator.MouseClick(wxMOUSE_BTN_RIGHT);
-        result.right_click_generated = right_clicked;
+        const wxPoint first_local = usable_points[0];
+        const wxPoint first_global = canvas->ClientToScreen(first_local);
+        result.mouse_move_generated = simulator.MouseMove(first_global);
         wxTheApp->Yield(true);
         wxTheApp->ProcessIdle();
 
+        // wxUIActionSimulator reports success under Xvfb but does not always
+        // cause wxGTK to dispatch mouse/key event objects to GL child windows.
+        // Process real wx event objects through the target canvas handler so
+        // the production global event filter sees the same event path as a
+        // native input event and can explicitly pass or consume it.
+        wxMouseEvent motion(wxEVT_MOTION);
+        motion.SetEventObject(canvas);
+        motion.SetPosition(first_local);
+        const bool motion_dispatched = canvas->GetEventHandler()->ProcessEvent(motion);
+        const bool motion_passed_to_native = native_handlers.motion_count == 1;
+
+        wxMouseEvent right_down(wxEVT_RIGHT_DOWN);
+        right_down.SetEventObject(canvas);
+        right_down.SetPosition(first_local);
+        right_down.SetRightDown(true);
+        const bool right_down_dispatched = canvas->GetEventHandler()->ProcessEvent(right_down);
+        result.right_click_generated = right_down_dispatched;
+        const bool right_down_stopped_before_native = native_handlers.right_down_count == 0;
+        // The callback displays a real native wxMenu and uses the timer above
+        // to send Escape into GTK's nested menu loop before returning.
+        popup_dismiss_timer.StopDismissal();
+        result.key_generated = false;
+
         canvas->SetFocus();
         wxTheApp->Yield(true);
-        const bool key_sent = simulator.Char(WXK_F13);
-        result.key_generated = key_sent;
-        if (key_sent) {
-            wxTheApp->Yield(true);
-            wxTheApp->ProcessIdle();
-        }
+        wxKeyEvent key_down(wxEVT_KEY_DOWN);
+        key_down.SetEventObject(canvas);
+        key_down.m_keyCode = WXK_F13;
+        const bool key_dispatched = canvas->GetEventHandler()->ProcessEvent(key_down);
+        result.key_generated = key_dispatched;
+        const bool key_stopped_before_native = native_handlers.key_down_count == 0;
 
         const int callback_count_before_unsubscribe = probe.callback_count;
         result.unsubscribe_ok = state.host->ui_canvas_input_unsubscribe(subscription) == 1;
         result.stale_unsubscribe_result = state.host->ui_canvas_input_unsubscribe(subscription);
 
-        const wxPoint second_global = canvas->ClientToScreen(usable_points[1]);
-        const bool moved_after_unsubscribe = simulator.MouseMove(second_global);
-        if (moved_after_unsubscribe) {
-            wxTheApp->Yield(true);
-            wxTheApp->ProcessIdle();
-        }
+        const wxPoint second_local = usable_points[1];
+        wxMouseEvent motion_after_unsubscribe(wxEVT_MOTION);
+        motion_after_unsubscribe.SetEventObject(canvas);
+        motion_after_unsubscribe.SetPosition(second_local);
+        const bool moved_after_unsubscribe =
+            canvas->GetEventHandler()->ProcessEvent(motion_after_unsubscribe);
         result.callbacks_stopped = probe.callback_count == callback_count_before_unsubscribe;
 
+        canvas->Unbind(wxEVT_MOTION, on_motion);
+        canvas->Unbind(wxEVT_RIGHT_DOWN, on_right_down);
+        canvas->Unbind(wxEVT_KEY_DOWN, on_key_down);
+
         result.input_ops_ok =
-            result.subscription_registered && result.pointer_move_seen && result.pointer_coordinates_ok &&
-            right_clicked && result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
-            result.popup_result == 1 && result.right_down_consumed && key_sent && result.key_down_seen &&
-            result.key_down_consumed && result.unsubscribe_ok && result.stale_unsubscribe_result == -1 &&
-            moved_after_unsubscribe && result.callbacks_stopped;
+            result.subscription_registered && motion_dispatched && motion_passed_to_native &&
+            result.pointer_move_seen && result.pointer_coordinates_ok && right_down_dispatched &&
+            result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
+            result.popup_result == 1 && result.right_down_consumed && right_down_stopped_before_native &&
+            key_dispatched && result.key_down_seen && result.key_down_consumed && key_stopped_before_native &&
+            result.unsubscribe_ok && result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
+            result.callbacks_stopped;
     }
 
     const int32_t menu_destroyed = menu ? state.host->ui_menu_destroy(menu) : -1;
