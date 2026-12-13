@@ -213,6 +213,9 @@ struct ModalPropertiesSmokeResult
     int32_t page_stale{-999};
     int32_t observer_removed{-1};
     bool watchdog_fired{};
+    bool close_timer_started{};
+    bool close_quasi_modal_observed{};
+    bool close_end_dialog_shim_called{};
     bool fixture_selection_preserved{};
 };
 
