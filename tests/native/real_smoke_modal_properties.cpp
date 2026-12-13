@@ -279,8 +279,8 @@ class CanvasDoubleClickTimer final : public wxTimer
                "entered=1|canvas_available=1|dispatch=wx-handler-ProcessEvent");
         // Dispatch through the canvas itself: KiCad connected the GAL mouse
         // events to this window during construction. GetEventHandler() may
-        // return a pushed scrolled-window helper rather than that event table. The watchdog is already active if the action opens
-        // a quasi-modal Properties dialog.
+        // return a pushed scrolled-window helper rather than that event table. The watchdog is already active if the
+        // action opens a quasi-modal Properties dialog.
         const bool processed = canvas->ProcessEvent(event);
         m_probe.second_click_event_processed = processed;
         char result[96]{};
