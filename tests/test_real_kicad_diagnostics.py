@@ -114,7 +114,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         ):
             validate_diagnostics(self.diagnostics_dir)
 
-    def test_rejects_modal_dialog_when_second_canvas_event_was_not_processed(self) -> None:
+    def test_rejects_modal_dialog_when_second_canvas_event_was_not_posted(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
         content = path.read_text(encoding="utf-8").replace(
             "|second_click_event_posted=1", "|second_click_event_posted=0"
