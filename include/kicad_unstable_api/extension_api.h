@@ -2736,6 +2736,26 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index, int32_t* has_bounds, double* left,
                                             double* top, double* right, double* bottom);
+    /**
+     * @brief Fit a world-space bounding rectangle into the active GAL viewport.
+     * @details left/top/right/bottom are KiCad world coordinates in internal units (IU). margin_fraction is the
+     * fraction of each canvas dimension reserved as empty padding on each side, in the range [0, 0.5). The host
+     * computes a uniform native VIEW scale from the canvas pixel size, centers the view on the rectangle and refreshes
+     * the canvas. Native VIEW scale limits and drawing-boundary clamping remain in effect; read ui_view_get_viewport()
+     * afterwards when the exact visible bounds matter. No native VIEW or canvas pointer crosses the C ABI.
+     * @param editor_frame Live primary editor-frame handle for the view to update.
+     * @param left Left world-space coordinate in internal units (IU); must be finite and less than right.
+     * @param top Top world-space coordinate in internal units (IU); must be finite and less than bottom.
+     * @param right Right world-space coordinate in internal units (IU); must be finite and greater than left.
+     * @param bottom Bottom world-space coordinate in internal units (IU); must be finite and greater than top.
+     * @param margin_fraction Fraction of canvas width and height kept as padding on each side; must be finite and in
+     * [0, 0.5).
+     * @return Returns 1 after updating and refreshing the native view; returns -1 for non-finite or degenerate bounds,
+     * an invalid margin, an unavailable frame/view/canvas, a non-positive canvas size, or a calling-thread violation.
+     * This member does not use 0.
+     */
+    int32_t (*ui_view_fit_bounds)(uint64_t editor_frame, double left, double top, double right, double bottom,
+                                  double margin_fraction);
 } KUA_HostApi;
 
 /**

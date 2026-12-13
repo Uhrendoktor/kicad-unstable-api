@@ -335,6 +335,9 @@ _Static_assert(offsetof(KUA_HostApi, ui_document_get_identity) > offsetof(KUA_Ho
                "Document identity must append after all existing host APIs");
 _Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_bounds) > offsetof(KUA_HostApi, ui_document_get_identity),
                "Selected-item bounds must append after document identity");
+_Static_assert(offsetof(KUA_HostApi, ui_view_fit_bounds) >
+                   offsetof(KUA_HostApi, ui_selection_get_item_bounds),
+               "GAL view fit-bounds operation must append after the existing host API");
 _Static_assert(offsetof(KUA_ExtensionApi, shutdown) >
                    offsetof(KUA_ExtensionApi, on_editor_reset),
                "Extension lifecycle fields are out of order");

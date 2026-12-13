@@ -657,12 +657,75 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         std::fabs(restored_view_scale - view_scale) <= (std::fabs(view_scale) + 1.0) * 1e-9 &&
         std::fabs(restored_view_center_x - view_center_x) <= (std::fabs(view_center_x) + 1.0) * 1e-9 &&
         std::fabs(restored_view_center_y - view_center_y) <= (std::fabs(view_center_y) + 1.0) * 1e-9;
+
+    // Fit a rectangle occupying one quarter of the original viewport. The
+    // helper should zoom to it with 10% canvas padding, then restore the user's
+    // original view state even when native VIEW clamps the requested scale.
+    const double initial_view_width = viewport_right - viewport_left;
+    const double initial_view_height = viewport_bottom - viewport_top;
+    const double fit_bounds_left = view_center_x - initial_view_width * 0.125;
+    const double fit_bounds_top = view_center_y - initial_view_height * 0.125;
+    const double fit_bounds_right = view_center_x + initial_view_width * 0.125;
+    const double fit_bounds_bottom = view_center_y + initial_view_height * 0.125;
+    const int32_t fit_bounds_set =
+        frame_window && view_state_ok && std::isfinite(initial_view_width) &&
+                std::isfinite(initial_view_height) && initial_view_width > 0.0 && initial_view_height > 0.0
+            ? state.host->ui_view_fit_bounds(frame_window, fit_bounds_left, fit_bounds_top, fit_bounds_right,
+                                             fit_bounds_bottom, 0.10)
+            : -1;
+    double fit_viewport_left = 0.0;
+    double fit_viewport_top = 0.0;
+    double fit_viewport_right = 0.0;
+    double fit_viewport_bottom = 0.0;
+    const int32_t fit_viewport_read =
+        fit_bounds_set > 0
+            ? state.host->ui_view_get_viewport(frame_window, &fit_viewport_left, &fit_viewport_top,
+                                               &fit_viewport_right, &fit_viewport_bottom)
+            : -1;
+    const double fit_tolerance_x = std::max(1.0, initial_view_width * 1e-9);
+    const double fit_tolerance_y = std::max(1.0, initial_view_height * 1e-9);
+    const bool fit_bounds_contained =
+        fit_viewport_read > 0 &&
+        fit_viewport_left <= fit_bounds_left + fit_tolerance_x &&
+        fit_viewport_top <= fit_bounds_top + fit_tolerance_y &&
+        fit_viewport_right >= fit_bounds_right - fit_tolerance_x &&
+        fit_viewport_bottom >= fit_bounds_bottom - fit_tolerance_y;
+    const int32_t fit_restore_center =
+        frame_window ? state.host->ui_view_set_center(frame_window, view_center_x, view_center_y) : -1;
+    const int32_t fit_restore_scale =
+        frame_window ? state.host->ui_view_set_scale(frame_window, view_scale) : -1;
+    const int32_t fit_restore_refresh = frame_window ? state.host->ui_view_refresh(frame_window) : -1;
+    double fit_restored_scale = 0.0;
+    double fit_restored_center_x = 0.0;
+    double fit_restored_center_y = 0.0;
+    const int32_t fit_restore_scale_read =
+        frame_window ? state.host->ui_view_get_scale(frame_window, &fit_restored_scale) : -1;
+    const int32_t fit_restore_center_read =
+        frame_window ? state.host->ui_view_get_center(frame_window, &fit_restored_center_x,
+                                                      &fit_restored_center_y)
+                     : -1;
+    const bool fit_restore_matches =
+        fit_restore_scale_read > 0 && fit_restore_center_read > 0 &&
+        std::fabs(fit_restored_scale - view_scale) <= (std::fabs(view_scale) + 1.0) * 1e-9 &&
+        std::fabs(fit_restored_center_x - view_center_x) <= (std::fabs(view_center_x) + 1.0) * 1e-9 &&
+        std::fabs(fit_restored_center_y - view_center_y) <= (std::fabs(view_center_y) + 1.0) * 1e-9;
+    const bool view_fit_bounds_ok = fit_bounds_set > 0 && fit_bounds_contained &&
+                                    fit_restore_center > 0 && fit_restore_scale > 0 &&
+                                    fit_restore_refresh > 0 && fit_restore_matches;
+    char fit_bounds_diagnostics[384]{};
+    std::snprintf(fit_bounds_diagnostics, sizeof(fit_bounds_diagnostics),
+                  "set=%d|viewport_read=%d|contained=%d|restore_center=%d|restore_scale=%d|"
+                  "restore_refresh=%d|restore_matches=%d|margin=0.1",
+                  fit_bounds_set, fit_viewport_read, fit_bounds_contained ? 1 : 0,
+                  fit_restore_center, fit_restore_scale, fit_restore_refresh, fit_restore_matches ? 1 : 0);
+    record(view_fit_bounds_ok ? "view-fit-bounds-ready" : "view-fit-bounds-failed",
+           context->editor_kind, fit_bounds_diagnostics);
     const bool view_navigation_ok = view_set_scale_result > 0 && view_scale_after_set_result > 0 &&
                                     std::isfinite(view_scale_after_set) && view_scale_after_set > 0.0 &&
                                     view_set_center_result > 0 && view_center_after_set_result > 0 &&
                                     std::isfinite(view_center_x_after_set) && std::isfinite(view_center_y_after_set) &&
                                     view_restore_center_result > 0 && view_restore_scale_result > 0 &&
-                                    view_restore_refresh_result > 0 && view_restore_matches;
+                                    view_restore_refresh_result > 0 && view_restore_matches && view_fit_bounds_ok;
 
     const int32_t invalid_view_set_scale_handle = state.host->ui_view_set_scale(0, 1.0);
     const int32_t invalid_view_set_scale_zero = state.host->ui_view_set_scale(frame_window, 0.0);
@@ -681,10 +744,42 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const bool view_state_invalids_ok = invalid_view_scale_handle == -1 && invalid_view_center_output == -1 &&
                                         invalid_view_pixel_output == -1 && invalid_viewport_output == -1 &&
                                         invalid_view_refresh_handle == -1;
+    const int32_t invalid_fit_bounds_handle =
+        state.host->ui_view_fit_bounds(0, fit_bounds_left, fit_bounds_top, fit_bounds_right, fit_bounds_bottom, 0.1);
+    const int32_t invalid_fit_bounds_inverted =
+        state.host->ui_view_fit_bounds(frame_window, fit_bounds_right, fit_bounds_top,
+                                       fit_bounds_left, fit_bounds_bottom, 0.1);
+    const int32_t invalid_fit_bounds_degenerate =
+        state.host->ui_view_fit_bounds(frame_window, fit_bounds_left, fit_bounds_top,
+                                       fit_bounds_left, fit_bounds_bottom, 0.1);
+    const int32_t invalid_fit_bounds_margin =
+        state.host->ui_view_fit_bounds(frame_window, fit_bounds_left, fit_bounds_top,
+                                       fit_bounds_right, fit_bounds_bottom, 0.5);
+    const int32_t invalid_fit_bounds_non_finite =
+        state.host->ui_view_fit_bounds(frame_window, std::numeric_limits<double>::quiet_NaN(), fit_bounds_top,
+                                       fit_bounds_right, fit_bounds_bottom, 0.1);
+    double view_after_invalid_fit_scale = 0.0;
+    double view_after_invalid_fit_center_x = 0.0;
+    double view_after_invalid_fit_center_y = 0.0;
+    const int32_t view_after_invalid_fit_scale_read =
+        state.host->ui_view_get_scale(frame_window, &view_after_invalid_fit_scale);
+    const int32_t view_after_invalid_fit_center_read =
+        state.host->ui_view_get_center(frame_window, &view_after_invalid_fit_center_x,
+                                       &view_after_invalid_fit_center_y);
+    const bool view_after_invalid_fit_unchanged =
+        view_after_invalid_fit_scale_read > 0 && view_after_invalid_fit_center_read > 0 &&
+        std::fabs(view_after_invalid_fit_scale - view_scale) <= (std::fabs(view_scale) + 1.0) * 1e-9 &&
+        std::fabs(view_after_invalid_fit_center_x - view_center_x) <= (std::fabs(view_center_x) + 1.0) * 1e-9 &&
+        std::fabs(view_after_invalid_fit_center_y - view_center_y) <= (std::fabs(view_center_y) + 1.0) * 1e-9;
+    const bool view_fit_bounds_invalids_ok =
+        invalid_fit_bounds_handle == -1 && invalid_fit_bounds_inverted == -1 &&
+        invalid_fit_bounds_degenerate == -1 && invalid_fit_bounds_margin == -1 &&
+        invalid_fit_bounds_non_finite == -1 && view_after_invalid_fit_unchanged;
     const bool view_navigation_invalids_ok = invalid_view_set_scale_handle == -1 && invalid_view_set_scale_zero == -1 &&
                                              invalid_view_set_scale_non_finite == -1 &&
                                              invalid_view_set_center_handle == -1 &&
-                                             invalid_view_set_center_non_finite == -1;
+                                             invalid_view_set_center_non_finite == -1 &&
+                                             view_fit_bounds_invalids_ok;
 
     result.frame_window = frame_window;
     result.document_path_length = document_path_length;

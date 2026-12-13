@@ -89,6 +89,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_view_set_layer_display_only` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->ui_view_set_scale` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->ui_view_set_center` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->ui_view_fit_bounds` | Returns `1` after fitting and refreshing the view; returns `-1` for non-finite or degenerate bounds, a margin outside `[0, 0.5)`, an unavailable frame/view/canvas, a non-positive canvas size, or a GUI-thread violation. This member does not use `0`. |
 | `host->ui_aui_restore_maximized_pane` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->overlay_segment` | Returns `1` after drawing and refreshing; returns `-1` for non-finite coordinates/width, negative width, or an unresolved overlay/canvas. It never returns `0`. |
 | `host->overlay_arc` | Returns `1` after drawing and refreshing; returns `-1` for non-finite center/radius/angles, negative radius, or an unresolved overlay/canvas. It never returns `0`. |
@@ -459,6 +460,7 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 | `host->ui_view_set_layer_display_only` | Set a native GAL layer to display-only or normal display. |
 | `host->ui_view_set_scale` | Set a positive finite GAL view scale and refresh. |
 | `host->ui_view_set_center` | Set the GAL view's world-space center in IU and refresh. |
+| `host->ui_view_fit_bounds` | Fit a world-space IU rectangle into the canvas with a per-side margin, then refresh; native VIEW zoom and drawing-boundary clamps still apply. |
 
 ## Structs and enums
 

@@ -26,6 +26,7 @@ on:
       - feature/native-menu-item-snapshot
       - feature/selection-item-bounds
       - feature/selection-identity-validation
+      - feature/view-fit-bounds
       - feature/native-selection-observer-api
       - feature/aui-pane-serialization-maximize
       - feature/aui-pane-presets-icons
