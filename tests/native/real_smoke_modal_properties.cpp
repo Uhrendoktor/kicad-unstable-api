@@ -280,8 +280,10 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
             for (wxWindow* ancestor = event_window; ancestor && used + 1 < sizeof(ancestors);
                  ancestor = ancestor->GetParent()) {
                 const wxClassInfo* info = ancestor->GetClassInfo();
-                const wxScopedCharBuffer utf8 =
-                    wxString(info ? info->GetClassName() : "unknown").utf8_str();
+                wxString ancestor_class("unknown");
+                if (info)
+                    ancestor_class = info->GetClassName();
+                const wxScopedCharBuffer utf8 = ancestor_class.utf8_str();
                 const int written = std::snprintf(
                     ancestors + used, sizeof(ancestors) - used, "%s%s#%d",
                     used ? ">" : "", utf8.data() ? utf8.data() : "unknown", ancestor->GetId());
