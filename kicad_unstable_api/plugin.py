@@ -53,7 +53,10 @@ def _version_key(version: str) -> tuple[int, ...]:
         raise PluginInstallError(
             f"Unsupported KUA version {version!r}; use a dotted numeric version such as 0.1.0."
         )
-    return tuple(int(part) for part in value.lstrip("v").split("."))
+    parts = [int(part) for part in value.lstrip("v").split(".")]
+    while len(parts) > 1 and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
 
 
 def _validate_plugin_id(plugin_id: str) -> str:
@@ -94,7 +97,7 @@ def _normalize_extension_modules(
             or name.startswith(".")
         ):
             raise PluginInstallError(f"Invalid extension module filename: {name!r}")
-        if Path(name).suffix.lower() != expected_suffix:
+        if Path(name).suffix != expected_suffix:
             raise PluginInstallError(
                 f"Extension {name!r} must use the platform module suffix {expected_suffix}."
             )
@@ -156,6 +159,16 @@ def _verify_kua_manifest(install_dir: Path, manifest: dict) -> None:
             raise PluginInstallError(f"Installed KUA proxy is missing or modified: {target}")
         if not backup.is_file() or _modloader.sha256(backup) != item.get("original_sha256"):
             raise PluginInstallError(f"Original KiCad KIFACE backup is missing or modified: {backup}")
+
+
+def _verify_requested_modules(manifest: dict, modules: Sequence[str]) -> None:
+    installed = {item.get("module") for item in manifest.get("modules", [])}
+    requested = set(modules)
+    if installed != requested:
+        raise PluginInstallError(
+            "The requested KIFACE module set differs from the managed installation; "
+            "restore KUA before changing the module set."
+        )
 
 
 def get_installation_info(install_dir: os.PathLike[str] | str) -> dict:
@@ -459,6 +472,7 @@ def install_plugin_now(
         core_action = "installed"
     else:
         _verify_kua_manifest(install_path, current_manifest)
+        _verify_requested_modules(current_manifest, modules)
         current_version = current_manifest.get("kua_version")
         if current_version is None or _version_key(current_version) < _version_key(kua_version):
             result_manifest = _update_kua_installation(
@@ -746,6 +760,7 @@ def schedule_plugin_install(
         needs_core = True
     else:
         _verify_kua_manifest(install_path, manifest)
+        _verify_requested_modules(manifest, modules)
         installed_version = manifest.get("kua_version")
         needs_core = (
             installed_version is None
@@ -769,7 +784,7 @@ def schedule_plugin_install(
         "suffix": module_suffix,
         "host_pids": pids,
         "expected_executables": expected,
-        "restart_command": list(restart_command) if restart_command else None,
+        "restart_command": [str(argument) for argument in restart_command] if restart_command else None,
         "restart_cwd": str(Path(restart_cwd).expanduser().resolve()) if restart_cwd else None,
     }
     request_path = _stage_request(
@@ -812,6 +827,15 @@ def schedule_plugin_uninstall(
         if manifest is None:
             raise PluginInstallError("Cannot uninstall KUA because no managed installation exists.")
         _verify_kua_manifest(install_path, manifest)
+        other_manifests = [
+            path for path in extension_dir.glob(f"{_PLUGIN_MANIFEST_PREFIX}*.json")
+            if path != manifest_path
+        ]
+        if other_manifests:
+            raise PluginInstallError(
+                "Cannot uninstall KUA while other plugin extension manifests remain: "
+                + ", ".join(path.name for path in other_manifests)
+            )
 
     request = {
         "action": "uninstall",
@@ -820,7 +844,7 @@ def schedule_plugin_uninstall(
         "uninstall_kua": bool(uninstall_kua),
         "host_pids": pids,
         "expected_executables": expected,
-        "restart_command": list(restart_command) if restart_command else None,
+        "restart_command": [str(argument) for argument in restart_command] if restart_command else None,
         "restart_cwd": str(Path(restart_cwd).expanduser().resolve()) if restart_cwd else None,
     }
     request_path = _stage_request(request, None, (), "", None)
@@ -860,17 +884,19 @@ def apply_scheduled_request(request_path: os.PathLike[str] | str) -> dict:
             )
         elif action == "uninstall":
             extension_dir = install_path / _EXTENSION_DIRECTORY
-            result = _uninstall_extension_modules(extension_dir, request["plugin_id"])
             if request.get("uninstall_kua"):
                 other_manifests = [
                     path for path in extension_dir.glob(f"{_PLUGIN_MANIFEST_PREFIX}*.json")
                     if path.is_file()
+                    and path != _plugin_manifest_path(extension_dir, request["plugin_id"])
                 ]
                 if other_manifests:
                     raise PluginInstallError(
                         "Cannot uninstall KUA while other plugin extension manifests remain: "
                         + ", ".join(path.name for path in other_manifests)
                     )
+            result = _uninstall_extension_modules(extension_dir, request["plugin_id"])
+            if request.get("uninstall_kua"):
                 result["kua"] = _modloader.uninstall(install_path)
         else:
             raise PluginInstallError(f"Unknown deferred action: {action!r}")
