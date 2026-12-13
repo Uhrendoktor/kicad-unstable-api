@@ -9,6 +9,7 @@ from unittest import mock
 
 from kicad_unstable_api import (
     KiCadHostAdapter,
+    PluginInstallError,
     PluginInstallSchedule,
     register_plugin,
     unregister_plugin,
@@ -104,7 +105,9 @@ class PluginRegistrationTests(unittest.TestCase):
                 uninstall_kua=False,
             )
 
-        self.assertIs(result, scheduled)
+        self.assertTrue(result.scheduled)
+        self.assertEqual(result.helper_pid, scheduled.helper_pid)
+        self.assertIn("Close every open KiCad", result.reason)
         uninstall.assert_called_once_with(
             install_dir=self.install_dir,
             plugin_manifest=self.manifest_path.resolve(),
