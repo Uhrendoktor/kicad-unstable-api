@@ -83,6 +83,8 @@ def _registration_manifest(
 
 
 def _validate_host_adapter(host: KiCadHostAdapter) -> None:
+    if not callable(host.request_shutdown):
+        raise PluginInstallError("KiCad host adapter requires a graceful-shutdown callback.")
     try:
         install_dir = os.fspath(host.install_dir)
     except (AttributeError, TypeError) as exc:
