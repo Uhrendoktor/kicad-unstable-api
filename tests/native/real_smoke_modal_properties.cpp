@@ -225,13 +225,12 @@ class CanvasDoubleClickEventFilter final : public wxEventFilter
         m_probe.second_click_event_filter_id = event.GetId();
         m_probe.second_click_event_filter_x = position.x;
         m_probe.second_click_event_filter_y = position.y;
-        m_probe.second_click_event_position_matched =
-            position.x == m_probe.screen_x && position.y == m_probe.screen_y;
+        m_probe.second_click_event_position_matched = position.x == m_probe.screen_x && position.y == m_probe.screen_y;
 
         char details[192]{};
         std::snprintf(details, sizeof(details),
-                      "seen=1|event_id=%d|x=%d|y=%d|expected_x=%d|expected_y=%d|position_matched=%d",
-                      event.GetId(), position.x, position.y, m_probe.screen_x, m_probe.screen_y,
+                      "seen=1|event_id=%d|x=%d|y=%d|expected_x=%d|expected_y=%d|position_matched=%d", event.GetId(),
+                      position.x, position.y, m_probe.screen_x, m_probe.screen_y,
                       m_probe.second_click_event_position_matched ? 1 : 0);
         record("modal-properties-event-filter", m_editor_kind, details);
 
@@ -424,7 +423,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         DoubleClickProbe click_probe{};
         CanvasDoubleClickTimer click_dispatcher(context->editor_kind, click_probe);
         CanvasDoubleClickEventFilter event_filter(context->editor_kind, click_probe,
-                                                   static_cast<wxWindow*>(context->canvas));
+                                                  static_cast<wxWindow*>(context->canvas));
         wxEvtHandler::AddFilter(&event_filter);
         result.input_dispatched =
             send_properties_double_click(context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
@@ -489,37 +488,36 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     result.selection_restored = frame->GetCurrentSelection().Empty() && !target->IsSelected();
 
     char details[800]{};
-    std::snprintf(details, sizeof(details),
-                  "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
-                  "first_target_selected=%d|second_click_timer_started=%d|second_click_callback_entered=%d|"
-                  "second_click_canvas_available=%d|second_click_event_processed=%d|"
-                  "second_click_event_filter_seen=%d|second_click_event_position_matched=%d|"
-                  "second_click_event_filter_id=%d|second_click_event_filter_x=%d|second_click_event_filter_y=%d|dialog=%d|"
-                  "class=%d|top_level=%d|notebook=%d|identity=%d|"
-                  "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
-                  "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
-                  "page_stale=%d|observer_removed=%d|watchdog=%d",
-                  result.item_found, result.observer_registered, result.input_dispatched,
-                  result.first_click_selection_count, result.first_click_contains_target ? 1 : 0,
-                  result.first_click_target_selected ? 1 : 0, result.second_click_timer_started ? 1 : 0,
-                  result.second_click_callback_entered ? 1 : 0, result.second_click_canvas_available ? 1 : 0,
-                  result.second_click_event_processed ? 1 : 0, result.second_click_event_filter_seen ? 1 : 0,
-                  result.second_click_event_position_matched ? 1 : 0, result.second_click_event_filter_id,
-                  result.second_click_event_filter_x, result.second_click_event_filter_y,
-                  result.dialog_seen, result.dialog_class_matched,
-                  result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
-                  result.page_count_before, result.page_added, result.page_count_after,
-                  result.page_selection == result.page_count_before, result.page_label_matched,
-                  result.selection_restored, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
-                  result.page_stale, result.observer_removed, result.watchdog_fired);
+    std::snprintf(
+        details, sizeof(details),
+        "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
+        "first_target_selected=%d|second_click_timer_started=%d|second_click_callback_entered=%d|"
+        "second_click_canvas_available=%d|second_click_event_processed=%d|"
+        "second_click_event_filter_seen=%d|second_click_event_position_matched=%d|"
+        "second_click_event_filter_id=%d|second_click_event_filter_x=%d|second_click_event_filter_y=%d|dialog=%d|"
+        "class=%d|top_level=%d|notebook=%d|identity=%d|"
+        "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
+        "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
+        "page_stale=%d|observer_removed=%d|watchdog=%d",
+        result.item_found, result.observer_registered, result.input_dispatched, result.first_click_selection_count,
+        result.first_click_contains_target ? 1 : 0, result.first_click_target_selected ? 1 : 0,
+        result.second_click_timer_started ? 1 : 0, result.second_click_callback_entered ? 1 : 0,
+        result.second_click_canvas_available ? 1 : 0, result.second_click_event_processed ? 1 : 0,
+        result.second_click_event_filter_seen ? 1 : 0, result.second_click_event_position_matched ? 1 : 0,
+        result.second_click_event_filter_id, result.second_click_event_filter_x, result.second_click_event_filter_y,
+        result.dialog_seen, result.dialog_class_matched, result.top_level_dialog_found, result.notebook_found,
+        result.notebook_identity_matched, result.page_count_before, result.page_added, result.page_count_after,
+        result.page_selection == result.page_count_before, result.page_label_matched, result.selection_restored,
+        result.dialog_destroyed, result.dialog_stale, result.notebook_stale, result.page_stale, result.observer_removed,
+        result.watchdog_fired);
 
     const bool success = result.item_found && result.observer_registered && result.input_dispatched &&
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
                          result.first_click_target_selected && result.second_click_timer_started &&
                          result.second_click_callback_entered && result.second_click_canvas_available &&
                          result.second_click_event_filter_seen && result.second_click_event_position_matched &&
-                         result.dialog_seen && result.top_level_dialog_found &&
-                         result.notebook_found && result.notebook_identity_matched && result.page_added > 0 &&
+                         result.dialog_seen && result.top_level_dialog_found && result.notebook_found &&
+                         result.notebook_identity_matched && result.page_added > 0 &&
                          result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&
                          result.restored_selection > 0 && result.dialog_destroyed && !result.watchdog_fired &&
