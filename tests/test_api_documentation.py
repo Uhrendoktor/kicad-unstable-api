@@ -129,7 +129,7 @@ class ApiDocumentationTests(unittest.TestCase):
         }
         self.assertEqual(set(members), set(reference_contracts))
         self.assertEqual(len(members), 120)
-        self.assertEqual(len(set(members)), 119)
+        self.assertEqual(len(set(members)), 120)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for name in members:
             with self.subTest(member=name):
