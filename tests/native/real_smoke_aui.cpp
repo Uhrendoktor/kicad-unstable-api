@@ -193,15 +193,14 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     const int32_t centered_pane_state_read =
         pane_center_update > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &centered_pane_state) : -1;
     char pane_center_diagnostics[512]{};
-    std::snprintf(
-        pane_center_diagnostics, sizeof(pane_center_diagnostics),
-        "set=%d|update=%d|read=%d|ok=%d|direction=%d|layer=%d|row=%d|position=%d|docked=%d|floating=%d|"
-        "movable=%d|resizable=%d|floatable=%d|dockable=%d",
-        pane_center_set, pane_center_update, centered_pane_state_read, centered_pane_state.is_ok,
-        centered_pane_state.direction, centered_pane_state.layer, centered_pane_state.row,
-        centered_pane_state.position, centered_pane_state.is_docked, centered_pane_state.is_floating,
-        centered_pane_state.is_movable, centered_pane_state.is_resizable, centered_pane_state.is_floatable,
-        centered_pane_state.is_dockable);
+    std::snprintf(pane_center_diagnostics, sizeof(pane_center_diagnostics),
+                  "set=%d|update=%d|read=%d|ok=%d|direction=%d|layer=%d|row=%d|position=%d|docked=%d|floating=%d|"
+                  "movable=%d|resizable=%d|floatable=%d|dockable=%d",
+                  pane_center_set, pane_center_update, centered_pane_state_read, centered_pane_state.is_ok,
+                  centered_pane_state.direction, centered_pane_state.layer, centered_pane_state.row,
+                  centered_pane_state.position, centered_pane_state.is_docked, centered_pane_state.is_floating,
+                  centered_pane_state.is_movable, centered_pane_state.is_resizable, centered_pane_state.is_floatable,
+                  centered_pane_state.is_dockable);
     record("aui-pane-center-diagnostics", context->editor_kind, pane_center_diagnostics);
     const bool pane_redock_center_ok =
         centered_pane_state_read > 0 && centered_pane_state.direction == KUA_AUI_CENTER &&
@@ -223,15 +222,14 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     const int32_t floating_pane_state_read =
         pane_float_update > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &floating_pane_state) : -1;
     char pane_float_diagnostics[512]{};
-    std::snprintf(
-        pane_float_diagnostics, sizeof(pane_float_diagnostics),
-        "set=%d|update=%d|read=%d|ok=%d|direction=%d|layer=%d|row=%d|position=%d|docked=%d|floating=%d|"
-        "movable=%d|resizable=%d|floatable=%d|dockable=%d",
-        pane_float_set, pane_float_update, floating_pane_state_read, floating_pane_state.is_ok,
-        floating_pane_state.direction, floating_pane_state.layer, floating_pane_state.row,
-        floating_pane_state.position, floating_pane_state.is_docked, floating_pane_state.is_floating,
-        floating_pane_state.is_movable, floating_pane_state.is_resizable, floating_pane_state.is_floatable,
-        floating_pane_state.is_dockable);
+    std::snprintf(pane_float_diagnostics, sizeof(pane_float_diagnostics),
+                  "set=%d|update=%d|read=%d|ok=%d|direction=%d|layer=%d|row=%d|position=%d|docked=%d|floating=%d|"
+                  "movable=%d|resizable=%d|floatable=%d|dockable=%d",
+                  pane_float_set, pane_float_update, floating_pane_state_read, floating_pane_state.is_ok,
+                  floating_pane_state.direction, floating_pane_state.layer, floating_pane_state.row,
+                  floating_pane_state.position, floating_pane_state.is_docked, floating_pane_state.is_floating,
+                  floating_pane_state.is_movable, floating_pane_state.is_resizable, floating_pane_state.is_floatable,
+                  floating_pane_state.is_dockable);
     record("aui-pane-float-diagnostics", context->editor_kind, pane_float_diagnostics);
     const bool pane_redock_float_ok = floating_pane_state_read > 0 && floating_pane_state.is_floating == 1 &&
                                       floating_pane_state.is_docked == 0 &&
@@ -248,16 +246,15 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         pane_float_restore_update > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &float_restored_pane_state)
                                       : -1;
     char pane_float_restore_diagnostics[512]{};
-    std::snprintf(
-        pane_float_restore_diagnostics, sizeof(pane_float_restore_diagnostics),
-        "set=%d|update=%d|read=%d|ok=%d|direction=%d|layer=%d|row=%d|position=%d|docked=%d|floating=%d|"
-        "movable=%d|resizable=%d|floatable=%d|dockable=%d",
-        pane_float_restore, pane_float_restore_update, float_restored_pane_state_read,
-        float_restored_pane_state.is_ok, float_restored_pane_state.direction, float_restored_pane_state.layer,
-        float_restored_pane_state.row, float_restored_pane_state.position, float_restored_pane_state.is_docked,
-        float_restored_pane_state.is_floating, float_restored_pane_state.is_movable,
-        float_restored_pane_state.is_resizable, float_restored_pane_state.is_floatable,
-        float_restored_pane_state.is_dockable);
+    std::snprintf(pane_float_restore_diagnostics, sizeof(pane_float_restore_diagnostics),
+                  "set=%d|update=%d|read=%d|ok=%d|direction=%d|layer=%d|row=%d|position=%d|docked=%d|floating=%d|"
+                  "movable=%d|resizable=%d|floatable=%d|dockable=%d",
+                  pane_float_restore, pane_float_restore_update, float_restored_pane_state_read,
+                  float_restored_pane_state.is_ok, float_restored_pane_state.direction, float_restored_pane_state.layer,
+                  float_restored_pane_state.row, float_restored_pane_state.position,
+                  float_restored_pane_state.is_docked, float_restored_pane_state.is_floating,
+                  float_restored_pane_state.is_movable, float_restored_pane_state.is_resizable,
+                  float_restored_pane_state.is_floatable, float_restored_pane_state.is_dockable);
     record("aui-pane-float-restore-diagnostics", context->editor_kind, pane_float_restore_diagnostics);
     const bool pane_redock_float_restored_ok =
         float_restored_pane_state_read > 0 && float_restored_pane_state.is_floating == 0 &&
