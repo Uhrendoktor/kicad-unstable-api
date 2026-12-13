@@ -214,6 +214,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     CanvasInputProbe probe{state, result, frame_window, canvas_handle, menu, &popup_dismiss_timer};
     CanvasNativeHandlerProbe native_handlers{};
     bool native_handler_removed = false;
+    bool enter_dispatch_result = false;
+    bool leave_dispatch_result = false;
     auto on_enter = [&native_handlers](wxMouseEvent& event) {
         ++native_handlers.enter_count;
         event.Skip();
@@ -285,7 +287,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         // downstream sentinel prove pass-through. Keep the ProcessWindowEvent
         // return value for diagnostics only; it reports consumption, not
         // whether skipped handlers ran, so the sentinel count is authoritative.
-        const bool enter_dispatched = canvas->ProcessWindowEvent(pointer_enter);
+        enter_dispatch_result = canvas->ProcessWindowEvent(pointer_enter);
         const bool enter_passed_to_native = native_handlers.enter_count == native_enter_before_dispatch + 1;
 
         const int native_leave_before_dispatch = native_handlers.leave_count;
@@ -294,7 +296,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         wxMouseEvent pointer_leave(wxEVT_LEAVE_WINDOW);
         pointer_leave.SetEventObject(canvas);
         pointer_leave.SetPosition(first_local);
-        const bool leave_dispatched = canvas->ProcessWindowEvent(pointer_leave);
+        leave_dispatch_result = canvas->ProcessWindowEvent(pointer_leave);
         const bool leave_passed_to_native = native_handlers.leave_count == native_leave_before_dispatch + 1;
 
         wxMouseEvent right_down(wxEVT_RIGHT_DOWN);
@@ -368,7 +370,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   result.pointer_coordinates_ok ? 1 : 0, probe.pointer_enter_seen ? 1 : 0,
                   probe.pointer_leave_seen ? 1 : 0, probe.pointer_enter_coordinates_ok ? 1 : 0,
                   probe.pointer_leave_coordinates_ok ? 1 : 0, native_handlers.enter_count > 0 ? 1 : 0,
-                  native_handlers.leave_count > 0 ? 1 : 0, enter_dispatched ? 1 : 0, leave_dispatched ? 1 : 0,
+                  native_handlers.leave_count > 0 ? 1 : 0, enter_dispatch_result ? 1 : 0, leave_dispatch_result ? 1 : 0,
                   result.right_down_seen ? 1 : 0, result.popup_timer_started ? 1 : 0, result.popup_timer_fired ? 1 : 0,
                   result.popup_result, result.right_down_consumed ? 1 : 0, result.key_down_seen ? 1 : 0,
                   result.key_down_consumed ? 1 : 0, result.unsubscribe_ok ? 1 : 0, result.stale_unsubscribe_result,
