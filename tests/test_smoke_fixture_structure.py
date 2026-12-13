@@ -90,6 +90,18 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             with self.subTest(hidden_boundary_call=hidden_boundary_call):
                 self.assertNotIn(hidden_boundary_call, source)
 
+    def test_modal_properties_fixtures_contain_real_editor_items(self) -> None:
+        schematic = (ROOT / "tests" / "fixtures" / "modal_properties_smoke.kicad_sch").read_text(
+            encoding="utf-8"
+        )
+        board = (ROOT / "tests" / "fixtures" / "modal_properties_smoke.kicad_pcb").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn('(symbol (lib_id "Regulator_Linear:LP3982ILD-3.3")', schematic)
+        self.assertIn('(footprint "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical"', board)
+        self.assertIn('(footprint "Resistor_SMD:R_1206_3216Metric"', board)
+
     def test_no_include_fragment_workaround_is_introduced(self) -> None:
         fragments = (
             list(NATIVE.glob("*real_smoke*.inc"))
