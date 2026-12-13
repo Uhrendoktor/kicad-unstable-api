@@ -149,7 +149,7 @@ jobs:
   # the changed C++ ranges are checked with pinned clang-format 23.1.5.
   # The second Properties click is dispatched by a watchdog-armed wxTimer.
   # The callback entry, target canvas and handler return are distinct diagnostics.
-  # Re-run the exact-source smoke against the formatter's current branch head.
+  # Re-run the exact-source smoke against the current all-platform-green PR head.
   # Modal click evidence is sampled after the deferred native GAL handler returns.
   # The exact-editor smoke opens the checked-in schematic/PCB fixtures explicitly.
   # Package-manager index refresh and dependency installation are separately bounded.
