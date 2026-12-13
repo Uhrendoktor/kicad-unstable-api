@@ -261,21 +261,21 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
         aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
         menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
-        canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0) && modal.item_found &&
-        modal.observer_registered && modal.first_click_selection_count == 1 && modal.first_click_contains_target &&
-        modal.first_click_target_selected && modal.second_click_timer_started && modal.second_click_callback_entered &&
-        modal.second_click_canvas_available && modal.second_click_mouse_click_sent &&
-        modal.second_click_event_filter_seen && modal.second_click_event_object_is_gl_child &&
-        modal.second_click_event_position_matched && modal.second_click_parent_monitor_registered &&
-        modal.second_click_parent_event_seen && modal.second_click_parent_event_is_gl_child &&
-        modal.second_click_parent_event_position_matched && modal.second_click_parent_monitor_removed &&
-        modal.dialog_seen && modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
-        modal.notebook_identity_matched && modal.close_timer_started && modal.close_quasi_modal_observed &&
-        modal.close_end_dialog_shim_called && modal.page_added > 0 &&
-        modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
-        modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
-        modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
-        modal.observer_removed > 0 && modal.fixture_selection_preserved;
+        canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0) &&
+        modal.item_found && modal.observer_registered && modal.first_click_selection_count == 1 &&
+        modal.first_click_contains_target && modal.first_click_target_selected && modal.second_click_timer_started &&
+        modal.second_click_callback_entered && modal.second_click_canvas_available &&
+        modal.second_click_mouse_click_sent && modal.second_click_event_filter_seen &&
+        modal.second_click_event_object_is_gl_child && modal.second_click_event_position_matched &&
+        modal.second_click_parent_monitor_registered && modal.second_click_parent_event_seen &&
+        modal.second_click_parent_event_is_gl_child && modal.second_click_parent_event_position_matched &&
+        modal.second_click_parent_monitor_removed && modal.dialog_seen && modal.dialog_class_matched &&
+        modal.top_level_dialog_found && modal.notebook_found && modal.notebook_identity_matched &&
+        modal.close_timer_started && modal.close_quasi_modal_observed && modal.close_end_dialog_shim_called &&
+        modal.page_added > 0 && modal.page_count_after == modal.page_count_before + 1 &&
+        modal.page_selection == modal.page_count_before && modal.page_label_matched && modal.restored_selection > 0 &&
+        modal.dialog_destroyed && !modal.watchdog_fired && modal.dialog_stale == -1 && modal.notebook_stale == -1 &&
+        modal.page_stale == -1 && modal.observer_removed > 0 && modal.fixture_selection_preserved;
 
     std::snprintf(
         ui_details, sizeof(ui_details),
@@ -372,11 +372,10 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.page_count_after, modal.page_selection == modal.page_count_before ? 1 : 0,
         modal.page_label_matched ? 1 : 0, modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0,
         modal.dialog_stale, modal.notebook_stale, modal.page_stale, modal.observer_removed,
-        modal.watchdog_fired ? 1 : 0, canvas_input.input_ops_ok ? 1 : 0,
-        canvas_input.pointer_move_seen ? 1 : 0, canvas_input.pointer_coordinates_ok ? 1 : 0,
-        canvas_input.right_down_seen ? 1 : 0, canvas_input.popup_result,
-        canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0,
-        canvas_input.callbacks_stopped ? 1 : 0, state.property_grid_event_property);
+        modal.watchdog_fired ? 1 : 0, canvas_input.input_ops_ok ? 1 : 0, canvas_input.pointer_move_seen ? 1 : 0,
+        canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0, canvas_input.popup_result,
+        canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0, canvas_input.callbacks_stopped ? 1 : 0,
+        state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
@@ -529,8 +528,7 @@ class DeferredSmokeTimer final : public wxTimer
         if (progress_dialog_active) {
             m_pending = false;
             m_finished = true;
-            record("native-ui-failed", m_editor_kind,
-                   "load-progress-dialog-remained-visible-at-startup-deadline");
+            record("native-ui-failed", m_editor_kind, "load-progress-dialog-remained-visible-at-startup-deadline");
             return;
         }
 
@@ -538,8 +536,8 @@ class DeferredSmokeTimer final : public wxTimer
         m_finished = true;
 
         char details[192]{};
-        std::snprintf(details, sizeof(details), "attempts=%d|item=%d|progress_wait_attempts=%d",
-                      m_attempts, item_ready ? 1 : 0, m_progress_wait_attempts);
+        std::snprintf(details, sizeof(details), "attempts=%d|item=%d|progress_wait_attempts=%d", m_attempts,
+                      item_ready ? 1 : 0, m_progress_wait_attempts);
         record(item_ready ? "native-ui-document-ready" : "native-ui-document-not-ready", m_editor_kind, details);
 
         run_window_smoke_now(&live_context);
@@ -548,9 +546,7 @@ class DeferredSmokeTimer final : public wxTimer
   private:
     bool visible_load_progress_dialog(char* details, size_t capacity) const
     {
-        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst();
-             node; node = node->GetNext())
-        {
+        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
             wxWindow* window = node->GetData();
             if (!window || window->IsBeingDeleted() || !window->IsShown())
                 continue;

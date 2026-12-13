@@ -438,12 +438,12 @@ class GdkButtonEventMonitor
         if (!self || !event)
             return GDK_FILTER_CONTINUE;
 
-        if (event->type != GDK_BUTTON_PRESS && event->type != GDK_2BUTTON_PRESS &&
-            event->type != GDK_3BUTTON_PRESS && event->type != GDK_BUTTON_RELEASE)
+        if (event->type != GDK_BUTTON_PRESS && event->type != GDK_2BUTTON_PRESS && event->type != GDK_3BUTTON_PRESS &&
+            event->type != GDK_BUTTON_RELEASE)
             return GDK_FILTER_CONTINUE;
 
         const GdkEventButton& button = event->button;
-        const char* type = event->type == GDK_BUTTON_PRESS ? "GDK_BUTTON_PRESS"
+        const char* type = event->type == GDK_BUTTON_PRESS    ? "GDK_BUTTON_PRESS"
                            : event->type == GDK_2BUTTON_PRESS ? "GDK_2BUTTON_PRESS"
                            : event->type == GDK_3BUTTON_PRESS ? "GDK_3BUTTON_PRESS"
                                                               : "GDK_BUTTON_RELEASE";
@@ -460,8 +460,8 @@ class GdkButtonEventMonitor
                       "type=%s|time=%u|button=%u|window=%p|window_user_data=%p|widget_class=%s|"
                       "x=%.2f|y=%.2f|root_x=%.2f|root_y=%.2f|send_event=%d|device=%p",
                       type, button.time, button.button, static_cast<void*>(button.window), window_user_data,
-                      widget_class, button.x, button.y, button.x_root, button.y_root,
-                      button.send_event ? 1 : 0, static_cast<void*>(button.device));
+                      widget_class, button.x, button.y, button.x_root, button.y_root, button.send_event ? 1 : 0,
+                      static_cast<void*>(button.device));
         record("modal-properties-gdk-button-event", self->m_editor_kind, details);
         // Observe native GTK delivery without consuming the event from GAL.
         return GDK_FILTER_CONTINUE;
