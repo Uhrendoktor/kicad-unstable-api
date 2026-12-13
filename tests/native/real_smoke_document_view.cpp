@@ -1,7 +1,6 @@
 #include "real_smoke_test_support.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -9,8 +8,6 @@
 #include <string>
 
 #if defined(KUA_SMOKE_WITH_WX)
-#include <wx/app.h>
-#include <wx/utils.h>
 #if defined(KUA_BUILD_EDITOR_PCB)
 #include <pcb_shape.h>
 #else
@@ -18,61 +15,6 @@
 #include <sch_sheet_path.h>
 #endif
 
-namespace
-{
-
-bool selection_contains(const SELECTION& aSelection, const EDA_ITEM* aItem)
-{
-    if (!aItem)
-        return false;
-
-    for (const EDA_ITEM* item : aSelection.Items()) {
-        if (item == aItem)
-            return true;
-    }
-
-    return false;
-}
-
-bool wait_for_selection_observer_counts(const kua::smoke::SelectionObserverStats& primary,
-                                        const kua::smoke::SelectionObserverStats& secondary,
-                                        int expected_primary_changes, int expected_secondary_changes,
-                                        int32_t expected_primary_count, int32_t expected_secondary_count)
-{
-    if (!wxTheApp)
-        return false;
-
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-
-    while (std::chrono::steady_clock::now() < deadline) {
-        wxTheApp->Yield(true);
-
-        if (primary.changed >= expected_primary_changes && secondary.changed >= expected_secondary_changes &&
-            primary.last_selection_count == expected_primary_count &&
-            secondary.last_selection_count == expected_secondary_count)
-            return true;
-
-        wxMilliSleep(5);
-    }
-
-    return false;
-}
-
-void pump_selection_events_for(int milliseconds)
-{
-    if (!wxTheApp)
-        return;
-
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
-
-    while (std::chrono::steady_clock::now() < deadline) {
-        wxTheApp->Yield(true);
-        wxMilliSleep(5);
-    }
-}
-
-} // namespace
-#endif
 namespace kua::smoke
 {
 
