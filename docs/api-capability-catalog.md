@@ -512,6 +512,11 @@ the frame begins closing, or host shutdown starts. Native `VIEW` and `VIEW_OVERL
 never cross the C ABI. Overlays are view-owned transient drawing; plugins decide what and when to draw.
 
 
+### Native canvas item hit-testing
+
+**Investigated / not implemented:** the pinned [native GAL hit-test audit](native-gal-hit-test-proposal.md) confirms that KiCad has a spatial `VIEW::Query()` broad phase and model-level `EDA_ITEM::HitTest()` geometry test. The current public view accessors are not sufficient for a correct topmost-item contract: `VIEW::Query()` does not filter per-item `HIDDEN` state, the public visibility accessor tests a different flag, and same-layer R-tree results are not explicitly ordered by draw priority. The audit proposes a KiCad-owned hit-test helper that applies hidden-state and actual draw ordering, then a KUA C ABI wrapper that returns copied item UUID/class/document/sheet/layer/bounds values only. No native item hit-test or host-managed hover state is currently implemented. Passive item picking also remains separate from native TOOL_MANAGER dispatch.
+
+
 ### Native preview-context boundary
 
 **Investigated / not implemented:** the pinned [native preview renderer audit](native-preview-renderer-proposal.md) distinguishes Eeschema's internal `SYMBOL_PREVIEW_WIDGET` / `SCH_PREVIEW_PANEL` stack from the PCB footprint preview's one exported but C++-ABI-specific `FOOTPRINT_PREVIEW_PANEL_BASE`. Neither is a safe KUA plug-in ABI: the widgets/renderers are hidden KIFACE implementation classes, while the exported footprint base exposes wxWidgets, STL and KiCad object pointers. KUA should use a KiCad-owned preview service with an independent model, GAL view and opaque preview handle; it must not reuse the active editor view or return native renderer/model pointers. No preview-context API is currently implemented.

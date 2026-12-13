@@ -31,6 +31,7 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - docs/library-browser-provider-proposal.md — pinned KiCad library-tree/chooser/preview source audit and generic upstream provider API proposal.
 - docs/symbol-editor-lifecycle-proposal.md — pinned KIWAY/Symbol Editor lifecycle audit, native LIB_ID open path, save-state limits and KUA wrapper proposal.
 - docs/native-preview-renderer-proposal.md — pinned symbol/footprint preview renderer audit, export/ownership limits and independent preview-context design proposal.
+- docs/native-gal-hit-test-proposal.md — pinned GAL query, EDA_ITEM hit-test, visibility/order audit and safe native item-picking contract proposal.
 - docs/use-case-matrix.md — requirements derived from kicad-blocks, kicad-jlcpcb-interface and kicad-clippy.
 - docs/api/README.md — native extension developer guide: build a C module, implement the ABI lifecycle, schedule GUI work, and handle opaque ownership safely.
 - docs/api/python-plugin-bootstrap.md — install/update KUA and deploy plugin-owned native modules from a running IPC add-on.

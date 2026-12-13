@@ -1,0 +1,140 @@
+# Native GAL item hit-test and hover contract
+
+**Status:** pinned-source audit and integration proposal; no KUA item hit-test or hover-state API is implemented by this document.  
+**Audit baseline:** KiCad source mirror commit [`b7066f886375b186ca8fa469de3a6382f6bba400`](https://github.com/KiCad/kicad-source-mirror/tree/b7066f886375b186ca8fa469de3a6382f6bba400), the exact source revision pinned by the repository's production live-editor workflow.  
+**Scope:** #31, section 3 — native GAL item hit-testing and hover state.
+
+## Decision
+
+KiCad already has the two core pieces for model-item picking:
+
+1. `KIGFX::VIEW::Query(BOX2I, vector<LAYER_ITEM_PAIR>&)` supplies spatial candidates from the visible, non-display-only GAL layers.
+2. `EDA_ITEM::HitTest(VECTOR2I, accuracy)` supplies the model object's native point-hit test, rather than approximating the object's shape with its bounding box.
+
+Those functions make a native hit-test feasible, but a direct KUA implementation using only the currently exposed `VIEW` accessors cannot yet promise correct visual hit-testing. The pinned implementation has two important gaps for a public hit-test contract:
+
+- `VIEW::Hide()` sets a per-item `HIDDEN` flag. The vector `VIEW::Query()` skips hidden layers, but does not explicitly reject per-item `HIDDEN` state. `VIEW::IsVisible()` checks the separate `VISIBLE` bit and therefore is not a sufficient filter for an item hidden with `VIEW::Hide()`. The `VIEW_ITEM_DATA` definition that holds these flags is private to `common/view/view.cpp`; a consumer sees only an incomplete pointer from `VIEW_ITEM::viewPrivData()`.
+- The vector query documents top-to-bottom render order and walks layers in reverse render order, but its per-layer R-tree visitor order is not explicitly sorted by an item's draw priority. Overlapping items on the same layer can therefore require a KiCad-owned ordering helper before KUA can promise that the returned item is always the exact pixel-visible topmost object.
+
+The safe next step is a small KiCad-owned GAL hit-test helper (or equivalent exported view operation) that applies item visibility and actual draw ordering, then returns borrowed candidates only for the duration of a GUI-thread call. KUA can wrap its result as copied UUID/class/document/sheet/layer/bounds values over the existing append-only C ABI. KUA must not return an `EDA_ITEM*`, `VIEW_ITEM*`, `VIEW*` or GAL pointer to an extension.
+
+This is a bounded implementation prerequisite, not a claim that hit-testing or hover state is already available.
+
+## 1. Pinned KiCad source audit
+
+### Spatial candidate query
+
+[`include/view/view.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/view/view.h) declares two `VIEW::Query` overloads:
+
+- The vector overload returns `VIEW::LAYER_ITEM_PAIR` entries containing a borrowed `VIEW_ITEM*` and its GAL layer.
+- The callback overload visits items, but does not provide the layer with each callback and walks the ordered layers in the opposite direction to the vector overload. It is not the appropriate overload for a top-to-bottom pick result.
+
+The vector overload's documentation says results are sorted according to rendering order, with objects on top returned first. In the pinned implementation, [`common/view/view.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/view/view.cpp#L743-L770) iterates `m_orderedLayers.rbegin()`, skips layers marked display-only or invisible, and asks each layer's R-tree for objects intersecting the requested `BOX2I`. This is an efficient broad phase: the caller should query a small box around the pointer, not scan the full view.
+
+The query can return the same `VIEW_ITEM*` more than once when an item is rendered on multiple layers. A hit-test wrapper must deduplicate candidates by native pointer during the call, retaining the first layer reported for that item. The pointer is only a temporary deduplication key; it must never be cached in extension state or copied across the C ABI.
+
+[`include/view/view_rtree.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/view/view_rtree.h) shows that the R-tree query is a bounding-box candidate search. It is not a geometric point-hit test. The broad phase must therefore be followed by the item's own hit-test method.
+
+### Exact model-item test and copied identity
+
+[`include/eda_item.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/eda_item.h) declares:
+
+- `EDA_ITEM::HitTest(const VECTOR2I&, int accuracy)` for a native point test;
+- `EDA_ITEM::GetBoundingBox()` for an orthogonal model-space bounding box;
+- the immutable `m_Uuid` KIID and runtime `GetClass()` identity.
+
+The base `HitTest` implementation returns false; concrete schematic and board item classes override it where their geometry is pickable. A wrapper must test an actual `EDA_ITEM`, not arbitrary `VIEW_ITEM` helpers such as selection rectangles, menus, floating overlays or preview groups. Use the item's native geometry test after the spatial query; do not treat a bounding-box intersection as a successful hit.
+
+KUA already has useful local precedents in `src/editor_api.cpp`: `find_editor_view()` resolves the registered primary editor view and verifies that the canvas still references it; `ui_selection_get_item_identity()` copies KIID, runtime class, root document UUID and the available Eeschema sheet path; `ui_selection_get_item_bounds()` returns a native `BOX2I` as scalar IU coordinates. A hit-test API should reuse the same validated frame access and UTF-8 bounded-buffer conventions, rather than introducing a second handle registry or a persistent native item handle.
+
+For Eeschema, a hit result belongs to the active `SCH_EDIT_FRAME` sheet context. Where a unique sheet-instance path is available, copy the active `SCH_SHEET_PATH::Path()` as a KIID path; when the item's sheet context cannot be resolved uniquely, report an explicit ambiguous/empty path rather than inventing one. For PCB Editor, return the board's root UUID and an empty sheet path, matching the document-identity contract already used by KUA.
+
+### Visibility and ordering caveats
+
+The `VIEW_ITEM_DATA` class is defined inside [`common/view/view.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/view/view.cpp#L61-L105), not in the public view headers. It stores distinct `VISIBLE`, `HIDDEN` and `OVERLAY_HIDDEN` state. The public `VIEW::IsVisible()` accessor tests only `VISIBLE`; `VIEW::IsHiddenOnOverlay()` tests only `OVERLAY_HIDDEN`. The pinned `VIEW::Hide()` implementation sets `HIDDEN`, while the vector `VIEW::Query()` filters layer visibility but has no per-item hidden-state test. A hit-test implementation that returns such a candidate could report an object which the user cannot currently see.
+
+The view data also stores `m_drawPriority`, but the vector-query implementation relies on R-tree traversal within a layer and does not explicitly sort those same-layer candidates by that priority. Layer order alone is not enough to prove the precise stacking order of every overlapping item.
+
+These are reasons to add a narrowly scoped KiCad helper rather than access private view data, depend on implementation layout, infer hidden state from a different flag, or promise stronger ordering than the native query provides. A suitable upstream contract would be something like `VIEW::HitTest(point, accuracy, results)` or `VIEW::QueryHitTest(rect, point, accuracy, results)`, implemented inside KiCad where `VIEW_ITEM_DATA` and the real draw ordering are available. It should return only currently hit-testable model items in actual visual order, including a layer ID and borrowed item pointer for the duration of the call.
+
+## 2. Recommended KUA C ABI
+
+After KiCad provides the visibility/order helper, KUA can add one append-only host-table function. An illustrative signature is:
+
+```c
+int32_t ui_canvas_hit_test(
+    uint64_t editor_frame_handle,
+    double world_x, double world_y,
+    int32_t accuracy_iu,
+    char* item_uuid, uint32_t item_uuid_capacity,
+    char* item_class, uint32_t item_class_capacity,
+    char* document_uuid, uint32_t document_uuid_capacity,
+    char* sheet_path, uint32_t sheet_path_capacity,
+    int32_t* view_layer,
+    int32_t* has_bounds,
+    double* left, double* top, double* right, double* bottom);
+```
+
+The exact parameter grouping can be refined during implementation; the semantic contract should be fixed first:
+
+- Input coordinates are world-space KiCad IU values. The existing canvas input callback already supplies these coordinates; other callers can use `ui_view_to_world()`. The wrapper rounds the finite double point to native integer IU coordinates only after checking representable range.
+- `accuracy_iu` is a non-negative integer IU tolerance passed to the native `EDA_ITEM::HitTest()`. The broad-phase query rectangle must be expanded by at least that tolerance, with checked/saturating coordinate arithmetic so a point near integer limits cannot overflow.
+- Return `1` for one model item hit, `0` for no model item at the point, and `-1` for invalid handles, malformed values, invalid output pointers/ranges or insufficient buffers.
+- Return the first distinct exact hit in the order supplied by KiCad's authoritative hit-test helper. Include the GAL layer from the helper so an extension can diagnose or style layer-specific interactions.
+- Copy UUID, runtime class, document UUID, optional/ambiguous sheet path and the item's native bounding box into caller-owned outputs. Set `has_bounds` to distinguish a valid box from an item whose bounds are unavailable.
+- Do not return or retain a native item pointer. The UUID/class tuple is a snapshot, not a durable object handle; callers must re-query before acting on a later pointer event.
+- Validate all output pointer ranges for overlap and all string capacities before writing any output. Invalid input must leave caller buffers unchanged. A no-hit result should not partially populate output fields.
+- Run only on the owning editor GUI thread and reject Symbol Editor, stale, foreign or closing editor handles consistently with the existing primary-frame document/view functions.
+
+A hit-test call is a read-only query. It must not change native selection, hover flags, view state, the modified bit, undo history, active tool or event propagation.
+
+### Hover and context-menu use
+
+Do not create a second mouse/key injection path or a global KUA hover registry. The extension can consume the existing canvas pointer-move callbacks from PR #82, call `ui_canvas_hit_test()` with the callback's world coordinates, and compare the returned item UUID with the previous UUID it owns for that editor. On an identity transition, the extension can update its own GAL overlay and use the existing native popup-menu API on right-click. This keeps pointer delivery, model picking, hover presentation and menu display as separate operations.
+
+A later optional hover helper could coalesce repeated pointer-move queries inside KiCad, but it should be justified by profiling and must retain the same opaque-handle, GUI-thread and callback-cancellation guarantees.
+
+This passive hit-test is not native tool dispatch. It does not activate selection, move, snap, drag, place or commit operations. TOOL_MANAGER/ACTION_MANAGER integration remains a separate requirement under #3 and #31.
+
+## 3. Implementation sequence
+
+1. **Add the missing KiCad view helper.** Expose a small exported operation that checks per-item `HIDDEN` state and returns true visual ordering, including same-layer draw priority. Do not expose `VIEW_ITEM_DATA` or its flags as a public layout.
+2. **Implement the KUA bridge.** Reuse `find_editor_view()`, current document identity logic and UTF-8 output helpers. Keep temporary candidate pointers inside one GUI-thread call; deduplicate items rendered on multiple layers.
+3. **Wire pointer hover in the extension.** Use PR #82's pointer callback and the copied hit-test result. Track only UUID values and update the extension-owned overlay when the identity changes.
+4. **Keep tool operations separate.** Once a native TOOL_MANAGER adapter exists, it can decide how a hit-test result is used for native selection or actions. Do not implement those operations in the passive query.
+
+If upstream KiCad cannot provide the visibility and stacking guarantees, KUA should expose a documented candidate-query API instead and must not describe it as exact topmost-item hit-testing.
+
+## 4. Acceptance tests
+
+The pinned live Eeschema and PCB Editor smoke should exercise all of the following against real model objects:
+
+- Hit a known visible schematic item and PCB item at a point inside their native geometry. Compare UUID, runtime class, root document identity, available sheet path, GAL layer and `GetBoundingBox()` values against the same native object.
+- Probe a point inside the item's bounding box but outside its geometry; the native `HitTest()` must reject it.
+- Probe outside the document, between items and on a non-model GAL helper; return no hit without writing caller outputs.
+- Probe overlapping items on different GAL layers and on the same layer; verify the authoritative KiCad visual order, not merely the first R-tree candidate.
+- Add an item to multiple rendering layers; verify that it appears only once in the hit result.
+- Hide an item with `VIEW::Hide()`, hide its layer, and mark a layer display-only; none of those cases may produce a user-visible hit.
+- Verify zero and positive accuracy radii, fractional world coordinates, negative coordinates and near-limit coordinates without integer overflow.
+- Reject stale/foreign editor handles, NaN/infinite coordinates, negative/overflowing accuracy, overlapping output ranges and undersized string buffers with no partial writes.
+- Repeat mouse movement over the same object and across object boundaries; verify stable UUID identity and overlay transitions without modifying selection or document state.
+- Close the frame, destroy subscriptions, unload the extension and shut down KIFACE; verify stale handles/callbacks are rejected and graceful shutdown remains clean.
+
+Run the exact-source production proxy compile, Eeschema/PCB live smoke and graceful KIFACE shutdown, plus the Ubuntu/Windows/macOS C ABI and adapter matrix. A unit test over fabricated `VIEW_ITEM` objects is useful for helper logic but cannot replace the real-editor acceptance test.
+
+## Pinned source references
+
+All paths below refer to KiCad source mirror revision `b7066f886375b186ca8fa469de3a6382f6bba400`.
+
+- [`VIEW::Query` declarations and ordering contract](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/view/view.h#L115-L139)
+- [Vector-query layer traversal, display-only and layer-visibility filtering](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/view/view.cpp#L743-L770)
+- [Callback-query traversal direction](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/view/view.cpp#L774-L788)
+- [GAL R-tree rectangle candidate query](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/view/view_rtree.h#L82-L126)
+- [`VIEW_ITEM_DATA` visibility and draw-priority storage](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/view/view.cpp#L61-L105)
+- [`VIEW::Hide`, `IsVisible` and `IsHiddenOnOverlay`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/view/view.cpp#L2575-L2614)
+- [`VIEW::IsVisible` declaration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/view/view.h#L153-L165)
+- [`VIEW_ITEM` model-type flags and view bounding box](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/view/view_item.h)
+- [Native `EDA_ITEM::HitTest` overloads, bounding box and identity](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/eda_item.h#L300-L360)
+- [Eeschema current sheet access](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_edit_frame.h#L468-L486) and [sheet UUID-path access](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_sheet_path.h#L410-L430)
+- [KUA's validated editor-view resolver and document identity helper](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/editor_api.cpp)
+- [KUA's current public C ABI](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/include/kicad_unstable_api/extension_api.h)
