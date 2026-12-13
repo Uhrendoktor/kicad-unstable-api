@@ -50,6 +50,8 @@ int32_t ui_aui_pane_set_floating_geometry(uint64_t manager_handle, uint64_t wind
 
 int32_t ui_aui_pane_set_flags(uint64_t manager_handle, uint64_t window_handle,
                               uint32_t flag_mask, uint32_t flag_values);
+int32_t ui_aui_pane_set_dock_location(uint64_t manager_handle, uint64_t window_handle, uint32_t direction,
+                                      int32_t layer, int32_t row, int32_t position);
 
 int32_t ui_aui_save_pane_info(uint64_t manager_handle, uint64_t window_handle,
                                char* buffer, uint32_t capacity);

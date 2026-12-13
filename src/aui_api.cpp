@@ -259,6 +259,50 @@ int32_t ui_aui_pane_set_flags(uint64_t manager_handle, uint64_t window_handle,
     return 1;
 }
 
+int32_t ui_aui_pane_set_dock_location(uint64_t manager_handle, uint64_t window_handle, uint32_t direction,
+                                      int32_t layer, int32_t row, int32_t position)
+{
+    if (direction > KUA_AUI_FLOATING || layer < 0 || row < 0 || position < 0 ||
+        (direction == KUA_AUI_CENTER && (layer != 0 || row != 0 || position != 0)))
+        return -1;
+
+    wxAuiPaneInfo* pane = nullptr;
+    wxAuiManager* manager = nullptr;
+    const int32_t found = find_aui_pane(manager_handle, window_handle, &pane, &manager);
+    if (found <= 0)
+        return found;
+    if (!manager)
+        return -1;
+
+    switch (direction) {
+    case KUA_AUI_LEFT:
+        pane->Dock().Left();
+        break;
+    case KUA_AUI_RIGHT:
+        pane->Dock().Right();
+        break;
+    case KUA_AUI_TOP:
+        pane->Dock().Top();
+        break;
+    case KUA_AUI_BOTTOM:
+        pane->Dock().Bottom();
+        break;
+    case KUA_AUI_CENTER:
+        pane->Dock().Center();
+        break;
+    case KUA_AUI_FLOATING:
+        pane->Float();
+        break;
+    default:
+        return -1;
+    }
+
+    // Keep the native manager update explicit so multiple pane mutations can
+    // be batched before the caller applies the resulting layout.
+    pane->Layer(layer).Row(row).Position(position);
+    return 1;
+}
+
 int32_t ui_aui_save_pane_info(uint64_t manager_handle, uint64_t window_handle,
                                char* buffer, uint32_t capacity)
 {
