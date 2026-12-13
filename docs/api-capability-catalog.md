@@ -501,6 +501,12 @@ stale/foreign handles, invalid arguments and non-finite coordinates. Native `VIE
 `VIEW_OVERLAY` pointers remain host-owned and never cross the C ABI. Overlays are view-owned
 transient drawing; plugins decide what and when to draw.
 
+
+### Native preview-context boundary
+
+**Investigated / not implemented:** the pinned [native preview renderer audit](native-preview-renderer-proposal.md) distinguishes Eeschema's internal `SYMBOL_PREVIEW_WIDGET` / `SCH_PREVIEW_PANEL` stack from the PCB footprint preview's one exported but C++-ABI-specific `FOOTPRINT_PREVIEW_PANEL_BASE`. Neither is a safe KUA plug-in ABI: the widgets/renderers are hidden KIFACE implementation classes, while the exported footprint base exposes wxWidgets, STL and KiCad object pointers. KUA should use a KiCad-owned preview service with an independent model, GAL view and opaque preview handle; it must not reuse the active editor view or return native renderer/model pointers. No preview-context API is currently implemented.
+
+
 ## 11. Libraries and native analysis
 
 Expose existing APIs as required:
