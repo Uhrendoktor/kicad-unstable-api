@@ -427,6 +427,8 @@ class DeferredSmokeTimer final : public wxTimer
         m_frame = wxWeakRef<wxWindow>(static_cast<wxWindow*>(context.frame));
         m_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
         m_attempts = 0;
+        m_progress_wait_attempts = 0;
+        m_progress_wait_announced = false;
         m_pending = true;
 
         record("native-ui-deferred", m_editor_kind, "waiting-for-command-line-document");
@@ -494,24 +496,77 @@ class DeferredSmokeTimer final : public wxTimer
 
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
-        if (!item_ready && std::chrono::steady_clock::now() < m_deadline) {
-            // Do not block the startup stack. single_top.cpp opens the
-            // command-line document only after its initial wxSafeYield().
+
+        char progress_details[192]{};
+        const bool progress_dialog_active = visible_load_progress_dialog(progress_details, sizeof(progress_details));
+        if (progress_dialog_active) {
+            ++m_progress_wait_attempts;
+            if (!m_progress_wait_announced) {
+                record("native-ui-waiting-for-load-progress", m_editor_kind, progress_details);
+                m_progress_wait_announced = true;
+            }
+        }
+
+        // A PCB footprint can enter BOARD before LoadBoard() has finished its
+        // connectivity/cache pipeline. Its WX_PROGRESS_REPORTER remains a
+        // top-level wxProgressDialog and disables editor input while it pumps
+        // events. Do not start any native UI tests until that real load dialog
+        // has hidden; item presence alone is not editor-startup readiness.
+        if ((!item_ready || progress_dialog_active) && std::chrono::steady_clock::now() < m_deadline) {
             StartOnce(100);
+            return;
+        }
+
+        if (progress_dialog_active) {
+            m_pending = false;
+            m_finished = true;
+            record("native-ui-failed", m_editor_kind,
+                   "load-progress-dialog-remained-visible-at-startup-deadline");
             return;
         }
 
         m_pending = false;
         m_finished = true;
 
-        char details[128]{};
-        std::snprintf(details, sizeof(details), "attempts=%d|item=%d", m_attempts, item_ready ? 1 : 0);
+        char details[192]{};
+        std::snprintf(details, sizeof(details), "attempts=%d|item=%d|progress_wait_attempts=%d",
+                      m_attempts, item_ready ? 1 : 0, m_progress_wait_attempts);
         record(item_ready ? "native-ui-document-ready" : "native-ui-document-not-ready", m_editor_kind, details);
 
         run_window_smoke_now(&live_context);
     }
 
   private:
+    bool visible_load_progress_dialog(char* details, size_t capacity) const
+    {
+        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst();
+             node; node = node->GetNext())
+        {
+            wxWindow* window = node->GetData();
+            if (!window || window->IsBeingDeleted() || !window->IsShown())
+                continue;
+
+            const wxClassInfo* info = window->GetClassInfo();
+            if (!info)
+                continue;
+
+            const wxString class_name = info->GetClassName();
+            if (class_name != wxT("wxProgressDialog") && class_name != wxT("wxGenericProgressDialog"))
+                continue;
+
+            const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
+            const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
+            if (details && capacity > 0) {
+                std::snprintf(details, capacity, "class=%s|id=%d|name=%s|shown=1",
+                              class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
+                              name_utf8.data() ? name_utf8.data() : "");
+            }
+            return true;
+        }
+
+        return false;
+    }
+
     bool dismiss_startup_wizard() const
     {
         for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
@@ -557,6 +612,8 @@ class DeferredSmokeTimer final : public wxTimer
     wxWeakRef<wxWindow> m_frame;
     std::chrono::steady_clock::time_point m_deadline{};
     int m_attempts{};
+    int m_progress_wait_attempts{};
+    bool m_progress_wait_announced{};
     bool m_pending{};
     bool m_finished{};
 };
