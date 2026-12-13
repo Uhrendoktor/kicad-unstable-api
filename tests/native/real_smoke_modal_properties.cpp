@@ -463,6 +463,7 @@ class GdkButtonEventMonitor
                       widget_class, button.x, button.y, button.x_root, button.y_root,
                       button.send_event ? 1 : 0, static_cast<void*>(button.device));
         record("modal-properties-gdk-button-event", self->m_editor_kind, details);
+        // Observe native GTK delivery without consuming the event from GAL.
         return GDK_FILTER_CONTINUE;
     }
 
