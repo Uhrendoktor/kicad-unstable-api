@@ -25,14 +25,34 @@ struct CanvasInputProbe
     uint64_t menu_handle{};
     wxTimer* popup_dismiss_timer{};
     int callback_count{};
+    bool pointer_enter_seen{};
+    bool pointer_leave_seen{};
+    bool pointer_enter_coordinates_ok{};
+    bool pointer_leave_coordinates_ok{};
 };
 
 struct CanvasNativeHandlerProbe
 {
+    int enter_count{};
+    int leave_count{};
     int motion_count{};
     int right_down_count{};
     int key_down_count{};
 };
+
+bool pointer_event_coordinates_match(CanvasInputProbe& probe, const KUA_UiCanvasInputEvent* event)
+{
+    if (!event || event->screen_x < 0 || event->screen_y < 0)
+        return false;
+
+    double expected_world_x = 0.0;
+    double expected_world_y = 0.0;
+    const int32_t transform_result = probe.runtime.host->ui_view_to_world(
+        probe.frame_handle, 1, event->canvas_x, event->canvas_y, &expected_world_x, &expected_world_y);
+
+    return transform_result == 1 && std::abs(expected_world_x - event->world_x) < 1e-6 &&
+           std::abs(expected_world_y - event->world_y) < 1e-6;
+}
 
 class CanvasPopupDismissTimer final : public wxTimer
 {
@@ -79,16 +99,21 @@ int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* eve
 
     ++probe->callback_count;
 
+    if (event->event_kind == KUA_UI_CANVAS_POINTER_ENTER) {
+        probe->pointer_enter_seen = true;
+        probe->pointer_enter_coordinates_ok = pointer_event_coordinates_match(*probe, event);
+        return 0; // Hover-boundary notifications must preserve normal KiCad handling.
+    }
+
+    if (event->event_kind == KUA_UI_CANVAS_POINTER_LEAVE) {
+        probe->pointer_leave_seen = true;
+        probe->pointer_leave_coordinates_ok = pointer_event_coordinates_match(*probe, event);
+        return 0; // Hover-boundary notifications must preserve normal KiCad handling.
+    }
+
     if (event->event_kind == KUA_UI_CANVAS_POINTER_MOVE) {
         probe->result.pointer_move_seen = true;
-
-        double expected_world_x = 0.0;
-        double expected_world_y = 0.0;
-        const int32_t transform_result = probe->runtime.host->ui_view_to_world(
-            probe->frame_handle, 1, event->canvas_x, event->canvas_y, &expected_world_x, &expected_world_y);
-        probe->result.pointer_coordinates_ok = transform_result == 1 && event->screen_x >= 0 && event->screen_y >= 0 &&
-                                               std::abs(expected_world_x - event->world_x) < 1e-6 &&
-                                               std::abs(expected_world_y - event->world_y) < 1e-6;
+        probe->result.pointer_coordinates_ok = pointer_event_coordinates_match(*probe, event);
         return 0; // Default behavior: preserve KiCad's native canvas handling.
     }
 
@@ -189,6 +214,16 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     CanvasInputProbe probe{state, result, frame_window, canvas_handle, menu, &popup_dismiss_timer};
     CanvasNativeHandlerProbe native_handlers{};
     bool native_handler_removed = false;
+    bool enter_dispatch_result = false;
+    bool leave_dispatch_result = false;
+    auto on_enter = [&native_handlers](wxMouseEvent& event) {
+        ++native_handlers.enter_count;
+        event.Skip();
+    };
+    auto on_leave = [&native_handlers](wxMouseEvent& event) {
+        ++native_handlers.leave_count;
+        event.Skip();
+    };
     auto on_motion = [&native_handlers](wxMouseEvent& event) {
         ++native_handlers.motion_count;
         event.Skip();
@@ -205,6 +240,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     // wxWidgets dynamic handlers are LIFO. Bind this sentinel first so the
     // KUA handlers installed by subscribe run before it: consumed input stops
     // at KUA, while pass-through input reaches the sentinel.
+    canvas->Bind(wxEVT_ENTER_WINDOW, on_enter);
+    canvas->Bind(wxEVT_LEAVE_WINDOW, on_leave);
     canvas->Bind(wxEVT_MOTION, on_motion);
     canvas->Bind(wxEVT_RIGHT_DOWN, on_right_down);
     canvas->Bind(wxEVT_KEY_DOWN, on_key_down);
@@ -237,6 +274,30 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         motion.SetPosition(first_local);
         const bool motion_dispatched = canvas->ProcessWindowEvent(motion);
         const bool motion_passed_to_native = native_handlers.motion_count == native_motion_before_dispatch + 1;
+
+        // Dispatch return values are recorded separately from delivery: the downstream
+        // wx handler sentinel is the assertion that an unconsumed event propagated.
+        const int native_enter_before_dispatch = native_handlers.enter_count;
+        probe.pointer_enter_seen = false;
+        probe.pointer_enter_coordinates_ok = false;
+        wxMouseEvent pointer_enter(wxEVT_ENTER_WINDOW);
+        pointer_enter.SetEventObject(canvas);
+        pointer_enter.SetPosition(first_local);
+        // Both handlers intentionally call Skip(): callback delivery and the
+        // downstream sentinel prove pass-through. Keep the ProcessWindowEvent
+        // return value for diagnostics only; it reports consumption, not
+        // whether skipped handlers ran, so the sentinel count is authoritative.
+        enter_dispatch_result = canvas->ProcessWindowEvent(pointer_enter);
+        const bool enter_passed_to_native = native_handlers.enter_count == native_enter_before_dispatch + 1;
+
+        const int native_leave_before_dispatch = native_handlers.leave_count;
+        probe.pointer_leave_seen = false;
+        probe.pointer_leave_coordinates_ok = false;
+        wxMouseEvent pointer_leave(wxEVT_LEAVE_WINDOW);
+        pointer_leave.SetEventObject(canvas);
+        pointer_leave.SetPosition(first_local);
+        leave_dispatch_result = canvas->ProcessWindowEvent(pointer_leave);
+        const bool leave_passed_to_native = native_handlers.leave_count == native_leave_before_dispatch + 1;
 
         wxMouseEvent right_down(wxEVT_RIGHT_DOWN);
         right_down.SetEventObject(canvas);
@@ -271,42 +332,52 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         result.callbacks_stopped = probe.callback_count == callback_count_before_unsubscribe;
 
         result.input_ops_ok = result.subscription_registered && motion_dispatched && motion_passed_to_native &&
-                              result.pointer_move_seen && result.pointer_coordinates_ok && right_down_dispatched &&
-                              result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
-                              result.popup_result == 1 && result.right_down_consumed &&
-                              right_down_stopped_before_native && key_dispatched && result.key_down_seen &&
-                              result.key_down_consumed && key_stopped_before_native && result.unsubscribe_ok &&
-                              result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
-                              result.callbacks_stopped;
+                              result.pointer_move_seen && result.pointer_coordinates_ok && probe.pointer_enter_seen &&
+                              probe.pointer_enter_coordinates_ok && enter_passed_to_native &&
+                              probe.pointer_leave_seen && probe.pointer_leave_coordinates_ok &&
+                              leave_passed_to_native && right_down_dispatched && result.right_down_seen &&
+                              result.popup_timer_started && result.popup_timer_fired && result.popup_result == 1 &&
+                              result.right_down_consumed && right_down_stopped_before_native && key_dispatched &&
+                              result.key_down_seen && result.key_down_consumed && key_stopped_before_native &&
+                              result.unsubscribe_ok && result.stale_unsubscribe_result == -1 &&
+                              moved_after_unsubscribe && result.callbacks_stopped;
     }
 
+    const bool enter_handler_removed = canvas->Unbind(wxEVT_ENTER_WINDOW, on_enter);
+    const bool leave_handler_removed = canvas->Unbind(wxEVT_LEAVE_WINDOW, on_leave);
     const bool motion_handler_removed = canvas->Unbind(wxEVT_MOTION, on_motion);
     const bool right_handler_removed = canvas->Unbind(wxEVT_RIGHT_DOWN, on_right_down);
     const bool key_handler_removed = canvas->Unbind(wxEVT_KEY_DOWN, on_key_down);
-    native_handler_removed = motion_handler_removed && right_handler_removed && key_handler_removed;
+    native_handler_removed = enter_handler_removed && leave_handler_removed && motion_handler_removed &&
+                             right_handler_removed && key_handler_removed;
     result.input_ops_ok = result.input_ops_ok && native_handler_removed;
 
     const int32_t menu_destroyed = menu ? state.host->ui_menu_destroy(menu) : -1;
     const int32_t stale_menu_count = menu ? state.host->ui_menu_get_item_count(menu) : -2;
     result.input_ops_ok = result.input_ops_ok && menu_destroyed == 1 && stale_menu_count == -1;
 
-    char details[512]{};
+    char details[768]{};
     std::snprintf(details, sizeof(details),
-                  "subscribed=%d|hit_test=%d|move=%d|coordinates=%d|right_down=%d|popup_timer=%d|"
+                  "subscribed=%d|hit_test=%d|move=%d|coordinates=%d|pointer_enter=%d|pointer_leave=%d|"
+                  "enter_coordinates=%d|leave_coordinates=%d|enter_passed=%d|leave_passed=%d|"
+                  "enter_event_result=%d|leave_event_result=%d|right_down=%d|popup_timer=%d|"
                   "popup_timer_fired=%d|popup_result=%d|right_consumed=%d|key_down=%d|"
                   "key_consumed=%d|unsubscribed=%d|stale_unsubscribe=%d|callbacks_stopped=%d|"
                   "mouse_move_generated=%d|right_click_generated=%d|key_generated=%d|"
                   "native_motion=%d|native_right_down=%d|native_key_down=%d|handler_removed=%d|"
                   "menu_destroyed=%d|stale_menu=%d|callbacks=%d|input_ok=%d",
                   result.subscription_registered ? 1 : 0, result.hit_test_ok ? 1 : 0, result.pointer_move_seen ? 1 : 0,
-                  result.pointer_coordinates_ok ? 1 : 0, result.right_down_seen ? 1 : 0,
-                  result.popup_timer_started ? 1 : 0, result.popup_timer_fired ? 1 : 0, result.popup_result,
-                  result.right_down_consumed ? 1 : 0, result.key_down_seen ? 1 : 0, result.key_down_consumed ? 1 : 0,
-                  result.unsubscribe_ok ? 1 : 0, result.stale_unsubscribe_result, result.callbacks_stopped ? 1 : 0,
-                  result.mouse_move_generated ? 1 : 0, result.right_click_generated ? 1 : 0,
-                  result.key_generated ? 1 : 0, native_handlers.motion_count, native_handlers.right_down_count,
-                  native_handlers.key_down_count, native_handler_removed ? 1 : 0, menu_destroyed, stale_menu_count,
-                  probe.callback_count, result.input_ops_ok ? 1 : 0);
+                  result.pointer_coordinates_ok ? 1 : 0, probe.pointer_enter_seen ? 1 : 0,
+                  probe.pointer_leave_seen ? 1 : 0, probe.pointer_enter_coordinates_ok ? 1 : 0,
+                  probe.pointer_leave_coordinates_ok ? 1 : 0, native_handlers.enter_count > 0 ? 1 : 0,
+                  native_handlers.leave_count > 0 ? 1 : 0, enter_dispatch_result ? 1 : 0, leave_dispatch_result ? 1 : 0,
+                  result.right_down_seen ? 1 : 0, result.popup_timer_started ? 1 : 0, result.popup_timer_fired ? 1 : 0,
+                  result.popup_result, result.right_down_consumed ? 1 : 0, result.key_down_seen ? 1 : 0,
+                  result.key_down_consumed ? 1 : 0, result.unsubscribe_ok ? 1 : 0, result.stale_unsubscribe_result,
+                  result.callbacks_stopped ? 1 : 0, result.mouse_move_generated ? 1 : 0,
+                  result.right_click_generated ? 1 : 0, result.key_generated ? 1 : 0, native_handlers.motion_count,
+                  native_handlers.right_down_count, native_handlers.key_down_count, native_handler_removed ? 1 : 0,
+                  menu_destroyed, stale_menu_count, probe.callback_count, result.input_ops_ok ? 1 : 0);
     record(result.input_ops_ok ? "canvas-input-smoke-ok" : "canvas-input-smoke-failed",
            context ? context->editor_kind : KUA_EDITOR_UNKNOWN, details);
 #else
