@@ -22,6 +22,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <limits>
 #include <string>
@@ -91,6 +93,23 @@ bool resolve_selection_editor_frame(uint64_t editor_frame_handle,
 
     *frame_out = static_cast<EDA_DRAW_FRAME*>(access.frame);
     return *frame_out != nullptr;
+}
+
+bool output_ranges_overlap(const void* first, size_t first_size, const void* second, size_t second_size)
+{
+    if (!first || !second || first_size == 0 || second_size == 0)
+        return false;
+
+    const std::uintptr_t first_begin = reinterpret_cast<std::uintptr_t>(first);
+    const std::uintptr_t second_begin = reinterpret_cast<std::uintptr_t>(second);
+    const std::uintptr_t maximum = std::numeric_limits<std::uintptr_t>::max();
+
+    if (first_size > maximum - first_begin || second_size > maximum - second_begin)
+        return true;
+
+    const std::uintptr_t first_end = first_begin + first_size;
+    const std::uintptr_t second_end = second_begin + second_size;
+    return first_begin < second_end && second_begin < first_end;
 }
 
 bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame,
@@ -355,6 +374,52 @@ int32_t ui_selection_get_item_identity(
         !detail::write_string_exact(document_uuid_value, document_uuid, document_uuid_capacity) ||
         !detail::write_string_exact(sheet_path_value, sheet_path, sheet_path_capacity))
         return -1;
+    return 1;
+}
+
+int32_t ui_selection_get_item_bounds(uint64_t editor_frame_handle, uint32_t index, int32_t* has_bounds, double* left,
+                                     double* top, double* right, double* bottom)
+{
+    if (!gui_thread_callbacks_enabled() || !has_bounds || !left || !top || !right || !bottom)
+        return -1;
+
+    const void* outputs[] = {has_bounds, left, top, right, bottom};
+    const size_t output_sizes[] = {sizeof(*has_bounds), sizeof(*left), sizeof(*top), sizeof(*right), sizeof(*bottom)};
+
+    for (size_t i = 0; i < 5; ++i) {
+        for (size_t j = i + 1; j < 5; ++j) {
+            if (output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
+                return -1;
+        }
+    }
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    const SELECTION& selection = draw_frame->GetCurrentSelection();
+    if (index >= selection.GetSize())
+        return -1;
+
+    const EDA_ITEM* item = selection[index];
+    if (!item)
+        return -1;
+
+    // GetBoundingBox() returns an uninitialized BOX2I for item types without
+    // geometric bounds. Report that case explicitly instead of inventing a
+    // zero-area rectangle at the world origin.
+    const BOX2I native_bounds = item->GetBoundingBox();
+    const int32_t available = native_bounds.IsValid() ? 1 : 0;
+    const double native_left = available ? static_cast<double>(native_bounds.GetLeft()) : 0.0;
+    const double native_top = available ? static_cast<double>(native_bounds.GetTop()) : 0.0;
+    const double native_right = available ? static_cast<double>(native_bounds.GetRight()) : 0.0;
+    const double native_bottom = available ? static_cast<double>(native_bounds.GetBottom()) : 0.0;
+
+    *has_bounds = available;
+    *left = native_left;
+    *top = native_top;
+    *right = native_right;
+    *bottom = native_bottom;
     return 1;
 }
 

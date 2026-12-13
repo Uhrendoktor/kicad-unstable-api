@@ -122,9 +122,14 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     // Exercise native wxWidgets UI bindings through KUA: child windows,
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
     const uint64_t frame_window = state.host->ui_window_get_handle(context->frame);
+    int32_t expected_selection_has_bounds = -1;
+    double expected_selection_left = 0.0;
+    double expected_selection_top = 0.0;
+    double expected_selection_right = 0.0;
+    double expected_selection_bottom = 0.0;
 
-    // The extension API reports native selection identity through copied snapshots.
-    // The observer reports coalesced selected-item/primary-item snapshot changes.
+    // The extension API reports native selection identity and geometry through
+    // copied snapshots; the observer reports coalesced selection changes.
 #if defined(KUA_SMOKE_WITH_WX)
     auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     SELECTION& native_selection = draw_frame->GetCurrentSelection();
@@ -134,6 +139,19 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         selection_probe = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
     else
         selection_probe = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+
+    if (selection_probe) {
+        const BOX2I native_bounds = selection_probe->GetBoundingBox();
+        if (native_bounds.IsValid()) {
+            expected_selection_has_bounds = 1;
+            expected_selection_left = static_cast<double>(native_bounds.GetLeft());
+            expected_selection_top = static_cast<double>(native_bounds.GetTop());
+            expected_selection_right = static_cast<double>(native_bounds.GetRight());
+            expected_selection_bottom = static_cast<double>(native_bounds.GetBottom());
+        } else {
+            expected_selection_has_bounds = 0;
+        }
+    }
 
     const int32_t selection_before = static_cast<int32_t>(native_selection.GetSize());
     const bool selection_probe_was_selected = selection_contains(native_selection, selection_probe);
@@ -239,6 +257,21 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   sizeof(selected_item_uuid), selected_item_class, sizeof(selected_item_class), selected_document_uuid,
                   sizeof(selected_document_uuid), selected_sheet_path, sizeof(selected_sheet_path))
             : -1;
+    int32_t selection_has_bounds = -1;
+    double selection_bounds_left = -1.0;
+    double selection_bounds_top = -1.0;
+    double selection_bounds_right = -1.0;
+    double selection_bounds_bottom = -1.0;
+    const int32_t selection_bounds_result =
+        selection_probe_index >= 0
+            ? state.host->ui_selection_get_item_bounds(
+                  frame_window, static_cast<uint32_t>(selection_probe_index), &selection_has_bounds,
+                  &selection_bounds_left, &selection_bounds_top, &selection_bounds_right, &selection_bounds_bottom)
+            : -1;
+    const bool selection_bounds_match =
+        selection_bounds_result == 1 && selection_has_bounds == expected_selection_has_bounds &&
+        selection_bounds_left == expected_selection_left && selection_bounds_top == expected_selection_top &&
+        selection_bounds_right == expected_selection_right && selection_bounds_bottom == expected_selection_bottom;
     const char* expected_selection_class = context->editor_kind == KUA_EDITOR_PCB ? "BOARD" : "SCH_SCREEN";
     const bool item_uuid_matches =
         expected_item_uuid.size() == 36 && std::string(selected_item_uuid) == expected_item_uuid;
@@ -266,10 +299,51 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             frame_window, static_cast<uint32_t>(selection_count), selected_item_uuid, sizeof(selected_item_uuid),
             selected_item_class, sizeof(selected_item_class), selected_document_uuid, sizeof(selected_document_uuid),
             selected_sheet_path, sizeof(selected_sheet_path)) == -1;
+
+    int32_t untouched_bounds_flag = 41;
+    double untouched_bounds_left = 42.0;
+    double untouched_bounds_top = 43.0;
+    double untouched_bounds_right = 44.0;
+    double untouched_bounds_bottom = 45.0;
+    const bool selection_bounds_invalid_index =
+        selection_count > 0 &&
+        state.host->ui_selection_get_item_bounds(frame_window, static_cast<uint32_t>(selection_count),
+                                                 &untouched_bounds_flag, &untouched_bounds_left, &untouched_bounds_top,
+                                                 &untouched_bounds_right, &untouched_bounds_bottom) == -1 &&
+        untouched_bounds_flag == 41 && untouched_bounds_left == 42.0 && untouched_bounds_top == 43.0 &&
+        untouched_bounds_right == 44.0 && untouched_bounds_bottom == 45.0;
+
+    int32_t aliased_bounds_flag = 51;
+    double aliased_bounds_value = 52.0;
+    double aliased_bounds_right = 53.0;
+    double aliased_bounds_bottom = 54.0;
+    const bool selection_bounds_overlap_rejected =
+        selection_probe_index >= 0 &&
+        state.host->ui_selection_get_item_bounds(frame_window, static_cast<uint32_t>(selection_probe_index),
+                                                 &aliased_bounds_flag, &aliased_bounds_value, &aliased_bounds_value,
+                                                 &aliased_bounds_right, &aliased_bounds_bottom) == -1 &&
+        aliased_bounds_flag == 51 && aliased_bounds_value == 52.0 && aliased_bounds_right == 53.0 &&
+        aliased_bounds_bottom == 54.0;
+
+    int32_t invalid_bounds_flag = 61;
+    double invalid_bounds_left = 62.0;
+    double invalid_bounds_top = 63.0;
+    double invalid_bounds_right = 64.0;
+    double invalid_bounds_bottom = 65.0;
+    const bool selection_bounds_invalid_handles =
+        state.host->ui_selection_get_item_bounds(0, 0, &invalid_bounds_flag, &invalid_bounds_left, &invalid_bounds_top,
+                                                 &invalid_bounds_right, &invalid_bounds_bottom) == -1 &&
+        state.host->ui_selection_get_item_bounds(frame_window, 0, nullptr, &invalid_bounds_left, &invalid_bounds_top,
+                                                 &invalid_bounds_right, &invalid_bounds_bottom) == -1 &&
+        invalid_bounds_flag == 61 && invalid_bounds_left == 62.0 && invalid_bounds_top == 63.0 &&
+        invalid_bounds_right == 64.0 && invalid_bounds_bottom == 65.0;
+
+    const bool selection_bounds_invalids_ok =
+        selection_bounds_invalid_index && selection_bounds_overlap_rejected && selection_bounds_invalid_handles;
     const bool selection_invalids_ok =
         state.host->ui_selection_get_count(0) == -1 &&
         state.host->ui_selection_get_item_identity(0, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0) == -1 &&
-        short_buffer_rejected && selection_index_invalid;
+        short_buffer_rejected && selection_index_invalid && selection_bounds_invalids_ok;
 #if defined(KUA_SMOKE_WITH_WX)
     if (selection_probe)
         native_selection.Remove(selection_probe);
@@ -338,8 +412,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         frame_window && selection_before >= 0 &&
         selection_after_add == selection_before + (selection_probe_present && !selection_probe_was_selected ? 1 : 0) &&
         selection_after_remove == selection_before - (selection_probe_was_selected ? 1 : 0) &&
-        selection_count == selection_after_add && identity_ok && selection_invalids_ok && selection_restored &&
-        observer_events_ok && unobserve_stops_callbacks && shutdown_observer_armed;
+        selection_count == selection_after_add && identity_ok && selection_bounds_match && selection_invalids_ok &&
+        selection_restored && observer_events_ok && unobserve_stops_callbacks && shutdown_observer_armed;
     char selection_details[9216]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
@@ -351,14 +425,15 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 #endif
     std::snprintf(selection_details, sizeof(selection_details),
                   "count=%d|count_nonnegative=%d|items=%d|identity=%d|class_match=%d|"
-                  "uuid_match=%d|document_uuid=%d|sheet_path=%d|invalids=%d|restore=%d|"
-                  "observer=%d|primary_changed=%d|primary_reentrant_unbind=%d|"
-                  "primary_stale=%d|primary_count=%d|secondary_changed_after_unbind=%d|"
-                  "secondary_count_after_remove=%d|sheet_instances=%zu|"
+                  "uuid_match=%d|document_uuid=%d|sheet_path=%d|bounds=%d|bounds_available=%d|"
+                  "bounds_invalids=%d|invalids=%d|restore=%d|observer=%d|primary_changed=%d|"
+                  "primary_reentrant_unbind=%d|primary_stale=%d|primary_count=%d|"
+                  "secondary_changed_after_unbind=%d|secondary_count_after_remove=%d|sheet_instances=%zu|"
                   "expected_sheet_path=%s|actual_sheet_path=%s",
                   selection_count, selection_count >= 0 ? 1 : 0, selection_count, identity_ok ? 1 : 0,
                   std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0, item_uuid_matches ? 1 : 0,
-                  document_uuid_matches ? 1 : 0, sheet_path_matches ? 1 : 0, selection_invalids_ok ? 1 : 0,
+                  document_uuid_matches ? 1 : 0, sheet_path_matches ? 1 : 0, selection_bounds_match ? 1 : 0,
+                  selection_has_bounds, selection_bounds_invalids_ok ? 1 : 0, selection_invalids_ok ? 1 : 0,
                   selection_restored ? 1 : 0, observer_events_ok ? 1 : 0, observer_stats.changed,
                   observer_stats.reentrant_unobserve_result == 1 ? 1 : 0, primary_stale_unobserve_result == -1 ? 1 : 0,
                   primary_callback_count_ok ? 1 : 0, cleanup_stats.changed == 2 ? 1 : 0,
