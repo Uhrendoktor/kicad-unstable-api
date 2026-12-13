@@ -377,8 +377,7 @@ class DeferredSmokeTimer final : public wxTimer
             return;
 
         wxWindow* frame = m_frame.get();
-        if (!frame || frame->IsBeingDeleted())
-        {
+        if (!frame || frame->IsBeingDeleted()) {
             m_pending = false;
             m_finished = true;
             record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-before-document-ready");
@@ -398,8 +397,7 @@ class DeferredSmokeTimer final : public wxTimer
 
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
-        if (!item_ready && std::chrono::steady_clock::now() < m_deadline)
-        {
+        if (!item_ready && std::chrono::steady_clock::now() < m_deadline) {
             // Do not block the startup stack. single_top.cpp opens the
             // command-line document only after its initial wxSafeYield().
             StartOnce(100);
@@ -419,21 +417,17 @@ class DeferredSmokeTimer final : public wxTimer
   private:
     bool fixture_item_available(const KUA_EditorContext& context) const
     {
-        if (context.editor_kind == KUA_EDITOR_SCHEMATIC)
-        {
+        if (context.editor_kind == KUA_EDITOR_SCHEMATIC) {
             auto* frame = static_cast<SCH_EDIT_FRAME*>(context.frame);
             SCH_SCREEN* screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
             if (!screen)
                 return false;
 
-            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T))
-            {
+            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
                 if (item)
                     return true;
             }
-        }
-        else if (context.editor_kind == KUA_EDITOR_PCB)
-        {
+        } else if (context.editor_kind == KUA_EDITOR_PCB) {
             auto* frame = static_cast<PCB_BASE_FRAME*>(context.frame);
             BOARD* board = frame ? frame->GetBoard() : nullptr;
             return board && !board->Footprints().empty();
