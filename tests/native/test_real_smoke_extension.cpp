@@ -260,8 +260,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.second_click_event_position_matched && modal.second_click_parent_monitor_registered &&
         modal.second_click_parent_event_seen && modal.second_click_parent_event_is_gl_child &&
         modal.second_click_parent_event_position_matched && modal.second_click_parent_monitor_removed &&
-        modal.dialog_seen &&
-        modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
+        modal.dialog_seen && modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
         modal.notebook_identity_matched && modal.page_added > 0 &&
         modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
         modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
@@ -349,17 +348,15 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.second_click_mouse_click_sent ? 1 : 0, modal.second_click_mouse_down_seen ? 1 : 0,
         modal.second_click_mouse_up_seen ? 1 : 0, modal.second_click_event_filter_seen ? 1 : 0,
         modal.second_click_event_object_is_gl_child ? 1 : 0, modal.second_click_event_position_matched ? 1 : 0,
-        modal.second_click_parent_monitor_registered ? 1 : 0,
-        modal.second_click_parent_event_seen ? 1 : 0, modal.second_click_parent_event_is_gl_child ? 1 : 0,
-        modal.second_click_parent_event_position_matched ? 1 : 0,
-        modal.second_click_parent_monitor_removed ? 1 : 0,
-        modal.second_click_event_filter_id, modal.second_click_event_filter_x, modal.second_click_event_filter_y,
-        modal.second_click_system_dclick_ms, modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
-        static_cast<long long>(modal.second_click_callback_delta_ms), modal.page_added,
-        modal.page_count_after, modal.page_selection == modal.page_count_before ? 1 : 0,
-        modal.page_label_matched ? 1 : 0, modal.selection_restored ? 1 : 0, modal.dialog_destroyed ? 1 : 0,
-        modal.dialog_stale, modal.notebook_stale, modal.page_stale, modal.observer_removed,
-        modal.watchdog_fired ? 1 : 0, state.property_grid_event_property);
+        modal.second_click_parent_monitor_registered ? 1 : 0, modal.second_click_parent_event_seen ? 1 : 0,
+        modal.second_click_parent_event_is_gl_child ? 1 : 0, modal.second_click_parent_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_removed ? 1 : 0, modal.second_click_event_filter_id,
+        modal.second_click_event_filter_x, modal.second_click_event_filter_y, modal.second_click_system_dclick_ms,
+        modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
+        static_cast<long long>(modal.second_click_callback_delta_ms), modal.page_added, modal.page_count_after,
+        modal.page_selection == modal.page_count_before ? 1 : 0, modal.page_label_matched ? 1 : 0,
+        modal.selection_restored ? 1 : 0, modal.dialog_destroyed ? 1 : 0, modal.dialog_stale, modal.notebook_stale,
+        modal.page_stale, modal.observer_removed, modal.watchdog_fired ? 1 : 0, state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
