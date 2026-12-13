@@ -320,7 +320,7 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
 
         self.assertIn("candidate == 0", allocator)
         self.assertEqual(proxy.count("g_next_ui_handle++"), 1)
-        self.assertEqual(proxy.count("allocate_ui_token()"), 7)  # definition plus six call sites
+        self.assertEqual(proxy.count("allocate_ui_token()"), 8)  # definition plus seven call sites
 
 
     def test_native_selection_observer_uses_exported_wx_timer_and_coalesced_snapshots(self) -> None:
