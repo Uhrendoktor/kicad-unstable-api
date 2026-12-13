@@ -2674,12 +2674,9 @@ typedef struct KUA_HostApi
      * returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string
      * buffers, or a call off the GUI thread. No output is modified on failure.
      */
-    int32_t (*ui_menu_get_item_details)(
-        uint64_t menu, uint32_t index,
-        int32_t* item_id, uint32_t* kind,
-        int32_t* enabled, int32_t* checked, int32_t* has_submenu,
-        char* label, uint32_t label_capacity,
-        char* help, uint32_t help_capacity);
+    int32_t (*ui_menu_get_item_details)(uint64_t menu, uint32_t index, int32_t* item_id, uint32_t* kind,
+                                        int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,
+                                        uint32_t label_capacity, char* help, uint32_t help_capacity);
 } KUA_HostApi;
 
 /**

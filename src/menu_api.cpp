@@ -21,8 +21,7 @@ wxMenu* find_menu(uint64_t menu_handle) { return resolve_menu_handle(menu_handle
 
 wxMenuBar* find_menu_bar(uint64_t menu_bar_handle) { return resolve_menu_bar_handle(menu_bar_handle); }
 
-bool output_ranges_overlap(const void* first, size_t first_size,
-                           const void* second, size_t second_size)
+bool output_ranges_overlap(const void* first, size_t first_size, const void* second, size_t second_size)
 {
     if (!first || !second || first_size == 0 || second_size == 0)
         return false;
@@ -223,25 +222,20 @@ int32_t ui_menu_get_label(uint64_t menu_handle, int32_t id, char* buffer, uint32
     return 1;
 }
 
-int32_t ui_menu_get_item_details(uint64_t menu_handle, uint32_t index,
-                                 int32_t* item_id, uint32_t* kind,
-                                 int32_t* enabled, int32_t* checked, int32_t* has_submenu,
-                                 char* label, uint32_t label_capacity,
-                                 char* help, uint32_t help_capacity)
+int32_t ui_menu_get_item_details(uint64_t menu_handle, uint32_t index, int32_t* item_id, uint32_t* kind,
+                                 int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,
+                                 uint32_t label_capacity, char* help, uint32_t help_capacity)
 {
-    if (!item_id || !kind || !enabled || !checked || !has_submenu ||
-        !label || label_capacity == 0 || !help || help_capacity == 0)
+    if (!item_id || !kind || !enabled || !checked || !has_submenu || !label || label_capacity == 0 || !help ||
+        help_capacity == 0)
         return -1;
 
-    const void* scalar_outputs[] = { item_id, kind, enabled, checked, has_submenu };
-    const size_t scalar_sizes[] = {
-        sizeof(*item_id), sizeof(*kind), sizeof(*enabled), sizeof(*checked), sizeof(*has_submenu)
-    };
+    const void* scalar_outputs[] = {item_id, kind, enabled, checked, has_submenu};
+    const size_t scalar_sizes[] = {sizeof(*item_id), sizeof(*kind), sizeof(*enabled), sizeof(*checked),
+                                   sizeof(*has_submenu)};
 
-    for (size_t i = 0; i < 5; ++i)
-    {
-        for (size_t j = i + 1; j < 5; ++j)
-        {
+    for (size_t i = 0; i < 5; ++i) {
+        for (size_t j = i + 1; j < 5; ++j) {
             if (output_ranges_overlap(scalar_outputs[i], scalar_sizes[i], scalar_outputs[j], scalar_sizes[j]))
                 return -1;
         }
