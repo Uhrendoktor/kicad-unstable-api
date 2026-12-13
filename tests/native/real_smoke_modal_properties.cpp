@@ -13,6 +13,7 @@
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/event.h>
+#include <wx/timer.h>
 #include <wx/utils.h>
 #include <footprint.h>
 #include <sch_edit_frame.h>
@@ -191,8 +192,55 @@ struct DoubleClickProbe
     int32_t first_click_selection_count{-1};
     bool first_click_contains_target{};
     bool first_click_target_selected{};
-    bool second_click_event_posted{};
+    bool second_click_callback_entered{};
+    bool second_click_canvas_available{};
     bool second_click_event_processed{};
+    int screen_x{};
+    int screen_y{};
+};
+
+class CanvasDoubleClickTimer final : public wxTimer
+{
+  public:
+    CanvasDoubleClickTimer(uint32_t editor_kind, DoubleClickProbe& probe)
+        : m_editor_kind(editor_kind), m_probe(probe)
+    {
+    }
+
+    bool StartForCanvas(wxWindow* canvas)
+    {
+        m_canvas = dynamic_cast<EDA_DRAW_PANEL_GAL*>(canvas);
+        if (!m_canvas)
+            return false;
+        return StartOnce(100);
+    }
+
+    void Notify() override
+    {
+        m_probe.second_click_callback_entered = true;
+        record("modal-properties-second-click-callback", m_editor_kind, "entered=1");
+
+        EDA_DRAW_PANEL_GAL* canvas = m_canvas.get();
+        if (!canvas) {
+            record("modal-properties-second-click-callback", m_editor_kind, "entered=1|canvas_available=0");
+            return;
+        }
+
+        m_probe.second_click_canvas_available = true;
+        wxMouseEvent event(wxEVT_LEFT_DCLICK);
+        event.m_x = m_probe.screen_x;
+        event.m_y = m_probe.screen_y;
+        event.SetEventObject(canvas);
+        event.SetId(canvas->GetId());
+        canvas->OnEvent(event);
+        m_probe.second_click_event_processed = true;
+        record("modal-properties-second-click-callback", m_editor_kind, "entered=1|canvas_available=1|returned=1");
+    }
+
+  private:
+    uint32_t m_editor_kind{};
+    DoubleClickProbe& m_probe;
+    wxWeakRef<EDA_DRAW_PANEL_GAL> m_canvas;
 };
 
 bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, wxWindow* canvas, KIGFX::VIEW* view,
@@ -250,35 +298,18 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
                   probe.first_click_target_selected ? 1 : 0);
     record("modal-properties-first-click", editor_kind, click_details);
 
-    // Enter the public GAL canvas event path after this function returns.
-    // Its selection action opens a nested modal loop, so the caller arms the
-    // watchdog before this callback invokes EDA_DRAW_PANEL_GAL::OnEvent().
-    auto* gal_canvas = dynamic_cast<EDA_DRAW_PANEL_GAL*>(canvas);
-    if (!gal_canvas) {
+    // The caller schedules a one-shot wxTimer after arming its watchdog.
+    // A timer callback is delivered by the same native event loop as the
+    // modal action, without depending on wxApp::CallAfter dispatch.
+    if (!dynamic_cast<EDA_DRAW_PANEL_GAL*>(canvas)) {
         record("modal-properties-input-failed", editor_kind, "canvas_type_mismatch=1");
         return false;
     }
 
-    wxWeakRef<EDA_DRAW_PANEL_GAL> weak_canvas(gal_canvas);
-    DoubleClickProbe* probe_state = &probe;
-    wxTheApp->CallAfter([weak_canvas, x, y, probe_state]() mutable {
-        EDA_DRAW_PANEL_GAL* target_canvas = weak_canvas.get();
-        if (!target_canvas || !probe_state)
-            return;
+    probe.screen_x = x;
+    probe.screen_y = y;
 
-        wxMouseEvent event(wxEVT_LEFT_DCLICK);
-        event.m_x = x;
-        event.m_y = y;
-        event.SetEventObject(target_canvas);
-        event.SetId(target_canvas->GetId());
-        target_canvas->OnEvent(event);
-        probe_state->second_click_event_processed = true;
-    });
-    probe.second_click_event_posted = true;
-
-    record("modal-properties-second-click", editor_kind, "second_click_event_posted=1");
-
-    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,call-after-gal-canvas-on-event",
+    std::strncat(details, "|sequence=left-down,left-up,yield,process-idle,watchdog-armed-wx-timer",
                  sizeof(details) - std::strlen(details) - 1);
     record("modal-properties-double-click", editor_kind, details);
     return true;
@@ -343,25 +374,30 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     if (observer) {
         ModalWatchdog watchdog(state);
         DoubleClickProbe click_probe{};
+        CanvasDoubleClickTimer click_dispatcher(context->editor_kind, click_probe);
         result.input_dispatched =
             send_properties_double_click(context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
                                          static_cast<KIGFX::VIEW*>(context->view), target, click_probe);
         result.first_click_selection_count = click_probe.first_click_selection_count;
         result.first_click_contains_target = click_probe.first_click_contains_target;
         result.first_click_target_selected = click_probe.first_click_target_selected;
-        result.second_click_event_posted = click_probe.second_click_event_posted;
 
         if (result.input_dispatched) {
             watchdog.StartOnce(10000);
+            result.second_click_event_posted = click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context->canvas));
+            record("modal-properties-second-click",
+                   context->editor_kind,
+                   result.second_click_event_posted ? "second_click_event_posted=1" : "second_click_timer_started=0");
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
             while (!state.destroyed && std::chrono::steady_clock::now() < deadline) {
                 wxTheApp->Yield(true);
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
             }
             watchdog.Stop();
+            click_dispatcher.Stop();
         }
-        // The CallAfter callback runs only after the event loop is pumped.
-        // Capture its result after the modal wait, not immediately after it is queued.
+        result.second_click_callback_entered = click_probe.second_click_callback_entered;
+        result.second_click_canvas_available = click_probe.second_click_canvas_available;
         result.second_click_event_processed = click_probe.second_click_event_processed;
         for (int i = 0; i < 4; ++i) {
             wxYieldIfNeeded();
@@ -398,7 +434,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     char details[640]{};
     std::snprintf(details, sizeof(details),
                   "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
-                  "first_target_selected=%d|second_click_event_posted=%d|second_click_event_processed=%d|dialog=%d|"
+                  "first_target_selected=%d|second_click_event_posted=%d|second_click_callback_entered=%d|"
+                  "second_click_canvas_available=%d|second_click_event_processed=%d|dialog=%d|"
                   "class=%d|top_level=%d|notebook=%d|identity=%d|"
                   "page_count_before=%d|page_added=%d|page_count_after=%d|page_selected=%d|page_label=%d|"
                   "selection_restored=%d|dialog_closed=%d|dialog_stale=%d|notebook_stale=%d|"
@@ -406,6 +443,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                   result.item_found, result.observer_registered, result.input_dispatched,
                   result.first_click_selection_count, result.first_click_contains_target ? 1 : 0,
                   result.first_click_target_selected ? 1 : 0, result.second_click_event_posted ? 1 : 0,
+                  result.second_click_callback_entered ? 1 : 0, result.second_click_canvas_available ? 1 : 0,
                   result.second_click_event_processed ? 1 : 0, result.dialog_seen, result.dialog_class_matched,
                   result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
                   result.page_count_before, result.page_added, result.page_count_after,
@@ -416,6 +454,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     const bool success = result.item_found && result.observer_registered && result.input_dispatched &&
                          result.first_click_selection_count == 1 && result.first_click_contains_target &&
                          result.first_click_target_selected && result.second_click_event_posted &&
+                         result.second_click_callback_entered && result.second_click_canvas_available &&
                          result.second_click_event_processed && result.dialog_seen && result.top_level_dialog_found &&
                          result.notebook_found && result.notebook_identity_matched && result.page_added > 0 &&
                          result.page_count_after == result.page_count_before + 1 &&
