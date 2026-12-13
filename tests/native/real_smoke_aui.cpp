@@ -209,6 +209,17 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         centered_pane_state.is_movable == 1 && centered_pane_state.is_resizable == 1 &&
         centered_pane_state.is_floatable == 1 && centered_pane_state.is_dockable == 1;
 
+    char pane_redock_center_diagnostics[320]{};
+    std::snprintf(pane_redock_center_diagnostics, sizeof(pane_redock_center_diagnostics),
+                  "set=%d|update=%d|read=%d|is_ok=%d|direction=%d|layer=%d|row=%d|position=%d|"
+                  "docked=%d|floating=%d|movable=%d|resizable=%d|floatable=%d|dockable=%d",
+                  pane_center_set, pane_center_update, centered_pane_state_read, centered_pane_state.is_ok,
+                  centered_pane_state.direction, centered_pane_state.layer, centered_pane_state.row,
+                  centered_pane_state.position, centered_pane_state.is_docked, centered_pane_state.is_floating,
+                  centered_pane_state.is_movable, centered_pane_state.is_resizable,
+                  centered_pane_state.is_floatable, centered_pane_state.is_dockable);
+    record("aui-pane-redock-center-diagnostics", context->editor_kind, pane_redock_center_diagnostics);
+
     const int32_t pane_center_restore =
         pane_center_update > 0 ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0) : -1;
     const int32_t pane_center_restore_update = pane_center_restore > 0 ? state.host->ui_aui_update(manager) : -1;
@@ -236,6 +247,17 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                       floating_pane_state.direction == KUA_AUI_FLOATING &&
                                       floating_pane_state.is_movable == 1 && floating_pane_state.is_resizable == 1 &&
                                       floating_pane_state.is_floatable == 1 && floating_pane_state.is_dockable == 1;
+
+    char pane_redock_float_diagnostics[320]{};
+    std::snprintf(pane_redock_float_diagnostics, sizeof(pane_redock_float_diagnostics),
+                  "set=%d|update=%d|read=%d|is_ok=%d|direction=%d|layer=%d|row=%d|position=%d|"
+                  "docked=%d|floating=%d|movable=%d|resizable=%d|floatable=%d|dockable=%d",
+                  pane_float_set, pane_float_update, floating_pane_state_read, floating_pane_state.is_ok,
+                  floating_pane_state.direction, floating_pane_state.layer, floating_pane_state.row,
+                  floating_pane_state.position, floating_pane_state.is_docked, floating_pane_state.is_floating,
+                  floating_pane_state.is_movable, floating_pane_state.is_resizable,
+                  floating_pane_state.is_floatable, floating_pane_state.is_dockable);
+    record("aui-pane-redock-float-diagnostics", context->editor_kind, pane_redock_float_diagnostics);
 
     const int32_t pane_float_restore =
         pane_float_update > 0 ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0) : -1;
