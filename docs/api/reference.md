@@ -124,6 +124,12 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_selection_observe` | Nonzero observer token on success; returns `0` for a null callback, invalid frame, timer-start failure, or a call off the GUI thread. |
 | `host->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 
+### Menu item snapshots returning `1` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_menu_get_item_details` | Returns 1 after copying item ID, kind, enabled/checked state, submenu presence, label and help text; returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string buffers, or a call off the GUI thread. No output is modified on failure. |
+
 ### Native operations returning `1`, `0` or `-1`
 
 | Host-table member | Exact result semantics |
@@ -315,6 +321,7 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 | `host->ui_menu_bar_set_label` | Change a menu title by index. |
 | `host->ui_menu_bar_get_label` | Copy a menu title into a bounded UTF-8 buffer. |
 | `host->ui_menu_get_item_count` | Return the number of items in a menu. |
+| `host->ui_menu_get_item_details` | Copy an item's command ID, kind, enabled/checked state, submenu presence, label and help text by zero-based position; no native pointer escapes. |
 | `host->ui_menu_insert` | Insert a normal, check or radio item at an index. |
 | `host->ui_menu_append_separator` | Append a separator. |
 | `host->ui_menu_insert_separator` | Insert a separator at an index. |

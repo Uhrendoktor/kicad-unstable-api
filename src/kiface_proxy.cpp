@@ -1758,6 +1758,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_menu_is_checked = &kua::proxy_internal::ui_menu_is_checked;
     host.ui_menu_set_label = &kua::proxy_internal::ui_menu_set_label;
     host.ui_menu_get_label = &kua::proxy_internal::ui_menu_get_label;
+    host.ui_menu_get_item_details = &kua::proxy_internal::ui_menu_get_item_details;
     host.ui_menu_bind = &ui_menu_bind;
     host.ui_menu_unbind = &ui_menu_unbind;
     host.ui_aui_get_manager = &ui_aui_get_manager;
