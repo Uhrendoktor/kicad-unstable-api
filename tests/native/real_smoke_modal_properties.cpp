@@ -832,7 +832,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         static_cast<long long>(result.second_click_callback_delta_ms), result.dialog_seen, result.dialog_class_matched,
         result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
         result.page_count_before, result.page_added, result.page_count_after,
-        result.page_selection == result.page_count_before, result.page_label_matched, result.selection_restored,
+        result.page_selection == result.page_count_before, result.page_label_matched, result.fixture_selection_preserved,
         result.dialog_destroyed, result.dialog_stale, result.notebook_stale, result.page_stale, result.observer_removed,
         result.watchdog_fired);
 
