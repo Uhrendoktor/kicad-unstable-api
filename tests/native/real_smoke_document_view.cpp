@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstring>
 #include <limits>
-#include <math/box2.h>
 #include <string>
 
 #if defined(KUA_SMOKE_WITH_WX)
