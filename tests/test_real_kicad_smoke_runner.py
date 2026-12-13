@@ -46,6 +46,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 return self.returncode
 
         fake_process = FakeProcess()
+        launched_commands: list[list[str]] = []
 
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -54,6 +55,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             executable = root / "eeschema"
 
             def start_process(*args, **kwargs):
+                launched_commands.append(list(args[0]))
                 Path(kwargs["env"]["KUA_SMOKE_LOG"]).write_text(
                     "initialize|editor=1|\n"
                     "window|editor=1|\n"
@@ -75,7 +77,10 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                         "Eeschema",
                         1,
                         executable,
-                        [],
+                        [
+                            "/workspace/tests/fixtures/modal_properties_smoke.kicad_sch",
+                            "/workspace/tests/fixtures/modal_properties_smoke.kicad_pcb",
+                        ],
                         log_file,
                         output_log,
                         timeout_seconds=120,
@@ -83,6 +88,14 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
 
             self.assertTrue(fake_process.wait_called)
             self.assertEqual(fake_process.returncode, -15)
+            self.assertEqual(
+                launched_commands,
+                [[
+                    str(executable),
+                    "/workspace/tests/fixtures/modal_properties_smoke.kicad_sch",
+                    "/workspace/tests/fixtures/modal_properties_smoke.kicad_pcb",
+                ]],
+            )
 
 
 if __name__ == "__main__":
