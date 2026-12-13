@@ -2715,6 +2715,27 @@ typedef struct KUA_HostApi
      * frame, unavailable document UUID, a null buffer with nonzero capacity, or a calling-thread violation.
      */
     int32_t (*ui_document_get_identity)(uint64_t editor_frame, char* document_uuid, uint32_t capacity);
+    /**
+     * @brief Copy the native bounding box of one selected item in world-space internal units (IU).
+     * @details The item is resolved from the current native selection at the supplied zero-based index. No EDA_ITEM
+     * pointer or KiCad geometry object crosses the C ABI. If the item's GetBoundingBox() is uninitialized,
+     * has_bounds is written as 0 and all four coordinates are written as 0.0; otherwise has_bounds is 1 and the
+     * left/top/right/bottom coordinates are copied from the native BOX2I. Output pointers must refer to distinct,
+     * non-overlapping storage; no output is modified on failure.
+     * @param editor_frame Live primary editor-frame handle for the selection to query.
+     * @param index Zero-based index into the editor's current native selection.
+     * @param has_bounds Required output receiving 1 when the item has a valid geometric bounding box, otherwise 0.
+     * @param left Required output receiving the left world-space coordinate in internal units (IU).
+     * @param top Required output receiving the top world-space coordinate in internal units (IU).
+     * @param right Required output receiving the right world-space coordinate in internal units (IU).
+     * @param bottom Required output receiving the bottom world-space coordinate in internal units (IU).
+     * @return Returns 1 after copying the bounds-availability flag and all four coordinates; returns -1 for an invalid
+     * editor handle, selection index/item, null or overlapping output storage, or a call off the GUI thread. This
+     * member does not use 0.
+     */
+    int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index,
+                                            int32_t* has_bounds,
+                                            double* left, double* top, double* right, double* bottom);
 } KUA_HostApi;
 
 /**

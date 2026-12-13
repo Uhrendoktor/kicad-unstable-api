@@ -127,6 +127,7 @@ This section is normative for the integer result returned by each listed host-ta
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->ui_selection_get_item_identity` | Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic sheet-instance path. This member does not use `0`. |
+| `host->ui_selection_get_item_bounds` | Returns `1` after copying the selected item's bounds-availability flag and all four world-space IU coordinates; items without an initialized native bounding box receive `has_bounds=0` and zero coordinates. Returns `-1` for invalid arguments, editor/selection handles, an invalid index/item, overlapping output storage, or a calling-thread violation. No output is modified on failure. |
 | `host->ui_selection_observe` | Nonzero observer token on success; returns `0` for a null callback, invalid frame, timer-start failure, or a call off the GUI thread. |
 | `host->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 
@@ -437,6 +438,7 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
 | `host->ui_selection_get_count` | Return the active native selection count. |
 | `host->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
+| `host->ui_selection_get_item_bounds` | Copy the selected item's native bounding box in world-space IU; distinguish items without a valid geometry box from a zero-area box through the `has_bounds` output. |
 | `host->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
 | `host->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 
