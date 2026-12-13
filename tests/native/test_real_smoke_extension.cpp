@@ -394,6 +394,21 @@ class DeferredSmokeTimer final : public wxTimer
             return;
         }
 
+        // KiCad attaches the command-line document through startup idle handlers.
+        // Yield alone drains queued events but does not guarantee that this idle
+        // attachment path has run. Process it before probing the active screen.
+        wxTheApp->ProcessIdle();
+
+        // Idle processing may destroy the frame; reacquire the weak reference
+        // before borrowing any KiCad frame, canvas or screen pointers.
+        frame = m_frame.get();
+        if (!frame || frame->IsBeingDeleted()) {
+            m_pending = false;
+            m_finished = true;
+            record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-during-startup-idle");
+            return;
+        }
+
         KUA_EditorContext live_context{};
         live_context.struct_size = m_struct_size;
         live_context.editor_kind = m_editor_kind;
