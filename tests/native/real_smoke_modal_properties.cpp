@@ -212,7 +212,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     EDA_ITEM* target = nullptr;
     if (context->editor_kind == KUA_EDITOR_SCHEMATIC)
     {
-        if (SCH_SCREEN* screen = frame->GetScreen())
+        if (SCH_SCREEN* screen = static_cast<SCH_SCREEN*>(frame->GetScreen()))
             for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) { target = item; break; }
     }
     else if (context->editor_kind == KUA_EDITOR_PCB)
