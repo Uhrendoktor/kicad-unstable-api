@@ -35,6 +35,20 @@ NATIVE_UI_FIELDS = (
     "aui_pane_serialization=1",
     "aui_pane_maximize=1",
     "aui_pane_invalids=1",
+    "modal_properties=1",
+    "modal_dialog=1",
+    "modal_top_level=1",
+    "modal_notebook=1",
+    "modal_identity=1",
+    "modal_page_added=1",
+    "modal_page_selected=1",
+    "modal_page_label=1",
+    "modal_selection_restored=1",
+    "modal_closed=1",
+    "modal_dialog_stale=-1",
+    "modal_notebook_stale=-1",
+    "modal_page_stale=-1",
+    "modal_observer_removed=1",
 )
 
 SUBMENU_FIELDS = (

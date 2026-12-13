@@ -47,6 +47,7 @@ on:
       - refactor/compact-property-grid-api
       - fix/main-clang-format
       - fix/format-check-authored-lines
+      - test/live-modal-properties-dialog-smoke
       - refactor/extract-live-diagnostic-validator
   pull_request:
   workflow_dispatch:
@@ -101,6 +102,7 @@ jobs:
         github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
         github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
         github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
+        github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
         github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
         github.ref == 'refs/heads/quality/api-contract-and-shared-helpers' ||
@@ -202,6 +204,7 @@ jobs:
          github.ref == 'refs/heads/refactor/extract-aui-mutations' ||
         github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
          github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
+         github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
          github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
          github.ref == 'refs/heads/safety/catch-extension-callback-exceptions'
        ) &&
@@ -392,6 +395,11 @@ jobs:
               raise SystemExit(f"Pinned KiCad source include directory is missing: {source_include}")
           if source_include not in includes:
               includes.insert(0, source_include)
+          eeschema_include = str(Path(".cache/kicad-source/eeschema").resolve())
+          if not Path(eeschema_include).is_dir():
+              raise SystemExit(f"Pinned KiCad Eeschema source directory is missing: {eeschema_include}")
+          if eeschema_include not in includes:
+              includes.append(eeschema_include)
           pcbnew_include = str(Path(".cache/kicad-source/pcbnew").resolve())
           if not Path(pcbnew_include).is_dir():
               raise SystemExit(f"Pinned KiCad PCB source include directory is missing: {pcbnew_include}")
@@ -439,6 +447,8 @@ jobs:
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
+            --eeschema-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_sch" \
+            --pcbnew-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_pcb" \
             --diagnostics-dir build/real-kicad-diagnostics \
             --timeout 180 \
             --graceful-exit \

@@ -28,6 +28,11 @@ NATIVE_FIELDS = (
     "view_navigation=1", "view_navigation_invalids=1", "view_layer_ops=1",
     "view_layer_invalids=1", "aui_pane_serialization=1",
     "aui_pane_maximize=1", "aui_pane_invalids=1",
+    "modal_properties=1", "modal_dialog=1", "modal_top_level=1",
+    "modal_notebook=1", "modal_identity=1", "modal_page_added=1",
+    "modal_page_selected=1", "modal_page_label=1", "modal_selection_restored=1",
+    "modal_closed=1", "modal_dialog_stale=-1", "modal_notebook_stale=-1",
+    "modal_page_stale=-1", "modal_observer_removed=1",
 )
 
 
@@ -83,6 +88,20 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         content = path.read_text(encoding="utf-8").replace("|menu_ops=1", "")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "menu_ops=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_modal_properties_dialog_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|modal_notebook=1", "")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "modal_notebook=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_properties_handles_that_survive_dialog_close(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|modal_page_stale=-1", "|modal_page_stale=1")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "modal_page_stale=-1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_empty_selection(self) -> None:

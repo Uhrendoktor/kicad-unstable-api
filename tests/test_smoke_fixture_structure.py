@@ -18,6 +18,7 @@ SMOKE_TRANSLATION_UNITS = (
     "real_smoke_aui.cpp",
     "real_smoke_menus.cpp",
     "real_smoke_property_grid.cpp",
+    "real_smoke_modal_properties.cpp",
 )
 
 
@@ -45,6 +46,7 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             "run_aui_smoke",
             "run_menu_smoke",
             "run_property_grid_smoke",
+            "run_modal_properties_smoke",
             "finish_window_smoke",
         ):
             with self.subTest(function_name=function_name):
@@ -57,6 +59,7 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             "AuiSmokeResult",
             "MenuSmokeResult",
             "PropertyGridSmokeResult",
+            "ModalPropertiesSmokeResult",
         ):
             with self.subTest(result_type=result_type):
                 self.assertIn(result_type, header)

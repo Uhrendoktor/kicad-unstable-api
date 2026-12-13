@@ -221,10 +221,12 @@ void on_window(const KUA_EditorContext* context)
     const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
     const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
     const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);
+    const ModalPropertiesSmokeResult modal =
+        run_modal_properties_smoke(state, context, document_view.frame_window);
     WindowSmokeResult windows = window_result;
     finish_window_smoke(state, document_view.frame_window, windows);
 
-    char ui_details[3072]{};
+    char ui_details[4096]{};
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_summary_ok &&
@@ -244,7 +246,14 @@ void on_window(const KUA_EditorContext* context)
         aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
         aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
         menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
-        (!properties.property_grid || properties.property_result > 0);
+        (!properties.property_grid || properties.property_result > 0) &&
+        modal.item_found && modal.observer_registered && modal.dialog_seen && modal.dialog_class_matched &&
+        modal.top_level_dialog_found && modal.notebook_found && modal.notebook_identity_matched &&
+        modal.page_added > 0 && modal.page_count_after == modal.page_count_before + 1 &&
+        modal.page_selection == modal.page_count_before && modal.page_label_matched &&
+        modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
+        modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
+        modal.observer_removed > 0 && modal.selection_restored;
 
     std::snprintf(
         ui_details, sizeof(ui_details),
@@ -271,7 +280,11 @@ void on_window(const KUA_EditorContext* context)
         "property_grid_event_property_match=%d|property_grid_event_unbound=%d|"
         "property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|"
         "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
-        "property_grid_event_callback_property=%s",
+        "modal_properties=%d|modal_dialog=%d|modal_top_level=%d|modal_notebook=%d|"
+        "modal_identity=%d|modal_page_added=%d|modal_page_count=%d|modal_page_selected=%d|"
+        "modal_page_label=%d|modal_selection_restored=%d|modal_closed=%d|"
+        "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
+        "modal_observer_removed=%d|modal_watchdog=%d|property_grid_event_callback_property=%s",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_path_length,
         document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
         document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
@@ -301,7 +314,15 @@ void on_window(const KUA_EditorContext* context)
         properties.property_grid_event_callback_kind_match, properties.property_grid_event_callback_property_match,
         properties.property_grid_event_unbound, properties.property_grid_event_callbacks_stopped,
         properties.property_grid_panel_observer, properties.property_grid_owner_binding,
-        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, state.property_grid_event_property);
+        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
+        modal.item_found && modal.dialog_seen ? 1 : 0, modal.dialog_seen ? 1 : 0,
+        modal.top_level_dialog_found ? 1 : 0, modal.notebook_found ? 1 : 0,
+        modal.notebook_identity_matched ? 1 : 0, modal.page_added,
+        modal.page_count_after, modal.page_selection == modal.page_count_before ? 1 : 0,
+        modal.page_label_matched ? 1 : 0, modal.selection_restored ? 1 : 0,
+        modal.dialog_destroyed ? 1 : 0, modal.dialog_stale, modal.notebook_stale,
+        modal.page_stale, modal.observer_removed, modal.watchdog_fired ? 1 : 0,
+        state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
