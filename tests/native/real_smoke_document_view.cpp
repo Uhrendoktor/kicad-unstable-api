@@ -331,8 +331,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     // Re-arm a dedicated observer for the editor-close boundary test.
     // The close hook must stop and revoke this timer before KiCad tears down the document.
     const uint64_t shutdown_cleanup_observer =
-        state.host->ui_selection_observe(frame_window, &on_native_selection_event,
-                                          &state.selection_observer_cleanup);
+        state.host->ui_selection_observe(frame_window, &on_native_selection_event, &state.selection_observer_cleanup);
     state.selection_observer_cleanup_token = shutdown_cleanup_observer;
     const bool shutdown_observer_armed = shutdown_cleanup_observer != 0;
     const bool selection_ok =
