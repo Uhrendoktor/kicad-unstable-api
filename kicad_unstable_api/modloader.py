@@ -27,7 +27,6 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import time
@@ -357,65 +356,6 @@ def wait_for_process_exit(pid: int, poll_seconds: float = 0.25) -> None:
         time.sleep(poll_seconds)
 
 
-def _spawn_deferred(command: list[str], host_pid: int, log_path: Path | None = None) -> int:
-    command.extend(["--wait-for-pid", str(host_pid)])
-    log_path = log_path or (Path.home() / ".kicad-unstable-api-modloader.log")
-    log_path.parent.mkdir(parents=True, exist_ok=True)
-    log_stream = log_path.open("a", encoding="utf-8")
-    options = {
-        "stdin": subprocess.DEVNULL,
-        "stdout": log_stream,
-        "stderr": subprocess.STDOUT,
-        "close_fds": True,
-    }
-    if os.name == "nt":
-        options["creationflags"] = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    else:
-        options["start_new_session"] = True
-
-    try:
-        process = subprocess.Popen(command, **options)
-    finally:
-        log_stream.close()
-    return process.pid
-
-
-def schedule_install(
-    install_dir: Path,
-    proxy_dir: Path,
-    host_pid: int,
-    modules: Iterable[str] = ("_eeschema", "_pcbnew"),
-    suffix: str = ".kiface",
-    log_path: Path | None = None,
-) -> int:
-    """Schedule low-level installation after one caller-verified PID exits.
-
-    This helper does not validate process identity or wait for other KiCad
-    processes. Prefer schedule_plugin_install from a live IPC add-on.
-    """
-    command = [
-        sys.executable, str(Path(__file__).resolve()), "install",
-        "--install-dir", str(install_dir.resolve()),
-        "--proxy-dir", str(proxy_dir.resolve()),
-        "--suffix", suffix,
-        "--modules", *modules,
-    ]
-    return _spawn_deferred(command, host_pid, log_path)
-
-
-def schedule_uninstall(install_dir: Path, host_pid: int, log_path: Path | None = None) -> int:
-    """Schedule low-level restoration after one caller-verified PID exits.
-
-    This helper does not validate process identity or wait for other KiCad
-    processes. Prefer schedule_plugin_uninstall from a live IPC add-on.
-    """
-    command = [
-        sys.executable, str(Path(__file__).resolve()), "uninstall",
-        "--install-dir", str(install_dir.resolve()),
-    ]
-    return _spawn_deferred(command, host_pid, log_path)
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -424,15 +364,11 @@ def main() -> int:
     install_parser.add_argument("--proxy-dir", type=Path, required=True)
     install_parser.add_argument("--suffix", default=".kiface")
     install_parser.add_argument("--modules", nargs="+", default=["_eeschema", "_pcbnew"])
-    install_parser.add_argument("--wait-for-pid", type=int)
     uninstall_parser = subparsers.add_parser("uninstall")
     uninstall_parser.add_argument("--install-dir", type=Path, required=True)
-    uninstall_parser.add_argument("--wait-for-pid", type=int)
     args = parser.parse_args()
 
     try:
-        if args.wait_for_pid:
-            wait_for_process_exit(args.wait_for_pid)
         if args.command == "install":
             result = install(args.install_dir, args.proxy_dir, args.modules, args.suffix)
         else:
