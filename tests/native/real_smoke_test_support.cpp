@@ -26,8 +26,7 @@ bool selection_contains(const SELECTION& selection, const EDA_ITEM* item)
     return false;
 }
 
-bool wait_for_selection_observer_counts(const SelectionObserverStats& primary,
-                                        const SelectionObserverStats& secondary,
+bool wait_for_selection_observer_counts(const SelectionObserverStats& primary, const SelectionObserverStats& secondary,
                                         int expected_primary_changes, int expected_secondary_changes,
                                         int32_t expected_primary_count, int32_t expected_secondary_count)
 {

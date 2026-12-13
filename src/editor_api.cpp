@@ -8,20 +8,20 @@
 #include <base_screen.h>
 #if defined(KUA_BUILD_EDITOR_PCB)
 #  include <board.h>
-#  include <board_item.h>
-#  include <footprint.h>
-#  include <pcb_group.h>
-#  include <pcb_track.h>
+#include <board_item.h>
+#include <footprint.h>
+#include <pcb_group.h>
+#include <pcb_track.h>
 #  include <pcb_base_frame.h>
-#  include <zone.h>
+#include <zone.h>
 #else
-#  include <schematic.h>
-#  include <sch_item.h>
-#  include <sch_line.h>
+#include <schematic.h>
+#include <sch_item.h>
+#include <sch_line.h>
 #  include <sch_screen.h>
-#  include <sch_sheet.h>
+#include <sch_sheet.h>
 #  include <sch_sheet_path.h>
-#  include <kiid.h>
+#include <kiid.h>
 #endif
 #include <view/view.h>
 #include <tool/selection.h>
@@ -46,8 +46,7 @@ namespace
 {
 
 #if defined(KUA_BUILD_EDITOR_PCB)
-template<typename ItemRange>
-BOARD_ITEM* find_board_item_in_range(const ItemRange& items, const KIID& item_id)
+template <typename ItemRange> BOARD_ITEM* find_board_item_in_range(const ItemRange& items, const KIID& item_id)
 {
     for (BOARD_ITEM* candidate : items) {
         if (!candidate)
@@ -650,9 +649,7 @@ int32_t ui_selection_set_item_selected(uint64_t editor_frame_handle, const char*
     // The top-level page object shares the root screen UUID but is not stored
     // in the screen's item R-tree. Resolve that native SCH_ITEM as a fallback.
     if (!item) {
-        auto* schematic = schematic_screen
-                              ? static_cast<SCHEMATIC*>(schematic_screen->GetParent())
-                              : nullptr;
+        auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
         if (schematic) {
             const SCH_SHEET_PATH& current_path = schematic->CurrentSheet();
             if (!current_path.empty()) {

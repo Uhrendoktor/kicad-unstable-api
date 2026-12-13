@@ -60,10 +60,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
             };
 
             const bool board_has_child_item =
-                select_first(native_board->Drawings()) ||
-                select_first(native_board->Footprints()) ||
-                select_first(native_board->Tracks()) ||
-                select_first(native_board->Zones()) ||
+                select_first(native_board->Drawings()) || select_first(native_board->Footprints()) ||
+                select_first(native_board->Tracks()) || select_first(native_board->Zones()) ||
                 select_first(native_board->Groups());
 
             if (!board_has_child_item && fixture_ready) {
@@ -81,14 +79,12 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         }
     } else {
         auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
-        auto* schematic = schematic_screen
-                              ? static_cast<SCHEMATIC*>(schematic_screen->GetParent())
-                              : nullptr;
+        auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
         if (schematic_screen) {
             for (SCH_ITEM* candidate : schematic_screen->Items().OfType(SCH_LOCATE_ANY_T)) {
                 if (candidate) {
                     native_probe_item = candidate;
-                        native_item_found = true;
+                    native_item_found = true;
                     item_uuid = native_probe_item->m_Uuid.AsStdString();
                     break;
                 }
@@ -209,10 +205,9 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                   "repeat=%d|count_repeat=%d|remove=%d|count_remove=%d|flag_remove=%d|readd=%d|clear=%d|"
                   "count_clear=%d|flag_clear=%d|invalids=%d",
                   fixture_ready ? 1 : 0, native_item_found ? 1 : 0, initial_selection_count, add_result,
-                  count_after_add, native_flag_after_add ? 1 : 0, identity_result, repeat_result,
-                  count_after_repeat, remove_result, count_after_remove, native_flag_after_remove ? 1 : 0,
-                  readd_result, clear_result, count_after_clear, native_flag_after_clear ? 1 : 0,
-                  invalids_ok ? 1 : 0);
+                  count_after_add, native_flag_after_add ? 1 : 0, identity_result, repeat_result, count_after_repeat,
+                  remove_result, count_after_remove, native_flag_after_remove ? 1 : 0, readd_result, clear_result,
+                  count_after_clear, native_flag_after_clear ? 1 : 0, invalids_ok ? 1 : 0);
     record(result ? "selection-mutation-ready" : "selection-mutation-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), details);
     return result;

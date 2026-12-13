@@ -198,10 +198,10 @@ int initialize(const KUA_HostApi* host)
         !host->ui_view_get_viewport || !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
-        !host->ui_document_get_identity || !host->ui_document_is_modified ||
-        !host->ui_selection_set_item_selected || !host->ui_selection_clear || !host->ui_view_set_scale ||
-        !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event || !host->ui_menu_popup ||
-        !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe) {
+        !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_selection_set_item_selected ||
+        !host->ui_selection_clear || !host->ui_view_set_scale || !host->ui_view_set_center ||
+        !host->ui_property_grid_bind_changing_event || !host->ui_menu_popup || !host->ui_canvas_input_subscribe ||
+        !host->ui_canvas_input_unsubscribe) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -276,13 +276,13 @@ void on_window(const KUA_EditorContext* context)
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
-        document_view.selection_mutation_ok && document_view.document_summary_ok && document_view.view_coordinates_ok && document_view.view_invalids_ok &&
-        document_view.view_state_ok && document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
-        document_view.view_navigation_invalids_ok && document_view.view_layer_ops_ok &&
-        document_view.view_layer_invalids_ok && document_view.selection_ok && windows.top_level_initial > 0 &&
-        windows.window_observer && windows.dialog && windows.dialog_shown > 0 && windows.dialog_hidden > 0 &&
-        windows.dialog_enumerated && windows.notebook_ops_ok && windows.dialog_destroyed > 0 &&
-        windows.stale_dialog_handle == -1 && state.destroy_event_handle_valid > 0 &&
+        document_view.selection_mutation_ok && document_view.document_summary_ok && document_view.view_coordinates_ok &&
+        document_view.view_invalids_ok && document_view.view_state_ok && document_view.view_state_invalids_ok &&
+        document_view.view_navigation_ok && document_view.view_navigation_invalids_ok &&
+        document_view.view_layer_ops_ok && document_view.view_layer_invalids_ok && document_view.selection_ok &&
+        windows.top_level_initial > 0 && windows.window_observer && windows.dialog && windows.dialog_shown > 0 &&
+        windows.dialog_hidden > 0 && windows.dialog_enumerated && windows.notebook_ops_ok &&
+        windows.dialog_destroyed > 0 && windows.stale_dialog_handle == -1 && state.destroy_event_handle_valid > 0 &&
         windows.expired_destroy_event_handle == -1 && aui.window_observer_removed > 0 &&
         state.window_shown_events > 0 && state.window_hidden_events > 0 && state.window_destroying_events > 0 &&
         windows.panel && windows.panel_destroyed > 0 && windows.notebook && windows.page_added > 0 &&
