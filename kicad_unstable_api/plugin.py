@@ -1,21 +1,17 @@
 """Public Python API for safe KUA installation from an IPC add-on.
 
-The public layer is intentionally small. It validates user inputs, determines
-whether files need changing, stages a detached operation, and returns a
-schedule result. File transactions, process inspection, and worker protocol
-live in focused internal modules.
+The normal registration path discovers the KiCad process that launched the IPC
+add-on and all visible KiCad manager/editor processes from the same installation.
+File transactions and detached-worker coordination remain in focused modules.
 
 Example::
 
     from pathlib import Path
-    from kicad_unstable_api import KiCadHostAdapter, register_plugin
+    from kicad_unstable_api import register_plugin
 
-    host = KiCadHostAdapter(
-        install_dir=KICAD_PLUGIN_DIR,
-        host_pids=KICAD_HOST_PIDS,
-        request_shutdown=request_graceful_kicad_shutdown,
-    )
-    result = register_plugin(plugin_dir=Path(__file__).parent, host=host)
+    result = register_plugin(plugin_dir=Path(__file__).parent)
+    if result.scheduled:
+        print(result.reason)  # Ask the user to close KiCad normally.
 """
 
 from __future__ import annotations
@@ -23,7 +19,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Mapping, Sequence
+from typing import Iterable, Mapping, Sequence
 
 from ._plugin_installation import (
     get_installation_info as _get_installation_info,
@@ -32,7 +28,11 @@ from ._plugin_installation import (
     installation_needs_update,
     ensure_no_other_extension_owners,
 )
-from ._plugin_process import HostProcessSet, verify_kicad_process as _verify_kicad_process
+from ._plugin_process import (
+    HostProcessSet,
+    discover_kicad_host,
+    verify_kicad_process as _verify_kicad_process,
+)
 from ._plugin_types import (
     NumericVersion,
     PluginInstallError,
@@ -52,17 +52,26 @@ from ._plugin_worker import (
 
 @dataclass(frozen=True, slots=True)
 class KiCadHostAdapter:
-    """Host-specific facts and the safe shutdown action needed by KUA.
+    """Explicit override for custom KiCad installation or process layouts.
 
-    The adapter must identify every KiCad process that may have loaded the
-    target KIFACE modules. KUA validates the PIDs, waits for all survivors, and
-    never terminates KiCad itself.
+    Standard IPC add-ons do not need to construct this object: register_plugin
+    discovers the launching KiCad installation and all visible KiCad processes
+    using that same KIFACE directory.
     """
 
     install_dir: os.PathLike[str] | str
     host_pids: int | Iterable[int]
-    request_shutdown: Callable[[], None]
     expected_executables: Mapping[int, os.PathLike[str] | str] | None = None
+
+    @classmethod
+    def from_current_process(cls) -> KiCadHostAdapter:
+        """Discover the current KiCad IPC host and its same-install processes."""
+        install_dir, hosts = discover_kicad_host()
+        return cls(
+            install_dir=install_dir,
+            host_pids=hosts.pids,
+            expected_executables=hosts.expected_by_pid,
+        )
 
 
 def _registration_manifest(
@@ -83,49 +92,58 @@ def _registration_manifest(
 
 
 def _validate_host_adapter(host: KiCadHostAdapter) -> None:
-    if not callable(host.request_shutdown):
-        raise PluginInstallError("KiCad host adapter requires a graceful-shutdown callback.")
     try:
         install_dir = os.fspath(host.install_dir)
     except (AttributeError, TypeError) as exc:
-        raise PluginInstallError("KiCad host adapter requires a valid KIFACE installation directory.") from exc
+        raise PluginInstallError(
+            "KiCad host adapter requires a valid KIFACE installation directory."
+        ) from exc
     if not isinstance(install_dir, str) or not install_dir.strip():
-        raise PluginInstallError("KiCad host adapter requires a non-empty KIFACE installation directory.")
+        raise PluginInstallError(
+            "KiCad host adapter requires a non-empty KIFACE installation directory."
+        )
 
 
-def _request_host_shutdown(
-    host: KiCadHostAdapter,
+def _with_restart_instruction(
     result: PluginInstallSchedule,
     operation: str,
-) -> None:
-    if not callable(host.request_shutdown):
-        raise PluginInstallError("KiCad host adapter requires a graceful-shutdown callback.")
-    try:
-        host.request_shutdown()
-    except Exception as exc:
-        raise PluginInstallError(
-            f"{operation} was scheduled with worker PID {result.helper_pid}, but the "
-            "host's graceful-shutdown callback failed. The worker will keep waiting "
-            "for the declared KiCad processes."
-        ) from exc
+) -> PluginInstallSchedule:
+    if not result.scheduled:
+        return result
+    return PluginInstallSchedule(
+        scheduled=True,
+        helper_pid=result.helper_pid,
+        reason=(
+            f"{operation} is scheduled. Close every open KiCad manager/editor "
+            "window using this installation normally; the detached worker applies "
+            "the files after all of those processes exit."
+        ),
+    )
 
 
 def register_plugin(
     *,
     plugin_dir: os.PathLike[str] | str,
-    host: KiCadHostAdapter,
+    host: KiCadHostAdapter | None = None,
     proxy_dir: os.PathLike[str] | str | None = None,
     modules: Sequence[str] = ("_eeschema", "_pcbnew"),
     suffix: str | None = None,
 ) -> PluginInstallSchedule:
-    """Install or update this add-on using conventional paths and one host adapter.
+    """Install/update this IPC add-on with automatic KiCad host discovery.
 
-    The manifest is discovered as <plugin_dir>/kua-plugin.toml. It must declare
-    kua-version in [tool.kicad-unstable-api]. Native KUA proxy files default to
-    <plugin_dir>/native/proxy; plugin extensions are taken from the manifest.
-    A graceful host shutdown is requested only when work is scheduled.
+    Only plugin_dir is required for a standard KiCad-launched IPC add-on.
+    The host installation and all visible manager/editor processes using its
+    KIFACE directory are discovered automatically. Pass host only for custom
+    KiCad layouts or controlled integrations. The manifest is discovered as
+    <plugin_dir>/kua-plugin.toml and must declare kua-version. Proxy binaries
+    default to <plugin_dir>/native/proxy.
+
+    KUA never tries to quit KiCad. When work is scheduled, close all KiCad
+    windows using this installation normally; the detached worker waits until
+    all corresponding processes have exited before changing KIFACE files.
     """
-    _validate_host_adapter(host)
+    selected_host = host or KiCadHostAdapter.from_current_process()
+    _validate_host_adapter(selected_host)
     root, manifest_path, manifest = _registration_manifest(
         plugin_dir,
         require_module_files=True,
@@ -136,54 +154,50 @@ def register_plugin(
             "to the version of the matching KUA proxy binaries."
         )
     NumericVersion.parse(manifest.kua_version)
-
     selected_proxy_dir = (
         Path(proxy_dir).expanduser().resolve()
         if proxy_dir is not None
         else root / "native" / "proxy"
     )
     result = schedule_plugin_install(
-        install_dir=host.install_dir,
+        install_dir=selected_host.install_dir,
         proxy_dir=selected_proxy_dir,
         kua_version=manifest.kua_version,
         plugin_manifest=manifest_path,
-        host_pids=host.host_pids,
+        host_pids=selected_host.host_pids,
         modules=modules,
         suffix=suffix,
-        expected_executables=host.expected_executables,
+        expected_executables=selected_host.expected_executables,
     )
-    if result.scheduled:
-        _request_host_shutdown(host, result, "Plugin installation/update")
-    return result
+    return _with_restart_instruction(result, "Plugin installation/update")
 
 
 def unregister_plugin(
     *,
     plugin_dir: os.PathLike[str] | str,
-    host: KiCadHostAdapter,
+    host: KiCadHostAdapter | None = None,
     uninstall_kua: bool = False,
 ) -> PluginInstallSchedule:
-    """Remove this add-on's native extensions using its discovered manifest.
+    """Remove this add-on's native extensions with automatic KiCad host discovery.
 
-    KUA stays installed by default so other add-ons can continue using it.
-    When removal is scheduled, the adapter's graceful-shutdown callback is
-    invoked; the detached worker waits for all declared KiCad processes.
+    KUA is retained by default. Pass host only when a custom KiCad layout or
+    controlled process list needs to override automatic discovery. When work
+    is scheduled, close every KiCad window using this installation normally.
     """
-    _validate_host_adapter(host)
+    selected_host = host or KiCadHostAdapter.from_current_process()
+    _validate_host_adapter(selected_host)
     _root, manifest_path, _manifest = _registration_manifest(
         plugin_dir,
         require_module_files=False,
     )
     result = schedule_plugin_uninstall(
-        install_dir=host.install_dir,
+        install_dir=selected_host.install_dir,
         plugin_manifest=manifest_path,
-        host_pids=host.host_pids,
+        host_pids=selected_host.host_pids,
         uninstall_kua=uninstall_kua,
-        expected_executables=host.expected_executables,
+        expected_executables=selected_host.expected_executables,
     )
-    if result.scheduled:
-        _request_host_shutdown(host, result, "Plugin uninstallation")
-    return result
+    return _with_restart_instruction(result, "Plugin uninstallation")
 
 
 def _restart_options(
@@ -337,7 +351,7 @@ def schedule_plugin_install(
             restart_command=["/usr/bin/kicad"],
         )
         if result.scheduled:
-            request_graceful_kicad_shutdown()
+            print(result.reason)
 
     Args:
         install_dir: Directory containing the KIFACE modules to manage.
@@ -437,7 +451,7 @@ def schedule_plugin_uninstall(
             uninstall_kua=False,
         )
         if result.scheduled:
-            request_graceful_kicad_shutdown()
+            print(result.reason)
 
     Args:
         install_dir: Directory containing managed KIFACE modules.

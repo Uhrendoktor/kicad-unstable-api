@@ -8,6 +8,7 @@ independently without serially delaying the file transaction.
 from __future__ import annotations
 
 import concurrent.futures
+import csv
 import ctypes
 import os
 import subprocess
@@ -25,6 +26,10 @@ _KICAD_EXECUTABLES = {
     "kicad.exe",
     "kicad-nightly",
     "kicad-nightly.exe",
+    "eeschema-nightly",
+    "eeschema-nightly.exe",
+    "pcbnew-nightly",
+    "pcbnew-nightly.exe",
     "eeschema",
     "eeschema.exe",
     "pcbnew",
@@ -167,16 +172,20 @@ def _windows_process_executable(pid: int) -> Path:
 
 
 def _macos_process_executable(pid: int) -> Path:
-    result = subprocess.run(
-        ["ps", "-p", str(pid), "-o", "comm="],
-        check=False,
-        capture_output=True,
-        text=True,
-    )
-    executable = result.stdout.strip()
-    if result.returncode != 0 or not executable:
-        raise PluginInstallError(f"Process {pid} no longer exists.")
-    return Path(executable)
+    try:
+        libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
+        proc_pidpath = libproc.proc_pidpath
+        proc_pidpath.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]
+        proc_pidpath.restype = ctypes.c_int
+        buffer = ctypes.create_string_buffer(4096)
+        length = proc_pidpath(pid, buffer, len(buffer))
+    except (OSError, AttributeError) as exc:
+        raise PluginInstallError(
+            f"Cannot inspect executable for process {pid}: {exc}"
+        ) from exc
+    if length <= 0:
+        raise PluginInstallError(f"Cannot inspect executable for process {pid}.")
+    return Path(os.fsdecode(buffer.value))
 
 
 def _linux_process_executable(pid: int) -> Path:
@@ -249,6 +258,168 @@ def _pid_is_alive(pid: int) -> bool:
     except PermissionError:
         return True
     return True
+
+
+def _is_kicad_process_name(name: str) -> bool:
+    basename = Path(name.strip().strip('"')).name.casefold()
+    if basename in _KICAD_EXECUTABLES:
+        return True
+    # Linux comm is limited to 15 characters, so match known truncated names.
+    return len(basename) == 15 and any(
+        executable.startswith(basename) for executable in _KICAD_EXECUTABLES
+    )
+
+
+def _linux_kicad_pids(proc_root: Path = Path("/proc")) -> tuple[int, ...]:
+    """Return visible KiCad PIDs from procfs."""
+    pids: list[int] = []
+    try:
+        entries = tuple(proc_root.iterdir())
+    except OSError as exc:
+        raise PluginInstallError(
+            f"Cannot enumerate KiCad processes under {proc_root}: {exc}"
+        ) from exc
+    for entry in entries:
+        if not entry.name.isdecimal():
+            continue
+        try:
+            name = (entry / "comm").read_text(encoding="utf-8").strip()
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            raise PluginInstallError(
+                f"Cannot inspect process list entry {entry.name}; "
+                f"refusing an incomplete KiCad host scan: {exc}"
+            ) from exc
+        if _is_kicad_process_name(name):
+            pids.append(int(entry.name))
+    return tuple(sorted(set(pids)))
+
+
+def _macos_kicad_pids() -> tuple[int, ...]:
+    """Return visible KiCad PIDs using the process table."""
+    result = subprocess.run(
+        ["ps", "-axo", "pid=,comm="],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise PluginInstallError("Cannot enumerate running KiCad processes with ps.")
+    pids: list[int] = []
+    for line in result.stdout.splitlines():
+        parts = line.strip().split(maxsplit=1)
+        if len(parts) == 2 and parts[0].isdecimal() and _is_kicad_process_name(parts[1]):
+            pids.append(int(parts[0]))
+    return tuple(sorted(set(pids)))
+
+
+def _windows_kicad_pids() -> tuple[int, ...]:
+    """Return visible KiCad PIDs from tasklist output."""
+    result = subprocess.run(
+        ["tasklist", "/FO", "CSV", "/NH"],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise PluginInstallError("Cannot enumerate running KiCad processes with tasklist.")
+    pids: list[int] = []
+    for row in csv.reader(result.stdout.splitlines()):
+        if len(row) >= 2 and row[1].strip().isdecimal() and _is_kicad_process_name(row[0]):
+            pids.append(int(row[1]))
+    return tuple(sorted(set(pids)))
+
+
+def _enumerate_kicad_pids() -> tuple[int, ...]:
+    """List visible KiCad manager/editor processes without third-party dependencies."""
+    if os.name == "nt":
+        return _windows_kicad_pids()
+    if sys.platform == "darwin":
+        return _macos_kicad_pids()
+    if sys.platform.startswith("linux"):
+        return _linux_kicad_pids()
+    raise PluginInstallError(
+        f"Automatic KiCad process discovery is unsupported on {sys.platform!r}; "
+        "supply an explicit KiCadHostAdapter."
+    )
+
+
+def _contains_kiface_modules(directory: Path) -> bool:
+    suffix = ".dll" if os.name == "nt" else ".kiface"
+    return all(
+        (directory / f"{module}{suffix}").is_file()
+        and not (directory / f"{module}{suffix}").is_symlink()
+        for module in ("_eeschema", "_pcbnew")
+    )
+
+
+def _kiface_directory_for_executable(executable: os.PathLike[str] | str) -> Path:
+    """Resolve the standard KIFACE directory for an installed KiCad executable."""
+    path = Path(executable).expanduser().resolve()
+    if sys.platform == "darwin":
+        # Standalone editor .app bundles can be nested below KiCad.app.
+        for ancestor in path.parents:
+            if ancestor.name.casefold() == "contents":
+                candidate = ancestor / "PlugIns"
+                if _contains_kiface_modules(candidate):
+                    return candidate.resolve()
+        raise PluginInstallError(
+            f"Cannot find the KiCad KIFACE bundle beside executable {path}; "
+            "supply an explicit KiCadHostAdapter for custom layouts."
+        )
+    candidate = path.parent
+    if not _contains_kiface_modules(candidate):
+        raise PluginInstallError(
+            f"Expected _eeschema and _pcbnew KIFACE modules beside {path}, "
+            "but they were not found. Supply an explicit KiCadHostAdapter "
+            "for custom layouts."
+        )
+    return candidate.resolve()
+
+
+def discover_kicad_host() -> tuple[Path, HostProcessSet]:
+    """Discover the KiCad IPC parent and visible processes using its KIFACE directory.
+
+    KICAD_API_SOCKET is set for KiCad-launched IPC add-ons. The process that
+    launched the add-on identifies the KiCad installation. All visible manager
+    and editor processes whose executables resolve to that installation are
+    included and revalidated before the detached worker is started.
+    """
+    if not os.environ.get("KICAD_API_SOCKET"):
+        raise PluginInstallError(
+            "Automatic host discovery requires KICAD_API_SOCKET. Launch this "
+            "add-on from KiCad or pass an explicit KiCadHostAdapter."
+        )
+    parent_pid = os.getppid()
+    parent_executable = verify_kicad_process(parent_pid)
+    install_dir = _kiface_directory_for_executable(parent_executable)
+    candidates = set(_enumerate_kicad_pids())
+    candidates.add(parent_pid)
+    pids: list[int] = []
+    expected: dict[int, Path] = {}
+    for pid in sorted(candidates):
+        try:
+            executable = verify_kicad_process(pid)
+        except PluginInstallError:
+            if not _pid_is_alive(pid):
+                continue
+            raise
+        try:
+            process_kiface_dir = _kiface_directory_for_executable(executable)
+        except PluginInstallError:
+            if pid == parent_pid:
+                raise
+            continue
+        if process_kiface_dir == install_dir:
+            pids.append(pid)
+            expected[pid] = executable.resolve()
+    if parent_pid not in pids:
+        raise PluginInstallError(
+            "The KiCad process that launched this IPC add-on was not present "
+            "in the discovered host set."
+        )
+    return install_dir, HostProcessSet.verify(pids, expected)
 
 
 def wait_for_hosts(hosts: HostProcessSet) -> None:
