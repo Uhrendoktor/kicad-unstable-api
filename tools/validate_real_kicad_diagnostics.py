@@ -111,6 +111,7 @@ MODAL_PROPERTIES_FIELDS = (
     "second_click_canvas_available=1",
     "second_click_mouse_click_sent=1",
     "second_click_event_filter_seen=1",
+    "second_click_event_object_matches_canvas=1",
     "second_click_event_position_matched=1",
     "dialog=1",
     "class=1",
@@ -230,6 +231,10 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         page_added = int(modal_values["page_added"])
         page_count_before = int(modal_values["page_count_before"])
         page_count_after = int(modal_values["page_count_after"])
+        system_dclick_ms = int(modal_values["second_click_system_dclick_ms"])
+        system_dclick_x = int(modal_values["second_click_system_dclick_x"])
+        system_dclick_y = int(modal_values["second_click_system_dclick_y"])
+        callback_delta_ms = int(modal_values["second_click_callback_delta_ms"])
     except (KeyError, ValueError) as error:
         raise DiagnosticsValidationError(
             f"{editor} modal Properties record contains invalid selection or notebook counts"
@@ -238,6 +243,15 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
     if first_selection_count != 1:
         raise DiagnosticsValidationError(
             f"{editor} first native click selected {first_selection_count} items; expected exactly one"
+        )
+    if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
+        raise DiagnosticsValidationError(
+            f"{editor} wx did not report a valid native double-click time/distance threshold"
+        )
+    if callback_delta_ms < 0 or callback_delta_ms > system_dclick_ms:
+        raise DiagnosticsValidationError(
+            f"{editor} second platform click callback arrived outside wx double-click time "
+            f"(delta={callback_delta_ms} ms, threshold={system_dclick_ms} ms)"
         )
     if page_added <= 0 or page_count_before < 2 or page_count_after != page_count_before + 1:
         raise DiagnosticsValidationError(
