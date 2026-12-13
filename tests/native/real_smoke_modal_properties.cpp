@@ -377,8 +377,7 @@ class GalParentEventMonitor final : public wxEvtHandler
 
         const bool down_removed = m_parent->Unbind(wxEVT_LEFT_DOWN, &GalParentEventMonitor::on_mouse, this);
         const bool up_removed = m_parent->Unbind(wxEVT_LEFT_UP, &GalParentEventMonitor::on_mouse, this);
-        const bool double_click_removed =
-            m_parent->Unbind(wxEVT_LEFT_DCLICK, &GalParentEventMonitor::on_mouse, this);
+        const bool double_click_removed = m_parent->Unbind(wxEVT_LEFT_DCLICK, &GalParentEventMonitor::on_mouse, this);
         m_attached = false;
         return down_removed && up_removed && double_click_removed;
     }
