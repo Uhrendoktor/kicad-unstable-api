@@ -327,17 +327,16 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                   result.top_level_dialog_found, result.notebook_found, result.notebook_identity_matched,
                   result.page_count_before, result.page_added, result.page_count_after,
                   result.page_selection == result.page_count_before, result.page_label_matched,
-                  result.selection_restored, result.dialog_destroyed,
-                  result.dialog_stale, result.notebook_stale, result.page_stale, result.observer_removed,
-                  result.watchdog_fired);
+                  result.selection_restored, result.dialog_destroyed, result.dialog_stale, result.notebook_stale,
+                  result.page_stale, result.observer_removed, result.watchdog_fired);
 
     const bool success = result.item_found && result.observer_registered && result.dialog_seen &&
                          result.top_level_dialog_found && result.notebook_found && result.notebook_identity_matched &&
                          result.page_added > 0 && result.page_count_after == result.page_count_before + 1 &&
                          result.page_selection == result.page_count_before && result.page_label_matched &&
                          result.restored_selection > 0 && result.dialog_destroyed && !result.watchdog_fired &&
-                         result.dialog_stale == -1 && result.notebook_stale == -1 &&
-                         result.page_stale == -1 && result.observer_removed > 0 && result.selection_restored;
+                         result.dialog_stale == -1 && result.notebook_stale == -1 && result.page_stale == -1 &&
+                         result.observer_removed > 0 && result.selection_restored;
     record(success ? "modal-properties-ready" : "modal-properties-failed", context->editor_kind, details);
 #else
     (void)runtime_state;
