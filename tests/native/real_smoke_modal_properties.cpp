@@ -715,6 +715,7 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
     // Other smoke domains may leave an auxiliary AUI frame active, and
     // startup progress windows can briefly cover the editor. Do not send a
     // platform click until pointer hit-testing identifies a real GAL child.
+    // This avoids false success when a startup or auxiliary window covers it.
     const wxPoint client_point(x, y);
     const wxPoint global_point = canvas->ClientToScreen(client_point);
     bool hit_test_mouse_move = false;
