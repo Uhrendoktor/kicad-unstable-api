@@ -65,7 +65,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-loader-${{ github.event.pull_request.number || github.ref }}
+  group: native-loader-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
