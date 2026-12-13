@@ -47,8 +47,12 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - src/aui_api.cpp, src/menu_api.cpp and src/window_api.cpp — AUI pane state/mutations, stateless menu-item operations, window/control and notebook operations.
 - src/property_grid_api.cpp and src/property_grid_event_api.cpp — typed PropertyGrid data operations and native event callback binding/dispatch.
 - src/overlay_api.cpp — stateless GAL overlay drawing/style operations; src/utf8_buffer.h — shared UTF-8 output-buffer helpers.
-- tools/modloader.py — low-level reversible install/uninstall helper.
-- kicad_unstable_api/plugin.py — version-aware IPC plugin bootstrap, extension deployment, PID verification and detached process-waiting helper.
+- kicad_unstable_api/plugin.py — small public IPC plugin bootstrap facade.
+- kicad_unstable_api/_plugin_types.py — immutable plugin, version, and schedule value types.
+- kicad_unstable_api/_plugin_installation.py — typed installation manifests, ownership checks, and reversible file transactions.
+- kicad_unstable_api/_plugin_process.py — platform process identity checks and multi-host waiting.
+- kicad_unstable_api/_plugin_worker.py — validated detached-worker protocol and staging.
+- kicad_unstable_api/modloader.py — single low-level reversible KIFACE file implementation.
 - tools/build_real_kicad_proxy.py — production proxy compilation using an exact KiCad build's compilation database.
 - tools/smoke_real_kicad.py — reversible Linux Eeschema/PCB Editor and native API smoke test.
 - docs/implementation-plan.md — capability API, project acceptance tests, platform matrix and delivery gates.

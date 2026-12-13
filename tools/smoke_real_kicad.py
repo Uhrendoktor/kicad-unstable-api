@@ -10,7 +10,6 @@ Use only on a disposable KiCad installation or integration runner.
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import os
 import shutil
 import signal
@@ -22,12 +21,10 @@ import uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SPEC = importlib.util.spec_from_file_location("kua_smoke_modloader", ROOT / "tools" / "modloader.py")
-if not SPEC or not SPEC.loader:
-    raise RuntimeError("Could not load tools/modloader.py")
-modloader = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = modloader
-SPEC.loader.exec_module(modloader)
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from kicad_unstable_api import modloader
 
 
 def stop_process(process: subprocess.Popen, grace_seconds: float = 10.0) -> None:

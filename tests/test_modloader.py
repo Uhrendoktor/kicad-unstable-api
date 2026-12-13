@@ -1,18 +1,16 @@
 from __future__ import annotations
 
-import importlib.util
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-MODULE_PATH = Path(__file__).parents[1] / "tools" / "modloader.py"
-SPEC = importlib.util.spec_from_file_location("kua_modloader", MODULE_PATH)
-assert SPEC and SPEC.loader
-modloader = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = modloader
-SPEC.loader.exec_module(modloader)
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from kicad_unstable_api import modloader
 
 
 class ModloaderTests(unittest.TestCase):
@@ -66,19 +64,17 @@ class ModloaderTests(unittest.TestCase):
         with self.assertRaises(modloader.ModloaderError):
             modloader.install(self.install_dir, self.proxy_dir, modules=["_cvpcb"])
 
-    def test_deferred_install_waits_for_host_exit(self) -> None:
-        host = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(0.35)"])
-        log_path = self.root / "helper.log"
-        helper_pid = modloader.schedule_install(
-            self.install_dir, self.proxy_dir, host.pid, log_path=log_path
+    def test_process_wait_returns_only_after_child_exits(self) -> None:
+        marker = self.root / "host-exited"
+        child_code = (
+            "import time; from pathlib import Path; "
+            "time.sleep(0.25); Path(%r).write_text('done')" % str(marker)
         )
-        host.wait(timeout=5)
-        modloader.wait_for_process_exit(helper_pid)
-        self.assertEqual(
-            (self.install_dir / "_eeschema.kiface").read_bytes(),
-            b"proxy:_eeschema",
-        )
-        self.assertTrue(log_path.is_file())
+        host = subprocess.Popen([sys.executable, "-c", child_code])
+        modloader.wait_for_process_exit(host.pid)
+        self.assertEqual(host.poll(), 0)
+        self.assertTrue(marker.is_file())
+        self.assertEqual(marker.read_text(encoding="utf-8"), "done")
 
 
 if __name__ == "__main__":
