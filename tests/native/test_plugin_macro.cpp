@@ -20,8 +20,7 @@ int main()
         return 1;
     if (api->initialize == nullptr || api->initialize(&host) == 0)
         return 2;
-    if (api->on_editor_window_created != nullptr || api->on_editor_reset != nullptr ||
-        api->shutdown != nullptr)
+    if (api->on_editor_window_created != nullptr || api->on_editor_reset != nullptr || api->shutdown != nullptr)
         return 3;
     if (KUA_GetExtension(999u) != nullptr)
         return 4;
