@@ -209,6 +209,7 @@ jobs:
          github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
+    # Runtime diagnostics record first-click delivery and actual Properties notebook page labels.
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
