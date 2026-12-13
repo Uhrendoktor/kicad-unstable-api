@@ -81,6 +81,15 @@ static void on_editor_window_created(const KUA_EditorContext *context)
     length = g_host->ui_document_get_path(frame, path, (uint32_t) sizeof(path));
     if (length >= 0)
         g_host->log(1, path);
+
+    if (KUA_HAS_HOST_FIELD(g_host, ui_document_get_identity) &&
+        g_host->ui_document_get_identity != NULL)
+    {
+        char document_uuid[64];
+        length = g_host->ui_document_get_identity(frame, document_uuid, (uint32_t) sizeof(document_uuid));
+        if (length >= 0)
+            g_host->log(1, document_uuid);
+    }
 }
 
 static const KUA_ExtensionApi g_extension = {

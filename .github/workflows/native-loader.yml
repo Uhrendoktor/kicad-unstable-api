@@ -17,6 +17,7 @@ on:
       - feature/gal-overlay-primitives
       - feature/aui-pane-configuration
       - feature/aui-pane-redocking
+      - feature/native-document-identity
       - feature/menu-submenus
       - feature/document-snapshot
       - feature/schematic-board-summary
@@ -179,6 +180,7 @@ jobs:
          github.ref == 'refs/heads/feature/gal-overlay-primitives' ||
          github.ref == 'refs/heads/feature/aui-pane-configuration' ||
          github.ref == 'refs/heads/feature/aui-pane-redocking' ||
+         github.ref == 'refs/heads/feature/native-document-identity' ||
          github.ref == 'refs/heads/feature/menu-submenus' ||
          github.ref == 'refs/heads/feature/document-snapshot' ||
          github.ref == 'refs/heads/feature/schematic-board-summary' ||

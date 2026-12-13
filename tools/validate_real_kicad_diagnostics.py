@@ -10,6 +10,7 @@ from pathlib import Path
 
 NATIVE_UI_FIELDS = (
     "document=1",
+    "document_identity=1",
     "menu_ops=1",
     "menu_replace=1",
     "menu_replace_invalids=1",

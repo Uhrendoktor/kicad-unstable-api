@@ -375,6 +375,26 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         frame_window ? state.host->ui_document_get_path(frame_window, short_document_path, sizeof(short_document_path))
                      : -1;
     const int32_t document_modified = frame_window ? state.host->ui_document_is_modified(frame_window) : -1;
+
+    char document_uuid[64]{};
+    const int32_t document_identity_length =
+        frame_window ? state.host->ui_document_get_identity(frame_window, nullptr, 0) : -1;
+    const int32_t document_identity_read =
+        frame_window ? state.host->ui_document_get_identity(frame_window, document_uuid, sizeof(document_uuid)) : -1;
+    char short_document_uuid[2] = {'x', 'x'};
+    const int32_t document_identity_truncated =
+        frame_window
+            ? state.host->ui_document_get_identity(frame_window, short_document_uuid, sizeof(short_document_uuid))
+            : -1;
+    const bool document_identity_ok =
+        frame_window && selection_after_remove == 0 && state.host->ui_selection_get_count(frame_window) == 0 &&
+        expected_document_uuid.size() == 36 &&
+        document_identity_length == static_cast<int32_t>(expected_document_uuid.size()) &&
+        document_identity_read == document_identity_length && std::string(document_uuid) == expected_document_uuid &&
+        document_identity_truncated == document_identity_length && short_document_uuid[0] == document_uuid[0] &&
+        short_document_uuid[1] == '\0' && state.host->ui_document_get_identity(0, nullptr, 0) == -1 &&
+        state.host->ui_document_get_identity(frame_window, nullptr, 1) == -1;
+
     const size_t expected_document_bytes = document_path_length < 0
                                                ? 0
                                                : (document_path_length >= static_cast<int32_t>(sizeof(document_path))
@@ -594,6 +614,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.frame_window = frame_window;
     result.document_path_length = document_path_length;
     result.document_modified = document_modified;
+    result.document_identity_ok = document_identity_ok;
     result.selection_ok = selection_ok;
     result.document_ops_ok = document_ops_ok;
     result.document_summary_ok = document_summary_ok;

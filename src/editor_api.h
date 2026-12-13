@@ -22,6 +22,7 @@ bool gui_thread_callbacks_enabled();
 bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess* access);
 
 int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
+int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
 int32_t ui_document_is_modified(uint64_t editor_frame_handle);
 int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle,
                                             char* buffer, uint32_t capacity);

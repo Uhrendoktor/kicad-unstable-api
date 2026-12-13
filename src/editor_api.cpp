@@ -170,6 +170,31 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
     return detail::write_utf8_with_length(path, buffer, capacity);
 }
 
+int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+{
+    if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
+        return -1;
+
+    EDA_DRAW_FRAME* frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &frame))
+        return -1;
+
+    std::string document_uuid;
+    std::string sheet_path;
+    if (!get_selection_document_identity(frame, &document_uuid, &sheet_path) || document_uuid.empty() ||
+        document_uuid.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return -1;
+
+    if (buffer && capacity > 0) {
+        const size_t copied = std::min(document_uuid.size(), static_cast<size_t>(capacity - 1));
+        if (copied)
+            std::memcpy(buffer, document_uuid.data(), copied);
+        buffer[copied] = '\0';
+    }
+
+    return static_cast<int32_t>(document_uuid.size());
+}
+
 int32_t ui_document_is_modified(uint64_t editor_frame_handle)
 {
     if (!gui_thread_callbacks_enabled())
