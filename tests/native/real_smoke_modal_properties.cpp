@@ -400,6 +400,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                   result.page_stale, result.observer_removed, result.watchdog_fired);
 
     const bool success = result.item_found && result.observer_registered && result.input_dispatched &&
+                         result.first_click_selection_count == 1 && result.first_click_contains_target &&
+                         result.first_click_target_selected && result.second_click_event_processed &&
                          result.dialog_seen && result.top_level_dialog_found && result.notebook_found &&
                          result.notebook_identity_matched && result.page_added > 0 &&
                          result.page_count_after == result.page_count_before + 1 &&
