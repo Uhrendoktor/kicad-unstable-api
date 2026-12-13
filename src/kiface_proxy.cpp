@@ -1853,6 +1853,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
     host.ui_selection_observe = &ui_selection_observe;
     host.ui_selection_unobserve = &ui_selection_unobserve;
+    host.ui_aui_pane_set_dock_location = &kua::proxy_internal::ui_aui_pane_set_dock_location;
     host.ui_view_set_scale = &kua::proxy_internal::ui_view_set_scale;
     host.ui_view_set_center = &kua::proxy_internal::ui_view_set_center;
     host.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;

@@ -133,6 +133,60 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     pane_state.struct_size = sizeof(pane_state);
     const int32_t pane_state_read =
         pane_added > 0 ? state.host->ui_aui_get_pane_state(manager, panel, &pane_state) : -1;
+
+    const int32_t pane_redock_set =
+        pane_state_read > 0
+            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, 2, 3, 4)
+            : -1;
+    const int32_t pane_redock_update =
+        pane_redock_set > 0 ? state.host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneState redocked_pane_state{};
+    redocked_pane_state.struct_size = sizeof(redocked_pane_state);
+    const int32_t redocked_pane_state_read =
+        pane_redock_update > 0
+            ? state.host->ui_aui_get_pane_state(manager, panel, &redocked_pane_state)
+            : -1;
+    const bool pane_redock_ok =
+        redocked_pane_state_read > 0 && redocked_pane_state.is_ok == 1 &&
+        redocked_pane_state.direction == KUA_AUI_BOTTOM && redocked_pane_state.layer == 2 &&
+        redocked_pane_state.row == 3 && redocked_pane_state.position == 4;
+
+    const bool pane_redock_invalid_calls_ok =
+        pane_redock_ok &&
+        state.host->ui_aui_pane_set_dock_location(manager, panel, 99u, 2, 3, 4) == -1 &&
+        state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, -1, 3, 4) == -1 &&
+        state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, 2, -1, 4) == -1 &&
+        state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, 2, 3, -1) == -1 &&
+        state.host->ui_aui_pane_set_dock_location(0, panel, KUA_AUI_RIGHT, 1, 0, 0) == -1 &&
+        state.host->ui_aui_pane_set_dock_location(manager, 0, KUA_AUI_RIGHT, 1, 0, 0) == -1;
+    KUA_AuiPaneState after_invalid_redock_state{};
+    after_invalid_redock_state.struct_size = sizeof(after_invalid_redock_state);
+    const int32_t after_invalid_redock_read =
+        pane_redock_invalid_calls_ok
+            ? state.host->ui_aui_get_pane_state(manager, panel, &after_invalid_redock_state)
+            : -1;
+    const bool pane_redock_invalids_ok =
+        pane_redock_invalid_calls_ok && after_invalid_redock_read > 0 &&
+        after_invalid_redock_state.direction == KUA_AUI_BOTTOM && after_invalid_redock_state.layer == 2 &&
+        after_invalid_redock_state.row == 3 && after_invalid_redock_state.position == 4;
+
+    const int32_t pane_redock_restore =
+        pane_redock_invalids_ok
+            ? state.host->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0)
+            : -1;
+    const int32_t pane_redock_restore_update =
+        pane_redock_restore > 0 ? state.host->ui_aui_update(manager) : -1;
+    KUA_AuiPaneState restored_pane_state{};
+    restored_pane_state.struct_size = sizeof(restored_pane_state);
+    const int32_t restored_pane_state_read =
+        pane_redock_restore_update > 0
+            ? state.host->ui_aui_get_pane_state(manager, panel, &restored_pane_state)
+            : -1;
+    const bool pane_redock_restored_ok =
+        restored_pane_state_read > 0 && restored_pane_state.direction == KUA_AUI_RIGHT &&
+        restored_pane_state.layer == 1 && restored_pane_state.row == 0 &&
+        restored_pane_state.position == 0;
+
     const int32_t pane_hidden = pane_added > 0 ? state.host->ui_aui_pane_show(manager, panel, 0) : -1;
     const int32_t pane_hide_update = pane_hidden > 0 ? state.host->ui_aui_update(manager) : -1;
     KUA_AuiPaneState hidden_pane_state{};
@@ -236,7 +290,8 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         legacy_pane_read > 0 && legacy_pane_details.is_toolbar == 12345 && legacy_pane_details.has_icon == 23456;
 
     const bool pane_config_ok = pane_caption_ok && pane_sizes_set > 0 && pane_floating_geometry_set > 0 &&
-                                pane_flags_set > 0 && pane_config_update > 0 && pane_details_ok;
+                                pane_flags_set > 0 && pane_config_update > 0 && pane_details_ok &&
+                                pane_redock_ok && pane_redock_restored_ok;
 
     // Save and restore native pane state without replacing the editor-owned window.
     const int32_t pane_info_required =
@@ -415,16 +470,18 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     char pane_config_details[1024]{};
     std::snprintf(pane_config_details, sizeof(pane_config_details),
                   "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|compat=%d|toolbar=%d|"
+                  "redock=%d|redock_invalids=%d|redock_restore=%d|"
                   "default_preserves_toolbar=%d|center=%d|default=%d|maximize=%d|restore=%d|"
                   "icon_set=%d|icon_clear=%d|advanced=%d|advanced_invalids=%d|"
                   "serialization_invalids=%d|invalids=%d",
                   pane_caption_ok ? 1 : 0, pane_sizes_set > 0 ? 1 : 0, pane_floating_geometry_set > 0 ? 1 : 0,
                   pane_flags_set > 0 ? 1 : 0, pane_details_ok ? 1 : 0, pane_details_prefix_compat ? 1 : 0,
+                  pane_redock_ok ? 1 : 0, pane_redock_invalids_ok ? 1 : 0, pane_redock_restored_ok ? 1 : 0,
                   toolbar_preset_ok ? 1 : 0, default_preserves_toolbar_ok ? 1 : 0, center_preset_ok ? 1 : 0,
                   default_preset_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, icon_set_ok ? 1 : 0,
                   icon_clear_ok ? 1 : 0, pane_advanced_ok ? 1 : 0, pane_presets_icons_invalids_ok ? 1 : 0,
                   pane_advanced_invalids_ok ? 1 : 0, pane_config_invalids_ok ? 1 : 0);
-    record(pane_config_ok && pane_config_invalids_ok && pane_advanced_ok && pane_presets_icons_invalids_ok &&
+    record(pane_config_ok && pane_config_invalids_ok && pane_redock_invalids_ok && pane_advanced_ok && pane_presets_icons_invalids_ok &&
                    pane_advanced_invalids_ok
                ? "aui-config-ready"
                : "aui-config-failed",

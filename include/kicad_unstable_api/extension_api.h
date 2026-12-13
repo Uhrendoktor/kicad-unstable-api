@@ -2650,6 +2650,24 @@ typedef struct KUA_HostApi
      * thread. It never returns 0.
      */
     int32_t (*ui_selection_unobserve)(uint64_t observer_token);
+    /**
+     * @brief Set an existing pane's native dock direction, layer, row and position.
+     * @details This changes the pane's wxAuiPaneInfo docking settings without exposing a native reference. Call
+     * ui_aui_update(manager) to apply the updated layout; several pane changes may be batched before that call.
+     * @param manager Live AUI manager handle for the editor that owns the pane.
+     * @param window Live editor-owned window handle for a pane managed by manager.
+     * @param direction One of the KUA_AuiDirection values: left, right, top, bottom, center or floating.
+     * @param layer Non-negative AUI dock layer.
+     * @param row Non-negative row within the selected dock layer.
+     * @param position Non-negative position within the selected dock row.
+     * @return Returns 1 after setting the pane's direction/layer/row/position (call ui_aui_update to apply it), 0
+     * when the valid manager has no pane for the supplied window handle, and -1 for a direction outside
+     * KUA_AuiDirection, negative layer/row/position values, an invalid manager/window handle, or a GUI-thread
+     * violation.
+     */
+    int32_t (*ui_aui_pane_set_dock_location)(uint64_t manager, uint64_t window,
+                                             uint32_t direction, int32_t layer,
+                                             int32_t row, int32_t position);
 } KUA_HostApi;
 
 /**
