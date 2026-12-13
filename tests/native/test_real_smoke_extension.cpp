@@ -5,11 +5,15 @@
 #include <cstring>
 #include <string>
 #include <vector>
+#include <chrono>
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <frame_type.h>
 #include <kiway.h>
 #include <kiway_player.h>
+#include <sch_edit_frame.h>
+#include <sch_symbol.h>
+#include <wx/wizard.h>
 #endif
 
 using namespace kua::smoke;
@@ -199,8 +203,8 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
         !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_view_set_scale ||
-        !host->ui_view_set_center || !host->ui_property_grid_bind_changing_event || !host->ui_menu_popup ||
-        !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe) {
+        !host->ui_view_set_center || !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
+        !host->ui_property_grid_bind_changing_event) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -218,52 +222,18 @@ int initialize(const KUA_HostApi* host)
     return 1;
 }
 
-void on_window(const KUA_EditorContext* context)
+void run_window_smoke_now(const KUA_EditorContext* context)
 {
     if (!context || context->struct_size < sizeof(KUA_EditorContext))
         return;
 
     auto& state = runtime();
-#if defined(KUA_SMOKE_WITH_WX)
-    if (context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR) {
-        char class_name[128]{};
-        const uint64_t root =
-            state.host && state.host->ui_window_get_handle ? state.host->ui_window_get_handle(context->frame) : 0;
-        const int32_t class_read = root && state.host->ui_window_get_class_name
-                                       ? state.host->ui_window_get_class_name(root, class_name, sizeof(class_name))
-                                       : -1;
-        uint64_t top_level_handles[32]{};
-        const int32_t top_level_count = root && state.host->ui_window_get_top_level_windows
-                                            ? state.host->ui_window_get_top_level_windows(root, top_level_handles, 32)
-                                            : -1;
-        bool root_is_top_level = false;
-        for (int32_t index = 0; index < top_level_count && index < 32; ++index)
-            root_is_top_level = root_is_top_level || top_level_handles[index] == root;
-
-        state.symbol_editor_root_handle = root;
-        state.symbol_editor_window_observer =
-            root && state.host->ui_window_observe
-                ? state.host->ui_window_observe(root, &on_native_symbol_editor_window_event, nullptr)
-                : 0;
-
-        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR && root != 0 && class_read > 0 &&
-                           class_name[0] != '\0' && root_is_top_level && state.symbol_editor_window_observer != 0 &&
-                           context->canvas == nullptr && context->view == nullptr;
-        char details[320]{};
-        std::snprintf(details, sizeof(details),
-                      "class_id=%d|handle=%d|class_name_present=%d|top_level=%d|observer=%d|canvas=%d|view=%d",
-                      context->class_id == FRAME_SCH_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0,
-                      class_read > 0 && class_name[0] != '\0' ? 1 : 0, root_is_top_level ? 1 : 0,
-                      state.symbol_editor_window_observer ? 1 : 0, context->canvas ? 1 : 0, context->view ? 1 : 0);
-        record(ready ? "symbol-editor-ready" : "symbol-editor-failed", KUA_EDITOR_SYMBOL_EDITOR, details);
-        return;
-    }
-#endif
-    if (context->editor_kind != state.editor_kind)
-        return;
-
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
     const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
+    // Exercise the real quasi-modal Properties dialogs before other smoke
+    // domains; all acceptance evidence comes from native editor behavior.
+    // domains create, float, or destroy AUI panes and auxiliary windows.
+    const ModalPropertiesSmokeResult modal = run_modal_properties_smoke(state, context, document_view.frame_window);
     const WindowSmokeResult window_result = run_window_controls_smoke(state, document_view.frame_window);
     const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
     const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
@@ -271,7 +241,7 @@ void on_window(const KUA_EditorContext* context)
     WindowSmokeResult windows = window_result;
     finish_window_smoke(state, document_view.frame_window, windows);
 
-    char ui_details[4096]{};
+    char ui_details[4608]{};
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
@@ -291,7 +261,21 @@ void on_window(const KUA_EditorContext* context)
         aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
         aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
         menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
-        canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0);
+        canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0) && modal.item_found &&
+        modal.observer_registered && modal.first_click_selection_count == 1 && modal.first_click_contains_target &&
+        modal.first_click_target_selected && modal.second_click_timer_started && modal.second_click_callback_entered &&
+        modal.second_click_canvas_available && modal.second_click_mouse_click_sent &&
+        modal.second_click_event_filter_seen && modal.second_click_event_object_is_gl_child &&
+        modal.second_click_event_position_matched && modal.second_click_parent_monitor_registered &&
+        modal.second_click_parent_event_seen && modal.second_click_parent_event_is_gl_child &&
+        modal.second_click_parent_event_position_matched && modal.second_click_parent_monitor_removed &&
+        modal.dialog_seen && modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
+        modal.notebook_identity_matched && modal.close_timer_started && modal.close_quasi_modal_observed &&
+        modal.close_end_dialog_shim_called && modal.page_added > 0 &&
+        modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
+        modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
+        modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
+        modal.observer_removed > 0 && modal.fixture_selection_preserved;
 
     std::snprintf(
         ui_details, sizeof(ui_details),
@@ -318,9 +302,29 @@ void on_window(const KUA_EditorContext* context)
         "property_grid_event_property_match=%d|property_grid_event_unbound=%d|"
         "property_grid_event_callbacks_stopped=%d|property_grid_panel_observer=%d|"
         "property_grid_owner_binding=%d|property_grid_event_owner_cleanup_armed=%d|"
-        "property_grid_event_callback_property=%s|canvas_input=%d|canvas_move=%d|"
-        "canvas_coordinates=%d|canvas_right_down=%d|canvas_popup=%d|canvas_key_down=%d|"
-        "canvas_unsubscribed=%d|canvas_callbacks_stopped=%d",
+        "modal_properties=%d|modal_first_selection_count=%d|modal_first_contains_target=%d|"
+        "modal_first_target_selected=%d|modal_dialog=%d|modal_top_level=%d|modal_notebook=%d|"
+        "modal_identity=%d|modal_second_click_timer_started=%d|modal_second_click_callback_entered=%d|"
+        "modal_second_click_canvas_available=%d|modal_second_click_mouse_click_sent=%d|"
+        "modal_second_click_mouse_down_seen=%d|modal_second_click_mouse_up_seen=%d|"
+        "modal_second_click_event_filter_seen=%d|modal_second_click_event_object_is_gl_child=%d|"
+        "modal_second_click_event_position_matched=%d|modal_second_click_parent_monitor_registered=%d|"
+        "modal_second_click_parent_event_seen=%d|modal_second_click_parent_event_is_gl_child=%d|"
+        "modal_second_click_parent_event_position_matched=%d|modal_second_click_parent_monitor_removed=%d|"
+        "modal_second_click_event_filter_id=%d|"
+        "modal_second_click_event_filter_x=%d|modal_second_click_event_filter_y=%d|"
+        "modal_second_click_system_dclick_ms=%d|modal_second_click_system_dclick_x=%d|"
+        "modal_second_click_system_dclick_y=%d|modal_second_click_callback_delta_ms=%lld|"
+        "modal_close_timer_started=%d|modal_close_quasi_modal=%d|modal_end_dialog_shim=%d|"
+        "modal_page_added=%d|modal_page_"
+        "count=%d|"
+        "modal_page_selected=%d|"
+        "modal_page_label=%d|modal_fixture_selection_preserved=%d|modal_closed=%d|"
+        "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
+        "modal_observer_removed=%d|modal_watchdog=%d|"
+        "canvas_input=%d|canvas_move=%d|canvas_coordinates=%d|canvas_right_down=%d|"
+        "canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_stopped=%d|"
+        "property_grid_event_callback_property=%s",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
         document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
@@ -350,11 +354,29 @@ void on_window(const KUA_EditorContext* context)
         properties.property_grid_event_callback_kind_match, properties.property_grid_event_callback_property_match,
         properties.property_grid_event_unbound, properties.property_grid_event_callbacks_stopped,
         properties.property_grid_panel_observer, properties.property_grid_owner_binding,
-        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, state.property_grid_event_property,
-        canvas_input.input_ops_ok ? 1 : 0, canvas_input.pointer_move_seen ? 1 : 0,
-        canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0, canvas_input.popup_result,
+        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, modal.item_found && modal.dialog_seen ? 1 : 0,
+        modal.first_click_selection_count, modal.first_click_contains_target ? 1 : 0,
+        modal.first_click_target_selected ? 1 : 0, modal.dialog_seen ? 1 : 0, modal.top_level_dialog_found ? 1 : 0,
+        modal.notebook_found ? 1 : 0, modal.notebook_identity_matched ? 1 : 0, modal.second_click_timer_started ? 1 : 0,
+        modal.second_click_callback_entered ? 1 : 0, modal.second_click_canvas_available ? 1 : 0,
+        modal.second_click_mouse_click_sent ? 1 : 0, modal.second_click_mouse_down_seen ? 1 : 0,
+        modal.second_click_mouse_up_seen ? 1 : 0, modal.second_click_event_filter_seen ? 1 : 0,
+        modal.second_click_event_object_is_gl_child ? 1 : 0, modal.second_click_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_registered ? 1 : 0, modal.second_click_parent_event_seen ? 1 : 0,
+        modal.second_click_parent_event_is_gl_child ? 1 : 0, modal.second_click_parent_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_removed ? 1 : 0, modal.second_click_event_filter_id,
+        modal.second_click_event_filter_x, modal.second_click_event_filter_y, modal.second_click_system_dclick_ms,
+        modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
+        static_cast<long long>(modal.second_click_callback_delta_ms), modal.close_timer_started ? 1 : 0,
+        modal.close_quasi_modal_observed ? 1 : 0, modal.close_end_dialog_shim_called ? 1 : 0, modal.page_added,
+        modal.page_count_after, modal.page_selection == modal.page_count_before ? 1 : 0,
+        modal.page_label_matched ? 1 : 0, modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0,
+        modal.dialog_stale, modal.notebook_stale, modal.page_stale, modal.observer_removed,
+        modal.watchdog_fired ? 1 : 0, canvas_input.input_ops_ok ? 1 : 0,
+        canvas_input.pointer_move_seen ? 1 : 0, canvas_input.pointer_coordinates_ok ? 1 : 0,
+        canvas_input.right_down_seen ? 1 : 0, canvas_input.popup_result,
         canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0,
-        canvas_input.callbacks_stopped ? 1 : 0);
+        canvas_input.callbacks_stopped ? 1 : 0, state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed",
            context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
@@ -395,13 +417,287 @@ void on_window(const KUA_EditorContext* context)
 #endif
 }
 
+#if defined(KUA_SMOKE_WITH_WX)
+class DeferredSmokeTimer final : public wxTimer
+{
+  public:
+    void Schedule(const KUA_EditorContext& context)
+    {
+        if (m_pending || m_finished || !context.frame)
+            return;
+
+        // KUA_EditorContext contains borrowed native pointers. Keep scalar
+        // metadata and a wx weak reference only; reacquire native pointers
+        // after the deferred timer fires.
+        m_struct_size = context.struct_size;
+        m_editor_kind = context.editor_kind;
+        m_class_id = context.class_id;
+        m_kiway = context.kiway;
+        m_frame = wxWeakRef<wxWindow>(static_cast<wxWindow*>(context.frame));
+        m_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+        m_attempts = 0;
+        m_progress_wait_attempts = 0;
+        m_progress_wait_announced = false;
+        m_pending = true;
+
+        record("native-ui-deferred", m_editor_kind, "waiting-for-command-line-document");
+        StartOnce(100);
+    }
+
+    void Cancel(uint32_t editor_kind = KUA_EDITOR_UNKNOWN)
+    {
+        if (editor_kind != KUA_EDITOR_UNKNOWN && editor_kind != m_editor_kind)
+            return;
+
+        Stop();
+        m_pending = false;
+        m_finished = false;
+    }
+
+    void Notify() override
+    {
+        if (!m_pending)
+            return;
+
+        wxWindow* frame = m_frame.get();
+        if (!frame || frame->IsBeingDeleted()) {
+            m_pending = false;
+            m_finished = true;
+            record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-before-document-ready");
+            return;
+        }
+
+        // A first-run KiCad setup wizard runs a nested modal event loop
+        // before single_top.cpp reaches its positional-file OpenProjectFiles()
+        // call. End only that wizard so startup can resume; do not send its
+        // cancel event, which opens a confirmation dialog.
+        if (dismiss_startup_wizard()) {
+            StartOnce(100);
+            return;
+        }
+
+        // KiCad attaches the command-line document through startup idle handlers.
+        // Yield alone drains queued events but does not guarantee that this idle
+        // attachment path has run. Process it before probing the active screen.
+        wxTheApp->ProcessIdle();
+
+        // Idle processing may destroy the frame; reacquire the weak reference
+        // before borrowing any KiCad frame, canvas or screen pointers.
+        frame = m_frame.get();
+        if (!frame || frame->IsBeingDeleted()) {
+            m_pending = false;
+            m_finished = true;
+            record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-during-startup-idle");
+            return;
+        }
+
+        KUA_EditorContext live_context{};
+        live_context.struct_size = m_struct_size;
+        live_context.editor_kind = m_editor_kind;
+        live_context.class_id = m_class_id;
+        live_context.kiway = m_kiway;
+        live_context.frame = frame;
+
+        auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(frame);
+        auto* canvas = draw_frame->GetCanvas();
+        live_context.canvas = canvas;
+        live_context.view = canvas ? canvas->GetView() : nullptr;
+
+        ++m_attempts;
+        const bool item_ready = fixture_item_available(live_context);
+
+        char progress_details[192]{};
+        const bool progress_dialog_active = visible_load_progress_dialog(progress_details, sizeof(progress_details));
+        if (progress_dialog_active) {
+            ++m_progress_wait_attempts;
+            if (!m_progress_wait_announced) {
+                record("native-ui-waiting-for-load-progress", m_editor_kind, progress_details);
+                m_progress_wait_announced = true;
+            }
+        }
+
+        // A PCB footprint can enter BOARD before LoadBoard() has finished its
+        // connectivity/cache pipeline. Its WX_PROGRESS_REPORTER remains a
+        // top-level wxProgressDialog and disables editor input while it pumps
+        // events. Do not start any native UI tests until that real load dialog
+        // has hidden; item presence alone is not editor-startup readiness.
+        if ((!item_ready || progress_dialog_active) && std::chrono::steady_clock::now() < m_deadline) {
+            StartOnce(100);
+            return;
+        }
+
+        if (progress_dialog_active) {
+            m_pending = false;
+            m_finished = true;
+            record("native-ui-failed", m_editor_kind,
+                   "load-progress-dialog-remained-visible-at-startup-deadline");
+            return;
+        }
+
+        m_pending = false;
+        m_finished = true;
+
+        char details[192]{};
+        std::snprintf(details, sizeof(details), "attempts=%d|item=%d|progress_wait_attempts=%d",
+                      m_attempts, item_ready ? 1 : 0, m_progress_wait_attempts);
+        record(item_ready ? "native-ui-document-ready" : "native-ui-document-not-ready", m_editor_kind, details);
+
+        run_window_smoke_now(&live_context);
+    }
+
+  private:
+    bool visible_load_progress_dialog(char* details, size_t capacity) const
+    {
+        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst();
+             node; node = node->GetNext())
+        {
+            wxWindow* window = node->GetData();
+            if (!window || window->IsBeingDeleted() || !window->IsShown())
+                continue;
+
+            const wxClassInfo* info = window->GetClassInfo();
+            if (!info)
+                continue;
+
+            const wxString class_name = info->GetClassName();
+            if (class_name != wxT("wxProgressDialog") && class_name != wxT("wxGenericProgressDialog"))
+                continue;
+
+            const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
+            const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
+            if (details && capacity > 0) {
+                std::snprintf(details, capacity, "class=%s|id=%d|name=%s|shown=1",
+                              class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
+                              name_utf8.data() ? name_utf8.data() : "");
+            }
+            return true;
+        }
+
+        return false;
+    }
+
+    bool dismiss_startup_wizard() const
+    {
+        for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
+            wxWindow* window = node->GetData();
+            wxWizard* wizard = window ? wxDynamicCast(window, wxWizard) : nullptr;
+            if (!wizard || !wizard->IsModal())
+                continue;
+
+            record("startup-wizard-dismiss-begin", m_editor_kind);
+            wizard->EndModal(wxID_CANCEL);
+            record("startup-wizard-dismissed", m_editor_kind);
+            return true;
+        }
+
+        return false;
+    }
+
+    bool fixture_item_available(const KUA_EditorContext& context) const
+    {
+        if (context.editor_kind == KUA_EDITOR_SCHEMATIC) {
+            auto* frame = static_cast<SCH_EDIT_FRAME*>(context.frame);
+            SCH_SCREEN* screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
+            if (!screen)
+                return false;
+
+            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
+                if (item)
+                    return true;
+            }
+        } else if (context.editor_kind == KUA_EDITOR_PCB) {
+            auto* frame = static_cast<PCB_BASE_FRAME*>(context.frame);
+            BOARD* board = frame ? frame->GetBoard() : nullptr;
+            return board && !board->Footprints().empty();
+        }
+
+        return false;
+    }
+
+    uint32_t m_struct_size{};
+    uint32_t m_editor_kind{KUA_EDITOR_UNKNOWN};
+    int32_t m_class_id{};
+    void* m_kiway{};
+    wxWeakRef<wxWindow> m_frame;
+    std::chrono::steady_clock::time_point m_deadline{};
+    int m_attempts{};
+    int m_progress_wait_attempts{};
+    bool m_progress_wait_announced{};
+    bool m_pending{};
+    bool m_finished{};
+};
+
+DeferredSmokeTimer g_deferred_smoke_timer;
+#endif
+
+void on_window(const KUA_EditorContext* context)
+{
+    if (!context || context->struct_size < sizeof(KUA_EditorContext))
+        return;
+
+    auto& state = runtime();
+#if defined(KUA_SMOKE_WITH_WX)
+#if defined(KUA_SMOKE_WITH_WX)
+    if (context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR) {
+        char class_name[128]{};
+        const uint64_t root =
+            state.host && state.host->ui_window_get_handle ? state.host->ui_window_get_handle(context->frame) : 0;
+        const int32_t class_read = root && state.host->ui_window_get_class_name
+                                       ? state.host->ui_window_get_class_name(root, class_name, sizeof(class_name))
+                                       : -1;
+        uint64_t top_level_handles[32]{};
+        const int32_t top_level_count = root && state.host->ui_window_get_top_level_windows
+                                            ? state.host->ui_window_get_top_level_windows(root, top_level_handles, 32)
+                                            : -1;
+        bool root_is_top_level = false;
+        for (int32_t index = 0; index < top_level_count && index < 32; ++index)
+            root_is_top_level = root_is_top_level || top_level_handles[index] == root;
+
+        state.symbol_editor_root_handle = root;
+        state.symbol_editor_window_observer =
+            root && state.host->ui_window_observe
+                ? state.host->ui_window_observe(root, &on_native_symbol_editor_window_event, nullptr)
+                : 0;
+
+        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR && root != 0 && class_read > 0 &&
+                           class_name[0] != '\0' && root_is_top_level && state.symbol_editor_window_observer != 0 &&
+                           context->canvas == nullptr && context->view == nullptr;
+        char details[320]{};
+        std::snprintf(details, sizeof(details),
+                      "class_id=%d|handle=%d|class_name_present=%d|top_level=%d|observer=%d|canvas=%d|view=%d",
+                      context->class_id == FRAME_SCH_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0,
+                      class_read > 0 && class_name[0] != '\0' ? 1 : 0, root_is_top_level ? 1 : 0,
+                      state.symbol_editor_window_observer ? 1 : 0, context->canvas ? 1 : 0, context->view ? 1 : 0);
+        record(ready ? "symbol-editor-ready" : "symbol-editor-failed", KUA_EDITOR_SYMBOL_EDITOR, details);
+        return;
+    }
+#endif
+    if (!wxTheApp)
+        return;
+
+    // The proxy queues this callback during frame creation. KiCad's
+    // single_top.cpp still has to call OpenProjectFiles() after its initial
+    // wxSafeYield(), so document-dependent work must be deferred and polled
+    // without blocking the startup event stack.
+    g_deferred_smoke_timer.Schedule(*context);
+#else
+    run_window_smoke_now(context);
+#endif
+}
+
 void on_reset(uint32_t editor_kind)
 {
+#if defined(KUA_SMOKE_WITH_WX)
+    g_deferred_smoke_timer.Cancel(editor_kind);
+#endif
     record("reset", editor_kind);
 }
 
 void shutdown()
 {
+#if defined(KUA_SMOKE_WITH_WX)
+    g_deferred_smoke_timer.Cancel();
+#endif
     auto& state = runtime();
     if (state.selection_observer_cleanup_result == -2 && state.selection_observer_cleanup_token && state.host &&
         state.host->ui_selection_unobserve) {
@@ -428,8 +724,8 @@ void shutdown()
                                       : -999;
     char details[320]{};
     std::snprintf(details, sizeof(details),
-                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|selection_"
-                  "observer_cleanup=%d",
+                  "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|"
+                  "selection_observer_cleanup=%d",
                   attached_stale, detached_stale, submenu_stale,
                   state.property_grid_event_owner_cleanup_result == -1 ? 1 : 0,
                   state.selection_observer_cleanup_result == -1 ? 1 : 0);

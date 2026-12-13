@@ -195,6 +195,58 @@ struct CanvasInputSmokeResult
     bool input_ops_ok{};
 };
 
+struct ModalPropertiesSmokeResult
+{
+    bool item_found{};
+    bool observer_registered{};
+    bool input_dispatched{};
+    int32_t first_click_selection_count{-1};
+    bool first_click_contains_target{};
+    bool first_click_target_selected{};
+    bool second_click_timer_started{};
+    bool second_click_callback_entered{};
+    bool second_click_canvas_available{};
+    bool second_click_mouse_click_sent{};
+    bool second_click_mouse_down_seen{};
+    bool second_click_mouse_up_seen{};
+    bool second_click_event_filter_seen{};
+    bool second_click_event_object_is_gl_child{};
+    bool second_click_event_position_matched{};
+    bool second_click_parent_event_seen{};
+    bool second_click_parent_event_is_gl_child{};
+    bool second_click_parent_event_position_matched{};
+    bool second_click_parent_monitor_registered{};
+    bool second_click_parent_monitor_removed{};
+    int32_t second_click_event_filter_id{-1};
+    int32_t second_click_system_dclick_ms{-1};
+    int32_t second_click_system_dclick_x{-1};
+    int32_t second_click_system_dclick_y{-1};
+    int64_t second_click_callback_delta_ms{-1};
+    int32_t second_click_event_filter_x{-1};
+    int32_t second_click_event_filter_y{-1};
+    bool dialog_seen{};
+    bool dialog_class_matched{};
+    bool top_level_dialog_found{};
+    bool notebook_found{};
+    bool notebook_identity_matched{};
+    int32_t page_count_before{-1};
+    int32_t page_added{-1};
+    int32_t page_count_after{-1};
+    int32_t page_selection{-1};
+    bool page_label_matched{};
+    int32_t restored_selection{-1};
+    bool dialog_destroyed{};
+    int32_t dialog_stale{-999};
+    int32_t notebook_stale{-999};
+    int32_t page_stale{-999};
+    int32_t observer_removed{-1};
+    bool watchdog_fired{};
+    bool close_timer_started{};
+    bool close_quasi_modal_observed{};
+    bool close_end_dialog_shim_called{};
+    bool fixture_selection_preserved{};
+};
+
 struct PropertyGridSmokeResult
 {
     uint64_t property_grid{};
@@ -235,6 +287,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t, 
 MenuSmokeResult run_menu_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
+ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
 void finish_window_smoke(SmokeRuntime&, uint64_t, WindowSmokeResult&);
 
 } // namespace kua::smoke
