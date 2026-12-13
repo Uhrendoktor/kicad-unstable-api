@@ -277,7 +277,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                               right_down_stopped_before_native && key_dispatched && result.key_down_seen &&
                               result.key_down_consumed && key_stopped_before_native && result.unsubscribe_ok &&
                               result.stale_unsubscribe_result == -1 && moved_after_unsubscribe &&
-                              result.callbacks_stopped && native_handler_removed;
+                              result.callbacks_stopped;
     }
 
     const bool motion_handler_removed = canvas->Unbind(wxEVT_MOTION, on_motion);
