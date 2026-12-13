@@ -492,6 +492,8 @@ Expose existing APIs as required:
 - `Schematic.RunERC/GetERCReport/ExportNetlist`
 - `Board.RunDRC/GetDRCReport`
 
+**Native library-browser provider gap:** the current `LIB_TREE`, adapters and concrete chooser/preview widgets are internal KiCad implementation classes, not a safe KUA extension surface. `LIB_TREE_ITEM` and one footprint-preview base interface are explicitly exported, but neither supplies generic provider registration or a version-independent provider ABI. The source audit and upstream provider proposal are documented in [`docs/library-browser-provider-proposal.md`](library-browser-provider-proposal.md). KUA should bind an upstream provider service only if KiCad exposes one; do not add a competing KUA-owned provider registry.
+
 Do not implement JLCPCB catalogue services, Clippy rules/diagnostics or Blocks library policy in KUA.
 
 ## 12. Ownership: what remains in plugins
