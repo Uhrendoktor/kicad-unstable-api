@@ -682,19 +682,20 @@ def _stage_request(
                 destination = staged_extensions / name
                 shutil.copy2(source, destination)
                 staged_map[name] = str(destination)
-            staged_manifest = payload / "kua-plugin.json"
+            staged_manifest = payload / "kua-plugin.toml"
+            module_entries = ",\n".join(
+                f"    {json.dumps('extensions/' + name)}" for name in sorted(staged_map)
+            )
             staged_manifest.write_text(
-                json.dumps(
-                    {
-                        "schema": 1,
-                        "extension_id": request["extension_id"],
-                        "plugin_version": request["plugin_version"],
-                        "extension_modules": [
-                            f"extensions/{name}" for name in sorted(staged_map)
-                        ],
-                    },
-                    indent=2,
-                ),
+                "[project]\n"
+                'name = "kua-plugin-staged"\n'
+                f"version = {json.dumps(request['plugin_version'])}\n\n"
+                "[tool.kicad-unstable-api]\n"
+                "manifest-version = 1\n"
+                f"extension-id = {json.dumps(request['extension_id'])}\n"
+                "extension-modules = [\n"
+                f"{module_entries}\n"
+                "]\n",
                 encoding="utf-8",
             )
             request["plugin_manifest"] = str(staged_manifest)

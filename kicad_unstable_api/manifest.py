@@ -1,12 +1,16 @@
-"""Canonical metadata shared by KUA's Python bootstrap and native extensions."""
+"""Canonical TOML metadata shared by KUA's Python bootstrap and native extensions."""
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
 
 
 _EXTENSION_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
@@ -21,6 +25,7 @@ class PluginManifest:
     """Validated metadata and source paths from one IPC plugin manifest."""
 
     path: Path
+    name: str
     extension_id: str
     plugin_version: str
     extension_modules: tuple[Path, ...]
@@ -31,37 +36,44 @@ def read_plugin_manifest(
     *,
     require_module_files: bool = True,
 ) -> PluginManifest:
-    """Read the canonical JSON manifest used by both Python and native builds.
-
-    Module paths are relative to the manifest and may not escape its directory.
-    Set require_module_files=False when generating the native header before the
-    extension binaries have been built, or when only the extension identity is
-    needed for uninstall.
-    """
+    """Read the canonical pyproject-style TOML manifest."""
     path = Path(manifest_path).expanduser().resolve()
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise PluginManifestError(f"Cannot read plugin manifest at {path}: {exc}") from exc
+        payload = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise PluginManifestError(f"Cannot read TOML plugin manifest at {path}: {exc}") from exc
 
-    if not isinstance(payload, dict) or payload.get("schema") != 1:
+    if not isinstance(payload, dict):
+        raise PluginManifestError(f"Invalid plugin manifest at {path}: expected TOML tables.")
+
+    project = payload.get("project")
+    tool_table = payload.get("tool")
+    kua_tool = tool_table.get("kicad-unstable-api") if isinstance(tool_table, dict) else None
+    if not isinstance(project, dict):
+        raise PluginManifestError("Plugin manifest must contain a [project] table.")
+    if not isinstance(kua_tool, dict):
+        raise PluginManifestError("Plugin manifest must contain a [tool.kicad-unstable-api] table.")
+    if kua_tool.get("manifest-version") != 1:
         raise PluginManifestError(
-            f"Invalid plugin manifest at {path}: expected a JSON object with schema 1."
+            "Unsupported or missing manifest-version; expected 1 in [tool.kicad-unstable-api]."
         )
 
-    extension_id = payload.get("extension_id")
+    name = project.get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise PluginManifestError("[project].name must be a non-empty string.")
+    plugin_version = project.get("version")
+    if not isinstance(plugin_version, str) or not plugin_version.strip():
+        raise PluginManifestError("[project].version must be a non-empty string.")
+
+    extension_id = kua_tool.get("extension-id")
     if not isinstance(extension_id, str) or not _EXTENSION_ID_PATTERN.fullmatch(extension_id):
         raise PluginManifestError(
-            "extension_id must contain 1-128 letters, digits, dots, underscores or hyphens."
+            "extension-id must contain 1-128 letters, digits, dots, underscores or hyphens."
         )
 
-    plugin_version = payload.get("plugin_version")
-    if not isinstance(plugin_version, str) or not plugin_version.strip():
-        raise PluginManifestError("plugin_version must be a non-empty string.")
-
-    raw_modules = payload.get("extension_modules")
+    raw_modules = kua_tool.get("extension-modules")
     if not isinstance(raw_modules, list) or not raw_modules:
-        raise PluginManifestError("extension_modules must be a non-empty array of relative paths.")
+        raise PluginManifestError("extension-modules must be a non-empty array of relative paths.")
 
     root = path.parent.resolve()
     modules: list[Path] = []
@@ -100,6 +112,7 @@ def read_plugin_manifest(
 
     return PluginManifest(
         path=path,
+        name=name,
         extension_id=extension_id,
         plugin_version=plugin_version,
         extension_modules=tuple(modules),
@@ -110,14 +123,14 @@ def write_plugin_metadata_header(
     manifest_path: os.PathLike[str] | str,
     output_path: os.PathLike[str] | str,
 ) -> Path:
-    """Generate the C header consumed by KUA_ExtensionApi from the same manifest."""
+    """Generate the C header consumed by KUA_ExtensionApi from the same TOML manifest."""
     manifest = read_plugin_manifest(manifest_path, require_module_files=False)
     output = Path(output_path).expanduser().resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     contents = (
         "#ifndef KUA_PLUGIN_METADATA_GENERATED_H\n"
         "#define KUA_PLUGIN_METADATA_GENERATED_H\n\n"
-        "/* Generated from the canonical KUA plugin manifest. Do not edit. */\n"
+        "/* Generated from the canonical KUA plugin TOML manifest. Do not edit. */\n"
         f'#define KUA_PLUGIN_EXTENSION_ID "{manifest.extension_id}"\n\n'
         "#endif /* KUA_PLUGIN_METADATA_GENERATED_H */\n"
     )
@@ -129,7 +142,7 @@ def write_plugin_metadata_header(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate the native KUA extension identity header from a plugin manifest."
+        description="Generate the native KUA extension identity header from a plugin TOML manifest."
     )
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
