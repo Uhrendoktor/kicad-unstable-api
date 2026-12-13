@@ -328,18 +328,16 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                                            observer_stats.last_selection_count == selection_after_add &&
                                            cleanup_stats.last_selection_count == selection_after_remove;
 
-    // Re-arm a separate observer only for the existing KIFACE-shutdown cleanup test.
-    // The timer was already proven to stop after the final unsubscribe above.
-    const uint64_t shutdown_cleanup_observer =
-        state.host->ui_selection_observe(frame_window, &on_native_selection_event, &state.selection_observer_cleanup);
-    state.selection_observer_cleanup_token = shutdown_cleanup_observer;
-    const bool shutdown_observer_armed = shutdown_cleanup_observer != 0;
+    // Retain a nonzero stale token for the existing KIFACE-shutdown test.
+    // No timer remains active during frame close; shutdown must still reject this token.
+    state.selection_observer_cleanup_token = selection_observer;
+    const bool shutdown_stale_token_ready = selection_observer != 0;
     const bool selection_ok =
         frame_window && selection_before >= 0 &&
         selection_after_add == selection_before + (selection_probe_present && !selection_probe_was_selected ? 1 : 0) &&
         selection_after_remove == selection_before - (selection_probe_was_selected ? 1 : 0) &&
         selection_count == selection_after_add && identity_ok && selection_invalids_ok && selection_restored &&
-        observer_events_ok && unobserve_stops_callbacks && shutdown_observer_armed;
+        observer_events_ok && unobserve_stops_callbacks && shutdown_stale_token_ready;
     char selection_details[9216]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
