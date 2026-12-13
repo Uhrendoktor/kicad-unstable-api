@@ -420,7 +420,7 @@ def _start_kicad(restart: RestartOptions) -> bool:
 def apply_request(request_path: Path) -> dict[str, object]:
     """Validate, wait for hosts, perform the transaction, then optionally restart."""
     request_file = request_path.expanduser().resolve()
-    staging_root = request_file.parent
+    request: DeferredRequest | None = None
 
     try:
         payload = _read_request(request_file)
@@ -446,11 +446,11 @@ def apply_request(request_path: Path) -> dict[str, object]:
         result["restart_started"] = _start_kicad(request.restart)
         return result
     finally:
-        if (
-            request_file.name == "request.json"
-            and staging_root.name.startswith("kua-plugin-request-")
-        ):
-            shutil.rmtree(staging_root, ignore_errors=True)
+        # Only remove a staging directory after its request has been validated.
+        # A malformed or unrelated request path must never trigger directory
+        # deletion merely because its parent happens to use our temp prefix.
+        if request is not None:
+            shutil.rmtree(request.staging_root, ignore_errors=True)
 
 
 def main() -> int:

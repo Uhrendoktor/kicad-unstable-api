@@ -462,9 +462,13 @@ def _read_other_extension_manifests(
         if path.is_symlink() or not path.is_file():
             raise PluginInstallError(f"Other plugin ownership record is unsafe: {path}")
         payload = _read_json_object(path, "other plugin extension manifest")
-        manifests.append(
-            ExtensionOwnershipManifest.from_payload(payload, source=path)
-        )
+        manifest = ExtensionOwnershipManifest.from_payload(payload, source=path)
+        expected_name = f"{_EXTENSION_MANIFEST_PREFIX}{manifest.extension_id}.json"
+        if path.name != expected_name:
+            raise PluginInstallError(
+                f"Extension ownership filename does not match its ID: {path}"
+            )
+        manifests.append(manifest)
 
     return tuple(manifests)
 

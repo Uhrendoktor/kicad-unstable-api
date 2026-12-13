@@ -96,10 +96,14 @@ class HostProcessSet:
             raise PluginInstallError("Deferred request contains invalid executable identities.")
 
         pids = normalize_host_pids(raw_pids)
-        expected = {
-            int(pid): Path(path).expanduser().resolve()
-            for pid, path in raw_expected.items()
-        }
+        expected = {}
+        for raw_pid, raw_path in raw_expected.items():
+            if not raw_path:
+                raise PluginInstallError(
+                    "Deferred request contains an empty expected executable path."
+                )
+            expected[int(raw_pid)] = Path(raw_path).expanduser().resolve()
+
         unknown = set(expected) - set(pids)
         if unknown:
             raise PluginInstallError(
