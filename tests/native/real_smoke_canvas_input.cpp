@@ -282,7 +282,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         // Both handlers intentionally call Skip(): callback delivery and the
         // downstream sentinel prove pass-through. Keep the ProcessWindowEvent
         // return value for diagnostics only; it reports consumption, not
-        // whether skipped handlers ran.
+        // whether skipped handlers ran, so the sentinel count is authoritative.
         const bool enter_dispatched = canvas->ProcessWindowEvent(pointer_enter);
         const bool enter_passed_to_native = native_handlers.enter_count == native_enter_before_dispatch + 1;
 
