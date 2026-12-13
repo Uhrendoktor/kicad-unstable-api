@@ -1,11 +1,10 @@
-# Exact-source KiCad binding, ownership, modular KIFACE adapter/editor/PropertyGrid/AUI/menu proxy and modal live-editor smoke gate.
+# Exact-source KiCad binding, ownership, modular KIFACE adapter/editor/PropertyGrid/AUI/menu proxy and live-editor smoke gate.
 name: Native loader prototype
 
 on:
   push:
     branches:
       - main
-      - test/live-modal-properties-dialog-smoke
       - test/graceful-kiface-shutdown
       - feature/aui-pane-enumeration
       - feature/property-grid-typed-values
@@ -18,13 +17,17 @@ on:
       - feature/gal-overlay-primitives
       - feature/aui-pane-configuration
       - feature/aui-pane-redocking
+      - feature/native-document-identity
       - feature/menu-submenus
       - feature/document-snapshot
       - feature/schematic-board-summary
       - feature/selection-identity
       - feature/native-view-zoom-pan
       - feature/native-menu-item-snapshot
+      - feature/symbol-editor-frame-discovery
+      - feature/selection-item-bounds
       - feature/selection-identity-validation
+      - feature/view-fit-bounds
       - feature/native-selection-observer-api
       - feature/aui-pane-serialization-maximize
       - feature/aui-pane-presets-icons
@@ -50,6 +53,7 @@ on:
       - quality/api-contract-and-shared-helpers
       - refactor/compact-property-grid-api
       - fix/main-clang-format
+      - test/live-modal-properties-dialog-smoke
       - fix/format-check-authored-lines
       - refactor/extract-live-diagnostic-validator
   pull_request:
@@ -78,7 +82,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Install pinned clang-format
@@ -96,10 +100,6 @@ jobs:
           git commit -m "[formatted] Apply pinned clang-format to changed source ranges"
           git push origin "HEAD:$GITHUB_REF_NAME"
 
-  # Feature-branch pushes only format source or run opt-in exact-editor smoke.
-  # The pull-request event owns the three-platform ABI matrix to avoid duplicate runs.
-  # The exact-editor smoke uses public wxWindow::ProcessWindowEvent with a passive event filter.
-  # Record wxEvent::GetSkipped() to separate handler-chain and tool-manager outcomes.
   native-loader:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
@@ -110,7 +110,7 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - name: Install pinned clang-format
@@ -128,7 +128,7 @@ jobs:
         run: python tools/export_clang_format_preview.py build/clang-format-preview
       - name: Upload formatter preview
         if: failure() && matrix.os == 'ubuntu-latest'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: clang-format-preview
           path: build/clang-format-preview/
@@ -147,14 +147,9 @@ jobs:
   # The default inner loop above is capped at five minutes and never builds KiCad.
   # Full editor smoke uses the official KiCad nightly binary package built from
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
-  # This is the release gate for native wx event routing, including vetoable
-  # PropertyGrid edits, GL-child mouse forwarding, parent GAL dispatch and the
-  # real Symbol/Footprint Properties notebook lifecycle. Runtime wxDialog class
-  # and editor-specific built-in notebook page identities are checked separately.
-  # The modal smoke verifies destruction by handle identity and preserves the
-  # fixture selection that the real double-click created. It records the
-  # asynchronous close callback state and watchdog fallback result.
-  # PCB input diagnostics record wxFindWindowAtPointer and the active focus target.
+  # This is the release gate for callbacks that depend on native wx event routing,
+  # including vetoable PropertyGrid edits, document-scoped identity, Symbol Editor
+  # lifecycle, and real quasi-modal Symbol/Footprint Properties notebook injection.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
@@ -175,14 +170,19 @@ jobs:
          github.ref == 'refs/heads/feature/gal-overlay-primitives' ||
          github.ref == 'refs/heads/feature/aui-pane-configuration' ||
          github.ref == 'refs/heads/feature/aui-pane-redocking' ||
+         github.ref == 'refs/heads/feature/native-document-identity' ||
          github.ref == 'refs/heads/feature/menu-submenus' ||
          github.ref == 'refs/heads/feature/document-snapshot' ||
          github.ref == 'refs/heads/feature/schematic-board-summary' ||
          github.ref == 'refs/heads/feature/selection-identity' ||
          github.ref == 'refs/heads/feature/native-view-zoom-pan' ||
          github.ref == 'refs/heads/feature/native-menu-item-snapshot' ||
+         github.ref == 'refs/heads/feature/symbol-editor-frame-discovery' ||
+         github.ref == 'refs/heads/feature/selection-item-bounds' ||
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
+         github.ref == 'refs/heads/feature/view-fit-bounds' ||
          github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+         github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||
          github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
          github.ref == 'refs/heads/feature/menu-bar-replace-ownership' ||
@@ -206,11 +206,9 @@ jobs:
         github.ref == 'refs/heads/refactor/extract-menu-bar-submenu-ops' ||
          github.ref == 'refs/heads/refactor/extract-window-construction-notebook-ops' ||
          github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
-         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
-         github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke'
+         github.ref == 'refs/heads/safety/catch-extension-callback-exceptions'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
-    # Runtime diagnostics record first-click delivery and actual Properties notebook page labels.
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
@@ -219,7 +217,7 @@ jobs:
       KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
       KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
 
       - name: Refresh Ubuntu package index
         timeout-minutes: 4
@@ -460,7 +458,7 @@ jobs:
           ls -lh build/real-kicad/_eeschema.kiface build/real-kicad/_pcbnew.kiface \
             build/smoke-extension/kua_real_smoke_extension.so 2>/dev/null || true
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: real-kicad-linux-proxies-and-diagnostics
