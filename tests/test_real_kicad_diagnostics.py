@@ -44,6 +44,12 @@ def make_editor_log(editor: str, kind: int) -> str:
     )
     records = [
         f"native-ui-ready|editor={kind}|" + "|".join(NATIVE_FIELDS),
+        f"modal-properties-ready|editor={kind}|item=1|observer=1|input=1|"
+        "first_selection_count=1|first_contains_target=1|first_target_selected=1|"
+        "second_click_event_processed=1|dialog=1|class=1|top_level=1|notebook=1|identity=1|"
+        "page_count_before=6|page_added=6|page_count_after=7|page_selected=1|page_label=1|"
+        "selection_restored=1|dialog_closed=1|dialog_stale=-1|notebook_stale=-1|page_stale=-1|"
+        "observer_removed=1|watchdog=0",
         f"submenu-ready|editor={kind}|append=1|insert=1|delete=1|"
         "parent_destroy=1|owner_destroy=1|invalids=1",
         f"selection-ready|editor={kind}|count_nonnegative=1|identity=1|"
@@ -95,6 +101,39 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         content = path.read_text(encoding="utf-8").replace("|modal_notebook=1", "")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "modal_notebook=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_without_native_first_click_selection(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|first_contains_target=1", "|first_contains_target=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "first_contains_target=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_dialog_when_second_canvas_event_was_not_processed(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|second_click_event_processed=1", "|second_click_event_processed=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "second_click_event_processed=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_modal_notebook_page_count_without_increment(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|page_count_after=7", "|page_count_after=6"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "page insertion was not observed"
+        ):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_modal_properties_handles_that_survive_dialog_close(self) -> None:
