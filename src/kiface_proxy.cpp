@@ -162,6 +162,8 @@ struct SelectionObserverEntry
     void* user_data{};
 };
 
+class KuaCanvasInputEventHandler;
+
 struct CanvasInputSubscriptionEntry
 {
     wxWindow* frame{};
@@ -177,24 +179,17 @@ std::unordered_map<uint64_t, PropertyGridBindingEntry> g_property_grid_bindings;
 std::unordered_map<uint64_t, WindowObserverEntry> g_window_observers;
 std::unordered_map<uint64_t, SelectionObserverEntry> g_selection_observers;
 std::unordered_map<uint64_t, CanvasInputSubscriptionEntry> g_canvas_input_subscriptions;
+std::unordered_map<wxWindow*, std::shared_ptr<KuaCanvasInputEventHandler>> g_canvas_input_window_bindings;
 std::unordered_set<wxWindow*> g_watched_ui_windows;
 uint64_t g_next_ui_handle = 1;
 bool g_window_event_filter_installed = false;
-bool g_canvas_input_event_filter_installed = false;
-struct CanvasInputFilterDiagnostics
-{
-    uint64_t events_seen{};
-    uint64_t input_events_seen{};
-    uint64_t source_windows_seen{};
-    uint64_t canvas_descendants_seen{};
-    uint64_t mouse_or_key_events_seen{};
-    uint64_t callbacks_invoked{};
-};
-CanvasInputFilterDiagnostics g_canvas_input_filter_diagnostics{};
 
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
 void clear_selection_observers_for_frame(wxWindow* frame);
+void ensure_canvas_input_binding_for_window(wxWindow* window);
+void ensure_canvas_input_bindings_for_tree(wxWindow* window);
+void cleanup_canvas_input_window_bindings();
 
 uint64_t allocate_ui_token()
 {
@@ -370,6 +365,8 @@ void clear_canvas_input_subscriptions_for_frame(wxWindow* frame)
         else
             ++it;
     }
+
+    cleanup_canvas_input_window_bindings();
 }
 
 void clear_canvas_input_subscriptions_for_canvas(wxWindow* canvas)
@@ -383,6 +380,8 @@ void clear_canvas_input_subscriptions_for_canvas(wxWindow* canvas)
         else
             ++it;
     }
+
+    cleanup_canvas_input_window_bindings();
 }
 
 void invalidate_ui_window(wxWindow* window, bool destroying = false)
@@ -515,6 +514,9 @@ public:
         if (!window || !on_gui_thread())
             return Event_Skip;
 
+        if (event_kind == KUA_UI_WINDOW_SHOWN)
+            ensure_canvas_input_binding_for_window(window);
+
         std::vector<WindowObserverEntry> observers;
         observers.reserve(g_window_observers.size());
         for (const auto& [handle, observer] : g_window_observers)
@@ -609,130 +611,264 @@ void add_canvas_input_modifiers(KUA_UiCanvasInputEvent& output, bool shift, bool
         output.modifiers |= KUA_UI_CANVAS_MOD_META;
 }
 
-class KuaCanvasInputEventFilter final : public wxEventFilter
+bool dispatch_canvas_input_event(wxWindow* source_window, wxEvent& event)
+{
+    if (!source_window || !g_gui_callbacks_enabled.load(std::memory_order_acquire) || !on_gui_thread())
+        return false;
+
+    const uint32_t event_kind = canvas_input_event_kind(event.GetEventType());
+    if (!event_kind)
+        return false;
+
+    auto* mouse_event = dynamic_cast<wxMouseEvent*>(&event);
+    auto* key_event = dynamic_cast<wxKeyEvent*>(&event);
+    if (!mouse_event && !key_event)
+        return false;
+
+    struct CallbackSnapshot
+    {
+        uint64_t token{};
+        wxWindow* frame{};
+        EDA_DRAW_PANEL_GAL* canvas{};
+        uint64_t editor_frame_handle{};
+        KUA_UiCanvasInputCallback callback{};
+        void* user_data{};
+    };
+
+    std::vector<CallbackSnapshot> callbacks;
+    callbacks.reserve(g_canvas_input_subscriptions.size());
+    for (const auto& [token, entry] : g_canvas_input_subscriptions) {
+        if (entry.callback && window_is_descendant_of(source_window, static_cast<wxWindow*>(entry.canvas))) {
+            callbacks.push_back(
+                {token, entry.frame, entry.canvas, entry.editor_frame_handle, entry.callback, entry.user_data});
+        }
+    }
+
+    if (callbacks.empty())
+        return false;
+
+    std::sort(callbacks.begin(), callbacks.end(),
+              [](const CallbackSnapshot& left, const CallbackSnapshot& right) { return left.token < right.token; });
+
+    const wxPoint screen_position =
+        mouse_event ? source_window->ClientToScreen(mouse_event->GetPosition()) : wxGetMousePosition();
+
+    bool consumed = false;
+    for (const CallbackSnapshot& snapshot : callbacks) {
+        const auto current = g_canvas_input_subscriptions.find(snapshot.token);
+        if (current == g_canvas_input_subscriptions.end() || current->second.frame != snapshot.frame ||
+            current->second.canvas != snapshot.canvas ||
+            current->second.editor_frame_handle != snapshot.editor_frame_handle ||
+            current->second.callback != snapshot.callback || current->second.user_data != snapshot.user_data)
+            continue;
+
+        const auto frame_state = g_editor_frames.find(snapshot.frame);
+        wxWindow* frame = snapshot.frame;
+        wxWindow* canvas = snapshot.canvas;
+        if (frame_state == g_editor_frames.end() || frame->IsBeingDeleted() || canvas->IsBeingDeleted() ||
+            frame_state->second.canvas != snapshot.canvas || !frame_state->second.view ||
+            snapshot.canvas->GetView() != frame_state->second.view)
+            continue;
+
+        const wxPoint canvas_position = canvas->ScreenToClient(screen_position);
+        const VECTOR2D world_position =
+            frame_state->second.view->ToWorld(VECTOR2D(canvas_position.x, canvas_position.y), true);
+        if (!std::isfinite(world_position.x) || !std::isfinite(world_position.y))
+            continue;
+
+        KUA_UiCanvasInputEvent payload{};
+        payload.struct_size = sizeof(payload);
+        payload.event_kind = event_kind;
+        payload.screen_x = screen_position.x;
+        payload.screen_y = screen_position.y;
+        payload.canvas_x = canvas_position.x;
+        payload.canvas_y = canvas_position.y;
+        payload.world_x = world_position.x;
+        payload.world_y = world_position.y;
+
+        if (mouse_event) {
+            add_canvas_input_modifiers(payload, mouse_event->ShiftDown(), mouse_event->ControlDown(),
+                                       mouse_event->AltDown(), mouse_event->MetaDown());
+            if (mouse_event->LeftIsDown())
+                payload.buttons |= KUA_UI_CANVAS_BUTTON_LEFT;
+            if (mouse_event->MiddleIsDown())
+                payload.buttons |= KUA_UI_CANVAS_BUTTON_MIDDLE;
+            if (mouse_event->RightIsDown())
+                payload.buttons |= KUA_UI_CANVAS_BUTTON_RIGHT;
+            if (event_kind == KUA_UI_CANVAS_WHEEL) {
+                payload.wheel_rotation = mouse_event->GetWheelRotation();
+                payload.wheel_delta = mouse_event->GetWheelDelta();
+            }
+        } else {
+            add_canvas_input_modifiers(payload, key_event->ShiftDown(), key_event->ControlDown(),
+                                       key_event->AltDown(), key_event->MetaDown());
+            payload.key_code = key_event->GetKeyCode();
+        }
+
+        const int32_t callback_result = kua::proxy_internal::detail::invoke_extension_callback(
+            "canvas input", snapshot.callback, snapshot.editor_frame_handle, &payload, snapshot.user_data);
+        if (callback_result == 1)
+            consumed = true;
+    }
+
+    return consumed;
+}
+
+class KuaCanvasInputEventHandler final
 {
   public:
-    int FilterEvent(wxEvent& event) override
+    explicit KuaCanvasInputEventHandler(wxWindow* window) : m_window(window)
     {
-        if (!g_gui_callbacks_enabled.load(std::memory_order_acquire) || !on_gui_thread())
-            return Event_Skip;
+        if (!window)
+            return;
 
-        if (g_canvas_input_subscriptions.empty())
-            return Event_Skip;
-
-        ++g_canvas_input_filter_diagnostics.events_seen;
-        const uint32_t event_kind = canvas_input_event_kind(event.GetEventType());
-        if (!event_kind)
-            return Event_Skip;
-        ++g_canvas_input_filter_diagnostics.input_events_seen;
-
-        auto* source_window = dynamic_cast<wxWindow*>(event.GetEventObject());
-        if (!source_window)
-            return Event_Skip;
-        ++g_canvas_input_filter_diagnostics.source_windows_seen;
-
-        struct CallbackSnapshot
-        {
-            uint64_t token{};
-            wxWindow* frame{};
-            EDA_DRAW_PANEL_GAL* canvas{};
-            uint64_t editor_frame_handle{};
-            KUA_UiCanvasInputCallback callback{};
-            void* user_data{};
-        };
-
-        std::vector<CallbackSnapshot> callbacks;
-        callbacks.reserve(g_canvas_input_subscriptions.size());
-        for (const auto& [token, entry] : g_canvas_input_subscriptions) {
-            if (entry.callback && window_is_descendant_of(source_window, static_cast<wxWindow*>(entry.canvas))) {
-                callbacks.push_back(
-                    {token, entry.frame, entry.canvas, entry.editor_frame_handle, entry.callback, entry.user_data});
-            }
-        }
-
-        if (callbacks.empty())
-            return Event_Skip;
-        ++g_canvas_input_filter_diagnostics.canvas_descendants_seen;
-
-        std::sort(callbacks.begin(), callbacks.end(),
-                  [](const CallbackSnapshot& left, const CallbackSnapshot& right) { return left.token < right.token; });
-
-        auto* mouse_event = dynamic_cast<wxMouseEvent*>(&event);
-        auto* key_event = dynamic_cast<wxKeyEvent*>(&event);
-        if (!mouse_event && !key_event)
-            return Event_Skip;
-        ++g_canvas_input_filter_diagnostics.mouse_or_key_events_seen;
-
-        // Mouse-event positions are relative to the actual child that received
-        // the event (often KiCad's GL canvas child). Keyboard events use the
-        // current pointer position as their screen/world context.
-        const wxPoint screen_position =
-            mouse_event ? source_window->ClientToScreen(mouse_event->GetPosition()) : wxGetMousePosition();
-
-        bool consumed = false;
-        for (const CallbackSnapshot& snapshot : callbacks) {
-            const auto current = g_canvas_input_subscriptions.find(snapshot.token);
-            if (current == g_canvas_input_subscriptions.end() || current->second.frame != snapshot.frame ||
-                current->second.canvas != snapshot.canvas ||
-                current->second.editor_frame_handle != snapshot.editor_frame_handle ||
-                current->second.callback != snapshot.callback || current->second.user_data != snapshot.user_data)
-                continue;
-
-            const auto frame_state = g_editor_frames.find(snapshot.frame);
-            wxWindow* frame = snapshot.frame;
-            wxWindow* canvas = snapshot.canvas;
-            if (frame_state == g_editor_frames.end() || frame->IsBeingDeleted() || canvas->IsBeingDeleted() ||
-                frame_state->second.canvas != snapshot.canvas || !frame_state->second.view ||
-                snapshot.canvas->GetView() != frame_state->second.view)
-                continue;
-
-            const wxPoint canvas_position = canvas->ScreenToClient(screen_position);
-            const VECTOR2D world_position =
-                frame_state->second.view->ToWorld(VECTOR2D(canvas_position.x, canvas_position.y), true);
-            if (!std::isfinite(world_position.x) || !std::isfinite(world_position.y))
-                continue;
-
-            KUA_UiCanvasInputEvent payload{};
-            payload.struct_size = sizeof(payload);
-            payload.event_kind = event_kind;
-            payload.screen_x = screen_position.x;
-            payload.screen_y = screen_position.y;
-            payload.canvas_x = canvas_position.x;
-            payload.canvas_y = canvas_position.y;
-            payload.world_x = world_position.x;
-            payload.world_y = world_position.y;
-
-            if (mouse_event) {
-                add_canvas_input_modifiers(payload, mouse_event->ShiftDown(), mouse_event->ControlDown(),
-                                           mouse_event->AltDown(), mouse_event->MetaDown());
-                if (mouse_event->LeftIsDown())
-                    payload.buttons |= KUA_UI_CANVAS_BUTTON_LEFT;
-                if (mouse_event->MiddleIsDown())
-                    payload.buttons |= KUA_UI_CANVAS_BUTTON_MIDDLE;
-                if (mouse_event->RightIsDown())
-                    payload.buttons |= KUA_UI_CANVAS_BUTTON_RIGHT;
-                if (event_kind == KUA_UI_CANVAS_WHEEL) {
-                    payload.wheel_rotation = mouse_event->GetWheelRotation();
-                    payload.wheel_delta = mouse_event->GetWheelDelta();
-                }
-            } else {
-                add_canvas_input_modifiers(payload, key_event->ShiftDown(), key_event->ControlDown(),
-                                           key_event->AltDown(), key_event->MetaDown());
-                payload.key_code = key_event->GetKeyCode();
-            }
-
-            ++g_canvas_input_filter_diagnostics.callbacks_invoked;
-            const int32_t callback_result = kua::proxy_internal::detail::invoke_extension_callback(
-                "canvas input", snapshot.callback, snapshot.editor_frame_handle, &payload, snapshot.user_data);
-            if (callback_result == 1)
-                consumed = true;
-        }
-
-        return consumed ? Event_Processed : Event_Skip;
+        window->Bind(wxEVT_ENTER_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_LEAVE_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MOTION, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_LEFT_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_LEFT_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_LEFT_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MIDDLE_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MIDDLE_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MIDDLE_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_RIGHT_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_RIGHT_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_RIGHT_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_MOUSEWHEEL, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Bind(wxEVT_KEY_DOWN, &KuaCanvasInputEventHandler::on_key, this);
+        window->Bind(wxEVT_KEY_UP, &KuaCanvasInputEventHandler::on_key, this);
+        window->Bind(wxEVT_CHAR, &KuaCanvasInputEventHandler::on_key, this);
+        window->Bind(wxEVT_CHAR_HOOK, &KuaCanvasInputEventHandler::on_key, this);
+        window->Bind(wxEVT_DESTROY, &KuaCanvasInputEventHandler::on_destroy, this);
     }
+
+    ~KuaCanvasInputEventHandler()
+    {
+        wxWindow* window = m_window;
+        if (!window || window->IsBeingDeleted())
+            return;
+
+        window->Unbind(wxEVT_ENTER_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_LEAVE_WINDOW, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MOTION, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_LEFT_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_LEFT_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_LEFT_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MIDDLE_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MIDDLE_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MIDDLE_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_RIGHT_DOWN, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_RIGHT_UP, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_RIGHT_DCLICK, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_MOUSEWHEEL, &KuaCanvasInputEventHandler::on_mouse, this);
+        window->Unbind(wxEVT_KEY_DOWN, &KuaCanvasInputEventHandler::on_key, this);
+        window->Unbind(wxEVT_KEY_UP, &KuaCanvasInputEventHandler::on_key, this);
+        window->Unbind(wxEVT_CHAR, &KuaCanvasInputEventHandler::on_key, this);
+        window->Unbind(wxEVT_CHAR_HOOK, &KuaCanvasInputEventHandler::on_key, this);
+        window->Unbind(wxEVT_DESTROY, &KuaCanvasInputEventHandler::on_destroy, this);
+    }
+
+    wxWindow* window() const { return m_window; }
+
+  private:
+    void on_mouse(wxMouseEvent& event)
+    {
+        wxWindow* window = m_window;
+        auto* event_window = dynamic_cast<wxWindow*>(event.GetEventObject());
+        if (!window || (event_window && event_window != window)) {
+            event.Skip();
+            return;
+        }
+
+        if (!dispatch_canvas_input_event(window, event))
+            event.Skip();
+    }
+
+    void on_key(wxKeyEvent& event)
+    {
+        wxWindow* window = m_window;
+        auto* event_window = dynamic_cast<wxWindow*>(event.GetEventObject());
+        if (!window || (event_window && event_window != window)) {
+            event.Skip();
+            return;
+        }
+
+        if (!dispatch_canvas_input_event(window, event))
+            event.Skip();
+    }
+
+    void on_destroy(wxWindowDestroyEvent& event)
+    {
+        if (event.GetWindow() == m_window)
+            m_window = nullptr;
+        event.Skip();
+    }
+
+    wxWindow* m_window{};
 };
 
-KuaCanvasInputEventFilter g_canvas_input_event_filter;
+void ensure_canvas_input_binding_for_window(wxWindow* window)
+{
+    if (!window || window->IsBeingDeleted())
+        return;
+
+    bool belongs_to_subscribed_canvas = false;
+    for (const auto& [token, subscription] : g_canvas_input_subscriptions) {
+        (void)token;
+        if (subscription.canvas && window_is_descendant_of(window, static_cast<wxWindow*>(subscription.canvas))) {
+            belongs_to_subscribed_canvas = true;
+            break;
+        }
+    }
+
+    if (!belongs_to_subscribed_canvas)
+        return;
+
+    const auto it = g_canvas_input_window_bindings.find(window);
+    if (it != g_canvas_input_window_bindings.end() && it->second && it->second->window() == window)
+        return;
+
+    g_canvas_input_window_bindings[window] = std::make_shared<KuaCanvasInputEventHandler>(window);
+}
+
+void ensure_canvas_input_bindings_for_tree(wxWindow* root)
+{
+    if (!root || root->IsBeingDeleted())
+        return;
+
+    ensure_canvas_input_binding_for_window(root);
+
+    std::vector<wxWindow*> children;
+    const wxWindowList& native_children = root->GetChildren();
+    for (wxWindowList::compatibility_iterator node = native_children.GetFirst(); node; node = node->GetNext())
+        children.push_back(node->GetData());
+
+    for (wxWindow* child : children)
+        ensure_canvas_input_bindings_for_tree(child);
+}
+
+void cleanup_canvas_input_window_bindings()
+{
+    for (auto it = g_canvas_input_window_bindings.begin(); it != g_canvas_input_window_bindings.end();) {
+        wxWindow* window = it->second ? it->second->window() : nullptr;
+        bool still_needed = false;
+        if (window) {
+            for (const auto& [token, subscription] : g_canvas_input_subscriptions) {
+                (void)token;
+                if (subscription.canvas &&
+                    window_is_descendant_of(window, static_cast<wxWindow*>(subscription.canvas))) {
+                    still_needed = true;
+                    break;
+                }
+            }
+        }
+
+        if (!still_needed)
+            it = g_canvas_input_window_bindings.erase(it);
+        else
+            ++it;
+    }
+}
 
 void clear_window_observers_for_frame(wxWindow* frame)
 {
@@ -898,10 +1034,11 @@ uint64_t ui_canvas_input_subscribe(uint64_t editor_frame_handle, KUA_UiCanvasInp
     const uint64_t token = allocate_ui_token();
     g_canvas_input_subscriptions.emplace(
         token, CanvasInputSubscriptionEntry{frame, canvas, editor_frame_handle, callback, user_data});
+    ensure_canvas_input_bindings_for_tree(canvas);
 
-    if (!g_canvas_input_event_filter_installed) {
-        wxEvtHandler::AddFilter(&g_canvas_input_event_filter);
-        g_canvas_input_event_filter_installed = true;
+    if (!g_window_event_filter_installed) {
+        wxEvtHandler::AddFilter(&g_window_event_filter);
+        g_window_event_filter_installed = true;
     }
 
     return token;
@@ -917,19 +1054,7 @@ int32_t ui_canvas_input_unsubscribe(uint64_t subscription)
         return -1;
 
     g_canvas_input_subscriptions.erase(it);
-    if (std::getenv("KUA_SMOKE_LD_DEBUG")) {
-        std::fprintf(stderr,
-                     "[kicad-unstable-api] canvas-input-filter-stats events=%llu input=%llu source=%llu "
-                     "canvas=%llu mouse_or_key=%llu callbacks=%llu\\n",
-                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.events_seen),
-                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.input_events_seen),
-                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.source_windows_seen),
-                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.canvas_descendants_seen),
-                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.mouse_or_key_events_seen),
-                     static_cast<unsigned long long>(g_canvas_input_filter_diagnostics.callbacks_invoked));
-    }
-    // Keep the filter installed until host shutdown; it becomes a no-op when
-    // there are no subscriptions, and it is not removed during FilterEvent().
+    cleanup_canvas_input_window_bindings();
     return 1;
 }
 
@@ -1963,11 +2088,8 @@ void destroy_all_overlays()
     for (wxWindow* frame : menu_frames)
         remove_menu_bindings_for_window(frame);
     destroy_owned_menus_for_shutdown();
-    if (g_canvas_input_event_filter_installed) {
-        wxEvtHandler::RemoveFilter(&g_canvas_input_event_filter);
-        g_canvas_input_event_filter_installed = false;
-    }
     g_canvas_input_subscriptions.clear();
+    g_canvas_input_window_bindings.clear();
     if (g_window_event_filter_installed) {
         wxEvtHandler::RemoveFilter(&g_window_event_filter);
         g_window_event_filter_installed = false;
@@ -2256,6 +2378,7 @@ void disable_gui_callbacks_for_shutdown()
 
     g_selection_observers.clear();
     g_canvas_input_subscriptions.clear();
+    g_canvas_input_window_bindings.clear();
 
     for (uint64_t editor_frame_handle : editor_frames)
         kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
