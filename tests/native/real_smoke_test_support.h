@@ -182,8 +182,13 @@ struct ModalPropertiesSmokeResult
     bool second_click_mouse_down_seen{};
     bool second_click_mouse_up_seen{};
     bool second_click_event_filter_seen{};
-    bool second_click_event_object_matches_canvas{};
+    bool second_click_event_object_is_gl_child{};
     bool second_click_event_position_matched{};
+    bool second_click_parent_event_seen{};
+    bool second_click_parent_event_is_gl_child{};
+    bool second_click_parent_event_position_matched{};
+    bool second_click_parent_monitor_registered{};
+    bool second_click_parent_monitor_removed{};
     int32_t second_click_event_filter_id{-1};
     int32_t second_click_system_dclick_ms{-1};
     int32_t second_click_system_dclick_x{-1};
