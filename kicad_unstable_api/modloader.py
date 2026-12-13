@@ -35,7 +35,7 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _atomic_copy(source: Path, destination: Path) -> None:
+def atomic_copy(source: Path, destination: Path) -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{destination.name}.", suffix=".staged", dir=destination.parent
@@ -52,7 +52,7 @@ def _atomic_copy(source: Path, destination: Path) -> None:
         temporary.unlink(missing_ok=True)
 
 
-def _write_json_atomic(path: Path, value: dict) -> None:
+def write_json_atomic(path: Path, value: dict) -> None:
     descriptor, temporary_name = tempfile.mkstemp(
         prefix=f".{path.name}.", suffix=".json", dir=path.parent
     )
@@ -115,7 +115,7 @@ def install(
     try:
         # Preserve all originals before replacing any target.
         for module, target, proxy, backup in paths:
-            _atomic_copy(target, backup)
+            atomic_copy(target, backup)
             records.append(
                 {
                     "module": module,
@@ -151,12 +151,12 @@ def install(
             "suffix": suffix,
             "modules": records,
         }
-        _write_json_atomic(manifest_path, manifest)
+        write_json_atomic(manifest_path, manifest)
         return manifest
     except Exception:
         for _, target, _, backup in paths:
             if backup.exists():
-                _atomic_copy(backup, target)
+                atomic_copy(backup, target)
         raise
     finally:
         for temporary, _ in staged:
@@ -186,7 +186,7 @@ def uninstall(install_dir: Path) -> dict:
         for item in manifest["modules"]:
             target = install_dir / item["target"]
             backup = install_dir / item["backup"]
-            _atomic_copy(backup, target)
+            atomic_copy(backup, target)
             if sha256(target) != item["original_sha256"]:
                 raise ModloaderError(f"Restored original failed hash verification: {target}")
             restored.append(target)
@@ -199,7 +199,7 @@ def uninstall(install_dir: Path) -> dict:
             proxy = Path(item["proxy_source"])
             target = install_dir / item["target"]
             if proxy.is_file():
-                _atomic_copy(proxy, target)
+                atomic_copy(proxy, target)
         raise
 
     leftovers = []
