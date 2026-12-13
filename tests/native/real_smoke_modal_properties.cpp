@@ -223,28 +223,24 @@ class CanvasDoubleClickTimer final : public wxTimer
             return;
         }
 
-        auto* gal_canvas = dynamic_cast<EDA_DRAW_PANEL_GAL*>(canvas);
-        if (!gal_canvas) {
-            record("modal-properties-second-click-callback", m_editor_kind,
-                   "entered=1|canvas_available=1|gal_canvas=0");
-            return;
-        }
-
         m_probe.second_click_canvas_available = true;
         wxMouseEvent event(wxEVT_LEFT_DCLICK);
         event.m_x = m_probe.screen_x;
         event.m_y = m_probe.screen_y;
-        event.SetEventObject(gal_canvas);
-        event.SetId(gal_canvas->GetId());
+        event.SetEventObject(canvas);
+        event.SetId(canvas->GetId());
         record("modal-properties-second-click-callback", m_editor_kind,
-               "entered=1|canvas_available=1|dispatch=OnEvent");
-        // This is the real GAL canvas handler. The timer only invokes it
-        // after the caller has armed the watchdog, so a quasi-modal dialog
-        // can be observed and closed while this handler is nested.
-        gal_canvas->OnEvent(event);
-        m_probe.second_click_event_processed = true;
-        record("modal-properties-second-click-callback", m_editor_kind,
-               "entered=1|canvas_available=1|handler_returned=1");
+               "entered=1|canvas_available=1|dispatch=wx-handler-ProcessEvent");
+        // Dispatch through wxWindow's event handler chain. This reaches the
+        // GAL canvas event table without referencing hidden KiCad RTTI or
+        // private symbols. The watchdog is already active if the action opens
+        // a quasi-modal Properties dialog.
+        const bool processed = canvas->GetEventHandler()->ProcessEvent(event);
+        m_probe.second_click_event_processed = processed;
+        char result[96]{};
+        std::snprintf(result, sizeof(result), "entered=1|canvas_available=1|handler_returned=1|processed=%d",
+                      processed ? 1 : 0);
+        record("modal-properties-second-click-callback", m_editor_kind, result);
     }
 
   private:
