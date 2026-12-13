@@ -71,7 +71,6 @@ class SmokeFixtureStructureTests(unittest.TestCase):
             "PCB_BASE_FRAME*>(context->frame)",
             "screen->Items().OfType(SCH_SYMBOL_T)",
             "board->Footprints().front()",
-            "wxTheApp->Yield(true)",
             "selection.Add(target)",
             "target->ClearFlags(SELECTED)",
         ):
@@ -114,7 +113,10 @@ class SmokeFixtureStructureTests(unittest.TestCase):
         self.assertIn("wizard->EndModal(wxID_CANCEL)", source)
         self.assertIn("startup-wizard-dismissed", source)
         self.assertIn("run_window_smoke_now(&live_context)", source)
-        timer_notify = source.split("void Notify() override", maxsplit=1)[1].split("private:", maxsplit=1)[0]
+        deferred_timer = source.split(
+            "class DeferredSmokeTimer final : public wxTimer", maxsplit=1
+        )[1].split("DeferredSmokeTimer g_deferred_smoke_timer", maxsplit=1)[0]
+        timer_notify = deferred_timer.split("void Notify() override", maxsplit=1)[1].split("private:", maxsplit=1)[0]
         self.assertLess(
             timer_notify.index("dismiss_startup_wizard()"),
             timer_notify.index("fixture_item_available(live_context)"),
