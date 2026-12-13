@@ -182,8 +182,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     }
 
     const bool selection_add_notified =
-        wait_for_selection_observer_counts(state.selection_observer_primary, state.selection_observer_cleanup,
-                                           1, 1, selection_after_add, selection_after_add);
+        wait_for_selection_observer_counts(state.selection_observer_primary, state.selection_observer_cleanup, 1, 1,
+                                           selection_after_add, selection_after_add);
 #else
     const int32_t selection_after_add = -1;
     const int32_t selection_probe_index = -1;
@@ -276,8 +276,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     const int32_t selection_after_remove = static_cast<int32_t>(native_selection.GetSize());
     const bool selection_remove_notified =
-        wait_for_selection_observer_counts(state.selection_observer_primary, state.selection_observer_cleanup,
-                                           1, 2, selection_after_add, selection_before);
+        wait_for_selection_observer_counts(state.selection_observer_primary, state.selection_observer_cleanup, 1, 2,
+                                           selection_after_add, selection_before);
 #else
     const int32_t selection_after_remove = -1;
     const bool selection_remove_notified = false;
@@ -288,10 +288,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const bool primary_callback_count_ok = observer_stats.last_selection_count == selection_after_add;
     const bool observer_events_ok =
         selection_observer != 0 && cleanup_observer != 0 && selection_add_notified && selection_remove_notified &&
-        observer_stats.changed == 1 && cleanup_stats.changed == 2 &&
-        observer_stats.reentrant_unobserve_result == 1 && primary_callback_count_ok &&
-        observer_stats.last_editor_frame == frame_window && cleanup_stats.last_editor_frame == frame_window &&
-        cleanup_stats.last_selection_count == selection_before && selection_observer_invalids_ok;
+        observer_stats.changed == 1 && cleanup_stats.changed == 2 && observer_stats.reentrant_unobserve_result == 1 &&
+        primary_callback_count_ok && observer_stats.last_editor_frame == frame_window &&
+        cleanup_stats.last_editor_frame == frame_window && cleanup_stats.last_selection_count == selection_before &&
+        selection_observer_invalids_ok;
 
     // The primary token was removed reentrantly by the first change callback. Its
     // next unobserve must be stale; removing the second token must stop the timer.
@@ -321,18 +321,18 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 #else
     const bool selection_restored = false;
 #endif
-    const bool unobserve_stops_callbacks =
-        observer_stats.reentrant_unobserve_result == 1 && primary_stale_unobserve_result == -1 &&
-        state.selection_observer_cleanup_result == 1 &&
-        observer_stats.changed == primary_changes_before_stale_unobserve &&
-        cleanup_stats.changed == secondary_changes_before_last_unobserve &&
-        observer_stats.last_selection_count == selection_after_add &&
-        cleanup_stats.last_selection_count == selection_before;
+    const bool unobserve_stops_callbacks = observer_stats.reentrant_unobserve_result == 1 &&
+                                           primary_stale_unobserve_result == -1 &&
+                                           state.selection_observer_cleanup_result == 1 &&
+                                           observer_stats.changed == primary_changes_before_stale_unobserve &&
+                                           cleanup_stats.changed == secondary_changes_before_last_unobserve &&
+                                           observer_stats.last_selection_count == selection_after_add &&
+                                           cleanup_stats.last_selection_count == selection_before;
     const bool selection_ok = frame_window && selection_before >= 0 &&
                               selection_after_add == selection_before + (selection_probe_present ? 1 : 0) &&
                               selection_after_remove == selection_before && selection_count == selection_after_add &&
-                              identity_ok && selection_invalids_ok && selection_restored &&
-                              observer_events_ok && unobserve_stops_callbacks;
+                              identity_ok && selection_invalids_ok && selection_restored && observer_events_ok &&
+                              unobserve_stops_callbacks;
     char selection_details[9216]{};
     size_t expected_sheet_instances = 0;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
@@ -353,11 +353,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   std::strcmp(selected_item_class, expected_selection_class) == 0 ? 1 : 0, item_uuid_matches ? 1 : 0,
                   document_uuid_matches ? 1 : 0, sheet_path_matches ? 1 : 0, selection_invalids_ok ? 1 : 0,
                   selection_restored ? 1 : 0, observer_events_ok ? 1 : 0, observer_stats.changed,
-                  observer_stats.reentrant_unobserve_result == 1 ? 1 : 0,
-                  primary_stale_unobserve_result == -1 ? 1 : 0, primary_callback_count_ok ? 1 : 0,
-                  unobserve_stops_callbacks ? 1 : 0, cleanup_stats.changed == 2 ? 1 : 0,
-                  cleanup_stats.last_selection_count == selection_before ? 1 : 0, expected_sheet_instances,
-                  expected_sheet_path.c_str(), selected_sheet_path);
+                  observer_stats.reentrant_unobserve_result == 1 ? 1 : 0, primary_stale_unobserve_result == -1 ? 1 : 0,
+                  primary_callback_count_ok ? 1 : 0, unobserve_stops_callbacks ? 1 : 0,
+                  cleanup_stats.changed == 2 ? 1 : 0, cleanup_stats.last_selection_count == selection_before ? 1 : 0,
+                  expected_sheet_instances, expected_sheet_path.c_str(), selected_sheet_path);
     record(selection_ok ? "selection-ready" : "selection-failed", context->editor_kind, selection_details);
 
     char document_path[1024]{};

@@ -2624,10 +2624,10 @@ typedef struct KUA_HostApi
         uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data);
     /**
      * @brief Subscribe to coalesced native selection-snapshot changes for one editor frame.
-     * @details While at least one observer is active, the host samples selected item UUID/pointer identities and KiCad's
-     * primary (last-added) selected item every 100 ms on the GUI thread. It emits KUA_UI_SELECTION_CHANGED when that
-     * snapshot differs from the previous sample. Several changes inside one interval may coalesce; a change that is
-     * reverted before the next sample is not reported. This is not a TOOL_MANAGER message subscription and does not
+     * @details While at least one observer is active, the host samples selected item UUID/pointer identities and
+     * KiCad's primary (last-added) selected item every 100 ms on the GUI thread. It emits KUA_UI_SELECTION_CHANGED when
+     * that snapshot differs from the previous sample. Several changes inside one interval may coalesce; a change that
+     * is reverted before the next sample is not reported. This is not a TOOL_MANAGER message subscription and does not
      * distinguish point-selected, added, removed, cleared or property-modified events. It never mutates selection or
      * consumes editor input. The callback may unregister itself or other observers; the host snapshots tokens and
      * rechecks them before each callback. The timer stops after the last unsubscription and on frame destruction.
@@ -2638,7 +2638,8 @@ typedef struct KUA_HostApi
      * unobserve and any callback already in progress has returned; frame destruction also revokes the token.
      * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
      * or a call off the GUI thread.
-     */    uint64_t (*ui_selection_observe)(uint64_t editor_frame, KUA_UiSelectionEventCallback callback, void* user_data);
+     */
+    uint64_t (*ui_selection_observe)(uint64_t editor_frame, KUA_UiSelectionEventCallback callback, void* user_data);
     /**
      * @brief Remove a native selection observer token.
      * @param observer_token Live token returned by ui_selection_observe().

@@ -726,12 +726,9 @@ int32_t ui_selection_unobserve(uint64_t observer_token)
     const uint64_t editor_frame_handle = it->second.editor_frame_handle;
     g_selection_observers.erase(it);
 
-    const bool has_remaining_observers =
-        std::any_of(g_selection_observers.begin(), g_selection_observers.end(),
-                    [editor_frame_handle](const auto& entry)
-                    {
-                        return entry.second.editor_frame_handle == editor_frame_handle;
-                    });
+    const bool has_remaining_observers = std::any_of(
+        g_selection_observers.begin(), g_selection_observers.end(),
+        [editor_frame_handle](const auto& entry) { return entry.second.editor_frame_handle == editor_frame_handle; });
 
     if (!has_remaining_observers)
         kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
