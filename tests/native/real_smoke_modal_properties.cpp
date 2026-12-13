@@ -281,10 +281,13 @@ class CanvasDoubleClickTimer final : public wxTimer
         // installed event-handler chain, including any pushed handlers. The
         // watchdog is already active if the action opens a quasi-modal dialog.
         const bool processed = canvas->ProcessWindowEvent(event);
+        const bool skipped = event.GetSkipped();
         m_probe.second_click_event_processed = processed;
-        char result[96]{};
-        std::snprintf(result, sizeof(result), "entered=1|canvas_available=1|handler_returned=1|processed=%d",
-                      processed ? 1 : 0);
+        m_probe.second_click_event_skipped = skipped;
+        char result[128]{};
+        std::snprintf(result, sizeof(result),
+                      "entered=1|canvas_available=1|handler_returned=1|processed=%d|skipped=%d",
+                      processed ? 1 : 0, skipped ? 1 : 0);
         record("modal-properties-second-click-callback", m_editor_kind, result);
     }
 
@@ -449,6 +452,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.second_click_callback_entered = click_probe.second_click_callback_entered;
         result.second_click_canvas_available = click_probe.second_click_canvas_available;
         result.second_click_event_processed = click_probe.second_click_event_processed;
+        result.second_click_event_skipped = click_probe.second_click_event_skipped;
         result.second_click_event_filter_seen = click_probe.second_click_event_filter_seen;
         result.second_click_event_position_matched = click_probe.second_click_event_position_matched;
         result.second_click_event_filter_id = click_probe.second_click_event_filter_id;
@@ -491,7 +495,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         details, sizeof(details),
         "item=%d|observer=%d|input=%d|first_selection_count=%d|first_contains_target=%d|"
         "first_target_selected=%d|second_click_timer_started=%d|second_click_callback_entered=%d|"
-        "second_click_canvas_available=%d|second_click_event_processed=%d|"
+        "second_click_canvas_available=%d|second_click_event_processed=%d|second_click_event_skipped=%d|"
         "second_click_event_filter_seen=%d|second_click_event_position_matched=%d|"
         "second_click_event_filter_id=%d|second_click_event_filter_x=%d|second_click_event_filter_y=%d|dialog=%d|"
         "class=%d|top_level=%d|notebook=%d|identity=%d|"
@@ -502,7 +506,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.first_click_contains_target ? 1 : 0, result.first_click_target_selected ? 1 : 0,
         result.second_click_timer_started ? 1 : 0, result.second_click_callback_entered ? 1 : 0,
         result.second_click_canvas_available ? 1 : 0, result.second_click_event_processed ? 1 : 0,
-        result.second_click_event_filter_seen ? 1 : 0, result.second_click_event_position_matched ? 1 : 0,
+        result.second_click_event_skipped ? 1 : 0, result.second_click_event_filter_seen ? 1 : 0,
+        result.second_click_event_position_matched ? 1 : 0,
         result.second_click_event_filter_id, result.second_click_event_filter_x, result.second_click_event_filter_y,
         result.dialog_seen, result.dialog_class_matched, result.top_level_dialog_found, result.notebook_found,
         result.notebook_identity_matched, result.page_count_before, result.page_added, result.page_count_after,
