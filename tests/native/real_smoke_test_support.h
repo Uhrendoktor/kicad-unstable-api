@@ -175,7 +175,7 @@ struct ModalPropertiesSmokeResult
     int32_t first_click_selection_count{-1};
     bool first_click_contains_target{};
     bool first_click_target_selected{};
-    bool second_click_event_posted{};
+    bool second_click_timer_started{};
     bool second_click_callback_entered{};
     bool second_click_canvas_available{};
     bool second_click_event_processed{};
