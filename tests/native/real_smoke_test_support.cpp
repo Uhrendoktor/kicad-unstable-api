@@ -93,28 +93,11 @@ void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind, int32
     stats.last_editor_frame = editor_frame;
     stats.last_selection_count = selection_count;
 
-    switch (event_kind) {
-    case KUA_UI_SELECTION_POINT_SELECTED:
-        ++stats.point_selected;
-        break;
-    case KUA_UI_SELECTION_SELECTED:
-        ++stats.selected;
-        break;
-    case KUA_UI_SELECTION_UNSELECTED:
-        ++stats.unselected;
-        break;
-    case KUA_UI_SELECTION_CLEARED:
-        ++stats.cleared;
-        break;
-    case KUA_UI_SELECTION_ITEMS_MODIFIED:
-        ++stats.items_modified;
-        break;
-    default:
-        break;
-    }
+    if (event_kind == KUA_UI_SELECTION_CHANGED)
+        ++stats.changed;
 
     // Exercise removal from inside the proxy's snapshot-based dispatch loop.
-    if (stats.reentrant_unobserve_token && event_kind == stats.reentrant_unobserve_event) {
+    if (stats.reentrant_unobserve_token && event_kind == KUA_UI_SELECTION_CHANGED) {
         const uint64_t token = stats.reentrant_unobserve_token;
         stats.reentrant_unobserve_token = 0;
         const auto& state = runtime();

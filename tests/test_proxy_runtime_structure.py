@@ -323,66 +323,48 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
         self.assertEqual(proxy.count("allocate_ui_token()"), 7)  # definition plus six call sites
 
 
-    def test_native_selection_observer_stays_passive_and_tracks_manager_owned_tool(self) -> None:
+    def test_native_selection_observer_uses_exported_wx_timer_and_coalesced_snapshots(self) -> None:
         proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
         api = (SRC / "selection_observer_api.cpp").read_text(encoding="utf-8")
         header = (SRC / "selection_observer_api.h").read_text(encoding="utf-8")
 
         self.assertIn("g_selection_observers", proxy)
-        self.assertIn("clear_selection_observers_for_frame(", proxy)
+        self.assertIn("release_native_selection_observer", extract_function_body(
+            proxy, "void clear_selection_observers_for_frame("
+        ))
+        self.assertIn("release_native_selection_observer", extract_function_body(
+            proxy, "int32_t ui_selection_unobserve("
+        ))
+        self.assertIn("release_native_selection_observer", extract_function_body(
+            proxy, "void disable_gui_callbacks_for_shutdown("
+        ))
         self.assertIn("g_selection_observers.find(candidate)", extract_function_body(
             proxy, "uint64_t allocate_ui_token("
-        ))
-        self.assertIn("invoke_extension_callback(", extract_function_body(
-            proxy, "void dispatch_selection_observers("
         ))
         self.assertIn("std::vector<CallbackSnapshot>", extract_function_body(
             proxy, "void dispatch_selection_observers("
         ))
-        self.assertIn("g_selection_observers.erase(observer_token)", extract_function_body(
-            proxy, "int32_t ui_selection_unobserve("
-        ))
-        self.assertIn("resolve_editor_frame_access(", extract_function_body(
-            proxy, "uint64_t ui_selection_observe("
+        self.assertIn("current->second.callback != snapshot.callback", extract_function_body(
+            proxy, "void dispatch_selection_observers("
         ))
 
         self.assertIn("ensure_native_selection_observer(", header)
-        self.assertIn("manager->RegisterTool(observer)", api)
-        self.assertIn("observer->install_transitions()", api)
-        self.assertIn("g_selection_observer_tools_by_frame.find(editor_frame_handle)", api)
-        self.assertIn("g_selection_observer_tools_by_frame.erase(it)", api)
-        self.assertNotIn("FindTool(", api)
-        self.assertIn("class KuaSelectionObserverTool final : public TOOL_BASE", api)
-        self.assertIn("TOOL_BASE(BATCH,", api)
-        self.assertIn("kSelectionObserverToolId", api)
-        self.assertIn("std::numeric_limits<TOOL_ID>::min()", api)
-        self.assertNotIn("TOOL_MANAGER::MakeToolId", api)
-        self.assertIn("manager->ScheduleNextState(this, handler, conditions)", api)
-        self.assertIn("void Reset(RESET_REASON) override", api)
-        self.assertNotIn("TOOL_INTERACTIVE", api)
-        for event_name in (
-            "common.Interactive.pointSelected",
-            "common.Interactive.selected",
-            "common.Interactive.unselected",
-            "common.Interactive.cleared",
-            "common.Interactive.modified",
-        ):
-            with self.subTest(event_name=event_name):
-                self.assertIn(event_name, api)
-
-        self.assertIn("TOOL_EVENT(TC_MESSAGE, TA_ACTION,", api)
-        self.assertIn("void TOOL_EVENT::init()", api)
-        self.assertIn("m_passEvent = m_category == TC_MESSAGE;", api)
-        self.assertIn("m_hasPosition = false;", api)
-        self.assertNotIn("EVENTS::", api)
-        self.assertNotIn("SetPassEvent(", api)
-        self.assertNotIn("Activate()", api)
-        self.assertIn("return 0;", api)
-
-        for registry_detail in ("g_ui_handles", "g_selection_observers", "allocate_ui_token("):
-            with self.subTest(registry_detail=registry_detail):
-                self.assertNotIn(registry_detail, api)
-
+        self.assertIn("void release_native_selection_observer", header)
+        self.assertIn("class KuaSelectionObserverTimer final : public wxTimer", api)
+        self.assertIn("kSelectionObserverPollIntervalMs = 100", api)
+        self.assertIn("Start( kSelectionObserverPollIntervalMs )", api)
+        self.assertIn("void Notify() override", api)
+        self.assertIn("GetCurrentSelection()", api)
+        self.assertIn("selection.Items()", api)
+        self.assertIn("selection.GetLastAddedItem()", api)
+        self.assertIn("primaryAddress", api)
+        self.assertIn("m_Uuid.AsStdString()", api)
+        self.assertIn("KUA_UI_SELECTION_CHANGED", api)
+        self.assertIn("wxWeakRef<wxWindow>", api)
+        self.assertIn("std::weak_ptr<KuaSelectionObserverTimer>", api)
+        for hidden_symbol in ("TOOL_MANAGER", "TOOL_BASE", "TOOL_EVENT", "RegisterTool", "FindTool(", "MakeToolId"):
+            with self.subTest(hidden_symbol=hidden_symbol):
+                self.assertNotIn(hidden_symbol, api)
 
     def test_selection_observer_dispatch_uses_live_native_count_and_rechecks_tokens(self) -> None:
         proxy = (SRC / "kiface_proxy.cpp").read_text(encoding="utf-8")
@@ -414,20 +396,24 @@ class ProxyRuntimeStructureTests(unittest.TestCase):
 
         self.assertIn("reentrant_unobserve_token", support_header)
         callback = extract_function_body(support, "void on_native_selection_event(")
-        self.assertIn("event_kind == stats.reentrant_unobserve_event", callback)
+        self.assertIn("event_kind == KUA_UI_SELECTION_CHANGED", callback)
         self.assertIn("ui_selection_unobserve(token)", callback)
         self.assertIn("reentrant_unobserve_result", callback)
 
-        self.assertIn("reentrant_unobserve_event = KUA_UI_SELECTION_ITEMS_MODIFIED", fixture)
-        self.assertIn("observer_stats.last_selection_count == selection_after_add", fixture)
-        self.assertIn("cleanup_stats.last_selection_count == selection_before", fixture)
-        self.assertIn("cleanup_stats.last_editor_frame == frame_window", fixture)
-        self.assertIn("cleanup_stats.selected == cleanup_selected_before_stale_event + 1", fixture)
+        self.assertIn("wait_for_selection_observer_counts", fixture)
+        self.assertIn("selection_add_notified", fixture)
+        self.assertIn("selection_remove_notified", fixture)
+        self.assertIn("observer_stats.changed == 1", fixture)
+        self.assertIn("cleanup_stats.changed == 2", fixture)
+        self.assertIn("selection_observer_cleanup_result", fixture)
         self.assertIn("primary_stale_unobserve_result == -1", fixture)
+        self.assertIn("pump_selection_events_for(150)", fixture)
 
         for required_diagnostic in (
+            "primary_changed=1",
             "primary_reentrant_unbind=1",
             "primary_count=1",
+            "secondary_changed_after_unbind=1",
             "secondary_count_after_remove=1",
         ):
             with self.subTest(required_diagnostic=required_diagnostic):

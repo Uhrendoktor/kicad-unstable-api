@@ -73,11 +73,11 @@ typedef void (*KUA_GuiCallback)(void* user_data);
 typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
                                           void* user_data);
 /**
- * @brief Callback for passive native selection changes on an editor frame.
+ * @brief Callback for coalesced native selection-snapshot changes on an editor frame.
  * @param editor_frame Opaque KUA editor-frame handle; valid while the frame is alive.
- * @param event_kind One of KUA_UiSelectionEventKind.
- * @param selection_count Current native selection count sampled by the host while it dispatches the matching
- * TOOL_MANAGER message, after the native selection update.
+ * @param event_kind The KUA_UI_SELECTION_CHANGED value.
+ * @param selection_count Current native selection count sampled on the GUI thread after a selected item or the
+ * primary selected item changes.
  * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
  */
 typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,
@@ -184,19 +184,11 @@ typedef enum KUA_UiWindowEventKind
     /** @brief Window destruction is beginning; its event handle is valid only during this callback. */
     KUA_UI_WINDOW_DESTROYING = 3
 } KUA_UiWindowEventKind;
-/** @brief Native KiCad selection notifications delivered by an editor's TOOL_MANAGER. */
+/** @brief Coalesced changes to a native editor's selected-item identity snapshot. */
 typedef enum KUA_UiSelectionEventKind
 {
-    /** @brief A native point-selection operation completed. */
-    KUA_UI_SELECTION_POINT_SELECTED = 1,
-    /** @brief One or more native selection items were added. */
-    KUA_UI_SELECTION_SELECTED = 2,
-    /** @brief One or more native selection items were removed. */
-    KUA_UI_SELECTION_UNSELECTED = 3,
-    /** @brief The native selection was cleared. */
-    KUA_UI_SELECTION_CLEARED = 4,
-    /** @brief A selected item's properties changed (not movement). */
-    KUA_UI_SELECTION_ITEMS_MODIFIED = 5
+    /** @brief The selected item set or native primary selected item changed since the previous sample. */
+    KUA_UI_SELECTION_CHANGED = 1
 } KUA_UiSelectionEventKind;
 
 /** @brief Native sizer layout types supported by ui_sizer_create. */
@@ -2631,23 +2623,22 @@ typedef struct KUA_HostApi
     uint64_t (*ui_property_grid_bind_changing_event)(
         uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data);
     /**
-     * @brief Subscribe to passive native selection notifications for one editor frame.
-     * @details Uses KiCad's TOOL_MANAGER message events. The observer never consumes selection events and never changes
-     * the native selection. Callbacks run synchronously on the GUI thread while KiCad dispatches each matching
-     * message; the current native selection count is sampled once for that message. Callbacks may unregister
-     * themselves or other observers; the host snapshots tokens and rechecks them before each callback, so removals
-     * take effect during the same dispatch pass and new subscriptions begin with the next message.
+     * @brief Subscribe to coalesced native selection-snapshot changes for one editor frame.
+     * @details While at least one observer is active, the host samples selected item UUID/pointer identities and KiCad's
+     * primary (last-added) selected item every 100 ms on the GUI thread. It emits KUA_UI_SELECTION_CHANGED when that
+     * snapshot differs from the previous sample. Several changes inside one interval may coalesce; a change that is
+     * reverted before the next sample is not reported. This is not a TOOL_MANAGER message subscription and does not
+     * distinguish point-selected, added, removed, cleared or property-modified events. It never mutates selection or
+     * consumes editor input. The callback may unregister itself or other observers; the host snapshots tokens and
+     * rechecks them before each callback. The timer stops after the last unsubscription and on frame destruction.
      * @param editor_frame Live primary editor-frame handle.
-     * @param callback Extension callback for point-selected, selected, unselected, cleared and selected-items-modified
-     * notifications. The callback may query ui_selection_get_count() and ui_selection_get_item_identity(); it receives
-     * no native object pointers.
-     * @param user_data Extension-owned context pointer passed unchanged to each notification. Callbacks may occur
-     * repeatedly while subscribed. Keep the context alive until unobserve and until any callback already in progress
-     * has returned; frame destruction also revokes the token.
-     * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, unavailable tool
-     * manager, a wrong-thread call, or native observer registration failure.
-     */
-    uint64_t (*ui_selection_observe)(uint64_t editor_frame, KUA_UiSelectionEventCallback callback, void* user_data);
+     * @param callback Extension callback for KUA_UI_SELECTION_CHANGED. Query ui_selection_get_count() and
+     * ui_selection_get_item_identity() during the callback to read the current copied selection snapshot.
+     * @param user_data Extension-owned context pointer passed unchanged to each notification. Keep it alive until
+     * unobserve and any callback already in progress has returned; frame destruction also revokes the token.
+     * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
+     * or a call off the GUI thread.
+     */    uint64_t (*ui_selection_observe)(uint64_t editor_frame, KUA_UiSelectionEventCallback callback, void* user_data);
     /**
      * @brief Remove a native selection observer token.
      * @param observer_token Live token returned by ui_selection_observe().

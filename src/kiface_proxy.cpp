@@ -634,12 +634,19 @@ void clear_selection_observers_for_frame(wxWindow* frame)
     if (!frame)
         return;
 
+    std::unordered_set<uint64_t> editor_frames;
+
     for (auto it = g_selection_observers.begin(); it != g_selection_observers.end();) {
-        if (it->second.frame == frame)
+        if (it->second.frame == frame) {
+            editor_frames.insert(it->second.editor_frame_handle);
             it = g_selection_observers.erase(it);
-        else
+        } else {
             ++it;
+        }
     }
+
+    for (uint64_t editor_frame_handle : editor_frames)
+        kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
 }
 
 void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_kind)
@@ -711,7 +718,25 @@ int32_t ui_selection_unobserve(uint64_t observer_token)
     if (!on_gui_thread())
         return -1;
 
-    return g_selection_observers.erase(observer_token) == 1 ? 1 : -1;
+    const auto it = g_selection_observers.find(observer_token);
+
+    if (it == g_selection_observers.end())
+        return -1;
+
+    const uint64_t editor_frame_handle = it->second.editor_frame_handle;
+    g_selection_observers.erase(it);
+
+    const bool has_remaining_observers =
+        std::any_of(g_selection_observers.begin(), g_selection_observers.end(),
+                    [editor_frame_handle](const auto& entry)
+                    {
+                        return entry.second.editor_frame_handle == editor_frame_handle;
+                    });
+
+    if (!has_remaining_observers)
+        kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
+
+    return 1;
 }
 
 uint64_t ui_sizer_create(uint32_t kind, int32_t orientation,
@@ -1847,7 +1872,22 @@ KUA_HostApi make_host_api() { return make_host_api_internal(); }
 
 uint32_t current_editor_kind() { return kEditorKind; }
 
-void disable_gui_callbacks_for_shutdown() { g_gui_callbacks_enabled.store(false, std::memory_order_release); }
+void disable_gui_callbacks_for_shutdown()
+{
+    g_gui_callbacks_enabled.store(false, std::memory_order_release);
+
+    std::unordered_set<uint64_t> editor_frames;
+
+    for (const auto& [token, observer] : g_selection_observers) {
+        (void)token;
+        editor_frames.insert(observer.editor_frame_handle);
+    }
+
+    g_selection_observers.clear();
+
+    for (uint64_t editor_frame_handle : editor_frames)
+        kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
+}
 
 void destroy_all_overlays_for_shutdown() { destroy_all_overlays(); }
 

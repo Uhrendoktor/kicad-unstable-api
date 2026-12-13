@@ -35,15 +35,10 @@ namespace kua::smoke
 
 struct SelectionObserverStats
 {
-    int point_selected{};
-    int selected{};
-    int unselected{};
-    int cleared{};
-    int items_modified{};
+    int changed{};
     uint64_t last_editor_frame{};
     int32_t last_selection_count{-1};
     uint64_t reentrant_unobserve_token{};
-    uint32_t reentrant_unobserve_event{};
     int32_t reentrant_unobserve_result{-2};
 };
 

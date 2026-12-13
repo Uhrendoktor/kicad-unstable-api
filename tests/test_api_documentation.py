@@ -285,7 +285,7 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn("proportion", comment)
         self.assertIn("border", comment)
 
-    def test_selection_observer_is_documented_as_passive_and_frame_scoped(self) -> None:
+    def test_selection_observer_is_documented_as_coalesced_and_frame_scoped(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         declaration = re.search(
@@ -294,16 +294,18 @@ class ApiDocumentationTests(unittest.TestCase):
         )
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())
-        normalized = re.sub(r"\s+", " ", re.sub(r"(?m)^\s*\* ?", " ", comment))
+        normalized = re.sub(r"\s+", " ", re.sub(r"(?m)^\s*\* ?"," ", comment))
         for phrase in (
-            "passive native selection notifications",
-            "never consumes selection events",
-            "never changes the native selection",
-            "synchronously on the GUI thread",
+            "coalesced native selection-snapshot changes",
+            "100 ms",
+            "selected item UUID/pointer identities",
+            "primary (last-added) selected item",
+            "KUA_UI_SELECTION_CHANGED",
+            "never mutates selection",
+            "GUI thread",
             "frame destruction",
-            "unregister themselves or other observers",
-            "rechecks them before each callback",
-            "new subscriptions begin with the next message",
+            "unregister itself or other observers",
+            "snapshots tokens and rechecks them",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, normalized)
