@@ -66,6 +66,8 @@ function(kua_add_extension target)
         C_STANDARD_REQUIRED ON
         CXX_STANDARD 17
         CXX_STANDARD_REQUIRED ON
-        LIBRARY_OUTPUT_DIRECTORY "${_kua_output}"
-        RUNTIME_OUTPUT_DIRECTORY "${_kua_output}")
+        # A generator expression prevents multi-config generators from silently
+        # appending Release/Debug to the manifest's expected extension path.
+        LIBRARY_OUTPUT_DIRECTORY "$<1:${_kua_output}>"
+        RUNTIME_OUTPUT_DIRECTORY "$<1:${_kua_output}>")
 endfunction()
