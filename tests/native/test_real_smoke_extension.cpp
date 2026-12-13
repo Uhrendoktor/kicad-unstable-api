@@ -255,7 +255,9 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         (!properties.property_grid || properties.property_result > 0) && modal.item_found &&
         modal.observer_registered && modal.first_click_selection_count == 1 && modal.first_click_contains_target &&
         modal.first_click_target_selected && modal.second_click_timer_started && modal.second_click_callback_entered &&
-        modal.second_click_canvas_available && modal.second_click_mouse_click_sent && modal.dialog_seen &&
+        modal.second_click_canvas_available && modal.second_click_mouse_click_sent &&
+        modal.second_click_event_filter_seen && modal.second_click_event_object_matches_canvas &&
+        modal.second_click_event_position_matched && modal.dialog_seen &&
         modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
         modal.notebook_identity_matched && modal.page_added > 0 &&
         modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
@@ -292,6 +294,12 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_first_target_selected=%d|modal_dialog=%d|modal_top_level=%d|modal_notebook=%d|"
         "modal_identity=%d|modal_second_click_timer_started=%d|modal_second_click_callback_entered=%d|"
         "modal_second_click_canvas_available=%d|modal_second_click_mouse_click_sent=%d|"
+        "modal_second_click_mouse_down_seen=%d|modal_second_click_mouse_up_seen=%d|"
+        "modal_second_click_event_filter_seen=%d|modal_second_click_event_object_matches_canvas=%d|"
+        "modal_second_click_event_position_matched=%d|modal_second_click_event_filter_id=%d|"
+        "modal_second_click_event_filter_x=%d|modal_second_click_event_filter_y=%d|"
+        "modal_second_click_system_dclick_ms=%d|modal_second_click_system_dclick_x=%d|"
+        "modal_second_click_system_dclick_y=%d|modal_second_click_callback_delta_ms=%lld|"
         "modal_page_added=%d|modal_page_"
         "count=%d|"
         "modal_page_selected=%d|"
@@ -332,7 +340,12 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.first_click_target_selected ? 1 : 0, modal.dialog_seen ? 1 : 0, modal.top_level_dialog_found ? 1 : 0,
         modal.notebook_found ? 1 : 0, modal.notebook_identity_matched ? 1 : 0, modal.second_click_timer_started ? 1 : 0,
         modal.second_click_callback_entered ? 1 : 0, modal.second_click_canvas_available ? 1 : 0,
-        modal.second_click_mouse_click_sent ? 1 : 0, modal.page_added,
+        modal.second_click_mouse_click_sent ? 1 : 0, modal.second_click_mouse_down_seen ? 1 : 0,
+        modal.second_click_mouse_up_seen ? 1 : 0, modal.second_click_event_filter_seen ? 1 : 0,
+        modal.second_click_event_object_matches_canvas ? 1 : 0, modal.second_click_event_position_matched ? 1 : 0,
+        modal.second_click_event_filter_id, modal.second_click_event_filter_x, modal.second_click_event_filter_y,
+        modal.second_click_system_dclick_ms, modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
+        static_cast<long long>(modal.second_click_callback_delta_ms), modal.page_added,
         modal.page_count_after, modal.page_selection == modal.page_count_before ? 1 : 0,
         modal.page_label_matched ? 1 : 0, modal.selection_restored ? 1 : 0, modal.dialog_destroyed ? 1 : 0,
         modal.dialog_stale, modal.notebook_stale, modal.page_stale, modal.observer_removed,
