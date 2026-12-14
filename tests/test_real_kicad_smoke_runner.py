@@ -16,6 +16,22 @@ from tools import smoke_real_kicad
 
 
 class RealKiCadSmokeRunnerTests(unittest.TestCase):
+    def test_settings_version_uses_kicad_cli_version(self) -> None:
+        version_result = mock.Mock(returncode=0, stdout="10.99.0\\n", stderr="")
+        with (
+            mock.patch.object(smoke_real_kicad.shutil, "which", return_value="/usr/bin/kicad-cli"),
+            mock.patch.object(smoke_real_kicad.subprocess, "run", return_value=version_result) as run_command,
+        ):
+            self.assertEqual(smoke_real_kicad._kicad_settings_version(Path("/usr/bin/eeschema")), "10.99")
+
+        run_command.assert_called_once_with(
+            ["/usr/bin/kicad-cli", "version"],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+
     def test_help_is_available_without_editor_installation(self) -> None:
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--help"],
