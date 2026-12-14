@@ -485,6 +485,8 @@ jobs:
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
+            --eeschema-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_sch" \
+            --pcbnew-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_pcb" \
             --diagnostics-dir build/real-kicad-diagnostics \
             --timeout 180 \
             --graceful-exit \
