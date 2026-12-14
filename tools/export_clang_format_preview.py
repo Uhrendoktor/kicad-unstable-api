@@ -13,6 +13,7 @@ from check_clang_format import (
     ZERO_SHA,
     _clang_format_executable,
     changed_cpp_line_ranges,
+    resolve_diff_head,
 )
 
 
@@ -23,20 +24,10 @@ def main() -> int:
 
     repository_root = Path(__file__).resolve().parents[1]
     base = os.environ.get("KUA_FORMAT_BASE", ZERO_SHA)
-    head = os.environ.get("KUA_FORMAT_HEAD", "").strip()
-    if not head:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=repository_root,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            print("Unable to resolve HEAD for formatter export", file=sys.stderr)
-            return 2
-        head = result.stdout.strip()
+    head = resolve_diff_head(os.environ.get("KUA_FORMAT_HEAD", ""), repository_root)
+    if head is None:
+        print("Unable to resolve HEAD for formatter export", file=sys.stderr)
+        return 2
 
     executable = _clang_format_executable()
     changed_ranges = changed_cpp_line_ranges(base, head, repository_root)
