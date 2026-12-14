@@ -429,7 +429,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
             for pid, entries in windows.items():
                 for window_id in entries:
                     result = subprocess.run(
-                        [executable, "windowclose", window_id],
+                        [executable, "windowquit", window_id],
                         check=False,
                         capture_output=True,
                         text=True,
