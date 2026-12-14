@@ -1,32 +1,92 @@
 #include "kiface_adapter.h"
 #include "callback_guard.h"
+#include "extension_services.h"
 #include "module_loader.h"
 
 #include <kiway.h>
 
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <system_error>
 #include <vector>
+
+#include <wx/thread.h>
 
 extern "C" KIFACE* KIFACE_1(int* version, int kiway_version, PGM_BASE* program);
 
 namespace
 {
 
+constexpr uint64_t kExtensionHostContextMagic = UINT64_C(0x4B55414558544358);
+
+struct ExtensionHostContext
+{
+    uint64_t magic{kExtensionHostContextMagic};
+    std::string extension_id;
+    bool active{true};
+    bool shutting_down{};
+};
+
 struct LoadedExtension
 {
     void* handle{};
     const KUA_ExtensionApi* api{};
+    std::unique_ptr<KUA_HostApi> host_api;
+    std::unique_ptr<ExtensionHostContext> host_context;
 };
 
+void dispatch_service_availability(KUA_ExtensionServiceAvailabilityCallback callback, uint32_t event_kind,
+                                   uint64_t registration, uint32_t service_version, const void* service_api,
+                                   uint32_t service_api_size, void* user_data)
+{
+    kua::proxy_internal::detail::invoke_extension_callback(
+        "extension service availability", callback, event_kind, registration, service_version, service_api,
+        service_api_size, user_data);
+}
+
+kua::proxy_internal::ExtensionServiceRegistry g_extension_services{&dispatch_service_availability};
 std::vector<LoadedExtension> g_extensions;
 KUA_HostApi g_host_api{};
 void* g_original_module_handle{};
 KIFACE* g_original_kiface{};
 bool g_extensions_initialized = false;
 bool g_extensions_shutdown = false;
+
+ExtensionHostContext* resolve_extension_host_context(void* opaque)
+{
+    auto* context = static_cast<ExtensionHostContext*>(opaque);
+    if (!context || context->magic != kExtensionHostContextMagic)
+        return nullptr;
+    return context;
+}
+
+bool copy_service_identifier(const char* input, std::string* output)
+{
+    if (!input || !output)
+        return false;
+
+    output->clear();
+    for (std::size_t index = 0; index <= 127; ++index) {
+        const unsigned char value = static_cast<unsigned char>(input[index]);
+        if (value == 0)
+            return index != 0;
+
+        const bool allowed = (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
+                             (value >= '0' && value <= '9') || value == '.' || value == '_' || value == '-';
+        if (!allowed || index == 127)
+            return false;
+        output->push_back(static_cast<char>(value));
+    }
+
+    return false;
+}
+
+bool valid_service_version_range(uint32_t min_version, uint32_t max_version)
+{
+    return min_version != 0 && max_version != 0 && min_version <= max_version;
+}
 
 bool load_original(KIFACE_GETTER_FUNC** getter_out, int* version, int kiway_version, PGM_BASE* program)
 {
@@ -141,16 +201,25 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             continue;
         }
 
-        if (kua::proxy_internal::detail::invoke_extension_callback("initialize", api->initialize, &g_host_api) == 0) {
-            log_runtime_message(2, ("Extension initialization failed: " +
-                                    std::string(api->extension_id ? api->extension_id : "<unnamed>"))
-                                       .c_str());
+        auto host_context = std::make_unique<ExtensionHostContext>();
+        host_context->extension_id = api->extension_id ? api->extension_id : "<unnamed>";
+        auto extension_host_api = std::make_unique<KUA_HostApi>(g_host_api);
+        extension_host_api->user_data = host_context.get();
+
+        if (kua::proxy_internal::detail::invoke_extension_callback(
+                "initialize", api->initialize, extension_host_api.get()) == 0) {
+            host_context->shutting_down = true;
+            g_extension_services.unregister_owner_services(host_context.get());
+            g_extension_services.remove_owner_observers(host_context.get());
+            host_context->active = false;
+            log_runtime_message(2, ("Extension initialization failed: " + host_context->extension_id).c_str());
             continue;
         }
 
-        g_extensions.push_back({module.release(), api});
-        log_runtime_message(
-            1, ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
+        const std::string extension_id = host_context->extension_id;
+        g_extensions.push_back(
+            {module.release(), api, std::move(extension_host_api), std::move(host_context)});
+        log_runtime_message(1, ("Loaded extension: " + extension_id).c_str());
     }
 
     (void)program;
@@ -180,6 +249,80 @@ void notify_extensions_reset()
     }
 }
 
+uint64_t extension_service_register(void* host_context, const char* service_id, uint32_t service_version,
+                                    const void* service_api, uint32_t service_api_size)
+{
+    ExtensionHostContext* context = resolve_extension_host_context(host_context);
+    std::string identifier;
+    if (!wxIsMainThread() || !context || !context->active || context->shutting_down ||
+        !copy_service_identifier(service_id, &identifier) || service_version == 0 || !service_api ||
+        service_api_size == 0 || service_api_size > 1024u * 1024u)
+        return 0;
+
+    return g_extension_services.register_service(context, identifier, service_version, service_api, service_api_size);
+}
+
+int32_t extension_service_unregister(void* host_context, uint64_t registration)
+{
+    ExtensionHostContext* context = resolve_extension_host_context(host_context);
+    if (!wxIsMainThread() || !context || !context->active || context->shutting_down || registration == 0)
+        return -1;
+    return g_extension_services.unregister_service(context, registration) ? 1 : 0;
+}
+
+int32_t extension_service_find(void* host_context, const char* service_id, uint32_t min_version,
+                               uint32_t max_version, uint64_t* registration, uint32_t* service_version,
+                               const void** service_api, uint32_t* service_api_size)
+{
+    if (registration)
+        *registration = 0;
+    if (service_version)
+        *service_version = 0;
+    if (service_api)
+        *service_api = nullptr;
+    if (service_api_size)
+        *service_api_size = 0;
+
+    ExtensionHostContext* context = resolve_extension_host_context(host_context);
+    std::string identifier;
+    if (!wxIsMainThread() || !context || !context->active || context->shutting_down ||
+        !registration || !service_version || !service_api || !service_api_size ||
+        !copy_service_identifier(service_id, &identifier) || !valid_service_version_range(min_version, max_version))
+        return -1;
+
+    ExtensionServiceLookup lookup{};
+    if (!g_extension_services.find_service(identifier, min_version, max_version, &lookup))
+        return 0;
+
+    *registration = lookup.registration;
+    *service_version = lookup.version;
+    *service_api = lookup.api;
+    *service_api_size = lookup.api_size;
+    return 1;
+}
+
+uint64_t extension_service_observe(void* host_context, const char* service_id, uint32_t min_version,
+                                   uint32_t max_version, KUA_ExtensionServiceAvailabilityCallback callback,
+                                   void* user_data)
+{
+    ExtensionHostContext* context = resolve_extension_host_context(host_context);
+    std::string identifier;
+    if (!wxIsMainThread() || !context || !context->active || context->shutting_down ||
+        !copy_service_identifier(service_id, &identifier) || !valid_service_version_range(min_version, max_version) ||
+        !callback)
+        return 0;
+
+    return g_extension_services.observe_service(context, identifier, min_version, max_version, callback, user_data);
+}
+
+int32_t extension_service_unobserve(void* host_context, uint64_t subscription)
+{
+    ExtensionHostContext* context = resolve_extension_host_context(host_context);
+    if (!wxIsMainThread() || !context || !context->active || subscription == 0)
+        return -1;
+    return g_extension_services.unobserve_service(context, subscription) ? 1 : 0;
+}
+
 void shutdown_extensions()
 {
     if (g_extensions_shutdown)
@@ -194,12 +337,23 @@ void shutdown_extensions()
     g_extensions_shutdown = true;
 
     for (auto it = g_extensions.rbegin(); it != g_extensions.rend(); ++it) {
+        if (it->host_context) {
+            it->host_context->shutting_down = true;
+            // Publish UNAVAILABLE before provider-owned service state is released by shutdown().
+            g_extension_services.unregister_owner_services(it->host_context.get());
+        }
+
         if (it->handle && it->api && it->api->shutdown) {
             if (smoke_logging_enabled())
                 log_runtime_message(1, "Smoke: invoking extension shutdown callback.");
             kua::proxy_internal::detail::invoke_extension_callback("shutdown", it->api->shutdown);
             if (smoke_logging_enabled())
                 log_runtime_message(1, "Smoke: extension shutdown callback returned.");
+        }
+
+        if (it->host_context) {
+            g_extension_services.remove_owner_observers(it->host_context.get());
+            it->host_context->active = false;
         }
     }
     // Keep native modules loaded until process exit. KiCad may still retain
