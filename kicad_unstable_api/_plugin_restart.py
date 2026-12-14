@@ -223,7 +223,7 @@ def _windows_windows_by_pid(hosts: HostProcessSet) -> dict[int, list[int]]:
 
 
 def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[str]]]:
-    """Collect visible X11 window IDs belonging to the recorded KiCad PIDs."""
+    """Collect X11 window IDs, including minimized windows, by recorded KiCad PID."""
     xdotool = shutil.which("xdotool")
     wmctrl = shutil.which("wmctrl")
     live_pids = [pid for pid in hosts.pids if _pid_is_alive(pid)]
@@ -232,7 +232,7 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
     if xdotool:
         for pid in live_pids:
             result = subprocess.run(
-                [xdotool, "search", "--onlyvisible", "--pid", str(pid)],
+                [xdotool, "search", "--pid", str(pid)],
                 check=False,
                 capture_output=True,
                 text=True,
@@ -247,12 +247,22 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
             return "xdotool", windows
 
     if wmctrl:
-        for line in subprocess.run(
-            [wmctrl, "-lp"],
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.splitlines():
+        try:
+            result = subprocess.run(
+                [wmctrl, "-lp"],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+        except OSError as exc:
+            raise PluginInstallError(f"Cannot enumerate KiCad X11 windows: {exc}") from exc
+        if result.returncode != 0:
+            details = result.stderr.strip()
+            raise PluginInstallError(
+                "wmctrl could not enumerate KiCad X11 windows"
+                + (f": {details}" if details else ".")
+            )
+        for line in result.stdout.splitlines():
             fields = line.split(maxsplit=3)
             if len(fields) >= 3 and fields[2].isdecimal():
                 pid = int(fields[2])
@@ -265,7 +275,7 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
     if not live_pids:
         return "none", windows
     raise PluginInstallError(
-        "Cannot find a visible X11 window for every KiCad process "
+        "Cannot find an X11 window for every KiCad process "
         f"(missing PID(s): {', '.join(missing)}). No close requests were sent."
     )
 
