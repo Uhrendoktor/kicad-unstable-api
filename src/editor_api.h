@@ -42,7 +42,7 @@ int32_t ui_document_focus_item(uint64_t editor_frame_handle, const char* documen
 int32_t ui_document_focus_items(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
                                 const char* const* item_uuids, uint32_t item_count, double margin_fraction);
 int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
-                                    const char* item_uuid, char* buffer, uint32_t capacity);
+                                   const char* item_uuid, char* buffer, uint32_t capacity);
 
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,
                          double* world_x, double* world_y);
