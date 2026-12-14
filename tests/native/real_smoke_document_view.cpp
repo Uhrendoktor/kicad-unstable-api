@@ -547,7 +547,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const bool item_class_invalids_ok =
         missing_item_class == 0 && std::string(untouched_item_class) == "item-class-sentinel" &&
         malformed_item_uuid == -1 && wrong_document == -1 && wrong_sheet == -1 && invalid_handle == -1 &&
-        invalid_buffer == -1 && invalid_item_class[0] == '\0';
+        invalid_buffer == -1 && std::string(invalid_item_class) == "invalid-item-sentinel";
     item_class_lookup_ok = item_class_length > 0 && item_class_read == item_class_length &&
                            std::string(native_item_class) == selected_item_class &&
                            item_class_truncated == item_class_length && short_item_class[0] == '\0' &&

@@ -151,7 +151,7 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertNotEqual(brief, result)
 
 
-    def test_per_function_return_map_covers_all_132_explicit_contracts(self) -> None:
+    def test_per_function_return_map_covers_all_133_explicit_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         reference = REFERENCE.read_text(encoding="utf-8")
         section = reference.split("## Per-function return contracts", 1)[1].split(
@@ -164,7 +164,7 @@ class ApiDocumentationTests(unittest.TestCase):
         }
         self.assertEqual(set(members), set(reference_contracts))
         self.assertEqual(len(members), 133)
-        self.assertEqual(len(set(members)), 132)
+        self.assertEqual(len(set(members)), 133)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for name in members:
             with self.subTest(member=name):
