@@ -3187,6 +3187,7 @@ typedef struct KUA_HostApi
      * }
      * @endcode
      * KUA removes any remaining subscriptions owned by an extension after its shutdown callback returns.
+     * @see KUA_ExtensionServiceAvailabilityCallback for the callback payload and lifetime contract.
      */
     int32_t (*service_unobserve)(void* host_context, uint64_t subscription);
 } KUA_HostApi;
