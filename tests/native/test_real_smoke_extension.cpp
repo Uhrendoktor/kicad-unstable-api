@@ -309,7 +309,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
         "modal_observer_removed=%d|modal_watchdog=%d|"
         "canvas_input=%d|canvas_move=%d|canvas_coordinates=%d|canvas_right_down=%d|"
-        "canvas_right_click_passthrough=%d|canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_stopped=%d|"
+        "canvas_right_click_passthrough=%d|canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_"
+        "stopped=%d|"
         "property_grid_event_callback_property=%s|actions=%d|action_count=%d|action_descriptor=%d|action_invalids=%d",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified,
