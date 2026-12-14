@@ -467,8 +467,12 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
             std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> native_candidates;
             native_view->Query(query_bounds, native_candidates);
             for (const KIGFX::VIEW::LAYER_ITEM_PAIR& native_candidate : native_candidates) {
-                const EDA_ITEM* item = dynamic_cast<const EDA_ITEM*>(native_candidate.first);
-                if (!item || std::find(hit_items->begin(), hit_items->end(), item) != hit_items->end())
+                const KIGFX::VIEW_ITEM* view_item = native_candidate.first;
+                if (!view_item || (!view_item->IsSCH_ITEM() && !view_item->IsBOARD_ITEM()))
+                    continue;
+
+                const EDA_ITEM* item = static_cast<const EDA_ITEM*>(view_item);
+                if (std::find(hit_items->begin(), hit_items->end(), item) != hit_items->end())
                     continue;
 
                 if (item->HitTest(point, accuracy)) {
