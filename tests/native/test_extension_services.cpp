@@ -97,8 +97,7 @@ int main()
     if (registry.unregister_service(&provider_owner, registration))
         return 12;
 
-    // An observer registered after a provider must use service_find to acquire
-    // the already-published service; it only receives subsequent transitions.
+    // A compatible observer registered after a provider immediately receives AVAILABLE.
     const uint64_t second_registration =
         registry.register_service(&provider_owner, "org.example.hotkeys", 2, &hotkey_api_v2, sizeof(hotkey_api_v2));
     if (!second_registration || first_events.size() != 2 || second_events.size() != 3 ||
