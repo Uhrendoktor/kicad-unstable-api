@@ -98,7 +98,7 @@ def confirm_kicad_restart(operation: str) -> bool:
         ]
         user32.MessageBoxW.restype = ctypes.c_int
         # MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2; default to No.
-        response = user32.MessageBoxW(None, message, _RESTART_TITLE, 0x00000004 | 0x00000020 | 0x00000100)
+        response = user32.MessageBoxW(None, message, _RESTART_TITLE, 0x00000004 | 0x00000020 | 0x00000100 | 0x00010000 | 0x00040000)
         return response == 6  # IDYES
 
     if sys.platform == "darwin":
@@ -194,14 +194,14 @@ def _windows_windows_by_pid(hosts: HostProcessSet) -> dict[int, list[int]]:
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     hwnd_type = ctypes.c_void_p
     pid_type = ctypes.c_uint32
-    callback_type = ctypes.WINFUNCTYPE(ctypes.c_bool, hwnd_type, ctypes.c_void_p)
+    callback_type = ctypes.WINFUNCTYPE(ctypes.c_int, hwnd_type, ctypes.c_void_p)
 
     user32.EnumWindows.argtypes = [callback_type, ctypes.c_void_p]
     user32.EnumWindows.restype = ctypes.c_bool
     user32.GetWindowThreadProcessId.argtypes = [hwnd_type, ctypes.POINTER(pid_type)]
     user32.GetWindowThreadProcessId.restype = ctypes.c_uint32
     user32.IsWindowVisible.argtypes = [hwnd_type]
-    user32.IsWindowVisible.restype = ctypes.c_bool
+    user32.IsWindowVisible.restype = ctypes.c_int
     user32.GetWindow.argtypes = [hwnd_type, ctypes.c_uint]
     user32.GetWindow.restype = hwnd_type
 
@@ -374,7 +374,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
             ctypes.c_size_t,
             ctypes.c_ssize_t,
         ]
-        user32.PostMessageW.restype = ctypes.c_bool
+        user32.PostMessageW.restype = ctypes.c_int
         for pid, handles in windows.items():
             for hwnd in handles:
                 if not user32.PostMessageW(hwnd, 0x0010, 0, 0):  # WM_CLOSE
