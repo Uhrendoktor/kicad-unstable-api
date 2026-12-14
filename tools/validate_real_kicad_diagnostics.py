@@ -15,6 +15,7 @@ NATIVE_UI_FIELDS = (
     "canvas_move=1",
     "canvas_coordinates=1",
     "canvas_right_down=1",
+    "canvas_right_click_passthrough=1",
     "canvas_popup=1",
     "canvas_key_down=1",
     "canvas_unsubscribed=1",
