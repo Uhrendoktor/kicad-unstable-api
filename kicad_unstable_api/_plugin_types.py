@@ -62,6 +62,21 @@ class NumericVersion:
 
     @classmethod
     def parse(cls, value: str) -> NumericVersion:
+        """Parse and normalize a dotted-numeric KUA version.
+
+        A leading ``v`` and surrounding whitespace are accepted. Trailing zero
+        components are removed so equivalent version forms compare equally.
+
+        Args:
+            value: Version string such as ``"0.1.0"`` or ``"v1.2"``.
+
+        Returns:
+            A comparable version whose components have no redundant trailing
+            zero, except that a single zero component is retained.
+
+        Raises:
+            PluginInstallError: If value is not a dotted-numeric version.
+        """
         text = value.strip()
         if not re.fullmatch(r"v?\d+(?:\.\d+)*", text):
             raise PluginInstallError(
@@ -114,8 +129,21 @@ def load_plugin_bundle(
 ) -> PluginBundle:
     """Load plugin identity and native sources from the canonical TOML file.
 
-    Module paths are resolved and constrained by read_plugin_manifest. This
-    layer additionally checks that each file uses the current platform suffix.
+    Module paths are resolved and constrained by ``read_plugin_manifest``.
+    Each native module must also use the current platform library suffix.
+
+    Args:
+        manifest_path: Canonical ``kua-plugin.toml`` path.
+        require_module_files: Require every listed module to exist. Set false
+            only when validating metadata without building or installing files.
+
+    Returns:
+        An immutable bundle containing the distribution identity, manifest
+        path, and validated module sources keyed by their destination names.
+
+    Raises:
+        PluginInstallError: If the manifest is invalid or a module uses a
+            suffix that does not match the current platform.
     """
     try:
         manifest = read_plugin_manifest(
