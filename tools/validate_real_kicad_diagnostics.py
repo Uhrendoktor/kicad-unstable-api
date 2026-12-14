@@ -365,6 +365,13 @@ def _validate_symbol_editor(lines: list[str]) -> list[str]:
 
 def _validate_cross_probe(editor: str, editor_kind: int, lines: list[str]) -> list[str]:
     """Require bidirectional native net highlight/clear with no selection/document side effects."""
+    if editor == "eeschema":
+        net_ready = _require_record(
+            editor, lines, "cross-probe-schematic-net-ready|editor=1|",
+            "schematic net readiness",
+        )
+        _require_fields(editor, "schematic net readiness", net_ready, ("has_net=1",))
+
     events = (
         (
             "cross-probe-forward-highlight-dispatched",

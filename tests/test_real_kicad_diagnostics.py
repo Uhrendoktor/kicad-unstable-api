@@ -86,6 +86,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         f"document-summary-ready|editor={kind}|" + "|".join(summary),
         *(
             [
+                "cross-probe-schematic-net-ready|editor=1|has_net=1",
                 "cross-probe-forward-highlight-dispatched|editor=1|result=1",
                 "cross-probe-reverse-highlight-observed|editor=1|net=KUA_XPROBE_NET",
                 "cross-probe-forward-clear-dispatched|editor=1|result=1",
@@ -128,6 +129,17 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+    def test_rejects_missing_schematic_connectivity_net_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = [
+            line for line in lines
+            if not line.startswith("cross-probe-schematic-net-ready|editor=1|")
+        ]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "schematic net readiness"):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_reverse_cross_probe_stage(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
@@ -227,7 +239,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
             "modal-properties-skipped|editor=2|"
             "reason=paired-cross-probe-pcb-foreground-conflict"
         )
-        path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
         results = validate_diagnostics(self.diagnostics_dir)
         self.assertTrue(any("PASS pcbnew bidirectional native net highlight/clear" in item for item in results))
