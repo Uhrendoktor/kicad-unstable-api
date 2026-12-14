@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -39,6 +40,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 return self.returncode
 
         launched: list[str] = []
+        config_homes: list[Path] = []
         first_log: Path | None = None
 
         def start_process(command, **kwargs):
@@ -46,6 +48,12 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             executable = Path(command[0])
             editor = executable.name
             log_file = Path(kwargs["env"]["KUA_SMOKE_LOG"])
+            config_home = Path(kwargs["env"]["KICAD_CONFIG_HOME"])
+            settings_file = config_home / "10.99" / "kicad_common.json"
+            settings = json.loads(settings_file.read_text(encoding="utf-8"))
+            self.assertTrue(settings["api"]["enable_server"])
+            self.assertEqual(settings["meta"]["version"], 7)
+            config_homes.append(config_home)
             launched.append(editor)
 
             if editor == "eeschema":
@@ -91,14 +99,20 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
 
             with (
                 mock.patch.object(smoke_real_kicad.subprocess, "Popen", side_effect=start_process),
+                mock.patch.object(smoke_real_kicad.subprocess, "run") as run_command,
+                mock.patch.object(smoke_real_kicad, "_kicad_settings_version", return_value="10.99"),
                 mock.patch.object(smoke_real_kicad.shutil, "which", return_value=None),
                 mock.patch.dict(smoke_real_kicad.os.environ, {}, clear=False),
             ):
                 smoke_real_kicad.run_editor_pair(
                     specs, root, timeout_seconds=1.0, shutdown_timeout_seconds=1.0
                 )
+                run_command.assert_not_called()
 
         self.assertEqual(launched, ["eeschema", "pcbnew"])
+        self.assertEqual(len(config_homes), 2)
+        self.assertNotEqual(config_homes[0], config_homes[1])
+        self.assertTrue(all(not home.exists() for home in config_homes))
 
     def test_native_ui_failure_record_stops_editor_wait_immediately(self) -> None:
         class FakeProcess:
