@@ -41,9 +41,11 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - docs/api-capability-catalog.md — architecture/capability roadmap for windows, menus, AUI docking, notebooks, Properties grids, objects and tools; it distinguishes implemented bindings from open gaps.
 - docs/platform-loader.md — platform mechanics, installation, recovery and validation plan.
 - tests/native/test_kiface_contract.hpp — signature-only KIFACE projection used to compile the production forwarding adapter unit test; it does not emulate editor APIs.
+- tests/native/test_extension_services.cpp — native service registry lifecycle, ownership, version lookup and reentrant notification tests.
 - include/kicad_unstable_api/extension_api.h — C ABI for privately maintained native extension modules.
 - src/kiface_proxy.cpp — proxy KIFACE, host API table and central UI handle/ownership registry; frame cleanup and native owner teardown stay here.
 - src/extension_runtime.cpp — original KIFACE acquisition, extension discovery, ABI validation and extension lifecycle.
+- src/extension_services.h/.cpp — host-managed, versioned extension service registry, owner-scoped registration and availability notifications.
 - src/kiface_adapter.cpp and src/module_loader.cpp — KIFACE forwarding adapter and move-only platform module loader.
 - src/editor_api.cpp — document, selection and GAL view bindings.
 - src/aui_api.cpp, src/menu_api.cpp and src/window_api.cpp — AUI pane state/mutations, stateless menu-item operations, window/control and notebook operations.
