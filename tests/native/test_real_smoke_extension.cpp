@@ -212,8 +212,7 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
 
             if (editor_kind_ == KUA_EDITOR_SCHEMATIC) {
                 const bool schematic_has_net = schematic_net_exists(window);
-                record("cross-probe-schematic-net-ready", editor_kind_,
-                       schematic_has_net ? "has_net=1" : "has_net=0");
+                record("cross-probe-schematic-net-ready", editor_kind_, schematic_has_net ? "has_net=1" : "has_net=0");
                 if (!schematic_has_net) {
                     fail("schematic-net-missing-from-connectivity-graph");
                     return;
@@ -312,8 +311,7 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
     bool schematic_net_exists(wxWindow* window) const
     {
         auto* frame = static_cast<SCH_EDIT_FRAME*>(window);
-        return SCH_CONNECTIVITY::NAVIGATION_QUERY(frame->Schematic()).HasNet(
-            wxString::FromUTF8(kCrossProbeSmokeNet));
+        return SCH_CONNECTIVITY::NAVIGATION_QUERY(frame->Schematic()).HasNet(wxString::FromUTF8(kCrossProbeSmokeNet));
     }
 
     bool schematic_net_is_highlighted(wxWindow* window) const
@@ -447,15 +445,13 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
     const char* paired_cross_probe = std::getenv("KUA_SMOKE_PAIRED_CROSS_PROBE");
     const bool paired_cross_probe_mode = paired_cross_probe && std::strcmp(paired_cross_probe, "1") == 0;
-    const bool skip_pcb_modal_properties =
-        paired_cross_probe_mode && context->editor_kind == KUA_EDITOR_PCB;
+    const bool skip_pcb_modal_properties = paired_cross_probe_mode && context->editor_kind == KUA_EDITOR_PCB;
     ModalPropertiesSmokeResult modal{};
     if (skip_pcb_modal_properties) {
         // Keep the paired-process test focused on IPC. The real modal Properties
         // smoke is covered by the single-editor run; a second application window
         // can steal platform double-click focus from PCB Editor under Xvfb.
-        record("modal-properties-skipped", context->editor_kind,
-               "reason=paired-cross-probe-pcb-foreground-conflict");
+        record("modal-properties-skipped", context->editor_kind, "reason=paired-cross-probe-pcb-foreground-conflict");
     } else {
         // Exercise the real quasi-modal Properties dialogs before other smoke
         // domains; all acceptance evidence comes from native editor behavior.
@@ -484,10 +480,9 @@ void run_window_smoke_now(const KUA_EditorContext* context)
          modal.top_level_dialog_found && modal.notebook_found && modal.notebook_identity_matched &&
          modal.close_timer_started && modal.close_quasi_modal_observed && modal.close_end_dialog_shim_called &&
          modal.page_added > 0 && modal.page_count_after == modal.page_count_before + 1 &&
-         modal.page_selection == modal.page_count_before && modal.page_label_matched &&
-         modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
-         modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
-         modal.observer_removed > 0 && modal.fixture_selection_preserved);
+         modal.page_selection == modal.page_count_before && modal.page_label_matched && modal.restored_selection > 0 &&
+         modal.dialog_destroyed && !modal.watchdog_fired && modal.dialog_stale == -1 && modal.notebook_stale == -1 &&
+         modal.page_stale == -1 && modal.observer_removed > 0 && modal.fixture_selection_preserved);
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
         document_view.selection_mutation_ok && document_view.document_focus_ok && document_view.document_summary_ok &&
