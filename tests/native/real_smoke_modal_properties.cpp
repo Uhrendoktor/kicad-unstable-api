@@ -709,11 +709,12 @@ class CanvasDoubleClickTimer final : public wxTimer
     CanvasDoubleClickTimer(uint32_t editor_kind, DoubleClickProbe& probe) : m_editor_kind(editor_kind), m_probe(probe)
     {}
 
-    bool StartForCanvas(wxWindow* canvas)
+    bool StartForCanvas(wxWindow* canvas, wxWindow* frame)
     {
-        if (!canvas)
+        if (!canvas || !frame)
             return false;
         m_canvas = canvas;
+        m_frame = frame;
         return StartOnce(100);
     }
 
@@ -725,12 +726,38 @@ class CanvasDoubleClickTimer final : public wxTimer
         record("modal-properties-second-click-callback", m_editor_kind, "entered=1");
 
         wxWindow* canvas = m_canvas.get();
-        if (!canvas) {
-            record("modal-properties-second-click-callback", m_editor_kind, "entered=1|canvas_available=0");
+        wxWindow* frame = m_frame.get();
+        if (!canvas || !frame || !wxTheApp) {
+            record("modal-properties-second-click-callback", m_editor_kind,
+                   "entered=1|canvas_available=0|frame_available=0");
             return;
         }
 
         m_probe.second_click_canvas_available = true;
+        // The first click may activate a different KiCad top-level editor when
+        // Eeschema and PCB Editor are open together. Restore this editor's
+        // foreground/focus and put the pointer back over its GAL child before
+        // sending the second real platform click.
+        frame->Raise();
+        frame->SetFocus();
+        canvas->SetFocus();
+        wxTheApp->Yield(true);
+        const wxPoint global_point = canvas->ClientToScreen(wxPoint(m_probe.screen_x, m_probe.screen_y));
+        const bool pointer_moved = m_simulator.MouseMove(global_point);
+        if (pointer_moved)
+            wxTheApp->Yield(true);
+        wxWindow* hit_window = pointer_moved ? wxFindWindowAtPointer(global_point) : nullptr;
+        bool hit_belongs_to_canvas = false;
+        for (wxWindow* ancestor = hit_window; ancestor; ancestor = ancestor->GetParent())
+            hit_belongs_to_canvas = hit_belongs_to_canvas || ancestor == canvas;
+
+        char focus_details[160]{};
+        std::snprintf(focus_details, sizeof(focus_details), "frame_raised=1|pointer_moved=%d|pointer_on_canvas=%d",
+                      pointer_moved ? 1 : 0, hit_belongs_to_canvas ? 1 : 0);
+        record("modal-properties-second-click-focus", m_editor_kind, focus_details);
+        if (!hit_belongs_to_canvas)
+            return;
+
         // The first click was sent through the same platform simulator and
         // already selected the fixture item. A second native click at the
         // same screen point lets wx/OS produce the genuine double-click event.
@@ -759,6 +786,7 @@ class CanvasDoubleClickTimer final : public wxTimer
     uint32_t m_editor_kind{};
     DoubleClickProbe& m_probe;
     wxWeakRef<wxWindow> m_canvas;
+    wxWeakRef<wxWindow> m_frame;
     wxUIActionSimulator m_simulator;
 };
 
@@ -1048,8 +1076,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
             record("modal-properties-tool-trace", context->editor_kind,
                    added_tool_trace_mask ? "tool_stack_trace_enabled=1" : "tool_stack_trace_already_enabled=1");
             watchdog.StartOnce(10000);
-            result.second_click_timer_started =
-                click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context->canvas));
+            result.second_click_timer_started = click_dispatcher.StartForCanvas(
+                static_cast<wxWindow*>(context->canvas), static_cast<wxWindow*>(context->frame));
             record("modal-properties-second-click", context->editor_kind,
                    result.second_click_timer_started ? "second_click_timer_started=1" : "second_click_timer_started=0");
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
