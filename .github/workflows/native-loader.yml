@@ -60,6 +60,7 @@ on:
       - fix/main-clang-format
       - fix/format-check-authored-lines
       - refactor/extract-live-diagnostic-validator
+      - feature/extension-service-registry
   pull_request:
   workflow_dispatch:
     inputs:
