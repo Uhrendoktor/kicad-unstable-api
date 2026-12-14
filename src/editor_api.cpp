@@ -1158,7 +1158,7 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
                                    sheet_path_capacity, sizeof(*view_layer), sizeof(*has_bounds),
                                    sizeof(*left), sizeof(*right), sizeof(*top), sizeof(*bottom),
                                    sizeof(*candidate_count)};
-    for (size_t i = 0; i < std::size(outputs); ++i) {
+    for (size_t i = 0; i < sizeof(outputs) / sizeof(outputs[0]); ++i) {
         for (size_t j = i + 1; j < std::size(outputs); ++j) {
             if (output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
                 return -1;
