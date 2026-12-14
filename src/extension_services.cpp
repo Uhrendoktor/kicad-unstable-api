@@ -149,17 +149,36 @@ uint64_t ExtensionServiceRegistry::observe_service(const void* owner, const std:
         !callback)
         return 0;
 
-    std::lock_guard<std::mutex> lock(mutex_);
-    const uint64_t subscription = allocate_token_locked();
-    Observer observer{};
-    observer.subscription = subscription;
-    observer.owner = owner;
-    observer.service_id = service_id;
-    observer.min_version = min_version;
-    observer.max_version = max_version;
-    observer.callback = callback;
-    observer.user_data = user_data;
-    observers_.emplace(subscription, std::move(observer));
+    uint64_t subscription = 0;
+    bool should_dispatch = false;
+
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        subscription = allocate_token_locked();
+        Observer observer{};
+        observer.subscription = subscription;
+        observer.owner = owner;
+        observer.service_id = service_id;
+        observer.min_version = min_version;
+        observer.max_version = max_version;
+        observer.callback = callback;
+        observer.user_data = user_data;
+
+        const auto provider = providers_.find(service_id);
+        if (provider != providers_.end() && provider->second.version >= min_version &&
+            provider->second.version <= max_version) {
+            observer.notified_registration = provider->second.registration;
+            enqueue_locked({KUA_EXTENSION_SERVICE_AVAILABLE, provider->second.registration, subscription,
+                            service_id, provider->second.version},
+                           &should_dispatch);
+        }
+
+        observers_.emplace(subscription, std::move(observer));
+    }
+
+    if (should_dispatch)
+        drain_notifications();
+
     return subscription;
 }
 
