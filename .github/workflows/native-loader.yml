@@ -77,6 +77,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  sync-main:
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/feature/native-selection-mutation' &&
+      startsWith(github.event.head_commit.message, '[sync-main]')
+    name: Synchronize latest main into selection mutation
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge main and report any conflicts
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          if ! git merge --no-edit --no-ff origin/main; then
+            echo "=== CONFLICT PATHS ==="
+            git diff --name-only --diff-filter=U
+            echo "=== CONFLICT SUMMARY ==="
+            git status --short
+            echo "=== COMBINED DIFF ==="
+            git diff --cc
+            exit 1
+          fi
+          git push origin "HEAD:feature/native-selection-mutation"
+
   format-pr-source:
     if: github.event_name == 'push' && startsWith(github.event.head_commit.message, '[format-source]')
     name: Apply pinned formatting to changed C and C++ ranges
