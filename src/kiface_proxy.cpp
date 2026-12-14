@@ -107,7 +107,6 @@ std::unordered_map<void*, EditorFrameState> g_editor_frames;
 // Symbol Editor roots are KIWAY_PLAYER windows, not EDA_DRAW_FRAME instances.
 std::unordered_set<wxWindow*> g_symbol_editor_frames;
 std::unordered_map<wxWindow*, uint64_t> g_symbol_editor_root_handles;
-std::unordered_map<wxWindow*, uint64_t> g_symbol_editor_root_handles;
 
 enum class UiHandleKind
 {
@@ -444,7 +443,6 @@ void install_ui_window_destroy_hook(wxWindow* window)
         invalidate_ui_window(window, true);
         const bool primary_editor = g_editor_frames.erase(window) != 0;
         const bool symbol_editor = g_symbol_editor_frames.erase(window) != 0;
-        g_symbol_editor_root_handles.erase(window);
         g_symbol_editor_root_handles.erase(window);
         if (primary_editor || symbol_editor)
             forget_ui_handles_for_frame(window);
