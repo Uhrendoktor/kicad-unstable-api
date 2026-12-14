@@ -44,6 +44,16 @@ Likewise, exported `LIBRARY_MANAGER_ADAPTER` is a library-table/IO loading abstr
 
 The source-level annotations above identify candidates, not a promise that a symbol is exported by every packaged KiCad binary. Any future attempt to reuse an exported C++ surface still requires a package-specific dynamic-symbol check and exact-version compile/runtime validation.
 
+### Existing KIAPI library data commands are not a browser-provider extension point
+
+The library API is a useful complement to the metadata interfaces above, but it solves a different problem from native browser provider registration. KiCad's common `API_HANDLER_LIBRARIES` registers `GetLibraryItems`, `GetLibraryStatuses`, `ReloadLibrary` and `GetItemsFromLibrary`. The latter returns serialized library item values using `google.protobuf.Any`; symbol and footprint variants are supplied by editor-KIFACE-specific adapter handlers, while the common design-block instance coordinates broader library loading.
+
+These commands query and load entries from KiCad's existing library adapters. They do **not** accept arbitrary provider-owned records, expose `LIB_TREE_MODEL_ADAPTER::DoAddLibrary()` as a stable extension interface, register a plug-in with the native chooser, or provide provider-scoped lifecycle/unregistration. The C++ `LIBRARY_MANAGER_ADAPTER` and its editor-specific subclasses are not a version-independent C ABI.
+
+KUA can reuse these data requests after a KiCad-owned in-process handler dispatcher exists, translating the returned `Any` values into a bounded C DTO set. That is separate from the proposed provider service below, which requires unique provider/item identities, provider-owned search results, previews/actions and automatic cleanup when a provider or editor unloads.
+
+Pinned references: [common library handler registration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_libraries.cpp#L46-L65), [library names/status/reload/content queries](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_libraries.cpp#L81-L525), [symbol adapter handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch_libraries.cpp), and [footprint adapter handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_fp_libraries.cpp).
+
 ## 2. Proposed upstream provider API
 
 KiCad should own the provider registry and the browser UI integration. The proposed contract is deliberately generic and should support symbol, footprint, design-block and future item kinds without embedding a Blocks/JLCPCB/Clippy data model.
