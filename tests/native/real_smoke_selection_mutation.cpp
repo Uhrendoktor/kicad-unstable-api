@@ -550,10 +550,9 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                     uint32_t output_count = 0xabcdefu;
                     const int32_t query_result = state.host->ui_canvas_query_unique_item_candidate(
                         editor_frame, static_cast<double>(point.x), static_cast<double>(point.y),
-                        kCandidateProbeAccuracyIu, output_uuid,
-                        sizeof(output_uuid), output_class, sizeof(output_class), output_document,
-                        sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds,
-                        &output_left, &output_top, &output_right, &output_bottom, &output_count);
+                        kCandidateProbeAccuracyIu, output_uuid, sizeof(output_uuid), output_class, sizeof(output_class),
+                        output_document, sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer,
+                        &output_has_bounds, &output_left, &output_top, &output_right, &output_bottom, &output_count);
 
                     candidate_last_result = query_result;
                     candidate_match_count = output_count;
@@ -768,10 +767,10 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         focus_items_result, focus_items_bounds_usable ? 1 : 0, focus_items_viewport_read,
         focus_items_viewport_contains_union ? 1 : 0, focus_items_duplicate_result, focus_items_invalids_ok ? 1 : 0,
         focus_items_view_restored ? 1 : 0, focus_items_state_unchanged ? 1 : 0, candidate_query_ok ? 1 : 0,
-        candidate_positive ? 1 : 0, candidate_no_hit ? 1 : 0, candidate_invalids ? 1 : 0,
-        kCandidateProbeAccuracyIu, candidate_view_items, candidate_model_items, candidate_geometry_hits,
-        candidate_last_result, candidate_match_count, candidate_sample_x, candidate_sample_y,
-        document_modified_before, document_modified_after, document_modified_unchanged ? 1 : 0, invalids_ok ? 1 : 0);
+        candidate_positive ? 1 : 0, candidate_no_hit ? 1 : 0, candidate_invalids ? 1 : 0, kCandidateProbeAccuracyIu,
+        candidate_view_items, candidate_model_items, candidate_geometry_hits, candidate_last_result,
+        candidate_match_count, candidate_sample_x, candidate_sample_y, document_modified_before,
+        document_modified_after, document_modified_unchanged ? 1 : 0, invalids_ok ? 1 : 0);
     record(result ? "selection-mutation-ready" : "selection-mutation-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), details);
     return result;
