@@ -21,8 +21,7 @@ struct WindowState
 {
     explicit WindowState(uint32_t kind, kua::BorrowedWindow borrowed_parent)
         : editor_kind(kind), parent(std::move(borrowed_parent))
-    {
-    }
+    {}
 
     uint32_t editor_kind{};
     kua::BorrowedWindow parent;
@@ -142,11 +141,10 @@ void shutdown() noexcept
         const bool panel_expired = state->panel.get() == nullptr;
         const bool cleanup = state->panel_destroyed || destroy_requested;
         char details[192]{};
-        std::snprintf(
-            details, sizeof(details),
-            "parent_live=%d|panel_expired=%d|destroy_event_seen=%d|destroy_requested=%d|cleanup=%d",
-            parent_live ? 1 : 0, panel_expired ? 1 : 0, state->panel_destroyed ? 1 : 0,
-            destroy_requested ? 1 : 0, cleanup ? 1 : 0);
+        std::snprintf(details, sizeof(details),
+                      "parent_live=%d|panel_expired=%d|destroy_event_seen=%d|destroy_requested=%d|cleanup=%d",
+                      parent_live ? 1 : 0, panel_expired ? 1 : 0, state->panel_destroyed ? 1 : 0,
+                      destroy_requested ? 1 : 0, cleanup ? 1 : 0);
         record("cpp17-native-shutdown", state->editor_kind, details);
     }
 }

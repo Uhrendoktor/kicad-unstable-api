@@ -75,7 +75,7 @@ class EditorContext final
     static std::optional<EditorContext> from(const KUA_EditorContext* context) noexcept
     {
         constexpr std::size_t frame_end =
-            offsetof(KUA_EditorContext, frame) + sizeof(((KUA_EditorContext*) nullptr)->frame);
+            offsetof(KUA_EditorContext, frame) + sizeof(((KUA_EditorContext*)nullptr)->frame);
 
         if (!context || context->struct_size < frame_end || !context->frame || !wxIsMainThread())
             return std::nullopt;
@@ -105,8 +105,7 @@ class EditorContext final
   private:
     EditorContext(uint32_t editor_kind, int32_t class_id, BorrowedWindow parent) noexcept
         : m_editor_kind(editor_kind), m_class_id(class_id), m_parent(std::move(parent))
-    {
-    }
+    {}
 
     uint32_t m_editor_kind{};
     int32_t m_class_id{};
