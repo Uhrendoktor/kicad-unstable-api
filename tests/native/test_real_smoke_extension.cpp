@@ -168,7 +168,8 @@ int initialize(const KUA_HostApi* host)
 {
     auto& state = runtime();
     record("initialize-entered", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN));
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < sizeof(KUA_HostApi) ||
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->dispatch || !host->editor ||
+        !host->windows || !host->menus || !host->docking || !host->properties || !host->graphics ||
         !host->graphics->overlay_create || !host->graphics->overlay_destroy || !host->graphics->overlay_set_style || !host->graphics->overlay_line ||
         !host->windows->ui_window_get_handle || !host->windows->ui_window_get_class_name || !host->graphics->overlay_circle ||
         !host->graphics->overlay_rectangle || !host->windows->ui_window_get_top_level_windows || !host->windows->ui_window_observe ||
@@ -402,7 +403,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 
     if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
         const uint32_t editor_kind = context->editor_kind;
-        wxWeakRef<wxWindow> weak_frame(static_cast<wxWindow*>(context->frame));
+        wxWeakRef<wxWindow> weak_frame(context_window(state.host, context));
         schedule_graceful_exit(editor_kind, weak_frame);
     }
 #endif
@@ -414,17 +415,14 @@ class DeferredSmokeTimer final : public wxTimer
   public:
     void Schedule(const KUA_EditorContext& context)
     {
-        if (m_pending || m_finished || !context.frame)
+        if (m_pending || m_finished || !context.editor_window)
             return;
 
-        // KUA_EditorContext contains borrowed native pointers. Keep scalar
-        // metadata and a wx weak reference only; reacquire native pointers
-        // after the deferred timer fires.
-        m_struct_size = context.struct_size;
+        // Keep only the KUA root-window handle and a weak wxWidgets reference.
+        // KiCad-native objects are reacquired by this test fixture when needed.
+        m_editor_window = context.editor_window;
         m_editor_kind = context.editor_kind;
-        m_class_id = context.class_id;
-        m_kiway = context.kiway;
-        m_frame = wxWeakRef<wxWindow>(static_cast<wxWindow*>(context.frame));
+        m_frame = wxWeakRef<wxWindow>(context_window(runtime().host, &context));
         m_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
         m_attempts = 0;
         m_progress_wait_attempts = 0;
@@ -483,16 +481,8 @@ class DeferredSmokeTimer final : public wxTimer
         }
 
         KUA_EditorContext live_context{};
-
         live_context.editor_kind = m_editor_kind;
-        live_context.class_id = m_class_id;
-        live_context.kiway = m_kiway;
-        live_context.frame = frame;
-
-        auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(frame);
-        auto* canvas = draw_frame->GetCanvas();
-        live_context.canvas = canvas;
-        live_context.view = canvas ? canvas->GetView() : nullptr;
+        live_context.editor_window = m_editor_window;
 
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
@@ -584,7 +574,7 @@ class DeferredSmokeTimer final : public wxTimer
     bool fixture_item_available(const KUA_EditorContext& context) const
     {
         if (context.editor_kind == KUA_EDITOR_SCHEMATIC) {
-            auto* frame = static_cast<SCH_EDIT_FRAME*>(context.frame);
+            auto* frame = static_cast<SCH_EDIT_FRAME*>(context_window(runtime().host, &context));
             SCH_SCREEN* screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
             if (!screen)
                 return false;
@@ -594,7 +584,7 @@ class DeferredSmokeTimer final : public wxTimer
                     return true;
             }
         } else if (context.editor_kind == KUA_EDITOR_PCB) {
-            auto* frame = static_cast<PCB_BASE_FRAME*>(context.frame);
+            auto* frame = static_cast<PCB_BASE_FRAME*>(context_window(runtime().host, &context));
             BOARD* board = frame ? frame->GetBoard() : nullptr;
             return board && !board->Footprints().empty();
         }
@@ -602,10 +592,8 @@ class DeferredSmokeTimer final : public wxTimer
         return false;
     }
 
-    uint32_t m_struct_size{};
+    uint64_t m_editor_window{};
     uint32_t m_editor_kind{KUA_EDITOR_UNKNOWN};
-    int32_t m_class_id{};
-    void* m_kiway{};
     wxWeakRef<wxWindow> m_frame;
     std::chrono::steady_clock::time_point m_deadline{};
     int m_attempts{};
@@ -629,7 +617,7 @@ void on_window(const KUA_EditorContext* context)
     if (context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR) {
         char class_name[128]{};
         const uint64_t root =
-            state.host && state.host->windows->ui_window_get_handle ? state.host->windows->ui_window_get_handle(context->frame) : 0;
+            context->editor_window;
         const int32_t class_read = root && state.host->windows->ui_window_get_class_name
                                        ? state.host->windows->ui_window_get_class_name(root, class_name, sizeof(class_name))
                                        : -1;
@@ -648,16 +636,17 @@ void on_window(const KUA_EditorContext* context)
                 : 0;
 
         const bool open_handle_matches = root != 0 && root == state.symbol_editor_open_handle;
-        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR && open_handle_matches && class_read > 0 &&
+        const bool ready = context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR && open_handle_matches && class_read > 0 &&
                            class_name[0] != '\0' && root_is_top_level && state.symbol_editor_window_observer != 0 &&
-                           context->canvas == nullptr && context->view == nullptr;
+                           context_canvas(state.host, context) == nullptr && context_view(state.host, context) == nullptr;
         char details[352]{};
         std::snprintf(details, sizeof(details),
                       "class_id=%d|handle=%d|open_handle_match=%d|class_name_present=%d|top_level=%d|"
                       "observer=%d|canvas=%d|view=%d",
-                      context->class_id == FRAME_SCH_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0, open_handle_matches ? 1 : 0,
+                      context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0, open_handle_matches ? 1 : 0,
                       class_read > 0 && class_name[0] != '\0' ? 1 : 0, root_is_top_level ? 1 : 0,
-                      state.symbol_editor_window_observer ? 1 : 0, context->canvas ? 1 : 0, context->view ? 1 : 0);
+                      state.symbol_editor_window_observer ? 1 : 0, context_canvas(state.host, context) ? 1 : 0,
+                      context_view(state.host, context) ? 1 : 0);
         record(ready ? "symbol-editor-ready" : "symbol-editor-failed", KUA_EDITOR_SYMBOL_EDITOR, details);
         return;
     }
