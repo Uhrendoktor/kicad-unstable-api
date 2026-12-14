@@ -163,7 +163,7 @@ class ApiDocumentationTests(unittest.TestCase):
             if not line.startswith("| `host->"):
                 continue
             cells = [cell.strip() for cell in line.strip("|").split("|")]
-            reference_contracts[cells[0].strip("`")] = cells[-1]
+            reference_contracts[cells[0].strip("`").removeprefix("host->")] = cells[-1]
         self.assertEqual(set(members), set(reference_contracts))
         self.assertEqual(len(members), 136)
         self.assertEqual(len(set(members)), 136)
