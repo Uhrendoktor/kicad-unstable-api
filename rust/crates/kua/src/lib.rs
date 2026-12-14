@@ -142,20 +142,23 @@ macro_rules! export_extension {
                 if requested_abi != $crate::__abi::KUA_EXTENSION_ABI_V1 {
                     return core::ptr::null();
                 }
-                let id = EXTENSION_ID.get_or_init(|| {
-                    CString::new(<$extension as $crate::Extension>::ID)
-                        .expect("extension ID must not contain NUL")
-                });
-                let api = API.get_or_init(|| $crate::__abi::KUA_ExtensionApi {
-                    abi_version: $crate::__abi::KUA_EXTENSION_ABI_V1,
-                    struct_size: core::mem::size_of::<$crate::__abi::KUA_ExtensionApi>() as u32,
-                    extension_id: id.as_ptr(),
-                    initialize: Some(initialize),
-                    on_editor_window_created: None,
-                    on_editor_reset: None,
-                    shutdown: Some(shutdown),
-                });
-                api as *const $crate::__abi::KUA_ExtensionApi
+                catch_unwind(AssertUnwindSafe(|| {
+                    let id = EXTENSION_ID.get_or_init(|| {
+                        CString::new(<$extension as $crate::Extension>::ID)
+                            .expect("extension ID must not contain NUL")
+                    });
+                    let api = API.get_or_init(|| $crate::__abi::KUA_ExtensionApi {
+                        abi_version: $crate::__abi::KUA_EXTENSION_ABI_V1,
+                        struct_size: core::mem::size_of::<$crate::__abi::KUA_ExtensionApi>() as u32,
+                        extension_id: id.as_ptr(),
+                        initialize: Some(initialize),
+                        on_editor_window_created: None,
+                        on_editor_reset: None,
+                        shutdown: Some(shutdown),
+                    });
+                    api as *const $crate::__abi::KUA_ExtensionApi
+                }))
+                .unwrap_or(core::ptr::null())
             }
         }
     };
