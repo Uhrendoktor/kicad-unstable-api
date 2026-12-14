@@ -13,11 +13,11 @@ KiCad already has a native path to create/retrieve the Symbol Editor and ask it 
 
 Both are public virtual methods on the exported `KICOMMON_API KIWAY` class. This is a safer foundation than linking to Eeschema's concrete `SYMBOL_EDIT_FRAME` methods.
 
-KUA does not yet expose this route. Its frame discovery deliberately filters to primary `FRAME_SCH` / `FRAME_PCB_EDITOR` windows, and its extension runtime discards the `KIWAY*` passed during `OnKifaceStart`. The Symbol Editor is a separate KIWAY player, not the primary Eeschema frame.
+KUA now exposes the player creation/reuse portion through `ui_symbol_editor_open(eeschema_frame)`. Its primary Eeschema frame registry retains that frame's KIWAY internally for the frame's lifetime, and the wrapper calls `KIWAY::Player(FRAME_SCH_SYMBOL_EDITOR, true)` on the GUI thread. The Symbol Editor remains a separate KIWAY player, not the primary Eeschema frame.
 
-**Recommended boundary:** retain the appropriate KIWAY service internally in the KUA proxy for the lifetime guaranteed by the target KIFACE/KIWAY contract, use the exported KIWAY player/mail API on the GUI thread, and register the returned Symbol Editor window as a separately typed KUA editor root. Never pass `KIWAY*`, `SYMBOL_EDIT_FRAME*` or `LIB_SYMBOL*` to an extension.
+**Implemented boundary:** `ui_symbol_editor_open(eeschema_frame)` validates a live primary Eeschema root, resolves its owning KIWAY from the frame registry, opens/reuses the native player, shows/raises/focuses it, and returns a stable opaque Symbol Editor root handle. No `KIWAY*`, `SYMBOL_EDIT_FRAME*` or `LIB_SYMBOL*` crosses the extension C ABI. The remaining library-load operation should use a separate value-only API over `KIWAY::ExpressMail()`.
 
-The implementation must still prove the exact KIWAY lifetime/scope for supported builds, confirm symbol loading (the existing mail command has no explicit success reply), and add safe per-window identity and lifecycle callbacks. This proposal is not evidence that these bindings are already present.
+The live implementation now validates KIWAY scope through the owning primary frame and exercises player open/reuse and root-handle lifecycle in the exact-source smoke. Still to prove/implement: independent project-switch isolation tests and symbol-load confirmation (the existing mail command has no explicit success reply). Generic window lifecycle observers already expose show/hide/destroy events for the Symbol Editor root.
 
 ## 1. Pinned KiCad source audit
 
@@ -28,7 +28,7 @@ The implementation must still prove the exact KIWAY lifetime/scope for supported
 - [`KIWAY::Player()`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/kiway.cpp#L388-L453) first checks the existing player-frame registry. If a matching frame exists, it returns it; otherwise, when creation is enabled, it gets the KIFACE and calls `CreateKiWindow()`. This is the native duplicate-avoidance mechanism for a given KIWAY instance and frame type.
 - Eeschema's [`CreateKiWindow()`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/eeschema.cpp#L456-L483) handles `FRAME_SCH_SYMBOL_EDITOR` by constructing `SYMBOL_EDIT_FRAME(aKiway, aParent)`.
 
-A KUA wrapper should use `Player(FRAME_SCH_SYMBOL_EDITOR, false)` to discover an already-open editor, or `Player(FRAME_SCH_SYMBOL_EDITOR, true)` to obtain/create the native player. It should show/raise/focus the returned top-level window on the GUI thread, then wrap it in a KUA-owned opaque handle. Calling `Player()` again in the same KIWAY context should focus the existing frame, not create another one. Separate KIWAY/project contexts must remain isolated.
+The implemented `ui_symbol_editor_open(eeschema_frame)` uses `Player(FRAME_SCH_SYMBOL_EDITOR, true)` on the GUI thread, shows/raises/focuses the top-level window, and returns its root handle. Repeating the operation against the same Eeschema/KIWAY returns the same handle. The implementation uses one root-handle registry entry per live Symbol Editor window; project isolation remains an acceptance-test requirement for configurations with multiple simultaneous KIWAY contexts.
 
 ### Loading the exact library item
 
@@ -64,13 +64,13 @@ The current KUA source confirms the gap:
 - The public [`KUA_EditorKind` / `KUA_EditorContext`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/include/kicad_unstable_api/extension_api.h) now represents the Symbol Editor root in the callback. Generic window APIs can wrap/inspect it; primary document/GAL accessors remain restricted to registered primary draw frames.
 - [`initialize_extensions(PGM_BASE*, KIWAY*)`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/extension_runtime.cpp#L87-L158) currently ignores the KIWAY argument rather than retaining an internal service reference.
 
-The existing UI handle registry and window destroy tracking now register each Symbol Editor window as its own editor root. The current slice relies on the native KIWAY player window identity for the root and does not retain a KIWAY pointer. A future open/load API must add project/KIWAY-scoped lookup when it starts initiating Player/Mail operations; it must not infer ownership by searching children of the primary Eeschema frame.
+The existing UI handle registry and window destroy tracking register each Symbol Editor window as its own editor root. A separate map retains the root opaque handle for the lifetime of that `KIWAY_PLAYER`, so repeated open calls and callback discovery agree on its identity. The open operation is resolved through the originating primary Eeschema frame rather than by searching child windows. Library-item loading remains a separate KIWAY/project-scoped operation.
 
 ## 3. Proposed KUA API flow
 
 The exact public names can be decided during implementation. A minimal safe flow is:
 
-1. **Acquire internal KIWAY context.** The KIFACE proxy records the KIWAY service for the matching proxy lifetime/context and clears it before KIFACE teardown. The pointer remains private to KUA. If one proxy can serve more than one KIWAY context in a supported build, key the service by context rather than using a process-global singleton.
+1. **Acquire internal KIWAY context.** Implemented for player open/reuse: the primary frame registry stores the KIWAY pointer associated with that frame, and the UI operation accepts only that live frame's opaque handle. It is not stored globally or returned to the extension. Project switching/multiple-KIWAY tests remain open.
 2. **Open or retrieve.** On the GUI thread call `Player(FRAME_SCH_SYMBOL_EDITOR, false)`; if no frame exists, call `Player(FRAME_SCH_SYMBOL_EDITOR, true)`. Return/reuse an opaque editor-root handle and focus the existing player when present.
 3. **Load by value identity.** Validate and encode a `LIB_ID` as a length-bounded UTF-8 string, then send `MAIL_SCH_EDIT_LIBID` through `ExpressMail()` to the same KIWAY context. Do not accept native C++ objects or pointers from the extension.
 4. **Confirm readiness.** The existing mail command has no explicit reply for load success. KUA needs to observe the matching Symbol Editor root and obtain a confirmed current-library/item identity snapshot before returning a successful load result. A failed parse, missing library or missing item must be distinguishable from a successful open.
