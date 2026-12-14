@@ -425,6 +425,23 @@ Use `read_observed_total()` from a GUI-thread callback while `g_metrics` is non-
 
 Call `service_unobserve` before releasing the callback or its `user_data`. It returns `1` when removed, `0` for an unknown/foreign token and `-1` for invalid input, unavailable host context or a call off the GUI thread. If you unobserve from inside that same callback, keep `user_data` alive until the current callback returns; unobserve prevents later invocations, not the return of the callback already on the stack. KUA also removes an extension's remaining subscriptions after its `shutdown` callback returns.
 
+### Build the provider and consumer as separate modules
+
+Keep the shared service header on both modules' include paths, and build the provider and consumer as distinct native extensions. Give each module its own `kua-plugin.toml` identity; the CMake helper generates the matching plugin metadata header for each target.
+
+```cmake
+include(/path/to/kicad-unstable-api/cmake/KuaExtension.cmake)
+
+kua_add_extension(metrics_provider
+    SOURCES metrics_provider.c
+)
+kua_add_extension(metrics_consumer
+    SOURCES metrics_consumer.c
+)
+```
+
+Install both generated modules in the extension directory searched by the KUA proxy. The consumer does not link to the provider binary: both modules compile against the shared C service header and communicate only through the host registry.
+
 ### Availability, reentrancy and ownership rules
 
 - AVAILABLE contains the provider's borrowed API pointer and its byte size. UNAVAILABLE contains a NULL pointer and zero size. Consumers must stop using the borrowed pointer inside UNAVAILABLE.
