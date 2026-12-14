@@ -963,15 +963,15 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 {
     ModalPropertiesSmokeResult result{};
 #if defined(KUA_SMOKE_WITH_WX)
-    if (!runtime_state.host || !context || !context->frame || !context->canvas || !frame_window || !wxTheApp)
+    if (!runtime_state.host || !context || !context->editor_window || !context_window(runtime_state.host, context) || !context_canvas(runtime_state.host, context) || !frame_window || !wxTheApp)
         return result;
 
-    EDA_DRAW_FRAME* frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
+    EDA_DRAW_FRAME* frame = context_draw_frame(runtime_state.host, context);
     EDA_ITEM* target = nullptr;
     SCH_EDIT_FRAME* schematic_frame =
-        context->editor_kind == KUA_EDITOR_SCHEMATIC ? static_cast<SCH_EDIT_FRAME*>(context->frame) : nullptr;
+        context->editor_kind == KUA_EDITOR_SCHEMATIC ? static_cast<SCH_EDIT_FRAME*>(context_window(runtime_state.host, context)) : nullptr;
     PCB_BASE_FRAME* pcb_frame =
-        context->editor_kind == KUA_EDITOR_PCB ? static_cast<PCB_BASE_FRAME*>(context->frame) : nullptr;
+        context->editor_kind == KUA_EDITOR_PCB ? static_cast<PCB_BASE_FRAME*>(context_window(runtime_state.host, context)) : nullptr;
 
     // The orchestrator calls this after its non-blocking timer has observed
     // a document-owned item. Keep this function single-pass so it cannot block
@@ -1005,7 +1005,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
     state.host = runtime_state.host;
     state.frame = frame_window;
     state.editor = context->editor_kind;
-    state.editor_frame_window = static_cast<wxWindow*>(context->frame);
+    state.editor_frame_window = context_window(runtime_state.host, context);
     // ui_window_get_class_name() reports wxClassInfo. Both KiCad
     // Properties dialogs derive through DIALOG_SHIM without registering
     // separate wx dynamic-class metadata, so the runtime class name is wxDialog.
@@ -1021,7 +1021,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         ModalWatchdog watchdog(state);
         DoubleClickProbe click_probe{};
         CanvasDoubleClickTimer click_dispatcher(context->editor_kind, click_probe);
-        wxWindow* canvas = static_cast<wxWindow*>(context->canvas);
+        wxWindow* canvas = static_cast<wxWindow*>(context_canvas(runtime_state.host, context));
         CanvasDoubleClickEventFilter event_filter(context->editor_kind, click_probe, canvas);
 #if defined(__WXGTK__)
         GdkButtonEventMonitor gdk_monitor(context->editor_kind);
@@ -1034,7 +1034,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         wxEvtHandler::AddFilter(&event_filter);
         result.input_dispatched = send_properties_double_click(
             context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
-            static_cast<KIGFX::VIEW*>(context->view), target, click_dispatcher.Simulator(), click_probe);
+            context_view(runtime_state.host, context), target, click_dispatcher.Simulator(), click_probe);
         result.first_click_selection_count = click_probe.first_click_selection_count;
         result.first_click_contains_target = click_probe.first_click_contains_target;
         result.first_click_target_selected = click_probe.first_click_target_selected;
