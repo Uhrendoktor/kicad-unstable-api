@@ -1,14 +1,14 @@
 # Developing a KUA native extension
 
-KUA loads native extension modules into the KiCad process through its experimental KIFACE proxy. An extension receives a versioned C function table (`KUA_HostApi`) and calls host functions through that table. It does not link against KUA implementation symbols or KiCad C++ classes.
+KUA loads native extension modules into the KiCad process through its experimental KIFACE proxy. Extensions use the versioned C ABI for KiCad functionality and do not include or link KiCad C++ internals. C++ extensions may use wxWidgets directly for their own UI when built against the wxWidgets binary configuration loaded by KiCad; they do not receive a KiCad C++ SDK. The KUA host adapter is the only KiCad C++ integration layer.
 
 Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
 
-The architectural choices behind the low-level C boundary and the native C++ authoring surface are recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md).
+The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The current flat function table documented below is the prototype implementation; the capability-table redesign is not yet implemented.
 
-The public header is the IDE/Doxygen-facing contract: every `KUA_HostApi` function pointer and `KUA_ExtensionApi` lifecycle callback has its own Doxygen block with purpose, typical use, parameter meanings and return behavior. Public structs, their fields, callback typedefs, enum types and enum values are documented as well. Keep these comments synchronized with the function reference; CTest checks all 183 host members, parameter lists, lifecycle callbacks, struct fields and enum values for documentation coverage.
+The public header is the IDE/Doxygen-facing contract. The current prototype documents its host function pointers, lifecycle callbacks, public structs/fields, callback typedefs and enum values. The target requirements are stricter: every public C and C++ declaration must document purpose, every argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
-The API reference is checked by CTest: every function pointer declared in `KUA_HostApi` must appear exactly once in the function index. Update the reference and its test together whenever the public table changes.
+The current documentation inventory is checked by the Python unit suite, not by a registered CTest target. Update the reference and its test together whenever the public API changes. The redesigned ABI must add checks for complete Doxygen coverage and working example/reference links.
 
 ## What this API is — and is not
 
@@ -227,4 +227,4 @@ automatic validation, or automatic persistence for these controls.
 
 The repository's own test/build instructions are in the [root README](../../README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
 
-To rerun the documentation inventory and shared-helper contract checks after an API edit, use `ctest --test-dir build -R 'python_api_(documentation|shared_helpers)_unit' --output-on-failure`. These tests ensure all public host function pointers have one reference entry and that the shared output-buffer/GUI-thread validation helpers remain the single implementation.
+To rerun the current Python unit suite, including the API documentation inventory, use `python -m unittest discover -s tests -p "test_*.py" -v`. The repository's registered native tests are run separately with `ctest --test-dir build --output-on-failure`; there is currently no CTest target named `python_api_documentation` or `python_api_shared_helpers_unit`.
