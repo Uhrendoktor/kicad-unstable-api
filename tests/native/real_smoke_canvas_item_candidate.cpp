@@ -55,6 +55,17 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     bool ambiguous_no_write_ok = true;
     bool invalid_inputs_ok = false;
     uint32_t expected_candidates = 0;
+    uint32_t model_item_count = 0;
+    uint32_t attempted_points = 0;
+    uint32_t last_expected_count = 0;
+    int32_t last_query_result = -99;
+    uint32_t last_api_count = 0;
+    bool last_uuid_match = false;
+    bool last_class_match = false;
+    bool last_document_match = false;
+    bool last_sheet_match = false;
+    bool last_layer_match = false;
+    bool last_bounds_match = false;
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<const EDA_ITEM*> model_items;
     KIGFX::VIEW* native_view = context ? static_cast<KIGFX::VIEW*>(context->view) : nullptr;
@@ -139,6 +150,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             return true;
         };
 
+        model_item_count = static_cast<uint32_t>(model_items.size());
+
         // Search deterministic interior points of the real native model bounds.
         // The expected set is independently reconstructed from KiCad's public
         // VIEW query and EDA_ITEM hit-test calls, including multi-layer dedup.
@@ -181,6 +194,10 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                         editor_frame, point.x, point.y, 2, uuid, sizeof(uuid), class_name, sizeof(class_name),
                         root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top,
                         &box_right, &box_bottom, &count);
+                    ++attempted_points;
+                    last_expected_count = static_cast<uint32_t>(expected_hits.size());
+                    last_query_result = query_result;
+                    last_api_count = count;
 
                     bool matches = false;
                     if (expected_hits.size() == 1) {
@@ -190,14 +207,19 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                         const std::string expected_class = class_utf8.data() ? class_utf8.data() : "";
                         const BOX2I expected_box = expected->GetBoundingBox();
                         const int32_t expected_has_bounds = expected_box.IsValid() ? 1 : 0;
-                        matches = query_result == 1 && count == 1 && uuid == expected->m_Uuid.AsStdString() &&
-                                  class_name == expected_class && root_uuid == document_uuid &&
-                                  sheet == expected_sheet_path && layer == expected_layers.front() &&
-                                  has_bounds == expected_has_bounds &&
-                                  std::abs(box_left - (expected_has_bounds ? expected_box.GetLeft() : 0.0)) <= 1.0 &&
-                                  std::abs(box_top - (expected_has_bounds ? expected_box.GetTop() : 0.0)) <= 1.0 &&
-                                  std::abs(box_right - (expected_has_bounds ? expected_box.GetRight() : 0.0)) <= 1.0 &&
-                                  std::abs(box_bottom - (expected_has_bounds ? expected_box.GetBottom() : 0.0)) <= 1.0;
+                        last_uuid_match = uuid == expected->m_Uuid.AsStdString();
+                        last_class_match = class_name == expected_class;
+                        last_document_match = root_uuid == document_uuid;
+                        last_sheet_match = sheet == expected_sheet_path;
+                        last_layer_match = layer == expected_layers.front();
+                        last_bounds_match =
+                            has_bounds == expected_has_bounds &&
+                            std::abs(box_left - (expected_has_bounds ? expected_box.GetLeft() : 0.0)) <= 1.0 &&
+                            std::abs(box_top - (expected_has_bounds ? expected_box.GetTop() : 0.0)) <= 1.0 &&
+                            std::abs(box_right - (expected_has_bounds ? expected_box.GetRight() : 0.0)) <= 1.0 &&
+                            std::abs(box_bottom - (expected_has_bounds ? expected_box.GetBottom() : 0.0)) <= 1.0;
+                        matches = query_result == 1 && count == 1 && last_uuid_match && last_class_match &&
+                                  last_document_match && last_sheet_match && last_layer_match && last_bounds_match;
                         ambiguous_no_write_ok = matches;
                     } else {
                         matches = query_result == 2 && count == expected_hits.size() &&
@@ -205,6 +227,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                                   std::string(root_uuid) == "document-sentinel" &&
                                   std::string(sheet) == "sheet-sentinel" && layer == -71 && has_bounds == -72 &&
                                   box_left == -73.0 && box_top == -74.0 && box_right == -75.0 && box_bottom == -76.0;
+                        ambiguous_no_write_ok = matches;
                     }
                     if (matches) {
                         positive_query_ok = true;
@@ -298,11 +321,17 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     }
 #endif
 
-    char diagnostic[512]{};
-    std::snprintf(diagnostic, sizeof(diagnostic),
-                  "positive=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u",
-                  positive_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0,
-                  invalid_inputs_ok ? 1 : 0, expected_candidates);
+    char diagnostic[1024]{};
+    std::snprintf(
+        diagnostic, sizeof(diagnostic),
+        "positive=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u|model_items=%u|attempted=%u|"
+        "expected_hits=%u|query_result=%d|api_count=%u|uuid_match=%d|class_match=%d|document_match=%d|"
+        "sheet_match=%d|layer_match=%d|bounds_match=%d",
+        positive_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0,
+        invalid_inputs_ok ? 1 : 0, expected_candidates, model_item_count, attempted_points,
+        last_expected_count, last_query_result, last_api_count, last_uuid_match ? 1 : 0,
+        last_class_match ? 1 : 0, last_document_match ? 1 : 0, last_sheet_match ? 1 : 0,
+        last_layer_match ? 1 : 0, last_bounds_match ? 1 : 0);
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
     return result;
