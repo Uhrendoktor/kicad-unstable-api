@@ -39,6 +39,7 @@ def make_editor_log(editor: str, kind: int) -> str:
     summary = (
         "sheet_path=1" if editor == "eeschema" else "sheet_path=-1",
         "board_counts=1" if editor == "pcbnew" else "board_counts=-1",
+        "item_class=1",
         "invalids=1",
     )
     records = [
@@ -151,6 +152,13 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         content = path.read_text(encoding="utf-8").replace("|document_focus_items=1|", "|document_focus_items=0|")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "document_focus_items=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_document_item_class_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|item_class=1|", "|item_class=0|")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "item_class=1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_empty_selection(self) -> None:

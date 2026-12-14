@@ -490,6 +490,79 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         document_summary_details, sizeof(document_summary_details), "sheet_path=%d|board_counts=%d|invalids=%d",
         state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
         state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, document_summary_invalids_ok ? 1 : 0);
+    bool item_class_lookup_ok = true;
+#if defined(KUA_SMOKE_WITH_WX)
+    char native_item_class[128]{};
+    const int32_t item_class_length =
+        frame_window ? state.host->ui_document_get_item_class(
+                           frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+                           expected_item_uuid.c_str(), nullptr, 0)
+                     : -1;
+    const int32_t item_class_read =
+        frame_window ? state.host->ui_document_get_item_class(
+                           frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+                           expected_item_uuid.c_str(), native_item_class, sizeof(native_item_class))
+                     : -1;
+    char short_item_class[1] = {'x'};
+    const int32_t item_class_truncated =
+        frame_window ? state.host->ui_document_get_item_class(
+                           frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+                           expected_item_uuid.c_str(), short_item_class, sizeof(short_item_class))
+                     : -1;
+
+    std::string missing_item_uuid = expected_item_uuid;
+    if (!missing_item_uuid.empty())
+        missing_item_uuid.back() = missing_item_uuid.back() == '0' ? '1' : '0';
+    char untouched_item_class[128] = "item-class-sentinel";
+    const int32_t missing_item_class =
+        frame_window ? state.host->ui_document_get_item_class(
+                           frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+                           missing_item_uuid.c_str(), untouched_item_class, sizeof(untouched_item_class))
+                     : -1;
+    char invalid_item_class[128] = "invalid-item-sentinel";
+    const int32_t malformed_item_uuid =
+        frame_window ? state.host->ui_document_get_item_class(
+                           frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(), "not-a-uuid",
+                           invalid_item_class, sizeof(invalid_item_class))
+                     : -1;
+    const int32_t wrong_document =
+        frame_window ? state.host->ui_document_get_item_class(
+                           frame_window, "wrong-document", expected_sheet_path.c_str(), expected_item_uuid.c_str(),
+                           invalid_item_class, sizeof(invalid_item_class))
+                     : -1;
+    const int32_t wrong_sheet =
+        frame_window ? state.host->ui_document_get_item_class(
+                           frame_window, expected_document_uuid.c_str(), "wrong-sheet-path", expected_item_uuid.c_str(),
+                           invalid_item_class, sizeof(invalid_item_class))
+                     : -1;
+    const int32_t invalid_handle =
+        state.host->ui_document_get_item_class(0, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+                                               expected_item_uuid.c_str(), invalid_item_class,
+                                               sizeof(invalid_item_class));
+    const int32_t invalid_buffer =
+        frame_window ? state.host->ui_document_get_item_class(
+                           frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+                           expected_item_uuid.c_str(), nullptr, 1)
+                     : -1;
+    const bool item_class_invalids_ok =
+        missing_item_class == 0 && std::string(untouched_item_class) == "item-class-sentinel" &&
+        malformed_item_uuid == -1 && wrong_document == -1 && wrong_sheet == -1 && invalid_handle == -1 &&
+        invalid_buffer == -1 && invalid_item_class[0] == '\0';
+    item_class_lookup_ok = item_class_length > 0 && item_class_read == item_class_length &&
+                           std::string(native_item_class) == selected_item_class &&
+                           item_class_truncated == item_class_length && short_item_class[0] == '\0' &&
+                           item_class_invalids_ok;
+#endif
+
+    const bool document_summary_ok =
+        frame_window && sheet_path_ok && board_counts_ok && document_summary_invalids_ok && item_class_lookup_ok;
+    char document_summary_details[256]{};
+    std::snprintf(
+        document_summary_details, sizeof(document_summary_details),
+        "sheet_path=%d|board_counts=%d|item_class=%d|invalids=%d",
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
+        state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1,
+        item_class_lookup_ok ? 1 : 0, document_summary_invalids_ok ? 1 : 0);
     record(document_summary_ok ? "document-summary-ready" : "document-summary-failed", context->editor_kind,
            document_summary_details);
 
