@@ -10,6 +10,8 @@
 #if defined(KUA_SMOKE_WITH_WX)
 #include <frame_type.h>
 #include <kiway.h>
+#include <pcb_base_frame.h>
+#include <sch_edit_frame.h>
 #include <kiway_player.h>
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
@@ -162,6 +164,206 @@ void schedule_graceful_exit(uint32_t editor_kind, wxWeakRef<wxWindow> weak_frame
     record("graceful-exit-deferred", editor_kind, details);
     g_graceful_exit_timer.Arm(editor_kind, weak_frame, delay_ms);
 }
+
+constexpr const char* kCrossProbeSmokeNet = "KUA_XPROBE_NET";
+
+class KuaSmokeCrossProbeTimer final : public wxTimer
+{
+  public:
+    void Arm(uint32_t editor_kind, const wxWeakRef<wxWindow>& weak_frame)
+    {
+        editor_kind_ = editor_kind;
+        weak_frame_ = weak_frame;
+        attempts_ = 0;
+        phase_ = 0;
+        selection_before_ = -1;
+        modified_before_ = -1;
+        StartOnce(250);
+    }
+
+    void Notify() override
+    {
+        if (!wxTheApp)
+            return;
+
+        wxWindow* window = weak_frame_.get();
+        auto& state = runtime();
+        if (!window || window->IsBeingDeleted() || !state.host || !state.host->ui_window_get_handle ||
+            !state.host->ui_cross_probe_highlight_net || !state.host->ui_selection_get_count ||
+            !state.host->ui_document_is_modified) {
+            fail("editor-or-host-unavailable");
+            return;
+        }
+
+        const uint64_t frame_handle = state.host->ui_window_get_handle(window);
+        if (!frame_handle) {
+            retry("frame-handle-unavailable");
+            return;
+        }
+
+        if (phase_ == 0) {
+            selection_before_ = state.host->ui_selection_get_count(frame_handle);
+            modified_before_ = state.host->ui_document_is_modified(frame_handle);
+            if (selection_before_ < 0 || modified_before_ < 0) {
+                fail("could-not-snapshot-selection-or-document-state");
+                return;
+            }
+
+            if (editor_kind_ == KUA_EDITOR_SCHEMATIC) {
+                const int32_t dispatched =
+                    state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                if (dispatched == 1) {
+                    record("cross-probe-forward-highlight-dispatched", editor_kind_, "result=1");
+                    phase_ = 1;
+                    attempts_ = 0;
+                } else {
+                    retry("forward-highlight-not-dispatched");
+                    return;
+                }
+            } else {
+                if (!pcb_net_is_highlighted(window)) {
+                    retry("waiting-for-schematic-highlight");
+                    return;
+                }
+
+                record("cross-probe-forward-highlight-observed", editor_kind_, "net=KUA_XPROBE_NET");
+                const int32_t dispatched =
+                    state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                if (dispatched == 1) {
+                    record("cross-probe-reverse-highlight-dispatched", editor_kind_, "result=1");
+                    phase_ = 1;
+                    attempts_ = 0;
+                } else {
+                    retry("reverse-highlight-not-dispatched");
+                    return;
+                }
+            }
+        } else if (editor_kind_ == KUA_EDITOR_SCHEMATIC && phase_ == 1) {
+            if (!schematic_net_is_highlighted(window)) {
+                retry("waiting-for-board-to-highlight-schematic");
+                return;
+            }
+
+            record("cross-probe-reverse-highlight-observed", editor_kind_, "net=KUA_XPROBE_NET");
+            const int32_t cleared = state.host->ui_cross_probe_highlight_net(frame_handle, "");
+            if (cleared != 1) {
+                retry("clear-dispatch-to-board-failed");
+                return;
+            }
+
+            record("cross-probe-forward-clear-dispatched", editor_kind_, "result=1");
+            phase_ = 2;
+            attempts_ = 0;
+        } else if (editor_kind_ == KUA_EDITOR_PCB && phase_ == 1) {
+            if (pcb_net_is_highlighted(window)) {
+                retry("waiting-for-schematic-to-clear-board");
+                return;
+            }
+
+            record("cross-probe-forward-clear-observed", editor_kind_, "cleared=1");
+            const int32_t cleared = state.host->ui_cross_probe_highlight_net(frame_handle, "");
+            if (cleared != 1) {
+                retry("clear-dispatch-to-schematic-failed");
+                return;
+            }
+
+            record("cross-probe-reverse-clear-dispatched", editor_kind_, "result=1");
+            phase_ = 2;
+            attempts_ = 0;
+        } else if (editor_kind_ == KUA_EDITOR_SCHEMATIC && phase_ == 2) {
+            if (schematic_net_is_highlighted(window)) {
+                retry("waiting-for-board-to-clear-schematic");
+                return;
+            }
+
+            finish(window, frame_handle);
+            return;
+        } else if (editor_kind_ == KUA_EDITOR_PCB && phase_ == 2) {
+            if (pcb_net_is_highlighted(window)) {
+                retry("board-highlight-remained-after-clear");
+                return;
+            }
+
+            finish(window, frame_handle);
+            return;
+        }
+
+        StartOnce(250);
+    }
+
+  private:
+    bool schematic_net_is_highlighted(wxWindow* window) const
+    {
+        auto* frame = static_cast<SCH_EDIT_FRAME*>(window);
+        return frame->GetHighlightedConnection() == wxString::FromUTF8(kCrossProbeSmokeNet);
+    }
+
+    bool pcb_net_is_highlighted(wxWindow* window) const
+    {
+        auto* frame = static_cast<PCB_BASE_FRAME*>(window);
+        BOARD* board = frame->GetBoard();
+        NETINFO_ITEM* net = board ? board->FindNet(wxString::FromUTF8(kCrossProbeSmokeNet)) : nullptr;
+        return board && net && board->IsHighLightNetON() &&
+               board->GetHighLightNetCodes().find(net->GetNetCode()) != board->GetHighLightNetCodes().end();
+    }
+
+    void retry(const char* reason)
+    {
+        if (++attempts_ >= 240) {
+            fail(reason);
+            return;
+        }
+
+        StartOnce(250);
+    }
+
+    void fail(const char* reason)
+    {
+        char details[192]{};
+        std::snprintf(details, sizeof(details), "phase=%d|attempts=%d|reason=%s", phase_, attempts_, reason);
+        record("cross-probe-failed", editor_kind_, details);
+        Stop();
+        wxWeakRef<wxWindow> weak_frame = weak_frame_;
+        schedule_graceful_exit(editor_kind_, weak_frame, 1000);
+    }
+
+    void finish(wxWindow* window, uint64_t frame_handle)
+    {
+        const auto& state = runtime();
+        const int32_t selection_after = state.host->ui_selection_get_count(frame_handle);
+        const int32_t modified_after = state.host->ui_document_is_modified(frame_handle);
+        const bool no_document_or_selection_side_effects =
+            selection_after == selection_before_ && modified_after == modified_before_;
+        char details[192]{};
+        std::snprintf(details, sizeof(details),
+                      "phase=%d|selection_before=%d|selection_after=%d|modified_before=%d|modified_after=%d|side_effects=%d",
+                      phase_, selection_before_, selection_after, modified_before_, modified_after,
+                      no_document_or_selection_side_effects ? 1 : 0);
+        if (!no_document_or_selection_side_effects) {
+            fail("selection-or-document-state-changed");
+            return;
+        }
+
+        record("cross-probe-ready", editor_kind_, details);
+        Stop();
+        wxWeakRef<wxWindow> weak_frame(window);
+        schedule_graceful_exit(editor_kind_, weak_frame, 1000);
+    }
+
+    uint32_t editor_kind_{KUA_EDITOR_UNKNOWN};
+    wxWeakRef<wxWindow> weak_frame_;
+    int phase_{};
+    int attempts_{};
+    int32_t selection_before_{-1};
+    int32_t modified_before_{-1};
+};
+
+KuaSmokeCrossProbeTimer g_cross_probe_smoke_timer;
+
+void schedule_cross_probe_smoke(uint32_t editor_kind, const wxWeakRef<wxWindow>& weak_frame)
+{
+    g_cross_probe_smoke_timer.Arm(editor_kind, weak_frame);
+}
 #endif
 
 int initialize(const KUA_HostApi* host)
@@ -183,7 +385,7 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
         !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_selection_set_item_selected ||
-        !host->ui_selection_clear || !host->ui_view_set_scale || !host->ui_view_set_center ||
+        !host->ui_selection_clear || !host->ui_cross_probe_highlight_net || !host->ui_view_set_scale || !host->ui_view_set_center ||
         !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
         !host->ui_property_grid_bind_changing_event || !host->ui_symbol_editor_open) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
@@ -398,7 +600,11 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
         const uint32_t editor_kind = context->editor_kind;
         wxWeakRef<wxWindow> weak_frame(static_cast<wxWindow*>(context->frame));
-        schedule_graceful_exit(editor_kind, weak_frame);
+        const char* paired_cross_probe = std::getenv("KUA_SMOKE_PAIRED_CROSS_PROBE");
+        if (paired_cross_probe && std::strcmp(paired_cross_probe, "1") == 0)
+            schedule_cross_probe_smoke(editor_kind, weak_frame);
+        else
+            schedule_graceful_exit(editor_kind, weak_frame);
     }
 #endif
 }
