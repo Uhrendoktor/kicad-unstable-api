@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 import sys
 import tempfile
@@ -77,6 +78,38 @@ class ModloaderTests(unittest.TestCase):
 
         with self.assertRaises(modloader.ModloaderError):
             modloader.uninstall(self.install_dir)
+
+    def test_install_rejects_boolean_manifest_schema_version(self) -> None:
+        manifest = self.install_dir / modloader.MANIFEST_NAME
+        manifest.write_text('{"schema": true}', encoding="utf-8")
+
+        with self.assertRaises(modloader.ModloaderError):
+            modloader.install(self.install_dir, self.proxy_dir)
+
+    def test_uninstall_rejects_manifest_targets_outside_install_directory(self) -> None:
+        outside = self.root / "outside.kiface"
+        outside.write_bytes(b"leave this file unchanged")
+        manifest = self.install_dir / modloader.MANIFEST_NAME
+        manifest.write_text(
+            json.dumps({
+                "schema": 1,
+                "state": "installed",
+                "suffix": ".kiface",
+                "modules": [{
+                    "module": "_eeschema",
+                    "target": "../outside.kiface",
+                    "backup": "_eeschema.original.kiface",
+                    "proxy_source": str(self.proxy_dir / "_eeschema.kiface"),
+                    "original_sha256": "0" * 64,
+                    "proxy_sha256": "1" * 64,
+                }],
+            }),
+            encoding="utf-8",
+        )
+
+        with self.assertRaises(modloader.ModloaderError):
+            modloader.uninstall(self.install_dir)
+        self.assertEqual(outside.read_bytes(), b"leave this file unchanged")
 
     def test_process_wait_returns_only_after_child_exits(self) -> None:
         marker = self.root / "host-exited"
