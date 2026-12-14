@@ -140,13 +140,16 @@ waiting and does not change the loaded KIFACE files.
 
 The built-in close request uses `WM_CLOSE` on Windows, sends Command-Q to
 each recorded process through macOS System Events, and uses `xdotool` or
-`wmctrl` on Linux X11. macOS may ask the user to grant Accessibility
-permission to System Events. Linux requires `xprop` (usually from
-`x11-utils`) to distinguish the main application windows from transient save
-dialogs; install it together with `xdotool` or `wmctrl`. Automatic close is
-not available in Wayland-only Linux sessions; there, use the default manual
-close flow. The confirmation dialog uses the native Windows/macOS dialog and
-on Linux prefers `zenity` or `kdialog`, with Tkinter as a fallback.
+`wmctrl` on Linux X11. Linux Wayland sessions use `wdotool` when it is
+installed with a backend supported by the active compositor. When Wayland
+also exposes XWayland, KUA can fall back to the X11 path if `wdotool` is not
+available. The X11 path requires `xprop` (usually from `x11-utils`) to
+distinguish main application windows from transient save dialogs, together
+with `xdotool` or `wmctrl`. A Wayland-only session without a working `wdotool`
+backend must use the default manual-close flow. macOS may ask the user to grant
+Accessibility permission to System Events. The confirmation dialog uses the
+native Windows/macOS dialog and on Linux prefers `zenity` or `kdialog`, with
+Tkinter as a fallback.
 
 By default, the worker restarts the KiCad project manager from the same
 installation after a successful transaction. This opens the manager; it does
