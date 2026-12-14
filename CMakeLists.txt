@@ -121,5 +121,58 @@ set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
 add_test(NAME native_module_loader COMMAND kua_module_loader_test $<TARGET_FILE:kua_test_native_module>)
 set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
 
+# Prove a Rust-authored cdylib can satisfy the existing C extension loader contract.
+# Cargo remains optional for local C/C++-only builds; CI installs it on every platform.
+find_program(KUA_CARGO_EXECUTABLE cargo)
+if(KUA_CARGO_EXECUTABLE)
+    set(KUA_RUST_EXTENSION_CRATE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/examples/rust-extension")
+    set(KUA_RUST_EXTENSION_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo")
+    if(WIN32)
+        set(KUA_RUST_EXTENSION_FILENAME "kua_rust_extension.dll")
+    elseif(APPLE)
+        set(KUA_RUST_EXTENSION_FILENAME "libkua_rust_extension.dylib")
+    else()
+        set(KUA_RUST_EXTENSION_FILENAME "libkua_rust_extension.so")
+    endif()
+    set(KUA_RUST_EXTENSION_MODULE
+        "${KUA_RUST_EXTENSION_TARGET_DIR}/debug/${KUA_RUST_EXTENSION_FILENAME}")
+
+    add_custom_command(
+        OUTPUT "${KUA_RUST_EXTENSION_MODULE}"
+        COMMAND "${KUA_CARGO_EXECUTABLE}" build
+            --locked
+            --manifest-path "${KUA_RUST_EXTENSION_CRATE_DIR}/Cargo.toml"
+            --target-dir "${KUA_RUST_EXTENSION_TARGET_DIR}"
+        DEPENDS
+            "${KUA_RUST_EXTENSION_CRATE_DIR}/Cargo.toml"
+            "${KUA_RUST_EXTENSION_CRATE_DIR}/Cargo.lock"
+            "${KUA_RUST_EXTENSION_CRATE_DIR}/src/lib.rs"
+            "${KUA_RUST_EXTENSION_CRATE_DIR}/src/ffi.rs"
+            "${KUA_RUST_EXTENSION_CRATE_DIR}/src/extension.rs"
+        WORKING_DIRECTORY "${KUA_RUST_EXTENSION_CRATE_DIR}"
+        COMMENT "Building Rust cdylib extension proof of concept"
+        VERBATIM)
+    add_custom_target(kua_rust_extension_poc ALL DEPENDS "${KUA_RUST_EXTENSION_MODULE}")
+
+    add_executable(kua_rust_extension_test
+        src/module_loader.cpp
+        tests/native/test_rust_extension.cpp)
+    target_include_directories(kua_rust_extension_test PRIVATE include src)
+    if(CMAKE_DL_LIBS)
+        target_link_libraries(kua_rust_extension_test PRIVATE ${CMAKE_DL_LIBS})
+    endif()
+    if(MSVC)
+        target_compile_options(kua_rust_extension_test PRIVATE /W4 /permissive-)
+    else()
+        target_compile_options(kua_rust_extension_test PRIVATE -Wall -Wextra -Wpedantic)
+    endif()
+    add_dependencies(kua_rust_extension_test kua_rust_extension_poc)
+    add_test(NAME rust_extension_cdylib_lifecycle
+        COMMAND kua_rust_extension_test "${KUA_RUST_EXTENSION_MODULE}")
+    set_tests_properties(rust_extension_cdylib_lifecycle PROPERTIES TIMEOUT 30)
+else()
+    message(STATUS "Cargo not found; skipping the optional Rust cdylib integration test")
+endif()
+
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
