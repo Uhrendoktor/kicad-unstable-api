@@ -935,9 +935,9 @@ bool send_properties_double_click(uint32_t editor_kind, EDA_DRAW_FRAME* frame, w
         "event_object_is_gl_child=%d|position_matched=%d|event_id=%d|event_x=%d|event_y=%d|"
         "screen_x=%d|screen_y=%d|target_global_x=%d|target_global_y=%d",
         first_mouse_move ? 1 : 0, probe.first_click_mouse_down_sent ? 1 : 0,
-        probe.first_click_mouse_up_sent ? 1 : 0, first_mouse_click ? 1 : 0,
-        probe.first_click_mouse_down_seen ? 1 : 0, probe.first_click_mouse_up_seen ? 1 : 0,
-        probe.first_click_event_filter_seen ? 1 : 0, probe.first_click_event_object_is_gl_child ? 1 : 0,
+        probe.first_click_mouse_up_sent ? 1 : 0, first_mouse_click ? 1 : 0, probe.first_click_mouse_down_seen ? 1 : 0,
+        probe.first_click_mouse_up_seen ? 1 : 0, probe.first_click_event_filter_seen ? 1 : 0,
+        probe.first_click_event_object_is_gl_child ? 1 : 0,
         probe.first_click_event_position_matched ? 1 : 0, probe.first_click_event_filter_id,
         probe.first_click_event_filter_x, probe.first_click_event_filter_y, x, y, global_point.x, global_point.y);
     record("modal-properties-first-click-events", editor_kind, first_click_event_details);
