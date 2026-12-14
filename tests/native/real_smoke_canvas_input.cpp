@@ -343,7 +343,6 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         wxMouseEvent right_up_passthrough(wxEVT_RIGHT_UP);
         right_up_passthrough.SetEventObject(canvas);
         right_up_passthrough.SetPosition(usable_points[1]);
-        right_up_passthrough.SetRightUp(true);
         canvas->ProcessWindowEvent(right_up_passthrough);
         const bool right_up_passthrough_reached_native =
             native_handlers.right_up_count == right_up_before_passthrough + 1;
