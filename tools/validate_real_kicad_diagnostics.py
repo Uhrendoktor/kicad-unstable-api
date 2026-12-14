@@ -323,7 +323,7 @@ def _validate_symbol_editor(lines: list[str]) -> list[str]:
     )
     _require_fields(
         "eeschema", "Symbol Editor player", open_lines,
-        ("opened=1", "reused=1", "class=1", "root=1", "invalids=1"),
+        ("opened=1", "reused=1", "class_name=1", "root=1", "invalids=1"),
     )
     ready_lines = _require_record(
         "eeschema", lines, "symbol-editor-ready|editor=3|",
