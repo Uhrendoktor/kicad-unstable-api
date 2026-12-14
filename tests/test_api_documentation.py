@@ -572,12 +572,18 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn(contract, guide)
 
     def test_extension_service_registry_contract_is_documented(self) -> None:
+        functions = (
+            "service_register",
+            "service_unregister",
+            "service_find",
+            "service_observe",
+            "service_unobserve",
+        )
         source = HEADER.read_text(encoding="utf-8")
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
-        for function in ("service_register", "service_unregister", "service_find",
-                         "service_observe", "service_unobserve"):
+        for function in functions:
             declaration = re.search(
-                r"(?m)^[ \t]*(?:uint64_t|int32_t)\s*\(\s*\*" + re.escape(function) + r"\s*\)",
+                r"(?m)^[ \\t]*(?:uint64_t|int32_t)\\s*\\(\\s*\\*" + re.escape(function) + r"\\s*\\)",
                 host,
             )
             with self.subTest(function=function):
@@ -585,18 +591,40 @@ class ApiDocumentationTests(unittest.TestCase):
                 comment = preceding_doxygen_comment(host, declaration.start())
                 self.assertIn("GUI-thread-only", comment)
                 self.assertIn("host_context", comment)
+                self.assertIn("@par Example", comment)
+                self.assertIn("@code{.c}", comment)
+                self.assertIn("@endcode", comment)
+
+        self.assertNotIn("Queued notifications not yet dispatched", host)
 
         guide = GUIDE.read_text(encoding="utf-8")
         for contract in (
             "Extension services",
-            "service_observe",
-            "service_find",
+            "Define the service contract once",
+            "Provider: implement, register and withdraw the service",
+            "Consumer: observe availability and use the service",
+            "KUA_EXTENSION_SERVICE_AVAILABLE",
             "KUA_EXTENSION_SERVICE_UNAVAILABLE",
+            "service_register",
+            "service_unregister",
+            "service_find",
+            "service_observe",
+            "service_unobserve",
+            "stop_publishing",
+            "read_total_once",
             "borrowed",
-            "per-extension host function table",
+            "reentrant",
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, guide)
+
+        reference = REFERENCE.read_text(encoding="utf-8")
+        service_section = reference.split("### Extension service registry operations", 1)[1].split(
+            "## Function index", 1
+        )[0]
+        for function in functions:
+            with self.subTest(reference_function=function):
+                self.assertIn(f"`host->{function}`", service_section)
 
     def test_root_readme_links_to_both_api_documents(self) -> None:
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
