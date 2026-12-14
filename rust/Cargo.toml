@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+members = ["crates/kua-abi", "crates/kua", "examples/rust-smoke-extension"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+rust-version = "1.85"
+
+[workspace.dependencies]
+kua-abi = { path = "crates/kua-abi" }
+kua = { path = "crates/kua" }
