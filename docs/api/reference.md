@@ -6,7 +6,7 @@ This reference describes the current `KUA_HostApi` function table in [`extension
 
 ## Common contract
 
-- Except `log` and `post_to_gui`, native UI/editor operations are GUI-thread-only. Call them from `on_editor_window_created` or from a callback queued with `post_to_gui`.
+- Except `log` and `post_to_gui`, native UI/editor and extension service-registry operations are GUI-thread-only. Call them from `on_editor_window_created` or from a callback queued with `post_to_gui`.
 - Handles are opaque `uint64_t` tokens, not pointers. Zero is generally an invalid handle; the exact return convention is documented by the operation.
 - Handles are tied to the owning editor/window. Native destruction invalidates affected handles and callback tokens. Do not retain a handle after its owner is destroyed or use it from another editor.
 - C strings passed into a function are UTF-8 and are read only for that call. Callback-provided string pointers are callback-scoped; copy them before returning.
