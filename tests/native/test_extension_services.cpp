@@ -31,6 +31,23 @@ struct ReentrantObserver
     std::vector<Event>* events{};
 };
 
+struct ReentrantWithdrawal
+{
+    kua::proxy_internal::ExtensionServiceRegistry* registry{};
+    const void* provider_owner{};
+    std::vector<Event>* events{};
+    bool unregister_returned{};
+};
+
+void unregister_provider_on_available(uint32_t kind, uint64_t registration, uint32_t version, const void* api,
+                                      uint32_t api_size, void* user_data)
+{
+    auto* state = static_cast<ReentrantWithdrawal*>(user_data);
+    state->events->push_back({kind, registration, version, api, api_size});
+    if (kind == KUA_EXTENSION_SERVICE_AVAILABLE)
+        state->unregister_returned = state->registry->unregister_service(state->provider_owner, registration);
+}
+
 void unobserve_on_available(uint32_t kind, uint64_t registration, uint32_t version, const void* api, uint32_t api_size,
                             void* user_data)
 {
@@ -134,6 +151,24 @@ int main()
     if (!registry.unregister_service(&provider_owner, reentrant_registration) || reentrant_events.size() != 1)
         return fail(18);
 
+    // A provider may withdraw itself from an AVAILABLE callback. Consumers must
+    // receive UNAVAILABLE before that nested unregister call returns.
+    std::vector<Event> nested_events;
+    ReentrantWithdrawal withdrawal{&registry, &provider_owner, &nested_events, false};
+    const uint64_t nested_subscription =
+        registry.observe_service(&second_consumer_owner, "org.example.nested", 1, 1,
+                                 &unregister_provider_on_available, &withdrawal);
+    if (!nested_subscription)
+        return fail(24);
+    const uint64_t nested_registration =
+        registry.register_service(&provider_owner, "org.example.nested", 1, &hotkey_api_v1, sizeof(hotkey_api_v1));
+    if (!nested_registration || !withdrawal.unregister_returned || nested_events.size() != 2 ||
+        nested_events[0].kind != KUA_EXTENSION_SERVICE_AVAILABLE ||
+        nested_events[1].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE ||
+        nested_events[0].registration != nested_registration ||
+        nested_events[1].registration != nested_registration)
+        return fail(25);
+
     // Owner teardown withdraws every remaining service and notifies matched consumers.
     registry.unregister_owner_services(&provider_owner);
     ExtensionServiceLookup absent{};
@@ -147,7 +182,8 @@ int main()
         return fail(23);
     if (!registry.unobserve_service(&first_consumer_owner, first_subscription) ||
         !registry.unobserve_service(&second_consumer_owner, second_subscription) ||
-        !registry.unobserve_service(&first_consumer_owner, late_subscription))
+        !registry.unobserve_service(&first_consumer_owner, late_subscription) ||
+        !registry.unobserve_service(&second_consumer_owner, nested_subscription))
         return fail(20);
     if (registry.unobserve_service(&first_consumer_owner, first_subscription))
         return fail(21);
