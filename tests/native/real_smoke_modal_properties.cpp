@@ -76,14 +76,14 @@ std::string lower(std::string value)
 
 bool notebook_matches(ModalState& s, uint64_t notebook)
 {
-    const int32_t count = s.host->ui_notebook_get_page_count(notebook);
+    const int32_t count = s.host->windows->ui_notebook_get_page_count(notebook);
     bool general = false, pin_functions = false, pin_map = false, clearances = false, pad_connections = false;
     char labels[640]{};
     size_t used = 0;
     for (int32_t i = 0; i < std::max<int32_t>(0, count); ++i) {
         char label[256]{};
         const int32_t read =
-            s.host->ui_notebook_get_page_text(notebook, static_cast<uint32_t>(i), label, sizeof(label));
+            s.host->windows->ui_notebook_get_page_text(notebook, static_cast<uint32_t>(i), label, sizeof(label));
         if (read <= 0)
             continue;
         const int written = std::snprintf(labels + used, sizeof(labels) - used, "%s%d:%s", used ? ";" : "", i, label);
@@ -114,11 +114,11 @@ uint64_t find_notebook(ModalState& s, uint64_t parent, unsigned depth, std::set<
     if (!parent || depth > 16 || !visited.insert(parent).second)
         return 0;
     char class_name[128]{};
-    if (s.host->ui_window_get_class_name(parent, class_name, sizeof(class_name)) > 0 &&
+    if (s.host->windows->ui_window_get_class_name(parent, class_name, sizeof(class_name)) > 0 &&
         std::strstr(class_name, "wxNotebook") && notebook_matches(s, parent))
         return parent;
     uint64_t children[128]{};
-    const int32_t count = s.host->ui_window_get_children(parent, children, 128);
+    const int32_t count = s.host->windows->ui_window_get_children(parent, children, 128);
     if (depth <= 2) {
         char details[160]{};
         std::snprintf(details, sizeof(details), "parent=%llu|depth=%u|child_count=%d|class=%s",
@@ -135,7 +135,7 @@ wxWeakRef<wxWindow> weak_dialog_for_handle(ModalState& s)
 {
     for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
         wxWindow* window = node->GetData();
-        if (window && s.host->ui_window_get_handle(window) == s.dialog)
+        if (window && s.host->windows->ui_window_get_handle(window) == s.dialog)
             return wxWeakRef<wxWindow>(window);
     }
     return {};
@@ -220,7 +220,7 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
     if (!s || !window)
         return;
     char class_name[128]{};
-    if (s->host->ui_window_get_class_name(window, class_name, sizeof(class_name)) <= 0)
+    if (s->host->windows->ui_window_get_class_name(window, class_name, sizeof(class_name)) <= 0)
         return;
 
     char event_details[320]{};
@@ -256,28 +256,28 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
     s->dialog = window;
     s->notebook = candidate_notebook;
     uint64_t top[128]{};
-    const int32_t count = s->host->ui_window_get_top_level_windows(s->frame, top, 128);
+    const int32_t count = s->host->windows->ui_window_get_top_level_windows(s->frame, top, 128);
     for (int32_t i = 0; i < std::min<int32_t>(count, 128); ++i)
         if (top[i] == window)
             s->top_level = true;
 
     s->dialog_window = weak_dialog_for_handle(*s);
     if (s->notebook) {
-        s->before = s->host->ui_notebook_get_page_count(s->notebook);
-        const int32_t old_selection = s->host->ui_notebook_get_selection(s->notebook);
-        s->page = s->host->ui_window_create(s->notebook, KUA_UI_WINDOW_PANEL, -1, "KUA Modal Properties Smoke", 0);
-        s->add = s->page ? s->host->ui_notebook_add_page(s->notebook, s->page, "KUA Extension", 1) : -1;
-        s->after = s->host->ui_notebook_get_page_count(s->notebook);
-        s->page_selection = s->host->ui_notebook_get_selection(s->notebook);
+        s->before = s->host->windows->ui_notebook_get_page_count(s->notebook);
+        const int32_t old_selection = s->host->windows->ui_notebook_get_selection(s->notebook);
+        s->page = s->host->windows->ui_window_create(s->notebook, KUA_UI_WINDOW_PANEL, -1, "KUA Modal Properties Smoke", 0);
+        s->add = s->page ? s->host->windows->ui_notebook_add_page(s->notebook, s->page, "KUA Extension", 1) : -1;
+        s->after = s->host->windows->ui_notebook_get_page_count(s->notebook);
+        s->page_selection = s->host->windows->ui_notebook_get_selection(s->notebook);
         if (s->add > 0 && s->after == s->before + 1) {
             char label[128]{};
-            s->label = s->host->ui_notebook_get_page_text(s->notebook, static_cast<uint32_t>(s->before), label,
+            s->label = s->host->windows->ui_notebook_get_page_text(s->notebook, static_cast<uint32_t>(s->before), label,
                                                           sizeof(label)) > 0 &&
                        std::strcmp(label, "KUA Extension") == 0;
         }
         if (old_selection >= 0) {
-            const int32_t set = s->host->ui_notebook_set_selection(s->notebook, old_selection);
-            s->restored = set > 0 && s->host->ui_notebook_get_selection(s->notebook) == old_selection ? 1 : -1;
+            const int32_t set = s->host->windows->ui_notebook_set_selection(s->notebook, old_selection);
+            s->restored = set > 0 && s->host->windows->ui_notebook_get_selection(s->notebook) == old_selection ? 1 : -1;
         }
     }
     // DIALOG_SHIM's close handler ends the real quasi-modal loop.
@@ -326,17 +326,17 @@ class ModalWatchdog final : public wxTimer
                 }
             }
 
-            const uint64_t handle = m_state.host->ui_window_get_handle(window);
+            const uint64_t handle = m_state.host->windows->ui_window_get_handle(window);
             char handle_class[128] = "not-registered";
             if (handle)
-                m_state.host->ui_window_get_class_name(handle, handle_class, sizeof(handle_class));
+                m_state.host->windows->ui_window_get_class_name(handle, handle_class, sizeof(handle_class));
 
             int32_t matching_notebook_pages = -1;
             if (handle) {
                 std::set<uint64_t> visited;
                 const uint64_t notebook = find_notebook(m_state, handle, 0, visited);
                 if (notebook)
-                    matching_notebook_pages = m_state.host->ui_notebook_get_page_count(notebook);
+                    matching_notebook_pages = m_state.host->windows->ui_notebook_get_page_count(notebook);
             }
 
             char details[768]{};
@@ -1015,7 +1015,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
     ModalCloseTimer close_timer(state);
     state.close_timer = &close_timer;
-    const uint64_t observer = state.host->ui_window_observe(frame_window, &on_modal_window, &state);
+    const uint64_t observer = state.host->windows->ui_window_observe(frame_window, &on_modal_window, &state);
     result.observer_registered = observer != 0;
     if (observer) {
         ModalWatchdog watchdog(state);
@@ -1113,12 +1113,12 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
         char class_name[128]{};
         result.dialog_stale =
-            state.dialog ? state.host->ui_window_get_class_name(state.dialog, class_name, sizeof(class_name)) : 0;
+            state.dialog ? state.host->windows->ui_window_get_class_name(state.dialog, class_name, sizeof(class_name)) : 0;
         result.notebook_stale =
-            state.notebook ? state.host->ui_window_get_class_name(state.notebook, class_name, sizeof(class_name)) : 0;
+            state.notebook ? state.host->windows->ui_window_get_class_name(state.notebook, class_name, sizeof(class_name)) : 0;
         result.page_stale =
-            state.page ? state.host->ui_window_get_class_name(state.page, class_name, sizeof(class_name)) : 0;
-        result.observer_removed = state.host->ui_window_unobserve(observer);
+            state.page ? state.host->windows->ui_window_get_class_name(state.page, class_name, sizeof(class_name)) : 0;
+        result.observer_removed = state.host->windows->ui_window_unobserve(observer);
     }
 
     frame->GetCanvas()->Refresh();
