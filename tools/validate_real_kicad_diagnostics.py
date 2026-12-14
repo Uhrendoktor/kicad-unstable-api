@@ -47,6 +47,18 @@ NATIVE_UI_FIELDS = (
     "aui_pane_invalids=1",
 )
 
+ACTION_DESCRIPTOR_FIELDS = (
+    "count_nonzero=1",
+    "descriptor=1",
+    "name=1",
+    "group=1",
+    "scope=1",
+    "flags=1",
+    "toolbar=1",
+    "reserved=1",
+    "invalids=1",
+)
+
 SUBMENU_FIELDS = (
     "append=1",
     "insert=1",
@@ -226,6 +238,12 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
     )
     _require_fields(editor, "overlay", overlay_lines, OVERLAY_FIELDS)
     _require_fields(editor, "native-ui-ready", matching, NATIVE_UI_FIELDS)
+
+    action_lines = _require_record(
+        editor, lines, f"action-descriptors-ready|editor={editor_kind}|",
+        "native action descriptors",
+    )
+    _require_fields(editor, "action descriptor", action_lines, ACTION_DESCRIPTOR_FIELDS)
 
     modal_lines = _require_record(
         editor,
