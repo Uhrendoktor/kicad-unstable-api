@@ -55,6 +55,7 @@ struct SmokeRuntime
     bool expect_aui_manager_destroy{};
     uint32_t editor_kind{KUA_EDITOR_UNKNOWN};
     uint64_t symbol_editor_root_handle{};
+    uint64_t symbol_editor_open_handle{};
     uint64_t symbol_editor_window_observer{};
     int32_t symbol_editor_destroying_events{};
     int32_t symbol_editor_root_stale{-2};
