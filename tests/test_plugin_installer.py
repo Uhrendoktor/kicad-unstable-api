@@ -248,6 +248,35 @@ class PluginInstallerTests(unittest.TestCase):
         confirm.assert_called_once_with()
         spawn.assert_not_called()
 
+    def test_automatic_close_requires_an_explicit_confirmation_callback(self) -> None:
+        self.install()
+        self.extension_path.write_bytes(b"extension-v2")
+        hosts = HostProcessSet((os.getpid(),))
+        with mock.patch.object(HostProcessSet, "verify", return_value=hosts):
+            with self.assertRaisesRegex(PluginInstallError, "requires a confirmation callback"):
+                schedule_plugin_install(
+                    install_dir=self.install_dir,
+                    proxy_dir=self.proxy_dir,
+                    kua_version="0.1.0",
+                    plugin_manifest=self.plugin_manifest,
+                    host_pids=[os.getpid()],
+                    modules=self.modules,
+                    suffix=self.suffix,
+                    close_kicad=True,
+                )
+
+    def test_automatic_uninstall_close_requires_an_explicit_confirmation_callback(self) -> None:
+        self.install()
+        hosts = HostProcessSet((os.getpid(),))
+        with mock.patch.object(HostProcessSet, "verify", return_value=hosts):
+            with self.assertRaisesRegex(PluginInstallError, "requires a confirmation callback"):
+                plugin.schedule_plugin_uninstall(
+                    install_dir=self.install_dir,
+                    plugin_manifest=self.plugin_manifest,
+                    host_pids=[os.getpid()],
+                    close_kicad=True,
+                )
+
     def test_trailing_zero_version_components_are_equivalent(self) -> None:
         self.assertEqual(NumericVersion.parse("v1.2.0"), NumericVersion.parse("1.2"))
         self.assertEqual(NumericVersion.parse("1.2.0.0"), NumericVersion.parse("1.2"))
