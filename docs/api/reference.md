@@ -367,9 +367,10 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 
 The action list is obtained from the owning editor KIFACE through its existing virtual `GetActions()`
 forwarder, not from ACTION_MANAGER registry methods. Enumerate with `ui_action_get_count`, then copy
-each entry immediately with `ui_action_get_descriptor`. The index is only an enumeration position and
-is not stable across reloads or KiCad builds; use the copied action name as the descriptive key and
-the copied numeric IDs only for display/diagnostics in the current build.
+each entry immediately with `ui_action_get_descriptor`. Null entries are skipped and duplicate native pointers
+are emitted once, in first-occurrence order. The index is only an enumeration position and is not stable
+across reloads or KiCad builds; use the copied action name as the descriptive key and the copied numeric
+IDs only for display/diagnostics in the current build.
 
 The descriptor exposes only copied scalar values from inline `TOOL_ACTION` getters: action/UI IDs,
 scope, activation/notification flags, toolbar-state flags, bitmap enum ID, and primary/alternate current
