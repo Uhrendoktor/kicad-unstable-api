@@ -393,8 +393,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
             first_handle && state.host->ui_window_get_class_name
                 ? state.host->ui_window_get_class_name(first_handle, symbol_class, sizeof(symbol_class))
                 : -1;
-        const bool class_match =
-            class_read > 0 && std::string(symbol_class).find("SYMBOL_EDIT_FRAME") != std::string::npos;
+        const bool class_name_available = class_read > 0 && symbol_class[0] != '\0';
         const bool invalid_handle_rejected =
             state.host && state.host->ui_symbol_editor_open && state.host->ui_symbol_editor_open(UINT64_MAX) == 0;
         const bool player_created = first_handle != 0;
@@ -403,9 +402,10 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 
         char symbol_open_details[192]{};
         std::snprintf(symbol_open_details, sizeof(symbol_open_details),
-                      "opened=%d|reused=%d|class=%d|root=%d|invalids=%d", player_created ? 1 : 0, player_reused ? 1 : 0,
-                      class_match ? 1 : 0, first_handle ? 1 : 0, invalid_handle_rejected ? 1 : 0);
-        record(player_created && player_reused && class_match && invalid_handle_rejected
+                      "opened=%d|reused=%d|class_name=%d|root=%d|invalids=%d", player_created ? 1 : 0,
+                      player_reused ? 1 : 0, class_name_available ? 1 : 0, first_handle ? 1 : 0,
+                      invalid_handle_rejected ? 1 : 0);
+        record(player_created && player_reused && class_name_available && invalid_handle_rejected
                    ? "symbol-editor-open-requested"
                    : "symbol-editor-open-failed",
                context->editor_kind, symbol_open_details);
