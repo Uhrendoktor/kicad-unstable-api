@@ -1,6 +1,7 @@
 #pragma once
 
 #include "kicad_unstable_api/extension_api.h"
+#include "kicad_unstable_api/kua.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -38,10 +39,10 @@ namespace kua::smoke
 #if defined(KUA_SMOKE_WITH_WX)
 inline wxWindow* context_window(const KUA_HostApi* host, const KUA_EditorContext* context)
 {
-    if (!host || !host->windows || !host->windows->ui_window_get_native_window || !context)
+    if (!host || !context)
         return nullptr;
 
-    return static_cast<wxWindow*>(host->windows->ui_window_get_native_window(context->editor_window));
+    return ::kua::editor_window(host, context).get();
 }
 
 inline EDA_DRAW_FRAME* context_draw_frame(const KUA_HostApi* host, const KUA_EditorContext* context)
