@@ -5,9 +5,12 @@
 ## Scope and boundary
 
 The current prototype exposes existing KiCad and wxWidgets behavior through `KUA_HostApi`, an
-in-process C ABI consumed by native extension modules loaded into KiCad. It does not implement an
-external IPC/RPC server/client or wire transport. This catalogue describes the native binding
-surface; an eventual out-of-process transport and typed conversion layer are separate future work.
+in-process C ABI consumed by native extension modules loaded into KiCad. The target architecture keeps
+KiCad C++ integration inside the per-build KUA host adapter: extension modules use KUA capabilities for
+KiCad functionality and do not link KiCad internals. C++ extensions may use wxWidgets directly for
+plugin-owned UI, using a borrowed editor `wxWindow*` and the matching wxWidgets binary configuration.
+They do not receive KiCad C++ object pointers or a KUA copy of wxWidgets. This catalogue describes the
+native-to-KUA mapping; an eventual out-of-process transport and typed conversion layer are separate future work.
 
 KUA does not implement Blocks, JLCPCB or Clippy features, workflows, business logic, metadata
 schemas or plugin UI.
