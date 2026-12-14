@@ -67,6 +67,13 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertEqual(set(documented), set(functions))
         self.assertNotIn("${", reference, "Unresolved documentation template placeholder")
 
+    def test_documented_host_function_counts_match_the_header(self) -> None:
+        count = len(host_api_function_names())
+        reference = REFERENCE.read_text(encoding="utf-8")
+        guide = GUIDE.read_text(encoding="utf-8")
+
+        self.assertIn(f"**Current surface:** {count} function pointers", reference)
+        self.assertIn(f"CTest checks all {count} host members", guide)
     def test_every_host_function_has_a_complete_doxygen_contract(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         start = source.index("typedef struct KUA_HostApi")
