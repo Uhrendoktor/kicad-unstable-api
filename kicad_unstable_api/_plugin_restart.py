@@ -1,8 +1,8 @@
 """User confirmation, graceful KiCad window closure, and restart discovery.
 
 The public KiCad IPC API does not expose an application-quit request. This
-module therefore uses platform window/application APIs to request the same
-graceful close the user would initiate from the window manager. It never
+module therefore uses platform window/application APIs to request a graceful
+close through the operating system or active window compositor. It never
 terminates a KiCad process.
 """
 
@@ -157,6 +157,14 @@ def confirm_kicad_restart(operation: str) -> bool:
     return _confirm_with_tkinter(_RESTART_TITLE, message)
 
 
+def _is_wayland_session() -> bool:
+    """Return whether this process was launched in a Wayland desktop session."""
+    environment = getattr(os, "environ", {})
+    return bool(environment.get("WAYLAND_DISPLAY")) or (
+        environment.get("XDG_SESSION_TYPE", "").casefold() == "wayland"
+    )
+
+
 def ensure_graceful_close_supported() -> None:
     """Fail before prompting if this platform cannot request normal window close."""
     if os.name == "nt":
@@ -166,22 +174,37 @@ def ensure_graceful_close_supported() -> None:
             raise PluginInstallError("Automatic KiCad close requires macOS osascript.")
         return
     if sys.platform.startswith("linux"):
-        if not os.environ.get("DISPLAY"):
+        # Prefer the compositor's Wayland window-control backend. A Wayland
+        # session can also expose XWayland, so retain the X11 path as a
+        # compatibility fallback for KiCad processes using XWayland.
+        if _is_wayland_session() and shutil.which("wdotool") is not None:
+            return
+
+        if not getattr(os, "environ", {}).get("DISPLAY"):
+            if _is_wayland_session():
+                raise PluginInstallError(
+                    "Automatic KiCad close on Linux Wayland requires wdotool with "
+                    "a backend supported by the active compositor. Install wdotool, "
+                    "or close KiCad manually and use restart_command to relaunch it "
+                    "after the worker finishes."
+                )
             raise PluginInstallError(
                 "Automatic KiCad close currently requires an X11 display. "
-                "On Wayland-only sessions, close KiCad manually and use "
-                "restart_command to relaunch it after the worker finishes."
+                "Close KiCad manually and use restart_command to relaunch it "
+                "after the worker finishes."
             )
         if shutil.which("xdotool") is None and shutil.which("wmctrl") is None:
             raise PluginInstallError(
-                "Automatic KiCad close on Linux requires xdotool or wmctrl. "
-                "Install one of them, or close KiCad manually and use "
-                "restart_command to relaunch it after the worker finishes."
+                "Automatic KiCad close on Linux requires wdotool for Wayland, or "
+                "xdotool/wmctrl for X11 and XWayland. Install a supported tool, "
+                "or close KiCad manually and use restart_command to relaunch it "
+                "after the worker finishes."
             )
         if shutil.which("xprop") is None:
             raise PluginInstallError(
-                "Automatic KiCad close on Linux requires xprop (usually provided "
-                "by x11-utils) so existing modal save dialogs can be left alone."
+                "Automatic KiCad close on Linux X11/XWayland requires xprop "
+                "(usually provided by x11-utils) so existing modal save dialogs "
+                "can be left alone."
             )
         return
     raise PluginInstallError(
@@ -341,13 +364,96 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
     )
 
 
+def _linux_wayland_windows_by_pid(
+    hosts: HostProcessSet,
+    *,
+    executable: str | None = None,
+) -> dict[int, list[str]]:
+    """Collect Wayland toplevel IDs for each recorded KiCad process using wdotool.
+
+    The compositor-specific backend is responsible for resolving native
+    Wayland windows. X11 window IDs are not valid inputs to this function.
+    """
+    wdotool = executable or shutil.which("wdotool")
+    if wdotool is None:
+        raise PluginInstallError(
+            "Automatic KiCad close on Wayland requires wdotool; close KiCad "
+            "manually and use restart_command to relaunch it after the worker finishes."
+        )
+
+    live_pids = [pid for pid in hosts.pids if _pid_is_alive(pid)]
+    windows: dict[int, list[str]] = {pid: [] for pid in live_pids}
+    for pid in live_pids:
+        try:
+            result = subprocess.run(
+                [wdotool, "search", "--pid", str(pid)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+        except OSError as exc:
+            raise PluginInstallError(
+                f"Cannot enumerate Wayland windows for KiCad process {pid}: {exc}"
+            ) from exc
+
+        if result.returncode not in (0, 1):
+            details = result.stderr.strip() or result.stdout.strip()
+            raise PluginInstallError(
+                f"wdotool could not enumerate Wayland windows for KiCad process {pid}"
+                + (f": {details}" if details else ".")
+            )
+        if result.returncode == 0:
+            # Search results are compositor-owned opaque IDs. Pass them back
+            # unchanged; unlike X11, they are not hexadecimal window handles.
+            windows[pid] = list(
+                dict.fromkeys(
+                    line.strip()
+                    for line in result.stdout.splitlines()
+                    if line.strip()
+                )
+            )
+
+    missing = [str(pid) for pid, entries in windows.items() if not entries]
+    if missing:
+        raise PluginInstallError(
+            "Cannot find a Wayland window for every KiCad process "
+            f"(missing PID(s): {', '.join(missing)}). No close requests were sent."
+        )
+
+    return windows
+
+
+def _request_linux_wayland_close(hosts: HostProcessSet, executable: str) -> None:
+    """Send compositor-mediated graceful close requests to recorded KiCad windows."""
+    windows = _linux_wayland_windows_by_pid(hosts, executable=executable)
+    # Complete discovery for every PID before sending the first request. This
+    # avoids a partial close if a process cannot be resolved by the compositor.
+    for pid, window_ids in windows.items():
+        for window_id in window_ids:
+            result = subprocess.run(
+                [executable, "windowclose", window_id],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode != 0 and _pid_is_alive(pid):
+                details = result.stderr.strip() or result.stdout.strip()
+                raise PluginInstallError(
+                    f"wdotool could not request a graceful close for KiCad process {pid}"
+                    + (f": {details}" if details else ".")
+                )
+
+
 def request_kicad_close(hosts: HostProcessSet) -> None:
     """Request a normal GUI close for every recorded KiCad process.
 
     Windows receives WM_CLOSE, macOS receives Command-Q through System Events,
-    and Linux X11 receives a window-manager close request. Linux filters out
-    WM_TRANSIENT_FOR dialogs before sending close requests. This is not a forced
-    process termination. Unsaved-document dialogs remain under the user's control.
+    Linux X11 receives a window-manager close request, and Linux Wayland uses
+    compositor-mediated close requests through wdotool. The X11 path filters
+    WM_TRANSIENT_FOR dialogs; Wayland backends may also report application
+    dialogs as toplevels. Every request is a normal close request, never a
+    forced process termination, and KiCad handles any close/save confirmation
+    it presents in response.
     """
     expected = hosts.expected_by_pid
     live_pids: list[int] = []
@@ -424,6 +530,18 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
         return
 
     if sys.platform.startswith("linux"):
+        if _is_wayland_session():
+            wdotool = shutil.which("wdotool")
+            if wdotool is not None:
+                _request_linux_wayland_close(hosts, wdotool)
+                return
+            if not getattr(os, "environ", {}).get("DISPLAY"):
+                raise PluginInstallError(
+                    "Automatic KiCad close on this Wayland session requires wdotool. "
+                    "No close requests were sent; close KiCad manually and use "
+                    "restart_command to relaunch it after the worker finishes."
+                )
+
         command, windows = _linux_windows_by_pid(hosts)
         if command == "none":
             return

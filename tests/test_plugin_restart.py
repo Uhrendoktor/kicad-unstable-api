@@ -170,6 +170,174 @@ class PluginRestartTests(unittest.TestCase):
 
         self.assertEqual(result, {1234: ["0x100000"]})
 
+    def test_wayland_preflight_accepts_wdotool_without_x11(self) -> None:
+        fake_os = SimpleNamespace(name="posix", environ={})
+        with (
+            mock.patch.object(_plugin_restart, "os", fake_os),
+            mock.patch.object(_plugin_restart.sys, "platform", "linux"),
+            mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
+            mock.patch.object(
+                _plugin_restart.shutil,
+                "which",
+                side_effect=lambda name: "/usr/bin/wdotool" if name == "wdotool" else None,
+            ),
+        ):
+            _plugin_restart.ensure_graceful_close_supported()
+
+    def test_wayland_preflight_requires_wdotool_without_xwayland(self) -> None:
+        fake_os = SimpleNamespace(name="posix", environ={})
+        with (
+            mock.patch.object(_plugin_restart, "os", fake_os),
+            mock.patch.object(_plugin_restart.sys, "platform", "linux"),
+            mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
+            mock.patch.object(_plugin_restart.shutil, "which", return_value=None),
+        ):
+            with self.assertRaisesRegex(
+                _plugin_restart.PluginInstallError,
+                "Wayland requires wdotool",
+            ):
+                _plugin_restart.ensure_graceful_close_supported()
+
+    def test_wayland_close_uses_wdotool_for_every_recorded_process(self) -> None:
+        hosts = HostProcessSet((1234, 5678))
+        fake_os = SimpleNamespace(name="posix", environ={})
+        results = [
+            subprocess.CompletedProcess(
+                ["wdotool", "search", "--pid", "1234"],
+                0,
+                stdout="wayland-window-a\nwayland-window-b\n",
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                ["wdotool", "search", "--pid", "5678"],
+                0,
+                stdout="wayland-window-c\n",
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                ["wdotool", "windowclose", "wayland-window-a"], 0, stdout="", stderr=""
+            ),
+            subprocess.CompletedProcess(
+                ["wdotool", "windowclose", "wayland-window-b"], 0, stdout="", stderr=""
+            ),
+            subprocess.CompletedProcess(
+                ["wdotool", "windowclose", "wayland-window-c"], 0, stdout="", stderr=""
+            ),
+        ]
+        with (
+            mock.patch.object(_plugin_restart, "os", fake_os),
+            mock.patch.object(_plugin_restart.sys, "platform", "linux"),
+            mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
+            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "verify_kicad_process"),
+            mock.patch.object(
+                _plugin_restart.shutil,
+                "which",
+                side_effect=lambda name: "/usr/bin/wdotool" if name == "wdotool" else None,
+            ),
+            mock.patch.object(
+                _plugin_restart.subprocess, "run", side_effect=results
+            ) as run,
+        ):
+            _plugin_restart.request_kicad_close(hosts)
+
+        self.assertEqual(
+            [call.args[0] for call in run.call_args_list],
+            [
+                ["/usr/bin/wdotool", "search", "--pid", "1234"],
+                ["/usr/bin/wdotool", "search", "--pid", "5678"],
+                ["/usr/bin/wdotool", "windowclose", "wayland-window-a"],
+                ["/usr/bin/wdotool", "windowclose", "wayland-window-b"],
+                ["/usr/bin/wdotool", "windowclose", "wayland-window-c"],
+            ],
+        )
+        self.assertTrue(all(call.kwargs == {
+            "check": False,
+            "capture_output": True,
+            "text": True,
+        } for call in run.call_args_list))
+
+    def test_wayland_missing_process_window_sends_no_close_requests(self) -> None:
+        hosts = HostProcessSet((1234, 5678))
+        fake_os = SimpleNamespace(name="posix", environ={})
+        results = [
+            subprocess.CompletedProcess(
+                ["wdotool", "search", "--pid", "1234"],
+                0,
+                stdout="wayland-window-a\n",
+                stderr="",
+            ),
+            subprocess.CompletedProcess(
+                ["wdotool", "search", "--pid", "5678"],
+                1,
+                stdout="",
+                stderr="",
+            ),
+        ]
+        with (
+            mock.patch.object(_plugin_restart, "os", fake_os),
+            mock.patch.object(_plugin_restart.sys, "platform", "linux"),
+            mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
+            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "verify_kicad_process"),
+            mock.patch.object(
+                _plugin_restart.shutil,
+                "which",
+                side_effect=lambda name: "/usr/bin/wdotool" if name == "wdotool" else None,
+            ),
+            mock.patch.object(
+                _plugin_restart.subprocess, "run", side_effect=results
+            ) as run,
+        ):
+            with self.assertRaisesRegex(
+                _plugin_restart.PluginInstallError,
+                r"missing PID\(s\): 5678",
+            ):
+                _plugin_restart.request_kicad_close(hosts)
+
+        self.assertEqual(run.call_count, 2)
+        self.assertTrue(
+            all(call.args[0][1] == "search" for call in run.call_args_list)
+        )
+
+    def test_wayland_session_can_fall_back_to_xwayland_tools(self) -> None:
+        hosts = HostProcessSet((1234,), ((1234, Path("/usr/bin/pcbnew")),))
+        fake_os = SimpleNamespace(name="posix", environ={"DISPLAY": ":0"})
+        completed = subprocess.CompletedProcess(
+            ["xdotool", "windowquit", "0x100001"], 0, stdout="", stderr=""
+        )
+        with (
+            mock.patch.object(_plugin_restart, "os", fake_os),
+            mock.patch.object(_plugin_restart.sys, "platform", "linux"),
+            mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
+            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "verify_kicad_process"),
+            mock.patch.object(
+                _plugin_restart.shutil,
+                "which",
+                side_effect=lambda name: {
+                    "wdotool": None,
+                    "xdotool": "/usr/bin/xdotool",
+                }.get(name),
+            ),
+            mock.patch.object(
+                _plugin_restart,
+                "_linux_windows_by_pid",
+                return_value=("xdotool", {1234: ["0x100001"]}),
+            ),
+            mock.patch.object(
+                _plugin_restart.subprocess, "run", return_value=completed
+            ) as run,
+        ):
+            _plugin_restart.request_kicad_close(hosts)
+
+        run.assert_called_once_with(
+            ["/usr/bin/xdotool", "windowquit", "0x100001"],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+
     def test_linux_close_sends_window_manager_close_requests(self) -> None:
         hosts = HostProcessSet((1234,), ((1234, Path("/usr/bin/pcbnew")),))
         fake_os = SimpleNamespace(name="posix")
