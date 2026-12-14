@@ -10,7 +10,9 @@ Use only on a disposable KiCad installation or integration runner.
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -25,6 +27,36 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from kicad_unstable_api import modloader
+
+
+def _kicad_settings_version(executable: Path) -> str:
+    """Return the matching KiCad major.minor settings directory from the editor binary."""
+    result = subprocess.run(
+        [str(executable), "--version"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    version_output = f"{result.stdout}\n{result.stderr}"
+    match = re.search(r"\b(\d+)\.(\d+)(?:\.\d+)?\b", version_output)
+    if result.returncode != 0 or not match:
+        raise RuntimeError(
+            f"Could not determine KiCad settings version from {executable} --version "
+            f"(exit={result.returncode}): {version_output.strip()}"
+        )
+    return f"{match.group(1)}.{match.group(2)}"
+
+
+def _write_cross_probe_api_profile(config_home: Path, settings_version: str) -> Path:
+    """Enable standalone IPC in a private KiCad config root without touching user settings."""
+    settings_file = config_home / settings_version / "kicad_common.json"
+    settings_file.parent.mkdir(parents=True, exist_ok=True)
+    settings_file.write_text(
+        json.dumps({"api": {"enable_server": True}, "meta": {"version": 7}}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return settings_file
 
 
 def stop_process(process: subprocess.Popen, grace_seconds: float = 10.0) -> None:
@@ -242,7 +274,9 @@ def run_editor_pair(
 ) -> None:
     """Run both editors together, staging startup before the standalone cross-probe IPC smoke."""
     entries: list[dict[str, object]] = []
+    config_root = Path(tempfile.mkdtemp(prefix="kua-cross-probe-config-"))
     try:
+        settings_version = _kicad_settings_version(install_specs[0][2])
         for index, (_, _, executable, editor_kind, arguments, label) in enumerate(install_specs):
             log_file = diagnostics_dir / f"{label}-extension.log"
             output_log = diagnostics_dir / f"{label}-process.log"
@@ -251,6 +285,12 @@ def run_editor_pair(
             environment["KICAD_ENABLE_WXTRACE"] = "1"
             environment["KUA_SMOKE_GRACEFUL_EXIT"] = "1"
             environment["KUA_SMOKE_PAIRED_CROSS_PROBE"] = "1"
+            # CROSS_PROBE_CLIENT only works when KiCad's standalone IPC server
+            # is enabled. Give each editor a private profile to avoid racing
+            # over shared settings or changing the runner user's preferences.
+            config_home = config_root / label
+            _write_cross_probe_api_profile(config_home, settings_version)
+            environment["KICAD_CONFIG_HOME"] = str(config_home)
             if os.environ.get("KUA_SMOKE_LD_DEBUG"):
                 environment["LD_DEBUG"] = "libs,files"
                 environment["LD_DEBUG_OUTPUT"] = str(output_log.with_suffix(".ld-debug"))
@@ -378,6 +418,7 @@ def run_editor_pair(
             process = entry["process"]
             stop_process(process)
             entry["output"].close()
+        shutil.rmtree(config_root, ignore_errors=True)
 
 
 def main() -> int:
