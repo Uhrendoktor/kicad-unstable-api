@@ -131,7 +131,7 @@ def _validate_install_manifest(payload: dict, path: Path) -> dict:
         not isinstance(suffix, str)
         or not suffix.startswith(".")
         or len(suffix) < 2
-        or any(character in suffix for character in ("/", "\\\\", "\\0"))
+        or any(character in suffix for character in ("/", chr(92), chr(0)))
     ):
         raise ModloaderError(f"KUA installation manifest has an invalid suffix: {path}")
 
@@ -142,17 +142,26 @@ def _validate_install_manifest(payload: dict, path: Path) -> dict:
     seen: set[str] = set()
     for item in modules:
         if not isinstance(item, dict):
-            raise ModloaderError(f"KUA installation manifest has an invalid module record: {path}")
+            raise ModloaderError(
+                f"KUA installation manifest has an invalid module record: {path}"
+            )
         module = item.get("module")
-        if module not in {"_eeschema", "_pcbnew"} or module in seen:
-            raise ModloaderError(f"KUA installation manifest has an invalid or duplicate module: {path}")
+        if not isinstance(module, str) or module not in {"_eeschema", "_pcbnew"}:
+            raise ModloaderError(f"KUA installation manifest has an invalid module: {path}")
+        if module in seen:
+            raise ModloaderError(f"KUA installation manifest contains duplicate modules: {path}")
         seen.add(module)
         if item.get("target") != f"{module}{suffix}":
             raise ModloaderError(f"KUA installation manifest has an unsafe target path: {path}")
         if item.get("backup") != f"{module}.original{suffix}":
             raise ModloaderError(f"KUA installation manifest has an unsafe backup path: {path}")
         proxy_source = item.get("proxy_source")
-        if not isinstance(proxy_source, str) or not proxy_source or not Path(proxy_source).is_absolute():
+        if (
+            not isinstance(proxy_source, str)
+            or not proxy_source
+            or chr(0) in proxy_source
+            or not Path(proxy_source).is_absolute()
+        ):
             raise ModloaderError(f"KUA installation manifest has an invalid proxy source: {path}")
         for key in ("original_sha256", "proxy_sha256"):
             digest = item.get(key)
@@ -161,7 +170,9 @@ def _validate_install_manifest(payload: dict, path: Path) -> dict:
                 or len(digest) != 64
                 or any(character not in "0123456789abcdef" for character in digest)
             ):
-                raise ModloaderError(f"KUA installation manifest has an invalid {key}: {path}")
+                raise ModloaderError(
+                    f"KUA installation manifest has an invalid {key}: {path}"
+                )
     return payload
 
 def install(
