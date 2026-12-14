@@ -209,7 +209,9 @@ def register_plugin(
         restart_command=restart_command,
         restart_cwd=restart_cwd,
         confirm_restart=(
-            (lambda: confirm_kicad_restart("install or update"))
+            (lambda: confirm_kicad_restart(
+                "Installing or updating KUA and this add-on's native modules"
+            ))
             if prompt_for_restart
             else None
         ),
@@ -284,7 +286,14 @@ def unregister_plugin(
         restart_command=restart_command,
         restart_cwd=restart_cwd,
         confirm_restart=(
-            (lambda: confirm_kicad_restart("uninstall"))
+            (lambda: confirm_kicad_restart(
+                "Removing this add-on's native modules"
+                + (
+                    " and restoring the original KiCad KIFACE modules"
+                    if uninstall_kua
+                    else ""
+                )
+            ))
             if prompt_for_restart
             else None
         ),
