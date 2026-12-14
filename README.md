@@ -24,6 +24,7 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 
 - [Native extension developer guide](docs/api/README.md)
 - [Complete host API reference](docs/api/reference.md)
+- [C11 ABI and C++17 SDK architecture (ADR 0001)](docs/adr/0001-c11-abi-cpp17-sdk.md)
 - [Python IPC plugin bootstrap](docs/api/python-plugin-bootstrap.md)
 - [Current capability catalogue and implementation gaps](docs/api-capability-catalog.md)
 - [Historical native validation evidence](docs/native-validation-history.md)
