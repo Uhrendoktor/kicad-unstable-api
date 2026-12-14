@@ -4,7 +4,7 @@ KUA loads native extension modules into the KiCad process through its experiment
 
 Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
 
-The public header is the IDE/Doxygen-facing contract: every `KUA_HostApi` function pointer and `KUA_ExtensionApi` lifecycle callback has its own Doxygen block with purpose, typical use, parameter meanings and return behavior. Public structs, their fields, callback typedefs, enum types and enum values are documented as well. Keep these comments synchronized with the function reference; CTest checks all 179 host members, parameter lists, lifecycle callbacks, struct fields and enum values for documentation coverage.
+The public header is the IDE/Doxygen-facing contract: every `KUA_HostApi` function pointer and `KUA_ExtensionApi` lifecycle callback has its own Doxygen block with purpose, typical use, parameter meanings and return behavior. Public structs, their fields, callback typedefs, enum types and enum values are documented as well. Keep these comments synchronized with the function reference; CTest checks all 184 host members, parameter lists, lifecycle callbacks, struct fields and enum values for documentation coverage.
 
 The API reference is checked by CTest: every function pointer declared in `KUA_HostApi` must appear exactly once in the function index. Update the reference and its test together whenever the public table changes.
 
@@ -130,16 +130,74 @@ semantics, GUI-thread requirements and handle ownership.
 
 1. **Discovery:** KUA scans the platform extension directory and looks for native modules with the platform suffix.
 2. **Entry point:** each module exports `KUA_GetExtension(uint32_t requested_abi)`. It returns a pointer to a static `KUA_ExtensionApi` descriptor for a supported ABI, or `NULL`. The host contains exceptions thrown by this entry point; an exception is logged and treated as a rejected module, which is unloaded.
-3. **Initialization:** KUA validates the descriptor, builds one host function table and calls `initialize(host)`. Return zero to reject the module; nonzero accepts it.
+3. **Initialization:** KUA validates the descriptor, builds a stable per-extension host function table and calls `initialize(host)`. Each table has an extension-scoped opaque `host->user_data` context for owner-attributed service operations. Return zero to reject the module; nonzero accepts it.
 4. **Editor ready:** `on_editor_window_created(context)` is called for primary Eeschema and PCB Editor frames, after their initial menu setup. It runs synchronously on the GUI thread. The context structure is callback-scoped.
 5. **Editor reset:** `on_editor_reset(editor_kind)` notifies the extension when the proxy observes a native editor reset.
 6. **Shutdown:** KUA stops normal queued callbacks, destroys its transient overlays, and calls extension `shutdown` callbacks in reverse load order. Native modules stay mapped until process exit because KiCad may retain code/RTTI references.
 
 Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*` address. Its native pointer fields are borrowed and must not be dereferenced or retained. The host function-table pointer is stable for the loaded process lifetime, but normal UI functions are disabled during shutdown. The PropertyGrid unbind function is the documented teardown exception.
 
+## Extension services
+
+Native extensions can expose versioned C function tables to other loaded extensions through the host-managed service registry. This is in-process communication; it is not IPC and does not expose KiCad or wxWidgets C++ objects.
+
+A provider publishes a service with `service_register(host->user_data, service_id, version, api, api_size)`. Service identifiers are unique, case-sensitive ASCII strings of at most 127 bytes containing letters, digits, dot, underscore or hyphen. Only one provider can publish a given identifier at a time. The provider owns its API table and must keep it valid until the registration is withdrawn.
+
+A consumer should subscribe before looking up an already-available service:
+
+```c
+static const KUA_HotkeyServiceV1* g_hotkeys;
+static uint64_t g_hotkey_subscription;
+
+static void on_hotkey_service(uint32_t event_kind, uint64_t registration,
+                              uint32_t service_version, const void* service_api,
+                              uint32_t service_api_size, void* user_data)
+{
+    (void) registration;
+    (void) user_data;
+
+    if (event_kind == KUA_EXTENSION_SERVICE_AVAILABLE &&
+        service_version == 1 &&
+        service_api_size >= sizeof(KUA_HotkeyServiceV1))
+        g_hotkeys = (const KUA_HotkeyServiceV1*) service_api;
+    else if (event_kind == KUA_EXTENSION_SERVICE_UNAVAILABLE)
+        g_hotkeys = NULL;
+}
+
+static int32_t initialize(const KUA_HostApi* host)
+{
+    uint64_t registration = 0;
+    uint32_t version = 0;
+    const void* api = NULL;
+    uint32_t api_size = 0;
+
+    g_hotkey_subscription = host->service_observe(
+        host->user_data, "org.example.hotkeys", 1, 1,
+        on_hotkey_service, NULL);
+    if (!g_hotkey_subscription)
+        return 0;
+
+    /* service_observe reports future transitions only. */
+    if (host->service_find(host->user_data, "org.example.hotkeys", 1, 1,
+                           &registration, &version, &api, &api_size) == 1 &&
+        version == 1 && api_size >= sizeof(KUA_HotkeyServiceV1))
+        g_hotkeys = (const KUA_HotkeyServiceV1*) api;
+
+    return 1;
+}
+```
+
+`KUA_HotkeyServiceV1` above represents a service-specific C struct defined by the provider, not a KUA built-in type. Service tables should start with a `struct_size` field and define their own versioned, C-compatible function signatures. Consumers must check the reported size before accessing appended service fields and must not pass KiCad/wxWidgets C++ objects through the table.
+
+Service availability callbacks are synchronous on the editor GUI thread. `service_observe` does not emit an initial event for a service that is already registered; call `service_find` after subscribing to obtain that initial state. If the provider registers later, the consumer receives AVAILABLE. Before a provider releases its table or service state, KUA withdraws its registrations and sends UNAVAILABLE to each consumer that received AVAILABLE. Consumers must clear their borrowed API pointer during that callback. All service-registry host calls and service API calls are GUI-thread-only in this initial implementation.
+
+The host automatically withdraws all services owned by an extension before invoking its `shutdown` callback, then removes that extension's subscriptions after the callback returns. Failed initialization also rolls back registrations and subscriptions. Extensions may explicitly unregister or unobserve earlier. Calls from one extension cannot unregister another extension's registration or subscription.
+
+Service operations are synchronous direct C calls. The registry does not marshal service-specific calls, define the provider's internal threading model, or sandbox native extensions. A provider should document each service function's thread and lifetime contract. Optional service availability is supported; manifest dependency declarations, load ordering and a general event bus are not part of this initial implementation.
+
 ## Threading and callbacks
 
-- Treat all functions that create, inspect or mutate wxWidgets/KiCad UI as GUI-thread-only.
+- Treat all functions that create, inspect or mutate wxWidgets/KiCad UI and all extension service-registry operations/service API calls as GUI-thread-only.
 - From a worker thread, use `post_to_gui(callback, user_data)`; the callback is deferred with wxWidgets `CallAfter`. It returns 1 when queued and 0 when rejected. A queued callback may be dropped once shutdown starts.
 - `post_to_gui` does not copy or own `user_data`; keep it alive until the callback runs or until your shutdown logic has made it irrelevant.
 - Window, menu, PropertyGrid and canvas input callbacks are synchronous on the GUI thread. Return promptly; do not block the editor.
