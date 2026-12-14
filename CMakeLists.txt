@@ -110,6 +110,14 @@ else()
     target_compile_options(kua_extension_api_c_test PRIVATE -Wall -Wextra -Wpedantic)
 endif()
 
+
+# Compile the public C11 example in the normal build. The C++/wxWidgets
+# example is compiled when the matching wxWidgets smoke configuration exists.
+add_subdirectory(examples/c)
+if(KUA_SMOKE_WITH_WX)
+    add_subdirectory(examples/cpp)
+endif()
+
 add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)
 add_test(NAME c_plugin_registration_macro COMMAND kua_plugin_macro_c_test)
 add_test(NAME cpp_plugin_registration_macro COMMAND kua_plugin_macro_cpp_test)
