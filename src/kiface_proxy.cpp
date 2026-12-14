@@ -97,7 +97,8 @@ struct OverlayState
 
 std::unordered_map<uint64_t, std::unique_ptr<OverlayState>> g_overlays;
 uint64_t g_next_overlay_handle = 1;
-struct EditorFrameState {
+struct EditorFrameState
+{
     EDA_DRAW_PANEL_GAL* canvas{};
     KIGFX::VIEW* view{};
     PGM_BASE* program{};
