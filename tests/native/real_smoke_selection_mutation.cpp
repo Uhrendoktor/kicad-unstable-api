@@ -32,7 +32,8 @@ namespace kua::smoke
 bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t editor_frame,
                                   const char* document_uuid, const char* expected_document_uuid_value,
                                   const char* expected_sheet_path_value, bool prerequisites_ok, bool* document_focus_ok,
-                                  bool* document_focus_items_ok)
+                                  bool* document_focus_items_ok, std::string* document_item_uuid_out,
+                                  std::string* document_item_class_out)
 {
     const std::string expected_document_uuid = expected_document_uuid_value ? expected_document_uuid_value : "";
     const std::string expected_sheet_path = expected_sheet_path_value ? expected_sheet_path_value : "";
@@ -123,6 +124,17 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
 
         if (!native_probe_item)
             fixture_ready = false;
+    }
+
+    // Export the actual native document item for the UUID/class lookup smoke test.
+    if (native_probe_item) {
+        if (document_item_uuid_out)
+            *document_item_uuid_out = native_probe_item->m_Uuid.AsStdString();
+        if (document_item_class_out) {
+            const wxString native_item_class_name = native_probe_item->GetClass();
+            const wxScopedCharBuffer class_utf8 = native_item_class_name.utf8_str();
+            *document_item_class_out = class_utf8.data() ? class_utf8.data() : "";
+        }
     }
 #else
     fixture_ready = false;

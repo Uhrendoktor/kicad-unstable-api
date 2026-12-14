@@ -39,5 +39,5 @@
  *   <board_commit.h>
  *
  * A declaration in a public header does not guarantee that a non-inline
- * implementation is exported from the binary. See docs/native-api-catalog.md.
+ * implementation is exported from the binary. See docs/api-capability-catalog.md.
  */

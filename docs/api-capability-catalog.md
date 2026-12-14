@@ -427,11 +427,16 @@ Implemented read-only baseline:
   distinguish point-selected/added/removed/cleared/property-modified messages. `ui_selection_unobserve(token)`
   removes one subscription; the timer stops after the last observer is removed and on frame/shutdown cleanup.
 
-  - These are read-only snapshots, not stable document or object handles. Project/document generation
-  identity, complete schematic hierarchy enumeration, UUID-qualified object lookup and mutable item
-  operations remain open.
+  - These are read-only snapshots, not stable document or object handles. Project/document generation identity,
+    complete schematic hierarchy enumeration, field/property access and mutable item operations remain open.
 
 Remaining editor/document work:
+- `ui_document_get_item_class(frame, document_uuid, sheet_path, item_uuid, buffer, capacity)` resolves one native
+  item UUID in the matching active board or schematic sheet and returns its runtime class name as copied UTF-8.
+  The call supports a length query and bounded truncation, rejects foreign document/sheet scopes, and returns no
+  native pointer. This is a narrow identity lookup; complete object enumeration, field access and hierarchy traversal
+  remain open.
+
 - `Editor.GetContext/GetActiveDocument/GetActiveTool/Activate()`
 - `Document.GetIdentity/GetPath/GetKind/GetProject/GetModifiedState(document)`
 - `Document.Save/Reload/Close(document, policy)`

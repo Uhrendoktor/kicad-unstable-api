@@ -3082,6 +3082,26 @@ typedef struct KUA_HostApi
     int32_t (*ui_document_focus_items)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                        const char* const* item_uuids, uint32_t item_count, double margin_fraction);
     /**
+     * @brief Copy the native runtime class name for a UUID-resolved document item.
+     * @details Resolves the item in the live board or active schematic screen and returns only its copied class name.
+     * Eeschema requires the exact full KIID path of the currently displayed sheet instance; PCB Editor requires an
+     * empty sheet_path. The function does not change selection, the active view or document-modified state. A null
+     * buffer with zero capacity is a valid length query; a supplied buffer is NUL-terminated and truncated to capacity
+     * minus one. No native item pointer or class object crosses the C ABI.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @param item_uuid KIID of an item in the supplied document and active sheet.
+     * @param buffer Optional UTF-8 output buffer; pass null only when capacity is zero.
+     * @param capacity Output buffer capacity in bytes, including the terminating NUL.
+     * @return Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length
+     * query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns 0 when a well-formed
+     * UUID is not found in the active document/sheet, without modifying the buffer. Returns -1 for invalid
+     * arguments/UUID/buffer, a mismatched document or sheet, an unavailable frame, or a calling-thread violation.
+     */
+    int32_t (*ui_document_get_item_class)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                          const char* item_uuid, char* buffer, uint32_t capacity);
+    /**
      * @brief Count actions registered by the native editor KIFACE.
      * @details Uses the proxy's existing virtual KIFACE::GetActions() forwarding path. It reads only the action list
      * for the KIFACE that owns editor_frame; it does not call ACTION_MANAGER registry methods or retain action

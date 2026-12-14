@@ -12,8 +12,10 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # loads it in real editors to exercise the production API implementation.
 # The live-editor fixture is split into domain translation units; keep
 # runtime callbacks/results in the shared support module and orchestration small.
+# This large integration fixture is built explicitly by the exact-source KiCad job;
+# ordinary configure/build/test cycles should not compile it as part of the default target.
 # [full-editor-validation] Recheck split fixture compile and pinned live editors.
-add_library(kua_real_smoke_extension MODULE
+add_library(kua_real_smoke_extension MODULE EXCLUDE_FROM_ALL
     tests/native/test_real_smoke_extension.cpp
     tests/native/real_smoke_test_support.cpp
     tests/native/real_smoke_document_view.cpp

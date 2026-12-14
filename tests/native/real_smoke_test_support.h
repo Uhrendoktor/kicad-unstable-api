@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/app.h>
@@ -102,7 +103,7 @@ struct DocumentViewResult
     bool view_layer_ops_ok{};
     bool view_layer_invalids_ok{};
     char selection_details[1024]{};
-    char document_summary_details[256]{};
+    char document_summary_details[768]{};
 };
 
 struct ActionDescriptorSmokeResult
@@ -305,7 +306,8 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime&, uint64_t 
 bool run_selection_mutation_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t editor_frame,
                                   const char* document_uuid, const char* expected_document_uuid,
                                   const char* expected_sheet_path, bool prerequisites_ok, bool* document_focus_ok,
-                                  bool* document_focus_items_ok);
+                                  bool* document_focus_items_ok, std::string* document_item_uuid,
+                                  std::string* document_item_class);
 WindowSmokeResult run_window_controls_smoke(SmokeRuntime&, uint64_t);
 AuiSmokeResult run_aui_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t, const WindowSmokeResult&);
 MenuSmokeResult run_menu_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);
