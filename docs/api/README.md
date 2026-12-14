@@ -423,7 +423,7 @@ KUA_DEFINE_PLUGIN_WITH_INIT(initialize, 0, 0, shutdown);
 
 Use `read_observed_total()` from a GUI-thread callback while `g_metrics` is non-NULL. The observer keeps the pointer's lifetime tracked: UNAVAILABLE clears it before the provider releases its table. If the consumer only needs one synchronous call, `read_total_once()` demonstrates the `service_find` path without storing the borrowed pointer. A `service_find` result is not safe to retain across event-loop dispatch unless the consumer has an observer for the same service/version range.
 
-Call `service_unobserve` before releasing callback `user_data` or state referenced by the callback. It returns `1` when removed, `0` for an unknown/foreign token and `-1` for invalid input, unavailable host context or a call off the GUI thread. KUA also removes an extension's remaining subscriptions after its `shutdown` callback returns.
+Call `service_unobserve` before releasing the callback or its `user_data`. It returns `1` when removed, `0` for an unknown/foreign token and `-1` for invalid input, unavailable host context or a call off the GUI thread. If you unobserve from inside that same callback, keep `user_data` alive until the current callback returns; unobserve prevents later invocations, not the return of the callback already on the stack. KUA also removes an extension's remaining subscriptions after its `shutdown` callback returns.
 
 ### Availability, reentrancy and ownership rules
 
