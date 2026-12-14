@@ -23,6 +23,8 @@ Do not bundle or load another wxWidgets runtime. The C++ extension does not
 include KiCad headers or link KiCad C++ libraries.
 
 The build creates a kua-plugin.toml beside each build tree's generated module
-directory. Install the generated native module through the normal KUA plugin
-manifest flow; do not copy it over a production KiCad installation while
-testing.
+directory. The repository's normal build compiles the C example; its
+KUA_SMOKE_WITH_WX configuration also compiles the C++ example against the
+configured wxWidgets runtime. Install the generated native module through the
+normal KUA plugin manifest flow; do not copy it over a production KiCad
+installation while testing.
