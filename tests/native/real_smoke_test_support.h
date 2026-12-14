@@ -196,6 +196,9 @@ struct CanvasInputSmokeResult
     bool right_click_generated{};
     bool key_generated{};
     bool right_down_seen{};
+    bool right_down_passthrough_seen{};
+    bool right_up_passthrough_seen{};
+    bool right_click_passthrough_reached_native{};
     bool popup_timer_started{};
     bool popup_timer_fired{};
     int32_t popup_result{-2};

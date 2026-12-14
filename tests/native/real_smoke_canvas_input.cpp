@@ -25,6 +25,7 @@ struct CanvasInputProbe
     uint64_t menu_handle{};
     wxTimer* popup_dismiss_timer{};
     int callback_count{};
+    int right_down_callback_count{};
     bool pointer_enter_seen{};
     bool pointer_leave_seen{};
     bool pointer_enter_coordinates_ok{};
@@ -37,6 +38,7 @@ struct CanvasNativeHandlerProbe
     int leave_count{};
     int motion_count{};
     int right_down_count{};
+    int right_up_count{};
     int key_down_count{};
 };
 
@@ -118,6 +120,12 @@ int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* eve
     }
 
     if (event->event_kind == KUA_UI_CANVAS_RIGHT_DOWN) {
+        ++probe->right_down_callback_count;
+        if (probe->right_down_callback_count > 1) {
+            probe->result.right_down_passthrough_seen = true;
+            return 0; // A second right-click must reach KiCad's native event chain.
+        }
+
         probe->result.right_down_seen = true;
         auto* timer = static_cast<CanvasPopupDismissTimer*>(probe->popup_dismiss_timer);
         if (!timer || !timer->Arm())
@@ -131,6 +139,11 @@ int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* eve
         probe->result.popup_timer_fired = timer->Fired();
         probe->result.right_down_consumed = true;
         return 1; // Explicitly consume the right-click after showing the menu.
+    }
+
+    if (event->event_kind == KUA_UI_CANVAS_RIGHT_UP) {
+        probe->result.right_up_passthrough_seen = true;
+        return 0; // The matching release must continue through native handlers.
     }
 
     if (event->event_kind == KUA_UI_CANVAS_KEY_DOWN && event->key_code == WXK_F13) {
@@ -228,9 +241,13 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         ++native_handlers.motion_count;
         event.Skip();
     };
-    auto on_right_down = [&native_handlers](wxMouseEvent& event) {
+    auto on_right_down = [&native_handlers](wxMouseEvent&) {
         ++native_handlers.right_down_count;
-        event.Skip();
+        // Stop at the downstream wx sentinel; do not open KiCad's actual context menu.
+    };
+    auto on_right_up = [&native_handlers](wxMouseEvent&) {
+        ++native_handlers.right_up_count;
+        // Stop at the downstream wx sentinel after KUA passes the event through.
     };
     auto on_key_down = [&native_handlers](wxKeyEvent& event) {
         ++native_handlers.key_down_count;
@@ -244,6 +261,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     canvas->Bind(wxEVT_LEAVE_WINDOW, on_leave);
     canvas->Bind(wxEVT_MOTION, on_motion);
     canvas->Bind(wxEVT_RIGHT_DOWN, on_right_down);
+    canvas->Bind(wxEVT_RIGHT_UP, on_right_up);
     canvas->Bind(wxEVT_KEY_DOWN, on_key_down);
 
     const uint64_t subscription = canvas_handle && menu_item > 0
@@ -309,6 +327,28 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         // The callback displays a real native wxMenu and uses the timer above
         // to send Escape into GTK's nested menu loop before returning.
         popup_dismiss_timer.StopDismissal();
+
+        // A separate right-click pair returns 0 from the KUA callback. Both
+        // down and up must reach the downstream native wx/KiCad event chain.
+        const int right_down_before_passthrough = native_handlers.right_down_count;
+        wxMouseEvent right_down_passthrough(wxEVT_RIGHT_DOWN);
+        right_down_passthrough.SetEventObject(canvas);
+        right_down_passthrough.SetPosition(usable_points[1]);
+        right_down_passthrough.SetRightDown(true);
+        canvas->ProcessWindowEvent(right_down_passthrough);
+        const bool right_down_passthrough_reached_native =
+            native_handlers.right_down_count == right_down_before_passthrough + 1;
+
+        const int right_up_before_passthrough = native_handlers.right_up_count;
+        wxMouseEvent right_up_passthrough(wxEVT_RIGHT_UP);
+        right_up_passthrough.SetEventObject(canvas);
+        right_up_passthrough.SetPosition(usable_points[1]);
+        canvas->ProcessWindowEvent(right_up_passthrough);
+        const bool right_up_passthrough_reached_native =
+            native_handlers.right_up_count == right_up_before_passthrough + 1;
+        result.right_click_passthrough_reached_native =
+            result.right_down_passthrough_seen && result.right_up_passthrough_seen &&
+            right_down_passthrough_reached_native && right_up_passthrough_reached_native;
         result.key_generated = false;
 
         canvas->SetFocus();
@@ -337,7 +377,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                               probe.pointer_leave_seen && probe.pointer_leave_coordinates_ok &&
                               leave_passed_to_native && right_down_dispatched && result.right_down_seen &&
                               result.popup_timer_started && result.popup_timer_fired && result.popup_result == 1 &&
-                              result.right_down_consumed && right_down_stopped_before_native && key_dispatched &&
+                              result.right_down_consumed && right_down_stopped_before_native &&
+                              result.right_click_passthrough_reached_native && key_dispatched &&
                               result.key_down_seen && result.key_down_consumed && key_stopped_before_native &&
                               result.unsubscribe_ok && result.stale_unsubscribe_result == -1 &&
                               moved_after_unsubscribe && result.callbacks_stopped;
@@ -347,9 +388,10 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     const bool leave_handler_removed = canvas->Unbind(wxEVT_LEAVE_WINDOW, on_leave);
     const bool motion_handler_removed = canvas->Unbind(wxEVT_MOTION, on_motion);
     const bool right_handler_removed = canvas->Unbind(wxEVT_RIGHT_DOWN, on_right_down);
+    const bool right_up_handler_removed = canvas->Unbind(wxEVT_RIGHT_UP, on_right_up);
     const bool key_handler_removed = canvas->Unbind(wxEVT_KEY_DOWN, on_key_down);
     native_handler_removed = enter_handler_removed && leave_handler_removed && motion_handler_removed &&
-                             right_handler_removed && key_handler_removed;
+                             right_handler_removed && right_up_handler_removed && key_handler_removed;
     result.input_ops_ok = result.input_ops_ok && native_handler_removed;
 
     const int32_t menu_destroyed = menu ? state.host->ui_menu_destroy(menu) : -1;
@@ -361,10 +403,11 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   "subscribed=%d|hit_test=%d|move=%d|coordinates=%d|pointer_enter=%d|pointer_leave=%d|"
                   "enter_coordinates=%d|leave_coordinates=%d|enter_passed=%d|leave_passed=%d|"
                   "enter_event_result=%d|leave_event_result=%d|right_down=%d|popup_timer=%d|"
-                  "popup_timer_fired=%d|popup_result=%d|right_consumed=%d|key_down=%d|"
+                  "popup_timer_fired=%d|popup_result=%d|right_consumed=%d|"
+                  "right_pass_down=%d|right_pass_up=%d|right_pass_native=%d|key_down=%d|"
                   "key_consumed=%d|unsubscribed=%d|stale_unsubscribe=%d|callbacks_stopped=%d|"
                   "mouse_move_generated=%d|right_click_generated=%d|key_generated=%d|"
-                  "native_motion=%d|native_right_down=%d|native_key_down=%d|handler_removed=%d|"
+                  "native_motion=%d|native_right_down=%d|native_right_up=%d|native_key_down=%d|handler_removed=%d|"
                   "menu_destroyed=%d|stale_menu=%d|callbacks=%d|input_ok=%d",
                   result.subscription_registered ? 1 : 0, result.hit_test_ok ? 1 : 0, result.pointer_move_seen ? 1 : 0,
                   result.pointer_coordinates_ok ? 1 : 0, probe.pointer_enter_seen ? 1 : 0,
@@ -372,11 +415,14 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   probe.pointer_leave_coordinates_ok ? 1 : 0, native_handlers.enter_count > 0 ? 1 : 0,
                   native_handlers.leave_count > 0 ? 1 : 0, enter_dispatch_result ? 1 : 0, leave_dispatch_result ? 1 : 0,
                   result.right_down_seen ? 1 : 0, result.popup_timer_started ? 1 : 0, result.popup_timer_fired ? 1 : 0,
-                  result.popup_result, result.right_down_consumed ? 1 : 0, result.key_down_seen ? 1 : 0,
+                  result.popup_result, result.right_down_consumed ? 1 : 0,
+                  result.right_down_passthrough_seen ? 1 : 0, result.right_up_passthrough_seen ? 1 : 0,
+                  result.right_click_passthrough_reached_native ? 1 : 0, result.key_down_seen ? 1 : 0,
                   result.key_down_consumed ? 1 : 0, result.unsubscribe_ok ? 1 : 0, result.stale_unsubscribe_result,
                   result.callbacks_stopped ? 1 : 0, result.mouse_move_generated ? 1 : 0,
                   result.right_click_generated ? 1 : 0, result.key_generated ? 1 : 0, native_handlers.motion_count,
-                  native_handlers.right_down_count, native_handlers.key_down_count, native_handler_removed ? 1 : 0,
+                  native_handlers.right_down_count, native_handlers.right_up_count, native_handlers.key_down_count,
+                  native_handler_removed ? 1 : 0,
                   menu_destroyed, stale_menu_count, probe.callback_count, result.input_ops_ok ? 1 : 0);
     record(result.input_ops_ok ? "canvas-input-smoke-ok" : "canvas-input-smoke-failed",
            context ? context->editor_kind : KUA_EDITOR_UNKNOWN, details);
