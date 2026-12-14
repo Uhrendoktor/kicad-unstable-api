@@ -141,11 +141,12 @@ DeferredRequest: TypeAlias = InstallRequest | UninstallRequest
 def _read_request(path: Path) -> dict:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise PluginInstallError(f"Cannot read deferred install request at {path}: {exc}") from exc
     if not isinstance(payload, dict):
         raise PluginInstallError("Deferred install request must be a JSON object.")
-    if payload.get("schema") != 1:
+    schema_version = payload.get("schema")
+    if type(schema_version) is not int or schema_version != 1:
         raise PluginInstallError("Unsupported deferred install request schema.")
     return payload
 
