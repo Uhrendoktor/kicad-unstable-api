@@ -1,4 +1,4 @@
-> **Status: legacy ABI reference.** C is no longer an extension-author language. The public extension API is moving to the safe Rust SDK; see [Rust extension development](README.md). This reference describes the current host table during the incremental migration.
+> **Status: legacy ABI reference.** C is no longer an extension-author language. The public extension API is moving to the safe Rust SDK; see [Rust extension development](rust.md). This reference describes the current host table during the incremental migration.
 
 # KUA Host API reference
 
