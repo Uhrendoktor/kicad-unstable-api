@@ -155,9 +155,8 @@ int main()
     // receive UNAVAILABLE before that nested unregister call returns.
     std::vector<Event> nested_events;
     ReentrantWithdrawal withdrawal{&registry, &provider_owner, &nested_events, false};
-    const uint64_t nested_subscription =
-        registry.observe_service(&second_consumer_owner, "org.example.nested", 1, 1,
-                                 &unregister_provider_on_available, &withdrawal);
+    const uint64_t nested_subscription = registry.observe_service(&second_consumer_owner, "org.example.nested", 1, 1,
+                                                                  &unregister_provider_on_available, &withdrawal);
     if (!nested_subscription)
         return fail(24);
     const uint64_t nested_registration =
@@ -165,8 +164,7 @@ int main()
     if (!nested_registration || !withdrawal.unregister_returned || nested_events.size() != 2 ||
         nested_events[0].kind != KUA_EXTENSION_SERVICE_AVAILABLE ||
         nested_events[1].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE ||
-        nested_events[0].registration != nested_registration ||
-        nested_events[1].registration != nested_registration)
+        nested_events[0].registration != nested_registration || nested_events[1].registration != nested_registration)
         return fail(25);
 
     // Owner teardown withdraws every remaining service and notifies matched consumers.
