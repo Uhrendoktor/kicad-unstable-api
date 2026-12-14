@@ -175,6 +175,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         with self.assertRaisesRegex(DiagnosticsValidationError, "right_pass_native=1"):
             validate_diagnostics(self.diagnostics_dir)
 
+    # Delivery is asserted via the downstream wx sentinel, not the dispatch return value.
     def test_rejects_missing_native_motion_after_unsubscribe(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
         content = path.read_text(encoding="utf-8").replace("|motion_after_unsubscribe_native=1", "")
