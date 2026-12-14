@@ -40,8 +40,7 @@ unsafe impl Sync for KUA_ExtensionApi {}
 unsafe impl Send for KUA_ExtensionApi {}
 
 /// Function-pointer type of the required KUA_GetExtension symbol.
-pub type KUA_GetExtensionApi =
-    unsafe extern "C" fn(requested_abi: u32) -> *const KUA_ExtensionApi;
+pub type KUA_GetExtensionApi = unsafe extern "C" fn(requested_abi: u32) -> *const KUA_ExtensionApi;
 
 /// Private view of the host table prefix consumed by the safe SDK.
 #[repr(C)]
