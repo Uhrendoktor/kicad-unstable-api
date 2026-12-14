@@ -140,8 +140,11 @@ def register_plugin(
     window, waits for all recorded processes to exit, applies the update, and
     starts the KiCad project manager again. KiCad's save prompts remain under
     the user's control. The automatic close path uses native Windows messages,
-    macOS System Events Command-Q scripting, or X11 window-manager tools on
-    Linux; Linux Wayland-only sessions must use manual-close mode.
+    macOS System Events Command-Q scripting, X11 window-manager tools, or the
+    compositor-backed wdotool command on Linux Wayland. On Wayland, wdotool
+    must be installed with a backend supported by the active compositor. If
+    it is unavailable, close KiCad manually and keep it closed until the worker
+    finishes.
 
     Example::
 
@@ -239,8 +242,9 @@ def unregister_plugin(
     process exits and removal succeeds, the worker restarts the KiCad project
     manager. The default is False: the user closes KiCad manually and keeps it
     closed until the worker finishes. The
-    automatic close path has the same Windows/macOS/X11 platform requirements
-    as register_plugin.
+    automatic close path has the same Windows/macOS/X11 and Wayland
+    requirements as register_plugin. Linux Wayland sessions require wdotool
+    with a backend supported by the active compositor.
 
     Example::
 
