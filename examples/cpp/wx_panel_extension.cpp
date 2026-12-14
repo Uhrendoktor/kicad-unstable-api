@@ -11,6 +11,7 @@
 
 #include <wx/button.h>
 #include <wx/dialog.h>
+#include <wx/panel.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 #include <wx/weakref.h>
@@ -87,13 +88,19 @@ void on_editor_window_created(const KUA_EditorContext* context)
         wxDefaultPosition, wxSize(320, 150));
 
     auto* layout = new wxBoxSizer(wxVERTICAL);
-    layout->Add(new wxStaticText(
-                    dialog, wxID_ANY,
-                    "This UI is built with wxWidgets directly."),
-                0, wxALL, 12);
+    auto* panel = new wxPanel(dialog, wxID_ANY);
+    auto* panel_layout = new wxBoxSizer(wxVERTICAL);
 
-    auto* button = new wxButton(dialog, wxID_ANY, "Click");
-    layout->Add(button, 0, wxLEFT | wxRIGHT | wxBOTTOM, 12);
+    panel_layout->Add(new wxStaticText(
+                          panel, wxID_ANY,
+                          "This panel and its controls use wxWidgets directly."),
+                      0, wxALL, 12);
+
+    auto* button = new wxButton(panel, wxID_ANY, "Click");
+    panel_layout->Add(button, 0, wxLEFT | wxRIGHT | wxBOTTOM, 12);
+    panel->SetSizer(panel_layout);
+
+    layout->Add(panel, 1, wxEXPAND | wxALL, 8);
     dialog->SetSizerAndFit(layout);
 
     button->Bind(wxEVT_BUTTON, &on_button);
