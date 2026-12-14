@@ -171,8 +171,10 @@ ambiguous-window rejection, command construction, and XWayland fallback. CI
 also starts a headless Sway compositor and a separate GTK Wayland client; it
 checks preflight, PID discovery, and delivery of the compositor close event.
 That smoke verifies the Sway IPC round trip, not KiCad's UI behavior or every
-compositor integration. Hyprland, KDE, and GNOME still require validation on
-the actual compositor releases being supported.
+compositor integration. Sway is the only Wayland compositor with a live
+end-to-end test in this repository. Hyprland and all wdotool-backed compositor
+routes are covered by mocked IPC/CLI tests only and need live validation before
+being treated as verified on a particular desktop release.
 
 By default, the worker restarts the KiCad project manager from the same
 installation after a successful transaction. This opens the manager; it does

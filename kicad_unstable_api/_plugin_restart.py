@@ -466,18 +466,21 @@ def _linux_sway_windows_by_pid(
         if not isinstance(node, dict):
             return
         pid = node.get("pid")
-        if type(pid) is int and pid in windows and node.get("type") in {"con", "floating_con"}:
+        is_kicad_window = (
+            type(pid) is int
+            and pid in windows
+            and node.get("type") in {"con", "floating_con"}
+        )
+        if is_kicad_window:
             properties = node.get("window_properties")
             transient_for = (
                 properties.get("transient_for")
                 if isinstance(properties, dict)
                 else None
             )
-            if transient_for not in (None, 0, "0", "0x0", "0x00000000"):
-                # Sway reports XWayland WM_TRANSIENT_FOR metadata. Do not
-                # send a close request to an already-open transient dialog.
-                pass
-            else:
+            # Leave XWayland dialogs alone; native dialogs are covered by the
+            # one-toplevel-per-process check below.
+            if transient_for in (None, 0, "0", "0x0", "0x00000000"):
                 container_id = node.get("id")
                 if type(container_id) is int and container_id > 0:
                     windows[pid].append(str(container_id))
@@ -711,12 +714,11 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
     """Request a normal GUI close for every recorded KiCad process.
 
     Windows receives WM_CLOSE, macOS receives Command-Q through System Events,
-    Linux X11 receives a window-manager close request. Wayland uses native
-    Sway/Hyprland IPC or a wdotool backend that proves PID filtering and close
-    support. Every Wayland process must have exactly one unambiguous toplevel;
-    otherwise no close request is sent. Every request is a normal close request, never a
-    forced process termination, and KiCad handles any close/save confirmation
-    it presents in response.
+    and Linux X11 receives a window-manager close request. Wayland uses native
+    Sway/Hyprland IPC or a wdotool backend that advertises PID filtering and
+    close support. Each process must map to exactly one unambiguous toplevel;
+    otherwise no close request is sent. Requests are graceful and never force
+    process termination, so KiCad handles any close/save confirmation itself.
     """
     expected = hosts.expected_by_pid
     live_pids: list[int] = []
