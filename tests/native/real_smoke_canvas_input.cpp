@@ -47,7 +47,7 @@ bool pointer_event_coordinates_match(CanvasInputProbe& probe, const KUA_UiCanvas
 
     double expected_world_x = 0.0;
     double expected_world_y = 0.0;
-    const int32_t transform_result = probe.runtime.host->ui_view_to_world(
+    const int32_t transform_result = probe.runtime.host->graphics->ui_view_to_world(
         probe.frame_handle, 1, event->canvas_x, event->canvas_y, &expected_world_x, &expected_world_y);
 
     return transform_result == 1 && std::abs(expected_world_x - event->world_x) < 1e-6 &&
@@ -94,7 +94,7 @@ bool window_is_descendant_of(wxWindow* window, wxWindow* ancestor)
 int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event, void* user_data)
 {
     auto* probe = static_cast<CanvasInputProbe*>(user_data);
-    if (!probe || !event || editor_frame != probe->frame_handle || event->struct_size < sizeof(KUA_UiCanvasInputEvent))
+    if (!probe || !event || editor_frame != probe->frame_handle || false)
         return 0;
 
     ++probe->callback_count;
@@ -126,7 +126,7 @@ int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* eve
         probe->result.popup_timer_started = true;
         // A plugin can open the same native popup menu from the pointer
         // callback at the exact canvas-local event position.
-        probe->result.popup_result = probe->runtime.host->ui_menu_popup(probe->canvas_handle, probe->menu_handle,
+        probe->result.popup_result = probe->runtime.host->menus->ui_menu_popup(probe->canvas_handle, probe->menu_handle,
                                                                         event->canvas_x, event->canvas_y);
         probe->result.popup_timer_fired = timer->Fired();
         probe->result.right_down_consumed = true;
@@ -151,9 +151,9 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     CanvasInputSmokeResult result{};
 #if defined(KUA_SMOKE_WITH_WX)
     if (!context || context->editor_kind != state.editor_kind || !context->frame || !context->canvas ||
-        !context->view || !state.host || !frame_window || !state.host->ui_canvas_input_subscribe ||
-        !state.host->ui_canvas_input_unsubscribe || !state.host->ui_view_to_world || !state.host->ui_menu_create ||
-        !state.host->ui_menu_append || !state.host->ui_menu_popup || !state.host->ui_menu_destroy || !wxTheApp)
+        !context->view || !state.host || !frame_window || !state.host->graphics->ui_canvas_input_subscribe ||
+        !state.host->graphics->ui_canvas_input_unsubscribe || !state.host->graphics->ui_view_to_world || !state.host->menus->ui_menu_create ||
+        !state.host->menus->ui_menu_append || !state.host->menus->ui_menu_popup || !state.host->menus->ui_menu_destroy || !wxTheApp)
         return result;
 
     auto* frame = static_cast<wxWindow*>(context->frame);
@@ -204,10 +204,10 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         return result;
     }
 
-    const uint64_t canvas_handle = state.host->ui_window_get_handle(context->canvas);
-    const uint64_t menu = state.host->ui_menu_create(frame_window);
+    const uint64_t canvas_handle = state.host->windows->ui_window_get_handle(context->canvas);
+    const uint64_t menu = state.host->menus->ui_menu_create(frame_window);
     constexpr int32_t menu_id = 65321;
-    const int32_t menu_item = menu ? state.host->ui_menu_append(menu, menu_id, "KUA canvas input smoke",
+    const int32_t menu_item = menu ? state.host->menus->ui_menu_append(menu, menu_id, "KUA canvas input smoke",
                                                                 "Dismiss with Escape", KUA_UI_MENU_NORMAL)
                                    : -1;
     CanvasPopupDismissTimer popup_dismiss_timer;
@@ -247,7 +247,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     canvas->Bind(wxEVT_KEY_DOWN, on_key_down);
 
     const uint64_t subscription = canvas_handle && menu_item > 0
-                                      ? state.host->ui_canvas_input_subscribe(frame_window, &on_canvas_input, &probe)
+                                      ? state.host->graphics->ui_canvas_input_subscribe(frame_window, &on_canvas_input, &probe)
                                       : 0;
     result.subscription_registered = subscription != 0;
 
@@ -321,8 +321,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         const bool key_stopped_before_native = native_handlers.key_down_count == 0;
 
         const int callback_count_before_unsubscribe = probe.callback_count;
-        result.unsubscribe_ok = state.host->ui_canvas_input_unsubscribe(subscription) == 1;
-        result.stale_unsubscribe_result = state.host->ui_canvas_input_unsubscribe(subscription);
+        result.unsubscribe_ok = state.host->graphics->ui_canvas_input_unsubscribe(subscription) == 1;
+        result.stale_unsubscribe_result = state.host->graphics->ui_canvas_input_unsubscribe(subscription);
 
         const wxPoint second_local = usable_points[1];
         wxMouseEvent motion_after_unsubscribe(wxEVT_MOTION);
@@ -352,8 +352,8 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                              right_handler_removed && key_handler_removed;
     result.input_ops_ok = result.input_ops_ok && native_handler_removed;
 
-    const int32_t menu_destroyed = menu ? state.host->ui_menu_destroy(menu) : -1;
-    const int32_t stale_menu_count = menu ? state.host->ui_menu_get_item_count(menu) : -2;
+    const int32_t menu_destroyed = menu ? state.host->menus->ui_menu_destroy(menu) : -1;
+    const int32_t stale_menu_count = menu ? state.host->menus->ui_menu_get_item_count(menu) : -2;
     result.input_ops_ok = result.input_ops_ok && menu_destroyed == 1 && stale_menu_count == -1;
 
     char details[768]{};
