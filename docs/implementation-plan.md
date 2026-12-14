@@ -26,7 +26,7 @@ Future boundary (not implemented)
     -> in-process KUA native bridge
 ```
 
-Keep KiCad C++ integration inside the per-build KUA host adapter. Extension modules use the C ABI for KiCad functionality and do not link against KiCad C++ internals. C++ extensions may use wxWidgets directly for plugin-owned UI through the documented borrowed-parent path, provided they match the wxWidgets binary configuration loaded by KiCad; KUA must not wrap wxWidgets. Expose curated capability-oriented KUA operations and opaque handles through the C ABI; design any future external transport as a separate boundary.
+Keep KiCad C++ integration inside the per-build KUA host adapter. Extension modules use the C ABI by default for KiCad functionality, especially high-churn/internal APIs. Direct KiCad dependencies are exceptional and require a documented, exported, low-churn public API plus deliberate exact-build coupling. C++ extensions may use wxWidgets directly for plugin-owned UI through the documented borrowed-parent path, provided they match the wxWidgets binary configuration loaded by KiCad; KUA must not wrap wxWidgets. Expose curated capability-oriented KUA operations and opaque handles through the C ABI; design any future external transport as a separate boundary.
 
 ## Native KiCad behavior required by the three projects
 
