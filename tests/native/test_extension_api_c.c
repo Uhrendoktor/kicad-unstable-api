@@ -382,10 +382,7 @@ static uint64_t bind_property_grid_changing_event(
     return grid != 0 && callback != NULL ? grid : 0;
 }
 
-static uint64_t open_symbol_editor(uint64_t eeschema_frame)
-{
-    return eeschema_frame == 7u ? 9u : 0u;
-}
+static uint64_t open_symbol_editor(uint64_t eeschema_frame) { return eeschema_frame == 7u ? 9u : 0u; }
 
 static void extension_shutdown(void)
 {
