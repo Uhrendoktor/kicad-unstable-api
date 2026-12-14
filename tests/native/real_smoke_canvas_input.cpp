@@ -374,17 +374,17 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
             native_handlers.motion_count == native_motion_before_unsubscribe + 1;
         result.callbacks_stopped = probe.callback_count == callback_count_before_unsubscribe;
 
-        result.input_ops_ok =
-            result.subscription_registered && motion_dispatched && motion_passed_to_native &&
-            result.pointer_move_seen && result.pointer_coordinates_ok && probe.pointer_enter_seen &&
-            probe.pointer_enter_coordinates_ok && enter_passed_to_native && probe.pointer_leave_seen &&
-            probe.pointer_leave_coordinates_ok && leave_passed_to_native && right_down_dispatched &&
-            result.right_down_seen && result.popup_timer_started && result.popup_timer_fired &&
-            result.popup_result == 1 && result.right_down_consumed && right_down_stopped_before_native &&
-            result.right_click_passthrough_reached_native && key_dispatched && result.key_down_seen &&
-            result.key_down_consumed && key_stopped_before_native && result.unsubscribe_ok &&
-            result.stale_unsubscribe_result == -1 && result.motion_after_unsubscribe_reached_native &&
-            result.callbacks_stopped;
+        result.input_ops_ok = result.subscription_registered && motion_dispatched && motion_passed_to_native &&
+                              result.pointer_move_seen && result.pointer_coordinates_ok && probe.pointer_enter_seen &&
+                              probe.pointer_enter_coordinates_ok && enter_passed_to_native &&
+                              probe.pointer_leave_seen && probe.pointer_leave_coordinates_ok &&
+                              leave_passed_to_native && right_down_dispatched && result.right_down_seen &&
+                              result.popup_timer_started && result.popup_timer_fired && result.popup_result == 1 &&
+                              result.right_down_consumed && right_down_stopped_before_native &&
+                              result.right_click_passthrough_reached_native && key_dispatched && result.key_down_seen &&
+                              result.key_down_consumed && key_stopped_before_native && result.unsubscribe_ok &&
+                              result.stale_unsubscribe_result == -1 && result.motion_after_unsubscribe_reached_native &&
+                              result.callbacks_stopped;
     }
 
     const bool enter_handler_removed = canvas->Unbind(wxEVT_ENTER_WINDOW, on_enter);
@@ -423,11 +423,11 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   result.right_up_passthrough_seen ? 1 : 0, result.right_click_passthrough_reached_native ? 1 : 0,
                   result.key_down_seen ? 1 : 0, result.key_down_consumed ? 1 : 0, result.unsubscribe_ok ? 1 : 0,
                   result.stale_unsubscribe_result, result.motion_after_unsubscribe_reached_native ? 1 : 0,
-                  result.callbacks_stopped ? 1 : 0,
-                  result.mouse_move_generated ? 1 : 0, result.right_click_generated ? 1 : 0,
-                  result.key_generated ? 1 : 0, native_handlers.motion_count, native_handlers.right_down_count,
-                  native_handlers.right_up_count, native_handlers.key_down_count, native_handler_removed ? 1 : 0,
-                  menu_destroyed, stale_menu_count, probe.callback_count, result.input_ops_ok ? 1 : 0);
+                  result.callbacks_stopped ? 1 : 0, result.mouse_move_generated ? 1 : 0,
+                  result.right_click_generated ? 1 : 0, result.key_generated ? 1 : 0, native_handlers.motion_count,
+                  native_handlers.right_down_count, native_handlers.right_up_count, native_handlers.key_down_count,
+                  native_handler_removed ? 1 : 0, menu_destroyed, stale_menu_count, probe.callback_count,
+                  result.input_ops_ok ? 1 : 0);
     record(result.input_ops_ok ? "canvas-input-smoke-ok" : "canvas-input-smoke-failed",
            context ? context->editor_kind : KUA_EDITOR_UNKNOWN, details);
 #else
