@@ -228,7 +228,7 @@ def _validate_extension_filename(name: object, source: Path) -> str:
 def _read_json_object(path: Path, description: str) -> dict:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise PluginInstallError(f"Cannot read {description} at {path}: {exc}") from exc
     if not isinstance(payload, dict):
         raise PluginInstallError(f"Invalid {description} at {path}: expected a JSON object.")
