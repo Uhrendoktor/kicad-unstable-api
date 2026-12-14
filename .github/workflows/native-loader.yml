@@ -314,7 +314,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
             -DKUA_SMOKE_WITH_WX=ON \
             -DKUA_KICAD_INCLUDE_DIRS="${KUA_KICAD_INCLUDE_DIRS}"
-          cmake --build build/smoke-extension --target kua_real_smoke_extension --parallel
+          cmake --build build/smoke-extension --target kua_real_smoke_extension kua_cpp_wxwidgets_example --parallel
           echo "Smoke extension compilation seconds: $(($(date +%s) - start))"
 
       # Exercise native APIs and graceful KIFACE teardown in both real editors.
