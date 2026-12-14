@@ -6,9 +6,9 @@ Start with this guide, then use the [host API reference](reference.md) and the [
 
 The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The current flat function table documented below is the prototype implementation; the capability-table redesign is not yet implemented.
 
-The public header is the IDE/Doxygen-facing contract. The current prototype documents its host function pointers, lifecycle callbacks, public structs/fields, callback typedefs and enum values. The target requirements are stricter: every public C and C++ declaration must document purpose, every argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
+The public header is the IDE/Doxygen-facing contract. The fixed v1 capability tables expose 184 operations. Each operation has a Doxygen block and the documentation inventory tests all operation parameters and return contracts. The target requirements are stricter: every public C and C++ declaration must document purpose, every argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
-The current documentation inventory is checked by the Python unit suite, not by a registered CTest target. Update the reference and its test together whenever the public API changes. The redesigned ABI must add checks for complete Doxygen coverage and working example/reference links.
+The documentation inventory is checked by the Python unit suite, not a registered CTest target. It verifies all 184 capability operations, each operation's Doxygen parameters and return documentation, and exact coverage in the function index. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
 
 ## What this API is — and is not
 
@@ -73,58 +73,44 @@ needs the host function table, define your initializer and use:
 KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, shutdown);
 ```
 
-The initializer must return nonzero to accept the module. Use it to validate
-required host capabilities and retain the process-lifetime `KUA_HostApi`
-pointer. The example below shows a complete extension that reads the active
+The initializer must return nonzero to accept the module. Check `abi_version` and the required non-NULL capability/function pointers, then retain the process-lifetime `KUA_HostApi` pointer. Fixed ABI v1 structures do not require per-field size checks. The example below shows a complete extension that reads the active
 document path:
 
 ```c
 #include <kicad_unstable_api/plugin_metadata.h>
 
-#include <stddef.h>
 #include <stdint.h>
 
-static const KUA_HostApi *g_host;
+static const KUA_HostApi* g_host;
 
-#define KUA_HAS_HOST_FIELD(host, field) \
-    ((host) != NULL && \
-     (host)->struct_size >= offsetof(KUA_HostApi, field) + sizeof((host)->field))
-
-static int32_t initialize(const KUA_HostApi *host)
+static int32_t initialize(const KUA_HostApi* host)
 {
     if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 ||
-        !KUA_HAS_HOST_FIELD(host, ui_document_get_path) ||
-        host->ui_window_get_handle == NULL ||
-        host->ui_document_get_path == NULL || host->log == NULL)
+        host->core == NULL || host->editor == NULL || host->windows == NULL ||
+        host->editor->ui_document_get_path == NULL)
         return 0;
 
     g_host = host;
     return 1;
 }
 
-static void on_editor_window_created(const KUA_EditorContext *context)
+static void on_editor_window_created(const KUA_EditorContext* context)
 {
-    uint64_t frame;
     char path[1024];
     int32_t length;
 
-    if (g_host == NULL || context == NULL ||
-        context->struct_size < sizeof(KUA_EditorContext))
+    if (g_host == NULL || context == NULL || context->editor_window == 0)
         return;
 
-    frame = g_host->ui_window_get_handle(context->frame);
-    if (frame == 0)
-        return;
-
-    length = g_host->ui_document_get_path(frame, path, (uint32_t) sizeof(path));
+    length = g_host->editor->ui_document_get_path(context->editor_window, path, (uint32_t)sizeof(path));
     if (length >= 0)
-        g_host->log(1, path);
+        g_host->core->log(1, path);
 }
 
 KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, 0);
 ```
 
-The public wrapper is C-compatible and can also be included from C++ modules.
+The public wrapper is C-compatible and can also be included from C++ modules. C++ extensions use the same capability tables for KiCad functionality and may obtain a borrowed wxWindow through `host->windows->ui_window_get_native_window`.
 Use the full [host API reference](reference.md) for function-specific
 semantics, GUI-thread requirements and handle ownership.
 
