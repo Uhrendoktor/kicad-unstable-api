@@ -30,9 +30,17 @@ from kicad_unstable_api import modloader
 
 
 def _kicad_settings_version(executable: Path) -> str:
-    """Return the matching KiCad major.minor settings directory from the editor binary."""
+    """Return the matching KiCad major.minor settings directory from kicad-cli."""
+    cli_executable = shutil.which("kicad-cli")
+    if not cli_executable:
+        sibling_cli = executable.parent / "kicad-cli"
+        if sibling_cli.is_file():
+            cli_executable = str(sibling_cli)
+    if not cli_executable:
+        raise RuntimeError("Could not locate kicad-cli to determine the KiCad settings version.")
+
     result = subprocess.run(
-        [str(executable), "--version"],
+        [cli_executable, "version"],
         capture_output=True,
         text=True,
         timeout=15,
@@ -42,7 +50,7 @@ def _kicad_settings_version(executable: Path) -> str:
     match = re.search(r"\b(\d+)\.(\d+)(?:\.\d+)?\b", version_output)
     if result.returncode != 0 or not match:
         raise RuntimeError(
-            f"Could not determine KiCad settings version from {executable} --version "
+            f"Could not determine KiCad settings version using {cli_executable} version "
             f"(exit={result.returncode}): {version_output.strip()}"
         )
     return f"{match.group(1)}.{match.group(2)}"
