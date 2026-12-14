@@ -31,9 +31,9 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
       - name: Test Rust workspace
-        run: cargo test --manifest-path rust/Cargo.toml --workspace
+        run: cargo test --locked --manifest-path rust/Cargo.toml --workspace
       - name: Build Rust extension cdylib
-        run: cargo build --manifest-path rust/Cargo.toml --release -p kua-rust-smoke-extension
+        run: cargo build --locked --manifest-path rust/Cargo.toml --release -p kua-rust-smoke-extension
       - name: Install pinned cbindgen
         run: cargo install cbindgen --version 0.29.2 --locked
       - name: Generate C header from Rust ABI definitions
