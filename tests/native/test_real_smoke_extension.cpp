@@ -185,8 +185,8 @@ int initialize(const KUA_HostApi* host)
         !host->ui_document_get_identity || !host->ui_document_get_item_class || !host->ui_document_is_modified ||
         !host->ui_selection_set_item_selected || !host->ui_selection_clear || !host->ui_view_set_scale ||
         !host->ui_view_set_center || !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
-        !host->ui_action_get_count || !host->ui_action_get_descriptor ||
-        !host->ui_property_grid_bind_changing_event || !host->ui_symbol_editor_open) {
+        !host->ui_action_get_count || !host->ui_action_get_descriptor || !host->ui_property_grid_bind_changing_event ||
+        !host->ui_symbol_editor_open) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
