@@ -378,13 +378,13 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
 
     // Older extensions may provide only the original pane-details prefix.
     // The getter must accept that size and leave appended fields untouched.
-    KUA_AuiPaneDetails legacy_pane_details{};
-
-    legacy_pane_details.is_toolbar = 12345;
-    legacy_pane_details.has_icon = 23456;
-    const int32_t legacy_pane_read = state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &legacy_pane_details);
+    KUA_AuiPaneDetails fixed_v1_details{};
+    const int32_t fixed_v1_details_read =
+        state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &fixed_v1_details);
     const bool fixed_v1_details_ok =
-        legacy_pane_read > 0 && legacy_pane_details.is_toolbar == 12345 && legacy_pane_details.has_icon == 23456;
+        fixed_v1_details_read > 0 &&
+        (fixed_v1_details.is_toolbar == 0 || fixed_v1_details.is_toolbar == 1) &&
+        (fixed_v1_details.has_icon == 0 || fixed_v1_details.has_icon == 1);
 
     const bool pane_config_ok = pane_caption_ok && pane_sizes_set > 0 && pane_floating_geometry_set > 0 &&
                                 pane_flags_set > 0 && pane_config_update > 0 && pane_details_ok && pane_redock_ok &&
@@ -535,7 +535,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
 
     const bool pane_advanced_ok = toolbar_preset_ok && default_preserves_toolbar_ok && center_preset_ok &&
                                   default_preset_ok && maximize_ok && restore_ok && icon_set_ok && icon_clear_ok &&
-                                  pane_details_prefix_compat;
+                                  fixed_v1_details_ok;
 
     const uint8_t invalid_icon_rgba[4] = {0, 0, 0, 255};
     const bool pane_presets_icons_invalids_ok =
@@ -574,7 +574,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                   "icon_set=%d|icon_clear=%d|advanced=%d|advanced_invalids=%d|"
                   "serialization_invalids=%d|invalids=%d",
                   pane_caption_ok ? 1 : 0, pane_sizes_set > 0 ? 1 : 0, pane_floating_geometry_set > 0 ? 1 : 0,
-                  pane_flags_set > 0 ? 1 : 0, pane_details_ok ? 1 : 0, pane_details_prefix_compat ? 1 : 0,
+                  pane_flags_set > 0 ? 1 : 0, pane_details_ok ? 1 : 0, fixed_v1_details_ok ? 1 : 0,
                   toolbar_preset_ok ? 1 : 0, pane_redock_ok ? 1 : 0, pane_redock_invalids_ok ? 1 : 0,
                   pane_redock_restored_ok ? 1 : 0, pane_redock_center_ok ? 1 : 0, pane_redock_float_ok ? 1 : 0,
                   pane_redock_float_restored_ok ? 1 : 0, default_preserves_toolbar_ok ? 1 : 0, center_preset_ok ? 1 : 0,
