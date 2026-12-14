@@ -4,7 +4,7 @@ KUA loads native extension modules into the KiCad process through its experiment
 
 Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
 
-The architectural choices behind the low-level C boundary and the C++17 authoring surface are recorded in [ADR 0001](../adr/0001-c11-abi-cpp17-sdk.md).
+The architectural choices behind the low-level C boundary and the native C++ authoring surface are recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md).
 
 The public header is the IDE/Doxygen-facing contract: every `KUA_HostApi` function pointer and `KUA_ExtensionApi` lifecycle callback has its own Doxygen block with purpose, typical use, parameter meanings and return behavior. Public structs, their fields, callback typedefs, enum types and enum values are documented as well. Keep these comments synchronized with the function reference; CTest checks all 183 host members, parameter lists, lifecycle callbacks, struct fields and enum values for documentation coverage.
 
