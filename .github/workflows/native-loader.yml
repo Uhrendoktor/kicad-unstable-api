@@ -657,13 +657,9 @@ jobs:
               feature_start,
           )
           symbol_open_smoke = original_smoke[feature_start:feature_end]
-          old_start = smoke.index(
-              "    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, \"1\") == 0 && wxTheApp && context->kiway)"
-          )
-          old_end = smoke.index(
-              "    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, \"1\") == 0 && wxTheApp)",
-              old_start,
-          )
+          old_marker = "    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, \"1\") == 0 && wxTheApp"
+          old_start = smoke.index(old_marker)
+          old_end = smoke.index(old_marker, old_start + len(old_marker))
           smoke = smoke[:old_start] + symbol_open_smoke + smoke[old_end:]
 
           feature_ready_start = original_smoke.index(
