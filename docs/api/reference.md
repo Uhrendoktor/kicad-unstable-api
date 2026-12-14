@@ -123,6 +123,13 @@ This section is normative for the integer result returned by each listed host-ta
 | --- | --- |
 | `host->ui_document_get_identity` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns `-1` for an invalid frame, unavailable document UUID, a null buffer with nonzero capacity, or a calling-thread violation. |
 
+### Selection mutation returning `1`, `0` or `-1`
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_selection_set_item_selected` | Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found, and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable editor view, or a calling-thread violation. |
+| `host->ui_selection_clear` | Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation. |
+
 ### Selection identity and observer results
 
 | Host-table member | Exact result semantics |
@@ -444,6 +451,8 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_selection_get_count` | Return the active native selection count. |
 | `host->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
 | `host->ui_selection_get_item_bounds` | Copy the selected item's native bounding box in world-space IU; distinguish items without a valid geometry box from a zero-area box through the `has_bounds` output. |
+| `host->ui_selection_set_item_selected` | Set or clear one native item using its UUID, root document UUID and (in Eeschema) the full currently active sheet-instance path; on an empty PCB board the root BOARD UUID is also accepted. Update native selected flags, selection-group membership and GAL highlight visibility without dispatching TOOL_MANAGER item-selection events. |
+| `host->ui_selection_clear` | Clear native selected flags, selection-group membership and GAL highlight visibility for the matching document and current sheet context; no TOOL_MANAGER cleared-selection event is dispatched. |
 | `host->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
 | `host->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 

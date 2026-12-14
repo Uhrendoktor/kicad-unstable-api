@@ -57,7 +57,6 @@
 #include <utility>
 #include <vector>
 
-
 #if defined(_WIN32)
 #define KUA_EXPORT __declspec(dllexport)
 #else
@@ -96,12 +95,24 @@ struct OverlayState
 
 std::unordered_map<uint64_t, std::unique_ptr<OverlayState>> g_overlays;
 uint64_t g_next_overlay_handle = 1;
-struct EditorFrameState { EDA_DRAW_PANEL_GAL* canvas{}; KIGFX::VIEW* view{}; };
+struct EditorFrameState
+{
+    EDA_DRAW_PANEL_GAL* canvas{};
+    KIGFX::VIEW* view{};
+};
 std::unordered_map<void*, EditorFrameState> g_editor_frames;
 // Symbol Editor roots are KIWAY_PLAYER windows, not EDA_DRAW_FRAME instances.
 std::unordered_set<wxWindow*> g_symbol_editor_frames;
 
-enum class UiHandleKind { Window, Sizer, MenuBar, Menu, AuiManager, PropertyGrid };
+enum class UiHandleKind
+{
+    Window,
+    Sizer,
+    MenuBar,
+    Menu,
+    AuiManager,
+    PropertyGrid
+};
 
 // Private event kind used only to share lifetime-safe binding-token cleanup.
 struct UiHandleEntry
@@ -478,8 +489,7 @@ void forget_ui_window_tree(wxWindow* window)
 
 bool window_belongs_to_editor(wxWindow* window, wxWindow* editor_frame)
 {
-    for (wxWindow* current = window; current; current = current->GetParent())
-    {
+    for (wxWindow* current = window; current; current = current->GetParent()) {
         if (current == editor_frame)
             return true;
     }
@@ -488,26 +498,21 @@ bool window_belongs_to_editor(wxWindow* window, wxWindow* editor_frame)
 
 class KuaWindowEventFilter final : public wxEventFilter
 {
-public:
+  public:
     int FilterEvent(wxEvent& event) override
     {
         uint32_t event_kind = 0;
         bool destroying = false;
 
-        if (event.GetEventType() == wxEVT_SHOW)
-        {
+        if (event.GetEventType() == wxEVT_SHOW) {
             auto* show_event = dynamic_cast<wxShowEvent*>(&event);
             if (!show_event)
                 return Event_Skip;
             event_kind = show_event->IsShown() ? KUA_UI_WINDOW_SHOWN : KUA_UI_WINDOW_HIDDEN;
-        }
-        else if (event.GetEventType() == wxEVT_DESTROY)
-        {
+        } else if (event.GetEventType() == wxEVT_DESTROY) {
             event_kind = KUA_UI_WINDOW_DESTROYING;
             destroying = true;
-        }
-        else
-        {
+        } else {
             return Event_Skip;
         }
 
@@ -520,8 +525,7 @@ public:
 
         std::vector<WindowObserverEntry> observers;
         observers.reserve(g_window_observers.size());
-        for (const auto& [handle, observer] : g_window_observers)
-        {
+        for (const auto& [handle, observer] : g_window_observers) {
             (void)handle;
             if (window_belongs_to_editor(window, observer.frame))
                 observers.push_back(observer);
@@ -538,11 +542,10 @@ public:
         if (destroying)
             invalidate_ui_owner_handles(window);
 
-        for (const WindowObserverEntry& observer : observers)
-        {
-            const uint64_t window_handle = destroying
-                ? register_ui_handle(window, UiHandleKind::Window, observer.frame, window)
-                : register_ui_window(window, observer.frame);
+        for (const WindowObserverEntry& observer : observers) {
+            const uint64_t window_handle =
+                destroying ? register_ui_handle(window, UiHandleKind::Window, observer.frame, window)
+                           : register_ui_window(window, observer.frame);
             if (observer.callback && window_handle)
                 kua::proxy_internal::detail::invoke_extension_callback("window observer", observer.callback,
                                                                        window_handle, event_kind, observer.user_data);
@@ -928,8 +931,7 @@ void clear_window_observers_for_frame(wxWindow* frame)
     if (!frame)
         return;
 
-    for (auto it = g_window_observers.begin(); it != g_window_observers.end();)
-    {
+    for (auto it = g_window_observers.begin(); it != g_window_observers.end();) {
         if (it->second.frame == frame)
             it = g_window_observers.erase(it);
         else
@@ -947,8 +949,7 @@ uint64_t ui_window_get_handle(void* borrowed_window)
         return 0;
 
     auto* window = static_cast<wxWindow*>(borrowed_window);
-    for (const auto& [frame, state] : g_editor_frames)
-    {
+    for (const auto& [frame, state] : g_editor_frames) {
         (void)state;
         auto* editor_frame = static_cast<wxWindow*>(frame);
         if (window_belongs_to_editor(window, editor_frame))
@@ -963,8 +964,7 @@ uint64_t ui_window_get_handle(void* borrowed_window)
     return 0;
 }
 
-uint64_t ui_window_create(uint64_t parent_handle, uint32_t kind, int32_t id,
-                          const char* text, int32_t style)
+uint64_t ui_window_create(uint64_t parent_handle, uint32_t kind, int32_t id, const char* text, int32_t style)
 {
     if (!on_gui_thread())
         return 0;
@@ -1001,8 +1001,7 @@ int32_t ui_window_get_children(uint64_t parent_handle, uint64_t* handles, uint32
 
     const wxWindowList& children = parent->GetChildren();
     int32_t count = 0;
-    for (wxWindowList::compatibility_iterator node = children.GetFirst(); node; node = node->GetNext())
-    {
+    for (wxWindowList::compatibility_iterator node = children.GetFirst(); node; node = node->GetNext()) {
         if (handles && static_cast<uint32_t>(count) < capacity)
             handles[count] = register_ui_window(node->GetData(), g_ui_handles[parent_handle].frame);
         ++count;
@@ -1010,8 +1009,7 @@ int32_t ui_window_get_children(uint64_t parent_handle, uint64_t* handles, uint32
     return count;
 }
 
-int32_t ui_window_get_top_level_windows(uint64_t editor_frame_handle,
-                                            uint64_t* handles, uint32_t capacity)
+int32_t ui_window_get_top_level_windows(uint64_t editor_frame_handle, uint64_t* handles, uint32_t capacity)
 {
     if (!on_gui_thread())
         return -1;
@@ -1020,9 +1018,7 @@ int32_t ui_window_get_top_level_windows(uint64_t editor_frame_handle,
         return -1;
 
     int32_t count = 0;
-    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst();
-         node; node = node->GetNext())
-    {
+    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
         wxWindow* window = node->GetData();
         if (!window_belongs_to_editor(window, editor_frame))
             continue;
@@ -1033,8 +1029,7 @@ int32_t ui_window_get_top_level_windows(uint64_t editor_frame_handle,
     return count;
 }
 
-uint64_t ui_window_observe(uint64_t editor_frame_handle,
-                           KUA_UiWindowEventCallback callback, void* user_data)
+uint64_t ui_window_observe(uint64_t editor_frame_handle, KUA_UiWindowEventCallback callback, void* user_data)
 {
     if (!on_gui_thread() || !callback)
         return 0;
@@ -1045,8 +1040,7 @@ uint64_t ui_window_observe(uint64_t editor_frame_handle,
     const uint64_t observer = allocate_ui_token();
     const bool first_observer = g_window_observers.empty();
     g_window_observers.emplace(observer, WindowObserverEntry{frame, callback, user_data});
-    if (first_observer && !g_window_event_filter_installed)
-    {
+    if (first_observer && !g_window_event_filter_installed) {
         wxEvtHandler::AddFilter(&g_window_event_filter);
         g_window_event_filter_installed = true;
     }
@@ -1218,8 +1212,7 @@ int32_t ui_selection_unobserve(uint64_t observer_token)
     return 1;
 }
 
-uint64_t ui_sizer_create(uint32_t kind, int32_t orientation,
-                         int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
+uint64_t ui_sizer_create(uint32_t kind, int32_t orientation, int32_t rows, int32_t cols, int32_t vgap, int32_t hgap)
 {
     if (!on_gui_thread())
         return 0;
@@ -1232,11 +1225,9 @@ void set_sizer_owner_recursive(wxSizer* sizer, wxWindow* owner_window, void* fra
     if (!sizer)
         return;
 
-    for (auto& [handle, entry] : g_ui_handles)
-    {
+    for (auto& [handle, entry] : g_ui_handles) {
         (void)handle;
-        if (entry.kind == UiHandleKind::Sizer && entry.pointer == sizer)
-        {
+        if (entry.kind == UiHandleKind::Sizer && entry.pointer == sizer) {
             entry.owner_window = owner_window;
             entry.frame = frame;
             break;
@@ -1244,9 +1235,7 @@ void set_sizer_owner_recursive(wxSizer* sizer, wxWindow* owner_window, void* fra
     }
 
     const wxSizerItemList& children = sizer->GetChildren();
-    for (wxSizerItemList::compatibility_iterator node = children.GetFirst();
-         node; node = node->GetNext())
-    {
+    for (wxSizerItemList::compatibility_iterator node = children.GetFirst(); node; node = node->GetNext()) {
         wxSizerItem* item = node->GetData();
         if (item && item->IsSizer())
             set_sizer_owner_recursive(item->GetSizer(), owner_window, frame);
@@ -1260,9 +1249,7 @@ void forget_ui_sizer_tree_handles(wxSizer* sizer)
 
     std::vector<wxSizer*> child_sizers;
     const wxSizerItemList& children = sizer->GetChildren();
-    for (wxSizerItemList::compatibility_iterator node = children.GetFirst();
-         node; node = node->GetNext())
-    {
+    for (wxSizerItemList::compatibility_iterator node = children.GetFirst(); node; node = node->GetNext()) {
         wxSizerItem* item = node->GetData();
         if (item && item->IsSizer())
             child_sizers.push_back(item->GetSizer());
@@ -1271,8 +1258,7 @@ void forget_ui_sizer_tree_handles(wxSizer* sizer)
     for (wxSizer* child : child_sizers)
         forget_ui_sizer_tree_handles(child);
 
-    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();)
-    {
+    for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if (it->second.kind == UiHandleKind::Sizer && it->second.pointer == sizer)
             it = g_ui_handles.erase(it);
         else
@@ -1280,8 +1266,7 @@ void forget_ui_sizer_tree_handles(wxSizer* sizer)
     }
 }
 
-int32_t ui_notebook_add_page(uint64_t notebook_handle, uint64_t page_handle,
-                             const char* label, int32_t select)
+int32_t ui_notebook_add_page(uint64_t notebook_handle, uint64_t page_handle, const char* label, int32_t select)
 {
     wxNotebook* notebook = nullptr;
     wxWindow* page = nullptr;
@@ -1291,8 +1276,8 @@ int32_t ui_notebook_add_page(uint64_t notebook_handle, uint64_t page_handle,
     return kua::proxy_internal::native_notebook_add_page(notebook, page, label, select);
 }
 
-int32_t ui_notebook_insert_page(uint64_t notebook_handle, uint32_t index, uint64_t page_handle,
-                                const char* label, int32_t select)
+int32_t ui_notebook_insert_page(uint64_t notebook_handle, uint32_t index, uint64_t page_handle, const char* label,
+                                int32_t select)
 {
     wxNotebook* notebook = nullptr;
     wxWindow* page = nullptr;
@@ -1329,17 +1314,17 @@ uint64_t ui_menu_bar_get(uint64_t frame_handle)
         return 0;
     wxWindow* window = find_ui_window(frame_handle);
     auto* frame = dynamic_cast<wxFrame*>(window);
-    return frame ? register_ui_handle(frame->GetMenuBar(), UiHandleKind::MenuBar,
-                                      g_ui_handles[frame_handle].frame, frame) : 0;
+    return frame
+               ? register_ui_handle(frame->GetMenuBar(), UiHandleKind::MenuBar, g_ui_handles[frame_handle].frame, frame)
+               : 0;
 }
 
 uint64_t ui_menu_create(uint64_t frame_handle)
 {
     if (!on_gui_thread() || !find_ui_window(frame_handle))
         return 0;
-    const uint64_t handle = register_ui_handle(
-        new wxMenu(), UiHandleKind::Menu,
-        g_ui_handles[frame_handle].frame, find_ui_window(frame_handle));
+    const uint64_t handle = register_ui_handle(new wxMenu(), UiHandleKind::Menu, g_ui_handles[frame_handle].frame,
+                                               find_ui_window(frame_handle));
     if (UiHandleEntry* entry = find_ui_handle(handle, UiHandleKind::Menu))
         entry->menu_owned = true;
     return handle;
@@ -1350,10 +1335,8 @@ UiHandleEntry* find_menu_handle_by_pointer(wxMenu* menu, uint64_t* handle_out)
     if (!menu || !handle_out)
         return nullptr;
 
-    for (auto& [handle, entry] : g_ui_handles)
-    {
-        if (entry.kind == UiHandleKind::Menu && entry.pointer == menu)
-        {
+    for (auto& [handle, entry] : g_ui_handles) {
+        if (entry.kind == UiHandleKind::Menu && entry.pointer == menu) {
             *handle_out = handle;
             return &entry;
         }
@@ -1372,9 +1355,7 @@ int32_t ui_menu_destroy(uint64_t menu_handle)
         return -1;
 
     auto* menu = static_cast<wxMenu*>(it->second.pointer);
-    if (it->second.menu_attached || it->second.menu_parent != 0 ||
-        menu->IsAttached() || menu->GetParent())
-    {
+    if (it->second.menu_attached || it->second.menu_parent != 0 || menu->IsAttached() || menu->GetParent()) {
         it->second.menu_attached = true;
         return -1;
     }
@@ -1440,9 +1421,7 @@ int32_t ui_menu_delete(uint64_t menu_handle, int32_t id)
 
     uint64_t submenu_handle = 0;
     UiHandleEntry* submenu_entry = find_menu_handle_by_pointer(submenu, &submenu_handle);
-    if (submenu_entry && submenu_entry->menu_owned &&
-        submenu_entry->menu_parent == menu_handle)
-    {
+    if (submenu_entry && submenu_entry->menu_owned && submenu_entry->menu_parent == menu_handle) {
         if (!menu->Delete(item))
             return -1;
 
@@ -1451,8 +1430,7 @@ int32_t ui_menu_delete(uint64_t menu_handle, int32_t id)
         return 1;
     }
 
-    if (submenu_entry)
-    {
+    if (submenu_entry) {
         erase_menu_descendant_handles(submenu_handle);
         g_ui_handles.erase(submenu_handle);
     }
@@ -1463,14 +1441,11 @@ int32_t ui_menu_delete(uint64_t menu_handle, int32_t id)
 int32_t valid_submenu_label(const char* label, const char* help)
 {
     constexpr size_t kMaxMenuTextBytes = 4096;
-    return label && std::strlen(label) <= kMaxMenuTextBytes &&
-           (!help || std::strlen(help) <= kMaxMenuTextBytes);
+    return label && std::strlen(label) <= kMaxMenuTextBytes && (!help || std::strlen(help) <= kMaxMenuTextBytes);
 }
 
-int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_handle,
-                                int32_t id, const char* label, const char* help,
-                                UiHandleEntry** parent_entry_out,
-                                UiHandleEntry** submenu_entry_out)
+int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_handle, int32_t id, const char* label,
+                                const char* help, UiHandleEntry** parent_entry_out, UiHandleEntry** submenu_entry_out)
 {
     if (!valid_submenu_label(label, help) || id == wxID_ANY || id == wxID_SEPARATOR ||
         parent_menu_handle == submenu_handle || !parent_entry_out || !submenu_entry_out)
@@ -1487,8 +1462,7 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
     // Walk the tracked parent chain so a root cannot be attached beneath one
     // of its own descendants (which would create a native menu ownership cycle).
     size_t nesting_depth = 0;
-    for (uint64_t ancestor = parent_menu_handle; ancestor != 0;)
-    {
+    for (uint64_t ancestor = parent_menu_handle; ancestor != 0;) {
         if (ancestor == submenu_handle || ++nesting_depth > 64)
             return -1;
 
@@ -1509,16 +1483,15 @@ int32_t validate_submenu_attach(uint64_t parent_menu_handle, uint64_t submenu_ha
     return 1;
 }
 
-int32_t ui_menu_append_submenu(uint64_t parent_menu_handle, uint64_t submenu_handle,
-                               int32_t id, const char* label, const char* help)
+int32_t ui_menu_append_submenu(uint64_t parent_menu_handle, uint64_t submenu_handle, int32_t id, const char* label,
+                               const char* help)
 {
     if (!on_gui_thread())
         return -1;
 
     UiHandleEntry* parent_entry = nullptr;
     UiHandleEntry* submenu_entry = nullptr;
-    if (validate_submenu_attach(parent_menu_handle, submenu_handle, id, label, help,
-                                &parent_entry, &submenu_entry) < 0)
+    if (validate_submenu_attach(parent_menu_handle, submenu_handle, id, label, help, &parent_entry, &submenu_entry) < 0)
         return -1;
 
     const int32_t result = kua::proxy_internal::native_menu_append_submenu(
@@ -1531,8 +1504,7 @@ int32_t ui_menu_append_submenu(uint64_t parent_menu_handle, uint64_t submenu_han
     return 1;
 }
 
-int32_t ui_menu_insert_submenu(uint64_t parent_menu_handle, uint32_t index,
-                               uint64_t submenu_handle, int32_t id,
+int32_t ui_menu_insert_submenu(uint64_t parent_menu_handle, uint32_t index, uint64_t submenu_handle, int32_t id,
                                const char* label, const char* help)
 {
     if (!on_gui_thread())
@@ -1540,8 +1512,7 @@ int32_t ui_menu_insert_submenu(uint64_t parent_menu_handle, uint32_t index,
 
     UiHandleEntry* parent_entry = nullptr;
     UiHandleEntry* submenu_entry = nullptr;
-    if (validate_submenu_attach(parent_menu_handle, submenu_handle, id, label, help,
-                                &parent_entry, &submenu_entry) < 0)
+    if (validate_submenu_attach(parent_menu_handle, submenu_handle, id, label, help, &parent_entry, &submenu_entry) < 0)
         return -1;
 
     const int32_t result =
@@ -1594,8 +1565,7 @@ int32_t ui_menu_bar_remove(uint64_t menu_bar_handle, uint32_t index)
     void* frame = bar->frame;
     wxWindow* owner_window = bar->owner_window;
     const uint64_t menu_handle = register_ui_handle(menu, UiHandleKind::Menu, frame, owner_window);
-    if (UiHandleEntry* removed = find_ui_handle(menu_handle, UiHandleKind::Menu))
-    {
+    if (UiHandleEntry* removed = find_ui_handle(menu_handle, UiHandleKind::Menu)) {
         removed->menu_owned = true;
         removed->menu_attached = false;
     }
@@ -1624,8 +1594,7 @@ uint64_t ui_menu_bar_get_menu(uint64_t menu_bar_handle, uint32_t index)
     return handle;
 }
 
-int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
-                           uint64_t menu_handle, const char* title)
+int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index, uint64_t menu_handle, const char* title)
 {
     if (!on_gui_thread() || !title)
         return -1;
@@ -1648,8 +1617,7 @@ int32_t ui_menu_bar_insert(uint64_t menu_bar_handle, uint32_t index,
     return result;
 }
 
-int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index,
-                            uint64_t menu_handle, const char* title,
+int32_t ui_menu_bar_replace(uint64_t menu_bar_handle, uint32_t index, uint64_t menu_handle, const char* title,
                             uint64_t* replaced_menu_handle)
 {
     if (!on_gui_thread() || !title || !replaced_menu_handle)
@@ -1720,8 +1688,8 @@ int32_t ui_menu_unbind(uint64_t binding)
     const auto it = g_menu_bindings.find(binding);
     if (it == g_menu_bindings.end())
         return -1;
-    if (!it->second.frame->Unbind(wxEVT_MENU, &KuaMenuEventHandler::on_menu,
-                                  it->second.handler.get(), it->second.id, it->second.id))
+    if (!it->second.frame->Unbind(wxEVT_MENU, &KuaMenuEventHandler::on_menu, it->second.handler.get(), it->second.id,
+                                  it->second.id))
         return -1;
     g_menu_bindings.erase(it);
     return 1;
@@ -1739,59 +1707,15 @@ uint64_t ui_aui_get_manager(uint64_t window_handle)
     wxAuiManager* manager = wxAuiManager::GetManager(window);
     wxWindow* managed_window = manager ? manager->GetManagedWindow() : nullptr;
     auto* editor_frame = static_cast<wxWindow*>(window_entry->frame);
-    if (!manager || !managed_window ||
-        !window_belongs_to_editor(managed_window, editor_frame))
+    if (!manager || !managed_window || !window_belongs_to_editor(managed_window, editor_frame))
         return 0;
 
     // The manager is tied to its managed window, which may be a child of the
     // KiCad frame. Ensure native destruction invalidates this handle even when
     // that managed window was never wrapped through another KUA call.
     install_ui_window_destroy_hook(managed_window);
-    return register_ui_handle(manager, UiHandleKind::AuiManager,
-                              window_entry->frame, managed_window);
+    return register_ui_handle(manager, UiHandleKind::AuiManager, window_entry->frame, managed_window);
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 uint64_t ui_aui_get_pane_window(uint64_t manager_handle, uint32_t index)
 {
@@ -1799,14 +1723,10 @@ uint64_t ui_aui_get_pane_window(uint64_t manager_handle, uint32_t index)
         return 0;
 
     UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
-    auto* manager = manager_entry
-        ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
-    auto* managed_window = manager_entry
-        ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
-    auto* editor_frame = manager_entry
-        ? static_cast<wxWindow*>(manager_entry->frame) : nullptr;
-    if (!manager || !managed_window || !editor_frame ||
-        manager->GetManagedWindow() != managed_window ||
+    auto* manager = manager_entry ? static_cast<wxAuiManager*>(manager_entry->pointer) : nullptr;
+    auto* managed_window = manager_entry ? static_cast<wxWindow*>(manager_entry->owner_window) : nullptr;
+    auto* editor_frame = manager_entry ? static_cast<wxWindow*>(manager_entry->frame) : nullptr;
+    if (!manager || !managed_window || !editor_frame || manager->GetManagedWindow() != managed_window ||
         !window_belongs_to_editor(managed_window, editor_frame))
         return 0;
 
@@ -1831,14 +1751,6 @@ uint64_t ui_aui_get_pane_window(uint64_t manager_handle, uint32_t index)
     // invalidates it when the native pane window is destroyed.
     return window_handle;
 }
-
-
-
-
-
-
-
-
 
 uint64_t ui_properties_get_panel(uint64_t frame_handle)
 {
@@ -1869,8 +1781,7 @@ uint64_t ui_properties_get_grid(uint64_t panel_handle)
     wxWindow* window = find_ui_window(panel_handle);
     UiHandleEntry* panel_entry = find_ui_handle(panel_handle, UiHandleKind::Window);
 
-    if (!window || !panel_entry ||
-        g_editor_frames.find(panel_entry->frame) == g_editor_frames.end())
+    if (!window || !panel_entry || g_editor_frames.find(panel_entry->frame) == g_editor_frames.end())
         return 0;
 
     // A valid panel is exactly the object returned by the registered editor
@@ -1885,13 +1796,11 @@ uint64_t ui_properties_get_grid(uint64_t panel_handle)
     if (!grid)
         return 0;
     install_ui_window_destroy_hook(grid);
-    return register_ui_handle(grid, UiHandleKind::PropertyGrid,
-                              panel_entry->frame, panel);
+    return register_ui_handle(grid, UiHandleKind::PropertyGrid, panel_entry->frame, panel);
 }
 
 uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
-                                     KUA_UiPropertyGridEventCallback callback,
-                                     void* user_data)
+                                     KUA_UiPropertyGridEventCallback callback, void* user_data)
 {
     if (!on_gui_thread() || !callback || event_kind == kua::proxy_internal::kUiPropertyGridChangingEvent)
         return 0;
@@ -1903,8 +1812,7 @@ uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
     auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
     auto* frame = static_cast<wxWindow*>(entry->frame);
     auto* owner_window = static_cast<wxWindow*>(entry->owner_window);
-    if (!grid || !frame || !owner_window ||
-        g_editor_frames.find(frame) == g_editor_frames.end() ||
+    if (!grid || !frame || !owner_window || g_editor_frames.find(frame) == g_editor_frames.end() ||
         !window_belongs_to_editor(owner_window, frame))
         return 0;
 
@@ -1921,13 +1829,12 @@ uint64_t ui_property_grid_bind_event(uint64_t grid_handle, uint32_t event_kind,
     const uint64_t binding_handle = allocate_ui_token();
 
     g_property_grid_bindings.emplace(
-        binding_handle,
-        PropertyGridBindingEntry{grid, owner_window, frame, event_kind, std::move(handler)});
+        binding_handle, PropertyGridBindingEntry{grid, owner_window, frame, event_kind, std::move(handler)});
     return binding_handle;
 }
 
-uint64_t ui_property_grid_bind_changing_event(
-    uint64_t grid_handle, KUA_UiPropertyGridChangingCallback callback, void* user_data)
+uint64_t ui_property_grid_bind_changing_event(uint64_t grid_handle, KUA_UiPropertyGridChangingCallback callback,
+                                              void* user_data)
 {
     if (!on_gui_thread() || !callback)
         return 0;
@@ -1939,8 +1846,7 @@ uint64_t ui_property_grid_bind_changing_event(
     auto* grid = static_cast<wxPropertyGrid*>(entry->pointer);
     auto* frame = static_cast<wxWindow*>(entry->frame);
     auto* owner_window = static_cast<wxWindow*>(entry->owner_window);
-    if (!grid || !frame || !owner_window ||
-        g_editor_frames.find(frame) == g_editor_frames.end() ||
+    if (!grid || !frame || !owner_window || g_editor_frames.find(frame) == g_editor_frames.end() ||
         !window_belongs_to_editor(owner_window, frame))
         return 0;
 
@@ -2405,10 +2311,10 @@ KUA_HostApi make_host_api_internal()
     host.ui_menu_popup = &ui_menu_popup;
     host.ui_canvas_input_subscribe = &ui_canvas_input_subscribe;
     host.ui_canvas_input_unsubscribe = &ui_canvas_input_unsubscribe;
+    host.ui_selection_set_item_selected = &kua::proxy_internal::ui_selection_set_item_selected;
+    host.ui_selection_clear = &kua::proxy_internal::ui_selection_clear;
     return host;
 }
-
-
 
 } // namespace
 
@@ -2596,8 +2502,7 @@ bool resolve_aui_manager_access(uint64_t manager_handle, void** manager)
     auto* native_manager = entry ? static_cast<wxAuiManager*>(entry->pointer) : nullptr;
     auto* managed_window = entry ? static_cast<wxWindow*>(entry->owner_window) : nullptr;
     auto* editor_frame = entry ? static_cast<wxWindow*>(entry->frame) : nullptr;
-    if (!native_manager || !managed_window || !editor_frame ||
-        native_manager->GetManagedWindow() != managed_window ||
+    if (!native_manager || !managed_window || !editor_frame || native_manager->GetManagedWindow() != managed_window ||
         !window_belongs_to_editor(managed_window, editor_frame))
         return false;
 
@@ -2655,8 +2560,7 @@ int32_t resolve_aui_window_pair_access(uint64_t manager_handle, uint64_t window_
     return 1;
 }
 
-int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,
-                                void** manager, void** pane)
+int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle, void** manager, void** pane)
 {
     if (!manager || !pane)
         return -1;
@@ -2668,8 +2572,7 @@ int32_t resolve_aui_pane_access(uint64_t manager_handle, uint64_t window_handle,
     UiHandleEntry* manager_entry = find_ui_handle(manager_handle, UiHandleKind::AuiManager);
     UiHandleEntry* window_entry = find_ui_handle(window_handle, UiHandleKind::Window);
     auto* window = window_entry ? static_cast<wxWindow*>(window_entry->pointer) : nullptr;
-    if (!manager_entry || !window_entry || !window ||
-        manager_entry->frame != window_entry->frame)
+    if (!manager_entry || !window_entry || !window || manager_entry->frame != window_entry->frame)
         return -1;
 
     auto* native_manager = static_cast<wxAuiManager*>(native_manager_pointer);

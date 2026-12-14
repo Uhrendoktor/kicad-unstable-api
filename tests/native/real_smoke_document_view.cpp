@@ -1,71 +1,21 @@
 #include "real_smoke_test_support.h"
 
 #include <algorithm>
-#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <string>
 
 #if defined(KUA_SMOKE_WITH_WX)
-#include <wx/app.h>
-#include <wx/utils.h>
-
-namespace
-{
-
-bool selection_contains(const SELECTION& aSelection, const EDA_ITEM* aItem)
-{
-    if (!aItem)
-        return false;
-
-    for (const EDA_ITEM* item : aSelection.Items()) {
-        if (item == aItem)
-            return true;
-    }
-
-    return false;
-}
-
-bool wait_for_selection_observer_counts(const kua::smoke::SelectionObserverStats& primary,
-                                        const kua::smoke::SelectionObserverStats& secondary,
-                                        int expected_primary_changes, int expected_secondary_changes,
-                                        int32_t expected_primary_count, int32_t expected_secondary_count)
-{
-    if (!wxTheApp)
-        return false;
-
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-
-    while (std::chrono::steady_clock::now() < deadline) {
-        wxTheApp->Yield(true);
-
-        if (primary.changed >= expected_primary_changes && secondary.changed >= expected_secondary_changes &&
-            primary.last_selection_count == expected_primary_count &&
-            secondary.last_selection_count == expected_secondary_count)
-            return true;
-
-        wxMilliSleep(5);
-    }
-
-    return false;
-}
-
-void pump_selection_events_for(int milliseconds)
-{
-    if (!wxTheApp)
-        return;
-
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(milliseconds);
-
-    while (std::chrono::steady_clock::now() < deadline) {
-        wxTheApp->Yield(true);
-        wxMilliSleep(5);
-    }
-}
-
-} // namespace
+#if defined(KUA_BUILD_EDITOR_PCB)
+#include <pcb_shape.h>
+#else
+#include <sch_edit_frame.h>
+#include <sch_sheet_path.h>
 #endif
+#endif
+
 namespace kua::smoke
 {
 
@@ -470,6 +420,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         short_document_uuid[1] == '\0' && state.host->ui_document_get_identity(0, nullptr, 0) == -1 &&
         state.host->ui_document_get_identity(frame_window, nullptr, 1) == -1;
 
+    const bool selection_mutation_ok =
+        run_selection_mutation_smoke(state, context, frame_window, document_uuid, expected_document_uuid.c_str(),
+                                     expected_sheet_path.c_str(), document_identity_ok);
+
     const size_t expected_document_bytes = document_path_length < 0
                                                ? 0
                                                : (document_path_length >= static_cast<int32_t>(sizeof(document_path))
@@ -773,6 +727,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.document_path_length = document_path_length;
     result.document_modified = document_modified;
     result.document_identity_ok = document_identity_ok;
+    result.selection_mutation_ok = selection_mutation_ok;
     result.selection_ok = selection_ok;
     result.document_ops_ok = document_ops_ok;
     result.document_summary_ok = document_summary_ok;

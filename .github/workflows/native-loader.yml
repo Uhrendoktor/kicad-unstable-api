@@ -29,8 +29,8 @@ on:
       - feature/selection-identity-validation
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
+      - feature/native-selection-mutation
       - feature/native-canvas-input
-      - test/live-modal-properties-dialog-smoke
       - test/canvas-pointer-enter-leave-smoke
       - feature/aui-pane-serialization-maximize
       - feature/aui-pane-presets-icons
@@ -118,8 +118,8 @@ jobs:
         github.ref == 'refs/heads/fix/main-clang-format' ||
         github.ref == 'refs/heads/fix/format-check-authored-lines' ||
         github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+        github.ref == 'refs/heads/feature/native-selection-mutation' ||
         github.ref == 'refs/heads/feature/native-canvas-input' ||
-        github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
         github.ref == 'refs/heads/test/canvas-pointer-enter-leave-smoke') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
@@ -167,17 +167,14 @@ jobs:
   # The default inner loop above is capped at five minutes and never builds KiCad.
   # Full editor smoke uses the official KiCad nightly binary package built from
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
-  # This is the release gate for native wx/GAL input, quasi-modal Properties dialogs,
-  # selection and PropertyGrid callbacks, plus their lifetime-safe unbinding.
+  # This is the release gate for callbacks that depend on native wx event routing,
+  # including vetoable PropertyGrid edits and their lifetime-safe unbinding.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
   real-kicad-linux:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.full_editor_validation) ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.ref == 'feature/native-canvas-input' ||
-       github.event.pull_request.head.ref == 'test/canvas-pointer-enter-leave-smoke') ||
       (github.event_name == 'push' &&
        (
          github.ref == 'refs/heads/test/graceful-kiface-shutdown' ||
@@ -204,6 +201,7 @@ jobs:
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
          github.ref == 'refs/heads/feature/view-fit-bounds' ||
          github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+         github.ref == 'refs/heads/feature/native-selection-mutation' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||
          github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
          github.ref == 'refs/heads/feature/menu-bar-replace-ownership' ||
@@ -229,7 +227,6 @@ jobs:
          github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
          github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
          github.ref == 'refs/heads/feature/native-canvas-input' ||
-         github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
          github.ref == 'refs/heads/test/canvas-pointer-enter-leave-smoke'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
