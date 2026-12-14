@@ -61,8 +61,8 @@ def make_editor_log(editor: str, kind: int) -> str:
         "observer_removed=1|watchdog=0",
         *(
             [
-                "symbol-editor-open-requested|editor=1|player=1|reused=1|shown=1",
-                "symbol-editor-ready|editor=3|class_id=1|handle=1|class_name_present=1|"
+                "symbol-editor-open-requested|editor=1|opened=1|reused=1|class=1|root=1|invalids=1",
+                "symbol-editor-ready|editor=3|class_id=1|handle=1|open_handle_match=1|class_name_present=1|"
                 "top_level=1|observer=1|canvas=0|view=0",
                 "symbol-editor-destroyed|editor=3|destroy_events=1|root_stale=-1|observer_stale=-1",
             ]
@@ -116,7 +116,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
     def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
         content = path.read_text(encoding="utf-8").replace(
-            "symbol-editor-ready|editor=3|class_id=1|handle=1|class_name_present=1|"
+            "symbol-editor-ready|editor=3|class_id=1|handle=1|open_handle_match=1|class_name_present=1|"
             "top_level=1|observer=1|canvas=0|view=0",
             "symbol-editor-failed|editor=3|class_id=0",
         )
