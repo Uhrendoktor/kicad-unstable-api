@@ -141,7 +141,7 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 
 Native extensions can expose versioned C function tables to other loaded extensions through the host-managed service registry. This is in-process communication; it is not IPC and does not expose KiCad or wxWidgets C++ objects.
 
-A provider publishes a service with `service_register(host->user_data, service_id, version, api, api_size)`. Service identifiers are unique, case-sensitive ASCII strings of at most 127 bytes containing letters, digits, dot, underscore or hyphen. Only one provider can publish a given identifier at a time. The provider owns its API table and must keep it valid until the registration is withdrawn. A consumer using `service_find` without `service_observe` must use the borrowed pointer immediately on the GUI thread and must not retain it across event-loop dispatch.
+A provider publishes a service with `service_register(host->user_data, service_id, version, api, api_size)`. Service identifiers are unique, case-sensitive ASCII strings of at most 127 bytes containing letters, digits, dot, underscore or hyphen. Use reverse-DNS-style names (for example, `org.example.hotkeys`) to avoid collisions between independently maintained extensions. Only one provider can publish a given identifier at a time. The provider owns its API table and must keep it valid until the registration is withdrawn. A consumer using `service_find` without `service_observe` must use the borrowed pointer immediately on the GUI thread and must not retain it across event-loop dispatch.
 
 A consumer subscribes to both the current state and future availability transitions:
 
