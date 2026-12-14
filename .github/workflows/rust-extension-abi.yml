@@ -57,4 +57,8 @@ jobs:
             macOS) library="rust/target/release/libkua_rust_smoke_extension.dylib" ;;
             Windows) library="rust/target/release/kua_rust_smoke_extension.dll" ;;
           esac
-          python tests/test_rust_extension_abi.py --library "$library"
+          case "$RUNNER_OS" in
+            Windows) python_command=python ;;
+            *) python_command=python3 ;;
+          esac
+          "$python_command" tests/test_rust_extension_abi.py --library "$library"
