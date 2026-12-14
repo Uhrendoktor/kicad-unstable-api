@@ -244,7 +244,7 @@ Service API tables are borrowed provider memory, not KUA-owned allocations; only
 
 ### Host services
 
-Host logging, GUI dispatch, and the host-managed in-process extension service registry.
+Host logging, GUI dispatch, and the host-managed in-process extension service registry. Availability callbacks are GUI-thread-only and may be nested by service operations initiated from another service callback.
 
 | Function | Contract |
 |---|---|
