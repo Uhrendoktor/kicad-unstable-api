@@ -33,6 +33,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     const std::string expected_sheet_path = expected_sheet_path_value ? expected_sheet_path_value : "";
     bool fixture_ready = prerequisites_ok && state.host && context && context->frame && editor_frame && document_uuid &&
                          expected_document_uuid.size() == 36 && state.host->ui_selection_get_count(editor_frame) == 0;
+    const int32_t document_modified_before =
+        state.host && editor_frame ? state.host->ui_document_is_modified(editor_frame) : -1;
     std::string item_uuid;
     bool native_item_found = false;
 
@@ -156,6 +158,14 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     const int32_t clear_result =
         readd_result > 0 ? state.host->ui_selection_clear(editor_frame, document_uuid, sheet_path) : -1;
     const int32_t count_after_clear = clear_result > 0 ? state.host->ui_selection_get_count(editor_frame) : -1;
+    const int32_t clear_empty_result =
+        clear_result > 0 ? state.host->ui_selection_clear(editor_frame, document_uuid, sheet_path) : -1;
+    const int32_t count_after_clear_empty =
+        clear_empty_result > 0 ? state.host->ui_selection_get_count(editor_frame) : -1;
+    const int32_t document_modified_after =
+        state.host && editor_frame ? state.host->ui_document_is_modified(editor_frame) : -1;
+    const bool document_modified_unchanged =
+        document_modified_before >= 0 && document_modified_after == document_modified_before;
     bool native_flag_after_clear = false;
 #if defined(KUA_SMOKE_WITH_WX)
     native_flag_after_clear = native_probe_item && !native_probe_item->IsSelected();
@@ -194,20 +204,24 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         std::string(selected_uuid) == item_uuid && std::string(selected_document) == expected_document_uuid &&
         std::string(selected_sheet) == expected_sheet_path && native_flag_after_add && repeat_result == 1 &&
         count_after_repeat == 1 && remove_result == 1 && count_after_remove == 0 && native_flag_after_remove &&
-        readd_result == 1 && clear_result == 1 && count_after_clear == 0 && native_flag_after_clear && invalids_ok &&
+        readd_result == 1 && clear_result == 1 && count_after_clear == 0 && native_flag_after_clear &&
+        clear_empty_result == 1 && count_after_clear_empty == 0 && document_modified_unchanged && invalids_ok &&
         state.host->ui_selection_get_count(editor_frame) == 0;
 
     const int32_t initial_selection_count =
         state.host && editor_frame ? state.host->ui_selection_get_count(editor_frame) : -1;
-    char details[512]{};
+    char details[768]{};
     std::snprintf(details, sizeof(details),
                   "fixture=%d|item_found=%d|initial_count=%d|add=%d|count_add=%d|flag_add=%d|identity=%d|"
                   "repeat=%d|count_repeat=%d|remove=%d|count_remove=%d|flag_remove=%d|readd=%d|clear=%d|"
-                  "count_clear=%d|flag_clear=%d|invalids=%d",
+                  "count_clear=%d|flag_clear=%d|clear_empty=%d|count_clear_empty=%d|"
+                  "document_modified_before=%d|document_modified_after=%d|modified_unchanged=%d|invalids=%d",
                   fixture_ready ? 1 : 0, native_item_found ? 1 : 0, initial_selection_count, add_result,
                   count_after_add, native_flag_after_add ? 1 : 0, identity_result, repeat_result, count_after_repeat,
                   remove_result, count_after_remove, native_flag_after_remove ? 1 : 0, readd_result, clear_result,
-                  count_after_clear, native_flag_after_clear ? 1 : 0, invalids_ok ? 1 : 0);
+                  count_after_clear, native_flag_after_clear ? 1 : 0, clear_empty_result, count_after_clear_empty,
+                  document_modified_before, document_modified_after, document_modified_unchanged ? 1 : 0,
+                  invalids_ok ? 1 : 0);
     record(result ? "selection-mutation-ready" : "selection-mutation-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), details);
     return result;
