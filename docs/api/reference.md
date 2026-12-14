@@ -151,8 +151,8 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->ui_action_get_count` | Returns the number of actions supplied by the owning KIFACE's virtual `GetActions()` method (zero is valid); returns -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE or a call off the GUI thread. |
-| `host->ui_action_get_descriptor` | Returns 1 after copying one descriptor and both UTF-8 strings; returns 0 when the index is outside the current action list; returns -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs, insufficient string capacity, invalid frame/KIFACE or a call off the GUI thread. No output is modified on failure. |
+| `host->ui_action_get_count` | Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the GUI thread. |
+| `host->ui_action_get_descriptor` | Returns 1 after copying one descriptor and both UTF-8 strings, 0 when the index is outside the current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs, insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on failure. |
 
 ### Native operations returning `1`, `0` or `-1`
 
