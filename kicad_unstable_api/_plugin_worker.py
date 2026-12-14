@@ -422,6 +422,17 @@ def _start_kicad(restart: RestartOptions) -> bool:
         return False
 
     environment = os.environ.copy()
+    # Remove the temporary import path added only for this worker process.
+    package_root = str(Path(__file__).resolve().parents[1])
+    python_path = environment.get("PYTHONPATH")
+    if python_path:
+        components = python_path.split(os.pathsep)
+        if components and components[0] == package_root:
+            components.pop(0)
+        if components:
+            environment["PYTHONPATH"] = os.pathsep.join(components)
+        else:
+            environment.pop("PYTHONPATH", None)
     # Do not let the relaunched manager inherit the IPC endpoint/token belonging
     # to the KiCad instance that has just exited.
     environment.pop("KICAD_API_SOCKET", None)
