@@ -1015,10 +1015,11 @@ uint64_t ui_symbol_editor_open(uint64_t eeschema_frame_handle)
         if (root == g_symbol_editor_root_handles.end() || !root->second)
             return 0;
 
+        const uint64_t root_handle = root->second;
         symbol_window->Show(true);
         symbol_window->Raise();
         symbol_window->SetFocus();
-        return root->second;
+        return root_handle;
     } catch (...) {
         log_message(3, "Could not open the native Symbol Editor through the owning KIWAY.");
         return 0;
@@ -2562,7 +2563,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
         // The Symbol Editor is a KIWAY_PLAYER, not an EDA_DRAW_FRAME. Register only its
         // wxWindow root and intentionally leave canvas/view null; primary document/GAL
         // accessors continue to require g_editor_frames.
-        if (g_symbol_editor_frames.find(window) != g_symbol_editor_frames.end())
+        if (g_symbol_editor_root_handles.find(window) != g_symbol_editor_root_handles.end())
             return;
 
         g_symbol_editor_frames.insert(window);
