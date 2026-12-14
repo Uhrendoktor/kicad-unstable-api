@@ -359,6 +359,14 @@ static int32_t initialize(const KUA_HostApi* host)
 }
 
 /* Use the retained pointer only while the matching registration is AVAILABLE. */
+static int32_t add_to_observed_total(int64_t delta)
+{
+    if (g_metrics == NULL)
+        return -1;
+
+    return g_metrics->add("total", delta);
+}
+
 static int64_t read_observed_total(void)
 {
     if (g_metrics == NULL)
@@ -377,7 +385,8 @@ static int64_t read_total_once(const KUA_HostApi* host)
     int32_t found;
     const ExampleMetricsServiceV1* api;
 
-    if (host == NULL || !KUA_HAS_HOST_FIELD(host, service_find) || host->service_find == NULL)
+    if (host == NULL || host->user_data == NULL ||
+        !KUA_HAS_HOST_FIELD(host, service_find) || host->service_find == NULL)
         return -1;
 
     found = host->service_find(host->user_data, EXAMPLE_METRICS_SERVICE_ID,
