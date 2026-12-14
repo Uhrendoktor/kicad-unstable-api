@@ -61,7 +61,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "observer_removed=1|watchdog=0",
         *(
             [
-                "symbol-editor-open-requested|editor=1|opened=1|reused=1|class=1|root=1|invalids=1",
+                "symbol-editor-open-requested|editor=1|opened=1|reused=1|class_name=1|root=1|invalids=1",
                 "symbol-editor-ready|editor=3|class_id=1|handle=1|open_handle_match=1|class_name_present=1|"
                 "top_level=1|observer=1|canvas=0|view=0",
                 "symbol-editor-destroyed|editor=3|destroy_events=1|root_stale=-1|observer_stale=-1",
