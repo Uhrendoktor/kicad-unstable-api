@@ -9,7 +9,9 @@ use core::marker::PhantomData;
 use std::ffi::CString;
 use std::rc::Rc;
 
-pub use kua_abi::KUA_EXTENSION_ABI_V1;
+pub use $crate::__abi::KUA_EXTENSION_ABI_V1;
+#[doc(hidden)]
+pub use kua_abi as __abi;
 
 /// Error returned by a safe KUA host operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,7 +34,7 @@ pub enum LogLevel {
 /// Borrowed access to the host API for the duration of a callback.
 /// This type is !Send and !Sync because host operations are GUI-thread-bound.
 pub struct Host<'callback> {
-    raw: core::ptr::NonNull<kua_abi::KUA_HostApi>,
+    raw: core::ptr::NonNull<$crate::__abi::KUA_HostApi>,
     _callback: PhantomData<&'callback kua_abi::KUA_HostApi>,
     _thread_bound: PhantomData<Rc<()>>,
 }
@@ -80,7 +82,7 @@ macro_rules! export_extension {
 
             static INSTANCE: OnceLock<$extension> = OnceLock::new();
             static EXTENSION_ID: OnceLock<CString> = OnceLock::new();
-            static API: OnceLock<kua_abi::KUA_ExtensionApi> = OnceLock::new();
+            static API: OnceLock<$crate::__abi::KUA_ExtensionApi> = OnceLock::new();
 
             unsafe extern "C" fn initialize(
                 host: *const kua_abi::KUA_HostApi,
