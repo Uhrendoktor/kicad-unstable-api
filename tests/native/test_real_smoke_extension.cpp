@@ -185,6 +185,7 @@ int initialize(const KUA_HostApi* host)
         !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_selection_set_item_selected ||
         !host->ui_selection_clear || !host->ui_view_set_scale || !host->ui_view_set_center ||
         !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
+        !host->ui_action_get_count || !host->ui_action_get_descriptor ||
         !host->ui_property_grid_bind_changing_event) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
@@ -210,6 +211,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 
     auto& state = runtime();
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
+    const ActionDescriptorSmokeResult actions =
+        run_action_descriptor_smoke(state, document_view.frame_window);
     const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
     // Exercise the real quasi-modal Properties dialogs before other smoke
     // domains; all acceptance evidence comes from native editor behavior.
@@ -222,10 +225,10 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     WindowSmokeResult windows = window_result;
     finish_window_smoke(state, document_view.frame_window, windows);
 
-    char ui_details[4608]{};
+    char ui_details[5120]{};
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
-        frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
+        frame_window_valid && actions.ok && document_view.document_ops_ok && document_view.document_identity_ok &&
         document_view.selection_mutation_ok && document_view.document_summary_ok && document_view.view_coordinates_ok &&
         document_view.view_invalids_ok && document_view.view_state_ok && document_view.view_state_invalids_ok &&
         document_view.view_navigation_ok && document_view.view_navigation_invalids_ok &&
@@ -305,7 +308,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_observer_removed=%d|modal_watchdog=%d|"
         "canvas_input=%d|canvas_move=%d|canvas_coordinates=%d|canvas_right_down=%d|"
         "canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_stopped=%d|"
-        "property_grid_event_callback_property=%s",
+        "property_grid_event_callback_property=%s|actions=%d|action_count=%d|action_descriptor=%d|action_invalids=%d",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified,
         document_view.selection_mutation_ok ? 1 : 0, document_view.view_coordinates_ok ? 1 : 0,
@@ -357,7 +360,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.watchdog_fired ? 1 : 0, canvas_input.input_ops_ok ? 1 : 0, canvas_input.pointer_move_seen ? 1 : 0,
         canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0, canvas_input.popup_result,
         canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0, canvas_input.callbacks_stopped ? 1 : 0,
-        state.property_grid_event_property);
+        state.property_grid_event_property, actions.ok ? 1 : 0, actions.count, actions.descriptor_result,
+        actions.invalids_ok ? 1 : 0);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed", context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
