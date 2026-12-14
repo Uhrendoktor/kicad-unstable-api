@@ -55,8 +55,9 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 - Marshal wxWidgets/AUI/GAL/tool operations to the owning editor GUI thread.
 - Preserve native ownership, focus, modal scope, event routing, selection, snapping, undo and cancel.
 - Each plugin owns its own windows, pages, menus, panes and property content.
-- Do not add a shared workspace, page/provider registry, plugin metadata model, workflow manager, job
-  framework or feature-specific widgets.
+- Do not add a shared workspace, page registry, plugin metadata model, workflow manager, job framework or
+  feature-specific widgets. The host-managed extension service registry below is for code APIs only; it is not
+  a UI page/provider registry or shared application state model.
 
 ## 2. Existing KUA API slice
 
@@ -66,6 +67,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | `host_build_tag`, `editor_kind` | Host/editor identity | Implemented |
 | `log(level, message)` | Logging | Implemented |
 | `post_to_gui(callback, user_data)` | GUI-thread dispatch | Implemented |
+| `service_register/unregister/find/observe/unobserve` | Publish and discover versioned extension-owned C API tables; notify consumers before provider teardown; owner-scoped subscriptions and registrations | Implemented; native tests cover version filtering, duplicate IDs, ownership, availability transitions and reentrant unsubscription. |
 | `overlay_create/destroy/clear` | GAL overlay lifetime | Implemented |
 | `overlay_set_style` | Overlay style | Implemented |
 | `overlay_line/circle/rectangle` | Initial GAL primitives | Implemented |
