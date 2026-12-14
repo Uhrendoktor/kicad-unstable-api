@@ -9,7 +9,7 @@ use core::marker::PhantomData;
 use std::ffi::CString;
 use std::rc::Rc;
 
-pub use $crate::__abi::KUA_EXTENSION_ABI_V1;
+pub use kua_abi::KUA_EXTENSION_ABI_V1;
 #[doc(hidden)]
 pub use kua_abi as __abi;
 
@@ -34,7 +34,7 @@ pub enum LogLevel {
 /// Borrowed access to the host API for the duration of a callback.
 /// This type is !Send and !Sync because host operations are GUI-thread-bound.
 pub struct Host<'callback> {
-    raw: core::ptr::NonNull<$crate::__abi::KUA_HostApi>,
+    raw: core::ptr::NonNull<kua_abi::KUA_HostApi>,
     _callback: PhantomData<&'callback kua_abi::KUA_HostApi>,
     _thread_bound: PhantomData<Rc<()>>,
 }
@@ -85,7 +85,7 @@ macro_rules! export_extension {
             static API: OnceLock<$crate::__abi::KUA_ExtensionApi> = OnceLock::new();
 
             unsafe extern "C" fn initialize(
-                host: *const kua_abi::KUA_HostApi,
+                host: *const $crate::__abi::KUA_HostApi,
             ) -> i32 {
                 catch_unwind(AssertUnwindSafe(|| {
                     let host = unsafe { $crate::__private::host_from_raw(host) };
@@ -112,24 +112,24 @@ macro_rules! export_extension {
             #[unsafe(no_mangle)]
             pub extern "C" fn KUA_GetExtension(
                 requested_abi: u32,
-            ) -> *const kua_abi::KUA_ExtensionApi {
-                if requested_abi != kua_abi::KUA_EXTENSION_ABI_V1 {
+            ) -> *const $crate::__abi::KUA_ExtensionApi {
+                if requested_abi != $crate::__abi::KUA_EXTENSION_ABI_V1 {
                     return core::ptr::null();
                 }
                 let id = EXTENSION_ID.get_or_init(|| {
                     CString::new(<$extension as $crate::Extension>::ID)
                         .expect("extension ID must not contain NUL")
                 });
-                let api = API.get_or_init(|| kua_abi::KUA_ExtensionApi {
-                    abi_version: kua_abi::KUA_EXTENSION_ABI_V1,
-                    struct_size: core::mem::size_of::<kua_abi::KUA_ExtensionApi>() as u32,
+                let api = API.get_or_init(|| $crate::__abi::KUA_ExtensionApi {
+                    abi_version: $crate::__abi::KUA_EXTENSION_ABI_V1,
+                    struct_size: core::mem::size_of::<$crate::__abi::KUA_ExtensionApi>() as u32,
                     extension_id: id.as_ptr(),
                     initialize: Some(initialize),
                     on_editor_window_created: None,
                     on_editor_reset: None,
                     shutdown: Some(shutdown),
                 });
-                api as *const kua_abi::KUA_ExtensionApi
+                api as *const $crate::__abi::KUA_ExtensionApi
             }
         }
     };
