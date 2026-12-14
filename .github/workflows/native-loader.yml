@@ -108,6 +108,7 @@ jobs:
   native-loader:
     if: >-
       github.event_name != 'push' || github.ref == 'refs/heads/main' ||
+      github.ref == 'refs/heads/feature/extension-service-registry' ||
       ((github.ref == 'refs/heads/refactor/extract-overlay-drawing-api' ||
         github.ref == 'refs/heads/refactor/extract-native-module-loader' ||
         github.ref == 'refs/heads/refactor/extract-extension-runtime' ||
