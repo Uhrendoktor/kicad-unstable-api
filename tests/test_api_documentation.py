@@ -469,6 +469,8 @@ class ApiDocumentationTests(unittest.TestCase):
                 comment = preceding_doxygen_comment(source, index)
                 self.assertIn("@brief", comment)
 
+        # The C header may be formatted with or without indentation; match the
+        # declaration token rather than relying on an exact whitespace layout.
         # The anonymous flag enum must also explain how its bit values are used.
         preset_start = source.index("typedef enum KUA_AuiPanePreset")
         flags_match = re.search(r"\benum\s*\{", source[preset_start:])
