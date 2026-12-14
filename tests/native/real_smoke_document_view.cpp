@@ -24,17 +24,21 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 {
     bool selection_probe_present = false;
     DocumentViewResult result{};
+    wxWindow* frame_window_native = context_window(state.host, context);
+    EDA_DRAW_FRAME* draw_frame = context_draw_frame(state.host, context);
+    EDA_DRAW_PANEL_GAL* native_canvas = context_canvas(state.host, context);
+    auto* native_view = context_view(state.host, context);
     char details[768]{};
-    std::snprintf(details, sizeof(details), "frame=%d|canvas=%d|view=%d", context->frame != nullptr,
-                  context->canvas != nullptr, context->view != nullptr);
+    std::snprintf(details, sizeof(details), "frame=%d|canvas=%d|view=%d", frame_window_native != nullptr,
+                  native_canvas != nullptr, native_view != nullptr);
     record("window", context->editor_kind, details);
 
-    if (!state.host || !context->frame || !context->canvas || !context->view) {
+    if (!state.host || !context->editor_window || !frame_window_native || !native_canvas || !native_view) {
         record("overlay-failed", context->editor_kind, "missing-frame-canvas-or-view");
         return result;
     }
 
-    const uint64_t overlay = state.host->graphics->overlay_create(context->frame, context->canvas, context->view);
+    const uint64_t overlay = state.host->graphics->overlay_create(context->editor_window);
     if (!overlay) {
         record("overlay-failed", context->editor_kind, "overlay_create-returned-zero");
         return result;
@@ -72,7 +76,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     // Exercise native wxWidgets UI bindings through KUA: child windows,
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
-    const uint64_t frame_window = state.host->windows->ui_window_get_handle(context->frame);
+    const uint64_t frame_window = context->editor_window;
     int32_t expected_selection_has_bounds = -1;
     double expected_selection_left = 0.0;
     double expected_selection_top = 0.0;
@@ -82,7 +86,6 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     // The extension API reports native selection identity and geometry through
     // copied snapshots; the observer reports coalesced selection changes.
 #if defined(KUA_SMOKE_WITH_WX)
-    auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     SELECTION& native_selection = draw_frame->GetCurrentSelection();
     EDA_ITEM* selection_probe = nullptr;
 
@@ -846,7 +849,7 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uin
     const bool reserved_zero = std::all_of(std::begin(descriptor.reserved), std::end(descriptor.reserved),
                                            [](uint32_t value) { return value == 0; });
     const bool descriptor_valid =
-        result.descriptor_result == 1 && descriptor.struct_size == sizeof(descriptor) && action_name[0] != '\0' &&
+        result.descriptor_result == 1 && action_name[0] != '\0' &&
         std::memchr(action_name, '\0', sizeof(action_name)) != nullptr &&
         std::memchr(action_group, '\0', sizeof(action_group)) != nullptr &&
         descriptor.scope >= KUA_UI_ACTION_SCOPE_CONTEXT && descriptor.scope <= KUA_UI_ACTION_SCOPE_GLOBAL &&
@@ -884,7 +887,6 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uin
                                              sizeof(bad_size_name), bad_size_group, sizeof(bad_size_group));
 
     KUA_UiActionDescriptor overlap_descriptor{};
-    overlap_descriptor.struct_size = sizeof(overlap_descriptor);
     char overlapping_buffers[512] = "unchanged";
     const int32_t overlapping_outputs = state.host->editor->ui_action_get_descriptor(
         editor_frame, 0, &overlap_descriptor, overlapping_buffers, sizeof(overlapping_buffers), overlapping_buffers,
@@ -892,7 +894,6 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uin
 
     const int32_t invalid_count_handle = state.host->editor->ui_action_get_count(0);
     KUA_UiActionDescriptor invalid_handle_descriptor{};
-    invalid_handle_descriptor.struct_size = sizeof(invalid_handle_descriptor);
     char invalid_name[32] = "unchanged-name";
     char invalid_group[32] = "unchanged-group";
     const int32_t invalid_descriptor_handle = state.host->editor->ui_action_get_descriptor(
