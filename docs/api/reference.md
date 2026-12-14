@@ -1,3 +1,5 @@
+> **Status: legacy ABI reference.** C is no longer an extension-author language. The public extension API is moving to the safe Rust SDK; see [Rust extension development](README.md). This reference describes the current host table during the incremental migration.
+
 # KUA Host API reference
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
