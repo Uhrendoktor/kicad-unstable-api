@@ -31,7 +31,8 @@ namespace kua::smoke
 
 bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t editor_frame,
                                   const char* document_uuid, const char* expected_document_uuid_value,
-                                  const char* expected_sheet_path_value, bool prerequisites_ok, bool* document_focus_ok)
+                                  const char* expected_sheet_path_value, bool prerequisites_ok, bool* document_focus_ok,
+                                  bool* document_focus_items_ok)
 {
     const std::string expected_document_uuid = expected_document_uuid_value ? expected_document_uuid_value : "";
     const std::string expected_sheet_path = expected_sheet_path_value ? expected_sheet_path_value : "";
