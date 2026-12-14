@@ -115,7 +115,9 @@ int main()
     std::vector<Event> late_events;
     const uint64_t late_subscription =
         registry.observe_service(&first_consumer_owner, "org.example.hotkeys", 2, 2, &record_event, &late_events);
-    if (!late_subscription || !late_events.empty())
+    if (!late_subscription || late_events.size() != 1 ||
+        late_events[0].kind != KUA_EXTENSION_SERVICE_AVAILABLE ||
+        late_events[0].registration != second_registration || late_events[0].api != &hotkey_api_v2)
         return 14;
     if (!registry.find_service("org.example.hotkeys", 2, 2, &lookup) ||
         lookup.registration != second_registration || lookup.api != &hotkey_api_v2)
@@ -146,6 +148,9 @@ int main()
     if (second_events.size() != 4 || second_events[3].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE ||
         second_events[3].registration != second_registration || second_events[3].api != nullptr)
         return 22;
+    if (late_events.size() != 2 || late_events[1].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE ||
+        late_events[1].registration != second_registration || late_events[1].api != nullptr)
+        return 23;
     if (!registry.unobserve_service(&first_consumer_owner, first_subscription) ||
         !registry.unobserve_service(&second_consumer_owner, second_subscription) ||
         !registry.unobserve_service(&first_consumer_owner, late_subscription))
