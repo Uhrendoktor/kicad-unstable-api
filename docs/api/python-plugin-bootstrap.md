@@ -108,8 +108,8 @@ argument is needed.
 
 ### Optional confirmation, close, and restart
 
-The default path is non-interactive: it starts a detached worker and asks the
-user to close KiCad manually. In this mode, keep that KiCad installation closed
+The default path is non-interactive: it starts a detached worker and returns
+instructions for the add-on to ask the user to close KiCad manually. In this mode, keep that KiCad installation closed
 until the worker finishes; do not launch another instance while it is changing
 KIFACE files. For a built-in confirmation dialog followed by a graceful close
 and automatic restart, opt in explicitly:
