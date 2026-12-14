@@ -194,6 +194,166 @@ def run_editor(
     )
 
 
+def run_editor_pair(
+    install_specs: list[tuple[str, Path, Path, int, list[str], str]],
+    diagnostics_dir: Path,
+    timeout_seconds: float,
+    shutdown_timeout_seconds: float,
+) -> None:
+    """Run Eeschema and PCB Editor together for the standalone cross-probe IPC smoke."""
+    entries: list[dict[str, object]] = []
+    try:
+        for _, _, executable, editor_kind, arguments, label in install_specs:
+            log_file = diagnostics_dir / f"{label}-extension.log"
+            output_log = diagnostics_dir / f"{label}-process.log"
+            environment = os.environ.copy()
+            environment["KUA_SMOKE_LOG"] = str(log_file)
+            environment["KICAD_ENABLE_WXTRACE"] = "1"
+            environment["KUA_SMOKE_GRACEFUL_EXIT"] = "1"
+            environment["KUA_SMOKE_PAIRED_CROSS_PROBE"] = "1"
+            if os.environ.get("KUA_SMOKE_LD_DEBUG"):
+                environment["LD_DEBUG"] = "libs,files"
+                environment["LD_DEBUG_OUTPUT"] = str(output_log.with_suffix(".ld-debug"))
+
+            command = [str(executable), *arguments]
+            if os.environ.get("KUA_SMOKE_GDB") == "1":
+                debugger = shutil.which("gdb")
+                if not debugger:
+                    raise RuntimeError("KUA_SMOKE_GDB=1 but gdb is not installed.")
+                command = [
+                    debugger, "--batch", "--quiet",
+                    "-ex", "set pagination off",
+                    "-ex", "run",
+                    "-ex", "thread apply all bt full",
+                    "--args", *command,
+                ]
+
+            trace_log = output_log.with_suffix(".strace")
+            strace = shutil.which("strace")
+            if strace:
+                command = [
+                    strace, "-f", "-s", "256",
+                    "-e", "trace=openat,open,statx",
+                    "-o", str(trace_log),
+                    "--", *command,
+                ]
+
+            output = output_log.open("w", encoding="utf-8")
+            output.write(f"Executable: {executable}\nArguments: {arguments}\n")
+            output.write(f"Command: {command}\n")
+            output.flush()
+            try:
+                process = subprocess.Popen(
+                    command,
+                    cwd=executable.parent,
+                    env=environment,
+                    stdout=output,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+            except Exception:
+                output.close()
+                raise
+
+            entries.append({
+                "name": label,
+                "editor_kind": editor_kind,
+                "process": process,
+                "output": output,
+                "log_file": log_file,
+                "output_log": output_log,
+                "trace_log": trace_log,
+            })
+
+        deadline = time.monotonic() + timeout_seconds
+        ready_events = {
+            entry["name"]: (
+                f"initialize|editor={entry['editor_kind']}|",
+                f"window|editor={entry['editor_kind']}|",
+                f"overlay-ready|editor={entry['editor_kind']}|",
+                f"native-ui-ready|editor={entry['editor_kind']}|",
+                f"cross-probe-ready|editor={entry['editor_kind']}|",
+            )
+            for entry in entries
+        }
+        while time.monotonic() < deadline:
+            all_ready = True
+            for entry in entries:
+                log_file = entry["log_file"]
+                log_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
+                editor_kind = entry["editor_kind"]
+                for failure_prefix in (
+                    f"native-ui-failed|editor={editor_kind}|",
+                    f"cross-probe-failed|editor={editor_kind}|",
+                ):
+                    failure_lines = [line for line in log_text.splitlines() if line.startswith(failure_prefix)]
+                    if failure_lines:
+                        raise RuntimeError(f"{entry['name']} reported {failure_lines[-1]}")
+
+                missing = [event for event in ready_events[entry["name"]] if event not in log_text]
+                if missing:
+                    all_ready = False
+                    process = entry["process"]
+                    if process.poll() is not None:
+                        raise RuntimeError(
+                            f"{entry['name']} exited with code {process.returncode} before paired events {missing}. "
+                            f"Extension log: {log_text}"
+                        )
+            if all_ready:
+                break
+            time.sleep(0.25)
+        else:
+            missing_by_editor = {}
+            for entry in entries:
+                log_text = entry["log_file"].read_text(encoding="utf-8", errors="replace") if entry["log_file"].exists() else ""
+                missing_by_editor[entry["name"]] = [
+                    event for event in ready_events[entry["name"]] if event not in log_text
+                ]
+            raise RuntimeError(f"paired editors timed out waiting for cross-probe records: {missing_by_editor}")
+
+        # The extension schedules graceful close only after each editor has
+        # observed the complete forward/reverse highlight and clear sequence.
+        shutdown_deadline = time.monotonic() + shutdown_timeout_seconds
+        while time.monotonic() < shutdown_deadline:
+            if all(entry["process"].poll() is not None for entry in entries):
+                break
+            time.sleep(0.25)
+        else:
+            still_running = [
+                entry["name"] for entry in entries if entry["process"].poll() is None
+            ]
+            raise RuntimeError(
+                f"paired editors did not finish their normal KIFACE shutdown within "
+                f"{shutdown_timeout_seconds:.1f}s: {still_running}"
+            )
+
+        for entry in entries:
+            process = entry["process"]
+            log_text = entry["log_file"].read_text(encoding="utf-8", errors="replace")
+            editor_kind = entry["editor_kind"]
+            shutdown_prefix = f"shutdown|editor={editor_kind}|"
+            shutdown_lines = [line for line in log_text.splitlines() if line.startswith(shutdown_prefix)]
+            close_record = f"graceful-windows-close-requested|editor={editor_kind}|"
+            if process.returncode != 0 or close_record not in log_text or not shutdown_lines or not all(
+                token in shutdown_lines[-1] for token in ("attached_stale=-1", "detached_stale=-1")
+            ):
+                raise RuntimeError(
+                    f"{entry['name']} graceful shutdown failed: exit_code={process.returncode}; "
+                    f"windows_close_record={close_record in log_text}; "
+                    f"shutdown_record={shutdown_lines[-1] if shutdown_lines else '<missing>'}. "
+                    f"Extension log: {log_text}"
+                )
+
+            print(
+                f"PASS: {entry['name']} completed paired native highlight/clear and normal KiCad KIFACE shutdown."
+            )
+    finally:
+        for entry in reversed(entries):
+            process = entry["process"]
+            stop_process(process)
+            entry["output"].close()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -221,6 +381,11 @@ def main() -> int:
         help="Request wx main-loop exit after the native smoke and require the KIFACE shutdown callback.",
     )
     parser.add_argument("--shutdown-timeout", type=float, default=45.0)
+    parser.add_argument(
+        "--paired-cross-probe",
+        action="store_true",
+        help="Launch both editors together and verify bidirectional native net highlight/clear IPC.",
+    )
     parser.add_argument(
         "--diagnostics-dir", type=Path,
         help="Directory in which to retain process logs and KIFACE file traces.",
@@ -322,15 +487,20 @@ def main() -> int:
             if result.get("state") == "installed":
                 installed_dirs.append(install_root)
 
-        for module, _, executable, editor_kind, arguments, label in install_specs:
-            run_editor(
-                label, editor_kind, executable, arguments,
-                temp_root / f"{label}-extension.log",
-                temp_root / f"{label}-process.log",
-                args.timeout,
-                args.graceful_exit,
-                args.shutdown_timeout,
-            )
+        if args.paired_cross_probe:
+            if not args.graceful_exit:
+                parser.error("--paired-cross-probe requires --graceful-exit.")
+            run_editor_pair(install_specs, temp_root, args.timeout, args.shutdown_timeout)
+        else:
+            for module, _, executable, editor_kind, arguments, label in install_specs:
+                run_editor(
+                    label, editor_kind, executable, arguments,
+                    temp_root / f"{label}-extension.log",
+                    temp_root / f"{label}-process.log",
+                    args.timeout,
+                    args.graceful_exit,
+                    args.shutdown_timeout,
+                )
 
         succeeded = True
     except (OSError, RuntimeError, TimeoutError, subprocess.SubprocessError, modloader.ModloaderError) as error:
