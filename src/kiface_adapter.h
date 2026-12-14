@@ -13,6 +13,9 @@ namespace kua::proxy_internal
 KIFACE* load_original_kiface(int* version, int kiway_version, PGM_BASE* program);
 bool smoke_logging_enabled();
 void log_runtime_message(int level, const char* message);
+int32_t get_kiface_action_count();
+int32_t get_kiface_action_descriptor(uint32_t index, KUA_UiActionDescriptor* descriptor, char* action_name,
+                                     uint32_t action_name_capacity, char* action_group, uint32_t action_group_capacity);
 KUA_HostApi make_host_api();
 uint32_t current_editor_kind();
 void disable_gui_callbacks_for_shutdown();
