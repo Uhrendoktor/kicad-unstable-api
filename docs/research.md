@@ -56,6 +56,8 @@ The ABI projection in this repository deliberately contains the KIFACE method de
 
 ## 4. What "access to public KiCad C++" actually means
 
+> Scope: this research informs what the per-build KUA host adapter can call. It is not an extension-author SDK and does not recommend that extension modules include KiCad headers or link KiCad C++ libraries. Extensions use the KUA C ABI for KiCad functionality. The separate C++ wxWidgets path exposes only a borrowed wxWindow parent.
+
 Loading code inside KiCad's address space is necessary, but it does not make every C++ symbol available.
 
 ### Explicitly exported shared-library APIs
