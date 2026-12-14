@@ -1,3 +1,5 @@
+> **Status: legacy C ABI prototype documentation.** Third-party extensions are now intended to be written only in Rust using the safe SDK. See [Rust extension development](rust.md). This guide remains as reference for the current host-side ABI and historical C smoke fixtures while the migration is in progress.
+
 # Developing a KUA native extension
 
 KUA loads native extension modules into the KiCad process through its experimental KIFACE proxy. An extension receives a versioned C function table (`KUA_HostApi`) and calls host functions through that table. It does not link against KUA implementation symbols or KiCad C++ classes.
