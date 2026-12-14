@@ -184,9 +184,8 @@ int initialize(const KUA_HostApi* host)
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
         !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_selection_set_item_selected ||
         !host->ui_selection_clear || !host->ui_view_set_scale || !host->ui_view_set_center ||
-        !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
-        !host->ui_action_get_count || !host->ui_action_get_descriptor ||
-        !host->ui_property_grid_bind_changing_event) {
+        !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe || !host->ui_action_get_count ||
+        !host->ui_action_get_descriptor || !host->ui_property_grid_bind_changing_event) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -211,8 +210,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 
     auto& state = runtime();
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
-    const ActionDescriptorSmokeResult actions =
-        run_action_descriptor_smoke(state, document_view.frame_window);
+    const ActionDescriptorSmokeResult actions = run_action_descriptor_smoke(state, document_view.frame_window);
     const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
     // Exercise the real quasi-modal Properties dialogs before other smoke
     // domains; all acceptance evidence comes from native editor behavior.

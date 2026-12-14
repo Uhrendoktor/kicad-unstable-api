@@ -2137,10 +2137,9 @@ int32_t ui_action_get_count(uint64_t editor_frame_handle)
     return kua::proxy_internal::get_kiface_action_count();
 }
 
-int32_t ui_action_get_descriptor(uint64_t editor_frame_handle, uint32_t index,
-                                 KUA_UiActionDescriptor* descriptor,
-                                 char* action_name, uint32_t action_name_capacity,
-                                 char* action_group, uint32_t action_group_capacity)
+int32_t ui_action_get_descriptor(uint64_t editor_frame_handle, uint32_t index, KUA_UiActionDescriptor* descriptor,
+                                 char* action_name, uint32_t action_name_capacity, char* action_group,
+                                 uint32_t action_group_capacity)
 {
     if (!kua::proxy_internal::gui_thread_callbacks_enabled())
         return -1;
@@ -2149,8 +2148,8 @@ int32_t ui_action_get_descriptor(uint64_t editor_frame_handle, uint32_t index,
     if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
         return -1;
 
-    return kua::proxy_internal::get_kiface_action_descriptor(
-        index, descriptor, action_name, action_name_capacity, action_group, action_group_capacity);
+    return kua::proxy_internal::get_kiface_action_descriptor(index, descriptor, action_name, action_name_capacity,
+                                                             action_group, action_group_capacity);
 }
 
 KUA_HostApi make_host_api_internal()

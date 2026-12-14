@@ -3055,10 +3055,9 @@ typedef struct KUA_HostApi
      * invalid descriptor/buffer/handle, insufficient capacity, overlapping output ranges, or a calling-thread
      * violation.
      */
-    int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index,
-                                        KUA_UiActionDescriptor* descriptor,
-                                        char* action_name, uint32_t action_name_capacity,
-                                        char* action_group, uint32_t action_group_capacity);
+    int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
+                                        char* action_name, uint32_t action_name_capacity, char* action_group,
+                                        uint32_t action_group_capacity);
 } KUA_HostApi;
 
 /**
