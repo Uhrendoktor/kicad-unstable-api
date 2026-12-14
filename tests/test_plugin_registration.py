@@ -66,7 +66,7 @@ class PluginRegistrationTests(unittest.TestCase):
         )
 
     def test_register_discovers_manifest_and_conventional_proxy_directory(self) -> None:
-        scheduled = PluginInstallSchedule(True, 4321, "Install scheduled.")
+        scheduled = PluginInstallSchedule(True, 4321, "Install/update scheduled. Close every KiCad manager/editor window.")
         with mock.patch.object(plugin, "schedule_plugin_install", return_value=scheduled) as install:
             result = register_plugin(plugin_dir=self.plugin_dir, host=self.host)
 
@@ -133,7 +133,7 @@ class PluginRegistrationTests(unittest.TestCase):
 
     def test_unregister_discovers_manifest_without_requiring_removed_binaries(self) -> None:
         self.extension_path.unlink()
-        scheduled = PluginInstallSchedule(True, 9876, "Uninstall scheduled.")
+        scheduled = PluginInstallSchedule(True, 9876, "Uninstall scheduled. Close every KiCad manager/editor window.")
         with mock.patch.object(plugin, "schedule_plugin_uninstall", return_value=scheduled) as uninstall:
             result = unregister_plugin(
                 plugin_dir=self.plugin_dir,
