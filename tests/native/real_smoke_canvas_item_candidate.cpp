@@ -56,6 +56,12 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 
     if (prerequisites_ok && context && context->frame && native_view && document_uuid && expected_sheet_path &&
         state.host && state.host->ui_canvas_query_unique_item_candidate) {
+        const int32_t selection_before = state.host->ui_selection_get_count(editor_frame);
+        const int32_t modified_before = state.host->ui_document_is_modified(editor_frame);
+        double scale_before = 0.0, center_x_before = 0.0, center_y_before = 0.0;
+        const int32_t scale_before_read = state.host->ui_view_get_scale(editor_frame, &scale_before);
+        const int32_t center_before_read =
+            state.host->ui_view_get_center(editor_frame, &center_x_before, &center_y_before);
         auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
         if (context->editor_kind == KUA_EDITOR_PCB) {
             BOARD* board = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
@@ -262,9 +268,19 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         }
 
         const int32_t selection_after = state.host->ui_selection_get_count(editor_frame);
-        const int32_t modified_before = state.host->ui_document_is_modified(editor_frame);
+        const int32_t modified_after = state.host->ui_document_is_modified(editor_frame);
+        double scale_after = 0.0, center_x_after = 0.0, center_y_after = 0.0;
+        const int32_t scale_after_read = state.host->ui_view_get_scale(editor_frame, &scale_after);
+        const int32_t center_after_read =
+            state.host->ui_view_get_center(editor_frame, &center_x_after, &center_y_after);
+        const bool view_unchanged =
+            scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 && center_after_read > 0 &&
+            std::abs(scale_after - scale_before) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
+            std::abs(center_x_after - center_x_before) <= 1.0 &&
+            std::abs(center_y_after - center_y_before) <= 1.0;
         result = positive_query_ok && no_hit_ok && invalid_inputs_ok && ambiguous_no_write_ok &&
-                 selection_after == 0 && modified_before >= 0;
+                 selection_before >= 0 && selection_after == selection_before && modified_before >= 0 &&
+                 modified_after == modified_before && view_unchanged;
     }
 #endif
 
