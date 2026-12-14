@@ -958,8 +958,7 @@ uint64_t ui_window_get_handle(void* borrowed_window)
     if (symbol_root != g_symbol_editor_root_handles.end())
         return symbol_root->second;
 
-    for (const auto& [frame, state] : g_editor_frames)
-    {
+    for (const auto& [frame, state] : g_editor_frames) {
         (void)state;
         auto* editor_frame = static_cast<wxWindow*>(frame);
         if (window_belongs_to_editor(window, editor_frame))
