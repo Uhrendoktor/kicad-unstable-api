@@ -122,11 +122,12 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         proxy_undefined = (
             "                 U _ZTI14EDA_DRAW_FRAME\n"
             "                 U _ZTI16PROPERTIES_PANEL\n"
+            "                 U _ZTI8EDA_ITEM\n"
             "                 U _ZTI8wxWindow\n"
         )
         self.assertEqual(
             build_proxy.unresolved_hidden_kicad_rtti(proxy_undefined),
-            ["_ZTI14EDA_DRAW_FRAME", "_ZTI16PROPERTIES_PANEL"],
+            ["_ZTI14EDA_DRAW_FRAME", "_ZTI16PROPERTIES_PANEL", "_ZTI8EDA_ITEM"],
         )
 
     def test_allows_exported_wxwidgets_rtti_imports(self) -> None:

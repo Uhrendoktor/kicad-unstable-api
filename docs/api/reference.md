@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 183 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 184 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -138,6 +138,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_selection_clear` | Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation. |
 | `host->ui_document_focus_item` | Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
 | `host->ui_document_focus_items` | Returns 1 after fitting the union of all requested item bounds and refreshing the view; returns 0 when any well-formed item UUID is not found or any item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
+| `host->ui_canvas_query_unique_item_candidate` | Returns 1 and copies identity/layer/bounds when exactly one geometric candidate matches; returns 0 when no candidate matches; returns 2 and writes only candidate_count when multiple candidates match; returns -1 for invalid/non-finite/out-of-range inputs, negative accuracy, invalid handle/thread, output overlap, or insufficient output buffers. On -1, no output is modified. |
 | `host->ui_action_get_count` | Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the GUI thread. |
 | `host->ui_action_get_descriptor` | Returns 1 after copying one descriptor and both UTF-8 strings, 0 when the index is outside the current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs, insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on failure. |
 
@@ -503,6 +504,20 @@ snapping, hotkeys and tool behavior. All matching subscriptions run in token ord
 callback returns 1. Subscriptions are removed explicitly or automatically when the frame/canvas is destroyed, the
 frame begins closing or host shutdown starts. Callbacks must return promptly.
 
+`ui_canvas_query_unique_item_candidate` is a read-only geometry-candidate query, not authoritative pixel-visible or
+topmost picking. It uses `VIEW::Query()` for spatial candidates, deduplicates items rendered on multiple layers, and
+calls each model item's native `EDA_ITEM::HitTest()` with the requested IU accuracy. It returns `0` for no match, `1`
+with copied UUID/class/document/sheet/layer/bounds for one unique geometric candidate, and `2` with only the distinct
+candidate count for overlapping candidates. Negative accuracy, non-finite/out-of-range coordinates, invalid handles,
+overlapping output ranges or insufficient buffers return `-1` without modifying outputs. The query never returns or
+retains native pointers and does not change view state, selection, document-modified state, active tools or undo
+history. It must not be used as an authoritative hover/selection action: public `VIEW::Query()` does not expose
+per-item `HIDDEN` state, and same-layer R-tree order is not guaranteed to match draw priority. A candidate may
+therefore be hidden or not be the pixel-visible topmost object. The copied UUID/class/document/sheet tuple is a
+moment-in-time snapshot, not a persistent item handle; re-query before acting on a later pointer event. A KiCad-owned
+helper is still required for the stronger visible/topmost contract; passive candidate lookup remains separate from
+TOOL_MANAGER dispatch.
+
 View handles are resolved through the active editor-frame registry. `to_world` and `to_screen` convert between screen pixels and IU; `absolute=1` transforms points including translation and `absolute=0` transforms direction vectors. Scale must be positive and finite. Camera setters refresh the native canvas.
 
 | Function | Contract |
@@ -522,6 +537,7 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 
 | `host->ui_canvas_input_subscribe` | Subscribe to synchronous pointer and keyboard events targeted at the editor's GAL canvas subtree; callbacks receive copied screen, canvas-client and world-space coordinates, and return exactly 1 to consume or another value to pass through. |
 | `host->ui_canvas_input_unsubscribe` | Remove a canvas input subscription token; editor/canvas destruction and frame close also remove subscriptions. |
+| `host->ui_canvas_query_unique_item_candidate` | Query one world-space point with native GAL spatial candidates and EDA_ITEM geometry tests; return copied identity only for one unique geometric candidate, report overlap counts without choosing an unverified topmost object. This is not guaranteed visible/topmost picking because private per-item hidden state and same-layer draw ordering are not exposed by KiCad's public VIEW API. |
 
 ## Structs and enums
 
