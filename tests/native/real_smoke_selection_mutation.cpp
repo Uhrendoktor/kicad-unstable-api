@@ -6,6 +6,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <vector>
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/string.h>
@@ -30,7 +31,8 @@ namespace kua::smoke
 
 bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t editor_frame,
                                   const char* document_uuid, const char* expected_document_uuid_value,
-                                  const char* expected_sheet_path_value, bool prerequisites_ok, bool* document_focus_ok)
+                                  const char* expected_sheet_path_value, bool prerequisites_ok, bool* document_focus_ok,
+                                  bool* document_focus_items_ok)
 {
     const std::string expected_document_uuid = expected_document_uuid_value ? expected_document_uuid_value : "";
     const std::string expected_sheet_path = expected_sheet_path_value ? expected_sheet_path_value : "";
@@ -42,42 +44,55 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     bool native_item_found = false;
 
 #if defined(KUA_SMOKE_WITH_WX)
+    std::vector<EDA_ITEM*> native_focus_items;
     EDA_ITEM* native_probe_item = nullptr;
     auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     BOARD* native_board = nullptr;
+    const auto has_usable_focus_bounds = [](const EDA_ITEM* item) {
+        if (!item)
+            return false;
+        const BOX2I bounds = item->GetBoundingBox();
+        return bounds.IsValid() && bounds.GetLeft() < bounds.GetRight() && bounds.GetTop() < bounds.GetBottom();
+    };
+    const auto add_focus_item = [&native_focus_items, &native_probe_item, &native_item_found, &item_uuid,
+                                 &has_usable_focus_bounds](EDA_ITEM* candidate) {
+        if (!candidate || !has_usable_focus_bounds(candidate))
+            return;
+        if (std::find(native_focus_items.begin(), native_focus_items.end(), candidate) == native_focus_items.end())
+            native_focus_items.push_back(candidate);
+        if (!native_probe_item) {
+            native_probe_item = candidate;
+            native_item_found = true;
+            item_uuid = candidate->m_Uuid.AsStdString();
+        }
+    };
 
     if (context->editor_kind == KUA_EDITOR_PCB) {
         auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
         native_board = pcb_frame->GetBoard();
         if (native_board) {
-            // Use an item already owned by the live board. Constructing a
-            // PCB_SHAPE here would import a hidden KIFACE constructor.
-            const auto select_first = [&native_probe_item, &native_item_found, &item_uuid](const auto& items) {
-                for (auto* candidate : items) {
-                    if (candidate) {
-                        native_probe_item = candidate;
-                        native_item_found = true;
-                        item_uuid = candidate->m_Uuid.AsStdString();
-                        return true;
-                    }
-                }
-                return false;
+            // Use existing fixture items with native geometric bounds. Constructing
+            // a PCB_SHAPE here would import a hidden KIFACE constructor.
+            const auto collect_items = [&add_focus_item](const auto& items) {
+                for (auto* candidate : items)
+                    add_focus_item(candidate);
+                return true;
             };
 
             const bool board_has_child_item =
-                select_first(native_board->Drawings()) || select_first(native_board->Footprints()) ||
-                select_first(native_board->Tracks()) || select_first(native_board->Zones()) ||
-                select_first(native_board->Groups());
+                collect_items(native_board->Drawings()) && collect_items(native_board->Footprints()) &&
+                collect_items(native_board->Tracks()) && collect_items(native_board->Zones()) &&
+                collect_items(native_board->Groups());
 
-            if (!board_has_child_item && fixture_ready) {
-                // In an empty PCB project the board root is itself an EDA_ITEM
-                // (class BOARD), and the earlier selection snapshot smoke uses
-                // the same root object as its native probe.
+            if (native_focus_items.empty() && fixture_ready) {
+                // An empty board is still a document item for single-focus
+                // compatibility, but it does not satisfy multi-item focus.
                 native_probe_item = native_board;
                 native_item_found = true;
                 item_uuid = native_board->m_Uuid.AsStdString();
             }
 
+            (void)board_has_child_item;
             fixture_ready = fixture_ready && native_item_found;
         } else {
             fixture_ready = false;
@@ -86,29 +101,22 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
         auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
         if (schematic_screen) {
-            for (SCH_ITEM* candidate : schematic_screen->Items().OfType(SCH_LOCATE_ANY_T)) {
-                if (candidate) {
-                    native_probe_item = candidate;
-                    native_item_found = true;
-                    item_uuid = native_probe_item->m_Uuid.AsStdString();
-                    break;
-                }
-            }
+            for (SCH_ITEM* candidate : schematic_screen->Items().OfType(SCH_LOCATE_ANY_T))
+                add_focus_item(candidate);
         }
 
         // A newly-created root schematic may have no child SCH_ITEM yet.
         // Its current page is still a valid, document-scoped native item and
         // is handled by the production API's matching root-page fallback.
-        if (!native_probe_item) {
-            if (schematic) {
-                const SCH_SHEET_PATH& current_path = schematic->CurrentSheet();
-                if (!current_path.empty()) {
-                    SCH_SHEET* current_sheet = current_path.at(current_path.size() - 1);
-                    if (current_sheet) {
-                        native_probe_item = current_sheet;
-                        native_item_found = true;
-                        item_uuid = current_sheet->m_Uuid.AsStdString();
-                    }
+        if (!native_probe_item && schematic) {
+            const SCH_SHEET_PATH& current_path = schematic->CurrentSheet();
+            if (!current_path.empty()) {
+                SCH_SHEET* current_sheet = current_path.at(current_path.size() - 1);
+                add_focus_item(current_sheet);
+                if (!native_probe_item && current_sheet) {
+                    native_probe_item = current_sheet;
+                    native_item_found = true;
+                    item_uuid = current_sheet->m_Uuid.AsStdString();
                 }
             }
         }
@@ -284,6 +292,154 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                           document_modified_unchanged;
     if (document_focus_ok)
         *document_focus_ok = focus_ok;
+
+    std::vector<std::string> focus_item_uuids;
+    bool focus_items_bounds_usable = false;
+    double focus_items_left = std::numeric_limits<double>::max();
+    double focus_items_top = std::numeric_limits<double>::max();
+    double focus_items_right = std::numeric_limits<double>::lowest();
+    double focus_items_bottom = std::numeric_limits<double>::lowest();
+#if defined(KUA_SMOKE_WITH_WX)
+    std::vector<EDA_ITEM*> focus_items_for_bounds;
+    for (EDA_ITEM* candidate : native_focus_items) {
+        if (!candidate)
+            continue;
+        const std::string candidate_uuid = candidate->m_Uuid.AsStdString();
+        if (candidate_uuid.empty() ||
+            std::find(focus_item_uuids.begin(), focus_item_uuids.end(), candidate_uuid) != focus_item_uuids.end())
+            continue;
+        focus_item_uuids.push_back(candidate_uuid);
+        focus_items_for_bounds.push_back(candidate);
+        if (focus_item_uuids.size() == 2)
+            break;
+    }
+
+    focus_items_bounds_usable = focus_items_for_bounds.size() == 2;
+    for (const EDA_ITEM* candidate : focus_items_for_bounds) {
+        const BOX2I bounds = candidate ? candidate->GetBoundingBox() : BOX2I();
+        if (!bounds.IsValid() || bounds.GetLeft() >= bounds.GetRight() || bounds.GetTop() >= bounds.GetBottom()) {
+            focus_items_bounds_usable = false;
+            break;
+        }
+        focus_items_left = std::min(focus_items_left, static_cast<double>(bounds.GetLeft()));
+        focus_items_top = std::min(focus_items_top, static_cast<double>(bounds.GetTop()));
+        focus_items_right = std::max(focus_items_right, static_cast<double>(bounds.GetRight()));
+        focus_items_bottom = std::max(focus_items_bottom, static_cast<double>(bounds.GetBottom()));
+    }
+#endif
+
+    const char* focus_items_values[2] = {
+        focus_item_uuids.size() > 0 ? focus_item_uuids[0].c_str() : nullptr,
+        focus_item_uuids.size() > 1 ? focus_item_uuids[1].c_str() : nullptr,
+    };
+    double focus_items_scale_before = 0.0;
+    double focus_items_center_x_before = 0.0;
+    double focus_items_center_y_before = 0.0;
+    const int32_t focus_items_scale_read = state.host->ui_view_get_scale(editor_frame, &focus_items_scale_before);
+    const int32_t focus_items_center_read =
+        state.host->ui_view_get_center(editor_frame, &focus_items_center_x_before, &focus_items_center_y_before);
+    const int32_t focus_items_result =
+        focus_items_bounds_usable && focus_items_scale_read > 0 && focus_items_center_read > 0 &&
+                state.host->ui_document_focus_items
+            ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, focus_items_values, 2, 0.12)
+            : -1;
+
+    double focus_items_viewport_left = 0.0;
+    double focus_items_viewport_top = 0.0;
+    double focus_items_viewport_right = 0.0;
+    double focus_items_viewport_bottom = 0.0;
+    const int32_t focus_items_viewport_read =
+        focus_items_result > 0
+            ? state.host->ui_view_get_viewport(editor_frame, &focus_items_viewport_left, &focus_items_viewport_top,
+                                               &focus_items_viewport_right, &focus_items_viewport_bottom)
+            : -1;
+    const bool focus_items_viewport_contains_union =
+        focus_items_viewport_read > 0 && focus_items_viewport_left <= focus_items_left + 1.0 &&
+        focus_items_viewport_top <= focus_items_top + 1.0 && focus_items_viewport_right >= focus_items_right - 1.0 &&
+        focus_items_viewport_bottom >= focus_items_bottom - 1.0;
+    const char* duplicate_focus_items[2] = {focus_items_values[0], focus_items_values[0]};
+    const int32_t focus_items_duplicate_result =
+        focus_items_result > 0 ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path,
+                                                                     duplicate_focus_items, 2, 0.12)
+                               : -1;
+    const int32_t focus_items_restore_scale =
+        focus_items_result > 0 ? state.host->ui_view_set_scale(editor_frame, focus_items_scale_before) : -1;
+    const int32_t focus_items_restore_center =
+        focus_items_result > 0
+            ? state.host->ui_view_set_center(editor_frame, focus_items_center_x_before, focus_items_center_y_before)
+            : -1;
+    const int32_t focus_items_restore_refresh = focus_items_restore_scale > 0 && focus_items_restore_center > 0
+                                                    ? state.host->ui_view_refresh(editor_frame)
+                                                    : -1;
+
+    const char* missing_focus_item = "00000000-0000-0000-0000-000000000000";
+    const char* missing_focus_items[2] = {focus_items_values[0], missing_focus_item};
+    const char* null_focus_item[2] = {focus_items_values[0], nullptr};
+    const char* malformed_focus_items[2] = {"not-a-uuid", focus_items_values[1]};
+    const int32_t focus_items_missing_single =
+        focus_items_values[0]
+            ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, &missing_focus_item, 1, 0.12)
+            : -1;
+    const int32_t focus_items_missing_mixed =
+        focus_items_values[0]
+            ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, missing_focus_items, 2, 0.12)
+            : -1;
+    const int32_t focus_items_invalid_handle =
+        state.host->ui_document_focus_items(0, document_uuid, sheet_path, focus_items_values, 2, 0.12);
+    const int32_t focus_items_invalid_document =
+        state.host->ui_document_focus_items(editor_frame, wrong_document_uuid, sheet_path, focus_items_values, 2, 0.12);
+    const int32_t focus_items_invalid_uuid =
+        state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, malformed_focus_items, 2, 0.12);
+    const int32_t focus_items_invalid_null_entry =
+        state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, null_focus_item, 2, 0.12);
+    const int32_t focus_items_invalid_null_array =
+        state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, nullptr, 2, 0.12);
+    const int32_t focus_items_invalid_empty =
+        state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, focus_items_values, 0, 0.12);
+    const int32_t focus_items_invalid_too_many =
+        state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, focus_items_values, 257, 0.12);
+    const int32_t focus_items_invalid_margin =
+        state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, focus_items_values, 2, 0.5);
+    const int32_t focus_items_invalid_non_finite = state.host->ui_document_focus_items(
+        editor_frame, document_uuid, sheet_path, focus_items_values, 2, std::numeric_limits<double>::quiet_NaN());
+    int32_t focus_items_invalid_sheet = -1;
+    if (context && context->editor_kind == KUA_EDITOR_PCB) {
+        focus_items_invalid_sheet =
+            state.host->ui_document_focus_items(editor_frame, document_uuid, "not-empty", focus_items_values, 2, 0.12);
+    } else {
+        focus_items_invalid_sheet = state.host->ui_document_focus_items(
+            editor_frame, document_uuid, wrong_sheet_path.c_str(), focus_items_values, 2, 0.12);
+    }
+    const bool focus_items_invalids_ok =
+        focus_items_missing_single == 0 && focus_items_missing_mixed == 0 && focus_items_invalid_handle == -1 &&
+        focus_items_invalid_document == -1 && focus_items_invalid_uuid == -1 && focus_items_invalid_null_entry == -1 &&
+        focus_items_invalid_null_array == -1 && focus_items_invalid_empty == -1 && focus_items_invalid_too_many == -1 &&
+        focus_items_invalid_margin == -1 && focus_items_invalid_non_finite == -1 && focus_items_invalid_sheet == -1;
+    double focus_items_scale_after_invalid = 0.0;
+    double focus_items_center_x_after_invalid = 0.0;
+    double focus_items_center_y_after_invalid = 0.0;
+    const int32_t focus_items_scale_after_invalid_read =
+        state.host->ui_view_get_scale(editor_frame, &focus_items_scale_after_invalid);
+    const int32_t focus_items_center_after_invalid_read = state.host->ui_view_get_center(
+        editor_frame, &focus_items_center_x_after_invalid, &focus_items_center_y_after_invalid);
+    const bool focus_items_view_restored =
+        focus_items_restore_refresh > 0 && focus_items_scale_after_invalid_read > 0 &&
+        focus_items_center_after_invalid_read > 0 &&
+        std::abs(focus_items_scale_after_invalid - focus_items_scale_before) <=
+            std::max(1.0e-9, std::abs(focus_items_scale_before) * 1.0e-9) &&
+        std::abs(focus_items_center_x_after_invalid - focus_items_center_x_before) <= 1.0 &&
+        std::abs(focus_items_center_y_after_invalid - focus_items_center_y_before) <= 1.0;
+    const int32_t focus_items_selection_after = state.host->ui_selection_get_count(editor_frame);
+    const int32_t focus_items_modified_after = state.host->ui_document_is_modified(editor_frame);
+    const bool focus_items_state_unchanged = focus_items_selection_after == 0 && document_modified_before >= 0 &&
+                                             focus_items_modified_after == document_modified_before;
+    const bool focus_items_ok = focus_items_result == 1 && focus_items_bounds_usable &&
+                                focus_items_viewport_contains_union && focus_items_duplicate_result == 1 &&
+                                focus_items_invalids_ok && focus_items_view_restored && focus_items_state_unchanged;
+
+    if (document_focus_items_ok)
+        *document_focus_items_ok = focus_items_ok;
+
     const int32_t invalid_document =
         state.host->ui_selection_set_item_selected(editor_frame, wrong_document_uuid, sheet_path, item_uuid.c_str(), 1);
     const int32_t invalid_handle =
@@ -322,22 +478,27 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     const int32_t initial_selection_count =
         state.host && editor_frame ? state.host->ui_selection_get_count(editor_frame) : -1;
     char details[1400]{};
-    std::snprintf(details, sizeof(details),
-                  "fixture=%d|item_found=%d|initial_count=%d|add=%d|count_add=%d|flag_add=%d|identity=%d|"
-                  "repeat=%d|count_repeat=%d|remove=%d|count_remove=%d|flag_remove=%d|readd=%d|clear=%d|"
-                  "count_clear=%d|flag_clear=%d|clear_empty=%d|count_clear_empty=%d|"
-                  "focus=%d|focus_bounds=%d|focus_viewport=%d|focus_contains=%d|focus_selection=%d|"
-                  "focus_restore=%d|focus_invalids=%d|focus_invalid_view_unchanged=%d|"
-                  "focus_modified_unchanged=%d|document_modified_before=%d|document_modified_after=%d|"
-                  "modified_unchanged=%d|invalids=%d",
-                  fixture_ready ? 1 : 0, native_item_found ? 1 : 0, initial_selection_count, add_result,
-                  count_after_add, native_flag_after_add ? 1 : 0, identity_result, repeat_result, count_after_repeat,
-                  remove_result, count_after_remove, native_flag_after_remove ? 1 : 0, readd_result, clear_result,
-                  count_after_clear, native_flag_after_clear ? 1 : 0, clear_empty_result, count_after_clear_empty,
-                  focus_result, focus_bounds_usable ? 1 : 0, focus_viewport_read, focus_viewport_contains_item ? 1 : 0,
-                  focus_selection_after, focus_view_restored ? 1 : 0, focus_invalids_ok ? 1 : 0,
-                  focus_invalid_view_unchanged ? 1 : 0, focus_ok ? 1 : 0, document_modified_before,
-                  document_modified_after, document_modified_unchanged ? 1 : 0, invalids_ok ? 1 : 0);
+    std::snprintf(
+        details, sizeof(details),
+        "fixture=%d|item_found=%d|initial_count=%d|add=%d|count_add=%d|flag_add=%d|identity=%d|"
+        "repeat=%d|count_repeat=%d|remove=%d|count_remove=%d|flag_remove=%d|readd=%d|clear=%d|"
+        "count_clear=%d|flag_clear=%d|clear_empty=%d|count_clear_empty=%d|"
+        "focus=%d|focus_bounds=%d|focus_viewport=%d|focus_contains=%d|focus_selection=%d|"
+        "focus_restore=%d|focus_invalids=%d|focus_invalid_view_unchanged=%d|"
+        "focus_modified_unchanged=%d|focus_items=%d|focus_items_bounds=%d|focus_items_viewport=%d|"
+        "focus_items_contains_union=%d|focus_items_duplicate=%d|focus_items_invalids=%d|"
+        "focus_items_view_restored=%d|focus_items_state_unchanged=%d|"
+        "document_modified_before=%d|document_modified_after=%d|modified_unchanged=%d|invalids=%d",
+        fixture_ready ? 1 : 0, native_item_found ? 1 : 0, initial_selection_count, add_result, count_after_add,
+        native_flag_after_add ? 1 : 0, identity_result, repeat_result, count_after_repeat, remove_result,
+        count_after_remove, native_flag_after_remove ? 1 : 0, readd_result, clear_result, count_after_clear,
+        native_flag_after_clear ? 1 : 0, clear_empty_result, count_after_clear_empty, focus_result,
+        focus_bounds_usable ? 1 : 0, focus_viewport_read, focus_viewport_contains_item ? 1 : 0, focus_selection_after,
+        focus_view_restored ? 1 : 0, focus_invalids_ok ? 1 : 0, focus_invalid_view_unchanged ? 1 : 0, focus_ok ? 1 : 0,
+        focus_items_result, focus_items_bounds_usable ? 1 : 0, focus_items_viewport_read,
+        focus_items_viewport_contains_union ? 1 : 0, focus_items_duplicate_result, focus_items_invalids_ok ? 1 : 0,
+        focus_items_view_restored ? 1 : 0, focus_items_state_unchanged ? 1 : 0, document_modified_before,
+        document_modified_after, document_modified_unchanged ? 1 : 0, invalids_ok ? 1 : 0);
     record(result ? "selection-mutation-ready" : "selection-mutation-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), details);
     return result;
