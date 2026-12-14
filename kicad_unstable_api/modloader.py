@@ -104,7 +104,9 @@ def _module_paths(
 
 
 def _read_install_manifest(path: Path) -> dict:
-    """Read and validate the low-level KIFACE installation state file."""
+    """Read a JSON object from the low-level KIFACE installation state file."""
+    if path.is_symlink():
+        raise ModloaderError(f"Refusing to read a symlinked KUA installation manifest: {path}")
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
@@ -113,6 +115,53 @@ def _read_install_manifest(path: Path) -> dict:
         raise ModloaderError(
             f"Invalid KUA installation manifest at {path}: expected a JSON object."
         )
+    return payload
+
+
+def _validate_install_manifest(payload: dict, path: Path) -> dict:
+    """Validate state records before using any manifest-supplied file paths."""
+    schema = payload.get("schema")
+    if type(schema) is not int or schema != 1:
+        raise ModloaderError(f"Unsupported KUA installation manifest schema at {path}.")
+    if payload.get("state") != "installed":
+        raise ModloaderError(f"KUA installation manifest is not in the installed state: {path}")
+
+    suffix = payload.get("suffix")
+    if (
+        not isinstance(suffix, str)
+        or not suffix.startswith(".")
+        or len(suffix) < 2
+        or any(character in suffix for character in ("/", "\\\\", "\\0"))
+    ):
+        raise ModloaderError(f"KUA installation manifest has an invalid suffix: {path}")
+
+    modules = payload.get("modules")
+    if not isinstance(modules, list) or not modules:
+        raise ModloaderError(f"KUA installation manifest has no module records: {path}")
+
+    seen: set[str] = set()
+    for item in modules:
+        if not isinstance(item, dict):
+            raise ModloaderError(f"KUA installation manifest has an invalid module record: {path}")
+        module = item.get("module")
+        if module not in {"_eeschema", "_pcbnew"} or module in seen:
+            raise ModloaderError(f"KUA installation manifest has an invalid or duplicate module: {path}")
+        seen.add(module)
+        if item.get("target") != f"{module}{suffix}":
+            raise ModloaderError(f"KUA installation manifest has an unsafe target path: {path}")
+        if item.get("backup") != f"{module}.original{suffix}":
+            raise ModloaderError(f"KUA installation manifest has an unsafe backup path: {path}")
+        proxy_source = item.get("proxy_source")
+        if not isinstance(proxy_source, str) or not proxy_source or not Path(proxy_source).is_absolute():
+            raise ModloaderError(f"KUA installation manifest has an invalid proxy source: {path}")
+        for key in ("original_sha256", "proxy_sha256"):
+            digest = item.get(key)
+            if (
+                not isinstance(digest, str)
+                or len(digest) != 64
+                or any(character not in "0123456789abcdef" for character in digest)
+            ):
+                raise ModloaderError(f"KUA installation manifest has an invalid {key}: {path}")
     return payload
 
 def install(
@@ -157,13 +206,14 @@ def install(
     proxy_dir = proxy_dir.resolve()
     manifest_path = install_dir / MANIFEST_NAME
     if manifest_path.exists():
-        manifest = _read_install_manifest(manifest_path)
-        if manifest.get("state") == "installed":
-            for item in manifest["modules"]:
-                target = install_dir / item["target"]
-                if not target.exists() or sha256(target) != item["proxy_sha256"]:
-                    raise ModloaderError("An installation exists but a proxy hash no longer matches.")
-            return manifest
+        manifest = _validate_install_manifest(
+            _read_install_manifest(manifest_path), manifest_path
+        )
+        for item in manifest["modules"]:
+            target = install_dir / item["target"]
+            if not target.exists() or sha256(target) != item["proxy_sha256"]:
+                raise ModloaderError("An installation exists but a proxy hash no longer matches.")
+        return manifest
 
     paths = _module_paths(install_dir, proxy_dir, modules, suffix)
     for module, target, proxy, backup in paths:
@@ -256,9 +306,9 @@ def uninstall(install_dir: Path) -> dict:
     manifest_path = install_dir / MANIFEST_NAME
     if not manifest_path.is_file():
         raise ModloaderError(f"No KUA installation manifest at {manifest_path}")
-    manifest = _read_install_manifest(manifest_path)
-    if manifest.get("state") != "installed":
-        raise ModloaderError("Installation manifest is not in the installed state.")
+    manifest = _validate_install_manifest(
+        _read_install_manifest(manifest_path), manifest_path
+    )
 
     for item in manifest.get("modules", []):
         target = install_dir / item["target"]
