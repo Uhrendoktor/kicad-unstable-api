@@ -90,6 +90,7 @@ def _run_integration() -> None:
             # identity verification; exercise the real public close dispatcher,
             # Sway IPC query, PID matching, and compositor close command.
             with mock.patch.object(_plugin_restart, "verify_kicad_process"):
+                _plugin_restart.ensure_graceful_close_supported(hosts)
                 _plugin_restart.request_kicad_close(hosts)
 
             try:
