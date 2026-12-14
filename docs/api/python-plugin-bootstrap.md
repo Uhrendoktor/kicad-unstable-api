@@ -136,11 +136,13 @@ KiCad project manager again. Unsaved-document dialogs remain under the user's
 control. If the user cancels a KiCad save/close prompt, the worker continues
 waiting and does not change the loaded KIFACE files.
 
-The built-in close request uses `WM_CLOSE` on Windows, an AppleScript quit
-request on macOS, and `xdotool` or `wmctrl` on Linux X11. Automatic close is
-not available in Wayland-only Linux sessions; there, use the default manual
-close flow. The confirmation dialog uses the native Windows/macOS dialog and
-on Linux prefers `zenity` or `kdialog`, with Tkinter as a fallback.
+The built-in close request uses `WM_CLOSE` on Windows, sends Command-Q to
+each recorded process through macOS System Events, and uses `xdotool` or
+`wmctrl` on Linux X11. macOS may ask the user to grant Accessibility
+permission to System Events. Automatic close is not available in Wayland-only
+Linux sessions; there, use the default manual close flow. The confirmation
+dialog uses the native Windows/macOS dialog and on Linux prefers `zenity` or
+`kdialog`, with Tkinter as a fallback.
 
 By default, the worker restarts the KiCad project manager from the same
 installation after a successful transaction. This opens the manager; it does
