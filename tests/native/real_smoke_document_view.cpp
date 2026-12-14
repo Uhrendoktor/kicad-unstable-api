@@ -420,9 +420,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         short_document_uuid[1] == '\0' && state.host->ui_document_get_identity(0, nullptr, 0) == -1 &&
         state.host->ui_document_get_identity(frame_window, nullptr, 1) == -1;
 
+    bool document_focus_ok = false;
     const bool selection_mutation_ok =
         run_selection_mutation_smoke(state, context, frame_window, document_uuid, expected_document_uuid.c_str(),
-                                     expected_sheet_path.c_str(), document_identity_ok);
+                                     expected_sheet_path.c_str(), document_identity_ok, &document_focus_ok);
 
     const size_t expected_document_bytes = document_path_length < 0
                                                ? 0
@@ -728,6 +729,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.document_modified = document_modified;
     result.document_identity_ok = document_identity_ok;
     result.selection_mutation_ok = selection_mutation_ok;
+    result.document_focus_ok = document_focus_ok;
     result.selection_ok = selection_ok;
     result.document_ops_ok = document_ops_ok;
     result.document_summary_ok = document_summary_ok;

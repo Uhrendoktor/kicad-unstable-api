@@ -943,4 +943,79 @@ int32_t ui_view_fit_bounds(uint64_t editor_frame_handle, double left, double top
     return 1;
 }
 
+int32_t ui_document_focus_item(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
+                               const char* item_uuid, double margin_fraction)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid ||
+        !std::isfinite(margin_fraction) || margin_fraction < 0.0 || margin_fraction >= 0.5)
+        return -1;
+
+    const wxString item_uuid_text = wxString::FromUTF8(item_uuid);
+    if (!KIID::SniffTest(item_uuid_text))
+        return -1;
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return -1;
+
+    const KIID item_id(item_uuid_text);
+    const EDA_ITEM* item = nullptr;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (sheet_path[0] != '\0')
+        return -1;
+
+    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
+    BOARD* board = pcb_frame->GetBoard();
+    item = find_board_item_by_uuid(board, item_id);
+#else
+    if (sheet_path[0] == '\0')
+        return -1;
+
+    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
+    const KIID_PATH requested_path(sheet_path_text);
+    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
+        return -1;
+
+    auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    item = find_schematic_item_by_uuid(schematic_screen, item_id);
+
+    // The top-level page object shares the root screen UUID but is not stored
+    // in the screen's item R-tree. Resolve that native SCH_ITEM as a fallback.
+    if (!item) {
+        auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
+        if (schematic) {
+            const SCH_SHEET_PATH& current_path = schematic->CurrentSheet();
+            if (!current_path.empty()) {
+                const SCH_SHEET* current_sheet = current_path.at(current_path.size() - 1);
+                if (current_sheet && current_sheet->m_Uuid == item_id)
+                    item = current_sheet;
+            }
+        }
+    }
+#endif
+
+    if (!item)
+        return 0;
+
+    const BOX2I bounds = item->GetBoundingBox();
+    if (!bounds.IsValid())
+        return 0;
+
+    const double left = static_cast<double>(bounds.GetLeft());
+    const double top = static_cast<double>(bounds.GetTop());
+    const double right = static_cast<double>(bounds.GetRight());
+    const double bottom = static_cast<double>(bounds.GetBottom());
+    if (!(left < right) || !(top < bottom))
+        return 0;
+
+    return ui_view_fit_bounds(editor_frame_handle, left, top, right, bottom, margin_fraction);
+}
+
 } // namespace kua::proxy_internal

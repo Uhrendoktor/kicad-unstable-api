@@ -26,6 +26,7 @@ NATIVE_UI_FIELDS = (
     "menu_lifetime=1",
     "selection=1",
     "selection_mutation=1",
+    "document_focus=1",
     "aui_enumeration=1",
     "aui_floating=1",
     "property_grid_typed=1",
