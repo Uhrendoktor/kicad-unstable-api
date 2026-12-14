@@ -131,7 +131,8 @@ def register_plugin(
     proxy binaries default to <plugin_dir>/native/proxy.
 
     By default this function is non-interactive. If work is required, it starts
-    a detached worker and asks the caller to close KiCad normally. In this
+    a detached worker and returns instructions for the add-on to ask the user
+    to close KiCad normally. In this
     mode, keep the target installation closed until the worker has finished;
     the worker waits only for the process IDs captured at scheduling time.
     Set prompt_for_restart=True to show a built-in confirmation dialog. On
