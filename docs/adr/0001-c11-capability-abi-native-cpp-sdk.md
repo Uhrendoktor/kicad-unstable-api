@@ -84,7 +84,7 @@ The C ABI protects correct callers from logical misuse; it is not a security san
 - Use distinct opaque handle types for editor, document, window, menu, sizer, overlay, subscription, task and other resource domains as needed. Handles are tokens, never native KiCad pointers.
 - Define invalid values, reuse/generation rules, parent-child invalidation, stale/foreign-handle behavior and which side owns/destroys each resource.
 - Distinguish borrowed host-owned resources from extension-created resources. Destroying a C++ wrapper or releasing a borrowed handle must never destroy a host-owned resource.
-- The ordinary C ABI must not expose PGM_BASE, KIWAY, editor frames, GAL views/canvases or other KiCad C++ pointers. The only native C++ object intentionally made available to a C++ extension is the borrowed wxWidgets window through the dedicated wx interop path.
+- The ordinary C ABI must not expose PGM_BASE, KIWAY, editor frames, GAL views/canvases or other KiCad C++ pointers. The only native C++ object intentionally made available to a C++ extension is the borrowed wxWidgets window through the dedicated wx interop path; its C declaration remains opaque and ordinary C callers use KUA handles.
 
 **Callbacks and threading**
 
