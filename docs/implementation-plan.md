@@ -53,7 +53,7 @@ Keep KiCad C++ integration inside the per-build KUA host adapter. Extension modu
 The in-process native extension ABI exposes these groups using versioned structs, fixed-width scalars, UTF-8 strings, opaque handles and function pointers. Never pass KiCad or wxWidgets C++ objects by value across the boundary. Any future out-of-process IPC/RPC API needs its own wire-safe schema and conversion layer; native pointers and ABI structs must not cross that transport.
 
 ### 1. Host and editor context
-- Host build fingerprint: KiCad version, source commit/build ID if available, platform, architecture, compiler/runtime ABI, wxWidgets version, KUA ABI.
+- Host provenance metadata: KiCad version/source revision when available, platform, architecture, KUA ABI and wxWidgets build identity. KiCad build details are diagnostic provenance, not a C++ ABI compatibility requirement for extension modules; only the wxWidgets/compiler-runtime identity gates the optional direct wxWidgets interop path.
 - Editor context: schematic or PCB, frame handle, document handle, active sheet path / board ID, project path.
 - Lifecycle events: editor attached/detached, document changed, selection changed, reset, shutdown.
 - GUI dispatch: post callback to the wx main thread; no extension may call wxWidgets or GAL from its worker thread.
