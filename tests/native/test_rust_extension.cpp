@@ -58,6 +58,12 @@ int main(int argc, char** argv)
     KUA_HostApi host{};
     host.abi_version = KUA_EXTENSION_ABI_V1;
     host.struct_size = static_cast<std::uint32_t>(sizeof(KUA_HostApi));
+    host.abi_version = 999u;
+    check(extension->initialize(&host) == 0, "mismatched host ABI version should reject initialization");
+    host.abi_version = KUA_EXTENSION_ABI_V1;
+    host.struct_size = static_cast<std::uint32_t>(sizeof(std::uint32_t));
+    check(extension->initialize(&host) == 0, "undersized host table should reject initialization");
+    host.struct_size = static_cast<std::uint32_t>(sizeof(KUA_HostApi));
     check(extension->initialize(&host) == 1, "valid host table should initialize the Rust extension");
 
     KUA_EditorContext context{};
