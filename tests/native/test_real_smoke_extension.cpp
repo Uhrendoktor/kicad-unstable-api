@@ -666,10 +666,9 @@ void on_window(const KUA_EditorContext* context)
         std::snprintf(details, sizeof(details),
                       "class_id=%d|handle=%d|open_handle_match=%d|class_name_present=%d|top_level=%d|"
                       "observer=%d|canvas=%d|view=%d",
-                      context->class_id == FRAME_SCH_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0,
-                      open_handle_matches ? 1 : 0, class_read > 0 && class_name[0] != '\0' ? 1 : 0,
-                      root_is_top_level ? 1 : 0, state.symbol_editor_window_observer ? 1 : 0,
-                      context->canvas ? 1 : 0, context->view ? 1 : 0);
+                      context->class_id == FRAME_SCH_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0, open_handle_matches ? 1 : 0,
+                      class_read > 0 && class_name[0] != '\0' ? 1 : 0, root_is_top_level ? 1 : 0,
+                      state.symbol_editor_window_observer ? 1 : 0, context->canvas ? 1 : 0, context->view ? 1 : 0);
         record(ready ? "symbol-editor-ready" : "symbol-editor-failed", KUA_EDITOR_SYMBOL_EDITOR, details);
         return;
     }
