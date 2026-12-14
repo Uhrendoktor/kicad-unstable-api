@@ -66,12 +66,12 @@ class PluginRegistrationTests(unittest.TestCase):
         )
 
     def test_register_discovers_manifest_and_conventional_proxy_directory(self) -> None:
-        scheduled = PluginInstallSchedule(True, 4321, "Install scheduled.")
+        scheduled = PluginInstallSchedule(True, 4321, "Install/update scheduled. Close every KiCad manager/editor window.")
         with mock.patch.object(plugin, "schedule_plugin_install", return_value=scheduled) as install:
             result = register_plugin(plugin_dir=self.plugin_dir, host=self.host)
 
         self.assertTrue(result.scheduled)
-        self.assertIn("Close every open KiCad", result.reason)
+        self.assertIn("Close every KiCad", result.reason)
         install.assert_called_once()
         arguments = install.call_args.kwargs
         self.assertEqual(arguments["install_dir"], self.install_dir)
@@ -87,6 +87,44 @@ class PluginRegistrationTests(unittest.TestCase):
             result = register_plugin(plugin_dir=self.plugin_dir, host=self.host)
 
         self.assertFalse(result.scheduled)
+        self.assertFalse(result.cancelled)
+
+    def test_register_opt_in_prompt_requests_close_and_restart(self) -> None:
+        scheduled = PluginInstallSchedule(True, 4321, "Restart scheduled.")
+        with (
+            mock.patch.object(plugin, "schedule_plugin_install", return_value=scheduled) as install,
+            mock.patch.object(plugin, "confirm_kicad_restart", return_value=True) as confirm,
+        ):
+            result = register_plugin(
+                plugin_dir=self.plugin_dir,
+                host=self.host,
+                prompt_for_restart=True,
+                restart_command=["/custom/kicad"],
+            )
+            self.assertTrue(install.call_args.kwargs["confirm_restart"]())
+
+        self.assertTrue(result.scheduled)
+        self.assertTrue(install.call_args.kwargs["close_kicad"])
+        self.assertEqual(install.call_args.kwargs["restart_command"], ["/custom/kicad"])
+        confirm.assert_called_once_with(
+            "Installing or updating KUA and this add-on's native modules"
+        )
+
+    def test_register_declined_prompt_returns_cancelled_result(self) -> None:
+        cancelled = PluginInstallSchedule(
+            scheduled=False,
+            reason="Restart declined by the user; no files were changed.",
+            cancelled=True,
+        )
+        with mock.patch.object(plugin, "schedule_plugin_install", return_value=cancelled):
+            result = register_plugin(
+                plugin_dir=self.plugin_dir,
+                host=self.host,
+                prompt_for_restart=True,
+            )
+
+        self.assertFalse(result.scheduled)
+        self.assertTrue(result.cancelled)
 
     def test_register_requires_proxy_version_in_manifest(self) -> None:
         self.write_manifest(include_kua_version=False)
@@ -97,7 +135,7 @@ class PluginRegistrationTests(unittest.TestCase):
 
     def test_unregister_discovers_manifest_without_requiring_removed_binaries(self) -> None:
         self.extension_path.unlink()
-        scheduled = PluginInstallSchedule(True, 9876, "Uninstall scheduled.")
+        scheduled = PluginInstallSchedule(True, 9876, "Uninstall scheduled. Close every KiCad manager/editor window.")
         with mock.patch.object(plugin, "schedule_plugin_uninstall", return_value=scheduled) as uninstall:
             result = unregister_plugin(
                 plugin_dir=self.plugin_dir,
@@ -107,14 +145,38 @@ class PluginRegistrationTests(unittest.TestCase):
 
         self.assertTrue(result.scheduled)
         self.assertEqual(result.helper_pid, scheduled.helper_pid)
-        self.assertIn("Close every open KiCad", result.reason)
+        self.assertIn("Close every KiCad", result.reason)
         uninstall.assert_called_once_with(
             install_dir=self.install_dir,
             plugin_manifest=self.manifest_path.resolve(),
             host_pids=self.host.host_pids,
             uninstall_kua=False,
             expected_executables=self.host.expected_executables,
+            restart_command=None,
+            restart_cwd=None,
+            confirm_restart=None,
+            close_kicad=False,
         )
+
+    def test_unregister_opt_in_prompt_requests_close_and_restart(self) -> None:
+        self.extension_path.unlink()
+        scheduled = PluginInstallSchedule(True, 9876, "Uninstall scheduled.")
+        with (
+            mock.patch.object(plugin, "schedule_plugin_uninstall", return_value=scheduled) as uninstall,
+            mock.patch.object(plugin, "confirm_kicad_restart", return_value=True) as confirm,
+        ):
+            result = unregister_plugin(
+                plugin_dir=self.plugin_dir,
+                host=self.host,
+                prompt_for_restart=True,
+                restart_command=["/custom/kicad"],
+            )
+            self.assertTrue(uninstall.call_args.kwargs["confirm_restart"]())
+
+        self.assertTrue(result.scheduled)
+        self.assertTrue(uninstall.call_args.kwargs["close_kicad"])
+        self.assertEqual(uninstall.call_args.kwargs["restart_command"], ["/custom/kicad"])
+        confirm.assert_called_once_with("Removing this add-on's native modules")
 
     def test_get_installation_info_discovers_installation_when_path_is_omitted(self) -> None:
         expected = {"installed": False, "version": None, "install_dir": str(self.install_dir)}
@@ -133,7 +195,7 @@ class PluginRegistrationTests(unittest.TestCase):
         inspect.assert_called_once_with(self.install_dir)
 
     def test_default_registration_discovers_host_without_author_supplied_adapter(self) -> None:
-        scheduled = PluginInstallSchedule(True, 4321, "Install scheduled.")
+        scheduled = PluginInstallSchedule(True, 4321, "Install/update scheduled. Close every KiCad manager/editor window.")
         with (
             mock.patch.object(
                 plugin.KiCadHostAdapter,
@@ -146,7 +208,7 @@ class PluginRegistrationTests(unittest.TestCase):
 
         discover.assert_called_once_with()
         self.assertTrue(result.scheduled)
-        self.assertIn("Close every open KiCad", result.reason)
+        self.assertIn("Close every KiCad", result.reason)
         self.assertEqual(install.call_args.kwargs["install_dir"], self.install_dir)
         self.assertEqual(install.call_args.kwargs["host_pids"], self.host.host_pids)
 
@@ -160,6 +222,7 @@ class PluginRegistrationTests(unittest.TestCase):
 
         with (
             mock.patch.object(HostProcessSet, "verify", return_value=hosts),
+            mock.patch.object(plugin, "ensure_graceful_close_supported"),
             mock.patch.object(plugin, "spawn_worker", side_effect=capture_worker),
         ):
             install_result = plugin.schedule_plugin_install(
@@ -171,6 +234,9 @@ class PluginRegistrationTests(unittest.TestCase):
                 modules=("_eeschema",),
                 suffix=self.kiface_suffix,
                 expected_executables=self.host.expected_executables,
+                restart_command=["/usr/bin/kicad"],
+                confirm_restart=lambda: True,
+                close_kicad=True,
             )
 
         self.assertTrue(install_result.scheduled)
@@ -179,8 +245,24 @@ class PluginRegistrationTests(unittest.TestCase):
         payload = json.loads(install_request.read_text(encoding="utf-8"))
         self.assertEqual(payload["action"], "install")
         self.assertEqual(payload["host_pids"], [4567, 8910])
-        with mock.patch.object(_plugin_worker, "wait_for_hosts"):
+        self.assertTrue(payload["close_kicad"])
+        events: list[str] = []
+
+        def request_close(_hosts: HostProcessSet) -> None:
+            events.append("close")
+
+        def wait_for_exit(_hosts: HostProcessSet) -> None:
+            events.append("wait")
+
+        with (
+            mock.patch.object(_plugin_worker, "request_kicad_close", side_effect=request_close),
+            mock.patch.object(_plugin_worker, "wait_for_hosts", side_effect=wait_for_exit),
+            mock.patch.object(_plugin_worker, "_start_kicad", return_value=True),
+            mock.patch.object(_plugin_worker.time, "sleep"),
+        ):
             install_applied = _plugin_worker.apply_request(install_request)
+
+        self.assertEqual(events, ["close", "wait"])
 
         installed_extensions = self.install_dir / "kicad-unstable-api" / "extensions"
         self.assertEqual(
