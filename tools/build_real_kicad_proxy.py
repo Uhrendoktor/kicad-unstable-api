@@ -178,6 +178,7 @@ def main() -> int:
             repository_src / "kiface_proxy.cpp",
             repository_src / "kiface_adapter.cpp",
             repository_src / "extension_runtime.cpp",
+            repository_src / "extension_services.cpp",
             repository_src / "module_loader.cpp",
             repository_src / "editor_api.cpp",
             repository_src / "property_grid_api.cpp",
