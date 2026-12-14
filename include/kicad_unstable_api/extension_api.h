@@ -3167,16 +3167,18 @@ typedef struct KUA_HostApi
                                 KUA_ExtensionServiceAvailabilityCallback callback, void* user_data);
     /**
      * @brief Remove an availability subscription owned by the calling extension.
-     * @details After removal, notifications for this subscription are no longer invoked. A callback already in
+     * @details After removal, notifications for this subscription are no longer started. A callback already in
      * progress is allowed to return normally; an observer removed before its turn in a notification pass is skipped.
-     * This function is GUI-thread-only.
+     * If called from the subscription's own callback, keep its user_data alive until that callback returns. This
+     * function is GUI-thread-only.
      * @param host_context The unchanged extension-scoped host->user_data pointer.
      * @param subscription Token returned by service_observe.
      * @return Returns 1 when removed; returns 0 for an unknown token or a token owned by another extension;
      * returns -1 for invalid arguments, an unavailable host context, or a call off the GUI thread.
      *
      * @par Example
-     * Unobserve before releasing the callback's user_data or any consumer state it references:
+     * Unobserve before releasing the callback or its user_data. When unobserving from inside the callback itself,
+     * defer releasing user_data until that callback has returned:
      * @code{.c}
      * if (g_metrics_subscription != 0) {
      *     int32_t result = host->service_unobserve(host->user_data, g_metrics_subscription);
