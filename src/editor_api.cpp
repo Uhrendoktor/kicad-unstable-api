@@ -1144,7 +1144,7 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
                                    sizeof(*bottom),     sizeof(*candidate_count)};
     for (size_t i = 0; i < sizeof(outputs) / sizeof(outputs[0]); ++i) {
         for (size_t j = i + 1; j < sizeof(outputs) / sizeof(outputs[0]); ++j) {
-            if (output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
+            if (detail::output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
                 return -1;
         }
     }
