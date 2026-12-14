@@ -80,9 +80,10 @@ typedef enum KUA_ExtensionServiceEventKind
 
 /**
  * @brief Receives availability transitions for one version-compatible extension service.
- * @details The callback runs synchronously on the editor GUI thread. AVAILABLE supplies the provider's borrowed,
- * provider-owned C API table. UNAVAILABLE is delivered before provider shutdown with a NULL API pointer and zero
- * size. Do not retain the API pointer after UNAVAILABLE; keep user_data alive until unobserve or extension shutdown.
+ * @details The callback runs synchronously on the editor GUI thread and may be reentrant when a callback registers
+ * or withdraws another service. AVAILABLE supplies the provider's borrowed, provider-owned C API table. UNAVAILABLE
+ * is delivered before provider shutdown with a NULL API pointer and zero size. Do not retain the API pointer after
+ * UNAVAILABLE; keep user_data alive until unobserve or extension shutdown.
  * @param event_kind KUA_EXTENSION_SERVICE_AVAILABLE or KUA_EXTENSION_SERVICE_UNAVAILABLE.
  * @param registration Opaque token identifying the provider registration for this availability period.
  * @param service_version Provider's published API version.
@@ -3039,7 +3040,8 @@ typedef struct KUA_HostApi
     /**
      * @brief Withdraw a service published by the calling extension.
      * @details The host notifies every consumer that received AVAILABLE before this call returns. UNAVAILABLE
-     * callbacks run before the provider may release its API table or service state. GUI-thread-only.
+     * callbacks run before the provider may release its API table or service state, including for nested calls made
+     * inside another service callback. Notifications may therefore be delivered reentrantly. GUI-thread-only.
      * @param host_context The unchanged extension-scoped host->user_data pointer.
      * @param registration Token returned by service_register for this provider.
      * @return Returns 1 when withdrawn; returns 0 for an unknown token or a token owned by another extension;
@@ -3072,7 +3074,8 @@ typedef struct KUA_HostApi
      * the callback receives AVAILABLE synchronously before this function returns. This function is
      * GUI-thread-only. Otherwise a later registration emits AVAILABLE. Provider withdrawal emits
      * UNAVAILABLE before provider-owned state is released. The AVAILABLE callback may therefore run
-     * before the caller stores the returned subscription token.
+     * before the caller stores the returned subscription token. Availability callbacks can be nested when service
+     * operations are called from another availability callback.
      * @param host_context The unchanged extension-scoped host->user_data pointer.
      * @param service_id Exact, case-sensitive service identifier.
      * @param min_version Inclusive minimum compatible API version; must be nonzero.
