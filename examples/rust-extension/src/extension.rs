@@ -1,7 +1,7 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-use crate::ffi::{KuaEditorContext, KuaHostApi};
+use crate::ffi::KuaEditorContext;
 
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
 static EDITOR_WINDOW_CREATED_COUNT: AtomicU32 = AtomicU32::new(0);
@@ -9,11 +9,7 @@ static EDITOR_RESET_COUNT: AtomicU32 = AtomicU32::new(0);
 static PANIC_CONTAINED: AtomicBool = AtomicBool::new(false);
 static SHUTDOWN_COUNT: AtomicU32 = AtomicU32::new(0);
 
-pub(crate) fn initialize(host: *const KuaHostApi) -> i32 {
-    if host.is_null() {
-        return 0;
-    }
-
+pub(crate) fn initialize() -> i32 {
     INITIALIZED.store(true, Ordering::Release);
     1
 }
