@@ -717,6 +717,7 @@ jobs:
           print("Reapplied Symbol Editor ABI, open/reuse implementation, lifecycle registry, C fixture and live smoke.")
           PY
           git checkout HEAD^1 -- .github/workflows/native-loader.yml
+          git add -u
           git add .github/workflows/native-loader.yml
           git commit --amend --no-edit
           grep -q 'ui_symbol_editor_open' include/kicad_unstable_api/extension_api.h
