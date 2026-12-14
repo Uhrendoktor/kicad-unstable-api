@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 175 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 179 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -146,6 +146,13 @@ This section is normative for the integer result returned by each listed host-ta
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->ui_menu_get_item_details` | Returns 1 after copying item ID, kind, enabled/checked state, submenu presence, label and help text; returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string buffers, or a call off the GUI thread. No output is modified on failure. |
+
+### Native action descriptor results
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_action_get_count` | Returns the number of actions supplied by the owning KIFACE's virtual `GetActions()` method (zero is valid); returns -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE or a call off the GUI thread. |
+| `host->ui_action_get_descriptor` | Returns 1 after copying one descriptor and both UTF-8 strings; returns 0 when the index is outside the current action list; returns -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs, insufficient string capacity, invalid frame/KIFACE or a call off the GUI thread. No output is modified on failure. |
 
 ### Native operations returning `1`, `0` or `-1`
 
@@ -356,6 +363,25 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 | `host->ui_menu_insert_submenu` | Insert a detached submenu at an index and transfer ownership. |
 | `host->ui_menu_bar_replace` | Replace a menu at an index and return the displaced menu as a detached KUA-owned handle. |
 
+### Native action descriptors
+
+The action list is obtained from the owning editor KIFACE through its existing virtual `GetActions()`
+forwarder, not from ACTION_MANAGER registry methods. Enumerate with `ui_action_get_count`, then copy
+each entry immediately with `ui_action_get_descriptor`. The index is only an enumeration position and
+is not stable across reloads or KiCad builds; use the copied action name as the descriptive key and
+the copied numeric IDs only for display/diagnostics in the current build.
+
+The descriptor exposes only copied scalar values from inline `TOOL_ACTION` getters: action/UI IDs,
+scope, activation/notification flags, toolbar-state flags, bitmap enum ID, and primary/alternate current
+and default hotkeys. The name and optional action-group name are copied into caller buffers. No native
+`TOOL_ACTION*`, `ki::any` parameter, translated menu label/description/tooltip, dispatch operation or
+toolbar mutation crosses the C ABI. Icon IDs are build-specific metadata, not pixel data or stable IDs.
+
+| Function | Contract |
+|---|---|
+| `host->ui_action_get_count` | Return the count of actions registered by this editor KIFACE. |
+| `host->ui_action_get_descriptor` | Copy one action's scalar metadata, UTF-8 name and optional group name by zero-based index. |
+
 ### AUI docking
 
 AUI manager handles are borrowed and tied to the native managed window. Pane-state/details calls return copied snapshots, never pointers into wxAuiManager's mutable pane array. Call `ui_aui_update` after docking/layout mutations. Pane-info strings and perspectives use required-byte-count buffer semantics.
@@ -497,6 +523,8 @@ The public header also defines:
 - `KUA_AuiPaneState`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_AuiPaneState)`; the getter requires the full current struct.
 - `KUA_AuiPaneDetails`: caller-sized output snapshot. The getter accepts the original prefix size; it writes appended fields such as `is_toolbar` and `has_icon` only when the supplied `struct_size` covers them.
 - `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
+- `KUA_UiActionDescriptor`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_UiActionDescriptor)`; name and optional group name are returned separately in UTF-8 buffers. Reserved fields are zero.
+- `KUA_UiActionScope`, `KUA_UiActionFlags`, and `KUA_UiActionToolbarState`: copied native action metadata enumerations/bit masks. Icon IDs are KiCad build-specific numeric identifiers, not image data.
 - `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
 ## Known limits

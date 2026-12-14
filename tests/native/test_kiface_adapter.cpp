@@ -73,6 +73,8 @@ struct State
     KIWAY* notified_kiway{};
 };
 State g;
+TOOL_ACTION g_action_one;
+TOOL_ACTION g_action_two;
 [[noreturn]] void fail(const std::string& message)
 {
     std::cerr << "FAIL: " << message << '\n';
@@ -122,7 +124,8 @@ class Original final : public KIFACE
     void GetActions(std::vector<TOOL_ACTION*>& a) const override
     {
         ++g.calls[Actions];
-        a.push_back(reinterpret_cast<TOOL_ACTION*>(static_cast<std::uintptr_t>(0x89)));
+        a.push_back(&g_action_one);
+        a.push_back(&g_action_two);
     }
     int HandleJob(JOB* j, REPORTER* r, PROGRESS_REPORTER* p) override
     {
@@ -222,6 +225,28 @@ int main()
     JOB job;
     REPORTER reporter;
     PROGRESS_REPORTER progress;
+
+    g_action_one.name = "eeschema.SelectionTool.select";
+    g_action_one.scope = AS_ACTIVE;
+    g_action_one.id = 42;
+    g_action_one.ui_id = 4242;
+    g_action_one.custom_ui_id = true;
+    g_action_one.default_hotkey = 11;
+    g_action_one.default_hotkey_alt = 12;
+    g_action_one.hotkey = 21;
+    g_action_one.hotkey_alt = 22;
+    g_action_one.flags = AF_ACTIVATE;
+    g_action_one.icon = 7;
+    g_action_one.toolbar_state = 1u << static_cast<unsigned>(TOOLBAR_STATE::TOGGLE);
+    g_action_one.group = TOOL_ACTION_GROUP("Selection");
+
+    g_action_two.name = "eeschema.SelectionTool.clear";
+    g_action_two.scope = AS_CONTEXT;
+    g_action_two.id = 43;
+    g_action_two.ui_id = 20043;
+    g_action_two.flags = AF_NOTIFY;
+    g_action_two.toolbar_state = 1u << static_cast<unsigned>(TOOLBAR_STATE::HIDDEN);
+
     int version = 0;
     check(KIFACE_1(&version, 17, &program) == nullptr, "missing original module was not rejected");
     check(g.loader_calls == 1 && g.loaded_kiway_version == 17 && g.loaded_program == &program && version == 41,
@@ -259,7 +284,82 @@ int main()
           "IfaceOrAddress forwarding failed");
     std::vector<TOOL_ACTION*> actions;
     iface->GetActions(actions);
-    check(g.calls[Actions] == 1 && actions.size() == 1, "GetActions forwarding failed");
+    check(g.calls[Actions] == 1 && actions.size() == 2 &&
+              actions[0] == &g_action_one && actions[1] == &g_action_two,
+          "GetActions forwarding failed");
+
+    check(kua::proxy_internal::get_kiface_action_count() == 2,
+          "native KIFACE action count did not use the forwarding path");
+
+    KUA_UiActionDescriptor action_descriptor{};
+    action_descriptor.struct_size = sizeof(action_descriptor);
+    char action_name[128] = "unchanged";
+    char action_group[64] = "unchanged";
+    check(kua::proxy_internal::get_kiface_action_descriptor(
+              0, &action_descriptor, action_name, sizeof(action_name), action_group, sizeof(action_group)) == 1,
+          "first native action descriptor was not copied");
+    check(std::string(action_name) == "eeschema.SelectionTool.select" &&
+              std::string(action_group) == "Selection" &&
+              action_descriptor.struct_size == sizeof(KUA_UiActionDescriptor) &&
+              action_descriptor.scope == KUA_UI_ACTION_SCOPE_ACTIVE &&
+              action_descriptor.flags == KUA_UI_ACTION_FLAG_ACTIVATION &&
+              action_descriptor.toolbar_state == KUA_UI_ACTION_TOOLBAR_TOGGLE &&
+              action_descriptor.icon_id == 7 && action_descriptor.action_id == 42 &&
+              action_descriptor.ui_id == 4242 && action_descriptor.has_custom_ui_id == 1 &&
+              action_descriptor.default_hotkey == 11 && action_descriptor.default_hotkey_alt == 12 &&
+              action_descriptor.hotkey == 21 && action_descriptor.hotkey_alt == 22,
+          "native action descriptor scalar/string values were not copied correctly");
+
+    KUA_UiActionDescriptor second_descriptor{};
+    second_descriptor.struct_size = sizeof(second_descriptor);
+    char second_name[128]{};
+    char second_group[64] = "not-empty";
+    check(kua::proxy_internal::get_kiface_action_descriptor(
+              1, &second_descriptor, second_name, sizeof(second_name), second_group, sizeof(second_group)) == 1 &&
+              std::string(second_name) == "eeschema.SelectionTool.clear" && std::string(second_group).empty() &&
+              second_descriptor.scope == KUA_UI_ACTION_SCOPE_CONTEXT &&
+              second_descriptor.flags == KUA_UI_ACTION_FLAG_NOTIFICATION &&
+              second_descriptor.toolbar_state == KUA_UI_ACTION_TOOLBAR_HIDDEN &&
+              second_descriptor.has_custom_ui_id == 0,
+          "action descriptor without an action group was not copied correctly");
+
+    KUA_UiActionDescriptor unchanged_descriptor{};
+    unchanged_descriptor.struct_size = sizeof(unchanged_descriptor);
+    unchanged_descriptor.action_id = 777;
+    char unchanged_name[32] = "unchanged-name";
+    char unchanged_group[32] = "unchanged-group";
+    check(kua::proxy_internal::get_kiface_action_descriptor(
+              2, &unchanged_descriptor, unchanged_name, sizeof(unchanged_name),
+              unchanged_group, sizeof(unchanged_group)) == 0 &&
+              unchanged_descriptor.action_id == 777 && std::string(unchanged_name) == "unchanged-name" &&
+              std::string(unchanged_group) == "unchanged-group",
+          "out-of-range action descriptor modified outputs");
+
+    KUA_UiActionDescriptor small_buffer_descriptor{};
+    small_buffer_descriptor.struct_size = sizeof(small_buffer_descriptor);
+    small_buffer_descriptor.action_id = 888;
+    char small_name[2] = {'x', '\0'};
+    char small_group[32] = "unchanged-group";
+    check(kua::proxy_internal::get_kiface_action_descriptor(
+              0, &small_buffer_descriptor, small_name, sizeof(small_name),
+              small_group, sizeof(small_group)) == -1 &&
+              small_buffer_descriptor.action_id == 888 && std::string(small_name) == "x" &&
+              std::string(small_group) == "unchanged-group",
+          "insufficient action-name buffer partially modified outputs");
+
+    KUA_UiActionDescriptor bad_size_descriptor{};
+    bad_size_descriptor.action_id = 999;
+    char bad_size_name[32] = "unchanged-name";
+    char bad_size_group[32] = "unchanged-group";
+    check(kua::proxy_internal::get_kiface_action_descriptor(
+              0, &bad_size_descriptor, bad_size_name, sizeof(bad_size_name),
+              bad_size_group, sizeof(bad_size_group)) == -1 &&
+              bad_size_descriptor.action_id == 999 && std::string(bad_size_name) == "unchanged-name" &&
+              std::string(bad_size_group) == "unchanged-group",
+          "invalid action descriptor size partially modified outputs");
+
+    check(g.calls[Actions] == 6,
+          "action descriptor snapshots did not reuse the forwarded KIFACE::GetActions() hook");
     check(iface->HandleJob(&job, &reporter, &progress) == 73 && g.calls[Job] == 1 && g.job == &job &&
               g.reporter == &reporter && g.progress == &progress,
           "HandleJob forwarding failed");

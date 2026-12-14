@@ -6,10 +6,15 @@
 #include "test_kiface_contract.hpp"
 #else
 #include <kiway.h>
+#include <tool/tool_action.h>
 #include <wx/string.h>
 #include <wx/window.h>
 #endif
 
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <string>
 #include <vector>
 
 #if defined(_WIN32)
@@ -144,7 +149,119 @@ class KIFACE_PROXY final : public KIFACE
 namespace
 {
 KIFACE_PROXY* g_proxy{};
+
+bool output_ranges_overlap(const void* first, size_t first_size, const void* second, size_t second_size)
+{
+    const uintptr_t first_start = reinterpret_cast<uintptr_t>(first);
+    const uintptr_t second_start = reinterpret_cast<uintptr_t>(second);
+    if (first_size > std::numeric_limits<uintptr_t>::max() - first_start ||
+        second_size > std::numeric_limits<uintptr_t>::max() - second_start)
+        return true;
+    const uintptr_t first_end = first_start + first_size;
+    const uintptr_t second_end = second_start + second_size;
+    return first_start < second_end && second_start < first_end;
+}
+
+bool copy_utf8_exact(const std::string& value, char* output, uint32_t capacity)
+{
+    if (!output || capacity == 0 || value.size() >= capacity)
+        return false;
+    if (!value.empty())
+        std::memcpy(output, value.data(), value.size());
+    output[value.size()] = '\0';
+    return true;
+}
 } // namespace
+
+namespace kua::proxy_internal
+{
+int32_t get_kiface_action_count()
+{
+    try {
+        if (!g_proxy)
+            return -1;
+        std::vector<TOOL_ACTION*> actions;
+        g_proxy->GetActions(actions);
+        if (actions.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+            return -1;
+        return static_cast<int32_t>(actions.size());
+    } catch (...) {
+        return -1;
+    }
+}
+
+int32_t get_kiface_action_descriptor(uint32_t index, KUA_UiActionDescriptor* descriptor,
+                                     char* action_name, uint32_t action_name_capacity,
+                                     char* action_group, uint32_t action_group_capacity)
+{
+    if (!descriptor || descriptor->struct_size < sizeof(KUA_UiActionDescriptor) ||
+        !action_name || action_name_capacity == 0 || !action_group || action_group_capacity == 0)
+        return -1;
+
+    const void* outputs[] = {descriptor, action_name, action_group};
+    const size_t output_sizes[] = {sizeof(*descriptor), action_name_capacity, action_group_capacity};
+    if (output_ranges_overlap(outputs[0], output_sizes[0], outputs[1], output_sizes[1]) ||
+        output_ranges_overlap(outputs[0], output_sizes[0], outputs[2], output_sizes[2]) ||
+        output_ranges_overlap(outputs[1], output_sizes[1], outputs[2], output_sizes[2]))
+        return -1;
+
+    try {
+        if (!g_proxy)
+            return -1;
+
+        std::vector<TOOL_ACTION*> actions;
+        g_proxy->GetActions(actions);
+        if (index >= actions.size())
+            return 0;
+
+        const TOOL_ACTION* action = actions[index];
+        if (!action)
+            return -1;
+
+        const std::string action_name_value = action->GetName();
+        if (action_name_value.empty() || action_name_value.find('\0') != std::string::npos)
+            return -1;
+
+        std::string action_group_value;
+        const auto group = action->GetActionGroup();
+        if (group)
+            action_group_value = group->GetName();
+        if (action_group_value.find('\0') != std::string::npos ||
+            action_name_value.size() >= action_name_capacity ||
+            action_group_value.size() >= action_group_capacity)
+            return -1;
+
+        KUA_UiActionDescriptor snapshot{};
+        snapshot.struct_size = sizeof(KUA_UiActionDescriptor);
+        snapshot.scope = static_cast<uint32_t>(action->GetScope());
+        if (action->IsActivation())
+            snapshot.flags |= KUA_UI_ACTION_FLAG_ACTIVATION;
+        if (action->IsNotification())
+            snapshot.flags |= KUA_UI_ACTION_FLAG_NOTIFICATION;
+        if (action->CheckToolbarState(TOOLBAR_STATE::HIDDEN))
+            snapshot.toolbar_state |= KUA_UI_ACTION_TOOLBAR_HIDDEN;
+        if (action->CheckToolbarState(TOOLBAR_STATE::TOGGLE))
+            snapshot.toolbar_state |= KUA_UI_ACTION_TOOLBAR_TOGGLE;
+        if (action->CheckToolbarState(TOOLBAR_STATE::CANCEL))
+            snapshot.toolbar_state |= KUA_UI_ACTION_TOOLBAR_CANCEL;
+        snapshot.icon_id = static_cast<uint32_t>(action->GetIcon());
+        snapshot.action_id = action->GetId();
+        snapshot.ui_id = action->GetUIId();
+        snapshot.has_custom_ui_id = action->HasCustomUIId() ? 1 : 0;
+        snapshot.default_hotkey = action->GetDefaultHotKey();
+        snapshot.default_hotkey_alt = action->GetDefaultHotKeyAlt();
+        snapshot.hotkey = action->GetHotKey();
+        snapshot.hotkey_alt = action->GetHotKeyAlt();
+
+        copy_utf8_exact(action_name_value, action_name, action_name_capacity);
+        copy_utf8_exact(action_group_value, action_group, action_group_capacity);
+        *descriptor = snapshot;
+        return 1;
+    } catch (...) {
+        return -1;
+    }
+}
+} // namespace kua::proxy_internal
 
 extern "C" KUA_EXPORT KIFACE* KIFACE_1(int* version, int kiway_version, PGM_BASE* program)
 {

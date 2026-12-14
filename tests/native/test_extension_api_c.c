@@ -397,6 +397,15 @@ _Static_assert(offsetof(KUA_HostApi, ui_selection_set_item_selected) >
                "Selection mutation must append after all current host APIs");
 _Static_assert(offsetof(KUA_HostApi, ui_selection_clear) > offsetof(KUA_HostApi, ui_selection_set_item_selected),
                "Selection clear must append after selection mutation");
+_Static_assert(offsetof(KUA_HostApi, ui_action_get_count) > offsetof(KUA_HostApi, ui_selection_clear),
+               "Native action discovery must append after selection operations");
+_Static_assert(offsetof(KUA_HostApi, ui_action_get_descriptor) > offsetof(KUA_HostApi, ui_action_get_count),
+               "Native action descriptor retrieval must follow action count");
+_Static_assert(offsetof(KUA_UiActionDescriptor, struct_size) == 0,
+               "Action descriptor must begin with caller-visible size");
+_Static_assert(KUA_UI_ACTION_SCOPE_CONTEXT == 1 && KUA_UI_ACTION_SCOPE_ACTIVE == 2 &&
+                   KUA_UI_ACTION_SCOPE_GLOBAL == 3,
+               "Native action scope values must match the pinned KiCad enum");
 
 int main(void)
 {
