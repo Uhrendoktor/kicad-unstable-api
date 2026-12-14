@@ -46,6 +46,7 @@ namespace
 {
 
 // EDA_ITEM is KiCad's public VIEW_ITEM subclass for schematic/board models.
+// Avoid cross-KIFACE RTTI: the packaged kicommon library hides EDA_ITEM typeinfo.
 // Use the public model-kind flags to guard a static downcast; dynamic_cast
 // imports hidden EDA_ITEM RTTI across the KIFACE boundary on packaged builds.
 const EDA_ITEM* as_native_eda_item(const KIGFX::VIEW_ITEM* item)
