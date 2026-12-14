@@ -33,12 +33,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Install Rust toolchain
-        uses: actions-rust-lang/setup-rust-toolchain@v2
-        with:
-          components: rustfmt
-      - name: Check Rust extension formatting
-        run: cargo fmt --manifest-path examples/rust-extension/Cargo.toml -- --check
       - name: Install pinned clang-format
         run: python -m pip install --user --disable-pip-version-check clang-format==23.1.5
       - name: Format changed source ranges and commit the result
@@ -67,6 +61,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          components: rustfmt
+      - name: Check Rust extension formatting
+        run: cargo fmt --manifest-path examples/rust-extension/Cargo.toml -- --check
       - name: Install pinned clang-format
         run: python -m pip install --user --disable-pip-version-check clang-format==23.1.5
       - name: Check formatting of changed C and C++ files
