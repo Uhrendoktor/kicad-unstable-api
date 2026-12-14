@@ -657,32 +657,34 @@ jobs:
               feature_start,
           )
           symbol_open_smoke = original_smoke[feature_start:feature_end]
-          old_marker = "    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, \"1\") == 0 && wxTheApp"
-          old_start = smoke.index(old_marker)
-          old_end = smoke.index(old_marker, old_start + len(old_marker))
-          smoke = smoke[:old_start] + symbol_open_smoke + smoke[old_end:]
+          if "ui_symbol_editor_open(document_view.frame_window)" not in smoke:
+              native_ui_log = smoke.index('record(ui_ok ? "native-ui-ready"')
+              old_start = smoke.index("    if (ui_ok && graceful_exit", native_ui_log)
+              old_end = smoke.index("    if (ui_ok && graceful_exit", old_start + 8)
+              smoke = smoke[:old_start] + symbol_open_smoke + smoke[old_end:]
 
-          feature_ready_start = original_smoke.index(
-              "        const bool open_handle_matches = root != 0 && root == state.symbol_editor_open_handle;"
-          )
-          feature_ready_end_marker = (
-              '        record(ready ? "symbol-editor-ready" : "symbol-editor-failed", '
-              "KUA_EDITOR_SYMBOL_EDITOR, details);\n"
-          )
-          feature_ready_end = original_smoke.index(feature_ready_end_marker, feature_ready_start) + len(
-              feature_ready_end_marker
-          )
-          current_ready_start = smoke.index(
-              "        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR"
-          )
-          current_ready_end = smoke.index(feature_ready_end_marker, current_ready_start) + len(
-              feature_ready_end_marker
-          )
-          smoke = (
-              smoke[:current_ready_start]
-              + original_smoke[feature_ready_start:feature_ready_end]
-              + smoke[current_ready_end:]
-          )
+          if "const bool open_handle_matches = root != 0 && root == state.symbol_editor_open_handle;" not in smoke:
+              feature_ready_start = original_smoke.index(
+                  "        const bool open_handle_matches = root != 0 && root == state.symbol_editor_open_handle;"
+              )
+              feature_ready_end_marker = (
+                  '        record(ready ? "symbol-editor-ready" : "symbol-editor-failed", '
+                  "KUA_EDITOR_SYMBOL_EDITOR, details);\\n"
+              )
+              feature_ready_end = original_smoke.index(feature_ready_end_marker, feature_ready_start) + len(
+                  feature_ready_end_marker
+              )
+              current_ready_start = smoke.index(
+                  "        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR"
+              )
+              current_ready_end = smoke.index(feature_ready_end_marker, current_ready_start) + len(
+                  feature_ready_end_marker
+              )
+              smoke = (
+                  smoke[:current_ready_start]
+                  + original_smoke[feature_ready_start:feature_ready_end]
+                  + smoke[current_ready_end:]
+              )
           write(path, smoke)
 
           # The merged reference already contains both mainline selection
