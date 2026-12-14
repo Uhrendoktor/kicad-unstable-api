@@ -142,6 +142,9 @@ jobs:
               git status --short
               exit 1
             fi
+            # Keep the existing workflow file byte-identical in this merge commit.
+            # The Actions token can push normal content, but not workflow updates.
+            git checkout HEAD -- .github/workflows/native-loader.yml
             git commit -m "[full-editor-validation] Merge main and preserve selection smoke"
           fi
           git push origin "HEAD:feature/native-selection-mutation"
