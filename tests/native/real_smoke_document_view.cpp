@@ -34,30 +34,30 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         return result;
     }
 
-    const uint64_t overlay = state.host->overlay_create(context->frame, context->canvas, context->view);
+    const uint64_t overlay = state.host->graphics->overlay_create(context->frame, context->canvas, context->view);
     if (!overlay) {
         record("overlay-failed", context->editor_kind, "overlay_create-returned-zero");
         return result;
     }
 
     const int32_t styled =
-        state.host->overlay_set_style(overlay, 0.10, 0.85, 0.20, 1.0, 0.10, 0.85, 0.20, 0.15, 1.0, 1, 0);
-    const int32_t line = state.host->overlay_line(overlay, -200000.0, 0.0, 200000.0, 0.0);
-    const int32_t circle = state.host->overlay_circle(overlay, 0.0, 0.0, 50000.0);
-    const int32_t rectangle = state.host->overlay_rectangle(overlay, -100000.0, -100000.0, 100000.0, 100000.0);
-    const int32_t segment = state.host->overlay_segment(overlay, -150000.0, -80000.0, 150000.0, -80000.0, 2500.0);
-    const int32_t arc = state.host->overlay_arc(overlay, 0.0, 0.0, 40000.0, 0.0, 180.0);
+        state.host->graphics->overlay_set_style(overlay, 0.10, 0.85, 0.20, 1.0, 0.10, 0.85, 0.20, 0.15, 1.0, 1, 0);
+    const int32_t line = state.host->graphics->overlay_line(overlay, -200000.0, 0.0, 200000.0, 0.0);
+    const int32_t circle = state.host->graphics->overlay_circle(overlay, 0.0, 0.0, 50000.0);
+    const int32_t rectangle = state.host->graphics->overlay_rectangle(overlay, -100000.0, -100000.0, 100000.0, 100000.0);
+    const int32_t segment = state.host->graphics->overlay_segment(overlay, -150000.0, -80000.0, 150000.0, -80000.0, 2500.0);
+    const int32_t arc = state.host->graphics->overlay_arc(overlay, 0.0, 0.0, 40000.0, 0.0, 180.0);
     constexpr double polygon_points[] = {-70000.0, -50000.0, -30000.0, -50000.0,
                                          -30000.0, -10000.0, -70000.0, -10000.0};
     constexpr double polyline_points[] = {30000.0, -50000.0, 70000.0, -30000.0, 110000.0, -50000.0, 150000.0, -30000.0};
-    const int32_t polygon = state.host->overlay_polygon(overlay, polygon_points, 4);
-    const int32_t polyline = state.host->overlay_polyline(overlay, polyline_points, 4);
-    const int32_t bitmap_text = state.host->overlay_bitmap_text(overlay, "KUA", -50000, 30000, 0.0, 20000, 30000);
-    const bool overlay_invalids_ok = state.host->overlay_segment(0, 0.0, 0.0, 1.0, 1.0, 1.0) == -1 &&
-                                     state.host->overlay_arc(0, 0.0, 0.0, 1.0, 0.0, 90.0) == -1 &&
-                                     state.host->overlay_polygon(overlay, nullptr, 4) == -1 &&
-                                     state.host->overlay_polyline(overlay, polyline_points, 1) == -1 &&
-                                     state.host->overlay_bitmap_text(overlay, nullptr, 0, 0, 0.0, 10, 10) == -1;
+    const int32_t polygon = state.host->graphics->overlay_polygon(overlay, polygon_points, 4);
+    const int32_t polyline = state.host->graphics->overlay_polyline(overlay, polyline_points, 4);
+    const int32_t bitmap_text = state.host->graphics->overlay_bitmap_text(overlay, "KUA", -50000, 30000, 0.0, 20000, 30000);
+    const bool overlay_invalids_ok = state.host->graphics->overlay_segment(0, 0.0, 0.0, 1.0, 1.0, 1.0) == -1 &&
+                                     state.host->graphics->overlay_arc(0, 0.0, 0.0, 1.0, 0.0, 90.0) == -1 &&
+                                     state.host->graphics->overlay_polygon(overlay, nullptr, 4) == -1 &&
+                                     state.host->graphics->overlay_polyline(overlay, polyline_points, 1) == -1 &&
+                                     state.host->graphics->overlay_bitmap_text(overlay, nullptr, 0, 0, 0.0, 10, 10) == -1;
 
     std::snprintf(details, sizeof(details),
                   "handle=%llu|style=%d|line=%d|circle=%d|rectangle=%d|segment=%d|arc=%d|"
@@ -72,7 +72,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     // Exercise native wxWidgets UI bindings through KUA: child windows,
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
-    const uint64_t frame_window = state.host->ui_window_get_handle(context->frame);
+    const uint64_t frame_window = state.host->windows->ui_window_get_handle(context->frame);
     int32_t expected_selection_has_bounds = -1;
     double expected_selection_left = 0.0;
     double expected_selection_top = 0.0;
@@ -120,19 +120,19 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 #endif
 
     const uint64_t selection_observer = frame_window
-                                            ? state.host->ui_selection_observe(frame_window, &on_native_selection_event,
+                                            ? state.host->editor->ui_selection_observe(frame_window, &on_native_selection_event,
                                                                                &state.selection_observer_primary)
                                             : 0;
     const uint64_t cleanup_observer = frame_window
-                                          ? state.host->ui_selection_observe(frame_window, &on_native_selection_event,
+                                          ? state.host->editor->ui_selection_observe(frame_window, &on_native_selection_event,
                                                                              &state.selection_observer_cleanup)
                                           : 0;
     state.selection_observer_cleanup_token = cleanup_observer;
     state.selection_observer_primary.reentrant_unobserve_token = selection_observer;
     const bool selection_observer_invalids_ok =
-        state.host->ui_selection_observe(0, &on_native_selection_event, &state.selection_observer_primary) == 0 &&
-        state.host->ui_selection_observe(frame_window, nullptr, nullptr) == 0 &&
-        state.host->ui_selection_unobserve(0) == -1;
+        state.host->editor->ui_selection_observe(0, &on_native_selection_event, &state.selection_observer_primary) == 0 &&
+        state.host->editor->ui_selection_observe(frame_window, nullptr, nullptr) == 0 &&
+        state.host->editor->ui_selection_unobserve(0) == -1;
 
 #if defined(KUA_SMOKE_WITH_WX)
     if (selection_probe) {
@@ -200,10 +200,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     char selected_item_class[128]{};
     char selected_document_uuid[64]{};
     char selected_sheet_path[4096]{};
-    const int32_t selection_count = frame_window ? state.host->ui_selection_get_count(frame_window) : -1;
+    const int32_t selection_count = frame_window ? state.host->editor->ui_selection_get_count(frame_window) : -1;
     const int32_t selection_identity_result =
         selection_probe_index >= 0
-            ? state.host->ui_selection_get_item_identity(
+            ? state.host->editor->ui_selection_get_item_identity(
                   frame_window, static_cast<uint32_t>(selection_probe_index), selected_item_uuid,
                   sizeof(selected_item_uuid), selected_item_class, sizeof(selected_item_class), selected_document_uuid,
                   sizeof(selected_document_uuid), selected_sheet_path, sizeof(selected_sheet_path))
@@ -215,7 +215,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double selection_bounds_bottom = -1.0;
     const int32_t selection_bounds_result =
         selection_probe_index >= 0
-            ? state.host->ui_selection_get_item_bounds(
+            ? state.host->editor->ui_selection_get_item_bounds(
                   frame_window, static_cast<uint32_t>(selection_probe_index), &selection_has_bounds,
                   &selection_bounds_left, &selection_bounds_top, &selection_bounds_right, &selection_bounds_bottom)
             : -1;
@@ -237,7 +237,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     char untouched_document[64] = "document-sentinel";
     char untouched_sheet[4096] = "sheet-sentinel";
     const bool short_buffer_rejected =
-        state.host->ui_selection_get_item_identity(
+        state.host->editor->ui_selection_get_item_identity(
             frame_window, selection_probe_index < 0 ? 0u : static_cast<uint32_t>(selection_probe_index), untouched_uuid,
             1, untouched_class, sizeof(untouched_class), untouched_document, sizeof(untouched_document),
             untouched_sheet, sizeof(untouched_sheet)) == -1 &&
@@ -246,7 +246,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         std::strcmp(untouched_sheet, "sheet-sentinel") == 0;
     const bool selection_index_invalid =
         selection_count > 0 &&
-        state.host->ui_selection_get_item_identity(
+        state.host->editor->ui_selection_get_item_identity(
             frame_window, static_cast<uint32_t>(selection_count), selected_item_uuid, sizeof(selected_item_uuid),
             selected_item_class, sizeof(selected_item_class), selected_document_uuid, sizeof(selected_document_uuid),
             selected_sheet_path, sizeof(selected_sheet_path)) == -1;
@@ -258,7 +258,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double untouched_bounds_bottom = 45.0;
     const bool selection_bounds_invalid_index =
         selection_count > 0 &&
-        state.host->ui_selection_get_item_bounds(frame_window, static_cast<uint32_t>(selection_count),
+        state.host->editor->ui_selection_get_item_bounds(frame_window, static_cast<uint32_t>(selection_count),
                                                  &untouched_bounds_flag, &untouched_bounds_left, &untouched_bounds_top,
                                                  &untouched_bounds_right, &untouched_bounds_bottom) == -1 &&
         untouched_bounds_flag == 41 && untouched_bounds_left == 42.0 && untouched_bounds_top == 43.0 &&
@@ -270,7 +270,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double aliased_bounds_bottom = 54.0;
     const bool selection_bounds_overlap_rejected =
         selection_probe_index >= 0 &&
-        state.host->ui_selection_get_item_bounds(frame_window, static_cast<uint32_t>(selection_probe_index),
+        state.host->editor->ui_selection_get_item_bounds(frame_window, static_cast<uint32_t>(selection_probe_index),
                                                  &aliased_bounds_flag, &aliased_bounds_value, &aliased_bounds_value,
                                                  &aliased_bounds_right, &aliased_bounds_bottom) == -1 &&
         aliased_bounds_flag == 51 && aliased_bounds_value == 52.0 && aliased_bounds_right == 53.0 &&
@@ -282,9 +282,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double invalid_bounds_right = 64.0;
     double invalid_bounds_bottom = 65.0;
     const bool selection_bounds_invalid_handles =
-        state.host->ui_selection_get_item_bounds(0, 0, &invalid_bounds_flag, &invalid_bounds_left, &invalid_bounds_top,
+        state.host->editor->ui_selection_get_item_bounds(0, 0, &invalid_bounds_flag, &invalid_bounds_left, &invalid_bounds_top,
                                                  &invalid_bounds_right, &invalid_bounds_bottom) == -1 &&
-        state.host->ui_selection_get_item_bounds(frame_window, 0, nullptr, &invalid_bounds_left, &invalid_bounds_top,
+        state.host->editor->ui_selection_get_item_bounds(frame_window, 0, nullptr, &invalid_bounds_left, &invalid_bounds_top,
                                                  &invalid_bounds_right, &invalid_bounds_bottom) == -1 &&
         invalid_bounds_flag == 61 && invalid_bounds_left == 62.0 && invalid_bounds_top == 63.0 &&
         invalid_bounds_right == 64.0 && invalid_bounds_bottom == 65.0;
@@ -292,8 +292,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const bool selection_bounds_invalids_ok =
         selection_bounds_invalid_index && selection_bounds_overlap_rejected && selection_bounds_invalid_handles;
     const bool selection_invalids_ok =
-        state.host->ui_selection_get_count(0) == -1 &&
-        state.host->ui_selection_get_item_identity(0, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0) == -1 &&
+        state.host->editor->ui_selection_get_count(0) == -1 &&
+        state.host->editor->ui_selection_get_item_identity(0, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0) == -1 &&
         short_buffer_rejected && selection_index_invalid && selection_bounds_invalids_ok;
 #if defined(KUA_SMOKE_WITH_WX)
     if (selection_probe)
@@ -322,8 +322,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     // next unobserve must be stale; removing the second token must stop the timer.
     const int primary_changes_before_stale_unobserve = observer_stats.changed;
     const int secondary_changes_before_last_unobserve = cleanup_stats.changed;
-    const int32_t primary_stale_unobserve_result = state.host->ui_selection_unobserve(selection_observer);
-    const int32_t final_unobserve_result = state.host->ui_selection_unobserve(cleanup_observer);
+    const int32_t primary_stale_unobserve_result = state.host->editor->ui_selection_unobserve(selection_observer);
+    const int32_t final_unobserve_result = state.host->editor->ui_selection_unobserve(cleanup_observer);
     state.selection_observer_cleanup_token = 0;
 #if defined(KUA_SMOKE_WITH_WX)
     // Restore the probe's original presence, then restore KiCad's original primary item.
@@ -356,7 +356,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     // Re-arm a dedicated observer for the editor-close boundary test.
     // The close hook must stop and revoke this timer before KiCad tears down the document.
     const uint64_t shutdown_cleanup_observer =
-        state.host->ui_selection_observe(frame_window, &on_native_selection_event, &state.selection_observer_cleanup);
+        state.host->editor->ui_selection_observe(frame_window, &on_native_selection_event, &state.selection_observer_cleanup);
     state.selection_observer_cleanup_token = shutdown_cleanup_observer;
     const bool shutdown_observer_armed = shutdown_cleanup_observer != 0;
     const bool selection_ok =
@@ -393,33 +393,33 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     record(selection_ok ? "selection-ready" : "selection-failed", context->editor_kind, selection_details);
 
     char document_path[1024]{};
-    const int32_t document_path_length = frame_window ? state.host->ui_document_get_path(frame_window, nullptr, 0) : -1;
+    const int32_t document_path_length = frame_window ? state.host->editor->ui_document_get_path(frame_window, nullptr, 0) : -1;
     const int32_t document_path_read =
-        frame_window ? state.host->ui_document_get_path(frame_window, document_path, sizeof(document_path)) : -1;
+        frame_window ? state.host->editor->ui_document_get_path(frame_window, document_path, sizeof(document_path)) : -1;
     char short_document_path[2] = {'x', 'x'};
     const int32_t document_path_truncated =
-        frame_window ? state.host->ui_document_get_path(frame_window, short_document_path, sizeof(short_document_path))
+        frame_window ? state.host->editor->ui_document_get_path(frame_window, short_document_path, sizeof(short_document_path))
                      : -1;
-    const int32_t document_modified = frame_window ? state.host->ui_document_is_modified(frame_window) : -1;
+    const int32_t document_modified = frame_window ? state.host->editor->ui_document_is_modified(frame_window) : -1;
 
     char document_uuid[64]{};
     const int32_t document_identity_length =
-        frame_window ? state.host->ui_document_get_identity(frame_window, nullptr, 0) : -1;
+        frame_window ? state.host->editor->ui_document_get_identity(frame_window, nullptr, 0) : -1;
     const int32_t document_identity_read =
-        frame_window ? state.host->ui_document_get_identity(frame_window, document_uuid, sizeof(document_uuid)) : -1;
+        frame_window ? state.host->editor->ui_document_get_identity(frame_window, document_uuid, sizeof(document_uuid)) : -1;
     char short_document_uuid[2] = {'x', 'x'};
     const int32_t document_identity_truncated =
         frame_window
-            ? state.host->ui_document_get_identity(frame_window, short_document_uuid, sizeof(short_document_uuid))
+            ? state.host->editor->ui_document_get_identity(frame_window, short_document_uuid, sizeof(short_document_uuid))
             : -1;
     const bool document_identity_ok =
-        frame_window && selection_after_remove == 0 && state.host->ui_selection_get_count(frame_window) == 0 &&
+        frame_window && selection_after_remove == 0 && state.host->editor->ui_selection_get_count(frame_window) == 0 &&
         expected_document_uuid.size() == 36 &&
         document_identity_length == static_cast<int32_t>(expected_document_uuid.size()) &&
         document_identity_read == document_identity_length && std::string(document_uuid) == expected_document_uuid &&
         document_identity_truncated == document_identity_length && short_document_uuid[0] == document_uuid[0] &&
-        short_document_uuid[1] == '\0' && state.host->ui_document_get_identity(0, nullptr, 0) == -1 &&
-        state.host->ui_document_get_identity(frame_window, nullptr, 1) == -1;
+        short_document_uuid[1] == '\0' && state.host->editor->ui_document_get_identity(0, nullptr, 0) == -1 &&
+        state.host->editor->ui_document_get_identity(frame_window, nullptr, 1) == -1;
 
     bool document_focus_ok = false;
     bool document_focus_items_ok = false;
@@ -438,20 +438,20 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         frame_window && document_path_length >= 0 && document_path_read == document_path_length &&
         std::strlen(document_path) == expected_document_bytes && document_path_truncated == document_path_length &&
         short_document_path[document_path_length > 0 ? 1 : 0] == '\0' &&
-        (document_modified == 0 || document_modified == 1) && state.host->ui_document_get_path(0, nullptr, 0) == -1 &&
-        state.host->ui_document_get_path(frame_window, nullptr, 1) == -1 &&
-        state.host->ui_document_is_modified(0) == -1;
+        (document_modified == 0 || document_modified == 1) && state.host->editor->ui_document_get_path(0, nullptr, 0) == -1 &&
+        state.host->editor->ui_document_get_path(frame_window, nullptr, 1) == -1 &&
+        state.host->editor->ui_document_is_modified(0) == -1;
 
     char current_sheet_path[4096]{};
     const int32_t sheet_path_length =
-        frame_window ? state.host->ui_schematic_get_current_sheet_path(frame_window, nullptr, 0) : -1;
-    const int32_t sheet_path_read = frame_window ? state.host->ui_schematic_get_current_sheet_path(
+        frame_window ? state.host->editor->ui_schematic_get_current_sheet_path(frame_window, nullptr, 0) : -1;
+    const int32_t sheet_path_read = frame_window ? state.host->editor->ui_schematic_get_current_sheet_path(
                                                        frame_window, current_sheet_path, sizeof(current_sheet_path))
                                                  : -1;
     char short_sheet_path[2] = {'x', 'x'};
     const int32_t sheet_path_truncated =
         frame_window
-            ? state.host->ui_schematic_get_current_sheet_path(frame_window, short_sheet_path, sizeof(short_sheet_path))
+            ? state.host->editor->ui_schematic_get_current_sheet_path(frame_window, short_sheet_path, sizeof(short_sheet_path))
             : -1;
     const bool sheet_path_ok =
         state.editor_kind == KUA_EDITOR_SCHEMATIC
@@ -466,7 +466,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     uint64_t drawing_count = kCountSentinel;
     uint64_t zone_count = kCountSentinel;
     const int32_t board_counts_result =
-        frame_window ? state.host->ui_board_get_item_counts(frame_window, &footprint_count, &track_item_count,
+        frame_window ? state.host->editor->ui_board_get_item_counts(frame_window, &footprint_count, &track_item_count,
                                                             &drawing_count, &zone_count)
                      : -1;
     const bool board_values_written = footprint_count != kCountSentinel && track_item_count != kCountSentinel &&
@@ -479,13 +479,13 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     uint64_t invalid_board_counts[4]{};
     const bool document_summary_invalids_ok =
-        state.host->ui_schematic_get_current_sheet_path(0, nullptr, 0) == -1 &&
-        state.host->ui_schematic_get_current_sheet_path(frame_window, nullptr, 1) == -1 &&
-        state.host->ui_board_get_item_counts(0, &invalid_board_counts[0], &invalid_board_counts[1],
+        state.host->editor->ui_schematic_get_current_sheet_path(0, nullptr, 0) == -1 &&
+        state.host->editor->ui_schematic_get_current_sheet_path(frame_window, nullptr, 1) == -1 &&
+        state.host->editor->ui_board_get_item_counts(0, &invalid_board_counts[0], &invalid_board_counts[1],
                                              &invalid_board_counts[2], &invalid_board_counts[3]) == -1 &&
-        state.host->ui_board_get_item_counts(frame_window, nullptr, &invalid_board_counts[1], &invalid_board_counts[2],
+        state.host->editor->ui_board_get_item_counts(frame_window, nullptr, &invalid_board_counts[1], &invalid_board_counts[2],
                                              &invalid_board_counts[3]) == -1 &&
-        state.host->ui_board_get_item_counts(frame_window, &invalid_board_counts[0], &invalid_board_counts[0],
+        state.host->editor->ui_board_get_item_counts(frame_window, &invalid_board_counts[0], &invalid_board_counts[0],
                                              &invalid_board_counts[2], &invalid_board_counts[3]) == -1;
 
     bool item_class_lookup_ok = true;
@@ -502,18 +502,18 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     char native_item_class[128]{};
 #if defined(KUA_SMOKE_WITH_WX)
     item_class_length = frame_window && document_item_uuid.size() == 36 && !document_item_class.empty()
-                            ? state.host->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
+                            ? state.host->editor->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
                                                                      expected_sheet_path.c_str(),
                                                                      document_item_uuid.c_str(), nullptr, 0)
                             : -1;
     item_class_read = frame_window && document_item_uuid.size() == 36 && !document_item_class.empty()
-                          ? state.host->ui_document_get_item_class(
+                          ? state.host->editor->ui_document_get_item_class(
                                 frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
                                 document_item_uuid.c_str(), native_item_class, sizeof(native_item_class))
                           : -1;
     char short_item_class[1] = {'x'};
     item_class_truncated = frame_window && document_item_uuid.size() == 36 && !document_item_class.empty()
-                               ? state.host->ui_document_get_item_class(
+                               ? state.host->editor->ui_document_get_item_class(
                                      frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
                                      document_item_uuid.c_str(), short_item_class, sizeof(short_item_class))
                                : -1;
@@ -521,28 +521,28 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const std::string missing_item_uuid = "00000000-0000-0000-0000-000000000000";
     char untouched_item_class[128] = "item-class-sentinel";
     missing_item_class =
-        frame_window ? state.host->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
+        frame_window ? state.host->editor->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
                                                               expected_sheet_path.c_str(), missing_item_uuid.c_str(),
                                                               untouched_item_class, sizeof(untouched_item_class))
                      : -1;
     char invalid_item_class[128] = "invalid-item-sentinel";
     malformed_item_uuid = frame_window
-                              ? state.host->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
+                              ? state.host->editor->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
                                                                        expected_sheet_path.c_str(), "not-a-uuid",
                                                                        invalid_item_class, sizeof(invalid_item_class))
                               : -1;
-    wrong_document = frame_window ? state.host->ui_document_get_item_class(
+    wrong_document = frame_window ? state.host->editor->ui_document_get_item_class(
                                         frame_window, "wrong-document", expected_sheet_path.c_str(),
                                         document_item_uuid.c_str(), invalid_item_class, sizeof(invalid_item_class))
                                   : -1;
-    wrong_sheet = frame_window ? state.host->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
+    wrong_sheet = frame_window ? state.host->editor->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
                                                                         "wrong-sheet-path", document_item_uuid.c_str(),
                                                                         invalid_item_class, sizeof(invalid_item_class))
                                : -1;
-    invalid_handle = state.host->ui_document_get_item_class(0, expected_document_uuid.c_str(),
+    invalid_handle = state.host->editor->ui_document_get_item_class(0, expected_document_uuid.c_str(),
                                                             expected_sheet_path.c_str(), document_item_uuid.c_str(),
                                                             invalid_item_class, sizeof(invalid_item_class));
-    invalid_buffer = frame_window ? state.host->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
+    invalid_buffer = frame_window ? state.host->editor->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
                                                                            expected_sheet_path.c_str(),
                                                                            document_item_uuid.c_str(), nullptr, 1)
                                   : -1;
@@ -580,11 +580,11 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double point_screen_x = 0.0;
     double point_screen_y = 0.0;
     const int32_t point_to_world = frame_window
-                                       ? state.host->ui_view_to_world(frame_window, 1, test_screen_x, test_screen_y,
+                                       ? state.host->graphics->ui_view_to_world(frame_window, 1, test_screen_x, test_screen_y,
                                                                       &point_world_x, &point_world_y)
                                        : -1;
     const int32_t point_to_screen = point_to_world > 0
-                                        ? state.host->ui_view_to_screen(frame_window, 1, point_world_x, point_world_y,
+                                        ? state.host->graphics->ui_view_to_screen(frame_window, 1, point_world_x, point_world_y,
                                                                         &point_screen_x, &point_screen_y)
                                         : -1;
 
@@ -595,21 +595,21 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double vector_screen_x = 0.0;
     double vector_screen_y = 0.0;
     const int32_t vector_to_world = frame_window
-                                        ? state.host->ui_view_to_world(frame_window, 0, test_vector_x, test_vector_y,
+                                        ? state.host->graphics->ui_view_to_world(frame_window, 0, test_vector_x, test_vector_y,
                                                                        &vector_world_x, &vector_world_y)
                                         : -1;
     const int32_t vector_to_screen =
-        vector_to_world > 0 ? state.host->ui_view_to_screen(frame_window, 0, vector_world_x, vector_world_y,
+        vector_to_world > 0 ? state.host->graphics->ui_view_to_screen(frame_window, 0, vector_world_x, vector_world_y,
                                                             &vector_screen_x, &vector_screen_y)
                             : -1;
     const int32_t invalid_view_handle =
-        state.host->ui_view_to_world(0, 1, test_screen_x, test_screen_y, &point_world_x, &point_world_y);
+        state.host->graphics->ui_view_to_world(0, 1, test_screen_x, test_screen_y, &point_world_x, &point_world_y);
     const int32_t invalid_absolute =
-        state.host->ui_view_to_world(frame_window, 2, test_screen_x, test_screen_y, &point_world_x, &point_world_y);
-    const int32_t invalid_non_finite = state.host->ui_view_to_world(
+        state.host->graphics->ui_view_to_world(frame_window, 2, test_screen_x, test_screen_y, &point_world_x, &point_world_y);
+    const int32_t invalid_non_finite = state.host->graphics->ui_view_to_world(
         frame_window, 1, std::numeric_limits<double>::quiet_NaN(), test_screen_y, &point_world_x, &point_world_y);
     const int32_t invalid_output =
-        state.host->ui_view_to_screen(frame_window, 1, point_world_x, point_world_y, nullptr, &point_screen_y);
+        state.host->graphics->ui_view_to_screen(frame_window, 1, point_world_x, point_world_y, nullptr, &point_screen_y);
     const bool view_coordinates_ok =
         point_to_world > 0 && point_to_screen > 0 && std::fabs(point_screen_x - test_screen_x) <= 1e-6 &&
         std::fabs(point_screen_y - test_screen_y) <= 1e-6 && vector_to_world > 0 && vector_to_screen > 0 &&
@@ -626,29 +626,29 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double viewport_bottom = 0.0;
     int32_t view_pixel_width = -1;
     int32_t view_pixel_height = -1;
-    const int32_t view_scale_result = frame_window ? state.host->ui_view_get_scale(frame_window, &view_scale) : -1;
+    const int32_t view_scale_result = frame_window ? state.host->graphics->ui_view_get_scale(frame_window, &view_scale) : -1;
     const int32_t view_center_result =
-        frame_window ? state.host->ui_view_get_center(frame_window, &view_center_x, &view_center_y) : -1;
+        frame_window ? state.host->graphics->ui_view_get_center(frame_window, &view_center_x, &view_center_y) : -1;
     const int32_t view_pixel_size_result =
-        frame_window ? state.host->ui_view_get_screen_pixel_size(frame_window, &view_pixel_width, &view_pixel_height)
+        frame_window ? state.host->graphics->ui_view_get_screen_pixel_size(frame_window, &view_pixel_width, &view_pixel_height)
                      : -1;
     const int32_t view_viewport_result =
-        frame_window ? state.host->ui_view_get_viewport(frame_window, &viewport_left, &viewport_top, &viewport_right,
+        frame_window ? state.host->graphics->ui_view_get_viewport(frame_window, &viewport_left, &viewport_top, &viewport_right,
                                                         &viewport_bottom)
                      : -1;
-    const int32_t view_refresh_result = frame_window ? state.host->ui_view_refresh(frame_window) : -1;
-    const int32_t layer_visible_on = frame_window ? state.host->ui_view_set_layer_visible(frame_window, 0, 1) : -1;
-    const int32_t layer_visible_off = frame_window ? state.host->ui_view_set_layer_visible(frame_window, 0, 0) : -1;
+    const int32_t view_refresh_result = frame_window ? state.host->graphics->ui_view_refresh(frame_window) : -1;
+    const int32_t layer_visible_on = frame_window ? state.host->graphics->ui_view_set_layer_visible(frame_window, 0, 1) : -1;
+    const int32_t layer_visible_off = frame_window ? state.host->graphics->ui_view_set_layer_visible(frame_window, 0, 0) : -1;
     const int32_t layer_display_only_on =
-        frame_window ? state.host->ui_view_set_layer_display_only(frame_window, 0, 1) : -1;
+        frame_window ? state.host->graphics->ui_view_set_layer_display_only(frame_window, 0, 1) : -1;
     const int32_t layer_display_only_off =
-        frame_window ? state.host->ui_view_set_layer_display_only(frame_window, 0, 0) : -1;
+        frame_window ? state.host->graphics->ui_view_set_layer_display_only(frame_window, 0, 0) : -1;
     const bool view_layer_ops_ok =
         layer_visible_on > 0 && layer_visible_off > 0 && layer_display_only_on > 0 && layer_display_only_off > 0;
-    const bool view_layer_invalids_ok = state.host->ui_view_set_layer_visible(0, 0, 1) == -1 &&
-                                        state.host->ui_view_set_layer_display_only(0, 0, 1) == -1 &&
-                                        state.host->ui_view_set_layer_visible(frame_window, 0, 2) == -1 &&
-                                        state.host->ui_view_set_layer_display_only(frame_window, 0, 2) == -1;
+    const bool view_layer_invalids_ok = state.host->graphics->ui_view_set_layer_visible(0, 0, 1) == -1 &&
+                                        state.host->graphics->ui_view_set_layer_display_only(0, 0, 1) == -1 &&
+                                        state.host->graphics->ui_view_set_layer_visible(frame_window, 0, 2) == -1 &&
+                                        state.host->graphics->ui_view_set_layer_display_only(frame_window, 0, 2) == -1;
     const bool view_state_ok =
         view_scale_result > 0 && std::isfinite(view_scale) && view_scale > 0.0 && view_center_result > 0 &&
         std::isfinite(view_center_x) && std::isfinite(view_center_y) && view_pixel_size_result > 0 &&
@@ -660,31 +660,31 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     // the smoke leaves the user's editor view unchanged.
     const double requested_view_scale = view_scale * 0.95;
     const int32_t view_set_scale_result =
-        frame_window ? state.host->ui_view_set_scale(frame_window, requested_view_scale) : -1;
+        frame_window ? state.host->graphics->ui_view_set_scale(frame_window, requested_view_scale) : -1;
     double view_scale_after_set = 0.0;
     const int32_t view_scale_after_set_result =
-        frame_window ? state.host->ui_view_get_scale(frame_window, &view_scale_after_set) : -1;
+        frame_window ? state.host->graphics->ui_view_get_scale(frame_window, &view_scale_after_set) : -1;
     const double requested_center_x = view_center_x + 1000.0;
     const double requested_center_y = view_center_y - 1000.0;
     const int32_t view_set_center_result =
-        frame_window ? state.host->ui_view_set_center(frame_window, requested_center_x, requested_center_y) : -1;
+        frame_window ? state.host->graphics->ui_view_set_center(frame_window, requested_center_x, requested_center_y) : -1;
     double view_center_x_after_set = 0.0;
     double view_center_y_after_set = 0.0;
     const int32_t view_center_after_set_result =
-        frame_window ? state.host->ui_view_get_center(frame_window, &view_center_x_after_set, &view_center_y_after_set)
+        frame_window ? state.host->graphics->ui_view_get_center(frame_window, &view_center_x_after_set, &view_center_y_after_set)
                      : -1;
     const int32_t view_restore_center_result =
-        frame_window ? state.host->ui_view_set_center(frame_window, view_center_x, view_center_y) : -1;
+        frame_window ? state.host->graphics->ui_view_set_center(frame_window, view_center_x, view_center_y) : -1;
     const int32_t view_restore_scale_result =
-        frame_window ? state.host->ui_view_set_scale(frame_window, view_scale) : -1;
-    const int32_t view_restore_refresh_result = frame_window ? state.host->ui_view_refresh(frame_window) : -1;
+        frame_window ? state.host->graphics->ui_view_set_scale(frame_window, view_scale) : -1;
+    const int32_t view_restore_refresh_result = frame_window ? state.host->graphics->ui_view_refresh(frame_window) : -1;
     double restored_view_scale = 0.0;
     double restored_view_center_x = 0.0;
     double restored_view_center_y = 0.0;
     const int32_t restored_view_scale_result =
-        frame_window ? state.host->ui_view_get_scale(frame_window, &restored_view_scale) : -1;
+        frame_window ? state.host->graphics->ui_view_get_scale(frame_window, &restored_view_scale) : -1;
     const int32_t restored_view_center_result =
-        frame_window ? state.host->ui_view_get_center(frame_window, &restored_view_center_x, &restored_view_center_y)
+        frame_window ? state.host->graphics->ui_view_get_center(frame_window, &restored_view_center_x, &restored_view_center_y)
                      : -1;
     const bool view_restore_matches =
         restored_view_scale_result > 0 && restored_view_center_result > 0 &&
@@ -704,7 +704,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const int32_t fit_bounds_set = frame_window && view_state_ok && std::isfinite(initial_view_width) &&
                                            std::isfinite(initial_view_height) && initial_view_width > 0.0 &&
                                            initial_view_height > 0.0
-                                       ? state.host->ui_view_fit_bounds(frame_window, fit_bounds_left, fit_bounds_top,
+                                       ? state.host->graphics->ui_view_fit_bounds(frame_window, fit_bounds_left, fit_bounds_top,
                                                                         fit_bounds_right, fit_bounds_bottom, 0.10)
                                        : -1;
     double fit_viewport_left = 0.0;
@@ -712,7 +712,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double fit_viewport_right = 0.0;
     double fit_viewport_bottom = 0.0;
     const int32_t fit_viewport_read =
-        fit_bounds_set > 0 ? state.host->ui_view_get_viewport(frame_window, &fit_viewport_left, &fit_viewport_top,
+        fit_bounds_set > 0 ? state.host->graphics->ui_view_get_viewport(frame_window, &fit_viewport_left, &fit_viewport_top,
                                                               &fit_viewport_right, &fit_viewport_bottom)
                            : -1;
     const double fit_tolerance_x = std::max(1.0, initial_view_width * 1e-9);
@@ -722,16 +722,16 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                                       fit_viewport_right >= fit_bounds_right - fit_tolerance_x &&
                                       fit_viewport_bottom >= fit_bounds_bottom - fit_tolerance_y;
     const int32_t fit_restore_center =
-        frame_window ? state.host->ui_view_set_center(frame_window, view_center_x, view_center_y) : -1;
-    const int32_t fit_restore_scale = frame_window ? state.host->ui_view_set_scale(frame_window, view_scale) : -1;
-    const int32_t fit_restore_refresh = frame_window ? state.host->ui_view_refresh(frame_window) : -1;
+        frame_window ? state.host->graphics->ui_view_set_center(frame_window, view_center_x, view_center_y) : -1;
+    const int32_t fit_restore_scale = frame_window ? state.host->graphics->ui_view_set_scale(frame_window, view_scale) : -1;
+    const int32_t fit_restore_refresh = frame_window ? state.host->graphics->ui_view_refresh(frame_window) : -1;
     double fit_restored_scale = 0.0;
     double fit_restored_center_x = 0.0;
     double fit_restored_center_y = 0.0;
     const int32_t fit_restore_scale_read =
-        frame_window ? state.host->ui_view_get_scale(frame_window, &fit_restored_scale) : -1;
+        frame_window ? state.host->graphics->ui_view_get_scale(frame_window, &fit_restored_scale) : -1;
     const int32_t fit_restore_center_read =
-        frame_window ? state.host->ui_view_get_center(frame_window, &fit_restored_center_x, &fit_restored_center_y)
+        frame_window ? state.host->graphics->ui_view_get_center(frame_window, &fit_restored_center_x, &fit_restored_center_y)
                      : -1;
     const bool fit_restore_matches =
         fit_restore_scale_read > 0 && fit_restore_center_read > 0 &&
@@ -755,40 +755,40 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                                     view_restore_center_result > 0 && view_restore_scale_result > 0 &&
                                     view_restore_refresh_result > 0 && view_restore_matches && view_fit_bounds_ok;
 
-    const int32_t invalid_view_set_scale_handle = state.host->ui_view_set_scale(0, 1.0);
-    const int32_t invalid_view_set_scale_zero = state.host->ui_view_set_scale(frame_window, 0.0);
+    const int32_t invalid_view_set_scale_handle = state.host->graphics->ui_view_set_scale(0, 1.0);
+    const int32_t invalid_view_set_scale_zero = state.host->graphics->ui_view_set_scale(frame_window, 0.0);
     const int32_t invalid_view_set_scale_non_finite =
-        state.host->ui_view_set_scale(frame_window, std::numeric_limits<double>::quiet_NaN());
-    const int32_t invalid_view_set_center_handle = state.host->ui_view_set_center(0, 0.0, 0.0);
+        state.host->graphics->ui_view_set_scale(frame_window, std::numeric_limits<double>::quiet_NaN());
+    const int32_t invalid_view_set_center_handle = state.host->graphics->ui_view_set_center(0, 0.0, 0.0);
     const int32_t invalid_view_set_center_non_finite =
-        state.host->ui_view_set_center(frame_window, std::numeric_limits<double>::infinity(), 0.0);
-    const int32_t invalid_view_scale_handle = state.host->ui_view_get_scale(0, &view_scale);
-    const int32_t invalid_view_center_output = state.host->ui_view_get_center(frame_window, nullptr, &view_center_y);
+        state.host->graphics->ui_view_set_center(frame_window, std::numeric_limits<double>::infinity(), 0.0);
+    const int32_t invalid_view_scale_handle = state.host->graphics->ui_view_get_scale(0, &view_scale);
+    const int32_t invalid_view_center_output = state.host->graphics->ui_view_get_center(frame_window, nullptr, &view_center_y);
     const int32_t invalid_view_pixel_output =
-        state.host->ui_view_get_screen_pixel_size(frame_window, &view_pixel_width, nullptr);
+        state.host->graphics->ui_view_get_screen_pixel_size(frame_window, &view_pixel_width, nullptr);
     const int32_t invalid_viewport_output =
-        state.host->ui_view_get_viewport(frame_window, &viewport_left, nullptr, &viewport_right, &viewport_bottom);
-    const int32_t invalid_view_refresh_handle = state.host->ui_view_refresh(0);
+        state.host->graphics->ui_view_get_viewport(frame_window, &viewport_left, nullptr, &viewport_right, &viewport_bottom);
+    const int32_t invalid_view_refresh_handle = state.host->graphics->ui_view_refresh(0);
     const bool view_state_invalids_ok = invalid_view_scale_handle == -1 && invalid_view_center_output == -1 &&
                                         invalid_view_pixel_output == -1 && invalid_viewport_output == -1 &&
                                         invalid_view_refresh_handle == -1;
     const int32_t invalid_fit_bounds_handle =
-        state.host->ui_view_fit_bounds(0, fit_bounds_left, fit_bounds_top, fit_bounds_right, fit_bounds_bottom, 0.1);
-    const int32_t invalid_fit_bounds_inverted = state.host->ui_view_fit_bounds(
+        state.host->graphics->ui_view_fit_bounds(0, fit_bounds_left, fit_bounds_top, fit_bounds_right, fit_bounds_bottom, 0.1);
+    const int32_t invalid_fit_bounds_inverted = state.host->graphics->ui_view_fit_bounds(
         frame_window, fit_bounds_right, fit_bounds_top, fit_bounds_left, fit_bounds_bottom, 0.1);
-    const int32_t invalid_fit_bounds_degenerate = state.host->ui_view_fit_bounds(
+    const int32_t invalid_fit_bounds_degenerate = state.host->graphics->ui_view_fit_bounds(
         frame_window, fit_bounds_left, fit_bounds_top, fit_bounds_left, fit_bounds_bottom, 0.1);
-    const int32_t invalid_fit_bounds_margin = state.host->ui_view_fit_bounds(
+    const int32_t invalid_fit_bounds_margin = state.host->graphics->ui_view_fit_bounds(
         frame_window, fit_bounds_left, fit_bounds_top, fit_bounds_right, fit_bounds_bottom, 0.5);
     const int32_t invalid_fit_bounds_non_finite =
-        state.host->ui_view_fit_bounds(frame_window, std::numeric_limits<double>::quiet_NaN(), fit_bounds_top,
+        state.host->graphics->ui_view_fit_bounds(frame_window, std::numeric_limits<double>::quiet_NaN(), fit_bounds_top,
                                        fit_bounds_right, fit_bounds_bottom, 0.1);
     double view_after_invalid_fit_scale = 0.0;
     double view_after_invalid_fit_center_x = 0.0;
     double view_after_invalid_fit_center_y = 0.0;
     const int32_t view_after_invalid_fit_scale_read =
-        state.host->ui_view_get_scale(frame_window, &view_after_invalid_fit_scale);
-    const int32_t view_after_invalid_fit_center_read = state.host->ui_view_get_center(
+        state.host->graphics->ui_view_get_scale(frame_window, &view_after_invalid_fit_scale);
+    const int32_t view_after_invalid_fit_center_read = state.host->graphics->ui_view_get_center(
         frame_window, &view_after_invalid_fit_center_x, &view_after_invalid_fit_center_y);
     const bool view_after_invalid_fit_unchanged =
         view_after_invalid_fit_scale_read > 0 && view_after_invalid_fit_center_read > 0 &&
@@ -830,16 +830,16 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uint64_t editor_frame)
 {
     ActionDescriptorSmokeResult result{};
-    if (!state.host || !state.host->ui_action_get_count || !state.host->ui_action_get_descriptor)
+    if (!state.host || !state.host->editor->ui_action_get_count || !state.host->editor->ui_action_get_descriptor)
         return result;
 
-    result.count = state.host->ui_action_get_count(editor_frame);
+    result.count = state.host->editor->ui_action_get_count(editor_frame);
     KUA_UiActionDescriptor descriptor{};
-    descriptor.struct_size = sizeof(descriptor);
+
     char action_name[512]{};
     char action_group[256]{};
     result.descriptor_result =
-        result.count > 0 ? state.host->ui_action_get_descriptor(editor_frame, 0, &descriptor, action_name,
+        result.count > 0 ? state.host->editor->ui_action_get_descriptor(editor_frame, 0, &descriptor, action_name,
                                                                 sizeof(action_name), action_group, sizeof(action_group))
                          : -1;
 
@@ -856,23 +856,23 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uin
         reserved_zero;
 
     KUA_UiActionDescriptor unchanged_descriptor{};
-    unchanged_descriptor.struct_size = sizeof(unchanged_descriptor);
+
     unchanged_descriptor.action_id = 777;
     char unchanged_name[32] = "unchanged-name";
     char unchanged_group[32] = "unchanged-group";
     const int32_t out_of_range =
         result.count >= 0
-            ? state.host->ui_action_get_descriptor(editor_frame, static_cast<uint32_t>(result.count),
+            ? state.host->editor->ui_action_get_descriptor(editor_frame, static_cast<uint32_t>(result.count),
                                                    &unchanged_descriptor, unchanged_name, sizeof(unchanged_name),
                                                    unchanged_group, sizeof(unchanged_group))
             : -2;
 
     KUA_UiActionDescriptor small_buffer_descriptor{};
-    small_buffer_descriptor.struct_size = sizeof(small_buffer_descriptor);
+
     small_buffer_descriptor.action_id = 888;
     char small_name[1] = {'x'};
     char small_group[32] = "unchanged-group";
-    const int32_t small_buffer = state.host->ui_action_get_descriptor(
+    const int32_t small_buffer = state.host->editor->ui_action_get_descriptor(
         editor_frame, 0, &small_buffer_descriptor, small_name, sizeof(small_name), small_group, sizeof(small_group));
 
     KUA_UiActionDescriptor bad_size_descriptor{};
@@ -880,22 +880,22 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uin
     char bad_size_name[32] = "unchanged-name";
     char bad_size_group[32] = "unchanged-group";
     const int32_t bad_descriptor_size =
-        state.host->ui_action_get_descriptor(editor_frame, 0, &bad_size_descriptor, bad_size_name,
+        state.host->editor->ui_action_get_descriptor(editor_frame, 0, &bad_size_descriptor, bad_size_name,
                                              sizeof(bad_size_name), bad_size_group, sizeof(bad_size_group));
 
     KUA_UiActionDescriptor overlap_descriptor{};
     overlap_descriptor.struct_size = sizeof(overlap_descriptor);
     char overlapping_buffers[512] = "unchanged";
-    const int32_t overlapping_outputs = state.host->ui_action_get_descriptor(
+    const int32_t overlapping_outputs = state.host->editor->ui_action_get_descriptor(
         editor_frame, 0, &overlap_descriptor, overlapping_buffers, sizeof(overlapping_buffers), overlapping_buffers,
         sizeof(overlapping_buffers));
 
-    const int32_t invalid_count_handle = state.host->ui_action_get_count(0);
+    const int32_t invalid_count_handle = state.host->editor->ui_action_get_count(0);
     KUA_UiActionDescriptor invalid_handle_descriptor{};
     invalid_handle_descriptor.struct_size = sizeof(invalid_handle_descriptor);
     char invalid_name[32] = "unchanged-name";
     char invalid_group[32] = "unchanged-group";
-    const int32_t invalid_descriptor_handle = state.host->ui_action_get_descriptor(
+    const int32_t invalid_descriptor_handle = state.host->editor->ui_action_get_descriptor(
         0, 0, &invalid_handle_descriptor, invalid_name, sizeof(invalid_name), invalid_group, sizeof(invalid_group));
 
     result.invalids_ok =
