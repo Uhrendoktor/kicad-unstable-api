@@ -51,10 +51,10 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             if editor == "eeschema":
                 first_log = log_file
                 log_file.write_text(
-                    "initialize|editor=1|\\n"
-                    "window|editor=1|\\n"
-                    "overlay-ready|editor=1|\\n"
-                    "native-ui-ready|editor=1|\\n",
+                    "initialize|editor=1|\n"
+                    "window|editor=1|\n"
+                    "overlay-ready|editor=1|\n"
+                    "native-ui-ready|editor=1|\n",
                     encoding="utf-8",
                 )
             else:
@@ -63,21 +63,21 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 assert first_log is not None
                 self.assertIn("native-ui-ready|editor=1|", first_log.read_text(encoding="utf-8"))
                 log_file.write_text(
-                    "initialize|editor=2|\\n"
-                    "window|editor=2|\\n"
-                    "overlay-ready|editor=2|\\n"
-                    "native-ui-ready|editor=2|\\n"
-                    "cross-probe-ready|editor=2|\\n"
-                    "graceful-windows-close-requested|editor=2|\\n"
-                    "shutdown|editor=2|attached_stale=-1|detached_stale=-1\\n",
+                    "initialize|editor=2|\n"
+                    "window|editor=2|\n"
+                    "overlay-ready|editor=2|\n"
+                    "native-ui-ready|editor=2|\n"
+                    "cross-probe-ready|editor=2|\n"
+                    "graceful-windows-close-requested|editor=2|\n"
+                    "shutdown|editor=2|attached_stale=-1|detached_stale=-1\n",
                     encoding="utf-8",
                 )
                 assert first_log is not None
                 with first_log.open("a", encoding="utf-8") as output:
                     output.write(
-                        "cross-probe-ready|editor=1|\\n"
-                        "graceful-windows-close-requested|editor=1|\\n"
-                        "shutdown|editor=1|attached_stale=-1|detached_stale=-1\\n"
+                        "cross-probe-ready|editor=1|\n"
+                        "graceful-windows-close-requested|editor=1|\n"
+                        "shutdown|editor=1|attached_stale=-1|detached_stale=-1\n"
                     )
 
             return FakeProcess()
