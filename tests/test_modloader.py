@@ -64,6 +64,20 @@ class ModloaderTests(unittest.TestCase):
         with self.assertRaises(modloader.ModloaderError):
             modloader.install(self.install_dir, self.proxy_dir, modules=["_cvpcb"])
 
+    def test_install_rejects_invalid_utf8_installation_manifest(self) -> None:
+        manifest = self.install_dir / modloader.MANIFEST_NAME
+        manifest.write_bytes(bytes((0xFF,)))
+
+        with self.assertRaises(modloader.ModloaderError):
+            modloader.install(self.install_dir, self.proxy_dir)
+
+    def test_uninstall_rejects_non_object_installation_manifest(self) -> None:
+        manifest = self.install_dir / modloader.MANIFEST_NAME
+        manifest.write_text("[]", encoding="utf-8")
+
+        with self.assertRaises(modloader.ModloaderError):
+            modloader.uninstall(self.install_dir)
+
     def test_process_wait_returns_only_after_child_exits(self) -> None:
         marker = self.root / "host-exited"
         child_code = (
