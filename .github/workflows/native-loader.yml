@@ -65,6 +65,7 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           components: rustfmt
+          cache: false
       - name: Check Rust extension formatting
         run: cargo fmt --manifest-path examples/rust-extension/Cargo.toml -- --check
       - name: Install pinned clang-format
