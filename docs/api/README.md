@@ -2,7 +2,7 @@
 
 KUA loads native extension modules into the KiCad process through its experimental KIFACE proxy. Extensions use the versioned C ABI by default for KiCad functionality, especially high-churn or internal APIs. A direct KiCad dependency is an exceptional opt-in for a documented, explicitly exported, low-churn public API and requires exact-build coupling. C++ extensions may use wxWidgets directly for their own UI when built against the wxWidgets binary configuration loaded by KiCad; KUA does not provide wxWidgets wrappers.
 
-Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
+Start with this guide, then use the [host API reference](reference.md), the [public C header](../../include/kicad_unstable_api/extension_api.h), and the [native extension examples](../../examples/README.md). C++ extensions may include [kua.hpp](../../include/kicad_unstable_api/kua.hpp) for the borrowed wxWindow helper; all wxWidgets functionality is used directly from wxWidgets.
 
 The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The public header and host adapter on this branch use the fixed-layout capability-table ABI v1. This replaces the unused flat prototype in place.
 
@@ -18,6 +18,21 @@ The documentation inventory is checked by the Python unit suite, not a registere
 - Intended to expose narrow calls into native KiCad/wxWidgets behavior. Plugins retain their own models, workflows and business logic.
 
 The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
+
+## C++ and wxWidgets
+
+C++ extensions use the same KUA C capability ABI for KiCad functionality. The
+small extension-side C++ helper in
+[include/kicad_unstable_api/kua.hpp](../../include/kicad_unstable_api/kua.hpp)
+provides a non-owning borrowed_wx_window wrapper. It stores a KUA window handle
+and resolves the native wxWindow pointer on each get() call. It does not own,
+delete or extend the lifetime of the parent window.
+
+Use wxWidgets directly for dialogs, controls, sizers, events, menus, AUI,
+notebooks and drawing. KUA does not provide wxWidgets wrappers. The extension
+must use the wxWidgets version, port/toolkit, build options and compiler/runtime
+ABI already loaded by KiCad; do not bundle a second runtime. The C++ example
+and its CMake project are in examples/cpp.
 
 ## Python IPC plugin bootstrap
 
