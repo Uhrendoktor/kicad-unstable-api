@@ -67,7 +67,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | `host_build_tag`, `editor_kind` | Host/editor identity | Implemented |
 | `log(level, message)` | Logging | Implemented |
 | `post_to_gui(callback, user_data)` | GUI-thread dispatch | Implemented |
-| `service_register/unregister/find/observe/unobserve` | Publish and discover versioned extension-owned C API tables; notify consumers before provider teardown; owner-scoped subscriptions and registrations | Implemented; native tests cover version filtering, duplicate IDs, ownership, availability transitions and reentrant unsubscription. |
+| `service_register/unregister/find/observe/unobserve` | Publish and discover versioned extension-owned C API tables; notify consumers before provider teardown; owner-scoped subscriptions and registrations | Implemented; native tests cover version filtering, duplicate IDs, ownership, availability transitions and reentrant unsubscription. See the [provider and consumer examples](api/README.md#extension-services) and per-function Doxygen snippets in `extension_api.h`. |
 | `overlay_create/destroy/clear` | GAL overlay lifetime | Implemented |
 | `overlay_set_style` | Overlay style | Implemented |
 | `overlay_line/circle/rectangle` | Initial GAL primitives | Implemented |
