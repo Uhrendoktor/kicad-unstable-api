@@ -108,7 +108,7 @@ typedef enum KUA_ExtensionServiceEventKind
  *     if (event_kind == KUA_EXTENSION_SERVICE_AVAILABLE && service_version == 1 &&
  *         service_api != NULL && service_api_size >= sizeof(ExampleMetricsServiceV1)) {
  *         const ExampleMetricsServiceV1* api = (const ExampleMetricsServiceV1*) service_api;
- *         if (api->struct_size >= sizeof(*api)) {
+ *         if (api->struct_size >= sizeof(*api) && api->add != NULL && api->read != NULL) {
  *             g_metrics = api;
  *             g_metrics_registration = registration;
  *         }
@@ -3127,7 +3127,7 @@ typedef struct KUA_HostApi
      *     api_size >= sizeof(ExampleMetricsServiceV1)) {
      *     const ExampleMetricsServiceV1* metrics = (const ExampleMetricsServiceV1*) service_api;
      *     if (metrics->struct_size >= sizeof(*metrics))
-     *         (void) metrics->read("default"); // consume the borrowed pointer in this call
+     *         (void) metrics->read("total"); // consume the borrowed pointer in this call
      * }
      * @endcode
      * Use service_observe first when the API pointer must be retained across callbacks or event-loop turns.
