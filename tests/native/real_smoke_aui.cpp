@@ -28,7 +28,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     AuiSmokeResult result{};
     const uint64_t manager = frame_window ? state.host->docking->ui_aui_get_manager(frame_window) : 0;
     KUA_AuiPaneOptions pane{};
-    pane.struct_size = sizeof(pane);
+
     pane.name = "KUA_UiBindingSmoke";
     pane.caption = "KUA UI binding smoke";
     pane.direction = KUA_AUI_RIGHT;
@@ -56,7 +56,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
             enumerated_panel_found = 1;
 
         KUA_AuiPaneState enumerated_state{};
-        enumerated_state.struct_size = sizeof(enumerated_state);
+
         if (state.host->docking->ui_aui_get_pane_state(manager, enumerated_window, &enumerated_state) > 0 &&
             enumerated_state.is_ok == 1)
             ++enumerated_pane_states;
@@ -104,7 +104,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         if (enumerated_window == floating_panel) {
             floating_window_found = 1;
             KUA_AuiPaneState floating_state{};
-            floating_state.struct_size = sizeof(floating_state);
+
             floating_state_ok = state.host->docking->ui_aui_get_pane_state(manager, enumerated_window, &floating_state) > 0 &&
                                         floating_state.is_ok == 1 && floating_state.is_floating == 1 &&
                                         floating_state.direction == KUA_AUI_FLOATING
@@ -130,7 +130,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                 floating_destroyed > 0 && floating_panel_stale == -1;
 
     KUA_AuiPaneState pane_state{};
-    pane_state.struct_size = sizeof(pane_state);
+
     const int32_t pane_state_read =
         pane_added > 0 ? state.host->docking->ui_aui_get_pane_state(manager, panel, &pane_state) : -1;
 
@@ -138,7 +138,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         pane_state_read > 0 ? state.host->docking->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_BOTTOM, 2, 3, 0) : -1;
     const int32_t pane_redock_update = pane_redock_set > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneState redocked_pane_state{};
-    redocked_pane_state.struct_size = sizeof(redocked_pane_state);
+
     const int32_t redocked_pane_state_read =
         pane_redock_update > 0 ? state.host->docking->ui_aui_get_pane_state(manager, panel, &redocked_pane_state) : -1;
     const bool pane_redock_ok = redocked_pane_state_read > 0 && redocked_pane_state.is_ok == 1 &&
@@ -163,7 +163,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         state.host->docking->ui_aui_pane_set_dock_location(0, panel, KUA_AUI_RIGHT, 1, 0, 0) == -1 &&
         state.host->docking->ui_aui_pane_set_dock_location(manager, 0, KUA_AUI_RIGHT, 1, 0, 0) == -1;
     KUA_AuiPaneState after_invalid_redock_state{};
-    after_invalid_redock_state.struct_size = sizeof(after_invalid_redock_state);
+
     const int32_t after_invalid_redock_read =
         pane_redock_invalid_calls_ok ? state.host->docking->ui_aui_get_pane_state(manager, panel, &after_invalid_redock_state)
                                      : -1;
@@ -177,7 +177,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                 : -1;
     const int32_t pane_redock_restore_update = pane_redock_restore > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneState restored_pane_state{};
-    restored_pane_state.struct_size = sizeof(restored_pane_state);
+
     const int32_t restored_pane_state_read =
         pane_redock_restore_update > 0 ? state.host->docking->ui_aui_get_pane_state(manager, panel, &restored_pane_state) : -1;
     const bool pane_redock_restored_ok =
@@ -189,7 +189,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                 : -1;
     const int32_t pane_center_update = pane_center_set > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneState centered_pane_state{};
-    centered_pane_state.struct_size = sizeof(centered_pane_state);
+
     const int32_t centered_pane_state_read =
         pane_center_update > 0 ? state.host->docking->ui_aui_get_pane_state(manager, panel, &centered_pane_state) : -1;
     char pane_center_diagnostics[512]{};
@@ -229,7 +229,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
             : -1;
     const int32_t pane_float_update = pane_float_set > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneState floating_pane_state{};
-    floating_pane_state.struct_size = sizeof(floating_pane_state);
+
     const int32_t floating_pane_state_read =
         pane_float_update > 0 ? state.host->docking->ui_aui_get_pane_state(manager, panel, &floating_pane_state) : -1;
     char pane_float_diagnostics[512]{};
@@ -263,7 +263,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         pane_float_update > 0 ? state.host->docking->ui_aui_pane_set_dock_location(manager, panel, KUA_AUI_RIGHT, 1, 0, 0) : -1;
     const int32_t pane_float_restore_update = pane_float_restore > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneState float_restored_pane_state{};
-    float_restored_pane_state.struct_size = sizeof(float_restored_pane_state);
+
     const int32_t float_restored_pane_state_read =
         pane_float_restore_update > 0 ? state.host->docking->ui_aui_get_pane_state(manager, panel, &float_restored_pane_state)
                                       : -1;
@@ -287,7 +287,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     const int32_t pane_hidden = pane_added > 0 ? state.host->docking->ui_aui_pane_show(manager, panel, 0) : -1;
     const int32_t pane_hide_update = pane_hidden > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneState hidden_pane_state{};
-    hidden_pane_state.struct_size = sizeof(hidden_pane_state);
+
     const int32_t hidden_pane_state_read =
         pane_hidden > 0 ? state.host->docking->ui_aui_get_pane_state(manager, panel, &hidden_pane_state) : -1;
     const int32_t pane_shown = pane_hidden > 0 ? state.host->docking->ui_aui_pane_show(manager, panel, 1) : -1;
@@ -323,7 +323,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                 : -1;
     const int32_t insert_update = pane_inserted > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneState inserted_pane_state{};
-    inserted_pane_state.struct_size = sizeof(inserted_pane_state);
+
     const int32_t inserted_pane_state_read =
         pane_inserted > 0 ? state.host->docking->ui_aui_get_pane_state(manager, insert_panel, &inserted_pane_state) : -1;
     const int32_t pane_repositioned =
@@ -379,11 +379,11 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     // Older extensions may provide only the original pane-details prefix.
     // The getter must accept that size and leave appended fields untouched.
     KUA_AuiPaneDetails legacy_pane_details{};
-    legacy_pane_details.struct_size = offsetof(KUA_AuiPaneDetails, is_toolbar);
+
     legacy_pane_details.is_toolbar = 12345;
     legacy_pane_details.has_icon = 23456;
     const int32_t legacy_pane_read = state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &legacy_pane_details);
-    const bool pane_details_prefix_compat =
+    const bool fixed_v1_details_ok =
         legacy_pane_read > 0 && legacy_pane_details.is_toolbar == 12345 && legacy_pane_details.has_icon == 23456;
 
     const bool pane_config_ok = pane_caption_ok && pane_sizes_set > 0 && pane_floating_geometry_set > 0 &&
@@ -415,7 +415,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                                                    sizeof(restored_pane_caption))
                              : -1;
     KUA_AuiPaneDetails restored_pane_details{};
-    restored_pane_details.struct_size = sizeof(restored_pane_details);
+
     const int32_t restored_pane_details_read =
         pane_info_loaded > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &restored_pane_details) : -1;
     const bool pane_serialization_ok =
@@ -431,13 +431,13 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
 
     const int32_t pane_maximized = pane_serialization_ok ? state.host->docking->ui_aui_maximize_pane(manager, insert_panel) : -1;
     KUA_AuiPaneDetails maximized_pane_details{};
-    maximized_pane_details.struct_size = sizeof(maximized_pane_details);
+
     const int32_t maximized_pane_details_read =
         pane_maximized > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &maximized_pane_details) : -1;
     const int32_t pane_restored =
         maximized_pane_details_read > 0 ? state.host->docking->ui_aui_restore_pane(manager, insert_panel) : -1;
     KUA_AuiPaneDetails restored_maximize_details{};
-    restored_maximize_details.struct_size = sizeof(restored_maximize_details);
+
     const int32_t restored_maximize_details_read =
         pane_restored > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &restored_maximize_details) : -1;
     const int32_t pane_maximized_again =
@@ -445,7 +445,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     const int32_t pane_restore_maximized =
         pane_maximized_again > 0 ? state.host->docking->ui_aui_restore_maximized_pane(manager) : -1;
     KUA_AuiPaneDetails restore_maximized_details{};
-    restore_maximized_details.struct_size = sizeof(restore_maximized_details);
+
     const int32_t restore_maximized_details_read =
         pane_restore_maximized > 0
             ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &restore_maximized_details)
@@ -463,7 +463,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                               : -1;
     const int32_t toolbar_update = toolbar_preset > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneDetails toolbar_details{};
-    toolbar_details.struct_size = sizeof(toolbar_details);
+
     const int32_t toolbar_read =
         toolbar_update > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &toolbar_details) : -1;
     const bool toolbar_preset_ok = toolbar_read > 0 && toolbar_details.is_toolbar == 1;
@@ -475,7 +475,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                          : -1;
     const int32_t default_toolbar_update = default_after_toolbar > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneDetails default_toolbar_details{};
-    default_toolbar_details.struct_size = sizeof(default_toolbar_details);
+
     const int32_t default_toolbar_read =
         default_toolbar_update > 0
             ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &default_toolbar_details)
@@ -488,11 +488,11 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
             : -1;
     const int32_t center_update = center_preset > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneState center_state{};
-    center_state.struct_size = sizeof(center_state);
+
     const int32_t center_read =
         center_update > 0 ? state.host->docking->ui_aui_get_pane_state(manager, insert_panel, &center_state) : -1;
     KUA_AuiPaneDetails center_details{};
-    center_details.struct_size = sizeof(center_details);
+
     const int32_t center_details_read =
         center_read > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &center_details) : -1;
     const bool center_preset_ok = center_read > 0 && center_details_read > 0 &&
@@ -504,7 +504,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
             : -1;
     const int32_t default_update = default_preset > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneDetails default_details{};
-    default_details.struct_size = sizeof(default_details);
+
     const int32_t default_read =
         default_update > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &default_details) : -1;
     const bool default_preset_ok = default_read > 0 && default_details.is_toolbar == 0 &&
@@ -520,7 +520,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                                               : -1;
     const int32_t icon_update = icon_set > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneDetails icon_details{};
-    icon_details.struct_size = sizeof(icon_details);
+
     const int32_t icon_read =
         icon_update > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &icon_details) : -1;
     const bool icon_set_ok = icon_read > 0 && icon_details.has_icon == 1;
@@ -528,7 +528,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     const int32_t icon_clear = icon_read > 0 ? state.host->docking->ui_aui_pane_clear_icon(manager, insert_panel) : -1;
     const int32_t icon_clear_update = icon_clear > 0 ? state.host->docking->ui_aui_update(manager) : -1;
     KUA_AuiPaneDetails no_icon_details{};
-    no_icon_details.struct_size = sizeof(no_icon_details);
+
     const int32_t no_icon_read =
         icon_clear_update > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &no_icon_details) : -1;
     const bool icon_clear_ok = no_icon_read > 0 && no_icon_details.has_icon == 0;
