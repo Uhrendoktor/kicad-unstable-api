@@ -131,8 +131,10 @@ def register_plugin(
     proxy binaries default to <plugin_dir>/native/proxy.
 
     By default this function is non-interactive. If work is required, it starts
-    a detached worker and asks the caller to close KiCad normally. Set
-    prompt_for_restart=True to show a built-in confirmation dialog. On
+    a detached worker and asks the caller to close KiCad normally. In this
+    mode, keep the target installation closed until the worker has finished;
+    the worker waits only for the process IDs captured at scheduling time.
+    Set prompt_for_restart=True to show a built-in confirmation dialog. On
     acceptance, the worker requests a normal close of every affected KiCad
     window, waits for all recorded processes to exit, applies the update, and
     starts the KiCad project manager again. KiCad's save prompts remain under
@@ -232,7 +234,8 @@ def unregister_plugin(
     Set prompt_for_restart=True to ask before requesting a graceful close of
     all KiCad windows using the target installation. After every affected
     process exits and removal succeeds, the worker restarts the KiCad project
-    manager. The default is False: the user closes KiCad manually. The
+    manager. The default is False: the user closes KiCad manually and keeps it
+    closed until the worker finishes. The
     automatic close path has the same Windows/macOS/X11 platform requirements
     as register_plugin.
 
@@ -430,9 +433,9 @@ def schedule_plugin_install(
     The caller must pass every KiCad process which may have the target KIFACE
     modules loaded. PIDs are verified before scheduling and revalidated by the
     detached worker. By default the worker waits for the caller to close those
-    hosts normally. Set close_kicad=True only after obtaining user consent; the
-    worker then requests a normal window close before waiting and never kills a
-    KiCad process.
+    hosts normally; keep KiCad closed until the worker has finished. Set
+    close_kicad=True only with a confirmation callback; the worker then requests
+    a normal window close before waiting and never kills a KiCad process.
 
     confirm_restart is an optional zero-argument callback. It is called only
     when a file change is actually needed and before the worker is launched.
@@ -484,8 +487,8 @@ def schedule_plugin_install(
         confirm_restart: Optional callback invoked only when an update is
             needed. Returning False cancels without launching the worker.
         close_kicad: Ask the worker to request graceful GUI closure before
-            waiting. Use only after obtaining user consent; it never terminates
-            KiCad processes.
+            waiting. Requires confirm_restart to obtain explicit consent; it
+            never terminates KiCad processes.
 
     Returns:
         PluginInstallSchedule. scheduled is true only when the detached worker
@@ -587,7 +590,8 @@ def schedule_plugin_uninstall(
     normal GUI close events only after the caller has obtained user consent.
     confirm_restart is invoked only when owned files actually need removal;
     returning False cancels without starting the worker. close_kicad=True
-    requires a confirmation callback and is rejected without one.
+    requires a confirmation callback and is rejected without one. In manual
+    mode, keep KiCad closed until the worker has finished.
 
     Example::
 
@@ -618,8 +622,8 @@ def schedule_plugin_uninstall(
         log_path: Optional detached-worker log path.
         confirm_restart: Optional callback invoked only when owned files need
             removal. Returning False cancels without launching the worker.
-        close_kicad: Request a graceful close before waiting; use only after
-            obtaining user consent.
+        close_kicad: Request a graceful close before waiting; requires
+            confirm_restart to obtain user consent.
 
     Returns:
         PluginInstallSchedule. scheduled is true only when the detached worker
