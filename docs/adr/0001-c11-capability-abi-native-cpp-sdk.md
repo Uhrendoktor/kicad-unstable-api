@@ -37,6 +37,8 @@ Because extension authors do not include KiCad headers, their C++ language stand
 
 ### 3. Use a fixed C ABI v1 with named capability tables
 
+The module entry point, extension descriptor and host tables use C-compatible declarations. No KiCad C++ class, STL type, exception, reference, vtable or compiler-specific layout crosses the ABI. The dedicated wx interop accessor is the sole pointer exception: its C declaration returns an opaque pointer, which the C++ SDK presents as a borrowed wxWindow*. C callers use KUA handles and never interpret that pointer.
+
 Replace the flat function table with a small root descriptor and fixed, named capability tables grouped by coherent domain and lifecycle.
 
 Initial candidate domains are:
@@ -116,7 +118,7 @@ Prefer a header-only or extension-compiled SDK. Do not add a separate C++ runtim
 
 The public C ABI declarations and public C++ SDK headers are the normative source for their respective contracts. Every public declaration must have complete Doxygen documentation.
 
-For each public operation, comments must explain purpose and intended use; every argument's meaning, units, valid range, nullability, ownership and lifetime; return type and all possible results/errors; thread/context requirements; side effects; callback and shutdown behavior where relevant; and a concise usage example or a link to a canonical buildable example. Document all public types, enum values, struct fields, callback typedefs and macros as well.
+For each public operation, comments must explain purpose and intended use; every argument's meaning, units, valid range, nullability, ownership and lifetime; return type and all possible results/errors; thread/context requirements; side effects; callback and shutdown behavior where relevant; and must contain either a concise usage example or a Doxygen link to a canonical buildable example. Document all public types, enum values, struct fields, callback typedefs and macros as well.
 
 The API reference and examples must stay synchronized with the headers. Automated tests should check declaration coverage, every parameter, return contracts and example/reference links. Do not use “see the reference” as a substitute for documenting the contract at the declaration.
 
