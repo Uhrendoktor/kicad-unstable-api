@@ -12,15 +12,13 @@ use core::ffi::{c_char, c_void};
 pub const KUA_EXTENSION_ABI_V1: u32 = 1;
 
 /// Opaque host function table. Its concrete layout is private to the host.
-#[repr(C)]
 pub struct KUA_HostApi {
-    _opaque: [u8; 0],
+    _private: u8,
 }
 
 /// Opaque editor context snapshot passed to lifecycle callbacks.
-#[repr(C)]
 pub struct KUA_EditorContext {
-    _opaque: [u8; 0],
+    _private: u8,
 }
 
 /// Extension lifecycle descriptor. Pointers refer to static extension storage.
