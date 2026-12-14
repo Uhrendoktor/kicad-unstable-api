@@ -85,7 +85,12 @@ from pathlib import Path
 from kicad_unstable_api import register_plugin
 
 result = register_plugin(plugin_dir=Path(__file__).resolve().parent)
-logger.warning(result.reason)  # Surface this instruction to the user.
+if result.cancelled:
+    logger.info("KUA update cancelled; no files were changed.")
+elif result.scheduled:
+    logger.warning(result.reason)
+else:
+    logger.info(result.reason)
 ```
 
 For a standard KiCad-launched IPC add-on, KUA uses the documented
@@ -101,12 +106,65 @@ proxy binaries are expected in `native/proxy/`; pass `proxy_dir=` to
 `kua-version` field identifies those proxy binaries, so no separate version
 argument is needed.
 
+### Optional confirmation, close, and restart
+
+The default path is non-interactive: it starts a detached worker and asks the
+user to close KiCad manually. For a built-in confirmation dialog followed by
+a graceful close and automatic restart, opt in explicitly:
+
+```python
+from pathlib import Path
+from kicad_unstable_api import register_plugin
+
+result = register_plugin(
+    plugin_dir=Path(__file__).resolve().parent,
+    prompt_for_restart=True,
+)
+
+if result.cancelled:
+    logger.info("The user cancelled the KiCad restart; nothing was changed.")
+elif result.scheduled:
+    logger.info("KUA installer worker started as PID %s", result.helper_pid)
+else:
+    logger.info(result.reason)
+```
+
+The dialog defaults to Cancel. When the user accepts, the detached worker
+requests a normal close of the affected KiCad windows, waits for all recorded
+manager/editor processes to exit, applies the file transaction, and starts the
+KiCad project manager again. Unsaved-document dialogs remain under the user's
+control. If the user cancels a KiCad save/close prompt, the worker continues
+waiting and does not change the loaded KIFACE files.
+
+The built-in close request uses `WM_CLOSE` on Windows, an AppleScript quit
+request on macOS, and `xdotool` or `wmctrl` on Linux X11. Automatic close is
+not available in Wayland-only Linux sessions; there, use the default manual
+close flow. The confirmation dialog uses the native Windows/macOS dialog and
+on Linux prefers `zenity` or `kdialog`, with Tkinter as a fallback.
+
+By default, the worker restarts the KiCad project manager from the same
+installation after a successful transaction. This opens the manager; it does
+not reconstruct previously open editor windows or unsaved document state. For
+custom builds, pass an explicit launcher command:
+
+```python
+result = register_plugin(
+    plugin_dir=Path(__file__).resolve().parent,
+    prompt_for_restart=True,
+    restart_command=["/opt/kicad/bin/kicad", "--some-option"],
+)
+```
+
+The command is an argument sequence and is never executed through a shell.
+Use `restart_cwd=` only when a custom `restart_command` needs a specific
+working directory.
+
 For a custom KiCad build, nonstandard KIFACE location, or a controlled process
 list, pass an explicit `KiCadHostAdapter(install_dir=..., host_pids=...)`.
-KUA does not issue a shutdown request: the public IPC client API has no generic
-application-quit operation. When installation is scheduled, tell the user to
-close all KiCad windows using that installation normally. The detached worker
-waits for those processes to exit; it never kills or suspends KiCad.
+The public IPC API has no generic application-quit request. In prompt mode,
+KUA therefore uses the operating system's graceful window/application-close
+mechanism; it never kills or suspends a KiCad process. Use manual close mode
+when the desktop environment does not support automated window-close requests.
 
 ## What registration does
 
@@ -120,8 +178,15 @@ After all supplied KiCad processes have exited, the detached worker:
 4. Removes stale files previously owned by this plugin, but refuses to
    overwrite or delete unmanaged files or files modified after installation.
 
-If `result.scheduled` is false, the proxy and this plugin's native modules are
-already current. Do not request a shutdown in that case.
+`PluginInstallSchedule` is an immutable result snapshot, not a live worker
+status. `scheduled=True` means only that the detached worker was launched;
+it does not indicate that installation has completed or succeeded.
+`scheduled=False` and `cancelled=False` mean no file changes were needed.
+`cancelled=True` means the user declined the confirmation dialog, so no
+worker was started and no files were changed.
+
+If no work is needed, KiCad can remain open. No shutdown or restart is
+necessary.
 
 ## Updating
 
@@ -136,17 +201,27 @@ downgrade KUA.
 Remove this plugin's native files while KiCad is running:
 
 ```python
+from pathlib import Path
 from kicad_unstable_api import unregister_plugin
 
-result = unregister_plugin(plugin_dir=plugin_dir)
-logger.info(result.reason)
+result = unregister_plugin(
+    plugin_dir=Path(__file__).resolve().parent,
+    prompt_for_restart=True,
+)
+if result.cancelled:
+    logger.info("Uninstallation cancelled; no files were changed.")
+elif result.scheduled:
+    logger.info("KUA uninstaller worker started as PID %s", result.helper_pid)
+else:
+    logger.info(result.reason)
 ```
 
-KUA remains installed for other plugins. Set `uninstall_kua=True` on
-`unregister_plugin` only when no other plugin uses it; the worker refuses to
-restore the original KIFACE modules while other extension ownership records
-remain. If uninstallation is scheduled, close KiCad normally so the worker
-can remove the files.
+KUA remains installed for other plugins by default. Set `uninstall_kua=True`
+on `unregister_plugin` only when no other plugin uses it; the worker refuses
+to restore the original KIFACE modules while other extension ownership records
+remain. Set `prompt_for_restart=True` to show the same confirmation dialog,
+request graceful close, remove the owned files after all hosts exit, and restart
+the KiCad project manager. Without that option, close KiCad manually.
 
 ## Check installation state
 
@@ -165,7 +240,13 @@ print("KUA version:", state["version"] if state["installed"] else "not installed
 - Build the proxy modules against the exact KiCad source/build used by the
   target installation. KIFACE and KiCad's C++ ABI are not stable.
 - The worker changes files only after all discovered or explicitly supplied
-  KiCad hosts exit. KUA never terminates KiCad; close it normally when asked.
+  KiCad hosts exit. The opt-in prompt mode requests normal window closure; the
+  default mode requires the user to close KiCad manually. KUA never force-
+  terminates a KiCad process.
+- The worker writes its outcome to
+  `~/.kicad-unstable-api-plugin-installer.log` by default. A returned
+  `PluginInstallSchedule` is not updated when the worker finishes; inspect the
+  log to diagnose a failed or completed transaction.
 - The detached worker runs with the add-on's permissions. It does not show
   UAC, sudo/pkexec or macOS authorization prompts; protected directories need
   suitable permissions. Immutable AppImage/Flatpak layouts are unsupported.
