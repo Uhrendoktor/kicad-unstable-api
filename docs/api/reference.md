@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 175 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 176 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -133,6 +133,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 | `host->ui_canvas_input_subscribe` | Nonzero subscription token on success; returns `0` for a null callback, invalid/stale/non-primary frame, unavailable canvas/view or a call off the GUI thread. |
 | `host->ui_canvas_input_unsubscribe` | Returns `1` when the subscription is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. This member does not use `0`. |
+| `host->ui_symbol_editor_open` | Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary Eeschema frame; repeated calls in that project return the same handle. Returns `0` for PCB Editor, invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread. |
 
 ### Menu item snapshots returning `1` or `-1`
 
