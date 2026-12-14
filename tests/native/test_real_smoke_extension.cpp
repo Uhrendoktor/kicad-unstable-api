@@ -212,7 +212,6 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     auto& state = runtime();
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
     const ActionDescriptorSmokeResult actions = run_action_descriptor_smoke(state, document_view.frame_window);
-    const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
     // Exercise the real quasi-modal Properties dialogs before other smoke
     // domains; all acceptance evidence comes from native editor behavior.
     // domains create, float, or destroy AUI panes and auxiliary windows.
@@ -223,6 +222,9 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);
     WindowSmokeResult windows = window_result;
     finish_window_smoke(state, document_view.frame_window, windows);
+    // The canvas smoke opens a native popup menu; run it last so that its nested
+    // menu loop cannot perturb the other editor-window lifecycle checks.
+    const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
 
     char ui_details[5120]{};
     const bool frame_window_valid = document_view.frame_window != 0;
@@ -309,7 +311,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
         "modal_observer_removed=%d|modal_watchdog=%d|"
         "canvas_input=%d|canvas_move=%d|canvas_coordinates=%d|canvas_right_down=%d|"
-        "canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_stopped=%d|"
+        "canvas_right_click_passthrough=%d|canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_"
+        "stopped=%d|"
         "property_grid_event_callback_property=%s|actions=%d|action_count=%d|action_descriptor=%d|action_invalids=%d",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified,
@@ -361,7 +364,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.page_label_matched ? 1 : 0, modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0,
         modal.dialog_stale, modal.notebook_stale, modal.page_stale, modal.observer_removed,
         modal.watchdog_fired ? 1 : 0, canvas_input.input_ops_ok ? 1 : 0, canvas_input.pointer_move_seen ? 1 : 0,
-        canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0, canvas_input.popup_result,
+        canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0,
+        canvas_input.right_click_passthrough_reached_native ? 1 : 0, canvas_input.popup_result,
         canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0, canvas_input.callbacks_stopped ? 1 : 0,
         state.property_grid_event_property, actions.ok ? 1 : 0, actions.count, actions.descriptor_result,
         actions.invalids_ok ? 1 : 0);

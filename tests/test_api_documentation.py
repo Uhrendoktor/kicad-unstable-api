@@ -73,7 +73,8 @@ class ApiDocumentationTests(unittest.TestCase):
         guide = GUIDE.read_text(encoding="utf-8")
 
         self.assertIn(f"**Current surface:** {count} function pointers", reference)
-        self.assertIn(f"CTest checks all {count} host members", guide)
+        self.assertIn("The current documentation inventory is checked by the Python unit suite", guide)
+        self.assertNotIn("CTest checks all", guide)
     def test_every_host_function_has_a_complete_doxygen_contract(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         start = source.index("typedef struct KUA_HostApi")
