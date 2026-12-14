@@ -37,6 +37,7 @@ pub struct KUA_ExtensionApi {
 
 // The descriptor is immutable static metadata pointing only to static strings/code.
 unsafe impl Sync for KUA_ExtensionApi {}
+unsafe impl Send for KUA_ExtensionApi {}
 
 /// Function-pointer type of the required KUA_GetExtension symbol.
 pub type KUA_GetExtensionApi =
