@@ -1049,7 +1049,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
                    added_tool_trace_mask ? "tool_stack_trace_enabled=1" : "tool_stack_trace_already_enabled=1");
             watchdog.StartOnce(10000);
             result.second_click_timer_started =
-                click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context->canvas));
+                click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context_canvas(runtime_state.host, context)));
             record("modal-properties-second-click", context->editor_kind,
                    result.second_click_timer_started ? "second_click_timer_started=1" : "second_click_timer_started=0");
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
