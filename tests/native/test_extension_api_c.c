@@ -403,6 +403,18 @@ _Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) > offsetof(KUA_HostA
                "Symbol Editor open must append after selection mutation");
 _Static_assert(offsetof(KUA_HostApi, ui_document_focus_item) > offsetof(KUA_HostApi, ui_symbol_editor_open),
                "Document focus must append after Symbol Editor open");
+_Static_assert(offsetof(KUA_HostApi, service_register) > offsetof(KUA_HostApi, ui_document_focus_item),
+               "Extension service registration must append after existing host APIs");
+_Static_assert(offsetof(KUA_HostApi, service_unregister) > offsetof(KUA_HostApi, service_register),
+               "Extension service unregistration must follow registration");
+_Static_assert(offsetof(KUA_HostApi, service_find) > offsetof(KUA_HostApi, service_unregister),
+               "Extension service lookup must follow unregistration");
+_Static_assert(offsetof(KUA_HostApi, service_observe) > offsetof(KUA_HostApi, service_find),
+               "Extension service observation must follow lookup");
+_Static_assert(offsetof(KUA_HostApi, service_unobserve) > offsetof(KUA_HostApi, service_observe),
+               "Extension service unsubscription must follow observation");
+_Static_assert(KUA_EXTENSION_SERVICE_AVAILABLE == 1 && KUA_EXTENSION_SERVICE_UNAVAILABLE == 2,
+               "Extension service event values must remain stable");
 
 int main(void)
 {
