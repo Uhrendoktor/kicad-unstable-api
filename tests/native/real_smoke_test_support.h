@@ -91,6 +91,7 @@ struct DocumentViewResult
     bool selection_mutation_ok{};
     bool document_focus_ok{};
     bool document_focus_items_ok{};
+    bool canvas_item_candidate_ok{};
     bool selection_ok{};
     bool document_ops_ok{};
     bool document_summary_ok{};
@@ -300,6 +301,9 @@ bool wait_for_selection_observer_counts(const SelectionObserverStats&, const Sel
 void pump_selection_events_for(int milliseconds);
 #endif
 void on_menu_command(void* user_data);
+
+bool run_canvas_item_candidate_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t editor_frame,
+                                     const char* document_uuid, const char* expected_sheet_path, bool prerequisites_ok);
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContext*);
 ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime&, uint64_t editor_frame);
