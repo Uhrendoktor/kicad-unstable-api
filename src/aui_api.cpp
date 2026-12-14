@@ -55,7 +55,7 @@ int32_t ui_aui_update(uint64_t manager_handle)
 int32_t ui_aui_get_pane_state(uint64_t manager_handle, uint64_t window_handle,
                               KUA_AuiPaneState* state)
 {
-    if (!state || state->struct_size < sizeof(KUA_AuiPaneState))
+    if (!state)
         return -1;
 
     wxAuiPaneInfo* pane_pointer = nullptr;
@@ -96,8 +96,7 @@ int32_t ui_aui_get_pane_state(uint64_t manager_handle, uint64_t window_handle,
 int32_t ui_aui_pane_get_details(uint64_t manager_handle, uint64_t window_handle,
                                 KUA_AuiPaneDetails* details)
 {
-    constexpr uint32_t kBaseDetailsSize = offsetof(KUA_AuiPaneDetails, is_toolbar);
-    if (!details || details->struct_size < kBaseDetailsSize)
+    if (!details)
         return -1;
 
     wxAuiPaneInfo* pane = nullptr;
@@ -130,12 +129,8 @@ int32_t ui_aui_pane_get_details(uint64_t manager_handle, uint64_t window_handle,
     details->bottom_dockable = pane->IsBottomDockable() ? 1 : 0;
     details->left_dockable = pane->IsLeftDockable() ? 1 : 0;
     details->right_dockable = pane->IsRightDockable() ? 1 : 0;
-    if (details->struct_size >=
-        offsetof(KUA_AuiPaneDetails, is_toolbar) + sizeof(details->is_toolbar))
-        details->is_toolbar = pane->IsToolbar() ? 1 : 0;
-    if (details->struct_size >=
-        offsetof(KUA_AuiPaneDetails, has_icon) + sizeof(details->has_icon))
-        details->has_icon = pane->icon.IsOk() ? 1 : 0;
+    details->is_toolbar = pane->IsToolbar() ? 1 : 0;
+    details->has_icon = pane->icon.IsOk() ? 1 : 0;
     return 1;
 }
 
@@ -571,7 +566,7 @@ int32_t ui_aui_load_perspective(uint64_t manager_handle, const char* perspective
 
 int32_t ui_aui_add_pane(uint64_t manager_handle, uint64_t window_handle, const KUA_AuiPaneOptions* options)
 {
-    if (!options || options->struct_size < sizeof(KUA_AuiPaneOptions) || !options->name)
+    if (!options || !options->name)
         return -1;
 
     void* manager_pointer = nullptr;
