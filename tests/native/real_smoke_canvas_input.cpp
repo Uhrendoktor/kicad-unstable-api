@@ -150,14 +150,14 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
 {
     CanvasInputSmokeResult result{};
 #if defined(KUA_SMOKE_WITH_WX)
-    if (!context || context->editor_kind != state.editor_kind || !context->frame || !context->canvas ||
-        !context->view || !state.host || !frame_window || !state.host->graphics->ui_canvas_input_subscribe ||
+    if (!context || context->editor_kind != state.editor_kind || !context->editor_window || !context_window(state.host, context) || !context_canvas(state.host, context) ||
+        !context_view(state.host, context) || !state.host || !frame_window || !state.host->graphics->ui_canvas_input_subscribe ||
         !state.host->graphics->ui_canvas_input_unsubscribe || !state.host->graphics->ui_view_to_world || !state.host->menus->ui_menu_create ||
         !state.host->menus->ui_menu_append || !state.host->menus->ui_menu_popup || !state.host->menus->ui_menu_destroy || !wxTheApp)
         return result;
 
-    auto* frame = static_cast<wxWindow*>(context->frame);
-    auto* canvas = static_cast<wxWindow*>(context->canvas);
+    auto* frame = context_window(state.host, context);
+    auto* canvas = static_cast<wxWindow*>(context_canvas(state.host, context));
     const wxSize client_size = canvas->GetClientSize();
     if (frame->IsBeingDeleted() || canvas->IsBeingDeleted() || client_size.x < 80 || client_size.y < 80)
         return result;
@@ -204,7 +204,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
         return result;
     }
 
-    const uint64_t canvas_handle = state.host->windows->ui_window_get_handle(context->canvas);
+    const uint64_t canvas_handle = state.host->windows->ui_window_get_handle(context_canvas(state.host, context));
     const uint64_t menu = state.host->menus->ui_menu_create(frame_window);
     constexpr int32_t menu_id = 65321;
     const int32_t menu_item = menu ? state.host->menus->ui_menu_append(menu, menu_id, "KUA canvas input smoke",
