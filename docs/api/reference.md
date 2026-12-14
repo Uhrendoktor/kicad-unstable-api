@@ -250,8 +250,8 @@ Host logging, GUI dispatch, and the host-managed in-process extension service re
 | `host->post_to_gui` | Queue a callback for the editor GUI thread; returns 1 when queued and 0 when rejected. |
 | `host->service_register` | Publish a provider-owned, versioned C API table under a unique service identifier. |
 | `host->service_unregister` | Withdraw a provider registration and synchronously notify existing consumers before provider teardown. |
-| `host->service_find` | Find a currently published API table within an inclusive version range. |
-| `host->service_observe` | Subscribe to future compatible service registration/withdrawal transitions. |
+| `host->service_find` | Find a currently published API table within an inclusive version range; without a matching observer, the borrowed pointer is for immediate same-thread use only. |
+| `host->service_observe` | Subscribe to current and future compatible service registration/withdrawal transitions; an existing provider triggers AVAILABLE synchronously before the call returns. |
 | `host->service_unobserve` | Remove an extension-owned availability subscription. |
 
 ### GAL overlays
