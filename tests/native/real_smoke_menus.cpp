@@ -18,7 +18,7 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
 
 #if defined(KUA_SMOKE_WITH_WX)
     auto* menu_owner_probe_frame =
-        dynamic_cast<wxFrame*>(static_cast<wxWindow*>(context->frame))
+        dynamic_cast<wxFrame*>(context_window(state.host, context))
             ? new wxFrame(static_cast<wxWindow*>(context->frame), wxID_ANY, "KUA menu ownership probe")
             : nullptr;
     if (menu_owner_probe_frame)
