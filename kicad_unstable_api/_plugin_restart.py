@@ -81,7 +81,7 @@ def confirm_kicad_restart(operation: str) -> bool:
     leaves KiCad running and does not create a worker request.
     """
     message = (
-        f"KUA needs to {operation} its native KiCad files.\n\n"
+        f"{operation} requires KiCad to close and restart.\n\n"
         "Save your work. If you continue, KUA will request a normal close of "
         "all KiCad windows from this installation. KiCad's own save prompts "
         "will remain available. After every affected KiCad process exits and "
