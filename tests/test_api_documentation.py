@@ -116,10 +116,11 @@ class ApiDocumentationTests(unittest.TestCase):
         comment = preceding_doxygen_comment(host, declaration.start())
         normalized = " ".join(comment.replace("*", " ").split())
         for phrase in ("GAL canvas", "screen pixels", "world-space IU",
-                       "Return exactly 1 to consume", "normal event handling",
-                       "editor frame/canvas is destroyed"):
+                       "normal event handling", "editor frame/canvas is destroyed"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, normalized)
+
+        self.assertRegex(comment, r"Return\\s+\\*?\\s*exactly 1 to consume")
 
     def test_function_return_contracts_are_not_misleading(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -451,6 +452,10 @@ class ApiDocumentationTests(unittest.TestCase):
             "KUA_UiPropertyGridEventKind",
             "KUA_UiWindowKind",
             "KUA_UiWindowEventKind",
+            "KUA_UiCanvasInputEventKind",
+            "KUA_UiCanvasInputModifier",
+            "KUA_UiCanvasInputButton",
+            "KUA_UiSelectionEventKind",
             "KUA_UiSizerKind",
             "KUA_UiMenuItemKind",
             "KUA_AuiDirection",
