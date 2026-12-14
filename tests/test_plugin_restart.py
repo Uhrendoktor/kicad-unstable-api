@@ -291,7 +291,7 @@ class PluginRestartTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(
                 _plugin_restart.PluginInstallError,
-                "missing PID\(s\): 5678",
+                r"missing PID\(s\): 5678",
             ):
                 _plugin_restart.request_kicad_close(hosts)
 
