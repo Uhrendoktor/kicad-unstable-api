@@ -34,7 +34,11 @@ class KIFACE_PROXY final : public KIFACE
             return false;
         }
 
+#if defined(KUA_TEST_KIFACE_TYPES)
+        m_standalone = (control_bits & 1) != 0;
+#else
         m_standalone = (control_bits & KFCTL_STANDALONE) != 0;
+#endif
 
         if (kua::proxy_internal::smoke_logging_enabled())
             kua::proxy_internal::log_runtime_message(1, "Preserved original KIFACE OnKifaceStart succeeded.");
