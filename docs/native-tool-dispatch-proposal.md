@@ -160,7 +160,7 @@ A safe future service should create an opaque commit token tied to the exact edi
 - Begin a commit after validating a live primary editor and its current document UUID.
 - Stage a native add/modify/remove using copied item UUID, runtime class, root document UUID and (for Eeschema) an unambiguous sheet-instance path. Resolve the native model object inside KiCad at stage time; do not accept native pointers.
 - Invoke the native Eeschema move tool using the inserted facade, selected/reference item and native `SCH_COMMIT` only after a KiCad-owned adapter has validated how the move action consumes its input.
-- Expose the corresponding native PCB interactive-move path without implementing a second placement engine.
+- PCB already has a typed KIAPI `InteractiveMoveItems` request; it delegates to the existing `PCB_ACTIONS::move` tool and uses the handler's client-owned commit. KUA can reuse it through an in-process bridge, preserving native confirm/push and cancel/revert behavior. Eeschema has no matching KIAPI move request in this source baseline.
 - Push once on confirmation, revert on Escape/cancel, and make the operation appear as one native undo step.
 - Reject stale tokens, changed document identity, frame close/reset, mismatched sheet paths and reentrant/concurrent commits.
 - Invalidate and release all outstanding commit tokens before document/frame teardown and KIFACE shutdown.
@@ -208,4 +208,4 @@ Run the exact-source production KIFACE build and live Eeschema/PCB smoke, plus t
 - Action descriptors: KiCad source provides a viable virtual enumeration path; **KUA C ABI snapshots are not yet implemented**.
 - Native action execution: **not implemented**; a KiCad-owned exported/virtual dispatch service is still required.
 - Toolbar lookup/mutation: **not implemented**; not covered by the KIFACE descriptor list alone.
-- Eeschema/PCB move and commit handoff: **not implemented**; requires native document-scoped transaction ownership.
+- PCB interactive move: **native KIAPI request exists** (`InteractiveMoveItems`) and owns the PCB native move/commit flow, but KUA has no in-process wrapper. Eeschema move/commit handoff still requires a KiCad-owned document-scoped service.

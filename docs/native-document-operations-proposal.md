@@ -83,7 +83,19 @@ Explicit sheet switching remains a separate operation: enumerating items across 
 
 Pinned implementations: [Eeschema item enumeration and ID lookup](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L676-L858), [PCB item enumeration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_pcb.cpp#L500-L610), [PCB ID lookup](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_board.cpp#L782-L818), [common item query messages](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/common/commands/editor_commands.proto#L252-L300), [schematic hierarchy handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L2074-L2115) and [hierarchy response message](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/schematic/schematic_commands.proto#L29-L44).
 
-### 2.3 Netlist, ERC and DRC already have typed native requests
+### 2.3 Native item HitTest and PCB InteractiveMoveItems already exist, but their scope is narrower than KUA needs
+
+Two existing KIAPI operations are relevant to the #3/#31 tool and canvas bullets:
+
+- **`HitTest` is an item-specific geometry query.** The inherited `API_HANDLER_EDITOR` handler validates an `ItemHeader` and document, checks the editor busy state, resolves the supplied item KIID, converts the point/tolerance from nanometers to the editor's IU scale, and calls that single `EDA_ITEM::HitTest()`. It returns `HTR_HIT` or `HTR_NO_HIT`. This is useful after a candidate item identity is already known; it does not find candidates from a canvas point, enumerate the spatial `VIEW::Query()` results, filter hidden items or choose the topmost item by native draw order. It therefore does not close the GAL hit-test gap described in [the native GAL hit-test audit](native-gal-hit-test-proposal.md).
+- **PCB Editor has a typed interactive-move request.** `API_HANDLER_BOARD::handleInteractiveMoveItems()` validates the board document and busy state, resolves the supplied item KIIDs, builds the native PCB selection, sets the selection reference point, then calls `PostAPIAction(PCB_ACTIONS::move, commit)` using the active client commit. The `InteractiveMoveItems` schema explicitly says the native move tool owns the active commit: user confirmation pushes it; cancellation rolls it back. The command returns an `Empty` result and delegates cursor/snap/confirm/Escape/undo behavior to the native PCB tool. This is a reusable native KIAPI route, not a KUA C ABI and not a safe reason to call `TOOL_MANAGER` or pass `COMMIT*` through an extension.
+- **No matching Eeschema request is registered in the pinned KIAPI surface.** Eeschema has the native `SCH_ACTIONS::move` tool and its normal tool/commit flows, but `API_HANDLER_SCH` does not register a symmetric `InteractiveMoveItems` request. The KUA design should use a KiCad-owned editor dispatch/commit service for the schematic path rather than pretend that PCB's request applies to both editors.
+
+KUA therefore has two distinct remaining tasks: map the existing one-item `HitTest` and PCB `InteractiveMoveItems` value requests through an in-process dispatch seam where useful, and keep the GAL candidate/hover/topmost hit-test helper and the Eeschema move/commit handoff as separate upstream requirements.
+
+Pinned implementations: [common editor HitTest handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_editor.cpp#L338-L390), [HitTest request/response](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/common/commands/editor_commands.proto#L422-L444), [PCB InteractiveMoveItems handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_board.cpp#L1318-L1359) and [its commit-ownership contract](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/board/board_commands.proto#L675-L696).
+
+### 2.4 Netlist, ERC and DRC already have typed native requests
 
 - Eeschema registers [`GetSchematicNetlist`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L180-L190). Its request is project/schematic-scoped and returns a value response containing schematic net data. See [the protobuf request/response](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/schematic/schematic_commands.proto#L35-L62).
 - Eeschema registers `StartErcTask` and `GetErcTaskResult`. Start validates the document, checks the busy state and returns an asynchronous task token; result polling returns busy while the task is running, an error for failed/cancelled/unknown tasks, and typed violations when complete. See [the handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch_tasks.cpp#L197-L272) and [ERC task messages](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/schematic/schematic_tasks.proto#L30-L76).
@@ -91,26 +103,41 @@ Pinned implementations: [Eeschema item enumeration and ID lookup](https://github
 
 The KUA bridge should preserve async task tokens and status semantics instead of blocking the GUI thread until analysis completes. It should return copied results/violations and owner-scoped task handles, and cancel/revoke them safely on unload or editor shutdown where the underlying scheduler supports cancellation.
 
-### 2.4 Project settings: access exists, but it is not a generic extension schema
+### 2.5 Project settings: access exists, but it is not a generic extension schema
 
 `SETTINGS_MANAGER` and `PROJECT` provide exported project lifetime/access. `PROJECT_FILE` exposes project-owned settings including `m_ErcSettings`, `m_SchematicSettings`, `m_BoardSettings` and `m_NetSettings`. The source comments state that schematic settings are lifecycle-managed by SCHEMATIC and that `m_BoardSettings` may be null until PCB Editor loads a board. `NET_SETTINGS` has exported C++ methods for reading/writing netclass maps and assignments.
+
+There are also already-registered, typed common KIAPI operations for a bounded subset of project state. `API_HANDLER_COMMON` registers `GetNetClasses` / `SetNetClasses`, `GetNetClassAssignments` / `SetNetClassAssignments`, and `GetTextVariables` / `SetTextVariables`. The netclass setters validate values and request a net-settings refresh; the text-variable setter validates the project and reports a project-save failure. The common handler also delegates `OpenDocument`, `CreateDocument`, `CloseDocument` and `CloseAllDocuments` through callbacks supplied by the active KiCad mode; these commands can return `AS_UNIMPLEMENTED` when the callback is not available. On the editor side, `API_HANDLER_EDITOR` exposes title-block and modified-state operations, while Eeschema/PCB handlers supply their own page-settings operations.
+
+This means that selected project settings and document lifecycle commands already have KIAPI request/response contracts. KUA still lacks a native in-process route and copied C DTO wrappers for them. The available commands are deliberately specific; they do not expose every nested project setting or turn the settings object graph into a generic extension schema.
 
 The extension ABI must not expose `PROJECT_FILE*`, `SCHEMATIC_SETTINGS*`, `BOARD_DESIGN_SETTINGS*`, `NET_SETTINGS*`, shared pointers, raw parameter objects or arbitrary JSON-settings keys. Those objects have different ownership/lifetime rules and can change across KiCad versions.
 
 A first settings slice should be explicit and typed: select a documented subset of settings, return copied scalar/string/list snapshots, and expose narrowly scoped setters which validate the owning project and persist through the native settings owner. Do not promise a generic get/set path for every `NESTED_SETTINGS` member. Board-only settings must return a clear unavailable/not-loaded result when no board settings object exists.
 
-### 2.5 Library metadata and library content are different boundaries
+### 2.6 Library metadata and library content are different boundaries
 
 The common exported `LIBRARY_MANAGER_ADAPTER` can enumerate nicknames and access library-table metadata: global/project tables, rows, descriptions, enabled state and table URIs. The exported `LIBRARY_TABLE`/row classes represent configuration entries, not the library contents.
+
+KiCad also registers a common `API_HANDLER_LIBRARIES` base (with KIFACE-specific symbol/footprint subclasses) which already provides these KIAPI operations:
+
+- `GetLibraryItems` enumerates item names for a selected library type/scope and nickname.
+- `GetLibraryStatuses` returns enabled library rows plus per-library status information, including load/writable state where available.
+- `ReloadLibrary` validates a library type/scope/nickname and requests reload; its command status confirms that the reload request was accepted, while the actual library state is observed through status queries.
+- `GetItemsFromLibrary` validates the requested project path and library adapter, groups value `LibraryIdentifier` requests by nickname, loads the requested library entries and returns serialized item values in `GetItemsResponse` (`google.protobuf.Any`). It rejects an unopened project, unsupported library adapter, empty item request or a set where none of the requested items can be found.
+
+`API_HANDLER_SCH_LIBRARIES` supplies the symbol adapter and serializes symbol definitions (flattening derived symbols for clients); `API_HANDLER_FP_LIBRARIES` supplies the footprint adapter and serializes footprint definitions. The common base also handles design-block library content. These handlers already cover useful library browsing and content-read operations, but they are not exported KUA C interfaces and their `Any` payloads still need mapping into explicit, versioned C DTOs. The table-row C++ models alone should not be mistaken for an end-to-end KUA library API.
 
 The concrete symbol/footprint adapters live in their respective editor KIFACE modules:
 
 - [`SYMBOL_LIBRARY_ADAPTER`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/libraries/symbol_library_adapter.h#L52-L150) loads and saves `LIB_SYMBOL` objects. `SaveSymbol` transfers a `unique_ptr` into the library manager and has a `SAVE_OK`/`SAVE_SKIPPED` result plus IO errors.
 - [`FOOTPRINT_LIBRARY_ADAPTER`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/footprint_library_adapter.h#L42-L180) loads and saves `FOOTPRINT` objects, with explicit UUID-preservation rules for library/editor versus board placement, overwrite/skip outcomes and read-only checks.
 
-The C ABI should carry a value `LIB_ID` (library nickname + item name) and copied item fields, never a `LIB_SYMBOL*`, `FOOTPRINT*`, adapter pointer or ownership-bearing smart pointer. Keep metadata operations (list libraries, get a row, query URI/description) separate from content operations (load, save, delete) because they have different side effects and failure cases. Content save must report read-only, missing library/item, conflict/skip and IO failures distinctly.
+The C ABI should carry a value `LIB_ID` (library nickname + item name) and copied item fields, never a `LIB_SYMBOL*`, `FOOTPRINT*`, adapter pointer or ownership-bearing smart pointer. Keep metadata operations (list libraries, get a row, query URI/description), content reads (`GetItemsFromLibrary`) and content mutations (load into an editor, save, save-copy, revert/delete) separate because they have different side effects and failure cases. Content save must report read-only, missing library/item, conflict/skip and IO failures distinctly.
 
-### 2.6 Symbol Editor load/save already has a response-bearing KIAPI handler
+The Symbol Editor has the response-bearing `API_HANDLER_SYMBOL` commands described below. The Footprint Editor has a parallel `API_HANDLER_FOOTPRINT`: `OpenLibraryItem`, `SaveDocument`, `SaveCopyOfDocument`, `RevertDocument` and `GetItems`. Its open command returns an error when the requested footprint cannot be loaded or raises an IO error; save/save-copy return errors when validation or persistence fails. These are native editor commands, but they still need the same KUA in-process dispatcher and document-identity snapshot. The library-table CRUD surface should not be inferred solely from the presence of the C++ `LIBRARY_TABLE` classes.
+
+### 2.7 Symbol Editor load/save already has a response-bearing KIAPI handler
 
 An important distinction from the legacy `MAIL_SCH_EDIT_LIBID` path: the Symbol Editor also constructs and registers an internal `API_HANDLER_SYMBOL` on `KICAD_API_SERVER`. It registers `OpenLibraryItem`, `GetOpenDocuments`, `SaveDocument`, `SaveCopyOfDocument` and `RevertDocument`.
 
@@ -118,7 +145,7 @@ The pinned `OpenLibraryItem` handler checks the document type, unpacks and valid
 
 See [`API_HANDLER_SYMBOL`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_symbol.cpp#L66-L284), [`SYMBOL_EDITOR_CONTEXT`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/symbol_editor_context.cpp#L35-L130) and [the `OpenLibraryItem` request](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/common/commands/editor_commands.proto#L35-L52).
 
-This is already a response-bearing native API path, so the KUA design should reuse it. The remaining blocker is that `API_HANDLER_SYMBOL` is an editor-KIFACE implementation class and the current `KICAD_API_SERVER` exposes socket dispatch, not a public in-process dispatch method to an extension. The legacy `MAIL_SCH_EDIT_LIBID` receiver still discards `LoadSymbol()`'s bool; it must not be used as if it returned load confirmation. The existing KIAPI handler removes the need to change that legacy mail path for the first KUA load/save bridge.
+This is already a response-bearing native API path, so the KUA design should reuse it. The remaining blocker is that `API_HANDLER_SYMBOL` is an editor-KIFACE implementation class and the current `KICAD_API_SERVER` exposes socket dispatch, not a public in-process dispatch method to an extension. The legacy `MAIL_SCH_EDIT_LIBID` receiver still discards `LoadSymbol()`'s bool; it must not be used as if it returned load confirmation. The existing KIAPI handler removes the need to change that legacy mail path for the first KUA load/save bridge. The PCB Footprint Editor has a parallel `API_HANDLER_FOOTPRINT` with result-bearing open/save/save-copy/revert handlers; the same frame-scoped dispatch requirement applies there.
 
 ## 3. Recommended in-process dispatch boundary
 
@@ -176,15 +203,25 @@ Do not bundle these into a generic `call_native_api(method, json)` escape hatch.
 
 ## Explicit status
 
-- Existing native KIAPI operations: **present in KiCad** for document CRUD/commit, schematic netlist, ERC, DRC and Symbol Editor open/save/revert.
-- KUA in-process dispatch to those editor-owned handlers: **not implemented**; a KiCad-owned frame-scoped bridge is the proposed prerequisite.
-- KUA project settings and library metadata/content wrappers: **not implemented**; common exported foundations exist, while type-specific content adapters remain editor-private.
-- Native transaction/analysis ownership and lifecycle wrappers: **not implemented**.
+- Existing native KIAPI operations: **present in KiCad** for typed document item reads/ID lookup, schematic hierarchy and netlist, per-item geometry HitTest, PCB InteractiveMoveItems, document CRUD/commit, selected project settings, library names/status/content reads, ERC/DRC and Symbol/Footprint Editor open/save/revert.
+- Native behavior not yet represented by a KUA wrapper: broad item/hierarchy DTOs, project settings/text variables, library browsing/content reads, PCB interactive move, and single-item HitTest.
+- Remaining native gaps: a GAL-wide candidate/hover/topmost hit-test service; a symmetric Eeschema interactive-move KIAPI operation; and a frame/document-scoped in-process dispatch route to the existing editor-owned handlers.
+- Native transaction/analysis ownership and lifecycle wrappers: **not implemented**; the typed KIAPI handlers own their current tokens/commits and KUA still needs an extension-owner/document-generation scope.
+- No implementation checklist item is marked complete by this source audit.
 - This is a source-boundary/design audit only. It does not mark any implementation checkbox in #3 or #31 complete.
 
 ## Pinned source references
 
 - [Settings manager](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/settings/settings_manager.h#L47-L60)
+- [Common project settings/document handler registration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_common.cpp#L48-L80)
+- [Project netclass and assignment handlers](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_common.cpp#L110-L365)
+- [Project text-variable handlers](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_common.cpp#L610-L700)
+- [Library handler registration and operations](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_libraries.cpp#L46-L65)
+- [Library names/status/reload/content reads](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_libraries.cpp#L81-L525)
+- [Symbol library KIAPI adapter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch_libraries.cpp#L35-L80)
+- [Footprint library KIAPI adapter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_fp_libraries.cpp#L35-L80)
+- [Footprint Editor open/save/save-copy/revert handlers](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_footprint.cpp#L158-L319)
+- [PCB item and board bounding-box handlers](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_board.cpp#L1109-L1170)
 - [Eeschema item enumeration and ID lookup](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L676-L858)
 - [PCB item enumeration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_pcb.cpp#L500-L610)
 - [PCB item ID lookup](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_board.cpp#L782-L818)

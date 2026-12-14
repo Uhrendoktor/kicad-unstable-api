@@ -455,6 +455,8 @@ Remaining editor/document work:
 
 ### Common objects
 - `Object.GetKind/GetUuid/GetParent/GetPosition/GetOrientation/GetBoundingBox/GetProperties(object)`
+
+  Native KIAPI already returns typed serialized values for its supported `GetItems` types and offers PCB item/board bounding-box requests. The common editor API has a per-item `HitTest` by KIID/position/tolerance. These do not provide a uniform generic object-field/property getter/setter, and there is no KUA DTO wrapper for the broader responses yet.
 - `Object.GetField/GetFields(object)`
 - `Object.SetField/SetFields(object, fields, commit)`
 - `Object.GetGeometry/GetRelatedObjects(object)`
@@ -494,7 +496,7 @@ call that lets a plugin hand an existing SCH_COMMIT and selection to that native
 tool remains responsible for cursor, snapping, confirm, Escape and undo. KUA does not implement a
 move mode.
 
-PCB already exposes `Board.interactive_move()` through IPC; bind it unchanged.
+KiCad already has a typed PCB KIAPI `InteractiveMoveItems` request: it validates board/item IDs, builds the native selection/reference point, and starts `PCB_ACTIONS::move` with the API client's active native commit. The native tool owns confirm/push and cancel/revert. This is not yet a KUA C ABI and requires in-process dispatch; there is no matching Eeschema KIAPI move request, so the schematic move/commit handoff remains a separate KiCad-owned service.
 
 Expose native commits:
 - `Schematic.BeginCommit`, `SCH_COMMIT.Stage/Push/Revert/RevertToCheckpoint`
@@ -544,7 +546,7 @@ never cross the C ABI. Overlays are view-owned transient drawing; plugins decide
 
 ### Native canvas item hit-testing
 
-**Investigated / not implemented:** the pinned [native GAL hit-test audit](native-gal-hit-test-proposal.md) confirms that KiCad has a spatial `VIEW::Query()` broad phase and model-level `EDA_ITEM::HitTest()` geometry test. The current public view accessors are not sufficient for a correct topmost-item contract: `VIEW::Query()` does not filter per-item `HIDDEN` state, the public visibility accessor tests a different flag, and same-layer R-tree results are not explicitly ordered by draw priority. The audit proposes a KiCad-owned hit-test helper that applies hidden-state and actual draw ordering, then a KUA C ABI wrapper that returns copied item UUID/class/document/sheet/layer/bounds values only. No native item hit-test or host-managed hover state is currently implemented. Passive item picking also remains separate from native TOOL_MANAGER dispatch.
+**Investigated / not implemented:** KiCad has a typed KIAPI `HitTest` for a supplied item KIID plus point/tolerance; it resolves that one item and invokes `EDA_ITEM::HitTest()`. This is not candidate enumeration. The pinned [native GAL hit-test audit](native-gal-hit-test-proposal.md) confirms that KiCad has a spatial `VIEW::Query()` broad phase and model-level geometry test, but the current public view accessors are not sufficient for a correct topmost-item contract: `VIEW::Query()` does not filter per-item `HIDDEN` state, the public visibility accessor tests a different flag, and same-layer R-tree results are not explicitly ordered by draw priority. The audit proposes a KiCad-owned hit-test helper that applies hidden-state and actual draw ordering, then a KUA C ABI wrapper that returns copied item UUID/class/document/sheet/layer/bounds values only. KUA has no wrapper for the one-item KIAPI `HitTest` either. Passive item picking remains separate from native TOOL_MANAGER dispatch.
 
 
 ### Native preview-context boundary
