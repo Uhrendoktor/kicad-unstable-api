@@ -234,9 +234,9 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->service_unregister` | Returns `1` when the calling extension withdraws its registration, `0` for an unknown token or a token owned by another extension, and `-1` for invalid input, an unavailable owner context, or a call off the GUI thread. |
-| `host->service_find` | Returns `1` when a compatible published service is found, `0` when no provider is available or its version is outside the requested inclusive range, and `-1` for invalid arguments, an unavailable owner context, or a call off the GUI thread. |
-| `host->service_unobserve` | Returns `1` when the calling extension removes its subscription, `0` for an unknown token or a token owned by another extension, and `-1` for invalid input, an unavailable owner context, or a call off the GUI thread. |
+| `host->service_unregister` | Returns `1` when withdrawn; returns `0` for an unknown token or a token owned by another extension; returns `-1` for invalid arguments, an unavailable host context, or a call off the GUI thread. |
+| `host->service_find` | Returns `1` when a compatible service is found; returns `0` when unavailable or version-incompatible; returns `-1` for invalid arguments, an unavailable host context, or a call off the GUI thread. |
+| `host->service_unobserve` | Returns `1` when removed; returns `0` for an unknown token or a token owned by another extension; returns `-1` for invalid arguments, an unavailable host context, or a call off the GUI thread. |
 
 ## Function index
 
