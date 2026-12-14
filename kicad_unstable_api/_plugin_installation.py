@@ -11,6 +11,7 @@ import os
 import re
 import shutil
 import tempfile
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Sequence
@@ -31,99 +32,9 @@ _EXTENSION_MANIFEST_PREFIX = ".kua-plugin-"
 _EXTENSION_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 _SHA256_PATTERN = re.compile(r"[0-9a-f]{64}")
 
-
-@dataclass(frozen=True, slots=True)
-class KuaModuleRecord:
-    """One KIFACE proxy and its preserved original."""
-
-    module: str
-    target: str
-    backup: str
-    proxy_source: str
-    original_sha256: str
-    proxy_sha256: str
-
-    @classmethod
-    def from_payload(cls, payload: object) -> KuaModuleRecord:
-        if not isinstance(payload, dict):
-            raise PluginInstallError("KUA manifest contains an invalid module record.")
-
-        module = _required_string(payload, "module", "KUA module record")
-        target = _safe_basename(payload, "target", "KUA module record")
-        backup = _safe_basename(payload, "backup", "KUA module record")
-        proxy_source = _required_string(payload, "proxy_source", "KUA module record")
-        original_hash = _required_hash(payload, "original_sha256", "KUA module record")
-        proxy_hash = _required_hash(payload, "proxy_sha256", "KUA module record")
-
-        if module not in {"_eeschema", "_pcbnew"}:
-            raise PluginInstallError(f"Unsupported module in KUA manifest: {module!r}")
-        return cls(module, target, backup, proxy_source, original_hash, proxy_hash)
-
-    def to_payload(self) -> dict[str, str]:
-        return {
-            "module": self.module,
-            "target": self.target,
-            "backup": self.backup,
-            "proxy_source": self.proxy_source,
-            "original_sha256": self.original_sha256,
-            "proxy_sha256": self.proxy_sha256,
-        }
-
-
-@dataclass(frozen=True, slots=True)
-class KuaInstallManifest:
-    """Typed representation of the KUA installation ownership manifest."""
-
-    schema: int
-    suffix: str
-    modules: tuple[KuaModuleRecord, ...]
-    kua_version: str | None = None
-
-    @classmethod
-    def from_payload(cls, payload: object) -> KuaInstallManifest:
-        if not isinstance(payload, dict) or payload.get("state") != "installed":
-            raise PluginInstallError("KUA installation manifest is not in the installed state.")
-
-        schema = payload.get("schema")
-        suffix = payload.get("suffix")
-        raw_modules = payload.get("modules")
-        version = payload.get("kua_version")
-
-        if not isinstance(schema, int) or isinstance(schema, bool) or schema < 1:
-            raise PluginInstallError("KUA installation manifest has an invalid schema version.")
-        if not isinstance(suffix, str):
-            raise PluginInstallError("KUA installation manifest has no valid KIFACE suffix.")
-        validate_kiface_suffix(suffix)
-        if not isinstance(raw_modules, list) or not raw_modules:
-            raise PluginInstallError("KUA installation manifest has no module records.")
-        if version is not None and not isinstance(version, str):
-            raise PluginInstallError("KUA installation manifest has an invalid KUA version.")
-
-        modules = tuple(KuaModuleRecord.from_payload(item) for item in raw_modules)
-        names = [module.module for module in modules]
-        if len(set(names)) != len(names):
-            raise PluginInstallError("KUA installation manifest contains duplicate modules.")
-
-        for module in modules:
-            if module.target != f"{module.module}{suffix}":
-                raise PluginInstallError("KUA manifest target does not match its module and suffix.")
-            if module.backup != f"{module.module}.original{suffix}":
-                raise PluginInstallError("KUA manifest backup does not match its module and suffix.")
-
-        return cls(schema, suffix, modules, version)
-
-    def to_payload(self) -> dict[str, object]:
-        return {
-            "schema": self.schema,
-            "state": "installed",
-            "suffix": self.suffix,
-            "modules": [module.to_payload() for module in self.modules],
-            "kua_version": self.kua_version,
-        }
-
-    @property
-    def modules_by_name(self) -> dict[str, KuaModuleRecord]:
-        return {module.module: module for module in self.modules}
+# The low-level modloader owns the canonical KIFACE manifest schema and parser.
+KuaModuleRecord = modloader.KuaModuleRecord
+KuaInstallManifest = modloader.KuaInstallManifest
 
 
 @dataclass(frozen=True, slots=True)
@@ -183,32 +94,6 @@ class ExtensionOwnershipManifest:
         }
 
 
-def _required_string(payload: dict, key: str, description: str) -> str:
-    value = payload.get(key)
-    if not isinstance(value, str) or not value:
-        raise PluginInstallError(f"{description} has an invalid {key!r} field.")
-    return value
-
-
-def _safe_basename(payload: dict, key: str, description: str) -> str:
-    value = _required_string(payload, key, description)
-    if (
-        value in {".", ".."}
-        or Path(value).name != value
-        or "/" in value
-        or "\\" in value
-    ):
-        raise PluginInstallError(f"{description} contains an unsafe {key!r} path.")
-    return value
-
-
-def _required_hash(payload: dict, key: str, description: str) -> str:
-    value = _required_string(payload, key, description)
-    if not _SHA256_PATTERN.fullmatch(value):
-        raise PluginInstallError(f"{description} has an invalid {key!r} digest.")
-    return value
-
-
 def _validate_extension_filename(name: object, source: Path) -> str:
     if (
         not isinstance(name, str)
@@ -243,9 +128,12 @@ def _read_kua_manifest(install_dir: Path) -> KuaInstallManifest | None:
         return None
     if not path.is_file():
         raise PluginInstallError(f"KUA installation manifest is not a regular file: {path}")
-    return KuaInstallManifest.from_payload(
-        _read_json_object(path, "KUA installation manifest")
-    )
+    try:
+        return KuaInstallManifest.from_payload(
+            _read_json_object(path, "KUA installation manifest")
+        )
+    except modloader.ManifestError as exc:
+        raise PluginInstallError(f"Invalid KUA installation manifest at {path}: {exc}") from exc
 
 
 def _verify_kua_manifest(install_dir: Path, manifest: KuaInstallManifest) -> None:
@@ -262,6 +150,47 @@ def _verify_kua_manifest(install_dir: Path, manifest: KuaInstallManifest) -> Non
             raise PluginInstallError(f"Original KiCad KIFACE backup is missing or unsafe: {backup}")
         if modloader.sha256(backup) != record.original_sha256:
             raise PluginInstallError(f"Original KiCad KIFACE backup is missing or modified: {backup}")
+
+
+@contextmanager
+def _file_rollback_transaction(
+    directory: Path,
+    prefix: str,
+    targets: Sequence[Path],
+):
+    """Snapshot affected files and restore the original state if a transaction fails."""
+    unique_targets = tuple(dict.fromkeys(targets))
+    with tempfile.TemporaryDirectory(prefix=prefix, dir=directory) as temporary_name:
+        temporary_dir = Path(temporary_name)
+        snapshots: dict[Path, Path] = {}
+        for index, target in enumerate(unique_targets):
+            if target.is_symlink():
+                raise PluginInstallError(f"Refusing to transact on a symlink: {target}")
+            if target.exists():
+                if not target.is_file():
+                    raise PluginInstallError(f"Refusing to transact on a non-file path: {target}")
+                snapshot = temporary_dir / f"snapshot-{index}"
+                shutil.copy2(target, snapshot)
+                snapshots[target] = snapshot
+
+        try:
+            yield temporary_dir
+        except Exception:
+            rollback_errors: list[OSError] = []
+            for target in unique_targets:
+                try:
+                    snapshot = snapshots.get(target)
+                    if snapshot is not None and snapshot.is_file():
+                        modloader.atomic_copy(snapshot, target)
+                    elif target.is_file() and not target.is_symlink():
+                        target.unlink()
+                except OSError as exc:
+                    rollback_errors.append(exc)
+            if rollback_errors:
+                raise PluginInstallError(
+                    "File transaction failed and rollback could not restore every affected path."
+                ) from rollback_errors[0]
+            raise
 
 
 def _verify_requested_modules(
@@ -352,78 +281,62 @@ def _update_kua_installation(
             "restore KUA before changing the module set."
         )
 
-    snapshots: dict[Path, Path] = {}
-    staged_files: list[tuple[Path, Path]] = []
-    updated_records: list[KuaModuleRecord] = []
+    manifest_path = install_dir / modloader.MANIFEST_NAME
+    targets = [install_dir / record.target for record in current.modules]
+    targets.append(manifest_path)
+    with _file_rollback_transaction(install_dir, ".kua-proxy-update-", targets) as temporary_dir:
+        staged_files: list[tuple[Path, Path]] = []
+        updated_records: list[KuaModuleRecord] = []
 
-    with tempfile.TemporaryDirectory(
-        prefix=".kua-proxy-update-",
-        dir=install_dir,
-    ) as temporary_name:
-        temporary_dir = Path(temporary_name)
+        for module in modules:
+            previous = old_records[module]
+            target_name = f"{module}{suffix}"
+            target = install_dir / target_name
+            backup = install_dir / previous.backup
+            source = proxy_dir / target_name
 
-        try:
-            for module in modules:
-                previous = old_records[module]
-                target_name = f"{module}{suffix}"
-                target = install_dir / target_name
-                backup = install_dir / previous.backup
-                source = proxy_dir / target_name
+            if previous.target != target_name or backup.is_symlink() or not backup.is_file():
+                raise PluginInstallError(
+                    f"Expected preserved original backup for {module} at {backup}."
+                )
+            if source.is_symlink() or not source.is_file():
+                raise PluginInstallError(f"Expected replacement proxy for {module} at {source}.")
+            if target.is_symlink() or not target.is_file():
+                raise PluginInstallError(f"Installed KUA proxy is missing or unsafe: {target}")
 
-                if previous.target != target_name or backup.is_symlink() or not backup.is_file():
-                    raise PluginInstallError(
-                        f"Expected preserved original backup for {module} at {backup}."
-                    )
-                if source.is_symlink() or not source.is_file():
-                    raise PluginInstallError(f"Expected replacement proxy for {module} at {source}.")
-                if target.is_symlink() or not target.is_file():
-                    raise PluginInstallError(f"Installed KUA proxy is missing or unsafe: {target}")
+            replacement_hash = modloader.sha256(source)
+            updated_records.append(
+                replace(
+                    previous,
+                    target=target_name,
+                    proxy_source=str(source.resolve()),
+                    proxy_sha256=replacement_hash,
+                )
+            )
 
-                replacement_hash = modloader.sha256(source)
-                updated_records.append(
-                    replace(
-                        previous,
-                        target=target_name,
-                        proxy_source=str(source.resolve()),
-                        proxy_sha256=replacement_hash,
-                    )
+            if modloader.sha256(target) != replacement_hash:
+                staged = temporary_dir / f"replacement-{target_name}"
+                shutil.copy2(source, staged)
+                staged_files.append((staged, target))
+
+        for staged, target in staged_files:
+            os.replace(staged, target)
+
+        for record in updated_records:
+            target = install_dir / record.target
+            if modloader.sha256(target) != record.proxy_sha256:
+                raise PluginInstallError(
+                    f"Updated KUA proxy failed hash verification: {target}"
                 )
 
-                snapshot = temporary_dir / f"previous-{target_name}"
-                shutil.copy2(target, snapshot)
-                snapshots[target] = snapshot
-
-                if modloader.sha256(target) != replacement_hash:
-                    staged = temporary_dir / f"replacement-{target_name}"
-                    shutil.copy2(source, staged)
-                    staged_files.append((staged, target))
-
-            for staged, target in staged_files:
-                os.replace(staged, target)
-
-            for record in updated_records:
-                target = install_dir / record.target
-                if modloader.sha256(target) != record.proxy_sha256:
-                    raise PluginInstallError(
-                        f"Updated KUA proxy failed hash verification: {target}"
-                    )
-
-            updated = KuaInstallManifest(
-                schema=max(2, current.schema),
-                suffix=suffix,
-                modules=tuple(updated_records),
-                kua_version=kua_version,
-            )
-            modloader.write_json_atomic(
-                install_dir / modloader.MANIFEST_NAME,
-                updated.to_payload(),
-            )
-            return updated
-        except Exception:
-            for target, snapshot in snapshots.items():
-                if snapshot.is_file():
-                    modloader.atomic_copy(snapshot, target)
-            raise
+        updated = KuaInstallManifest(
+            schema=max(2, current.schema),
+            suffix=suffix,
+            modules=tuple(updated_records),
+            kua_version=kua_version,
+        )
+        modloader.write_json_atomic(manifest_path, updated.to_payload())
+        return updated
 
 
 def _extension_manifest_path(extension_dir: Path, extension_id: str) -> Path:
@@ -560,60 +473,41 @@ def install_extension_modules(
         for name, source in bundle.module_sources.items()
     }
     affected_names = set(old_files) | set(new_hashes)
+    manifest_path = _extension_manifest_path(extension_dir, bundle.extension_id)
+    targets = [extension_dir / name for name in sorted(affected_names)]
+    targets.append(manifest_path)
 
-    with tempfile.TemporaryDirectory(
-        prefix=f".{bundle.extension_id}-extensions-",
-        dir=extension_dir,
-    ) as temporary_name:
-        temporary_dir = Path(temporary_name)
-        snapshots: dict[str, Path] = {}
+    with _file_rollback_transaction(
+        extension_dir,
+        f".{bundle.extension_id}-extensions-",
+        targets,
+    ) as temporary_dir:
         staged_files: list[tuple[Path, Path]] = []
+        for name, source in bundle.module_sources.items():
+            staged = temporary_dir / f"staged-{name}"
+            shutil.copy2(source, staged)
+            staged_files.append((staged, extension_dir / name))
 
-        try:
-            for name in affected_names:
-                target = extension_dir / name
-                if target.is_file():
-                    snapshot = temporary_dir / f"snapshot-{name}"
-                    shutil.copy2(target, snapshot)
-                    snapshots[name] = snapshot
+        for staged, target in staged_files:
+            os.replace(staged, target)
 
-            for name, source in bundle.module_sources.items():
-                staged = temporary_dir / f"staged-{name}"
-                shutil.copy2(source, staged)
-                staged_files.append((staged, extension_dir / name))
+        for stale_name in sorted(set(old_files) - set(new_hashes)):
+            (extension_dir / stale_name).unlink(missing_ok=True)
 
-            for staged, target in staged_files:
-                os.replace(staged, target)
+        for name, expected_hash in new_hashes.items():
+            target = extension_dir / name
+            if not target.is_file() or modloader.sha256(target) != expected_hash:
+                raise PluginInstallError(
+                    f"Extension verification failed after install: {target}"
+                )
 
-            for stale_name in set(old_files) - set(new_hashes):
-                (extension_dir / stale_name).unlink(missing_ok=True)
-
-            for name, expected_hash in new_hashes.items():
-                target = extension_dir / name
-                if not target.is_file() or modloader.sha256(target) != expected_hash:
-                    raise PluginInstallError(
-                        f"Extension verification failed after install: {target}"
-                    )
-
-            manifest = ExtensionOwnershipManifest(
-                extension_id=bundle.extension_id,
-                plugin_version=bundle.version,
-                files=tuple(sorted(new_hashes.items())),
-            )
-            modloader.write_json_atomic(
-                _extension_manifest_path(extension_dir, bundle.extension_id),
-                manifest.to_payload(),
-            )
-            return manifest
-        except Exception:
-            for name in affected_names:
-                target = extension_dir / name
-                snapshot = snapshots.get(name)
-                if snapshot is not None and snapshot.is_file():
-                    modloader.atomic_copy(snapshot, target)
-                elif target.exists():
-                    target.unlink()
-            raise
+        manifest = ExtensionOwnershipManifest(
+            extension_id=bundle.extension_id,
+            plugin_version=bundle.version,
+            files=tuple(sorted(new_hashes.items())),
+        )
+        modloader.write_json_atomic(manifest_path, manifest.to_payload())
+        return manifest
 
 
 def uninstall_extension_modules(
@@ -637,29 +531,17 @@ def uninstall_extension_modules(
                 f"Refusing to remove a modified plugin-owned extension: {target}"
             )
 
-    with tempfile.TemporaryDirectory(
-        prefix=f".{extension_id}-uninstall-",
-        dir=extension_dir,
-    ) as temporary_name:
-        temporary_dir = Path(temporary_name)
-        snapshots: dict[str, Path] = {}
-
-        try:
-            for name in files:
-                target = extension_dir / name
-                if target.is_file():
-                    snapshot = temporary_dir / f"snapshot-{name}"
-                    shutil.copy2(target, snapshot)
-                    snapshots[name] = snapshot
-
-            for name in files:
-                (extension_dir / name).unlink(missing_ok=True)
-            _extension_manifest_path(extension_dir, extension_id).unlink()
-        except Exception:
-            for name, snapshot in snapshots.items():
-                if snapshot.is_file():
-                    modloader.atomic_copy(snapshot, extension_dir / name)
-            raise
+    manifest_path = _extension_manifest_path(extension_dir, extension_id)
+    targets = [extension_dir / name for name in sorted(files)]
+    targets.append(manifest_path)
+    with _file_rollback_transaction(
+        extension_dir,
+        f".{extension_id}-uninstall-",
+        targets,
+    ):
+        for name in files:
+            (extension_dir / name).unlink(missing_ok=True)
+        manifest_path.unlink()
 
     return {
         "state": "uninstalled",
