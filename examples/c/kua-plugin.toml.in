@@ -1,0 +1,9 @@
+[project]
+name = "kua-c-capability-example"
+version = "0.1.0"
+
+[tool.kicad-unstable-api]
+manifest-version = 1
+extension-id = "org.kicad-unstable-api.examples.c-capability"
+kua-version = "0.1.0"
+extension-modules = ["native/extensions/kua_c_capability_example@KUA_MODULE_SUFFIX@"]
