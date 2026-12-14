@@ -987,11 +987,17 @@ typedef struct KUA_WindowsApi
      */
     void* (*ui_window_get_native_window)(uint64_t window_handle);
     /**
-     * @brief Wrap a borrowed native wxWindow in a frame-scoped opaque handle.
-     * @param borrowed_native_window Borrowed native wxWindow pointer owned by a registered primary editor frame or
-     * Symbol Editor root. The host checks frame membership and retains no ownership of the window.
-     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
-     * wrapped. The handle is editor/owner scoped.
+     * @brief Convert a borrowed wxWindow pointer to an editor-scoped KUA handle.
+     * @details This pointer-taking helper is intended for C++ extensions that
+     * create or discover native wxWidgets windows directly. The pointer must
+     * refer to a live window belonging to a registered editor root. The host
+     * checks membership and retains no ownership. C extensions should use
+     * KUA handles returned by window creation, child enumeration or callbacks.
+     * @param borrowed_native_window Borrowed wxWindow pointer from the
+     * wxWidgets runtime loaded by KiCad. It must not be null or be retained by
+     * KUA.
+     * @return Nonzero opaque handle on success; zero for an unknown/foreign
+     * window, a stale pointer, or a call from the wrong thread.
      */
     uint64_t (*ui_window_get_handle)(void* borrowed_native_window);
     /**
