@@ -65,11 +65,16 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             editor = executable.name
             log_file = Path(kwargs["env"]["KUA_SMOKE_LOG"])
             config_home = Path(kwargs["env"]["KICAD_CONFIG_HOME"])
-            settings_file = config_home / "10.99" / "kicad_common.json"
-            settings = json.loads(settings_file.read_text(encoding="utf-8"))
-            self.assertTrue(settings["api"]["enable_server"])
-            self.assertTrue(settings["cross_probing"]["auto_highlight"])
-            self.assertEqual(settings["meta"]["version"], 7)
+            settings_dir = config_home / "10.99"
+            common_settings = json.loads((settings_dir / "kicad_common.json").read_text(encoding="utf-8"))
+            self.assertTrue(common_settings["api"]["enable_server"])
+            self.assertEqual(common_settings["meta"]["version"], 7)
+
+            editor_settings_file = settings_dir / f"{config_home.name}.json"
+            editor_settings = json.loads(editor_settings_file.read_text(encoding="utf-8"))
+            self.assertTrue(editor_settings["cross_probing"]["auto_highlight"])
+            expected_schema = 4 if config_home.name == "eeschema" else 5
+            self.assertEqual(editor_settings["meta"]["version"], expected_schema)
             config_homes.append(config_home)
             launched.append(editor)
 
