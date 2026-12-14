@@ -216,6 +216,34 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
             validate_diagnostics(self.diagnostics_dir)
 
 
+    def test_paired_cross_probe_accepts_explicit_pcb_modal_skip(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = [
+            line for line in lines
+            if not line.startswith("modal-properties-ready|editor=2|")
+        ]
+        lines.append(
+            "modal-properties-skipped|editor=2|"
+            "reason=paired-cross-probe-pcb-foreground-conflict"
+        )
+        path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+
+        results = validate_diagnostics(self.diagnostics_dir)
+        self.assertTrue(any("PASS pcbnew bidirectional native net highlight/clear" in item for item in results))
+
+    def test_paired_cross_probe_rejects_wrong_pcb_modal_skip_reason(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "modal-properties-ready|editor=2|",
+            "modal-properties-skipped|editor=2|reason=unspecified|",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "paired-cross-probe-pcb-foreground-conflict"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
+
     def test_rejects_missing_modal_properties_dialog_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
         content = path.read_text(encoding="utf-8").replace("|notebook=1", "")
