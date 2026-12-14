@@ -89,8 +89,36 @@ typedef enum KUA_ExtensionServiceEventKind
  * @param service_version Provider's published API version.
  * @param service_api Borrowed provider-owned API table on AVAILABLE; NULL on UNAVAILABLE.
  * @param service_api_size Number of bytes in the API table on AVAILABLE; zero on UNAVAILABLE.
- * @param user_data Extension-owned context supplied to service_observe.
+ * @param user_data Extension-owned context supplied to service_observe; keep it alive until unobserve returns.
  * @return No value. Exceptions are contained and logged by the host.
+ *
+ * @par Example
+ * Cache the borrowed pointer only after validating the service version and table size, and clear it for the
+ * matching provider registration on UNAVAILABLE. ExampleMetricsServiceV1 is defined by the extension pair;
+ * see the complete definition and provider/consumer example in the developer guide.
+ * @code{.c}
+ * static const ExampleMetricsServiceV1* g_metrics;
+ * static uint64_t g_metrics_registration;
+ *
+ * static void on_metrics_available(uint32_t event_kind, uint64_t registration,
+ *                                  uint32_t service_version, const void* service_api,
+ *                                  uint32_t service_api_size, void* user_data)
+ * {
+ *     (void) user_data;
+ *     if (event_kind == KUA_EXTENSION_SERVICE_AVAILABLE && service_version == 1 &&
+ *         service_api != NULL && service_api_size >= sizeof(ExampleMetricsServiceV1)) {
+ *         const ExampleMetricsServiceV1* api = (const ExampleMetricsServiceV1*) service_api;
+ *         if (api->struct_size >= sizeof(*api)) {
+ *             g_metrics = api;
+ *             g_metrics_registration = registration;
+ *         }
+ *     } else if (event_kind == KUA_EXTENSION_SERVICE_UNAVAILABLE &&
+ *                registration == g_metrics_registration) {
+ *         g_metrics = NULL;
+ *         g_metrics_registration = 0;
+ *     }
+ * }
+ * @endcode
  */
 typedef void (*KUA_ExtensionServiceAvailabilityCallback)(uint32_t event_kind, uint64_t registration,
                                                          uint32_t service_version, const void* service_api,
@@ -3034,6 +3062,17 @@ typedef struct KUA_HostApi
      * @param service_api_size Nonzero byte size of the API table (maximum 1 MiB).
      * @return Nonzero opaque registration token on success; returns 0 for invalid input, a duplicate service
      * identifier, unavailable host context, or a call off the GUI thread.
+     *
+     * @par Example
+     * Publish a static, provider-owned function table after its backing state is initialized:
+     * @code{.c}
+     * g_metrics_registration = host->service_register(
+     *     host->user_data, "org.example.metrics", 1u,
+     *     &g_metrics_api, (uint32_t) sizeof(g_metrics_api));
+     * if (g_metrics_registration == 0)
+     *     return 0; /* duplicate ID, invalid input, or unavailable host context */
+     * @endcode
+     * The table and every function it references must remain valid until the registration is withdrawn.
      */
     uint64_t (*service_register)(void* host_context, const char* service_id, uint32_t service_version,
                                  const void* service_api, uint32_t service_api_size);
@@ -3046,6 +3085,17 @@ typedef struct KUA_HostApi
      * @param registration Token returned by service_register for this provider.
      * @return Returns 1 when withdrawn; returns 0 for an unknown token or a token owned by another extension;
      * returns -1 for invalid arguments, an unavailable host context, or a call off the GUI thread.
+     *
+     * @par Example
+     * Withdraw explicitly before releasing provider-owned state. A return value of 1 means all matching consumers
+     * have received UNAVAILABLE before this call returns:
+     * @code{.c}
+     * int32_t result = host->service_unregister(host->user_data, g_metrics_registration);
+     * if (result == 1)
+     *     g_metrics_registration = 0;
+     * /* Keep the table/state alive unless withdrawal succeeded. */
+     * @endcode
+     * KUA also withdraws remaining registrations automatically before invoking the provider's shutdown callback.
      */
     int32_t (*service_unregister)(void* host_context, uint64_t registration);
     /**
@@ -3064,6 +3114,23 @@ typedef struct KUA_HostApi
      * @param service_api_size Required output for the API table size in bytes.
      * @return Returns 1 when a compatible service is found; returns 0 when unavailable or version-incompatible;
      * returns -1 for invalid arguments, an unavailable host context, or a call off the GUI thread.
+     *
+     * @par Example
+     * Use a lookup result immediately on the GUI thread when no observer is needed; do not save the pointer:
+     * @code{.c}
+     * uint64_t provider_registration = 0;
+     * uint32_t version = 0, api_size = 0;
+     * const void* service_api = NULL;
+     * int32_t found = host->service_find(host->user_data, "org.example.metrics", 1u, 1u,
+     *                                   &provider_registration, &version, &service_api, &api_size);
+     * if (found == 1 && version == 1u && service_api != NULL &&
+     *     api_size >= sizeof(ExampleMetricsServiceV1)) {
+     *     const ExampleMetricsServiceV1* metrics = (const ExampleMetricsServiceV1*) service_api;
+     *     if (metrics->struct_size >= sizeof(*metrics))
+     *         (void) metrics->read("default"); /* consume the borrowed pointer in this call */
+     * }
+     * @endcode
+     * Use service_observe first when the API pointer must be retained across callbacks or event-loop turns.
      */
     int32_t (*service_find)(void* host_context, const char* service_id, uint32_t min_version, uint32_t max_version,
                             uint64_t* registration, uint32_t* service_version, const void** service_api,
@@ -3084,16 +3151,41 @@ typedef struct KUA_HostApi
      * @param user_data Extension-owned context forwarded unchanged to the callback.
      * @return Nonzero opaque subscription token on success; returns 0 for invalid input, unavailable host context,
      * or a call off the GUI thread.
+     *
+     * @par Example
+     * Register a stable callback context before storing the returned token. AVAILABLE may run synchronously inside
+     * this call when a compatible provider is already registered, so the callback must not depend on the token:
+     * @code{.c}
+     * g_metrics_subscription = host->service_observe(
+     *     host->user_data, "org.example.metrics", 1u, 1u,
+     *     on_metrics_available, NULL);
+     * if (g_metrics_subscription == 0)
+     *     return 0;
+     * @endcode
      */
     uint64_t (*service_observe)(void* host_context, const char* service_id, uint32_t min_version, uint32_t max_version,
                                 KUA_ExtensionServiceAvailabilityCallback callback, void* user_data);
     /**
      * @brief Remove an availability subscription owned by the calling extension.
-     * @details Queued notifications not yet dispatched are discarded for this subscription. GUI-thread-only.
+     * @details After removal, notifications for this subscription are no longer invoked. A callback already in
+     * progress is allowed to return normally; an observer removed before its turn in a notification pass is skipped.
+     * This function is GUI-thread-only.
      * @param host_context The unchanged extension-scoped host->user_data pointer.
      * @param subscription Token returned by service_observe.
      * @return Returns 1 when removed; returns 0 for an unknown token or a token owned by another extension;
      * returns -1 for invalid arguments, an unavailable host context, or a call off the GUI thread.
+     *
+     * @par Example
+     * Unobserve before releasing the callback's user_data or any consumer state it references:
+     * @code{.c}
+     * if (g_metrics_subscription != 0) {
+     *     int32_t result = host->service_unobserve(host->user_data, g_metrics_subscription);
+     *     if (result == 1)
+     *         g_metrics_subscription = 0;
+     * }
+     * @endcode
+     * KUA removes any remaining subscriptions owned by an extension after its shutdown callback returns.
+
      */
     int32_t (*service_unobserve)(void* host_context, uint64_t subscription);
 } KUA_HostApi;
