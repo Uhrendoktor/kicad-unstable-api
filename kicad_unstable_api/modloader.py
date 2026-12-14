@@ -103,6 +103,18 @@ def _module_paths(
     return result
 
 
+def _read_install_manifest(path: Path) -> dict:
+    """Read and validate the low-level KIFACE installation state file."""
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ModloaderError(f"Cannot read KUA installation manifest at {path}: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise ModloaderError(
+            f"Invalid KUA installation manifest at {path}: expected a JSON object."
+        )
+    return payload
+
 def install(
     install_dir: Path,
     proxy_dir: Path,
@@ -145,7 +157,7 @@ def install(
     proxy_dir = proxy_dir.resolve()
     manifest_path = install_dir / MANIFEST_NAME
     if manifest_path.exists():
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = _read_install_manifest(manifest_path)
         if manifest.get("state") == "installed":
             for item in manifest["modules"]:
                 target = install_dir / item["target"]
@@ -244,7 +256,7 @@ def uninstall(install_dir: Path) -> dict:
     manifest_path = install_dir / MANIFEST_NAME
     if not manifest_path.is_file():
         raise ModloaderError(f"No KUA installation manifest at {manifest_path}")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest = _read_install_manifest(manifest_path)
     if manifest.get("state") != "installed":
         raise ModloaderError("Installation manifest is not in the installed state.")
 
