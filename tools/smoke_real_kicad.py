@@ -194,16 +194,56 @@ def run_editor(
     )
 
 
+def _wait_for_paired_editor_events(
+    entry: dict[str, object],
+    required_events: tuple[str, ...],
+    timeout_seconds: float,
+    phase: str,
+) -> None:
+    """Wait for one editor's log events while surfacing native failures immediately."""
+    deadline = time.monotonic() + timeout_seconds
+    log_file = entry["log_file"]
+    editor_kind = entry["editor_kind"]
+
+    while time.monotonic() < deadline:
+        log_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
+        for failure_prefix in (
+            f"native-ui-failed|editor={editor_kind}|",
+            f"cross-probe-failed|editor={editor_kind}|",
+        ):
+            failure_lines = [line for line in log_text.splitlines() if line.startswith(failure_prefix)]
+            if failure_lines:
+                raise RuntimeError(f"{entry['name']} reported {failure_lines[-1]}")
+
+        missing = [event for event in required_events if event not in log_text]
+        if not missing:
+            return
+
+        process = entry["process"]
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"{entry['name']} exited with code {process.returncode} before {phase} events {missing}. "
+                f"Extension log: {log_text}"
+            )
+        time.sleep(0.25)
+
+    log_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
+    missing = [event for event in required_events if event not in log_text]
+    raise RuntimeError(
+        f"timed out waiting for {entry['name']} {phase} events {missing}. Extension log: {log_text}"
+    )
+
+
 def run_editor_pair(
     install_specs: list[tuple[str, Path, Path, int, list[str], str]],
     diagnostics_dir: Path,
     timeout_seconds: float,
     shutdown_timeout_seconds: float,
 ) -> None:
-    """Run Eeschema and PCB Editor together for the standalone cross-probe IPC smoke."""
+    """Run both editors together, staging startup before the standalone cross-probe IPC smoke."""
     entries: list[dict[str, object]] = []
     try:
-        for _, _, executable, editor_kind, arguments, label in install_specs:
+        for index, (_, _, executable, editor_kind, arguments, label) in enumerate(install_specs):
             log_file = diagnostics_dir / f"{label}-extension.log"
             output_log = diagnostics_dir / f"{label}-process.log"
             environment = os.environ.copy()
@@ -239,8 +279,8 @@ def run_editor_pair(
                 ]
 
             output = output_log.open("w", encoding="utf-8")
-            output.write(f"Executable: {executable}\nArguments: {arguments}\n")
-            output.write(f"Command: {command}\n")
+            output.write(f"Executable: {executable}\\nArguments: {arguments}\\n")
+            output.write(f"Command: {command}\\n")
             output.flush()
             try:
                 process = subprocess.Popen(
@@ -255,7 +295,7 @@ def run_editor_pair(
                 output.close()
                 raise
 
-            entries.append({
+            entry: dict[str, object] = {
                 "name": label,
                 "editor_kind": editor_kind,
                 "process": process,
@@ -263,9 +303,25 @@ def run_editor_pair(
                 "log_file": log_file,
                 "output_log": output_log,
                 "trace_log": trace_log,
-            })
+            }
+            entries.append(entry)
 
-        deadline = time.monotonic() + timeout_seconds
+            # KiCad's first-run settings/project initialization and positional
+            # OpenProjectFiles() dispatch are not safe to race across both
+            # standalone editor processes. Finish the first editor's document
+            # and native UI startup before launching its counterpart. Its
+            # cross-probe timer keeps retrying while the peer is brought up.
+            if index == 0:
+                startup_events = (
+                    f"initialize|editor={editor_kind}|",
+                    f"window|editor={editor_kind}|",
+                    f"overlay-ready|editor={editor_kind}|",
+                    f"native-ui-ready|editor={editor_kind}|",
+                )
+                _wait_for_paired_editor_events(entry, startup_events, timeout_seconds, "document/UI startup")
+
+        # Both processes are now alive and have opened their fixtures. The first
+        # editor's timer is retrying until the second standalone IPC peer appears.
         ready_events = {
             entry["name"]: (
                 f"initialize|editor={entry['editor_kind']}|",
@@ -276,40 +332,10 @@ def run_editor_pair(
             )
             for entry in entries
         }
-        while time.monotonic() < deadline:
-            all_ready = True
-            for entry in entries:
-                log_file = entry["log_file"]
-                log_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
-                editor_kind = entry["editor_kind"]
-                for failure_prefix in (
-                    f"native-ui-failed|editor={editor_kind}|",
-                    f"cross-probe-failed|editor={editor_kind}|",
-                ):
-                    failure_lines = [line for line in log_text.splitlines() if line.startswith(failure_prefix)]
-                    if failure_lines:
-                        raise RuntimeError(f"{entry['name']} reported {failure_lines[-1]}")
-
-                missing = [event for event in ready_events[entry["name"]] if event not in log_text]
-                if missing:
-                    all_ready = False
-                    process = entry["process"]
-                    if process.poll() is not None:
-                        raise RuntimeError(
-                            f"{entry['name']} exited with code {process.returncode} before paired events {missing}. "
-                            f"Extension log: {log_text}"
-                        )
-            if all_ready:
-                break
-            time.sleep(0.25)
-        else:
-            missing_by_editor = {}
-            for entry in entries:
-                log_text = entry["log_file"].read_text(encoding="utf-8", errors="replace") if entry["log_file"].exists() else ""
-                missing_by_editor[entry["name"]] = [
-                    event for event in ready_events[entry["name"]] if event not in log_text
-                ]
-            raise RuntimeError(f"paired editors timed out waiting for cross-probe records: {missing_by_editor}")
+        for entry in entries:
+            _wait_for_paired_editor_events(
+                entry, ready_events[entry["name"]], timeout_seconds, "paired cross-probe"
+            )
 
         # The extension schedules graceful close only after each editor has
         # observed the complete forward/reverse highlight and clear sequence.
