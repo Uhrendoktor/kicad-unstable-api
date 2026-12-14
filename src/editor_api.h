@@ -24,47 +24,34 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
 int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
 int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
 int32_t ui_document_is_modified(uint64_t editor_frame_handle);
-int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle,
-                                            char* buffer, uint32_t capacity);
-int32_t ui_board_get_item_counts(uint64_t editor_frame_handle,
-                                 uint64_t* footprint_count,
-                                 uint64_t* track_item_count,
-                                 uint64_t* drawing_count,
-                                 uint64_t* zone_count);
+int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
+int32_t ui_board_get_item_counts(uint64_t editor_frame_handle, uint64_t* footprint_count, uint64_t* track_item_count,
+                                 uint64_t* drawing_count, uint64_t* zone_count);
 int32_t ui_selection_get_count(uint64_t editor_frame_handle);
-int32_t ui_selection_get_item_identity(
-    uint64_t editor_frame_handle, uint32_t index,
-    char* item_uuid, uint32_t item_uuid_capacity,
-    char* item_class, uint32_t item_class_capacity,
-    char* document_uuid, uint32_t document_uuid_capacity,
-    char* sheet_path, uint32_t sheet_path_capacity);
+int32_t ui_selection_get_item_identity(uint64_t editor_frame_handle, uint32_t index, char* item_uuid,
+                                       uint32_t item_uuid_capacity, char* item_class, uint32_t item_class_capacity,
+                                       char* document_uuid, uint32_t document_uuid_capacity, char* sheet_path,
+                                       uint32_t sheet_path_capacity);
 int32_t ui_selection_get_item_bounds(uint64_t editor_frame_handle, uint32_t index, int32_t* has_bounds, double* left,
                                      double* top, double* right, double* bottom);
 int32_t ui_selection_set_item_selected(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
                                        const char* item_uuid, int32_t selected);
 int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path);
 
-int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute,
-                         double screen_x, double screen_y,
+int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,
                          double* world_x, double* world_y);
-int32_t ui_view_to_screen(uint64_t editor_frame_handle, int32_t absolute,
-                          double world_x, double world_y,
+int32_t ui_view_to_screen(uint64_t editor_frame_handle, int32_t absolute, double world_x, double world_y,
                           double* screen_x, double* screen_y);
 int32_t ui_view_get_scale(uint64_t editor_frame_handle, double* scale);
-int32_t ui_view_get_center(uint64_t editor_frame_handle,
-                           double* center_x, double* center_y);
-int32_t ui_view_get_screen_pixel_size(uint64_t editor_frame_handle,
-                                      int32_t* width, int32_t* height);
-int32_t ui_view_get_viewport(uint64_t editor_frame_handle, double* left,
-                             double* top, double* right, double* bottom);
+int32_t ui_view_get_center(uint64_t editor_frame_handle, double* center_x, double* center_y);
+int32_t ui_view_get_screen_pixel_size(uint64_t editor_frame_handle, int32_t* width, int32_t* height);
+int32_t ui_view_get_viewport(uint64_t editor_frame_handle, double* left, double* top, double* right, double* bottom);
 int32_t ui_view_refresh(uint64_t editor_frame_handle);
 int32_t ui_view_set_scale(uint64_t editor_frame_handle, double scale);
 int32_t ui_view_set_center(uint64_t editor_frame_handle, double center_x, double center_y);
 int32_t ui_view_fit_bounds(uint64_t editor_frame_handle, double left, double top, double right, double bottom,
                            double margin_fraction);
-int32_t ui_view_set_layer_visible(uint64_t editor_frame_handle, int32_t layer,
-                                  int32_t visible);
-int32_t ui_view_set_layer_display_only(uint64_t editor_frame_handle, int32_t layer,
-                                       int32_t display_only);
+int32_t ui_view_set_layer_visible(uint64_t editor_frame_handle, int32_t layer, int32_t visible);
+int32_t ui_view_set_layer_display_only(uint64_t editor_frame_handle, int32_t layer, int32_t display_only);
 
 } // namespace kua::proxy_internal

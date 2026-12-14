@@ -6,151 +6,102 @@
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
 _Static_assert(KUA_EDITOR_SCHEMATIC == 1 && KUA_EDITOR_PCB == 2 && KUA_EDITOR_SYMBOL_EDITOR == 3,
                "Editor kind values must remain stable and append-only");
-_Static_assert(sizeof(((KUA_HostApi*) 0)->abi_version) == sizeof(uint32_t),
-               "Host ABI version must be uint32_t");
-_Static_assert(offsetof(KUA_HostApi, overlay_create) >
-                   offsetof(KUA_HostApi, post_to_gui),
+_Static_assert(sizeof(((KUA_HostApi*)0)->abi_version) == sizeof(uint32_t), "Host ABI version must be uint32_t");
+_Static_assert(offsetof(KUA_HostApi, overlay_create) > offsetof(KUA_HostApi, post_to_gui),
                "Overlay functions must remain appended to the host API");
-_Static_assert(offsetof(KUA_HostApi, ui_window_create) >
-                   offsetof(KUA_HostApi, overlay_rectangle),
+_Static_assert(offsetof(KUA_HostApi, ui_window_create) > offsetof(KUA_HostApi, overlay_rectangle),
                "Native UI bindings must be appended after overlay calls");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_add_pane) >
-                   offsetof(KUA_HostApi, ui_menu_unbind),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_add_pane) > offsetof(KUA_HostApi, ui_menu_unbind),
                "AUI operations must follow menu operations");
-_Static_assert(offsetof(KUA_HostApi, ui_window_get_top_level_windows) >
-                   offsetof(KUA_HostApi, ui_property_grid_delete),
+_Static_assert(offsetof(KUA_HostApi, ui_window_get_top_level_windows) > offsetof(KUA_HostApi, ui_property_grid_delete),
                "Window lifecycle calls must append after the existing host ABI");
-_Static_assert(offsetof(KUA_HostApi, ui_window_observe) >
-                   offsetof(KUA_HostApi, ui_window_get_top_level_windows),
+_Static_assert(offsetof(KUA_HostApi, ui_window_observe) > offsetof(KUA_HostApi, ui_window_get_top_level_windows),
                "Window observer registration must follow enumeration");
-_Static_assert(offsetof(KUA_HostApi, ui_window_unobserve) >
-                   offsetof(KUA_HostApi, ui_window_observe),
+_Static_assert(offsetof(KUA_HostApi, ui_window_unobserve) > offsetof(KUA_HostApi, ui_window_observe),
                "Window observer teardown must follow observer registration");
-_Static_assert(offsetof(KUA_HostApi, ui_text_ctrl_set_value) >
-                   offsetof(KUA_HostApi, ui_window_unobserve),
+_Static_assert(offsetof(KUA_HostApi, ui_text_ctrl_set_value) > offsetof(KUA_HostApi, ui_window_unobserve),
                "Native control operations must append after window lifecycle methods");
-_Static_assert(offsetof(KUA_HostApi, ui_check_box_set_value) >
-                   offsetof(KUA_HostApi, ui_text_ctrl_get_value),
+_Static_assert(offsetof(KUA_HostApi, ui_check_box_set_value) > offsetof(KUA_HostApi, ui_text_ctrl_get_value),
                "Checkbox methods must follow text-control methods");
-_Static_assert(offsetof(KUA_HostApi, ui_choice_append) >
-                   offsetof(KUA_HostApi, ui_check_box_get_value),
+_Static_assert(offsetof(KUA_HostApi, ui_choice_append) > offsetof(KUA_HostApi, ui_check_box_get_value),
                "Choice methods must follow checkbox methods");
-_Static_assert(offsetof(KUA_HostApi, ui_window_enable) >
-                   offsetof(KUA_HostApi, ui_choice_get_string_selection),
+_Static_assert(offsetof(KUA_HostApi, ui_window_enable) > offsetof(KUA_HostApi, ui_choice_get_string_selection),
                "Common window methods must follow choice methods");
-_Static_assert(offsetof(KUA_HostApi, ui_window_get_position) >
-                   offsetof(KUA_HostApi, ui_window_set_position),
+_Static_assert(offsetof(KUA_HostApi, ui_window_get_position) > offsetof(KUA_HostApi, ui_window_set_position),
                "Window geometry methods must remain in append-only order");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_get_menu_count) >
-                   offsetof(KUA_HostApi, ui_window_get_position),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_get_menu_count) > offsetof(KUA_HostApi, ui_window_get_position),
                "Menu operations must append after the existing window API");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_get_menu) >
-                   offsetof(KUA_HostApi, ui_menu_bar_get_menu_count),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_get_menu) > offsetof(KUA_HostApi, ui_menu_bar_get_menu_count),
                "Menu-bar lookup methods must stay ordered");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_insert) >
-                   offsetof(KUA_HostApi, ui_menu_bar_get_menu),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_insert) > offsetof(KUA_HostApi, ui_menu_bar_get_menu),
                "Menu-bar insertion must follow lookup");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_set_label) >
-                   offsetof(KUA_HostApi, ui_menu_bar_insert),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_set_label) > offsetof(KUA_HostApi, ui_menu_bar_insert),
                "Menu-bar label setter must follow insertion");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_get_label) >
-                   offsetof(KUA_HostApi, ui_menu_bar_set_label),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_get_label) > offsetof(KUA_HostApi, ui_menu_bar_set_label),
                "Menu-bar label getter must follow setter");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_get_item_count) >
-                   offsetof(KUA_HostApi, ui_menu_bar_get_label),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_get_item_count) > offsetof(KUA_HostApi, ui_menu_bar_get_label),
                "Menu item methods must follow menu-bar methods");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_insert) >
-                   offsetof(KUA_HostApi, ui_menu_get_item_count),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_insert) > offsetof(KUA_HostApi, ui_menu_get_item_count),
                "Menu insertion must follow menu count");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_append_separator) >
-                   offsetof(KUA_HostApi, ui_menu_insert),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_append_separator) > offsetof(KUA_HostApi, ui_menu_insert),
                "Menu separator append must follow item insertion");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_insert_separator) >
-                   offsetof(KUA_HostApi, ui_menu_append_separator),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_insert_separator) > offsetof(KUA_HostApi, ui_menu_append_separator),
                "Menu separator insertion must follow append");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_enable) >
-                   offsetof(KUA_HostApi, ui_menu_insert_separator),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_enable) > offsetof(KUA_HostApi, ui_menu_insert_separator),
                "Menu item state methods must follow construction");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_check) >
-                   offsetof(KUA_HostApi, ui_menu_enable),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_check) > offsetof(KUA_HostApi, ui_menu_enable),
                "Menu check method order changed");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_is_enabled) >
-                   offsetof(KUA_HostApi, ui_menu_check),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_is_enabled) > offsetof(KUA_HostApi, ui_menu_check),
                "Menu enabled query order changed");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_is_checked) >
-                   offsetof(KUA_HostApi, ui_menu_is_enabled),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_is_checked) > offsetof(KUA_HostApi, ui_menu_is_enabled),
                "Menu checked query order changed");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_set_label) >
-                   offsetof(KUA_HostApi, ui_menu_is_checked),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_set_label) > offsetof(KUA_HostApi, ui_menu_is_checked),
                "Menu label setter order changed");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_get_label) >
-                   offsetof(KUA_HostApi, ui_menu_set_label),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_get_label) > offsetof(KUA_HostApi, ui_menu_set_label),
                "Menu label getter ordering changed");
-_Static_assert(offsetof(KUA_HostApi, ui_notebook_get_page) >
-                   offsetof(KUA_HostApi, ui_menu_get_label),
+_Static_assert(offsetof(KUA_HostApi, ui_notebook_get_page) > offsetof(KUA_HostApi, ui_menu_get_label),
                "Notebook page APIs must append after the menu API");
-_Static_assert(offsetof(KUA_HostApi, ui_notebook_get_selection) >
-                   offsetof(KUA_HostApi, ui_notebook_get_page),
+_Static_assert(offsetof(KUA_HostApi, ui_notebook_get_selection) > offsetof(KUA_HostApi, ui_notebook_get_page),
                "Notebook selection getter must follow page lookup");
-_Static_assert(offsetof(KUA_HostApi, ui_notebook_set_page_text) >
-                   offsetof(KUA_HostApi, ui_notebook_get_selection),
+_Static_assert(offsetof(KUA_HostApi, ui_notebook_set_page_text) > offsetof(KUA_HostApi, ui_notebook_get_selection),
                "Notebook page label setter must follow selection lookup");
-_Static_assert(offsetof(KUA_HostApi, ui_notebook_delete_page) >
-                   offsetof(KUA_HostApi, ui_notebook_set_page_text),
+_Static_assert(offsetof(KUA_HostApi, ui_notebook_delete_page) > offsetof(KUA_HostApi, ui_notebook_set_page_text),
                "Notebook page deletion ordering changed");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_state) >
-                   offsetof(KUA_HostApi, ui_notebook_delete_page),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_state) > offsetof(KUA_HostApi, ui_notebook_delete_page),
                "AUI pane state must append after notebook page operations");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_insert_pane) >
-                   offsetof(KUA_HostApi, ui_aui_get_pane_state),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_insert_pane) > offsetof(KUA_HostApi, ui_aui_get_pane_state),
                "AUI pane insertion must follow pane state lookup");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_show) >
-                   offsetof(KUA_HostApi, ui_aui_insert_pane),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_show) > offsetof(KUA_HostApi, ui_aui_insert_pane),
                "AUI pane visibility must follow insertion");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_save_perspective) >
-                   offsetof(KUA_HostApi, ui_aui_pane_show),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_save_perspective) > offsetof(KUA_HostApi, ui_aui_pane_show),
                "AUI perspective save must follow pane operations");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_load_perspective) >
-                   offsetof(KUA_HostApi, ui_aui_save_perspective),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_load_perspective) > offsetof(KUA_HostApi, ui_aui_save_perspective),
                "AUI perspective load ordering changed");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_destroy) >
-                   offsetof(KUA_HostApi, ui_aui_load_perspective),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_destroy) > offsetof(KUA_HostApi, ui_aui_load_perspective),
                "Menu lifecycle destroy must append after all prior APIs");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_count) >
-                   offsetof(KUA_HostApi, ui_menu_destroy),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_count) > offsetof(KUA_HostApi, ui_menu_destroy),
                "AUI pane enumeration must append after all existing APIs");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_window) >
-                   offsetof(KUA_HostApi, ui_aui_get_pane_count),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_get_pane_window) > offsetof(KUA_HostApi, ui_aui_get_pane_count),
                "AUI pane window lookup must follow pane count");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_bool) >
-                   offsetof(KUA_HostApi, ui_aui_get_pane_window),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_bool) > offsetof(KUA_HostApi, ui_aui_get_pane_window),
                "Typed property-grid methods must append after AUI enumeration");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_bool) >
-                   offsetof(KUA_HostApi, ui_property_grid_set_bool),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_bool) > offsetof(KUA_HostApi, ui_property_grid_set_bool),
                "Property-grid bool getter must follow bool setter");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_int) >
-                   offsetof(KUA_HostApi, ui_property_grid_get_bool),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_int) > offsetof(KUA_HostApi, ui_property_grid_get_bool),
                "Property-grid integer setter must follow bool getter");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_int) >
-                   offsetof(KUA_HostApi, ui_property_grid_set_int),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_int) > offsetof(KUA_HostApi, ui_property_grid_set_int),
                "Property-grid integer getter must follow integer setter");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_float) >
-                   offsetof(KUA_HostApi, ui_property_grid_get_int),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_float) > offsetof(KUA_HostApi, ui_property_grid_get_int),
                "Property-grid float setter must follow integer getter");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_float) >
-                   offsetof(KUA_HostApi, ui_property_grid_set_float),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_float) > offsetof(KUA_HostApi, ui_property_grid_set_float),
                "Property-grid float getter must follow float setter");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_label) >
-                   offsetof(KUA_HostApi, ui_property_grid_get_float),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_label) > offsetof(KUA_HostApi, ui_property_grid_get_float),
                "Property-grid label setter must follow float getter");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_label) >
-                   offsetof(KUA_HostApi, ui_property_grid_set_label),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_label) > offsetof(KUA_HostApi, ui_property_grid_set_label),
                "Property-grid label getter must follow label setter");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_help) >
-                   offsetof(KUA_HostApi, ui_property_grid_get_label),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_help) > offsetof(KUA_HostApi, ui_property_grid_get_label),
                "Property-grid help setter must follow label getter");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_help) >
-                   offsetof(KUA_HostApi, ui_property_grid_set_help),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_get_help) > offsetof(KUA_HostApi, ui_property_grid_set_help),
                "Property-grid help getter must follow help setter");
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_set_attribute_string) >
                    offsetof(KUA_HostApi, ui_property_grid_get_help),
@@ -206,77 +157,53 @@ _Static_assert(offsetof(KUA_HostApi, ui_property_grid_bind_event) >
 _Static_assert(offsetof(KUA_HostApi, ui_property_grid_unbind_event) >
                    offsetof(KUA_HostApi, ui_property_grid_bind_event),
                "Property-grid event unbind must follow bind");
-_Static_assert(offsetof(KUA_HostApi, ui_view_to_world) >
-                   offsetof(KUA_HostApi, ui_property_grid_unbind_event),
+_Static_assert(offsetof(KUA_HostApi, ui_view_to_world) > offsetof(KUA_HostApi, ui_property_grid_unbind_event),
                "GAL VIEW coordinate conversion must append after all prior host APIs");
-_Static_assert(offsetof(KUA_HostApi, ui_view_to_screen) >
-                   offsetof(KUA_HostApi, ui_view_to_world),
+_Static_assert(offsetof(KUA_HostApi, ui_view_to_screen) > offsetof(KUA_HostApi, ui_view_to_world),
                "GAL VIEW screen conversion must follow world conversion");
-_Static_assert(offsetof(KUA_HostApi, ui_view_get_scale) >
-                   offsetof(KUA_HostApi, ui_view_to_screen),
+_Static_assert(offsetof(KUA_HostApi, ui_view_get_scale) > offsetof(KUA_HostApi, ui_view_to_screen),
                "GAL VIEW scale query must append after coordinate conversion");
-_Static_assert(offsetof(KUA_HostApi, ui_view_get_center) >
-                   offsetof(KUA_HostApi, ui_view_get_scale),
+_Static_assert(offsetof(KUA_HostApi, ui_view_get_center) > offsetof(KUA_HostApi, ui_view_get_scale),
                "GAL VIEW center query must follow scale query");
-_Static_assert(offsetof(KUA_HostApi, ui_view_get_screen_pixel_size) >
-                   offsetof(KUA_HostApi, ui_view_get_center),
+_Static_assert(offsetof(KUA_HostApi, ui_view_get_screen_pixel_size) > offsetof(KUA_HostApi, ui_view_get_center),
                "GAL VIEW pixel-size query must follow center query");
-_Static_assert(offsetof(KUA_HostApi, ui_view_get_viewport) >
-                   offsetof(KUA_HostApi, ui_view_get_screen_pixel_size),
+_Static_assert(offsetof(KUA_HostApi, ui_view_get_viewport) > offsetof(KUA_HostApi, ui_view_get_screen_pixel_size),
                "GAL VIEW viewport query must follow pixel-size query");
-_Static_assert(offsetof(KUA_HostApi, ui_view_refresh) >
-                   offsetof(KUA_HostApi, ui_view_get_viewport),
+_Static_assert(offsetof(KUA_HostApi, ui_view_refresh) > offsetof(KUA_HostApi, ui_view_get_viewport),
                "GAL VIEW refresh must follow read-only state queries");
-_Static_assert(offsetof(KUA_HostApi, overlay_segment) >
-                   offsetof(KUA_HostApi, ui_view_refresh),
+_Static_assert(offsetof(KUA_HostApi, overlay_segment) > offsetof(KUA_HostApi, ui_view_refresh),
                "Additional GAL overlay primitives must append after existing VIEW APIs");
-_Static_assert(offsetof(KUA_HostApi, overlay_arc) >
-                   offsetof(KUA_HostApi, overlay_segment),
+_Static_assert(offsetof(KUA_HostApi, overlay_arc) > offsetof(KUA_HostApi, overlay_segment),
                "GAL overlay arc must follow segment");
-_Static_assert(offsetof(KUA_HostApi, overlay_polygon) >
-                   offsetof(KUA_HostApi, overlay_arc),
+_Static_assert(offsetof(KUA_HostApi, overlay_polygon) > offsetof(KUA_HostApi, overlay_arc),
                "GAL overlay polygon must follow arc");
-_Static_assert(offsetof(KUA_HostApi, overlay_polyline) >
-                   offsetof(KUA_HostApi, overlay_polygon),
+_Static_assert(offsetof(KUA_HostApi, overlay_polyline) > offsetof(KUA_HostApi, overlay_polygon),
                "GAL overlay polyline must follow polygon");
-_Static_assert(offsetof(KUA_HostApi, overlay_bitmap_text) >
-                   offsetof(KUA_HostApi, overlay_polyline),
+_Static_assert(offsetof(KUA_HostApi, overlay_bitmap_text) > offsetof(KUA_HostApi, overlay_polyline),
                "GAL overlay bitmap text must follow polyline");
-_Static_assert(offsetof(KUA_HostApi, ui_view_set_layer_visible) >
-                   offsetof(KUA_HostApi, overlay_bitmap_text),
+_Static_assert(offsetof(KUA_HostApi, ui_view_set_layer_visible) > offsetof(KUA_HostApi, overlay_bitmap_text),
                "GAL VIEW layer visibility must follow overlay primitives");
-_Static_assert(offsetof(KUA_HostApi, ui_view_set_layer_display_only) >
-                   offsetof(KUA_HostApi, ui_view_set_layer_visible),
+_Static_assert(offsetof(KUA_HostApi, ui_view_set_layer_display_only) > offsetof(KUA_HostApi, ui_view_set_layer_visible),
                "GAL VIEW display-only setter must follow visibility setter");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_get_details) >
-                   offsetof(KUA_HostApi, ui_view_set_layer_display_only),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_get_details) > offsetof(KUA_HostApi, ui_view_set_layer_display_only),
                "AUI pane details must append after existing GAL APIs");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_get_caption) >
-                   offsetof(KUA_HostApi, ui_aui_pane_get_details),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_get_caption) > offsetof(KUA_HostApi, ui_aui_pane_get_details),
                "AUI caption getter must follow pane details");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_caption) >
-                   offsetof(KUA_HostApi, ui_aui_pane_get_caption),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_caption) > offsetof(KUA_HostApi, ui_aui_pane_get_caption),
                "AUI caption setter must follow getter");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_sizes) >
-                   offsetof(KUA_HostApi, ui_aui_pane_set_caption),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_sizes) > offsetof(KUA_HostApi, ui_aui_pane_set_caption),
                "AUI size setter must follow caption setter");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_floating_geometry) >
-                   offsetof(KUA_HostApi, ui_aui_pane_set_sizes),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_floating_geometry) > offsetof(KUA_HostApi, ui_aui_pane_set_sizes),
                "AUI floating geometry setter must follow size setter");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_flags) >
-                   offsetof(KUA_HostApi, ui_aui_pane_set_floating_geometry),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_flags) > offsetof(KUA_HostApi, ui_aui_pane_set_floating_geometry),
                "AUI flag setter must follow floating geometry setter");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_append_submenu) >
-                   offsetof(KUA_HostApi, ui_aui_pane_set_flags),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_append_submenu) > offsetof(KUA_HostApi, ui_aui_pane_set_flags),
                "Menu append-submenu must append after all prior host APIs");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_insert_submenu) >
-                   offsetof(KUA_HostApi, ui_menu_append_submenu),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_insert_submenu) > offsetof(KUA_HostApi, ui_menu_append_submenu),
                "Menu insert-submenu must follow append-submenu");
- _Static_assert(offsetof(KUA_HostApi, ui_document_get_path) >
-                   offsetof(KUA_HostApi, ui_menu_insert_submenu),
+_Static_assert(offsetof(KUA_HostApi, ui_document_get_path) > offsetof(KUA_HostApi, ui_menu_insert_submenu),
                "Document path query must append after menu operations");
- _Static_assert(offsetof(KUA_HostApi, ui_document_is_modified) >
-                   offsetof(KUA_HostApi, ui_document_get_path),
+_Static_assert(offsetof(KUA_HostApi, ui_document_is_modified) > offsetof(KUA_HostApi, ui_document_get_path),
                "Document modified query must follow path query");
 _Static_assert(offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path) >
                    offsetof(KUA_HostApi, ui_document_is_modified),
@@ -284,50 +211,35 @@ _Static_assert(offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path) >
 _Static_assert(offsetof(KUA_HostApi, ui_board_get_item_counts) >
                    offsetof(KUA_HostApi, ui_schematic_get_current_sheet_path),
                "PCB board counts must follow schematic sheet-path query");
-_Static_assert(offsetof(KUA_HostApi, ui_selection_get_count) >
-                   offsetof(KUA_HostApi, ui_menu_insert_submenu),
+_Static_assert(offsetof(KUA_HostApi, ui_selection_get_count) > offsetof(KUA_HostApi, ui_menu_insert_submenu),
                "Selection count must append after all prior host APIs");
-_Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_identity) >
-                   offsetof(KUA_HostApi, ui_selection_get_count),
+_Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_identity) > offsetof(KUA_HostApi, ui_selection_get_count),
                "Selection item identity must follow selection count");
-_Static_assert(offsetof(KUA_HostApi, ui_view_set_scale) >
-                   offsetof(KUA_HostApi, ui_selection_get_item_identity),
+_Static_assert(offsetof(KUA_HostApi, ui_view_set_scale) > offsetof(KUA_HostApi, ui_selection_get_item_identity),
                "View scale setter must append after selection identity");
-_Static_assert(offsetof(KUA_HostApi, ui_view_set_center) >
-                   offsetof(KUA_HostApi, ui_view_set_scale),
+_Static_assert(offsetof(KUA_HostApi, ui_view_set_center) > offsetof(KUA_HostApi, ui_view_set_scale),
                "View center setter must follow view scale setter");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_save_pane_info) >
-                   offsetof(KUA_HostApi, ui_view_set_center),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_save_pane_info) > offsetof(KUA_HostApi, ui_view_set_center),
                "AUI pane-info save must append after view navigation");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_load_pane_info) >
-                   offsetof(KUA_HostApi, ui_aui_save_pane_info),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_load_pane_info) > offsetof(KUA_HostApi, ui_aui_save_pane_info),
                "AUI pane-info load must follow save");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_maximize_pane) >
-                   offsetof(KUA_HostApi, ui_aui_load_pane_info),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_maximize_pane) > offsetof(KUA_HostApi, ui_aui_load_pane_info),
                "AUI pane maximize must follow pane-info load");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_restore_pane) >
-                   offsetof(KUA_HostApi, ui_aui_maximize_pane),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_restore_pane) > offsetof(KUA_HostApi, ui_aui_maximize_pane),
                "AUI pane restore must follow maximize");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_restore_maximized_pane) >
-                   offsetof(KUA_HostApi, ui_aui_restore_pane),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_restore_maximized_pane) > offsetof(KUA_HostApi, ui_aui_restore_pane),
                "AUI restore-maximized must follow pane restore");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_apply_preset) >
-                   offsetof(KUA_HostApi, ui_aui_restore_maximized_pane),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_apply_preset) > offsetof(KUA_HostApi, ui_aui_restore_maximized_pane),
                "AUI preset must append after existing manager methods");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_icon) >
-                   offsetof(KUA_HostApi, ui_aui_pane_apply_preset),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_set_icon) > offsetof(KUA_HostApi, ui_aui_pane_apply_preset),
                "AUI icon setter must follow preset");
-_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_clear_icon) >
-                   offsetof(KUA_HostApi, ui_aui_pane_set_icon),
+_Static_assert(offsetof(KUA_HostApi, ui_aui_pane_clear_icon) > offsetof(KUA_HostApi, ui_aui_pane_set_icon),
                "AUI icon clear must follow icon setter");
-_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_replace) >
-                   offsetof(KUA_HostApi, ui_aui_pane_clear_icon),
+_Static_assert(offsetof(KUA_HostApi, ui_menu_bar_replace) > offsetof(KUA_HostApi, ui_aui_pane_clear_icon),
                "Menu-bar replacement must append after current APIs");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_bind_changing_event) >
-                   offsetof(KUA_HostApi, ui_menu_bar_replace),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_bind_changing_event) > offsetof(KUA_HostApi, ui_menu_bar_replace),
                "Vetoable property-grid callback must append to the host ABI");
-_Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) >
-                   offsetof(KUA_HostApi, ui_property_grid_get_string),
+_Static_assert(offsetof(KUA_HostApi, ui_property_grid_delete) > offsetof(KUA_HostApi, ui_property_grid_get_string),
                "Property grid methods must be appended in order");
 _Static_assert(offsetof(KUA_HostApi, ui_menu_get_item_details) > offsetof(KUA_HostApi, ui_selection_unobserve),
                "Menu item snapshots must append after the existing host API");
@@ -339,14 +251,10 @@ _Static_assert(offsetof(KUA_HostApi, ui_selection_get_item_bounds) > offsetof(KU
                "Selected-item bounds must append after document identity");
 _Static_assert(offsetof(KUA_HostApi, ui_view_fit_bounds) > offsetof(KUA_HostApi, ui_selection_get_item_bounds),
                "GAL view fit-bounds operation must append after the existing host API");
-_Static_assert(offsetof(KUA_ExtensionApi, shutdown) >
-                   offsetof(KUA_ExtensionApi, on_editor_reset),
+_Static_assert(offsetof(KUA_ExtensionApi, shutdown) > offsetof(KUA_ExtensionApi, on_editor_reset),
                "Extension lifecycle fields are out of order");
 
-static void noop_callback(void* user_data)
-{
-    (void) user_data;
-}
+static void noop_callback(void* user_data) { (void)user_data; }
 
 static int32_t post_to_gui(KUA_GuiCallback callback, void* user_data)
 {
@@ -359,32 +267,30 @@ static int32_t post_to_gui(KUA_GuiCallback callback, void* user_data)
 
 static uint64_t overlay_create(void* frame, void* canvas, void* view)
 {
-    (void) frame;
-    (void) canvas;
-    (void) view;
+    (void)frame;
+    (void)canvas;
+    (void)view;
     return 7u;
 }
 
-static int32_t approve_property_grid_change(uint64_t grid, const char* property_name,
-                                             const char* proposed_value, void* user_data)
+static int32_t approve_property_grid_change(uint64_t grid, const char* property_name, const char* proposed_value,
+                                            void* user_data)
 {
-    (void) grid;
-    (void) property_name;
-    (void) proposed_value;
-    (void) user_data;
+    (void)grid;
+    (void)property_name;
+    (void)proposed_value;
+    (void)user_data;
     return 1;
 }
 
-static uint64_t bind_property_grid_changing_event(
-    uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data)
+static uint64_t bind_property_grid_changing_event(uint64_t grid, KUA_UiPropertyGridChangingCallback callback,
+                                                  void* user_data)
 {
-    (void) user_data;
+    (void)user_data;
     return grid != 0 && callback != NULL ? grid : 0;
 }
 
-static void extension_shutdown(void)
-{
-}
+static void extension_shutdown(void) {}
 
 _Static_assert(offsetof(KUA_HostApi, ui_menu_popup) > offsetof(KUA_HostApi, ui_view_fit_bounds),
                "Native popup-menu presentation must append after existing host calls");
@@ -400,28 +306,27 @@ _Static_assert(offsetof(KUA_HostApi, ui_selection_clear) > offsetof(KUA_HostApi,
 
 int main(void)
 {
-    KUA_HostApi host = { 0 };
-    KUA_EditorContext editor = { 0 };
-    KUA_ExtensionApi extension = { 0 };
+    KUA_HostApi host = {0};
+    KUA_EditorContext editor = {0};
+    KUA_ExtensionApi extension = {0};
 
     host.abi_version = KUA_EXTENSION_ABI_V1;
-    host.struct_size = (uint32_t) sizeof(host);
+    host.struct_size = (uint32_t)sizeof(host);
     host.post_to_gui = &post_to_gui;
     host.overlay_create = &overlay_create;
     host.ui_property_grid_bind_changing_event = &bind_property_grid_changing_event;
 
-    editor.struct_size = (uint32_t) sizeof(editor);
+    editor.struct_size = (uint32_t)sizeof(editor);
     editor.editor_kind = KUA_EDITOR_SCHEMATIC;
 
     extension.abi_version = KUA_EXTENSION_ABI_V1;
-    extension.struct_size = (uint32_t) sizeof(extension);
+    extension.struct_size = (uint32_t)sizeof(extension);
     extension.shutdown = &extension_shutdown;
 
     if (host.overlay_create(NULL, NULL, NULL) != 7u)
         return 1;
 
-    if (host.ui_property_grid_bind_changing_event(
-            7u, &approve_property_grid_change, NULL) != 7u)
+    if (host.ui_property_grid_bind_changing_event(7u, &approve_property_grid_change, NULL) != 7u)
         return 4;
 
     if (host.post_to_gui(&noop_callback, NULL) != 1)
@@ -429,8 +334,7 @@ int main(void)
 
     extension.shutdown();
 
-    return host.abi_version == KUA_EXTENSION_ABI_V1 &&
-                   editor.editor_kind == KUA_EDITOR_SCHEMATIC &&
+    return host.abi_version == KUA_EXTENSION_ABI_V1 && editor.editor_kind == KUA_EDITOR_SCHEMATIC &&
                    extension.abi_version == KUA_EXTENSION_ABI_V1
                ? 0
                : 3;
