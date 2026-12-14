@@ -243,11 +243,11 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     };
     auto on_right_down = [&native_handlers](wxMouseEvent&) {
         ++native_handlers.right_down_count;
-        // Stop at the native wx sentinel: do not open KiCad's real context menu.
+        // Stop at the downstream wx sentinel; do not open KiCad's actual context menu.
     };
     auto on_right_up = [&native_handlers](wxMouseEvent&) {
         ++native_handlers.right_up_count;
-        // Stop at the native wx sentinel after proving KUA passed the event through.
+        // Stop at the downstream wx sentinel after KUA passes the event through.
     };
     auto on_key_down = [&native_handlers](wxKeyEvent& event) {
         ++native_handlers.key_down_count;
