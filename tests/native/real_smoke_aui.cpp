@@ -625,7 +625,7 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
 
     int aui_owner_lifetime_ok = 1;
 #if defined(KUA_SMOKE_WITH_WX)
-    auto* managed_editor_frame = dynamic_cast<wxFrame*>(static_cast<wxWindow*>(context->frame));
+    auto* managed_editor_frame = dynamic_cast<wxFrame*>(context_window(state.host, context));
     auto* managed_panel = managed_editor_frame ? new KuaSmokeManagedAuiPanel(managed_editor_frame) : nullptr;
     const uint64_t managed_panel_handle = managed_panel ? state.host->windows->ui_window_get_handle(managed_panel) : 0;
     const uint64_t managed_manager = managed_panel_handle ? state.host->docking->ui_aui_get_manager(managed_panel_handle) : 0;
