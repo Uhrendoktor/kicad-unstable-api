@@ -167,10 +167,12 @@ Events. The confirmation dialog uses the native Windows/macOS dialog and on
 Linux prefers `zenity` or `kdialog`, with Tkinter as a fallback.
 
 The Python unit tests cover compositor IPC parsing, PID ownership checks,
-ambiguous-window rejection, command construction, and XWayland fallback. They
-do not replace end-to-end testing against each desktop environment; Sway,
-Hyprland, KDE, and GNOME versions must still be validated on the actual
-compositor releases being supported.
+ambiguous-window rejection, command construction, and XWayland fallback. CI
+also starts a headless Sway compositor and a separate GTK Wayland client; it
+checks preflight, PID discovery, and delivery of the compositor close event.
+That smoke verifies the Sway IPC round trip, not KiCad's UI behavior or every
+compositor integration. Hyprland, KDE, and GNOME still require validation on
+the actual compositor releases being supported.
 
 By default, the worker restarts the KiCad project manager from the same
 installation after a successful transaction. This opens the manager; it does
