@@ -133,7 +133,7 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->ui_canvas_query_unique_item_candidate` | Returns 1 and copies identity/layer/bounds when exactly one unique model geometry candidate matches the point; returns 0 when no candidate matches; returns 2 and writes only candidate_count when multiple candidates match; returns -1 for invalid/non-finite/out-of-range inputs, negative accuracy, invalid handle/thread, output overlap, or insufficient output buffers. On -1, no output is modified. This is a conservative candidate query, not a guaranteed visible/topmost hit test: public `VIEW::Query()` does not filter per-item `HIDDEN` state, and same-layer R-tree order is not guaranteed to match draw priority.
+| `host->ui_canvas_query_unique_item_candidate` | Returns 1 and copies identity/layer/bounds when exactly one unique model geometry candidate matches the point; returns 0 when no candidate matches; returns 2 and writes only candidate_count when multiple candidates match; returns -1 for invalid/non-finite/out-of-range inputs, negative accuracy, invalid handle/thread, output overlap, or insufficient output buffers. On -1, no output is modified. This is a conservative candidate query, not a guaranteed visible/topmost hit test: public `VIEW::Query()` does not filter per-item `HIDDEN` state, and same-layer R-tree order is not guaranteed to match draw priority. |
 
 
 ### Selection mutation returning `1`, `0` or `-1`
