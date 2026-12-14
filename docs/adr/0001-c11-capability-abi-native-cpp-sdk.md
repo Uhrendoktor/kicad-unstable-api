@@ -16,9 +16,10 @@ This ADR defines the target architecture. It does not claim that the ABI migrati
 
 ### 1. Keep KiCad C++ integration inside KUA
 
-- Extension modules use the KUA C ABI for KiCad functionality. The supported extension SDK does not require KiCad internal headers or direct links to KiCad C++ classes/libraries.
+- Use the KUA C ABI for KiCad functionality that is internal, high-churn or needs stable KUA-level semantics. This is the default and the supported SDK must not require KiCad headers or libraries.
+- A direct extension dependency on KiCad is an explicit exception, not categorically forbidden. Consider it only for a documented, explicitly exported public API whose semantics and change history demonstrate low churn across supported releases, where a real extension use justifies the dependency and the extension deliberately accepts exact-build compiler/runtime/library coupling. Such dependencies must be isolated and recorded in the native-to-KUA mapping ledger; do not make them part of a general KiCad C++ SDK.
 - The per-build KUA/KIFACE host adapter is the only KiCad C++ integration layer. It is compiled against the exact KiCad source/build it proxies.
-- KUA exposes a curated semantic surface that shields extension authors from volatile KiCad method names, class layouts, symbol visibility and behavior changes. Do not mechanically export every native method.
+- KUA exposes a curated semantic surface that shields extension authors from volatile KiCad method names, class layouts, symbol visibility and behavior changes. Do not mechanically export every native method. The native-to-KUA mapping ledger records API volatility and any evidence justifying an exceptional direct dependency.
 - The native callability audit applies to the host adapter: prove whether the adapter can invoke a native implementation through an exported symbol, inline code, public virtual dispatch, a documented KIFACE service/hook or another legitimate host-side route.
 - Prefer using KiCad's real implementation from the adapter. A KUA-defined helper may compose simple, deterministic native operations when that provides useful semantics. Never approximate tool dispatch, selection state machines, commits/undo, snapping, connectivity or event-routing invariants. If there is no legitimate host-side route, document the gap and leave the operation unavailable or pursue an upstream hook.
 - Do not use an extension-facing KiCad C++ binding as a workaround for host-side symbol visibility or missing integration seams.
@@ -33,7 +34,7 @@ The borrowed parent remains host-owned. The accessor does not transfer ownership
 
 wxWidgets' source/API stability does not guarantee a universal C++ binary ABI. An extension that passes or manipulates native wx objects must match the wxWidgets version, port/toolkit, Unicode/debug configuration and compiler/runtime ABI loaded by KiCad. Use the wxWidgets runtime already loaded by KiCad; do not bundle or load a second copy.
 
-Because extension authors do not include KiCad headers, their C++ language standard is not required to match KiCad's internal standard. It must satisfy the KUA SDK and selected wxWidgets headers/toolchain. The KUA proxy itself continues to use the exact KiCad build configuration.
+For the default C ABI plus wxWidgets path, the extension's C++ standard need not match KiCad's internal standard; it must satisfy the KUA SDK and selected wxWidgets headers/toolchain. An extension that takes an explicitly approved direct KiCad dependency must instead match the exact KiCad compiler, runtime, headers, definitions and library configuration. The KUA proxy itself always uses the exact KiCad build configuration.
 
 ### 3. Use a fixed C ABI v1 with named capability tables
 
@@ -110,7 +111,7 @@ Its responsibilities are limited to:
 - the explicit borrowed wxWindow* accessor described above;
 - a small number of KUA-specific convenience compositions where the C ABI semantics are improved for C++ authors.
 
-Do not expose KiCad C++ classes. Do not wrap wxWidgets methods, widgets, layout, events, menus, docking or drawing. A borrowed wx window remains a wxWidgets object with wxWidgets lifetime rules; the SDK does not own it or extend its lifetime. Do not claim arbitrary C++ or wxWidgets code is memory-safe.
+Do not expose KiCad C++ classes through the general SDK. Any approved direct KiCad dependency is optional and extension-specific, not a general KUA facade. Do not wrap wxWidgets methods, widgets, layout, events, menus, docking or drawing. A borrowed wx window remains a wxWidgets object with wxWidgets lifetime rules; the SDK does not own it or extend its lifetime. Do not claim arbitrary C++ or wxWidgets code is memory-safe.
 
 Prefer a header-only or extension-compiled SDK. Do not add a separate C++ runtime ABI, a second registry or duplicate host business logic.
 
