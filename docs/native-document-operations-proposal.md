@@ -65,7 +65,25 @@ KUA should reuse this transaction engine through the editor handler. It should n
 
 The existing KIAPI client-name key is not a sufficient KUA lifetime owner by itself: multiple plugins must not accidentally share one transaction identity. A KiCad-owned bridge should scope the underlying API client identity/token to the KUA extension owner and frame.
 
-### 2.2 Netlist, ERC and DRC already have typed native requests
+### 2.2 Document/object reads and schematic hierarchy are already typed, but not yet wrapped by KUA
+
+The same editor KIAPI surface already contains value-based read requests, so the document/object roadmap is not starting from zero:
+
+- **Eeschema `GetItems`:** validates the schematic `ItemHeader` and busy state, accepts a type allowlist (defaulting to the supported schematic types), and can filter to one supplied sheet-instance path. Without a sheet filter it walks the schematic hierarchy and serializes supported items. Symbols and sheet symbols use specialized packers so their value representation can include schematic instance context.
+- **Eeschema `GetItemsById`:** resolves requested KIIDs either inside the supplied sheet path or across the loaded hierarchy, and returns typed value payloads. Missing/unsupported IDs are rejected when none of the requested IDs resolve.
+- **PCB Editor `GetItems`:** accepts a board-item type filter (defaulting to its supported allowlist) and enumerates board collections. The API does not claim every internal object type; for example, the board-context handler currently leaves 3D bodies unsupported.
+- **PCB `GetItemsById`:** resolves board item KIIDs and serializes the matching board values; an empty/unresolved set is a bad request.
+- **Schematic hierarchy:** `GetSchematicHierarchy` validates the schematic document and returns value-based top-level `SheetInstance` entries. `GetSchematicNetlist` is a separate connectivity result; neither operation changes the active sheet in the editor.
+
+The common KIAPI schema defines `GetItems`, `GetItemsById` and `GetItemsResponse`: the response carries an overall `ItemRequestStatus` and repeated `google.protobuf.Any` values. The schema explicitly notes that an `IRS_OK` response can contain no retrieved items. That means an eventual KUA wrapper must preserve the difference between a valid empty query and an invalid/unhandled query, rather than treating an empty `Any` list as proof of failure.
+
+This provides a source-backed basis for the #3 document/object bullet, but it does **not** make KUA's object/field/hierarchy API complete. The current KUA C ABI exposes narrow operations such as item class/identity/bounds/focus and active sheet path; it does not yet expose broad `GetItems` / `GetItemsById` snapshots or a hierarchy DTO. Nor does KIAPI's generic item response promise a uniform get/set-field schema for every native object. The first KUA layer should map a bounded set of supported KIAPI value messages into explicit C DTOs, preserve document UUID + schematic sheet-instance path or PCB board identity, and reject unsupported object types clearly. Keep protobuf `Any`, item pointers and native C++ containers inside the host.
+
+Explicit sheet switching remains a separate operation: enumerating items across hierarchy or returning sheet-instance values is not proof that the active Eeschema sheet changed, and must not silently mutate the editor's active path.
+
+Pinned implementations: [Eeschema item enumeration and ID lookup](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L676-L858), [PCB item enumeration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_pcb.cpp#L500-L610), [PCB ID lookup](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_board.cpp#L782-L818), [common item query messages](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/common/commands/editor_commands.proto#L252-L300), [schematic hierarchy handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L2074-L2115) and [hierarchy response message](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/schematic/schematic_commands.proto#L29-L44).
+
+### 2.3 Netlist, ERC and DRC already have typed native requests
 
 - Eeschema registers [`GetSchematicNetlist`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L180-L190). Its request is project/schematic-scoped and returns a value response containing schematic net data. See [the protobuf request/response](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/schematic/schematic_commands.proto#L35-L62).
 - Eeschema registers `StartErcTask` and `GetErcTaskResult`. Start validates the document, checks the busy state and returns an asynchronous task token; result polling returns busy while the task is running, an error for failed/cancelled/unknown tasks, and typed violations when complete. See [the handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch_tasks.cpp#L197-L272) and [ERC task messages](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/schematic/schematic_tasks.proto#L30-L76).
@@ -73,7 +91,7 @@ The existing KIAPI client-name key is not a sufficient KUA lifetime owner by its
 
 The KUA bridge should preserve async task tokens and status semantics instead of blocking the GUI thread until analysis completes. It should return copied results/violations and owner-scoped task handles, and cancel/revoke them safely on unload or editor shutdown where the underlying scheduler supports cancellation.
 
-### 2.3 Project settings: access exists, but it is not a generic extension schema
+### 2.4 Project settings: access exists, but it is not a generic extension schema
 
 `SETTINGS_MANAGER` and `PROJECT` provide exported project lifetime/access. `PROJECT_FILE` exposes project-owned settings including `m_ErcSettings`, `m_SchematicSettings`, `m_BoardSettings` and `m_NetSettings`. The source comments state that schematic settings are lifecycle-managed by SCHEMATIC and that `m_BoardSettings` may be null until PCB Editor loads a board. `NET_SETTINGS` has exported C++ methods for reading/writing netclass maps and assignments.
 
@@ -81,7 +99,7 @@ The extension ABI must not expose `PROJECT_FILE*`, `SCHEMATIC_SETTINGS*`, `BOARD
 
 A first settings slice should be explicit and typed: select a documented subset of settings, return copied scalar/string/list snapshots, and expose narrowly scoped setters which validate the owning project and persist through the native settings owner. Do not promise a generic get/set path for every `NESTED_SETTINGS` member. Board-only settings must return a clear unavailable/not-loaded result when no board settings object exists.
 
-### 2.4 Library metadata and library content are different boundaries
+### 2.5 Library metadata and library content are different boundaries
 
 The common exported `LIBRARY_MANAGER_ADAPTER` can enumerate nicknames and access library-table metadata: global/project tables, rows, descriptions, enabled state and table URIs. The exported `LIBRARY_TABLE`/row classes represent configuration entries, not the library contents.
 
@@ -92,7 +110,7 @@ The concrete symbol/footprint adapters live in their respective editor KIFACE mo
 
 The C ABI should carry a value `LIB_ID` (library nickname + item name) and copied item fields, never a `LIB_SYMBOL*`, `FOOTPRINT*`, adapter pointer or ownership-bearing smart pointer. Keep metadata operations (list libraries, get a row, query URI/description) separate from content operations (load, save, delete) because they have different side effects and failure cases. Content save must report read-only, missing library/item, conflict/skip and IO failures distinctly.
 
-### 2.5 Symbol Editor load/save already has a response-bearing KIAPI handler
+### 2.6 Symbol Editor load/save already has a response-bearing KIAPI handler
 
 An important distinction from the legacy `MAIL_SCH_EDIT_LIBID` path: the Symbol Editor also constructs and registers an internal `API_HANDLER_SYMBOL` on `KICAD_API_SERVER`. It registers `OpenLibraryItem`, `GetOpenDocuments`, `SaveDocument`, `SaveCopyOfDocument` and `RevertDocument`.
 
@@ -167,6 +185,12 @@ Do not bundle these into a generic `call_native_api(method, json)` escape hatch.
 ## Pinned source references
 
 - [Settings manager](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/settings/settings_manager.h#L47-L60)
+- [Eeschema item enumeration and ID lookup](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L676-L858)
+- [PCB item enumeration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_pcb.cpp#L500-L610)
+- [PCB item ID lookup](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_board.cpp#L782-L818)
+- [Common GetItems/GetItemsById value messages](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/common/commands/editor_commands.proto#L252-L300)
+- [Schematic hierarchy handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch.cpp#L2074-L2115)
+- [Schematic hierarchy value response](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/schematic/schematic_commands.proto#L29-L44)
 - [Project interface and virtual project accessors](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/project.h#L62-L85)
 - [Project file and project-owned settings](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/project/project_file.h#L94-L260)
 - [Net settings](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/project/net_settings.h#L52-L120)

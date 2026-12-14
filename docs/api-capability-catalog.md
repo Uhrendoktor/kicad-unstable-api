@@ -438,8 +438,11 @@ Remaining editor/document work:
 - `ui_document_get_item_class(frame, document_uuid, sheet_path, item_uuid, buffer, capacity)` resolves one native
   item UUID in the matching active board or schematic sheet and returns its runtime class name as copied UTF-8.
   The call supports a length query and bounded truncation, rejects foreign document/sheet scopes, and returns no
-  native pointer. This is a narrow identity lookup; complete object enumeration, field access and hierarchy traversal
-  remain open.
+  native pointer. This is a narrow identity lookup. **Native KIAPI read operations already exist**: Eeschema and PCB
+  handlers implement type-filtered `GetItems` and identity-based `GetItemsById`; Eeschema also returns a typed
+  `GetSchematicHierarchy` response. KUA still lacks broad C DTO wrappers for those responses, and KIAPI's
+  `google.protobuf.Any` item values do not constitute a generic field/property API. Field access, KUA item enumeration
+  and hierarchy snapshots remain open.
 
 - `Editor.GetContext/GetActiveDocument/GetActiveTool/Activate()`
 - `Document.GetIdentity/GetPath/GetKind/GetProject/GetModifiedState(document)`
@@ -447,6 +450,8 @@ Remaining editor/document work:
 - `Document.OpenInEditor(path, editor_kind)`
 - `Document.GetItems(document, kind, filter)`
 - `Document.GetItemById(document, uuid, sheet_path)`
+
+  Native KIAPI already provides typed `GetItems` / `GetItemsById` handlers for schematic and board editors, including schematic sheet-path scoping, plus a `GetSchematicHierarchy` value response. KUA does not yet expose the broad typed DTO wrappers. The KIAPI responses use `google.protobuf.Any` and an explicit allowlist; this is not a generic field/property schema and must be mapped to copied, versioned C DTOs.
 
 ### Common objects
 - `Object.GetKind/GetUuid/GetParent/GetPosition/GetOrientation/GetBoundingBox/GetProperties(object)`
