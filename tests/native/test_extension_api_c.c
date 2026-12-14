@@ -399,8 +399,7 @@ _Static_assert(offsetof(KUA_HostApi, ui_selection_set_item_selected) >
                "Selection mutation must append after all current host APIs");
 _Static_assert(offsetof(KUA_HostApi, ui_selection_clear) > offsetof(KUA_HostApi, ui_selection_set_item_selected),
                "Selection clear must append after selection mutation");
-_Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) >
-                   offsetof(KUA_HostApi, ui_selection_clear),
+_Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) > offsetof(KUA_HostApi, ui_selection_clear),
                "Symbol Editor open must append after selection mutation");
 
 int main(void)
