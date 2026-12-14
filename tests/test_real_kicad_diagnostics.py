@@ -84,6 +84,22 @@ def make_editor_log(editor: str, kind: int) -> str:
         f"overlay-ready|editor={kind}|segment=1|arc=1|polygon=1|polyline=1|"
         "bitmap_text=1|overlay_invalids=1",
         f"document-summary-ready|editor={kind}|" + "|".join(summary),
+        *(
+            [
+                "cross-probe-forward-highlight-dispatched|editor=1|result=1",
+                "cross-probe-reverse-highlight-observed|editor=1|net=KUA_XPROBE_NET",
+                "cross-probe-forward-clear-dispatched|editor=1|result=1",
+            ]
+            if editor == "eeschema"
+            else [
+                "cross-probe-forward-highlight-observed|editor=2|net=KUA_XPROBE_NET",
+                "cross-probe-reverse-highlight-dispatched|editor=2|result=1",
+                "cross-probe-forward-clear-observed|editor=2|cleared=1",
+                "cross-probe-reverse-clear-dispatched|editor=2|result=1",
+            ]
+        ),
+        f"cross-probe-ready|editor={kind}|phase=2|selection_before=0|selection_after=0|"
+        "modified_before=0|modified_after=0|side_effects=1",
         f"graceful-windows-close-requested|editor={kind}|windows=1",
         f"shutdown|editor={kind}|attached_stale=-1|detached_stale=-1|"
         "property_grid_event_owner_cleanup=1|submenu_stale=-1|selection_observer_cleanup=1",
@@ -107,11 +123,30 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_accepts_complete_eeschema_and_pcbnew_diagnostics(self) -> None:
         results = validate_diagnostics(self.diagnostics_dir)
-        self.assertEqual(len(results), 6)
+        self.assertEqual(len(results), 8)
         self.assertTrue(any("PASS eeschema:" in line for line in results))
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+    def test_rejects_missing_reverse_cross_probe_stage(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "cross-probe-reverse-highlight-dispatched|editor=2|result=1\\n", ""
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "reverse-highlight-dispatched"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_cross_probe_that_changes_selection_or_document_state(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "selection_before=0|selection_after=0|modified_before=0|modified_after=0|side_effects=1",
+            "selection_before=0|selection_after=1|modified_before=0|modified_after=1|side_effects=0",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "changed selection"):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
