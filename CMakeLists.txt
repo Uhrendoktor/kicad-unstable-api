@@ -83,6 +83,12 @@ add_dependencies(kua_module_loader_test kua_test_native_module)
 add_executable(kua_callback_guard_test tests/native/test_callback_guard.cpp)
 target_include_directories(kua_callback_guard_test PRIVATE src)
 
+# Exercise the exact host-managed extension service registry independently of KiCad.
+add_executable(kua_extension_service_registry_test
+    src/extension_services.cpp
+    tests/native/test_extension_services.cpp)
+target_include_directories(kua_extension_service_registry_test PRIVATE include src)
+
 # Compile the extension-facing header as C as well as C++. The extension ABI
 # deliberately contains no C++ types and must remain consumable by C plugins.
 add_executable(kua_extension_api_c_test tests/native/test_extension_api_c.c)
@@ -97,7 +103,7 @@ target_include_directories(kua_plugin_macro_cpp_test PRIVATE
     tests/native/plugin_metadata include)
 
 if(MSVC)
-    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
+    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_extension_service_registry_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE /W4)
@@ -112,6 +118,7 @@ add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)
 add_test(NAME c_plugin_registration_macro COMMAND kua_plugin_macro_c_test)
 add_test(NAME cpp_plugin_registration_macro COMMAND kua_plugin_macro_cpp_test)
 add_test(NAME extension_callback_exception_guard COMMAND kua_callback_guard_test)
+add_test(NAME extension_service_registry COMMAND kua_extension_service_registry_test)
 
 add_test(NAME kiface_adapter_forwarding COMMAND kua_kiface_adapter_test)
 set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
