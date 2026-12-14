@@ -126,10 +126,9 @@ macro_rules! export_extension {
                 let _ = catch_unwind(AssertUnwindSafe(|| {
                     INSTANCE.with(|slot| {
                         if let Ok(mut slot) = slot.try_borrow_mut() {
-                            if let Some(extension) = slot.as_ref() {
+                            if let Some(extension) = slot.take() {
                                 extension.shutdown();
                             }
-                            *slot = None;
                         }
                     });
                 }));
