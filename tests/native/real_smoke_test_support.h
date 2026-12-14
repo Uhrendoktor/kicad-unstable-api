@@ -22,6 +22,7 @@
 #include <wx/propgrid/propgrid.h>
 #include <wx/string.h>
 #include <eda_draw_frame.h>
+#include <class_draw_panel_gal.h>
 #include <eda_item.h>
 #include <pcb_base_frame.h>
 #include <board.h>
@@ -33,6 +34,34 @@
 
 namespace kua::smoke
 {
+
+#if defined(KUA_SMOKE_WITH_WX)
+inline wxWindow* context_window(const KUA_HostApi* host, const KUA_EditorContext* context)
+{
+    if (!host || !host->windows || !host->windows->ui_window_get_native_window || !context)
+        return nullptr;
+
+    return static_cast<wxWindow*>(host->windows->ui_window_get_native_window(context->editor_window));
+}
+
+inline EDA_DRAW_FRAME* context_draw_frame(const KUA_HostApi* host, const KUA_EditorContext* context)
+{
+    return dynamic_cast<EDA_DRAW_FRAME*>(context_window(host, context));
+}
+
+inline EDA_DRAW_PANEL_GAL* context_canvas(const KUA_HostApi* host, const KUA_EditorContext* context)
+{
+    EDA_DRAW_FRAME* frame = context_draw_frame(host, context);
+    return frame ? frame->GetCanvas() : nullptr;
+}
+
+inline auto* context_view(const KUA_HostApi* host, const KUA_EditorContext* context)
+{
+    EDA_DRAW_PANEL_GAL* canvas = context_canvas(host, context);
+    return canvas ? canvas->GetView() : nullptr;
+}
+#endif
+
 
 struct SelectionObserverStats
 {
