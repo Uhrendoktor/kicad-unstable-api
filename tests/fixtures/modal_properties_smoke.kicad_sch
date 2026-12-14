@@ -93,7 +93,10 @@
   (no_connect (at 190.5 54.61) (uuid a8dba0b2-b5bf-4272-93de-d8ee23c91e05))
   (no_connect (at 187.96 54.61) (uuid dafced2a-3fc6-4595-b659-47575507b60a))
   (no_connect (at 180.34 69.85) (uuid e9a11f46-520d-4480-bda7-c067e1120cee))
-  (no_connect (at 170.18 74.93) (uuid fd71d529-e63e-45a7-8a7a-94deca838e87))
+  (label "KUA_XPROBE_NET" (at 170.18 74.93 0)
+    (effects (font (size 1.27 1.27)) (justify left bottom))
+    (uuid 7bc7a3a2-6af2-4ec9-9db0-5db5d33e0d1b)
+  )
 
   (symbol (lib_id "Regulator_Linear:LP3982ILD-3.3") (at 170.18 67.31 0) (unit 1)
     (in_bom yes) (on_board yes) (fields_autoplaced)
