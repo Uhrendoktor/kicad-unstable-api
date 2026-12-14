@@ -156,6 +156,26 @@ class PluginRegistrationTests(unittest.TestCase):
             close_kicad=False,
         )
 
+    def test_unregister_opt_in_prompt_requests_close_and_restart(self) -> None:
+        self.extension_path.unlink()
+        scheduled = PluginInstallSchedule(True, 9876, "Uninstall scheduled.")
+        with (
+            mock.patch.object(plugin, "schedule_plugin_uninstall", return_value=scheduled) as uninstall,
+            mock.patch.object(plugin, "confirm_kicad_restart", return_value=True) as confirm,
+        ):
+            result = unregister_plugin(
+                plugin_dir=self.plugin_dir,
+                host=self.host,
+                prompt_for_restart=True,
+                restart_command=["/custom/kicad"],
+            )
+            self.assertTrue(uninstall.call_args.kwargs["confirm_restart"]())
+
+        self.assertTrue(result.scheduled)
+        self.assertTrue(uninstall.call_args.kwargs["close_kicad"])
+        self.assertEqual(uninstall.call_args.kwargs["restart_command"], ["/custom/kicad"])
+        confirm.assert_called_once_with("uninstall")
+
     def test_get_installation_info_discovers_installation_when_path_is_omitted(self) -> None:
         expected = {"installed": False, "version": None, "install_dir": str(self.install_dir)}
         with (
@@ -173,7 +193,7 @@ class PluginRegistrationTests(unittest.TestCase):
         inspect.assert_called_once_with(self.install_dir)
 
     def test_default_registration_discovers_host_without_author_supplied_adapter(self) -> None:
-        scheduled = PluginInstallSchedule(True, 4321, "Install scheduled.")
+        scheduled = PluginInstallSchedule(True, 4321, "Install/update scheduled. Close every KiCad manager/editor window.")
         with (
             mock.patch.object(
                 plugin.KiCadHostAdapter,
