@@ -401,6 +401,8 @@ _Static_assert(offsetof(KUA_HostApi, ui_selection_clear) > offsetof(KUA_HostApi,
                "Selection clear must append after selection mutation");
 _Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) > offsetof(KUA_HostApi, ui_selection_clear),
                "Symbol Editor open must append after selection mutation");
+_Static_assert(offsetof(KUA_HostApi, ui_document_focus_item) > offsetof(KUA_HostApi, ui_symbol_editor_open),
+               "Document focus must append after Symbol Editor open");
 
 int main(void)
 {

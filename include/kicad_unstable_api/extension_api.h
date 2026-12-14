@@ -2971,6 +2971,24 @@ typedef struct KUA_HostApi
      * invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread.
      */
     uint64_t (*ui_symbol_editor_open)(uint64_t eeschema_frame);
+    /**
+     * @brief Focus a native item by UUID within its owning document and active sheet context.
+     * @details Resolves the item from the live board or active schematic screen, obtains its native bounding box,
+     * and fits that world-space rectangle into the primary editor's GAL viewport. Eeschema requires the exact full
+     * KIID path of the currently displayed sheet instance; PCB Editor requires an empty sheet_path. The operation
+     * changes only the view: it does not select the item, modify the document, or switch to another sheet.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @param item_uuid KIID of an item in the supplied document and active sheet.
+     * @param margin_fraction Fraction of canvas width and height retained as padding on each side; finite and in
+     * [0, 0.5).
+     * @return Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found
+     * or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched
+     * document or sheet, an unavailable frame/view/canvas, or a calling-thread violation.
+     */
+    int32_t (*ui_document_focus_item)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                      const char* item_uuid, double margin_fraction);
 } KUA_HostApi;
 
 /**

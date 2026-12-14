@@ -37,6 +37,8 @@ int32_t ui_selection_get_item_bounds(uint64_t editor_frame_handle, uint32_t inde
 int32_t ui_selection_set_item_selected(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
                                        const char* item_uuid, int32_t selected);
 int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path);
+int32_t ui_document_focus_item(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
+                               const char* item_uuid, double margin_fraction);
 
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,
                          double* world_x, double* world_y);

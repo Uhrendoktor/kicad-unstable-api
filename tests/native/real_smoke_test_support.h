@@ -88,6 +88,7 @@ struct DocumentViewResult
     int32_t document_modified{-1};
     bool document_identity_ok{};
     bool selection_mutation_ok{};
+    bool document_focus_ok{};
     bool selection_ok{};
     bool document_ops_ok{};
     bool document_summary_ok{};
@@ -293,7 +294,7 @@ void on_menu_command(void* user_data);
 DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContext*);
 bool run_selection_mutation_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t editor_frame,
                                   const char* document_uuid, const char* expected_document_uuid,
-                                  const char* expected_sheet_path, bool prerequisites_ok);
+                                  const char* expected_sheet_path, bool prerequisites_ok, bool* document_focus_ok);
 WindowSmokeResult run_window_controls_smoke(SmokeRuntime&, uint64_t);
 AuiSmokeResult run_aui_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t, const WindowSmokeResult&);
 MenuSmokeResult run_menu_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t);

@@ -226,7 +226,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
-        document_view.selection_mutation_ok && document_view.document_summary_ok && document_view.view_coordinates_ok &&
+        document_view.selection_mutation_ok && document_view.document_focus_ok &&
+        document_view.document_summary_ok && document_view.view_coordinates_ok &&
         document_view.view_invalids_ok && document_view.view_state_ok && document_view.view_state_invalids_ok &&
         document_view.view_navigation_ok && document_view.view_navigation_invalids_ok &&
         document_view.view_layer_ops_ok && document_view.view_layer_invalids_ok && document_view.selection_ok &&
@@ -260,7 +261,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 
     std::snprintf(
         ui_details, sizeof(ui_details),
-        "frame=%d|document=%d|document_identity=%d|document_path_len=%d|document_modified=%d|selection_mutation=%d|"
+        "frame=%d|document=%d|document_identity=%d|document_path_len=%d|document_modified=%d|selection_mutation=%d|document_focus=%d|"
         "view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|"
         "view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|"
         "view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|"
@@ -308,7 +309,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "property_grid_event_callback_property=%s",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified,
-        document_view.selection_mutation_ok ? 1 : 0, document_view.view_coordinates_ok ? 1 : 0,
+        document_view.selection_mutation_ok ? 1 : 0, document_view.document_focus_ok ? 1 : 0,
+        document_view.view_coordinates_ok ? 1 : 0,
         document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
         document_view.view_state_invalids_ok ? 1 : 0, document_view.view_navigation_ok ? 1 : 0,
         document_view.view_navigation_invalids_ok ? 1 : 0, document_view.view_layer_ops_ok ? 1 : 0,

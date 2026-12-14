@@ -444,7 +444,7 @@ Remaining editor/document work:
 Selection/navigation:
 - `Editor.GetSelection/GetPrimarySelection/ClearSelection/AddToSelection/RemoveFromSelection/SetSelection`
 - `Editor.Selection.Subscribe(callback_id)`
-- `Editor.FocusItems/ZoomToItems/ZoomToBounds`
+- `Editor.FocusItems/ZoomToItems/ZoomToBounds` (partial: `ui_document_focus_item` focuses one UUID-resolved item in the active document/sheet; multi-item focus, explicit sheet switching and cross-probe/highlight remain open)
 - `Editor.CrossProbeToSchematic/CrossProbeToBoard/HighlightNet/ClearHighlight`
 
 Preserve schematic sheet paths and PCB board identity. Do not add a second domain object model

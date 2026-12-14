@@ -31,6 +31,7 @@ on:
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
       - feature/native-selection-mutation
+      - feature/document-focus-item
       - feature/native-canvas-input
       - test/canvas-pointer-enter-leave-smoke
       - feature/aui-pane-serialization-maximize
@@ -121,6 +122,7 @@ jobs:
         github.ref == 'refs/heads/feature/native-selection-observer-api' ||
         github.ref == 'refs/heads/feature/symbol-editor-open-api' ||
         github.ref == 'refs/heads/feature/native-selection-mutation' ||
+        github.ref == 'refs/heads/feature/document-focus-item' ||
         github.ref == 'refs/heads/feature/native-canvas-input' ||
         github.ref == 'refs/heads/test/canvas-pointer-enter-leave-smoke') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
