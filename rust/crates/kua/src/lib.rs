@@ -106,7 +106,11 @@ macro_rules! export_extension {
                         if slot.is_none() {
                             *slot = Some(<$extension>::default());
                         }
-                        match slot.as_ref().expect("extension instance was initialized").initialize(&host) {
+                        match slot
+                            .as_ref()
+                            .expect("extension instance was initialized")
+                            .initialize(&host)
+                        {
                             Ok(()) => 1,
                             Err(_) => {
                                 *slot = None;
