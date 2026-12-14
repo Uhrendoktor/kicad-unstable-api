@@ -434,17 +434,10 @@ void install_ui_window_destroy_hook(wxWindow* window)
         invalidate_ui_window(window, true);
         const bool primary_editor = g_editor_frames.erase(window) != 0;
         const bool symbol_editor = g_symbol_editor_frames.erase(window) != 0;
-        const auto symbol_root = g_symbol_editor_root_handles.find(window);
-        const uint64_t symbol_root_handle =
-            symbol_root != g_symbol_editor_root_handles.end() ? symbol_root->second : 0;
-        if (symbol_root != g_symbol_editor_root_handles.end())
-            g_symbol_editor_root_handles.erase(symbol_root);
+        g_symbol_editor_root_handles.erase(window);
         if (primary_editor || symbol_editor)
             forget_ui_handles_for_frame(window);
         event.Skip();
-        // Window observers receive the native destroy event before this hook.
-        // The root handle is now invalid, so report closure with only its stale token.
-        (void)symbol_root_handle;
     });
 }
 
