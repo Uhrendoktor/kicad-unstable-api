@@ -1163,4 +1163,127 @@ int32_t ui_document_focus_items(uint64_t editor_frame_handle, const char* docume
     return ui_view_fit_bounds(editor_frame_handle, left, top, right, bottom, margin_fraction);
 }
 
+
+int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
+                                              int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,
+                                              char* item_class, uint32_t item_class_capacity, char* document_uuid,
+                                              uint32_t document_uuid_capacity, char* sheet_path,
+                                              uint32_t sheet_path_capacity, int32_t* view_layer, int32_t* has_bounds,
+                                              double* left, double* top, double* right, double* bottom,
+                                              uint32_t* candidate_count)
+{
+    if (!gui_thread_callbacks_enabled() || !std::isfinite(world_x) || !std::isfinite(world_y) || accuracy_iu < 0 ||
+        !view_layer || !has_bounds || !left || !top || !right || !bottom || !candidate_count ||
+        (!item_uuid && item_uuid_capacity != 0) || (item_uuid && item_uuid_capacity == 0) ||
+        (!item_class && item_class_capacity != 0) || (item_class && item_class_capacity == 0) ||
+        (!document_uuid && document_uuid_capacity != 0) || (document_uuid && document_uuid_capacity == 0) ||
+        (!sheet_path && sheet_path_capacity != 0) || (sheet_path && sheet_path_capacity == 0))
+        return -1;
+
+    const void* outputs[] = {item_uuid, item_class, document_uuid, sheet_path, view_layer,     has_bounds,
+                             left,      right,      top,           bottom,     candidate_count};
+    const size_t output_sizes[] = {item_uuid_capacity,  item_class_capacity,     document_uuid_capacity,
+                                   sheet_path_capacity, sizeof(*view_layer),     sizeof(*has_bounds),
+                                   sizeof(*left),       sizeof(*right),          sizeof(*top),
+                                   sizeof(*bottom),     sizeof(*candidate_count)};
+    for (size_t i = 0; i < sizeof(outputs) / sizeof(outputs[0]); ++i) {
+        for (size_t j = i + 1; j < std::size(outputs); ++j) {
+            if (detail::output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
+                return -1;
+        }
+    }
+
+    const long double rounded_x = std::round(static_cast<long double>(world_x));
+    const long double rounded_y = std::round(static_cast<long double>(world_y));
+    const long double minimum = static_cast<long double>(std::numeric_limits<int32_t>::min()) + accuracy_iu;
+    const long double maximum = static_cast<long double>(std::numeric_limits<int32_t>::max()) - accuracy_iu;
+    if (rounded_x < minimum || rounded_x > maximum || rounded_y < minimum || rounded_y > maximum)
+        return -1;
+
+    const int32_t point_x = static_cast<int32_t>(rounded_x);
+    const int32_t point_y = static_cast<int32_t>(rounded_y);
+    const VECTOR2I point(point_x, point_y);
+    const BOX2I query_bounds = BOX2I::ByCorners(VECTOR2I(point_x - accuracy_iu, point_y - accuracy_iu),
+                                                VECTOR2I(point_x + accuracy_iu, point_y + accuracy_iu));
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    KIGFX::VIEW* view = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view))
+        return -1;
+
+    std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> native_candidates;
+    view->Query(query_bounds, native_candidates);
+
+    std::vector<const EDA_ITEM*> unique_hits;
+    std::vector<int32_t> unique_hit_layers;
+    unique_hits.reserve(native_candidates.size());
+    unique_hit_layers.reserve(native_candidates.size());
+
+    for (const KIGFX::VIEW::LAYER_ITEM_PAIR& native_candidate : native_candidates) {
+        const EDA_ITEM* item = dynamic_cast<const EDA_ITEM*>(native_candidate.first);
+        if (!item || std::find(unique_hits.begin(), unique_hits.end(), item) != unique_hits.end())
+            continue;
+
+        if (item->HitTest(point, accuracy_iu)) {
+            unique_hits.push_back(item);
+            unique_hit_layers.push_back(native_candidate.second);
+        }
+    }
+
+    if (unique_hits.size() > std::numeric_limits<uint32_t>::max())
+        return -1;
+
+    const uint32_t count = static_cast<uint32_t>(unique_hits.size());
+    if (count == 0) {
+        *candidate_count = 0;
+        return 0;
+    }
+
+    if (count > 1) {
+        *candidate_count = count;
+        return 2;
+    }
+
+    if (!item_uuid || !item_class || !document_uuid || !sheet_path)
+        return -1;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path))
+        return -1;
+
+    const EDA_ITEM* item = unique_hits.front();
+    const std::string item_uuid_value = item->m_Uuid.AsStdString();
+    const std::string item_class_value = wx_string_to_utf8(item->GetClass());
+    const BOX2I bounds = item->GetBoundingBox();
+    const int32_t bounds_available = bounds.IsValid() ? 1 : 0;
+    const double native_left = bounds_available ? static_cast<double>(bounds.GetLeft()) : 0.0;
+    const double native_top = bounds_available ? static_cast<double>(bounds.GetTop()) : 0.0;
+    const double native_right = bounds_available ? static_cast<double>(bounds.GetRight()) : 0.0;
+    const double native_bottom = bounds_available ? static_cast<double>(bounds.GetBottom()) : 0.0;
+
+    if (item_uuid_value.empty() || item_class_value.empty() || item_uuid_value.size() >= item_uuid_capacity ||
+        item_class_value.size() >= item_class_capacity || actual_document_uuid.empty() ||
+        actual_document_uuid.size() >= document_uuid_capacity || actual_sheet_path.size() >= sheet_path_capacity)
+        return -1;
+
+    if (!detail::write_string_exact(item_uuid_value, item_uuid, item_uuid_capacity) ||
+        !detail::write_string_exact(item_class_value, item_class, item_class_capacity) ||
+        !detail::write_string_exact(actual_document_uuid, document_uuid, document_uuid_capacity) ||
+        !detail::write_string_exact(actual_sheet_path, sheet_path, sheet_path_capacity))
+        return -1;
+
+    *view_layer = unique_hit_layers.front();
+    *has_bounds = bounds_available;
+    *left = native_left;
+    *top = native_top;
+    *right = native_right;
+    *bottom = native_bottom;
+    *candidate_count = 1;
+    return 1;
+}
+
 } // namespace kua::proxy_internal
