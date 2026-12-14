@@ -712,7 +712,6 @@ void shutdown()
 }
 
 const KUA_ExtensionApi api{KUA_EXTENSION_ABI_V1,
-                           sizeof(KUA_ExtensionApi),
                            "kicad-unstable-api.real-smoke",
                            &initialize,
                            &on_window,
