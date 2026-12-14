@@ -3049,8 +3049,9 @@ typedef struct KUA_HostApi
     /**
      * @brief Find a currently published service whose version is within an inclusive range.
      * @details The returned API pointer is borrowed from the provider. To retain it safely, establish service_observe
-     * first and use its AVAILABLE/UNAVAILABLE callbacks to track the pointer lifetime. This function is GUI-thread-only. Without an observer, use the
-     * result immediately on the GUI thread and do not retain it across event-loop dispatch.
+     * first and use its AVAILABLE/UNAVAILABLE callbacks to track the pointer lifetime. This function is
+     * GUI-thread-only. Without an observer, use the result immediately on the GUI thread and do not
+     * retain it across event-loop dispatch.
      * @param host_context The unchanged extension-scoped host->user_data pointer.
      * @param service_id Exact, case-sensitive service identifier.
      * @param min_version Inclusive minimum compatible API version; must be nonzero.
@@ -3068,9 +3069,10 @@ typedef struct KUA_HostApi
     /**
      * @brief Subscribe to current and future availability transitions for a version-compatible service.
      * @details Notifications are synchronous on the editor GUI thread. If a compatible service is already registered,
-     * the callback receives AVAILABLE synchronously before this function returns. This function is GUI-thread-only. Otherwise a later registration emits
-     * AVAILABLE. Provider withdrawal emits UNAVAILABLE before provider-owned state is released. The AVAILABLE callback
-     * may therefore run before the caller stores the returned subscription token.
+     * the callback receives AVAILABLE synchronously before this function returns. This function is
+     * GUI-thread-only. Otherwise a later registration emits AVAILABLE. Provider withdrawal emits
+     * UNAVAILABLE before provider-owned state is released. The AVAILABLE callback may therefore run
+     * before the caller stores the returned subscription token.
      * @param host_context The unchanged extension-scoped host->user_data pointer.
      * @param service_id Exact, case-sensitive service identifier.
      * @param min_version Inclusive minimum compatible API version; must be nonzero.
