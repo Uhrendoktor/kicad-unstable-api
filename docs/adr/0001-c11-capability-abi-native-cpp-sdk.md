@@ -1,7 +1,7 @@
 # ADR 0001: C11 capability ABI and native C++ extension architecture
 
 - **Status:** Accepted target architecture; implementation and feasibility gates remain open.
-- **Date:** 2026-12-14
+- **Date:** 2026-12-14; refined native callability and selective-emulation policy on 2026-12-15
 - **Tracking:** [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117), under [project issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3).
 
 ## Context and scope
