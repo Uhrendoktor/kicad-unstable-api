@@ -140,6 +140,20 @@ def register_plugin(
     macOS AppleScript, or X11 window-manager tools on Linux; Linux Wayland-only
     sessions must use the manual-close mode.
 
+    Example::
+
+        from pathlib import Path
+        from kicad_unstable_api import register_plugin
+
+        result = register_plugin(
+            plugin_dir=Path(__file__).resolve().parent,
+            prompt_for_restart=True,
+        )
+        if result.cancelled:
+            logger.info("The user cancelled; no files were changed.")
+        elif result.scheduled:
+            logger.info("Installer worker PID: %s", result.helper_pid)
+
     Args:
         plugin_dir: Directory containing this add-on's kua-plugin.toml manifest.
         host: Optional explicit host adapter for custom KiCad layouts.
@@ -221,6 +235,21 @@ def unregister_plugin(
     manager. The default is False: the user closes KiCad manually. The
     automatic close path has the same Windows/macOS/X11 platform requirements
     as register_plugin.
+
+    Example::
+
+        from pathlib import Path
+        from kicad_unstable_api import unregister_plugin
+
+        result = unregister_plugin(
+            plugin_dir=Path(__file__).resolve().parent,
+            prompt_for_restart=True,
+            uninstall_kua=False,
+        )
+        if result.cancelled:
+            logger.info("The user cancelled; no files were changed.")
+        elif result.scheduled:
+            logger.info("Uninstaller worker PID: %s", result.helper_pid)
 
     Args:
         plugin_dir: Directory containing this add-on's kua-plugin.toml manifest.
