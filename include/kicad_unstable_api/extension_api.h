@@ -3066,7 +3066,7 @@ typedef struct KUA_HostApi
                             uint64_t* registration, uint32_t* service_version, const void** service_api,
                             uint32_t* service_api_size);
     /**
-     * @brief Subscribe to future availability transitions for a version-compatible service.
+     * @brief Subscribe to current and future availability transitions for a version-compatible service.
      * @details Notifications are synchronous on the editor GUI thread. If a compatible service is already registered, the callback receives AVAILABLE synchronously before this
      * function returns. Otherwise a later registration emits AVAILABLE. Provider withdrawal emits UNAVAILABLE before
      * provider-owned state is released. The AVAILABLE callback may therefore run before the caller stores the returned
@@ -3075,7 +3075,7 @@ typedef struct KUA_HostApi
      * @param service_id Exact, case-sensitive service identifier.
      * @param min_version Inclusive minimum compatible API version; must be nonzero.
      * @param max_version Inclusive maximum compatible API version; must be >= min_version.
-     * @param callback Availability callback invoked for matching future transitions.
+     * @param callback Availability callback invoked for matching current or future transitions.
      * @param user_data Extension-owned context forwarded unchanged to the callback.
      * @return Nonzero opaque subscription token on success; returns 0 for invalid input, unavailable host context,
      * or a call off the GUI thread.
