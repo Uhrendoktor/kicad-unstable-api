@@ -191,9 +191,11 @@ necessary.
 ## Updating
 
 Build the new native module and call `register_plugin` again with the same
-manifest identity. If it schedules an update, close all KiCad windows using
-the target installation normally. The worker replaces only files owned by
-this `extension-id`, retains the original KIFACE backups, and does not
+manifest identity. Without `prompt_for_restart`, close all KiCad windows using
+the target installation normally. With `prompt_for_restart=True`, accept the
+confirmation dialog and let the worker request normal window closure. In both
+cases, the worker waits for all recorded processes before replacing files owned
+by this `extension-id`; it retains the original KIFACE backups and does not
 downgrade KUA.
 
 ## Uninstalling
