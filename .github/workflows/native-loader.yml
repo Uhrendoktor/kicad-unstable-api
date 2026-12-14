@@ -90,19 +90,59 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Merge main and report any conflicts
+      - name: Merge main and resolve selection smoke handoff
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           if ! git merge --no-edit --no-ff origin/main; then
-            echo "=== CONFLICT PATHS ==="
-            git diff --name-only --diff-filter=U
-            echo "=== CONFLICT SUMMARY ==="
-            git status --short
-            echo "=== COMBINED DIFF ==="
-            git diff --cc
-            exit 1
+            # Keep main's complete modal Properties smoke/orchestrator and re-add
+            # the selection-mutation host checks/result fields from this branch.
+            git checkout origin/main -- tests/native/test_real_smoke_extension.cpp
+            python - <<'PY'
+          from pathlib import Path
+
+          path = Path("tests/native/test_real_smoke_extension.cpp")
+          source = path.read_text(encoding="utf-8")
+          replacements = [
+              (
+                  "!host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_view_set_scale ||",
+                  "!host->ui_document_get_identity || !host->ui_document_is_modified ||\n"
+                  "        !host->ui_selection_set_item_selected || !host->ui_selection_clear || !host->ui_view_set_scale ||",
+              ),
+              (
+                  "frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&\n"
+                  "        document_view.document_summary_ok",
+                  "frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&\n"
+                  "        document_view.selection_mutation_ok && document_view.document_summary_ok",
+              ),
+              (
+                  '"document_path_len=%d|document_modified=%d|"',
+                  '"document_path_len=%d|document_modified=%d|selection_mutation=%d|"',
+              ),
+              (
+                  "document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,",
+                  "document_view.document_path_length, document_view.document_modified,\n"
+                  "        document_view.selection_mutation_ok ? 1 : 0, document_view.view_coordinates_ok ? 1 : 0,",
+              ),
+          ]
+          for before, after in replacements:
+              if source.count(before) != 1:
+                  raise SystemExit(f"expected exactly one selection integration anchor: {before!r}")
+              source = source.replace(before, after, 1)
+          path.write_text(source, encoding="utf-8")
+          PY
+            # main intentionally removed these source-layout-only checks.
+            git rm -f tests/test_smoke_fixture_structure.py || true
+            git add tests/native/test_real_smoke_extension.cpp
+            unresolved="$(git diff --name-only --diff-filter=U)"
+            if [ -n "$unresolved" ]; then
+              echo "::error::Unresolved merge conflicts:"
+              printf '%s\\n' "$unresolved"
+              git status --short
+              exit 1
+            fi
+            git commit -m "[full-editor-validation] Merge main and preserve selection smoke"
           fi
           git push origin "HEAD:feature/native-selection-mutation"
 
