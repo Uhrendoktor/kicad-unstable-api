@@ -130,7 +130,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_selection_set_item_selected` | Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found, and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable editor view, or a calling-thread violation. |
 | `host->ui_selection_clear` | Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation. |
 | `host->ui_document_focus_item` | Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
-| `host->ui_document_focus_items` | Returns 1 after fitting and refreshing the union of all unique requested item bounds; returns 0 when any well-formed UUID is not found or any item has no usable non-degenerate bounds (without changing the view); returns -1 for invalid arguments/count/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
+| `host->ui_document_focus_items` | Returns 1 after fitting and refreshing the union of all unique requested item bounds; returns 0 when any well-formed UUID is not found or any item has no usable non-degenerate bounds; returns -1 for invalid arguments/count/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
 
 ### Selection identity and observer results
 
