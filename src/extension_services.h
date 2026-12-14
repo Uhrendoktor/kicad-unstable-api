@@ -21,10 +21,9 @@ struct ExtensionServiceLookup
     uint32_t api_size{};
 };
 
-using ExtensionServiceCallbackInvoker = void (*)(KUA_ExtensionServiceAvailabilityCallback callback,
-                                                  uint32_t event_kind, uint64_t registration,
-                                                  uint32_t service_version, const void* service_api,
-                                                  uint32_t service_api_size, void* user_data);
+using ExtensionServiceCallbackInvoker = void (*)(KUA_ExtensionServiceAvailabilityCallback callback, uint32_t event_kind,
+                                                 uint64_t registration, uint32_t service_version,
+                                                 const void* service_api, uint32_t service_api_size, void* user_data);
 
 /**
  * Host-owned registry for in-process, versioned extension service tables.
@@ -35,23 +34,22 @@ using ExtensionServiceCallbackInvoker = void (*)(KUA_ExtensionServiceAvailabilit
  */
 class ExtensionServiceRegistry
 {
-public:
+  public:
     explicit ExtensionServiceRegistry(ExtensionServiceCallbackInvoker callback_invoker = nullptr);
 
-    uint64_t register_service(const void* owner, const std::string& service_id, uint32_t version,
-                              const void* api, uint32_t api_size);
+    uint64_t register_service(const void* owner, const std::string& service_id, uint32_t version, const void* api,
+                              uint32_t api_size);
     bool unregister_service(const void* owner, uint64_t registration);
     bool find_service(const std::string& service_id, uint32_t min_version, uint32_t max_version,
                       ExtensionServiceLookup* lookup) const;
     uint64_t observe_service(const void* owner, const std::string& service_id, uint32_t min_version,
-                             uint32_t max_version, KUA_ExtensionServiceAvailabilityCallback callback,
-                             void* user_data);
+                             uint32_t max_version, KUA_ExtensionServiceAvailabilityCallback callback, void* user_data);
     bool unobserve_service(const void* owner, uint64_t subscription);
 
     void unregister_owner_services(const void* owner);
     void remove_owner_observers(const void* owner);
 
-private:
+  private:
     struct Provider
     {
         uint64_t registration{};

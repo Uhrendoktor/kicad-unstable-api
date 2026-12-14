@@ -8,8 +8,7 @@ namespace kua::proxy_internal
 
 ExtensionServiceRegistry::ExtensionServiceRegistry(ExtensionServiceCallbackInvoker callback_invoker)
     : callback_invoker_(callback_invoker)
-{
-}
+{}
 
 uint64_t ExtensionServiceRegistry::allocate_token_locked()
 {
@@ -20,9 +19,8 @@ uint64_t ExtensionServiceRegistry::allocate_token_locked()
 
         if (candidate != 0 && observers_.find(candidate) == observers_.end()) {
             const bool provider_uses_token =
-                std::any_of(providers_.begin(), providers_.end(), [candidate](const auto& entry) {
-                    return entry.second.registration == candidate;
-                });
+                std::any_of(providers_.begin(), providers_.end(),
+                            [candidate](const auto& entry) { return entry.second.registration == candidate; });
             if (!provider_uses_token)
                 return candidate;
         }
@@ -38,8 +36,8 @@ void ExtensionServiceRegistry::enqueue_locked(Notification notification, bool* s
     }
 }
 
-uint64_t ExtensionServiceRegistry::register_service(const void* owner, const std::string& service_id,
-                                                     uint32_t version, const void* api, uint32_t api_size)
+uint64_t ExtensionServiceRegistry::register_service(const void* owner, const std::string& service_id, uint32_t version,
+                                                    const void* api, uint32_t api_size)
 {
     if (!owner || service_id.empty() || version == 0 || !api || api_size == 0)
         return 0;
@@ -105,9 +103,9 @@ bool ExtensionServiceRegistry::unregister_service(const void* owner, uint64_t re
 
         for (const auto& [subscription, observer] : observers_) {
             if (observer.service_id == service_id && observer.notified_registration == registration) {
-                enqueue_locked({KUA_EXTENSION_SERVICE_UNAVAILABLE, registration, subscription, service_id,
-                                service_version},
-                               &should_dispatch);
+                enqueue_locked(
+                    {KUA_EXTENSION_SERVICE_UNAVAILABLE, registration, subscription, service_id, service_version},
+                    &should_dispatch);
             }
         }
     }
@@ -118,8 +116,8 @@ bool ExtensionServiceRegistry::unregister_service(const void* owner, uint64_t re
     return found;
 }
 
-bool ExtensionServiceRegistry::find_service(const std::string& service_id, uint32_t min_version,
-                                             uint32_t max_version, ExtensionServiceLookup* lookup) const
+bool ExtensionServiceRegistry::find_service(const std::string& service_id, uint32_t min_version, uint32_t max_version,
+                                            ExtensionServiceLookup* lookup) const
 {
     if (lookup)
         *lookup = {};
@@ -141,12 +139,10 @@ bool ExtensionServiceRegistry::find_service(const std::string& service_id, uint3
 }
 
 uint64_t ExtensionServiceRegistry::observe_service(const void* owner, const std::string& service_id,
-                                                    uint32_t min_version, uint32_t max_version,
-                                                    KUA_ExtensionServiceAvailabilityCallback callback,
-                                                    void* user_data)
+                                                   uint32_t min_version, uint32_t max_version,
+                                                   KUA_ExtensionServiceAvailabilityCallback callback, void* user_data)
 {
-    if (!owner || service_id.empty() || min_version == 0 || max_version == 0 || min_version > max_version ||
-        !callback)
+    if (!owner || service_id.empty() || min_version == 0 || max_version == 0 || min_version > max_version || !callback)
         return 0;
 
     uint64_t subscription = 0;
@@ -168,8 +164,8 @@ uint64_t ExtensionServiceRegistry::observe_service(const void* owner, const std:
         if (provider != providers_.end() && provider->second.version >= min_version &&
             provider->second.version <= max_version) {
             observer.notified_registration = provider->second.registration;
-            enqueue_locked({KUA_EXTENSION_SERVICE_AVAILABLE, provider->second.registration, subscription,
-                            service_id, provider->second.version},
+            enqueue_locked({KUA_EXTENSION_SERVICE_AVAILABLE, provider->second.registration, subscription, service_id,
+                            provider->second.version},
                            &should_dispatch);
         }
 
@@ -255,8 +251,7 @@ void ExtensionServiceRegistry::drain_notifications()
 
             if (notification.event_kind == KUA_EXTENSION_SERVICE_AVAILABLE) {
                 const auto provider = providers_.find(notification.service_id);
-                if (provider == providers_.end() ||
-                    provider->second.registration != notification.registration ||
+                if (provider == providers_.end() || provider->second.registration != notification.registration ||
                     provider->second.version != notification.service_version ||
                     observer->second.service_id != notification.service_id ||
                     notification.service_version < observer->second.min_version ||
@@ -290,8 +285,8 @@ void ExtensionServiceRegistry::drain_notifications()
                               notification.service_version, service_api, service_api_size, user_data);
         } else {
             try {
-                callback(notification.event_kind, notification.registration, notification.service_version,
-                         service_api, service_api_size, user_data);
+                callback(notification.event_kind, notification.registration, notification.service_version, service_api,
+                         service_api_size, user_data);
             } catch (...) {
                 // A service notification is an extension callback boundary.
                 // Never let an exception unwind through the KUA host.

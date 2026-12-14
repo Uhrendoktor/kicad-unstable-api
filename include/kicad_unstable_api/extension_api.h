@@ -3031,8 +3031,8 @@ typedef struct KUA_HostApi
      * @param service_version Nonzero API version published by the provider.
      * @param service_api Pointer to the provider-owned C function table; it must remain valid while registered.
      * @param service_api_size Nonzero byte size of the API table (maximum 1 MiB).
-     * @return Nonzero opaque registration token on success; returns 0 for invalid input, a duplicate service identifier,
-     * unavailable host context, or a call off the GUI thread.
+     * @return Nonzero opaque registration token on success; returns 0 for invalid input, a duplicate service
+     * identifier, unavailable host context, or a call off the GUI thread.
      */
     uint64_t (*service_register)(void* host_context, const char* service_id, uint32_t service_version,
                                  const void* service_api, uint32_t service_api_size);
@@ -3048,9 +3048,9 @@ typedef struct KUA_HostApi
     int32_t (*service_unregister)(void* host_context, uint64_t registration);
     /**
      * @brief Find a currently published service whose version is within an inclusive range.
-     * @details The returned API pointer is borrowed from the provider. To retain it safely, establish service_observe first
-     * and use its AVAILABLE/UNAVAILABLE callbacks to track the pointer lifetime. Without an observer, use the result
-     * immediately on the GUI thread and do not retain it across event-loop dispatch.
+     * @details The returned API pointer is borrowed from the provider. To retain it safely, establish service_observe
+     * first and use its AVAILABLE/UNAVAILABLE callbacks to track the pointer lifetime. Without an observer, use the
+     * result immediately on the GUI thread and do not retain it across event-loop dispatch.
      * @param host_context The unchanged extension-scoped host->user_data pointer.
      * @param service_id Exact, case-sensitive service identifier.
      * @param min_version Inclusive minimum compatible API version; must be nonzero.
@@ -3067,10 +3067,10 @@ typedef struct KUA_HostApi
                             uint32_t* service_api_size);
     /**
      * @brief Subscribe to current and future availability transitions for a version-compatible service.
-     * @details Notifications are synchronous on the editor GUI thread. If a compatible service is already registered, the callback receives AVAILABLE synchronously before this
-     * function returns. Otherwise a later registration emits AVAILABLE. Provider withdrawal emits UNAVAILABLE before
-     * provider-owned state is released. The AVAILABLE callback may therefore run before the caller stores the returned
-     * subscription token.
+     * @details Notifications are synchronous on the editor GUI thread. If a compatible service is already registered,
+     * the callback receives AVAILABLE synchronously before this function returns. Otherwise a later registration emits
+     * AVAILABLE. Provider withdrawal emits UNAVAILABLE before provider-owned state is released. The AVAILABLE callback
+     * may therefore run before the caller stores the returned subscription token.
      * @param host_context The unchanged extension-scoped host->user_data pointer.
      * @param service_id Exact, case-sensitive service identifier.
      * @param min_version Inclusive minimum compatible API version; must be nonzero.

@@ -42,9 +42,9 @@ void dispatch_service_availability(KUA_ExtensionServiceAvailabilityCallback call
                                    uint64_t registration, uint32_t service_version, const void* service_api,
                                    uint32_t service_api_size, void* user_data)
 {
-    kua::proxy_internal::detail::invoke_extension_callback(
-        "extension service availability", callback, event_kind, registration, service_version, service_api,
-        service_api_size, user_data);
+    kua::proxy_internal::detail::invoke_extension_callback("extension service availability", callback, event_kind,
+                                                           registration, service_version, service_api, service_api_size,
+                                                           user_data);
 }
 
 kua::proxy_internal::ExtensionServiceRegistry g_extension_services{&dispatch_service_availability};
@@ -210,8 +210,8 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         extension_host_api->user_data = host_context.get();
         g_live_extension_contexts.insert(host_context.get());
 
-        if (kua::proxy_internal::detail::invoke_extension_callback(
-                "initialize", api->initialize, extension_host_api.get()) == 0) {
+        if (kua::proxy_internal::detail::invoke_extension_callback("initialize", api->initialize,
+                                                                   extension_host_api.get()) == 0) {
             host_context->shutting_down = true;
             g_extension_services.unregister_owner_services(host_context.get());
             g_extension_services.remove_owner_observers(host_context.get());
@@ -222,8 +222,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         }
 
         const std::string extension_id = host_context->extension_id;
-        g_extensions.push_back(
-            {module.release(), api, std::move(extension_host_api), std::move(host_context)});
+        g_extensions.push_back({module.release(), api, std::move(extension_host_api), std::move(host_context)});
         log_runtime_message(1, ("Loaded extension: " + extension_id).c_str());
     }
 
@@ -261,9 +260,8 @@ uint64_t extension_service_register(void* host_context, const char* service_id, 
         return 0;
     ExtensionHostContext* context = resolve_extension_host_context(host_context);
     std::string identifier;
-    if (!context || !context->active || context->shutting_down ||
-        !copy_service_identifier(service_id, &identifier) || service_version == 0 || !service_api ||
-        service_api_size == 0 || service_api_size > 1024u * 1024u)
+    if (!context || !context->active || context->shutting_down || !copy_service_identifier(service_id, &identifier) ||
+        service_version == 0 || !service_api || service_api_size == 0 || service_api_size > 1024u * 1024u)
         return 0;
 
     return g_extension_services.register_service(context, identifier, service_version, service_api, service_api_size);
@@ -279,9 +277,9 @@ int32_t extension_service_unregister(void* host_context, uint64_t registration)
     return g_extension_services.unregister_service(context, registration) ? 1 : 0;
 }
 
-int32_t extension_service_find(void* host_context, const char* service_id, uint32_t min_version,
-                               uint32_t max_version, uint64_t* registration, uint32_t* service_version,
-                               const void** service_api, uint32_t* service_api_size)
+int32_t extension_service_find(void* host_context, const char* service_id, uint32_t min_version, uint32_t max_version,
+                               uint64_t* registration, uint32_t* service_version, const void** service_api,
+                               uint32_t* service_api_size)
 {
     if (registration)
         *registration = 0;
@@ -296,9 +294,9 @@ int32_t extension_service_find(void* host_context, const char* service_id, uint3
         return -1;
     ExtensionHostContext* context = resolve_extension_host_context(host_context);
     std::string identifier;
-    if (!context || !context->active || context->shutting_down ||
-        !registration || !service_version || !service_api || !service_api_size ||
-        !copy_service_identifier(service_id, &identifier) || !valid_service_version_range(min_version, max_version))
+    if (!context || !context->active || context->shutting_down || !registration || !service_version || !service_api ||
+        !service_api_size || !copy_service_identifier(service_id, &identifier) ||
+        !valid_service_version_range(min_version, max_version))
         return -1;
 
     ExtensionServiceLookup lookup{};
@@ -320,9 +318,8 @@ uint64_t extension_service_observe(void* host_context, const char* service_id, u
         return 0;
     ExtensionHostContext* context = resolve_extension_host_context(host_context);
     std::string identifier;
-    if (!context || !context->active || context->shutting_down ||
-        !copy_service_identifier(service_id, &identifier) || !valid_service_version_range(min_version, max_version) ||
-        !callback)
+    if (!context || !context->active || context->shutting_down || !copy_service_identifier(service_id, &identifier) ||
+        !valid_service_version_range(min_version, max_version) || !callback)
         return 0;
 
     return g_extension_services.observe_service(context, identifier, min_version, max_version, callback, user_data);

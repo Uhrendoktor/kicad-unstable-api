@@ -15,11 +15,11 @@ bool smoke_logging_enabled();
 void log_runtime_message(int level, const char* message);
 KUA_HostApi make_host_api();
 uint64_t extension_service_register(void* host_context, const char* service_id, uint32_t service_version,
-                                   const void* service_api, uint32_t service_api_size);
+                                    const void* service_api, uint32_t service_api_size);
 int32_t extension_service_unregister(void* host_context, uint64_t registration);
-int32_t extension_service_find(void* host_context, const char* service_id, uint32_t min_version,
-                               uint32_t max_version, uint64_t* registration, uint32_t* service_version,
-                               const void** service_api, uint32_t* service_api_size);
+int32_t extension_service_find(void* host_context, const char* service_id, uint32_t min_version, uint32_t max_version,
+                               uint64_t* registration, uint32_t* service_version, const void** service_api,
+                               uint32_t* service_api_size);
 uint64_t extension_service_observe(void* host_context, const char* service_id, uint32_t min_version,
                                    uint32_t max_version, KUA_ExtensionServiceAvailabilityCallback callback,
                                    void* user_data);
