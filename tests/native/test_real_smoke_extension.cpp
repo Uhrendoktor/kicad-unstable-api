@@ -382,14 +382,12 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
     if (ui_ok && context->editor_kind == KUA_EDITOR_SCHEMATIC && graceful_exit &&
         std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
-        const uint64_t first_handle =
-            state.host && state.host->ui_symbol_editor_open
-                ? state.host->ui_symbol_editor_open(document_view.frame_window)
-                : 0;
-        const uint64_t second_handle =
-            first_handle && state.host->ui_symbol_editor_open
-                ? state.host->ui_symbol_editor_open(document_view.frame_window)
-                : 0;
+        const uint64_t first_handle = state.host && state.host->ui_symbol_editor_open
+                                          ? state.host->ui_symbol_editor_open(document_view.frame_window)
+                                          : 0;
+        const uint64_t second_handle = first_handle && state.host->ui_symbol_editor_open
+                                           ? state.host->ui_symbol_editor_open(document_view.frame_window)
+                                           : 0;
         char symbol_class[128]{};
         const int32_t class_read =
             first_handle && state.host->ui_window_get_class_name
@@ -398,17 +396,15 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         const bool class_match =
             class_read > 0 && std::string(symbol_class).find("SYMBOL_EDIT_FRAME") != std::string::npos;
         const bool invalid_handle_rejected =
-            state.host && state.host->ui_symbol_editor_open &&
-            state.host->ui_symbol_editor_open(UINT64_MAX) == 0;
+            state.host && state.host->ui_symbol_editor_open && state.host->ui_symbol_editor_open(UINT64_MAX) == 0;
         const bool player_created = first_handle != 0;
         const bool player_reused = player_created && first_handle == second_handle;
         state.symbol_editor_open_handle = first_handle;
 
         char symbol_open_details[192]{};
         std::snprintf(symbol_open_details, sizeof(symbol_open_details),
-                      "opened=%d|reused=%d|class=%d|root=%d|invalids=%d",
-                      player_created ? 1 : 0, player_reused ? 1 : 0, class_match ? 1 : 0,
-                      first_handle ? 1 : 0, invalid_handle_rejected ? 1 : 0);
+                      "opened=%d|reused=%d|class=%d|root=%d|invalids=%d", player_created ? 1 : 0, player_reused ? 1 : 0,
+                      class_match ? 1 : 0, first_handle ? 1 : 0, invalid_handle_rejected ? 1 : 0);
         record(player_created && player_reused && class_match && invalid_handle_rejected
                    ? "symbol-editor-open-requested"
                    : "symbol-editor-open-failed",
