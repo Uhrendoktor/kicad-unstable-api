@@ -28,32 +28,22 @@ extern "C" {
      * @brief Snapshot of a registered KiCad editor context supplied to extension lifecycle callbacks.
      * @details Use in on_editor_window_created to identify the editor and obtain a borrowed native window root. Primary
      * Eeschema and PCB contexts also include their GAL canvas/view; the Symbol Editor context has null canvas/view
-     * fields. The structure and all native pointers are callback-scoped; copy scalar data and never retain the
-     * pointers.
+     * fields. The context contains only the editor kind and a borrowed KUA window handle.
+     */
+    /**
+     * @brief Identifies the editor delivered to an extension lifecycle callback.
+     * @details The editor is represented by its kind and a borrowed KUA handle
+     * for the root wxWindow. Use the C window capability for native window
+     * operations or the C++ SDK accessor to obtain a borrowed wxWindow* for
+     * plugin-owned wxWidgets UI. The handle is invalidated when the root
+     * window is destroyed.
      */
     typedef struct KUA_EditorContext
     {
-        /** @brief Size in bytes of this host-populated callback context; check it before reading fields. */
-        uint32_t struct_size;
-        /** @brief Editor identifier from KUA_EditorKind for the editor window represented by this callback. */
+        /** @brief Editor identifier from KUA_EditorKind. */
         uint32_t editor_kind;
-        /** @brief Native KiCad frame class identifier for this editor window; treat as an opaque KiCad ID unless using
-         * a matching KiCad build. */
-        int32_t class_id;
-        /** @brief Borrowed native editor root wxWindow pointer; valid only during this callback. Do not retain or
-         * dereference it through an unstable KiCad C++ ABI. */
-        void* frame;
-        /** @brief Borrowed KiCad program object pointer for this callback; treat as opaque and do not retain. */
-        void* program;
-        /** @brief Borrowed KiCad KIWAY pointer for this callback; treat as opaque and do not retain. */
-        void* kiway;
-        /* Borrowed, host-owned handles; valid only while the editor frame remains alive. */
-        /** @brief Borrowed native GAL canvas pointer for primary Eeschema/PCB contexts; null for Symbol Editor.
-         * Callback- scoped; do not retain it. */
-        void* canvas;
-        /** @brief Borrowed native GAL view pointer for primary Eeschema/PCB contexts; null for Symbol Editor. Callback-
-         * scoped; do not retain it. */
-        void* view;
+        /** @brief Borrowed KUA window handle for the editor root; owner-scoped and invalidated on destruction. */
+        uint64_t editor_window;
     } KUA_EditorContext;
 
 /**
@@ -265,7 +255,7 @@ typedef enum KUA_UiCanvasInputButton
 typedef struct KUA_UiCanvasInputEvent
 {
     /** @brief Size in bytes of this event snapshot. */
-    uint32_t struct_size;
+
     /** @brief KUA_UiCanvasInputEventKind value identifying the native event. */
     uint32_t event_kind;
     /** @brief Bitwise OR of KUA_UiCanvasInputModifier values active for the event. */
@@ -375,8 +365,6 @@ typedef enum KUA_UiActionToolbarState
  */
 typedef struct KUA_UiActionDescriptor
 {
-    /** @brief Set to sizeof(KUA_UiActionDescriptor) before calling ui_action_get_descriptor. */
-    uint32_t struct_size;
     /** @brief Native action scope from KUA_UiActionScope. */
     uint32_t scope;
     /** @brief KUA_UI_ACTION_FLAG_* bit mask. */
@@ -479,8 +467,6 @@ enum
  */
 typedef struct KUA_AuiPaneOptions
 {
-    /** @brief Caller-supplied input size; set to sizeof(KUA_AuiPaneOptions) before ui_aui_add_pane. */
-    uint32_t struct_size;
     /** @brief UTF-8 unique pane name within the AUI manager; used to identify serialized pane state. */
     const char* name;
     /** @brief Optional UTF-8 caption displayed by the native pane; NULL uses the pane name as the caption. */
@@ -525,8 +511,6 @@ typedef enum KUA_AuiInsertLevel
  */
 typedef struct KUA_AuiPaneState
 {
-    /** @brief Caller-supplied output capacity; set to sizeof(KUA_AuiPaneState) before ui_aui_get_pane_state. */
-    uint32_t struct_size;
     /** @brief 1 when wxAuiPaneInfo represents a valid managed pane; otherwise 0. */
     int32_t is_ok;
     /** @brief 1 when the pane is currently shown; otherwise 0. */
@@ -565,9 +549,6 @@ typedef struct KUA_AuiPaneState
  */
 typedef struct KUA_AuiPaneDetails
 {
-    /** @brief Caller-supplied output capacity; ui_aui_pane_get_details accepts the original prefix and writes appended
-     * fields only when covered by this size. */
-    uint32_t struct_size;
     /** @brief Preferred pane width in pixels; use -1 together with best_height=-1 for wxDefaultSize. */
     int32_t best_width;
     /** @brief Preferred pane height in pixels; use -1 together with best_width=-1 for wxDefaultSize. */
@@ -618,10 +599,9 @@ typedef struct KUA_AuiPaneDetails
     int32_t left_dockable;
     /** @brief 1 when the pane can dock at the right; otherwise 0. */
     int32_t right_dockable;
-    /* Appended fields; older callers may pass the original prefix struct_size. */
-    /** @brief Appended field: 1 when this pane is a toolbar; read only when struct_size includes this field. */
+    /** @brief Appended field: 1 when this pane is a toolbar; part of the fixed ABI v1 details snapshot. */
     int32_t is_toolbar;
-    /** @brief Appended field: 1 when the pane currently has an icon; read only when struct_size includes this field. */
+    /** @brief Appended field: 1 when the pane currently has an icon; part of the fixed ABI v1 details snapshot. */
     int32_t has_icon;
 } KUA_AuiPaneDetails;
 
@@ -632,20 +612,24 @@ typedef struct KUA_AuiPaneDetails
 /**
  * @brief Versioned function table exposing the native capabilities supplied by the KUA host.
  * @details The host passes a process-lifetime pointer to this table during extension initialization. Use it instead of
- * linking against KiCad/KUA C++ symbols. The table is append-only: check abi_version and struct_size before accessing
- * fields added after the version your extension targets. All UI/editor entries except log and post_to_gui
+ * linking against KiCad/KUA C++ symbols. The table is append-only: check abi_version before using the fixed layout. All UI/editor entries except log and post_to_gui
  * are GUI-thread-only. Handles are opaque and owner-scoped; output strings and return codes follow each
  * operation's documented contract. Integer results are operation-specific: status, boolean, count/index and
  * output-length functions do not share one universal success convention; consult the member contract and API
  * reference for its exact sentinels.
  */
-typedef struct KUA_HostApi
+
+/* Capability tables are fixed-layout for ABI v1 and are host-owned/read-only. */
+/**
+ * @brief Core capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+typedef struct KUA_CoreApi
 {
     /** @brief ABI version of this host function table; compare with KUA_EXTENSION_ABI_V1 before using it. */
     uint32_t abi_version;
-    /** @brief Size in bytes of this host-populated function table; check it before accessing appended function
-     * pointers. */
-    uint32_t struct_size;
     /** @brief UTF-8 identifier for the host proxy build; read-only and host-owned. */
     const char* host_build_tag;
     /** @brief Editor identifier from KUA_EditorKind for the current callback or host instance. */
@@ -659,6 +643,16 @@ typedef struct KUA_HostApi
      * @return No value.
      */
     void (*log)(int32_t level, const char* message);
+} KUA_CoreApi;
+
+/**
+ * @brief Dispatch capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+typedef struct KUA_DispatchApi
+{
     /**
      * @brief Schedule an extension callback to run on the editor GUI thread.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
@@ -669,102 +663,338 @@ typedef struct KUA_HostApi
      * or GUI callback dispatch has been disabled during shutdown. This entry does not return `-1`.
      */
     int32_t (*post_to_gui)(KUA_GuiCallback callback, void* user_data);
-    /* Appended ABI v1 capabilities; check struct_size before reading these fields. */
-    /**
-     * @brief Create an overlay on the supplied frame/canvas/view tuple. The host validates that all three pointers
-     * still belong to the same registered editor frame.
-     * @param frame Borrowed native editor-frame pointer from the current KUA_EditorContext; it must match canvas and
-     * view.
-     * @param canvas Borrowed native canvas/view pointer from the current KUA_EditorContext; valid only while its editor
-     * frame remains alive.
-     * @param view Borrowed native canvas/view pointer from the current KUA_EditorContext; valid only while its editor
-     * frame remains alive.
-     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
-     * wrapped. The handle is editor/owner scoped.
-     */
-    uint64_t (*overlay_create)(void* frame, void* canvas, void* view);
-    /**
-     * @brief Remove and release an overlay handle.
-     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*overlay_destroy)(uint64_t overlay);
-    /**
-     * @brief Remove all geometry from an overlay without destroying it.
-     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*overlay_clear)(uint64_t overlay);
-    /**
-     * @brief Set stroke/fill RGBA values, line width and enable flags.
-     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param stroke_r RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param stroke_g RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param stroke_b RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param stroke_a RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param fill_r RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param fill_g RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param fill_b RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param fill_a RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param line_width Non-negative stroke width in KiCad world coordinates (internal units, IU).
-     * @param stroke_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true
-     * unless this operation documents a stricter convention.
-     * @param fill_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true
-     * unless this operation documents a stricter convention.
-     * @return Returns `1` after applying the style and refreshing the canvas; returns `-1` for a negative line width,
-     * an RGBA component outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`.
-     */
-    int32_t (*overlay_set_style)(uint64_t overlay,
-                                 double stroke_r, double stroke_g, double stroke_b, double stroke_a,
-                                 double fill_r, double fill_g, double fill_b, double fill_a,
-                                 double line_width, int32_t stroke_enabled, int32_t fill_enabled);
-    /**
-     * @brief Draw a line between two world-coordinate points.
-     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param x1 X coordinate in KiCad world space (IU).
-     * @param y1 Y coordinate in KiCad world space (IU).
-     * @param x2 X coordinate in KiCad world space (IU).
-     * @param y2 Y coordinate in KiCad world space (IU).
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*overlay_line)(uint64_t overlay, double x1, double y1, double x2, double y2);
-    /**
-     * @brief Draw a circle in world coordinates.
-     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param cx X coordinate in KiCad world space (IU).
-     * @param cy Y coordinate in KiCad world space (IU).
-     * @param radius Non-negative radius in KiCad world coordinates (IU).
-     * @return Returns `1` after adding the circle and refreshing the canvas; returns `-1` for a negative radius or an
-     * unresolved overlay/canvas. It never returns `0`.
-     */
-    int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
-    /**
-     * @brief Draw a rectangle from two world-coordinate corners.
-     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param x1 X coordinate in KiCad world space (IU).
-     * @param y1 Y coordinate in KiCad world space (IU).
-     * @param x2 X coordinate in KiCad world space (IU).
-     * @param y2 Y coordinate in KiCad world space (IU).
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*overlay_rectangle)(uint64_t overlay, double x1, double y1, double x2, double y2);
+} KUA_DispatchApi;
 
-    /* Native wxWidgets/KiCad UI bindings. Opaque handles are GUI-thread-only. */
-    /* Wraps a borrowed wxWindow owned by one of the registered KiCad editor frames. */
+/**
+ * @brief Editor capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+typedef struct KUA_EditorApi
+{
+    /**
+     * @brief Return required UTF-8 path length and copy a truncated active-document path when a buffer is supplied.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
+     * form permits it.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
+     * writes a C string.
+     * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
+     * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
+     */
+    int32_t (*ui_document_get_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
+    /**
+     * @brief Query the active editor document's modified state.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the document has unsaved changes, `0` when it is clean, and `-1` when the editor
+     * frame/screen cannot be resolved or the call is made from the wrong thread.
+     */
+    int32_t (*ui_document_is_modified)(uint64_t editor_frame);
+    /**
+     * @brief Copy the unique active schematic sheet-instance path to a UTF-8 buffer.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
+     * form permits it.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
+     * writes a C string.
+     * @return Returns the required UTF-8 byte length excluding the terminating NUL; a null buffer with zero capacity is
+     * a valid length query. Returns `-1` for an invalid buffer/capacity or editor handle, a non-schematic editor, an
+     * empty/ambiguous sheet-instance path, or a calling-thread violation.
+     */
+    int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer,
+                                                    uint32_t capacity);
+    /**
+     * @brief Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @param footprint_count Required output pointer for a 64-bit count or handle result.
+     * @param track_item_count Required output pointer for a 64-bit count or handle result.
+     * @param drawing_count Required output pointer for a 64-bit count or handle result.
+     * @param zone_count Required output pointer for a 64-bit count or handle result.
+     * @return 1 when all four output counts are written; -1 for Eeschema, invalid pointers, frame or thread.
+     */
+    int32_t (*ui_board_get_item_counts)(uint64_t editor_frame,
+                                        uint64_t* footprint_count,
+                                        uint64_t* track_item_count,
+                                        uint64_t* drawing_count,
+                                        uint64_t* zone_count);
+    /**
+     * @brief Return the active native selection count.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
+     * represented.
+     */
+    int32_t (*ui_selection_get_count)(uint64_t editor_frame);
+    /**
+     * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @param index Zero-based index into the editor's current native selection; the value must be less than the
+     * selection count.
+     * @param item_uuid Required destination buffer for a UTF-8 selection identity field. Its matching capacity includes
+     * the NUL; all output buffers must be large enough before any are written.
+     * @param item_uuid_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
+     * operation writes a C string.
+     * @param item_class Required destination buffer for a UTF-8 selection identity field. Its matching capacity
+     * includes the NUL; all output buffers must be large enough before any are written.
+     * @param item_class_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
+     * operation writes a C string.
+     * @param document_uuid Required destination buffer for a UTF-8 selection identity field. Its matching capacity
+     * includes the NUL; all output buffers must be large enough before any are written.
+     * @param document_uuid_capacity Destination buffer capacity in bytes, including space for the terminating NUL when
+     * the operation writes a C string.
+     * @param sheet_path Required destination buffer for a UTF-8 selection identity field. Its matching capacity
+     * includes the NUL; all output buffers must be large enough before any are written.
+     * @param sheet_path_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
+     * operation writes a C string.
+     * @return Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output
+     * buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic
+     * sheet-instance path. This member does not use `0`.
+     */
+    int32_t (*ui_selection_get_item_identity)(
+        uint64_t editor_frame, uint32_t index,
+        char* item_uuid, uint32_t item_uuid_capacity,
+        char* item_class, uint32_t item_class_capacity,
+        char* document_uuid, uint32_t document_uuid_capacity,
+        char* sheet_path, uint32_t sheet_path_capacity);
+    /**
+     * @brief Subscribe to coalesced native selection-snapshot changes for one editor frame.
+     * @details While at least one observer is active, the host samples selected item UUID/pointer identities and
+     * KiCad's primary (last-added) selected item every 100 ms on the GUI thread. It emits KUA_UI_SELECTION_CHANGED when
+     * that snapshot differs from the previous sample. Several changes inside one interval may coalesce; a change that
+     * is reverted before the next sample is not reported. This is not a TOOL_MANAGER message subscription and does not
+     * distinguish point-selected, added, removed, cleared or property-modified events. It never mutates selection or
+     * consumes editor input. The callback may unregister itself or other observers; the host snapshots tokens and
+     * rechecks them before each callback. The timer stops after the last unsubscription and when frame close begins
+     * (even if the close is later vetoed), before KiCad document teardown; a still-open frame must re-subscribe. It
+     * also stops on frame destruction.
+     * @param editor_frame Live primary editor-frame handle.
+     * @param callback Extension callback for KUA_UI_SELECTION_CHANGED. Query ui_selection_get_count() and
+     * ui_selection_get_item_identity() during the callback to read the current copied selection snapshot.
+     * @param user_data Extension-owned context pointer passed unchanged to each notification. Callbacks may occur
+     * repeatedly while subscribed. Keep it alive until unobserve and any callback already in progress has returned;
+     * frame close and destruction also revoke the token.
+     * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
+     * or a call off the GUI thread.
+     */
+    uint64_t (*ui_selection_observe)(uint64_t editor_frame, KUA_UiSelectionEventCallback callback, void* user_data);
+    /**
+     * @brief Remove a native selection observer token.
+     * @param observer_token Live token returned by ui_selection_observe().
+     * @return Returns 1 when the observer is removed; returns -1 for an unknown/stale token or a call off the GUI
+     * thread. It never returns 0.
+     */
+    int32_t (*ui_selection_unobserve)(uint64_t observer_token);
+    /**
+     * @brief Return the root UUID of the active editor document, independent of selection.
+     * @details Eeschema returns the root schematic screen UUID (the first UUID of a non-root sheet instance); PCB
+     * Editor returns the active BOARD UUID. Pair this value with the supplied editor-frame handle to distinguish the
+     * same document opened in multiple editor frames. The UUID is a copied value, not a document handle. UTF-8
+     * length/copy semantics match ui_document_get_path(): a null buffer with zero capacity is a valid length query, and
+     * a supplied buffer is NUL-terminated and truncated to capacity minus one.
+     * @param editor_frame Live primary editor-frame handle for the document to identify.
+     * @param document_uuid Optional UTF-8 output buffer for the root document UUID; NULL is allowed only with capacity
+     * 0.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL.
+     * @return Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length
+     * query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns -1 for an invalid
+     * frame, unavailable document UUID, a null buffer with nonzero capacity, or a calling-thread violation.
+     */
+    int32_t (*ui_document_get_identity)(uint64_t editor_frame, char* document_uuid, uint32_t capacity);
+    /**
+     * @brief Copy the native bounding box of one selected item in world-space internal units (IU).
+     * @details The item is resolved from the current native selection at the supplied zero-based index. No EDA_ITEM
+     * pointer or KiCad geometry object crosses the C ABI. If the item's GetBoundingBox() is uninitialized,
+     * has_bounds is written as 0 and all four coordinates are written as 0.0; otherwise has_bounds is 1 and the
+     * left/top/right/bottom coordinates are copied from the native BOX2I. Output pointers must refer to distinct,
+     * non-overlapping storage; no output is modified on failure.
+     * @param editor_frame Live primary editor-frame handle for the selection to query.
+     * @param index Zero-based index into the editor's current native selection.
+     * @param has_bounds Required output receiving 1 when the item has a valid geometric bounding box, otherwise 0.
+     * @param left Required output receiving the left world-space coordinate in internal units (IU).
+     * @param top Required output receiving the top world-space coordinate in internal units (IU).
+     * @param right Required output receiving the right world-space coordinate in internal units (IU).
+     * @param bottom Required output receiving the bottom world-space coordinate in internal units (IU).
+     * @return Returns 1 after copying the selected item's bounds-availability flag and all four world-space IU
+     * coordinates; items without an initialized native bounding box receive has_bounds=0 and zero coordinates.
+     * Returns -1 for invalid arguments, editor/selection handles, an invalid index/item, overlapping output storage,
+     * or a calling-thread violation. No output is modified on failure.
+     */
+    int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index, int32_t* has_bounds, double* left,
+                                            double* top, double* right, double* bottom);
+    /**
+     * @brief Set one native item's selected state using its document-scoped UUID.
+     * @details The document UUID must match the root schematic/board identity. Eeschema also requires the full,
+     * unambiguous sheet-instance path, and the item must belong to the currently displayed sheet; PCB Editor
+     * requires an empty sheet_path. The host updates the native SELECTION group, SELECTED flags, and GAL highlight
+     * visibility. It does not invoke the native selection tool, dispatch TOOL_MANAGER item-selection events, or
+     * enter/exit group editing; use ui_selection_observe() to receive coalesced snapshots of the resulting
+     * selection state. Repeating the current selected state is successful and does not add a duplicate selection.
+     * @param editor_frame Live primary editor-frame handle for the owning document.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @param item_uuid KIID of an item in the supplied document and sheet. In PCB Editor, the root BOARD UUID is
+     * also accepted as a selection target when the board has no child items.
+     * @param selected Set to 1 to select the item or 0 to remove it from the selection.
+     * @return Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found,
+     * and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable
+     * editor view, or a calling-thread violation.
+     */
+    int32_t (*ui_selection_set_item_selected)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                              const char* item_uuid, int32_t selected);
+    /**
+     * @brief Clear the active native selection for one document and sheet context.
+     * @details The document UUID must match the root schematic/board identity. Eeschema requires the full active
+     * sheet-instance path; PCB Editor requires an empty sheet_path. The host clears selected flags, selection-group
+     * membership, and GAL highlight visibility, then resets hover state. It does not invoke the native selection
+     * tool, dispatch the TOOL_MANAGER cleared-selection event, reset tool-specific reference/anchor or
+     * group-editing state, or hide the PCB local ratsnest; use ui_selection_observe() to receive the resulting
+     * coalesced snapshot.
+     * @param editor_frame Live primary editor-frame handle for the owning document.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @return Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched
+     * document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation.
+     */
+    int32_t (*ui_selection_clear)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path);
+    /**
+     * @brief Open or activate the native Symbol Editor owned by a primary Eeschema frame.
+     * @details Resolves the owning frame's KIWAY internally and uses KiCad's native player
+     * creation/reuse path. The returned opaque root handle is stable for that live Symbol
+     * Editor window; repeated calls from the same project return the same handle. The host
+     * shows, raises and focuses the player. This does not load or select a library symbol.
+     * This operation is GUI-thread-only and is unavailable from PCB Editor.
+     * @param eeschema_frame Live primary Eeschema root handle, not a child-window handle.
+     * @return Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary
+     * Eeschema frame; repeated calls in that project return the same handle. Returns 0 for PCB Editor,
+     * invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread.
+     */
+    uint64_t (*ui_symbol_editor_open)(uint64_t eeschema_frame);
+    /**
+     * @brief Focus a native item by UUID within its owning document and active sheet context.
+     * @details Resolves the item from the live board or active schematic screen, obtains its native bounding box,
+     * and fits that world-space rectangle into the primary editor's GAL viewport. Eeschema requires the exact full
+     * KIID path of the currently displayed sheet instance; PCB Editor requires an empty sheet_path. The operation
+     * changes only the view: it does not select the item, modify the document, or switch to another sheet.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @param item_uuid KIID of an item in the supplied document and active sheet.
+     * @param margin_fraction Fraction of canvas width and height retained as padding on each side; finite and in
+     * [0, 0.5).
+     * @return Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found
+     * or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched
+     * document or sheet, an unavailable frame/view/canvas, or a calling-thread violation.
+     */
+    int32_t (*ui_document_focus_item)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                      const char* item_uuid, double margin_fraction);
+    /**
+     * @brief Focus multiple native items by UUID within one document and active sheet context.
+     * @details Resolves every UUID from the live board or active schematic screen, unions their native bounding boxes,
+     * and fits the combined world-space rectangle into the primary editor's GAL viewport. Eeschema requires the exact
+     * full KIID path of the currently displayed sheet instance; PCB Editor requires an empty sheet_path. The input
+     * count must be between 1 and 256 inclusive. Duplicate UUIDs are harmless. Resolution is all-or-nothing: if any
+     * well-formed UUID is not found or any item has no usable non-degenerate bounds, the function returns 0 without
+     * changing the view. Invalid arguments, malformed UUIDs, a mismatched document/sheet, unavailable frame/view/canvas
+     * or a calling-thread violation return -1. This operation changes only the view; it does not select items, modify
+     * the document, or switch to another sheet.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @param item_uuids Array of item UUID strings; each entry must be non-null and syntactically valid.
+     * @param item_count Number of UUID entries; must be in [1, 256].
+     * @param margin_fraction Fraction of canvas width and height retained as padding on each side; finite and in
+     * [0, 0.5).
+     * @return Returns 1 after fitting the union of all requested item bounds and refreshing the view; returns 0
+     * when any well-formed item UUID is not found or any item has no usable non-degenerate bounds; returns -1 for
+     * invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a
+     * calling-thread violation.
+     */
+    int32_t (*ui_document_focus_items)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                       const char* const* item_uuids, uint32_t item_count, double margin_fraction);
+    /**
+     * @brief Copy the native runtime class name for a UUID-resolved document item.
+     * @details Resolves the item in the live board or active schematic screen and returns only its copied class name.
+     * Eeschema requires the exact full KIID path of the currently displayed sheet instance; PCB Editor requires an
+     * empty sheet_path. The function does not change selection, the active view or document-modified state. A null
+     * buffer with zero capacity is a valid length query; a supplied buffer is NUL-terminated and truncated to capacity
+     * minus one. No native item pointer or class object crosses the C ABI.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @param item_uuid KIID of an item in the supplied document and active sheet.
+     * @param buffer Optional UTF-8 output buffer; pass null only when capacity is zero.
+     * @param capacity Output buffer capacity in bytes, including the terminating NUL.
+     * @return Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length
+     * query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns 0 when a well-formed
+     * UUID is not found in the active document/sheet, without modifying the buffer. Returns -1 for invalid
+     * arguments/UUID/buffer, a mismatched document or sheet, an unavailable frame, or a calling-thread violation.
+     */
+    int32_t (*ui_document_get_item_class)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                          const char* item_uuid, char* buffer, uint32_t capacity);
+    /**
+     * @brief Count actions registered by the native editor KIFACE.
+     * @details Uses the proxy's existing virtual KIFACE::GetActions() forwarding path. It reads only the action list
+     * for the KIFACE that owns editor_frame; it does not call ACTION_MANAGER registry methods or retain action
+     * pointers. Null entries are ignored and repeated pointers are included once, preserving first-occurrence order.
+     * Indexes address this filtered snapshot and are for immediate enumeration only, not persistent action identifiers.
+     * @param editor_frame Live primary Eeschema/PCB editor-frame handle belonging to this KIFACE.
+     * @return Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is
+     * valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the
+     * GUI thread.
+     */
+    int32_t (*ui_action_get_count)(uint64_t editor_frame);
+    /**
+     * @brief Copy one registered native action's inline metadata by index.
+     * @details The action name and optional action-group name are copied as complete UTF-8 strings; an action without
+     * a group returns an empty group string. All other metadata is copied into KUA_UiActionDescriptor. The caller
+     * must provide a writable KUA_UiActionDescriptor. A too-small buffer or invalid
+     * descriptor does not modify any output. This function intentionally omits non-inline translated menu labels,
+     * tooltips/descriptions, ki::any parameters, native pointers, execution and toolbar mutation.
+     * @param editor_frame Live primary Eeschema/PCB editor-frame handle belonging to this KIFACE.
+     * @param index Zero-based index in the current filtered KIFACE::GetActions() snapshot (null entries and duplicate
+     * pointers are ignored).
+     * @param descriptor Caller-owned output descriptor with storage for the complete fixed v1 descriptor.
+     * @param action_name Buffer receiving the UTF-8 action name; must fit the complete string and NUL terminator.
+     * @param action_name_capacity Capacity of action_name in bytes, including NUL.
+     * @param action_group Buffer receiving the UTF-8 action-group name or an empty string when no group is set.
+     * @param action_group_capacity Capacity of action_group in bytes, including NUL.
+     * @return Returns 1 after copying one descriptor and both UTF-8 strings, 0 when the index is outside the
+     * current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs,
+     * insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on
+     * failure.
+     */
+    int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
+                                        char* action_name, uint32_t action_name_capacity, char* action_group,
+                                        uint32_t action_group_capacity);
+} KUA_EditorApi;
+
+/**
+ * @brief Windows capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+typedef struct KUA_WindowsApi
+{
+    /**
+     * @brief Obtain a borrowed native wxWindow for C++ UI integration.
+     * @details This is the only native-object accessor in the C++ interop
+     * surface. C++ extensions may obtain the wxWidgets object represented by
+     * a live KUA window handle. The returned pointer is borrowed, must not be
+     * deleted, and is valid only while the native window is alive. C
+     * extensions must not dereference this pointer. The C++ SDK exposes it as
+     * wxWindow*; the extension must use the wxWidgets runtime loaded by KiCad.
+     * @param window_handle Live KUA window handle belonging to this editor.
+     * @return Borrowed wxWindow pointer, or NULL for an invalid/stale handle
+     * or a call from the wrong thread.
+     */
+    void* (*ui_window_get_native_window)(uint64_t window_handle);
     /**
      * @brief Wrap a borrowed native wxWindow in a frame-scoped opaque handle.
      * @param borrowed_native_window Borrowed native wxWindow pointer owned by a registered primary editor frame or
@@ -903,7 +1133,6 @@ typedef struct KUA_HostApi
      * window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
      */
     int32_t (*ui_window_layout)(uint64_t window);
-
     /**
      * @brief Append a page window to a native wxNotebook.
      * @param notebook Live notebook handle.
@@ -975,7 +1204,258 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_notebook_get_page_text)(uint64_t notebook, uint32_t index,
                                          char* buffer, uint32_t capacity);
+    /**
+     * @brief Enumerate top-level windows associated with an editor frame; returns the total count and writes up to
+     * capacity handles.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @param handles Optional output array receiving up to capacity opaque handles; pass NULL to query only the total
+     * count where supported.
+     * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element
+     * count, not a byte count.
+     * @return Total number of matching windows, while up to capacity handles are written; returns -1 for invalid
+     * arguments or frame.
+     */
+    int32_t (*ui_window_get_top_level_windows)(uint64_t editor_frame,
+                                               uint64_t* handles, uint32_t capacity);
+    /**
+     * @brief Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
+     * must obey the callback threading and lifetime contract.
+     * @param user_data Extension-owned context pointer passed unchanged to window lifecycle notifications. Keep it
+     * alive until the observer is removed or its editor frame is destroyed; notifications may occur repeatedly.
+     * @return Nonzero observer token on success; zero when the frame or callback is invalid.
+     */
+    uint64_t (*ui_window_observe)(uint64_t editor_frame,
+                                  KUA_UiWindowEventCallback callback, void* user_data);
+    /**
+     * @brief Remove a window lifecycle observer token.
+     * @param observer Opaque observer handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_window_unobserve)(uint64_t observer);
+    /**
+     * @brief Set the wxTextCtrl text value.
+     * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
+     * and belong to the same editor context as the other handles in this call.
+     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_text_ctrl_set_value)(uint64_t text_ctrl, const char* value);
+    /**
+     * @brief Copy the current wxTextCtrl text into a bounded UTF-8 buffer.
+     * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
+     * and belong to the same editor context as the other handles in this call.
+     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
+     * form permits it.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
+     * writes a C string.
+     * @return Returns `1` after writing the text (truncated to fit when necessary); returns `-1` for an invalid
+     * buffer/capacity, handle, native type, or calling-thread violation.
+     */
+    int32_t (*ui_text_ctrl_get_value)(uint64_t text_ctrl, char* buffer, uint32_t capacity);
+    /**
+     * @brief Set the checkbox state; any nonzero value means checked.
+     * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
+     * and belong to the same editor context as the other handles in this call.
+     * @param checked Boolean value represented as int32_t; zero means false and any nonzero value means true unless
+     * this operation documents a stricter convention.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_check_box_set_value)(uint64_t check_box, int32_t checked);
+    /**
+     * @brief Read the checked state of a wxCheckBox.
+     * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
+     * and belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when checked, `0` when unchecked, and `-1` when the handle is invalid, does not resolve to a
+     * wxCheckBox, or is called from the wrong thread.
+     */
+    int32_t (*ui_check_box_get_value)(uint64_t check_box);
+    /**
+     * @brief Append a UTF-8 item to a wxChoice.
+     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param item UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` when wxChoice::Append accepts the item; returns `-1` for an invalid item string, handle,
+     * native type, or calling-thread violation.
+     */
+    int32_t (*ui_choice_append)(uint64_t choice, const char* item);
+    /**
+     * @brief Remove all items from a wxChoice.
+     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_choice_clear)(uint64_t choice);
+    /**
+     * @brief Return the item count, or -1 for an invalid handle/type or count overflow.
+     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
+     * represented.
+     */
+    int32_t (*ui_choice_get_count)(uint64_t choice);
+    /**
+     * @brief Select an item by index; -1 (wxNOT_FOUND) clears the selection.
+     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param selection Zero-based selected item index; -1 clears the selection where supported.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_choice_set_selection)(uint64_t choice, int32_t selection);
+    /**
+     * @brief Get the zero-based selected item index in a wxChoice.
+     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns the selected zero-based index; returns `-1` when no item is selected or the handle is invalid, is
+     * not a wxChoice, or is accessed from the wrong thread.
+     */
+    int32_t (*ui_choice_get_selection)(uint64_t choice);
+    /**
+     * @brief Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string.
+     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
+     * form permits it.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
+     * writes a C string.
+     * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
+     * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
+     * use `0`.
+     */
+    int32_t (*ui_choice_get_string_selection)(uint64_t choice,
+                                              char* buffer, uint32_t capacity);
+    /**
+     * @brief Enable or disable the native wxWindow.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless
+     * this operation documents a stricter convention.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_window_enable)(uint64_t window, int32_t enabled);
+    /**
+     * @brief Raise the native wxWindow above sibling windows.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_window_raise)(uint64_t window);
+    /**
+     * @brief Set native keyboard focus to the wxWindow.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_window_set_focus)(uint64_t window);
+    /**
+     * @brief Set the native wxWindow size in pixels; negative dimensions are rejected.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param width Non-negative window width in screen pixels.
+     * @param height Non-negative window height in screen pixels.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
+    /**
+     * @brief Read the native wxWindow size in pixels into two required output pointers.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param width Required output pointer receiving the resulting width in screen pixels.
+     * @param height Required output pointer receiving the resulting height in screen pixels.
+     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
+     * non-finite native results.
+     */
+    int32_t (*ui_window_get_size)(uint64_t window, int32_t* width, int32_t* height);
+    /**
+     * @brief Move the native wxWindow to the supplied position in its parent's coordinate system.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param x Window X position in the parent window's coordinate system, in pixels.
+     * @param y Window Y position in the parent window's coordinate system, in pixels.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
+    /**
+     * @brief Read the native wxWindow position in its parent's coordinate system into two required output pointers.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param x Required output pointer receiving the window's X position in its parent's coordinate system, in pixels.
+     * @param y Required output pointer receiving the window's Y position in its parent's coordinate system, in pixels.
+     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
+     * non-finite native results.
+     */
+    int32_t (*ui_window_get_position)(uint64_t window, int32_t* x, int32_t* y);
+    /**
+     * @brief Return a borrowed opaque handle for a page window by index.
+     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param index Zero-based index into the current native collection; validity depends on its current item count.
+     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
+     * wrapped. The handle is editor/owner scoped.
+     */
+    uint64_t (*ui_notebook_get_page)(uint64_t notebook, uint32_t index);
+    /**
+     * @brief Get the currently selected zero-based notebook page.
+     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns the selected zero-based page index; returns `wxNOT_FOUND` (`-1`) when no page is selected or the
+     * handle is invalid/not a wxNotebook.
+     */
+    int32_t (*ui_notebook_get_selection)(uint64_t notebook);
+    /**
+     * @brief Change a page label.
+     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param index Zero-based index into the current native collection; validity depends on its current item count.
+     * @param text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` when the native operation succeeds, `0` when wxNotebook::SetPageText() returns false, and
+     * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     */
+    int32_t (*ui_notebook_set_page_text)(uint64_t notebook, uint32_t index,
+                                         const char* text);
+    /**
+     * @brief Delete a page from a notebook and destroy its native window.
+     * @param notebook Live notebook handle.
+     * @param index Zero-based index in the current range `0..page_count-1`.
+     * @return Returns `1` when wxNotebook::DeletePage() succeeds and the page's window-destroy hook invalidates its
+     * KUA handles, and `0` when the native call returns false; returns `-1` for an invalid notebook handle/type, an
+     * index outside the current page range, or a call off the GUI thread.
+     */
+    int32_t (*ui_notebook_delete_page)(uint64_t notebook, uint32_t index);
+} KUA_WindowsApi;
 
+/**
+ * @brief Menus capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+typedef struct KUA_MenusApi
+{
     /**
      * @brief Return the editor's native menu-bar handle.
      * @param frame Opaque frame handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -1060,385 +1540,6 @@ typedef struct KUA_HostApi
      * not use `0`.
      */
     int32_t (*ui_menu_unbind)(uint64_t binding);
-
-    /**
-     * @brief Return a borrowed AUI manager handle for the managed window.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
-     * wrapped. The handle is editor/owner scoped.
-     */
-    uint64_t (*ui_aui_get_manager)(uint64_t window);
-    /**
-     * @brief Add an existing window as a pane using a size-versioned options struct.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param options Required input KUA_AuiPaneOptions structure; set struct_size to sizeof(KUA_AuiPaneOptions).
-     * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::AddPane() returns false, and `-1`
-     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
-    int32_t (*ui_aui_add_pane)(uint64_t manager, uint64_t window,
-                               const KUA_AuiPaneOptions* options);
-    /**
-     * @brief Detach a pane from the AUI manager.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::DetachPane() returns false, and
-     * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
-    int32_t (*ui_aui_detach_pane)(uint64_t manager, uint64_t window);
-    /**
-     * @brief Apply pending AUI layout changes.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_aui_update)(uint64_t manager);
-
-    /**
-     * @brief Return the editor's borrowed native Properties panel handle.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
-     * wrapped. The handle is editor/owner scoped.
-     */
-    uint64_t (*ui_properties_get_panel)(uint64_t editor_frame);
-    /**
-     * @brief Return the borrowed wxPropertyGrid handle contained by a Properties panel.
-     * @param properties_panel Opaque properties panel handle acquired from the corresponding KUA getter/creator; it
-     * must be live and belong to the same editor context as the other handles in this call.
-     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
-     * wrapped. The handle is editor/owner scoped.
-     */
-    uint64_t (*ui_properties_get_grid)(uint64_t properties_panel);
-    /**
-     * @brief Append a string property.
-     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
-     * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_property_grid_append_string)(uint64_t grid, const char* label,
-                                              const char* name, const char* value);
-    /**
-     * @brief Append a Boolean property.
-     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
-     * resource.
-     * @param value Boolean property value; zero means false and any nonzero value means true.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_property_grid_append_bool)(uint64_t grid, const char* label,
-                                            const char* name, int32_t value);
-    /**
-     * @brief Append an integer property after checking the native long range.
-     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
-     * resource.
-     * @param value Signed 64-bit integer property value; it must fit the platform's native `long` range.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_property_grid_append_int)(uint64_t grid, const char* label,
-                                           const char* name, int64_t value);
-    /**
-     * @brief Append a finite floating-point property.
-     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
-     * resource.
-     * @param value Floating-point property value; it must be finite.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_property_grid_append_float)(uint64_t grid, const char* label,
-                                             const char* name, double value);
-    /**
-     * @brief Set a property's string value.
-     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
-     * resource.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_property_grid_set_string)(uint64_t grid, const char* name, const char* value);
-    /**
-     * @brief Copy the property's displayed value to a bounded UTF-8 buffer.
-     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
-     * resource.
-     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
-     * form permits it.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
-     * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
-     * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
-     * use `0`.
-     */
-    int32_t (*ui_property_grid_get_string)(uint64_t grid, const char* name,
-                                           char* buffer, uint32_t capacity);
-    /**
-     * @brief Delete a property row; returns 0 when the named property is absent.
-     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
-     * resource.
-     * @return Returns `1` when the named property is deleted, `0` when the property name is valid but no such property
-     * exists, and `-1` for invalid arguments, grid handles, or calling-thread violations.
-     */
-    int32_t (*ui_property_grid_delete)(uint64_t grid, const char* name);
-
-    /* Appended v1 extensions: keep all earlier KUA_HostApi offsets stable. */
-    /* Top-level windows owned by this editor and lifecycle notifications for native dialogs. */
-    /* Returns the total count; fills up to capacity handles when handles is non-null. */
-    /**
-     * @brief Enumerate top-level windows associated with an editor frame; returns the total count and writes up to
-     * capacity handles.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param handles Optional output array receiving up to capacity opaque handles; pass NULL to query only the total
-     * count where supported.
-     * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element
-     * count, not a byte count.
-     * @return Total number of matching windows, while up to capacity handles are written; returns -1 for invalid
-     * arguments or frame.
-     */
-    int32_t (*ui_window_get_top_level_windows)(uint64_t editor_frame,
-                                               uint64_t* handles, uint32_t capacity);
-    /* Observe top-level/child windows whose parent chain reaches editor_frame. */
-    /**
-     * @brief Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
-     * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to window lifecycle notifications. Keep it
-     * alive until the observer is removed or its editor frame is destroyed; notifications may occur repeatedly.
-     * @return Nonzero observer token on success; zero when the frame or callback is invalid.
-     */
-    uint64_t (*ui_window_observe)(uint64_t editor_frame,
-                                  KUA_UiWindowEventCallback callback, void* user_data);
-    /**
-     * @brief Remove a window lifecycle observer token.
-     * @param observer Opaque observer handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_window_unobserve)(uint64_t observer);
-
-    /* Appended native-control and common wxWindow operations; earlier offsets stay fixed. */
-    /* Each control operation rejects a stale handle or a handle of the wrong wx class. */
-    /* Text getters write UTF-8, NUL-terminated when capacity > 0; success is 1, failure -1. */
-    /**
-     * @brief Set the wxTextCtrl text value.
-     * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
-     * and belong to the same editor context as the other handles in this call.
-     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_text_ctrl_set_value)(uint64_t text_ctrl, const char* value);
-    /**
-     * @brief Copy the current wxTextCtrl text into a bounded UTF-8 buffer.
-     * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
-     * and belong to the same editor context as the other handles in this call.
-     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
-     * form permits it.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
-     * @return Returns `1` after writing the text (truncated to fit when necessary); returns `-1` for an invalid
-     * buffer/capacity, handle, native type, or calling-thread violation.
-     */
-    int32_t (*ui_text_ctrl_get_value)(uint64_t text_ctrl, char* buffer, uint32_t capacity);
-    /* Checkbox setter treats zero as unchecked and any nonzero value as checked. */
-    /* Checkbox getter returns 0/1, or -1 for a stale/wrong-type handle. */
-    /**
-     * @brief Set the checkbox state; any nonzero value means checked.
-     * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
-     * and belong to the same editor context as the other handles in this call.
-     * @param checked Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_check_box_set_value)(uint64_t check_box, int32_t checked);
-    /**
-     * @brief Read the checked state of a wxCheckBox.
-     * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
-     * and belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when checked, `0` when unchecked, and `-1` when the handle is invalid, does not resolve to a
-     * wxCheckBox, or is called from the wrong thread.
-     */
-    int32_t (*ui_check_box_get_value)(uint64_t check_box);
-    /* Choice append/clear return 1 on success and -1 on failure. */
-    /**
-     * @brief Append a UTF-8 item to a wxChoice.
-     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param item UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when wxChoice::Append accepts the item; returns `-1` for an invalid item string, handle,
-     * native type, or calling-thread violation.
-     */
-    int32_t (*ui_choice_append)(uint64_t choice, const char* item);
-    /**
-     * @brief Remove all items from a wxChoice.
-     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_choice_clear)(uint64_t choice);
-    /**
-     * @brief Return the item count, or -1 for an invalid handle/type or count overflow.
-     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
-     * represented.
-     */
-    int32_t (*ui_choice_get_count)(uint64_t choice);
-    /* Choice selection accepts -1 (wxNOT_FOUND) to clear the current selection. */
-    /**
-     * @brief Select an item by index; -1 (wxNOT_FOUND) clears the selection.
-     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param selection Zero-based selected item index; -1 clears the selection where supported.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_choice_set_selection)(uint64_t choice, int32_t selection);
-    /* Returns selected index; -1 means no selection or an invalid handle/type. */
-    /**
-     * @brief Get the zero-based selected item index in a wxChoice.
-     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns the selected zero-based index; returns `-1` when no item is selected or the handle is invalid, is
-     * not a wxChoice, or is accessed from the wrong thread.
-     */
-    int32_t (*ui_choice_get_selection)(uint64_t choice);
-    /* Writes UTF-8 and NUL-terminates; no selection produces an empty string. */
-    /**
-     * @brief Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string.
-     * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
-     * form permits it.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
-     * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
-     * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
-     * use `0`.
-     */
-    int32_t (*ui_choice_get_string_selection)(uint64_t choice,
-                                              char* buffer, uint32_t capacity);
-    /* Common window operations return 1 for a valid handle, -1 on failure. */
-    /**
-     * @brief Enable or disable the native wxWindow.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_window_enable)(uint64_t window, int32_t enabled);
-    /**
-     * @brief Raise the native wxWindow above sibling windows.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_window_raise)(uint64_t window);
-    /**
-     * @brief Set native keyboard focus to the wxWindow.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_window_set_focus)(uint64_t window);
-    /**
-     * @brief Set the native wxWindow size in pixels; negative dimensions are rejected.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param width Non-negative window width in screen pixels.
-     * @param height Non-negative window height in screen pixels.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
-    /**
-     * @brief Read the native wxWindow size in pixels into two required output pointers.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param width Required output pointer receiving the resulting width in screen pixels.
-     * @param height Required output pointer receiving the resulting height in screen pixels.
-     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
-     * non-finite native results.
-     */
-    int32_t (*ui_window_get_size)(uint64_t window, int32_t* width, int32_t* height);
-    /**
-     * @brief Move the native wxWindow to the supplied position in its parent's coordinate system.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param x Window X position in the parent window's coordinate system, in pixels.
-     * @param y Window Y position in the parent window's coordinate system, in pixels.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
-    /**
-     * @brief Read the native wxWindow position in its parent's coordinate system into two required output pointers.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param x Required output pointer receiving the window's X position in its parent's coordinate system, in pixels.
-     * @param y Required output pointer receiving the window's Y position in its parent's coordinate system, in pixels.
-     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
-     * non-finite native results.
-     */
-    int32_t (*ui_window_get_position)(uint64_t window, int32_t* x, int32_t* y);
-
-    /* ui_menu_create returns a KUA-owned detached menu. Append/Insert transfer
-       ownership to wxMenuBar; Remove detaches it and transfers ownership back.
-       GetMenu returns a borrowed handle unless the menu originated from KUA. */
-    /* Call ui_menu_destroy only while the menu is detached. Attached menus are
-       owned by wxMenuBar and are never deleted by the extension API. */
-    /* Native wxMenuBar and wxMenu composition/state operations. */
     /**
      * @brief Return the number of menus in a menu bar.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
@@ -1603,56 +1704,160 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_menu_get_label)(uint64_t menu, int32_t id,
                                  char* buffer, uint32_t capacity);
-
-    /* Appended wxNotebook page operations. RemovePage preserves the page,
-       DeletePage destroys it, and GetPage returns a borrowed window handle. */
     /**
-     * @brief Return a borrowed opaque handle for a page window by index.
-     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
+     * @brief Destroy a KUA-owned detached menu; attached or borrowed menus are rejected.
+     * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
+     * the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_menu_destroy)(uint64_t menu);
+    /**
+     * @brief Attach a detached submenu to a parent menu and transfer ownership.
+     * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
+     * on success.
+     * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
+     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1`
+     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     */
+    int32_t (*ui_menu_append_submenu)(uint64_t parent_menu, uint64_t submenu,
+                                      int32_t id, const char* label, const char* help);
+    /**
+     * @brief Insert a detached submenu at an index and transfer ownership.
+     * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
+     * on success.
+     * @param index Zero-based index into the current native collection; validity depends on its current item count.
+     * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
+     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1`
+     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     */
+    int32_t (*ui_menu_insert_submenu)(uint64_t parent_menu, uint32_t index,
+                                      uint64_t submenu, int32_t id,
+                                      const char* label, const char* help);
+    /**
+     * @brief Replace a menu at an index and return the displaced menu as a detached KUA-owned handle.
+     * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
+     * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
+     * the same editor context as the other handles in this call.
+     * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param replaced_menu Required output pointer receiving the detached handle of the displaced menu on successful
+     * replacement.
+     * @return 1 on success; 0 when wxMenuBar::Replace cannot return the displaced menu; -1 for invalid handles, index,
+     * output pointer or calling thread.
+     */
+    int32_t (*ui_menu_bar_replace)(uint64_t menu_bar, uint32_t index,
+                                  uint64_t menu, const char* title,
+                                  uint64_t* replaced_menu);
+    /**
+     * @brief Copy metadata for a menu item selected by zero-based position.
+     * @details The label is returned without mnemonic markers; help is the native wxMenuItem help text.
+     * The kind output is KUA_UI_MENU_NORMAL, KUA_UI_MENU_CHECK, KUA_UI_MENU_RADIO or
+     * KUA_UI_MENU_SEPARATOR. The separator value is output-only; create separators with the dedicated
+     * append/insert separator functions. checked is zero for non-checkable items. No wxMenuItem or
+     * submenu pointer crosses the C ABI.
+     * @param menu Live opaque menu handle owned by or borrowed from the same editor context.
+     * @param index Zero-based item position in the menu's current item list.
+     * @param item_id Required output receiving the native wxWidgets command ID.
+     * @param kind Required output receiving a KUA_UiMenuItemKind value, including the output-only separator kind.
+     * @param enabled Required output receiving 1 when the item is enabled, otherwise 0.
+     * @param checked Required output receiving 1 when a checkable item is checked, otherwise 0.
+     * @param has_submenu Required output receiving 1 when the item currently owns a submenu, otherwise 0.
+     * @param label Required UTF-8 output buffer for the item label; capacity includes the terminating NUL.
+     * @param label_capacity Label buffer capacity in bytes, including space for the terminating NUL.
+     * @param help Required UTF-8 output buffer for the item's help text; capacity includes the terminating NUL.
+     * @param help_capacity Help buffer capacity in bytes, including space for the terminating NUL.
+     * @return Returns 1 after copying item ID, kind, enabled/checked state, submenu presence, label and help text;
+     * returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string
+     * buffers, or a call off the GUI thread. No output is modified on failure.
+     */
+    int32_t (*ui_menu_get_item_details)(uint64_t menu, uint32_t index, int32_t* item_id, uint32_t* kind,
+                                        int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,
+                                        uint32_t label_capacity, char* help, uint32_t help_capacity);
+    /**
+     * @brief Display a KUA-owned detached menu as a native popup on an editor window.
+     * @details The menu remains KUA-owned and detached after the popup closes. Menu command events continue through
+     * the normal wxWidgets command-event path and can be handled with ui_menu_bind on the owning editor frame.
+     * The call runs wxWindow::PopupMenu synchronously, including its nested GUI event loop; do not destroy, attach or
+     * reuse the menu until this function returns. x and y are client coordinates relative to the parent window;
+     * pass (-1, -1) to let wxWidgets choose the default position.
+     * @param window Live window handle belonging to the same editor frame as menu; for a canvas context menu, pass
+     * the borrowed canvas window handle.
+     * @param menu Live KUA-owned detached root menu created with ui_menu_create or returned by a menu detach/replace
+     * operation. Borrowed menus, attached menus and submenus are rejected.
+     * @param x Popup X position in the parent window's client coordinate system, or -1 with y=-1 for the native
+     * default position.
+     * @param y Popup Y position in the parent window's client coordinate system, or -1 with x=-1 for the native
+     * default position.
+     * @return Returns 1 when wxWindow::PopupMenu displays the menu, 0 when the native call declines to display it,
+     * and -1 for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the
+     * GUI thread.
+     */
+    int32_t (*ui_menu_popup)(uint64_t window, uint64_t menu, int32_t x, int32_t y);
+} KUA_MenusApi;
+
+/**
+ * @brief Docking capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+typedef struct KUA_DockingApi
+{
+    /**
+     * @brief Return a borrowed AUI manager handle for the managed window.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
      */
-    uint64_t (*ui_notebook_get_page)(uint64_t notebook, uint32_t index);
+    uint64_t (*ui_aui_get_manager)(uint64_t window);
     /**
-     * @brief Get the currently selected zero-based notebook page.
-     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
+     * @brief Add an existing window as a pane using a size-versioned options struct.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Returns the selected zero-based page index; returns `wxNOT_FOUND` (`-1`) when no page is selected or the
-     * handle is invalid/not a wxNotebook.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param options Required input KUA_AuiPaneOptions structure; pass a fully initialized KUA_AuiPaneOptions value.
+     * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::AddPane() returns false, and `-1`
+     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
      */
-    int32_t (*ui_notebook_get_selection)(uint64_t notebook);
+    int32_t (*ui_aui_add_pane)(uint64_t manager, uint64_t window,
+                               const KUA_AuiPaneOptions* options);
     /**
-     * @brief Change a page label.
-     * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
+     * @brief Detach a pane from the AUI manager.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @param text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the native operation succeeds, `0` when wxNotebook::SetPageText() returns false, and
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::DetachPane() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
      */
-    int32_t (*ui_notebook_set_page_text)(uint64_t notebook, uint32_t index,
-                                         const char* text);
+    int32_t (*ui_aui_detach_pane)(uint64_t manager, uint64_t window);
     /**
-     * @brief Delete a page from a notebook and destroy its native window.
-     * @param notebook Live notebook handle.
-     * @param index Zero-based index in the current range `0..page_count-1`.
-     * @return Returns `1` when wxNotebook::DeletePage() succeeds and the page's window-destroy hook invalidates its
-     * KUA handles, and `0` when the native call returns false; returns `-1` for an invalid notebook handle/type, an
-     * index outside the current page range, or a call off the GUI thread.
+     * @brief Apply pending AUI layout changes.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
      */
-    int32_t (*ui_notebook_delete_page)(uint64_t notebook, uint32_t index);
-
-    /* Native wxAuiManager pane lookup, insertion and perspective persistence. */
-    /* GetPane returns a value snapshot; no pointer to wxAuiPaneInfo escapes the host. */
+    int32_t (*ui_aui_update)(uint64_t manager);
     /**
      * @brief Copy the basic pane state into a size-versioned value struct.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @param state Required output KUA_AuiPaneState value snapshot; set struct_size before calling.
+     * @param state Required output KUA_AuiPaneState value snapshot; provide a writable KUA_AuiPaneState value.
      * @return Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has
      * no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread
      * violation.
@@ -1686,9 +1891,6 @@ typedef struct KUA_HostApi
      * not use `0`.
      */
     int32_t (*ui_aui_pane_show)(uint64_t manager, uint64_t window, int32_t shown);
-    /* Returns required UTF-8 byte length excluding NUL. Query with buffer=null/capacity=0.
-       If buffer is provided, it is always NUL-terminated when capacity > 0; compare the
-       returned length with capacity to detect truncation and retry with a larger buffer. */
     /**
      * @brief Return required UTF-8 byte length and copy the serialized manager perspective when a buffer is supplied.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
@@ -1713,21 +1915,6 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_aui_load_perspective)(uint64_t manager,
                                        const char* perspective, int32_t update);
-
-    /* Destroy a KUA-owned detached menu. Attached or borrowed menus are rejected. */
-    /**
-     * @brief Destroy a KUA-owned detached menu; attached or borrowed menus are rejected.
-     * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_menu_destroy)(uint64_t menu);
-
-    /* Enumerate current wxAuiManager panes without exposing its mutable pane array.
-       Pane indices reflect the current order and may change after docking mutations.
-       Returned pane windows are borrowed handles, invalidated on native window destruction. */
     /**
      * @brief Return the number of panes currently managed by this AUI manager.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
@@ -1745,9 +1932,343 @@ typedef struct KUA_HostApi
      * wrapped. The handle is editor/owner scoped.
      */
     uint64_t (*ui_aui_get_pane_window)(uint64_t manager, uint32_t index);
-    /* Typed access requires the native wxVariant type created by the matching
-       Append operation. Returns 1 on success, 0 on type mismatch, -1 on invalid
-       handles, missing properties, or invalid arguments. */
+    /**
+     * @brief Copy extended pane sizing, floating geometry and button/flag state.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param details Required output KUA_AuiPaneDetails value snapshot; provide a writable KUA_AuiPaneState value.
+     * @return Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has
+     * no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread
+     * violation.
+     */
+    int32_t (*ui_aui_pane_get_details)(uint64_t manager, uint64_t window,
+                                       KUA_AuiPaneDetails* details);
+    /**
+     * @brief Return required UTF-8 byte length and copy a truncated caption when a buffer is supplied.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
+     * form permits it.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
+     * writes a C string.
+     * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
+     * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
+     */
+    int32_t (*ui_aui_pane_get_caption)(uint64_t manager, uint64_t window,
+                                       char* buffer, uint32_t capacity);
+    /**
+     * @brief Set a pane caption.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param caption UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` after changing the caption, `0` when the manager has no pane for the supplied window handle,
+     * and `-1` for a null caption, caption longer than 4096 bytes, invalid manager/window handle, or GUI-thread
+     * violation.
+     */
+    int32_t (*ui_aui_pane_set_caption)(uint64_t manager, uint64_t window,
+                                       const char* caption);
+    /**
+     * @brief Set best/minimum/maximum size pairs; (-1,-1) means native default size.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param best_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects
+     * wxDefaultSize.
+     * @param best_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects
+     * wxDefaultSize.
+     * @param min_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects
+     * wxDefaultSize.
+     * @param min_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects
+     * wxDefaultSize.
+     * @param max_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects
+     * wxDefaultSize.
+     * @param max_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects
+     * wxDefaultSize.
+     * @return Returns `1` after applying best/minimum/maximum sizes, `0` when the manager has no pane for the supplied
+     * window handle, and `-1` unless each size pair is `(-1,-1)` or non-negative and the minimum does not exceed the
+     * maximum.
+     */
+    int32_t (*ui_aui_pane_set_sizes)(uint64_t manager, uint64_t window,
+                                     int32_t best_width, int32_t best_height,
+                                     int32_t min_width, int32_t min_height,
+                                     int32_t max_width, int32_t max_height);
+    /**
+     * @brief Set floating screen position and size.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param x Floating frame X position in screen pixels.
+     * @param y Floating frame Y position in screen pixels.
+     * @param width Floating frame width in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
+     * @param height Floating frame height in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
+     * @return Returns `1` after applying floating geometry, `0` when the manager has no pane for the supplied window
+     * handle, and `-1` unless width/height are both `(-1,-1)` or both non-negative, or when the manager/window handle
+     * is invalid.
+     */
+    int32_t (*ui_aui_pane_set_floating_geometry)(uint64_t manager, uint64_t window,
+                                                 int32_t x, int32_t y,
+                                                 int32_t width, int32_t height);
+    /**
+     * @brief Apply selected pane flags from a mask/value pair.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param flag_mask Bit mask selecting which pane flags are to be changed.
+     * @param flag_values New values for the selected flags; every set bit must also be present in flag_mask.
+     * @return Returns `1` after applying the selected pane flags, `0` when the manager has no pane for the supplied
+     * window handle, and `-1` when the flag mask contains unknown bits, values contain bits outside the mask, or the
+     * manager/window handle is invalid.
+     */
+    int32_t (*ui_aui_pane_set_flags)(uint64_t manager, uint64_t window,
+                                     uint32_t flag_mask, uint32_t flag_values);
+    /**
+     * @brief Return required UTF-8 byte length and copy one pane's serialized state.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
+     * form permits it.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
+     * writes a C string.
+     * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
+     * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
+     */
+    int32_t (*ui_aui_save_pane_info)(uint64_t manager, uint64_t window,
+                                     char* buffer, uint32_t capacity);
+    /**
+     * @brief Load serialized state for one pane while preserving its live window pointer.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param serialized_info UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` after validating and applying the pane snapshot, `0` when the valid manager has no pane for
+     * the supplied window handle, and `-1` for null/empty/over-16-KiB or structurally incomplete serialized data,
+     * invalid manager/window handles, a mismatched native pane/window, an invalid candidate, or a pane-name collision.
+     */
+    int32_t (*ui_aui_load_pane_info)(uint64_t manager, uint64_t window,
+                                     const char* serialized_info);
+    /**
+     * @brief Maximize a pane and apply the manager update.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @return Returns `1` after maximizing the managed pane and updating the manager, `0` when the valid manager has no
+     * pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
+     */
+    int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
+    /**
+     * @brief Restore one pane from its maximized state.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @return Returns `1` after restoring the managed pane and updating the manager, `0` when the valid manager has no
+     * pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
+     */
+    int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
+    /**
+     * @brief Restore the currently maximized pane.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_aui_restore_maximized_pane)(uint64_t manager);
+    /**
+     * @brief Apply a named KUA pane preset.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param preset Preset value from KUA_AuiPanePreset.
+     * @return Returns `1` after applying the requested preset, `0` when the manager has no pane for the supplied window
+     * handle, and `-1` for a preset outside the declared preset range or invalid manager/window handle.
+     */
+    int32_t (*ui_aui_pane_apply_preset)(uint64_t manager, uint64_t window,
+                                        uint32_t preset);
+    /**
+     * @brief Copy an RGBA8 icon into native pane state; caller memory is not retained.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param rgba_pixels Input RGBA8 pixel array containing width * height * 4 bytes; the host copies the pixels and
+     * retains no pointer to this memory.
+     * @param width Icon width in pixels; the valid range is 1 through 256.
+     * @param height Icon height in pixels; the valid range is 1 through 256.
+     * @param byte_count Number of readable RGBA8 bytes in rgba_pixels; it must equal width * height * 4.
+     * @return Returns `1` after copying the RGBA icon into pane state, `0` when the valid manager has no pane for the
+     * supplied window handle, and `-1` for null pixels, zero or greater-than-256 dimensions, a byte count other than
+     * `width * height * 4`, or invalid manager/window handles.
+     */
+    int32_t (*ui_aui_pane_set_icon)(uint64_t manager, uint64_t window,
+                                    const uint8_t* rgba_pixels, uint32_t width,
+                                    uint32_t height, uint32_t byte_count);
+    /**
+     * @brief Remove a pane icon.
+     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @return Returns `1` after clearing the pane icon, `0` when the valid manager has no pane for the supplied window
+     * handle, and `-1` when the manager/window pair cannot be resolved.
+     */
+    int32_t (*ui_aui_pane_clear_icon)(uint64_t manager, uint64_t window);
+    /**
+     * @brief Set an existing pane's native dock direction, layer, row and position.
+     * @details This changes the pane's wxAuiPaneInfo docking settings without exposing a native reference. Non-floating
+     * directions clear the native floating state while preserving the pane's other flags. KUA_AUI_CENTER requires
+     * layer, row and position to be zero. Call ui_aui_update(manager) to apply the updated layout; several pane changes
+     * may be batched before that call. wxAuiManager may assign final positions according to existing dock topology
+     * during Update(), including assigning a later position when other center panes already exist. Query
+     * ui_aui_get_pane_state() for the final native location.
+     * @param manager Live AUI manager handle for the editor that owns the pane.
+     * @param window Live editor-owned window handle for a pane managed by manager.
+     * @param direction One of the KUA_AuiDirection values: left, right, top, bottom, center or floating.
+     * @param layer Non-negative AUI dock layer.
+     * @param row Non-negative row within the selected dock layer.
+     * @param position Non-negative requested position within the selected dock row; the manager may normalize it during
+     * Update().
+     * @return Returns 1 after setting the pane's direction/layer/row/position (call ui_aui_update to apply it), 0
+     * when the valid manager has no pane for the supplied window handle, and -1 for a direction outside
+     * KUA_AuiDirection, negative layer/row/position values, nonzero layer/row/position for KUA_AUI_CENTER, an invalid
+     * manager/window handle, or a GUI-thread violation.
+     */
+    int32_t (*ui_aui_pane_set_dock_location)(uint64_t manager, uint64_t window, uint32_t direction, int32_t layer,
+                                             int32_t row, int32_t position);
+} KUA_DockingApi;
+
+/**
+ * @brief Properties capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+typedef struct KUA_PropertiesApi
+{
+    /**
+     * @brief Return the editor's borrowed native Properties panel handle.
+     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
+     * live and belong to the same editor context as the other handles in this call.
+     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
+     * wrapped. The handle is editor/owner scoped.
+     */
+    uint64_t (*ui_properties_get_panel)(uint64_t editor_frame);
+    /**
+     * @brief Return the borrowed wxPropertyGrid handle contained by a Properties panel.
+     * @param properties_panel Opaque properties panel handle acquired from the corresponding KUA getter/creator; it
+     * must be live and belong to the same editor context as the other handles in this call.
+     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
+     * wrapped. The handle is editor/owner scoped.
+     */
+    uint64_t (*ui_properties_get_grid)(uint64_t properties_panel);
+    /**
+     * @brief Append a string property.
+     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
+     * resource.
+     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_property_grid_append_string)(uint64_t grid, const char* label,
+                                              const char* name, const char* value);
+    /**
+     * @brief Append a Boolean property.
+     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
+     * resource.
+     * @param value Boolean property value; zero means false and any nonzero value means true.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_property_grid_append_bool)(uint64_t grid, const char* label,
+                                            const char* name, int32_t value);
+    /**
+     * @brief Append an integer property after checking the native long range.
+     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
+     * resource.
+     * @param value Signed 64-bit integer property value; it must fit the platform's native `long` range.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_property_grid_append_int)(uint64_t grid, const char* label,
+                                           const char* name, int64_t value);
+    /**
+     * @brief Append a finite floating-point property.
+     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
+     * resource.
+     * @param value Floating-point property value; it must be finite.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_property_grid_append_float)(uint64_t grid, const char* label,
+                                             const char* name, double value);
+    /**
+     * @brief Set a property's string value.
+     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
+     * resource.
+     * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*ui_property_grid_set_string)(uint64_t grid, const char* name, const char* value);
+    /**
+     * @brief Copy the property's displayed value to a bounded UTF-8 buffer.
+     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
+     * resource.
+     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
+     * form permits it.
+     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
+     * writes a C string.
+     * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
+     * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
+     * use `0`.
+     */
+    int32_t (*ui_property_grid_get_string)(uint64_t grid, const char* name,
+                                           char* buffer, uint32_t capacity);
+    /**
+     * @brief Delete a property row; returns 0 when the named property is absent.
+     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param name UTF-8 property or resource name used to identify the native item; names are scoped to the parent
+     * resource.
+     * @return Returns `1` when the named property is deleted, `0` when the property name is valid but no such property
+     * exists, and `-1` for invalid arguments, grid handles, or calling-thread violations.
+     */
+    int32_t (*ui_property_grid_delete)(uint64_t grid, const char* name);
     /**
      * @brief Set a Boolean property; returns 0 if the native property type is not Boolean.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -1873,7 +2394,6 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_property_grid_get_help)(uint64_t grid, const char* name,
                                          char* buffer, uint32_t capacity);
-    /* Per-property, typed wxVariant attributes. Getters return 0 when absent or of another type. */
     /**
      * @brief Set a string-valued wxVariant attribute.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2003,8 +2523,6 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_property_grid_clear_attribute)(uint64_t grid, const char* name,
                                                 const char* attribute);
-
-    /* Category creation and typed child append. wxPropertyGrid owns all created properties. */
     /**
      * @brief Append a category row.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2081,8 +2599,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_property_grid_append_float_in_category)(uint64_t grid, const char* category,
                                                          const char* label, const char* name,
                                                          double value);
-    /* Insert a new typed property immediately before an existing row. The target's
-       native parent/category is preserved; wxPropertyGrid owns the inserted row. */
     /**
      * @brief Insert a string property before an existing row, preserving its category/parent.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2155,11 +2671,6 @@ typedef struct KUA_HostApi
      * represented.
      */
     int32_t (*ui_property_grid_get_property_index)(uint64_t grid, const char* name);
-
-    /* Notification-only wxPropertyGrid events. Property names are callback-scoped UTF-8;
-       vetoable wxEVT_PG_CHANGING is intentionally not exposed. Bind returns 0 for an
-       invalid grid/callback/event. Unbind returns 1 when removed and -1 for a stale token
-       or non-GUI thread; unbind remains available on the GUI thread during KIFACE teardown. */
     /**
      * @brief Subscribe to a supported notification-only wxPropertyGrid event.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
@@ -2185,12 +2696,121 @@ typedef struct KUA_HostApi
      * not use `0`.
      */
     int32_t (*ui_property_grid_unbind_event)(uint64_t binding);
+    /**
+     * @brief Subscribe to vetoable pre-change events; callback must return exactly 1 to accept.
+     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
+     * to the same editor context as the other handles in this call.
+     * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
+     * must obey the callback threading and lifetime contract.
+     * @param user_data Extension-owned context pointer passed unchanged to each vetoable pre-change callback. Keep it
+     * alive until the event token is unbound or the owning grid/frame is destroyed; the callback may run more than
+     * once.
+     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
+     * wrapped. The handle is editor/owner scoped.
+     */
+    uint64_t (*ui_property_grid_bind_changing_event)(
+        uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data);
+} KUA_PropertiesApi;
 
-    /* GAL VIEW coordinates: screen-space pixels <-> KiCad world coordinates (IU).
-       editor_frame is the opaque handle returned by ui_window_get_handle for the
-       active Eeschema/PCB Editor frame. absolute=1 transforms points; absolute=0
-       transforms direction vectors without applying the view-center translation.
-       GUI-thread only. Return 1 on success and -1 for invalid handles/arguments. */
+/**
+ * @brief Graphics capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+typedef struct KUA_GraphicsApi
+{
+    /**
+     * @brief Create a GAL overlay for an editor window.
+     * @details The host resolves the registered canvas and view from the live
+     * editor root handle. The extension never supplies KiCad canvas or view
+     * pointers. The returned overlay handle is editor-scoped and must be
+     * destroyed before the editor closes.
+     * @param editor_window_handle Borrowed KUA root-window handle from the
+     * current KUA_EditorContext.
+     * @return Nonzero overlay handle on success, or zero when the handle is
+     * invalid or the overlay cannot be created.
+     */
+    uint64_t (*overlay_create)(uint64_t editor_window_handle);
+    /**
+     * @brief Remove and release an overlay handle.
+     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*overlay_destroy)(uint64_t overlay);
+    /**
+     * @brief Remove all geometry from an overlay without destroying it.
+     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*overlay_clear)(uint64_t overlay);
+    /**
+     * @brief Set stroke/fill RGBA values, line width and enable flags.
+     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param stroke_r RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_g RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_b RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_a RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_r RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_g RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_b RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_a RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param line_width Non-negative stroke width in KiCad world coordinates (internal units, IU).
+     * @param stroke_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true
+     * unless this operation documents a stricter convention.
+     * @param fill_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true
+     * unless this operation documents a stricter convention.
+     * @return Returns `1` after applying the style and refreshing the canvas; returns `-1` for a negative line width,
+     * an RGBA component outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`.
+     */
+    int32_t (*overlay_set_style)(uint64_t overlay,
+                                 double stroke_r, double stroke_g, double stroke_b, double stroke_a,
+                                 double fill_r, double fill_g, double fill_b, double fill_a,
+                                 double line_width, int32_t stroke_enabled, int32_t fill_enabled);
+    /**
+     * @brief Draw a line between two world-coordinate points.
+     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param x1 X coordinate in KiCad world space (IU).
+     * @param y1 Y coordinate in KiCad world space (IU).
+     * @param x2 X coordinate in KiCad world space (IU).
+     * @param y2 Y coordinate in KiCad world space (IU).
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*overlay_line)(uint64_t overlay, double x1, double y1, double x2, double y2);
+    /**
+     * @brief Draw a circle in world coordinates.
+     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param cx X coordinate in KiCad world space (IU).
+     * @param cy Y coordinate in KiCad world space (IU).
+     * @param radius Non-negative radius in KiCad world coordinates (IU).
+     * @return Returns `1` after adding the circle and refreshing the canvas; returns `-1` for a negative radius or an
+     * unresolved overlay/canvas. It never returns `0`.
+     */
+    int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
+    /**
+     * @brief Draw a rectangle from two world-coordinate corners.
+     * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
+     * belong to the same editor context as the other handles in this call.
+     * @param x1 X coordinate in KiCad world space (IU).
+     * @param y1 Y coordinate in KiCad world space (IU).
+     * @param x2 X coordinate in KiCad world space (IU).
+     * @param y2 Y coordinate in KiCad world space (IU).
+     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
+     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * not use `0`.
+     */
+    int32_t (*overlay_rectangle)(uint64_t overlay, double x1, double y1, double x2, double y2);
     /**
      * @brief Convert screen pixels to world IU; absolute selects point vs vector transform.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
@@ -2231,12 +2851,6 @@ typedef struct KUA_HostApi
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute,
                                  double world_x, double world_y,
                                  double* screen_x, double* screen_y);
-
-    /* Read-only GAL VIEW state for the registered editor frame. Scale is the
-       native VIEW scale factor; center and viewport are KiCad world-space IU;
-       pixel dimensions are the rendering viewport size in screen pixels.
-       All calls are GUI-thread-only and return 1 on success, -1 on invalid
-       handles/arguments or non-finite native results. */
     /**
      * @brief Read native GAL VIEW scale.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
@@ -2290,12 +2904,6 @@ typedef struct KUA_HostApi
      * not use `0`.
      */
     int32_t (*ui_view_refresh)(uint64_t editor_frame);
-
-    /* Additional GAL overlay primitives. Geometry uses world-space IU.
-       Polygon/polyline coordinates are interleaved x,y doubles, with 3..4096
-       polygon points and 2..4096 polyline points. Arc angles are degrees.
-       Bitmap-text positions are integer world coordinates; glyph dimensions use
-       native GAL glyph-size units. */
     /**
      * @brief Draw a stroked segment with explicit width in IU.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
@@ -2368,10 +2976,6 @@ typedef struct KUA_HostApi
     int32_t (*overlay_bitmap_text)(uint64_t overlay, const char* utf8_text,
                                    int32_t x, int32_t y, double angle_degrees,
                                    int32_t glyph_width, int32_t glyph_height);
-
-    /* Native VIEW layer setters. Layer IDs are native KiCad GAL layer IDs.
-       SetLayerVisible/SetLayerDisplayOnly are void native calls; success means
-       the valid request was dispatched to the registered editor VIEW. */
     /**
      * @brief Set native GAL layer visibility.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
@@ -2398,254 +3002,6 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_view_set_layer_display_only)(uint64_t editor_frame, int32_t layer,
                                               int32_t display_only);
-
-    /* AUI pane configuration. Mutators change wxAuiPaneInfo only; call
-       ui_aui_update(manager) to apply the layout. No native pane reference escapes.
-       Size pairs accept (-1,-1) for wxDefaultSize or non-negative dimensions.
-       Caption getters return required UTF-8 bytes excluding NUL, with the same
-       query/copy semantics as ui_aui_save_perspective. */
-    /**
-     * @brief Copy extended pane sizing, floating geometry and button/flag state.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param details Required output KUA_AuiPaneDetails value snapshot; set struct_size before calling.
-     * @return Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has
-     * no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread
-     * violation.
-     */
-    int32_t (*ui_aui_pane_get_details)(uint64_t manager, uint64_t window,
-                                       KUA_AuiPaneDetails* details);
-    /**
-     * @brief Return required UTF-8 byte length and copy a truncated caption when a buffer is supplied.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
-     * form permits it.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
-     * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
-     * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-     */
-    int32_t (*ui_aui_pane_get_caption)(uint64_t manager, uint64_t window,
-                                       char* buffer, uint32_t capacity);
-    /**
-     * @brief Set a pane caption.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param caption UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` after changing the caption, `0` when the manager has no pane for the supplied window handle,
-     * and `-1` for a null caption, caption longer than 4096 bytes, invalid manager/window handle, or GUI-thread
-     * violation.
-     */
-    int32_t (*ui_aui_pane_set_caption)(uint64_t manager, uint64_t window,
-                                       const char* caption);
-    /**
-     * @brief Set best/minimum/maximum size pairs; (-1,-1) means native default size.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param best_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects
-     * wxDefaultSize.
-     * @param best_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects
-     * wxDefaultSize.
-     * @param min_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects
-     * wxDefaultSize.
-     * @param min_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects
-     * wxDefaultSize.
-     * @param max_width Pane width in pixels; pair with the corresponding height. The pair (-1,-1) selects
-     * wxDefaultSize.
-     * @param max_height Pane height in pixels; pair with the corresponding width. The pair (-1,-1) selects
-     * wxDefaultSize.
-     * @return Returns `1` after applying best/minimum/maximum sizes, `0` when the manager has no pane for the supplied
-     * window handle, and `-1` unless each size pair is `(-1,-1)` or non-negative and the minimum does not exceed the
-     * maximum.
-     */
-    int32_t (*ui_aui_pane_set_sizes)(uint64_t manager, uint64_t window,
-                                     int32_t best_width, int32_t best_height,
-                                     int32_t min_width, int32_t min_height,
-                                     int32_t max_width, int32_t max_height);
-    /**
-     * @brief Set floating screen position and size.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param x Floating frame X position in screen pixels.
-     * @param y Floating frame Y position in screen pixels.
-     * @param width Floating frame width in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
-     * @param height Floating frame height in screen pixels; pass (-1,-1) as the size pair to use wxDefaultSize.
-     * @return Returns `1` after applying floating geometry, `0` when the manager has no pane for the supplied window
-     * handle, and `-1` unless width/height are both `(-1,-1)` or both non-negative, or when the manager/window handle
-     * is invalid.
-     */
-    int32_t (*ui_aui_pane_set_floating_geometry)(uint64_t manager, uint64_t window,
-                                                 int32_t x, int32_t y,
-                                                 int32_t width, int32_t height);
-    /* flag_mask selects which flags to change; flag_values selects their new
-       state and must be a subset of flag_mask. KUA_AUI_DOCKABLE sets all four
-       directional dockability bits; explicit directional bits override it. */
-    /**
-     * @brief Apply selected pane flags from a mask/value pair.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param flag_mask Bit mask selecting which pane flags are to be changed.
-     * @param flag_values New values for the selected flags; every set bit must also be present in flag_mask.
-     * @return Returns `1` after applying the selected pane flags, `0` when the manager has no pane for the supplied
-     * window handle, and `-1` when the flag mask contains unknown bits, values contain bits outside the mask, or the
-     * manager/window handle is invalid.
-     */
-    int32_t (*ui_aui_pane_set_flags)(uint64_t manager, uint64_t window,
-                                     uint32_t flag_mask, uint32_t flag_values);
-
-    /* KUA-owned detached menus can be attached as submenus to any menu in the
-       same editor. Ownership transfers to the parent menu. ui_menu_delete()
-       detaches a KUA submenu and returns ownership to its handle; destroying
-       a parent menu invalidates all descendant submenu handles. Nesting is limited to 64 levels. */
-    /**
-     * @brief Attach a detached submenu to a parent menu and transfer ownership.
-     * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
-     * on success.
-     * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
-     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1`
-     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
-    int32_t (*ui_menu_append_submenu)(uint64_t parent_menu, uint64_t submenu,
-                                      int32_t id, const char* label, const char* help);
-    /**
-     * @brief Insert a detached submenu at an index and transfer ownership.
-     * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
-     * on success.
-     * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
-     * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1`
-     * for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
-    int32_t (*ui_menu_insert_submenu)(uint64_t parent_menu, uint32_t index,
-                                      uint64_t submenu, int32_t id,
-                                      const char* label, const char* help);
-    /* Read-only active-document snapshot. Path returns the required UTF-8 byte
-       count (excluding NUL); NULL with capacity 0 queries length, and a supplied
-       buffer is NUL-terminated when capacity is nonzero, including when truncated. Unsaved documents return an
-       empty path. Modified returns 1/0, or -1 for an invalid frame/thread. */
-    /**
-     * @brief Return required UTF-8 path length and copy a truncated active-document path when a buffer is supplied.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
-     * form permits it.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
-     * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
-     * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-     */
-    int32_t (*ui_document_get_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
-    /**
-     * @brief Query the active editor document's modified state.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the document has unsaved changes, `0` when it is clean, and `-1` when the editor
-     * frame/screen cannot be resolved or the call is made from the wrong thread.
-     */
-    int32_t (*ui_document_is_modified)(uint64_t editor_frame);
-    /* Eeschema only: return the unique hierarchy path for the active SCH_SCREEN.
-       Shared screens with multiple sheet instances are ambiguous and return -1.
-       UTF-8 length/copy semantics match ui_document_get_path(); PCB returns -1. */
-    /**
-     * @brief Copy the unique active schematic sheet-instance path to a UTF-8 buffer.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
-     * form permits it.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
-     * @return Returns the required UTF-8 byte length excluding the terminating NUL; a null buffer with zero capacity is
-     * a valid length query. Returns `-1` for an invalid buffer/capacity or editor handle, a non-schematic editor, an
-     * empty/ambiguous sheet-instance path, or a calling-thread violation.
-     */
-    int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer,
-                                                    uint32_t capacity);
-    /* PCB Editor only: counts native BOARD collections. All four output pointers
-       must be non-NULL and distinct. Returns 1 on success, -1 otherwise. */
-    /**
-     * @brief Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param footprint_count Required output pointer for a 64-bit count or handle result.
-     * @param track_item_count Required output pointer for a 64-bit count or handle result.
-     * @param drawing_count Required output pointer for a 64-bit count or handle result.
-     * @param zone_count Required output pointer for a 64-bit count or handle result.
-     * @return 1 when all four output counts are written; -1 for Eeschema, invalid pointers, frame or thread.
-     */
-    int32_t (*ui_board_get_item_counts)(uint64_t editor_frame,
-                                        uint64_t* footprint_count,
-                                        uint64_t* track_item_count,
-                                        uint64_t* drawing_count,
-                                        uint64_t* zone_count);
-    /* Read the active editor selection as copied value snapshots. Only a primary
-       editor-frame window handle is accepted. Buffer capacities include the NUL;
-       all buffers must fit before any output is written. PCB sheet_path is empty;
-       Eeschema sheet_path is empty when a shared screen has multiple instances. */
-    /**
-     * @brief Return the active native selection count.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
-     * represented.
-     */
-    int32_t (*ui_selection_get_count)(uint64_t editor_frame);
-    /**
-     * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param index Zero-based index into the editor's current native selection; the value must be less than the
-     * selection count.
-     * @param item_uuid Required destination buffer for a UTF-8 selection identity field. Its matching capacity includes
-     * the NUL; all output buffers must be large enough before any are written.
-     * @param item_uuid_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
-     * operation writes a C string.
-     * @param item_class Required destination buffer for a UTF-8 selection identity field. Its matching capacity
-     * includes the NUL; all output buffers must be large enough before any are written.
-     * @param item_class_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
-     * operation writes a C string.
-     * @param document_uuid Required destination buffer for a UTF-8 selection identity field. Its matching capacity
-     * includes the NUL; all output buffers must be large enough before any are written.
-     * @param document_uuid_capacity Destination buffer capacity in bytes, including space for the terminating NUL when
-     * the operation writes a C string.
-     * @param sheet_path Required destination buffer for a UTF-8 selection identity field. Its matching capacity
-     * includes the NUL; all output buffers must be large enough before any are written.
-     * @param sheet_path_capacity Destination buffer capacity in bytes, including space for the terminating NUL when the
-     * operation writes a C string.
-     * @return Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output
-     * buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic
-     * sheet-instance path. This member does not use `0`.
-     */
-    int32_t (*ui_selection_get_item_identity)(
-        uint64_t editor_frame, uint32_t index,
-        char* item_uuid, uint32_t item_uuid_capacity,
-        char* item_class, uint32_t item_class_capacity,
-        char* document_uuid, uint32_t document_uuid_capacity,
-        char* sheet_path, uint32_t sheet_path_capacity);
-
-    /* Change GAL VIEW zoom and world-space center. Scale must be positive and
-       finite; KiCad applies its native min/max scale clamp. Center is expressed
-       in world-space IU and is clamped by the native VIEW drawing boundary.
-       Calls are GUI-thread only, refresh the owning canvas, and return 1 on
-       dispatch or -1 for invalid handles/arguments. */
     /**
      * @brief Set a positive finite GAL view scale and refresh.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
@@ -2670,262 +3026,6 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_view_set_center)(uint64_t editor_frame, double center_x,
                                   double center_y);
-
-    /* AUI pane-info persistence and maximize/restore operations. Save returns
-       required UTF-8 bytes (excluding NUL) and supports NULL/0 length queries.
-       Load preserves the live pane window pointer, rejects duplicate names,
-       and applies the layout. Maximize/restore calls apply Update(). */
-    /**
-     * @brief Return required UTF-8 byte length and copy one pane's serialized state.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
-     * form permits it.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
-     * writes a C string.
-     * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
-     * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-     */
-    int32_t (*ui_aui_save_pane_info)(uint64_t manager, uint64_t window,
-                                     char* buffer, uint32_t capacity);
-    /**
-     * @brief Load serialized state for one pane while preserving its live window pointer.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param serialized_info UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @return Returns `1` after validating and applying the pane snapshot, `0` when the valid manager has no pane for
-     * the supplied window handle, and `-1` for null/empty/over-16-KiB or structurally incomplete serialized data,
-     * invalid manager/window handles, a mismatched native pane/window, an invalid candidate, or a pane-name collision.
-     */
-    int32_t (*ui_aui_load_pane_info)(uint64_t manager, uint64_t window,
-                                     const char* serialized_info);
-    /**
-     * @brief Maximize a pane and apply the manager update.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @return Returns `1` after maximizing the managed pane and updating the manager, `0` when the valid manager has no
-     * pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
-     */
-    int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
-    /**
-     * @brief Restore one pane from its maximized state.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @return Returns `1` after restoring the managed pane and updating the manager, `0` when the valid manager has no
-     * pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
-     */
-    int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
-    /**
-     * @brief Restore the currently maximized pane.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
-     */
-    int32_t (*ui_aui_restore_maximized_pane)(uint64_t manager);
-
-    /* Apply native wxAuiPaneInfo presets; call ui_aui_update() after mutation. */
-    /**
-     * @brief Apply a named KUA pane preset.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param preset Preset value from KUA_AuiPanePreset.
-     * @return Returns `1` after applying the requested preset, `0` when the manager has no pane for the supplied window
-     * handle, and `-1` for a preset outside the declared preset range or invalid manager/window handle.
-     */
-    int32_t (*ui_aui_pane_apply_preset)(uint64_t manager, uint64_t window,
-                                        uint32_t preset);
-    /* Copy an RGBA8 icon (1..256 pixels in each dimension) into native pane
-       state. byte_count must equal width*height*4; no caller buffer is retained. */
-    /**
-     * @brief Copy an RGBA8 icon into native pane state; caller memory is not retained.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param rgba_pixels Input RGBA8 pixel array containing width * height * 4 bytes; the host copies the pixels and
-     * retains no pointer to this memory.
-     * @param width Icon width in pixels; the valid range is 1 through 256.
-     * @param height Icon height in pixels; the valid range is 1 through 256.
-     * @param byte_count Number of readable RGBA8 bytes in rgba_pixels; it must equal width * height * 4.
-     * @return Returns `1` after copying the RGBA icon into pane state, `0` when the valid manager has no pane for the
-     * supplied window handle, and `-1` for null pixels, zero or greater-than-256 dimensions, a byte count other than
-     * `width * height * 4`, or invalid manager/window handles.
-     */
-    int32_t (*ui_aui_pane_set_icon)(uint64_t manager, uint64_t window,
-                                    const uint8_t* rgba_pixels, uint32_t width,
-                                    uint32_t height, uint32_t byte_count);
-    /**
-     * @brief Remove a pane icon.
-     * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @return Returns `1` after clearing the pane icon, `0` when the valid manager has no pane for the supplied window
-     * handle, and `-1` when the manager/window pair cannot be resolved.
-     */
-    int32_t (*ui_aui_pane_clear_icon)(uint64_t manager, uint64_t window);
-
-    /* Replace a top-level menu. On success, returns 1 and writes a KUA-owned
-       detached handle for the displaced menu; the incoming menu transfers to
-       wxMenuBar ownership. The replacement title is applied explicitly. */
-    /**
-     * @brief Replace a menu at an index and return the displaced menu as a detached KUA-owned handle.
-     * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
-     * belong to the same editor context as the other handles in this call.
-     * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
-     * the same editor context as the other handles in this call.
-     * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param replaced_menu Required output pointer receiving the detached handle of the displaced menu on successful
-     * replacement.
-     * @return 1 on success; 0 when wxMenuBar::Replace cannot return the displaced menu; -1 for invalid handles, index,
-     * output pointer or calling thread.
-     */
-    int32_t (*ui_menu_bar_replace)(uint64_t menu_bar, uint32_t index,
-                                  uint64_t menu, const char* title,
-                                  uint64_t* replaced_menu);
-
-    /* Append-only vetoable wxEVT_PG_CHANGING subscription. The callback receives
-       callback-scoped UTF-8 property/proposed-value strings; return 1 to accept
-       or any other value to veto. Use ui_property_grid_unbind_event() for teardown. */
-    /**
-     * @brief Subscribe to vetoable pre-change events; callback must return exactly 1 to accept.
-     * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
-     * to the same editor context as the other handles in this call.
-     * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
-     * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to each vetoable pre-change callback. Keep it
-     * alive until the event token is unbound or the owning grid/frame is destroyed; the callback may run more than
-     * once.
-     * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
-     * wrapped. The handle is editor/owner scoped.
-     */
-    uint64_t (*ui_property_grid_bind_changing_event)(
-        uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data);
-    /**
-     * @brief Subscribe to coalesced native selection-snapshot changes for one editor frame.
-     * @details While at least one observer is active, the host samples selected item UUID/pointer identities and
-     * KiCad's primary (last-added) selected item every 100 ms on the GUI thread. It emits KUA_UI_SELECTION_CHANGED when
-     * that snapshot differs from the previous sample. Several changes inside one interval may coalesce; a change that
-     * is reverted before the next sample is not reported. This is not a TOOL_MANAGER message subscription and does not
-     * distinguish point-selected, added, removed, cleared or property-modified events. It never mutates selection or
-     * consumes editor input. The callback may unregister itself or other observers; the host snapshots tokens and
-     * rechecks them before each callback. The timer stops after the last unsubscription and when frame close begins
-     * (even if the close is later vetoed), before KiCad document teardown; a still-open frame must re-subscribe. It
-     * also stops on frame destruction.
-     * @param editor_frame Live primary editor-frame handle.
-     * @param callback Extension callback for KUA_UI_SELECTION_CHANGED. Query ui_selection_get_count() and
-     * ui_selection_get_item_identity() during the callback to read the current copied selection snapshot.
-     * @param user_data Extension-owned context pointer passed unchanged to each notification. Callbacks may occur
-     * repeatedly while subscribed. Keep it alive until unobserve and any callback already in progress has returned;
-     * frame close and destruction also revoke the token.
-     * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
-     * or a call off the GUI thread.
-     */
-    uint64_t (*ui_selection_observe)(uint64_t editor_frame, KUA_UiSelectionEventCallback callback, void* user_data);
-    /**
-     * @brief Remove a native selection observer token.
-     * @param observer_token Live token returned by ui_selection_observe().
-     * @return Returns 1 when the observer is removed; returns -1 for an unknown/stale token or a call off the GUI
-     * thread. It never returns 0.
-     */
-    int32_t (*ui_selection_unobserve)(uint64_t observer_token);
-    /**
-     * @brief Copy metadata for a menu item selected by zero-based position.
-     * @details The label is returned without mnemonic markers; help is the native wxMenuItem help text.
-     * The kind output is KUA_UI_MENU_NORMAL, KUA_UI_MENU_CHECK, KUA_UI_MENU_RADIO or
-     * KUA_UI_MENU_SEPARATOR. The separator value is output-only; create separators with the dedicated
-     * append/insert separator functions. checked is zero for non-checkable items. No wxMenuItem or
-     * submenu pointer crosses the C ABI.
-     * @param menu Live opaque menu handle owned by or borrowed from the same editor context.
-     * @param index Zero-based item position in the menu's current item list.
-     * @param item_id Required output receiving the native wxWidgets command ID.
-     * @param kind Required output receiving a KUA_UiMenuItemKind value, including the output-only separator kind.
-     * @param enabled Required output receiving 1 when the item is enabled, otherwise 0.
-     * @param checked Required output receiving 1 when a checkable item is checked, otherwise 0.
-     * @param has_submenu Required output receiving 1 when the item currently owns a submenu, otherwise 0.
-     * @param label Required UTF-8 output buffer for the item label; capacity includes the terminating NUL.
-     * @param label_capacity Label buffer capacity in bytes, including space for the terminating NUL.
-     * @param help Required UTF-8 output buffer for the item's help text; capacity includes the terminating NUL.
-     * @param help_capacity Help buffer capacity in bytes, including space for the terminating NUL.
-     * @return Returns 1 after copying item ID, kind, enabled/checked state, submenu presence, label and help text;
-     * returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string
-     * buffers, or a call off the GUI thread. No output is modified on failure.
-     */
-    int32_t (*ui_menu_get_item_details)(uint64_t menu, uint32_t index, int32_t* item_id, uint32_t* kind,
-                                        int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,
-                                        uint32_t label_capacity, char* help, uint32_t help_capacity);
-    /**
-     * @brief Set an existing pane's native dock direction, layer, row and position.
-     * @details This changes the pane's wxAuiPaneInfo docking settings without exposing a native reference. Non-floating
-     * directions clear the native floating state while preserving the pane's other flags. KUA_AUI_CENTER requires
-     * layer, row and position to be zero. Call ui_aui_update(manager) to apply the updated layout; several pane changes
-     * may be batched before that call. wxAuiManager may assign final positions according to existing dock topology
-     * during Update(), including assigning a later position when other center panes already exist. Query
-     * ui_aui_get_pane_state() for the final native location.
-     * @param manager Live AUI manager handle for the editor that owns the pane.
-     * @param window Live editor-owned window handle for a pane managed by manager.
-     * @param direction One of the KUA_AuiDirection values: left, right, top, bottom, center or floating.
-     * @param layer Non-negative AUI dock layer.
-     * @param row Non-negative row within the selected dock layer.
-     * @param position Non-negative requested position within the selected dock row; the manager may normalize it during
-     * Update().
-     * @return Returns 1 after setting the pane's direction/layer/row/position (call ui_aui_update to apply it), 0
-     * when the valid manager has no pane for the supplied window handle, and -1 for a direction outside
-     * KUA_AuiDirection, negative layer/row/position values, nonzero layer/row/position for KUA_AUI_CENTER, an invalid
-     * manager/window handle, or a GUI-thread violation.
-     */
-    int32_t (*ui_aui_pane_set_dock_location)(uint64_t manager, uint64_t window, uint32_t direction, int32_t layer,
-                                             int32_t row, int32_t position);
-    /**
-     * @brief Return the root UUID of the active editor document, independent of selection.
-     * @details Eeschema returns the root schematic screen UUID (the first UUID of a non-root sheet instance); PCB
-     * Editor returns the active BOARD UUID. Pair this value with the supplied editor-frame handle to distinguish the
-     * same document opened in multiple editor frames. The UUID is a copied value, not a document handle. UTF-8
-     * length/copy semantics match ui_document_get_path(): a null buffer with zero capacity is a valid length query, and
-     * a supplied buffer is NUL-terminated and truncated to capacity minus one.
-     * @param editor_frame Live primary editor-frame handle for the document to identify.
-     * @param document_uuid Optional UTF-8 output buffer for the root document UUID; NULL is allowed only with capacity
-     * 0.
-     * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL.
-     * @return Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length
-     * query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns -1 for an invalid
-     * frame, unavailable document UUID, a null buffer with nonzero capacity, or a calling-thread violation.
-     */
-    int32_t (*ui_document_get_identity)(uint64_t editor_frame, char* document_uuid, uint32_t capacity);
-    /**
-     * @brief Copy the native bounding box of one selected item in world-space internal units (IU).
-     * @details The item is resolved from the current native selection at the supplied zero-based index. No EDA_ITEM
-     * pointer or KiCad geometry object crosses the C ABI. If the item's GetBoundingBox() is uninitialized,
-     * has_bounds is written as 0 and all four coordinates are written as 0.0; otherwise has_bounds is 1 and the
-     * left/top/right/bottom coordinates are copied from the native BOX2I. Output pointers must refer to distinct,
-     * non-overlapping storage; no output is modified on failure.
-     * @param editor_frame Live primary editor-frame handle for the selection to query.
-     * @param index Zero-based index into the editor's current native selection.
-     * @param has_bounds Required output receiving 1 when the item has a valid geometric bounding box, otherwise 0.
-     * @param left Required output receiving the left world-space coordinate in internal units (IU).
-     * @param top Required output receiving the top world-space coordinate in internal units (IU).
-     * @param right Required output receiving the right world-space coordinate in internal units (IU).
-     * @param bottom Required output receiving the bottom world-space coordinate in internal units (IU).
-     * @return Returns 1 after copying the selected item's bounds-availability flag and all four world-space IU
-     * coordinates; items without an initialized native bounding box receive has_bounds=0 and zero coordinates.
-     * Returns -1 for invalid arguments, editor/selection handles, an invalid index/item, overlapping output storage,
-     * or a calling-thread violation. No output is modified on failure.
-     */
-    int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index, int32_t* has_bounds, double* left,
-                                            double* top, double* right, double* bottom);
     /**
      * @brief Fit a world-space bounding rectangle into the active GAL viewport.
      * @details left/top/right/bottom are KiCad world coordinates in internal units (IU). margin_fraction is the
@@ -2946,26 +3046,6 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_view_fit_bounds)(uint64_t editor_frame, double left, double top, double right, double bottom,
                                   double margin_fraction);
-    /**
-     * @brief Display a KUA-owned detached menu as a native popup on an editor window.
-     * @details The menu remains KUA-owned and detached after the popup closes. Menu command events continue through
-     * the normal wxWidgets command-event path and can be handled with ui_menu_bind on the owning editor frame.
-     * The call runs wxWindow::PopupMenu synchronously, including its nested GUI event loop; do not destroy, attach or
-     * reuse the menu until this function returns. x and y are client coordinates relative to the parent window;
-     * pass (-1, -1) to let wxWidgets choose the default position.
-     * @param window Live window handle belonging to the same editor frame as menu; for a canvas context menu, pass
-     * the borrowed canvas window handle.
-     * @param menu Live KUA-owned detached root menu created with ui_menu_create or returned by a menu detach/replace
-     * operation. Borrowed menus, attached menus and submenus are rejected.
-     * @param x Popup X position in the parent window's client coordinate system, or -1 with y=-1 for the native
-     * default position.
-     * @param y Popup Y position in the parent window's client coordinate system, or -1 with x=-1 for the native
-     * default position.
-     * @return Returns 1 when wxWindow::PopupMenu displays the menu, 0 when the native call declines to display it,
-     * and -1 for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the
-     * GUI thread.
-     */
-    int32_t (*ui_menu_popup)(uint64_t window, uint64_t menu, int32_t x, int32_t y);
     /**
      * @brief Subscribe to native pointer and keyboard events on an editor's GAL canvas.
      * @details The host observes events targeted at the canvas or its native child windows, not the editor's other UI.
@@ -2991,151 +3071,38 @@ typedef struct KUA_HostApi
      * GUI thread. This member does not use 0.
      */
     int32_t (*ui_canvas_input_unsubscribe)(uint64_t subscription);
-    /**
-     * @brief Set one native item's selected state using its document-scoped UUID.
-     * @details The document UUID must match the root schematic/board identity. Eeschema also requires the full,
-     * unambiguous sheet-instance path, and the item must belong to the currently displayed sheet; PCB Editor
-     * requires an empty sheet_path. The host updates the native SELECTION group, SELECTED flags, and GAL highlight
-     * visibility. It does not invoke the native selection tool, dispatch TOOL_MANAGER item-selection events, or
-     * enter/exit group editing; use ui_selection_observe() to receive coalesced snapshots of the resulting
-     * selection state. Repeating the current selected state is successful and does not add a duplicate selection.
-     * @param editor_frame Live primary editor-frame handle for the owning document.
-     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
-     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
-     * @param item_uuid KIID of an item in the supplied document and sheet. In PCB Editor, the root BOARD UUID is
-     * also accepted as a selection target when the board has no child items.
-     * @param selected Set to 1 to select the item or 0 to remove it from the selection.
-     * @return Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found,
-     * and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable
-     * editor view, or a calling-thread violation.
-     */
-    int32_t (*ui_selection_set_item_selected)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
-                                              const char* item_uuid, int32_t selected);
-    /**
-     * @brief Clear the active native selection for one document and sheet context.
-     * @details The document UUID must match the root schematic/board identity. Eeschema requires the full active
-     * sheet-instance path; PCB Editor requires an empty sheet_path. The host clears selected flags, selection-group
-     * membership, and GAL highlight visibility, then resets hover state. It does not invoke the native selection
-     * tool, dispatch the TOOL_MANAGER cleared-selection event, reset tool-specific reference/anchor or
-     * group-editing state, or hide the PCB local ratsnest; use ui_selection_observe() to receive the resulting
-     * coalesced snapshot.
-     * @param editor_frame Live primary editor-frame handle for the owning document.
-     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
-     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
-     * @return Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched
-     * document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation.
-     */
-    int32_t (*ui_selection_clear)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path);
-    /**
-     * @brief Open or activate the native Symbol Editor owned by a primary Eeschema frame.
-     * @details Resolves the owning frame's KIWAY internally and uses KiCad's native player
-     * creation/reuse path. The returned opaque root handle is stable for that live Symbol
-     * Editor window; repeated calls from the same project return the same handle. The host
-     * shows, raises and focuses the player. This does not load or select a library symbol.
-     * This operation is GUI-thread-only and is unavailable from PCB Editor.
-     * @param eeschema_frame Live primary Eeschema root handle, not a child-window handle.
-     * @return Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary
-     * Eeschema frame; repeated calls in that project return the same handle. Returns 0 for PCB Editor,
-     * invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread.
-     */
-    uint64_t (*ui_symbol_editor_open)(uint64_t eeschema_frame);
-    /**
-     * @brief Focus a native item by UUID within its owning document and active sheet context.
-     * @details Resolves the item from the live board or active schematic screen, obtains its native bounding box,
-     * and fits that world-space rectangle into the primary editor's GAL viewport. Eeschema requires the exact full
-     * KIID path of the currently displayed sheet instance; PCB Editor requires an empty sheet_path. The operation
-     * changes only the view: it does not select the item, modify the document, or switch to another sheet.
-     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
-     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
-     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
-     * @param item_uuid KIID of an item in the supplied document and active sheet.
-     * @param margin_fraction Fraction of canvas width and height retained as padding on each side; finite and in
-     * [0, 0.5).
-     * @return Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found
-     * or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched
-     * document or sheet, an unavailable frame/view/canvas, or a calling-thread violation.
-     */
-    int32_t (*ui_document_focus_item)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
-                                      const char* item_uuid, double margin_fraction);
-    /**
-     * @brief Focus multiple native items by UUID within one document and active sheet context.
-     * @details Resolves every UUID from the live board or active schematic screen, unions their native bounding boxes,
-     * and fits the combined world-space rectangle into the primary editor's GAL viewport. Eeschema requires the exact
-     * full KIID path of the currently displayed sheet instance; PCB Editor requires an empty sheet_path. The input
-     * count must be between 1 and 256 inclusive. Duplicate UUIDs are harmless. Resolution is all-or-nothing: if any
-     * well-formed UUID is not found or any item has no usable non-degenerate bounds, the function returns 0 without
-     * changing the view. Invalid arguments, malformed UUIDs, a mismatched document/sheet, unavailable frame/view/canvas
-     * or a calling-thread violation return -1. This operation changes only the view; it does not select items, modify
-     * the document, or switch to another sheet.
-     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
-     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
-     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
-     * @param item_uuids Array of item UUID strings; each entry must be non-null and syntactically valid.
-     * @param item_count Number of UUID entries; must be in [1, 256].
-     * @param margin_fraction Fraction of canvas width and height retained as padding on each side; finite and in
-     * [0, 0.5).
-     * @return Returns 1 after fitting the union of all requested item bounds and refreshing the view; returns 0
-     * when any well-formed item UUID is not found or any item has no usable non-degenerate bounds; returns -1 for
-     * invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a
-     * calling-thread violation.
-     */
-    int32_t (*ui_document_focus_items)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
-                                       const char* const* item_uuids, uint32_t item_count, double margin_fraction);
-    /**
-     * @brief Copy the native runtime class name for a UUID-resolved document item.
-     * @details Resolves the item in the live board or active schematic screen and returns only its copied class name.
-     * Eeschema requires the exact full KIID path of the currently displayed sheet instance; PCB Editor requires an
-     * empty sheet_path. The function does not change selection, the active view or document-modified state. A null
-     * buffer with zero capacity is a valid length query; a supplied buffer is NUL-terminated and truncated to capacity
-     * minus one. No native item pointer or class object crosses the C ABI.
-     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
-     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
-     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
-     * @param item_uuid KIID of an item in the supplied document and active sheet.
-     * @param buffer Optional UTF-8 output buffer; pass null only when capacity is zero.
-     * @param capacity Output buffer capacity in bytes, including the terminating NUL.
-     * @return Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length
-     * query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns 0 when a well-formed
-     * UUID is not found in the active document/sheet, without modifying the buffer. Returns -1 for invalid
-     * arguments/UUID/buffer, a mismatched document or sheet, an unavailable frame, or a calling-thread violation.
-     */
-    int32_t (*ui_document_get_item_class)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
-                                          const char* item_uuid, char* buffer, uint32_t capacity);
-    /**
-     * @brief Count actions registered by the native editor KIFACE.
-     * @details Uses the proxy's existing virtual KIFACE::GetActions() forwarding path. It reads only the action list
-     * for the KIFACE that owns editor_frame; it does not call ACTION_MANAGER registry methods or retain action
-     * pointers. Null entries are ignored and repeated pointers are included once, preserving first-occurrence order.
-     * Indexes address this filtered snapshot and are for immediate enumeration only, not persistent action identifiers.
-     * @param editor_frame Live primary Eeschema/PCB editor-frame handle belonging to this KIFACE.
-     * @return Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is
-     * valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the
-     * GUI thread.
-     */
-    int32_t (*ui_action_get_count)(uint64_t editor_frame);
-    /**
-     * @brief Copy one registered native action's inline metadata by index.
-     * @details The action name and optional action-group name are copied as complete UTF-8 strings; an action without
-     * a group returns an empty group string. All other metadata is copied into KUA_UiActionDescriptor. The caller
-     * must set descriptor->struct_size to at least sizeof(KUA_UiActionDescriptor). A too-small buffer or invalid
-     * descriptor does not modify any output. This function intentionally omits non-inline translated menu labels,
-     * tooltips/descriptions, ki::any parameters, native pointers, execution and toolbar mutation.
-     * @param editor_frame Live primary Eeschema/PCB editor-frame handle belonging to this KIFACE.
-     * @param index Zero-based index in the current filtered KIFACE::GetActions() snapshot (null entries and duplicate
-     * pointers are ignored).
-     * @param descriptor Caller-owned output descriptor with struct_size initialized.
-     * @param action_name Buffer receiving the UTF-8 action name; must fit the complete string and NUL terminator.
-     * @param action_name_capacity Capacity of action_name in bytes, including NUL.
-     * @param action_group Buffer receiving the UTF-8 action-group name or an empty string when no group is set.
-     * @param action_group_capacity Capacity of action_group in bytes, including NUL.
-     * @return Returns 1 after copying one descriptor and both UTF-8 strings, 0 when the index is outside the
-     * current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs,
-     * insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on
-     * failure.
-     */
-    int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
-                                        char* action_name, uint32_t action_name_capacity, char* action_group,
-                                        uint32_t action_group_capacity);
+} KUA_GraphicsApi;
+
+/**
+ * @brief Root descriptor for the KUA native extension host.
+ * @details abi_version selects the complete fixed ABI v1 layout. Capability
+ * tables are host-owned, immutable and valid for the loaded process lifetime.
+ * A NULL table pointer means that capability is unavailable.
+ */
+typedef struct KUA_HostApi
+{
+    /** @brief ABI version supported by this host descriptor. */
+    uint32_t abi_version;
+    /** @brief UTF-8 identifier for the host proxy build; read-only and host-owned. */
+    const char* host_build_tag;
+    /** @brief Editor identifier from KUA_EditorKind for the current host/editor context. */
+    uint32_t editor_kind;
+    /** @brief Core diagnostics capability; required by ABI v1. */
+    const KUA_CoreApi* core;
+    /** @brief Worker-to-GUI dispatch capability; NULL if unavailable. */
+    const KUA_DispatchApi* dispatch;
+    /** @brief Editor/document/selection capability; NULL if unavailable. */
+    const KUA_EditorApi* editor;
+    /** @brief KUA window, control, sizer and notebook capability. */
+    const KUA_WindowsApi* windows;
+    /** @brief KUA menu and menu-bar capability. */
+    const KUA_MenusApi* menus;
+    /** @brief wxAUI docking and pane capability. */
+    const KUA_DockingApi* docking;
+    /** @brief Native PropertyGrid capability. */
+    const KUA_PropertiesApi* properties;
+    /** @brief GAL graphics, view and canvas-input capability. */
+    const KUA_GraphicsApi* graphics;
 } KUA_HostApi;
 
 /**
@@ -3147,9 +3114,6 @@ typedef struct KUA_ExtensionApi
 {
     /** @brief ABI version implemented by this extension descriptor; currently set to KUA_EXTENSION_ABI_V1. */
     uint32_t abi_version;
-    /** @brief Size of this KUA_ExtensionApi descriptor in bytes; set to sizeof(KUA_ExtensionApi) so the loader can
-     * validate the complete descriptor. */
-    uint32_t struct_size;
     /** @brief Stable UTF-8 identifier for this extension, used in diagnostics and extension discovery; must remain
      * valid while the module is loaded. */
     const char* extension_id;
@@ -3157,8 +3121,7 @@ typedef struct KUA_ExtensionApi
      * @brief Initialize the extension after the host has validated its descriptor.
      * @details Use to verify required host capabilities and create extension-owned state. Called once during module
      * loading; return zero to reject the module. C++ exceptions are caught and treated as rejection.
-     * @param host Process-lifetime host function table. Check abi_version and struct_size before accessing
-     * optional/appended members.
+     * @param host Process-lifetime host function table. The host supplies the complete fixed layout selected by abi_version.
      * @return Nonzero to accept initialization; zero to reject and unload the candidate module.
      */
     int32_t (*initialize)(const KUA_HostApi* host);
@@ -3166,7 +3129,7 @@ typedef struct KUA_ExtensionApi
      * @brief Notify the extension that a primary editor or the native Symbol Editor frame is ready.
      * @details Use to add editor-specific UI, bind native events or initialize per-frame state after the frame's
      * initial UI setup. The Symbol Editor is reported with KUA_EDITOR_SYMBOL_EDITOR and has null canvas/view fields.
-     * Called synchronously on the GUI thread; context and its native pointers are callback-scoped.
+     * Called synchronously on the GUI thread; the context pointer is callback-scoped.
      * @param context Borrowed KUA_EditorContext snapshot for the newly created editor frame; do not retain the pointer
      * or native pointers inside it.
      * @return No value. Exceptions are contained and logged by the host.
