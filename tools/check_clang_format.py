@@ -65,34 +65,18 @@ def resolve_diff_base(base: str, head: str, repository_root: Path) -> str | None
     return resolved or None
 
 
-def changed_cpp_files(
-    base: str,
-    head: str,
-    repository_root: Path,
-) -> list[Path]:
-    """Return changed C/C++ paths in the base-to-head comparison."""
-    resolved_base = resolve_diff_base(base, head, repository_root)
-    if resolved_base is None or resolved_base == head:
-        return []
 
-    output = _git_output(
-        [
-            "diff",
-            "--name-only",
-            "--diff-filter=ACMR",
-            "--no-renames",
-            "-z",
-            f"{resolved_base}...{head}",
-        ],
-        repository_root,
-    )
-    paths = (
-        Path(raw.decode("utf-8", errors="surrogateescape"))
-        for raw in output.split(b"\0")
-        if raw
-    )
-    return sorted(path for path in paths if is_cpp_source(path))
+def resolve_diff_head(head: str, repository_root: Path) -> str | None:
+    """Use the supplied head SHA or resolve the checked-out HEAD for local runs."""
+    if head.strip():
+        return head.strip()
 
+    try:
+        output = _git_output(["rev-parse", "HEAD"], repository_root)
+    except FormatCheckError:
+        return None
+
+    return output.decode("ascii", errors="replace").strip() or None
 
 
 def changed_cpp_line_ranges(
@@ -257,21 +241,10 @@ def check_files(
 def main() -> int:
     repository_root = Path(__file__).resolve().parents[1]
     base = os.environ.get("KUA_FORMAT_BASE", ZERO_SHA)
-    head = os.environ.get("KUA_FORMAT_HEAD", "").strip()
-
-    if not head:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=repository_root,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0:
-            print("Unable to resolve HEAD for formatting check", file=sys.stderr)
-            return 2
-        head = result.stdout.strip()
+    head = resolve_diff_head(os.environ.get("KUA_FORMAT_HEAD", ""), repository_root)
+    if head is None:
+        print("Unable to resolve HEAD for formatting check", file=sys.stderr)
+        return 2
 
     try:
         executable = _clang_format_executable()
