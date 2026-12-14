@@ -200,6 +200,7 @@ class PluginRegistrationTests(unittest.TestCase):
 
         with (
             mock.patch.object(HostProcessSet, "verify", return_value=hosts),
+            mock.patch.object(plugin, "ensure_graceful_close_supported"),
             mock.patch.object(plugin, "spawn_worker", side_effect=capture_worker),
         ):
             install_result = plugin.schedule_plugin_install(
