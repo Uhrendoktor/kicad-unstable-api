@@ -1163,7 +1163,6 @@ int32_t ui_document_focus_items(uint64_t editor_frame_handle, const char* docume
     return ui_view_fit_bounds(editor_frame_handle, left, top, right, bottom, margin_fraction);
 }
 
-
 int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
                                               int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,
                                               char* item_class, uint32_t item_class_capacity, char* document_uuid,
