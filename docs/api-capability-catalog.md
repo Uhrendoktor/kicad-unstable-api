@@ -66,7 +66,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 
 | Existing call/field | Behavior | Status |
 |---|---|---|
-| `abi_version`, `struct_size` | ABI negotiation | Implemented |
+| `abi_version` | Fixed-layout ABI v1 selection | Implemented |
 | `host_build_tag`, `editor_kind` | Host/editor identity | Implemented |
 | `log(level, message)` | Logging | Implemented |
 | `post_to_gui(callback, user_data)` | GUI-thread dispatch | Implemented |
@@ -79,7 +79,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | `ui_view_fit_bounds` | Fit a non-degenerate world-space IU rectangle into the canvas with a per-side margin; apply the native GAL scale/center setters and refresh while retaining KiCad's normal zoom/boundary clamps | Implemented in this slice; exact-source Eeschema/PCB smoke validates viewport containment, invalid bounds/margins and restoration of the original scale/center. |
 | `overlay_segment/arc/polygon/polyline/bitmap_text` | Expose native GAL segment, arc, polygon and bitmap text primitives; polyline is an equivalent sequence of native line calls to retain double-IU precision | Implemented; exact-source smoke checks every primitive and invalid inputs in both editors |
 | `ui_view_set_layer_visible/set_layer_display_only` | Call native VIEW layer visibility/display-only setters for an editor-frame layer ID | Implemented; exact-source smoke covers both setters and invalid handles/flags in both editors |
-| `KUA_EditorContext.frame/canvas/view` | Current prototype exposes borrowed raw native pointers; target redesign replaces KiCad object pointers with KUA handles and a separate C++-only borrowed wxWindow accessor | Prototype only; redesign pending |
+| `KUA_EditorContext.editor_kind/editor_window` | Editor identity and borrowed KUA root-window handle; C++ can obtain a borrowed wxWindow through `ui_window_get_native_window` | Implemented in capability ABI v1 |
 | extension lifecycle callbacks | Initialize, editor-created, reset and shutdown | Implemented |
 | `ui_window_get_top_level_windows` | Enumerate top-level windows owned by an editor frame | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | `ui_window_observe/unobserve` | Observe native window show/hide/destroy events without consuming KiCad events | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
