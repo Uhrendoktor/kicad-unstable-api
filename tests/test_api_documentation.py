@@ -114,7 +114,7 @@ class ApiDocumentationTests(unittest.TestCase):
         )
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())
-        normalized = re.sub(r"\s+", " ", re.sub(r"(?m)^\s*\* ?", " ", comment))
+        normalized = " ".join(comment.replace("*", " ").split())
         for phrase in ("GAL canvas", "screen pixels", "world-space IU",
                        "Return exactly 1 to consume", "normal event handling",
                        "editor frame/canvas is destroyed"):
