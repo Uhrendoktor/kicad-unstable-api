@@ -518,18 +518,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
           git merge -X theirs --no-ff --no-edit origin/main -m "[full-editor-validation] merge latest main into Symbol Editor API"
-          python3 - <<'PY'
-          from pathlib import Path
-          path = Path(".github/workflows/native-loader.yml")
-          content = path.read_text(encoding="utf-8")
-          start_marker = "  # TEMP SYNC SYMBOL EDITOR BEGIN\n"
-          end_marker = "  # TEMP SYNC SYMBOL EDITOR END\n"
-          start = content.index(start_marker)
-          end = content.index(end_marker, start) + len(end_marker)
-          content = content[:start] + content[end:]
-          path.write_text(content, encoding="utf-8")
-          PY
+          git checkout HEAD^1 -- .github/workflows/native-loader.yml
           git add .github/workflows/native-loader.yml
-          git commit -m "[full-editor-validation] remove temporary branch-sync job"
+          git commit --amend --no-edit
+          grep -q 'ui_symbol_editor_open' include/kicad_unstable_api/extension_api.h
+          grep -q 'ui_symbol_editor_open' src/kiface_proxy.cpp
+          grep -q 'symbol-editor-open-requested' tests/native/test_real_smoke_extension.cpp
+          grep -q 'selection_mutation_ok' tests/native/test_real_smoke_extension.cpp
           git push origin HEAD:refs/heads/feature/symbol-editor-open-api
   # TEMP SYNC SYMBOL EDITOR END
