@@ -130,7 +130,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_selection_set_item_selected` | Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found, and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable editor view, or a calling-thread violation. |
 | `host->ui_selection_clear` | Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation. |
 | `host->ui_document_focus_item` | Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
-| `host->ui_cross_probe_highlight_net` | Returns 1 for remote CPS_OK in standalone mode or successful KIWAY dispatch to a live counterpart in project mode; returns -1 for null/overlong/malformed UTF-8 input, invalid/stale/non-primary frame, unavailable peer/transport, failed serialization or a call off the GUI thread. Project-mode success means dispatched, not confirmed applied. |
+| `host->ui_cross_probe_highlight_net` | Returns 1 for remote CPS_OK in standalone mode or successful KIWAY dispatch in project mode; returns -1 for a null/overlong/malformed name, invalid/stale/non-primary frame, unavailable peer/transport, failed serialization, or a call off the GUI thread. This function does not use 0. |
 
 ### Selection identity and observer results
 
