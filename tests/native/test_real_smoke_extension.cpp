@@ -238,6 +238,16 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
             }
         } else if (editor_kind_ == KUA_EDITOR_SCHEMATIC && phase_ == 1) {
             if (!schematic_net_is_highlighted(window)) {
+                // A standalone peer can register its IPC endpoint before its document
+                // finishes loading. Re-send while waiting so the first accepted request
+                // cannot be lost against an editor that has not loaded this board yet.
+                if (attempts_ != 0 && attempts_ % 4 == 0) {
+                    const int32_t redispatched =
+                        state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                    char details[64]{};
+                    std::snprintf(details, sizeof(details), "result=%d|attempt=%d", redispatched, attempts_);
+                    record("cross-probe-forward-highlight-retry", editor_kind_, details);
+                }
                 retry("waiting-for-board-to-highlight-schematic");
                 return;
             }
