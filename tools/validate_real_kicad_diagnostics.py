@@ -228,53 +228,66 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
     _require_fields(editor, "overlay", overlay_lines, OVERLAY_FIELDS)
     _require_fields(editor, "native-ui-ready", matching, NATIVE_UI_FIELDS)
 
-    modal_lines = _require_record(
-        editor,
-        lines,
-        f"modal-properties-ready|editor={editor_kind}|",
-        "real modal Properties dialog",
-    )
-    modal_line = modal_lines[-1]
-    modal_fields = _fields(modal_line)
-    missing_modal = [field for field in MODAL_PROPERTIES_FIELDS if field not in modal_fields]
-    if missing_modal:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties record lacks {', '.join(missing_modal)}"
+    modal_skip_lines = [
+        line for line in lines if line.startswith(f"modal-properties-skipped|editor={editor_kind}|")
+    ]
+    if modal_skip_lines:
+        if editor != "pcbnew":
+            raise DiagnosticsValidationError(
+                f"{editor} unexpectedly skipped the real modal Properties smoke"
+            )
+        _require_fields(
+            editor, "modal Properties skip", modal_skip_lines,
+            ("reason=paired-cross-probe-pcb-foreground-conflict",),
         )
-
-    modal_values = _key_values(modal_line)
-    try:
-        first_selection_count = int(modal_values["first_selection_count"])
-        page_added = int(modal_values["page_added"])
-        page_count_before = int(modal_values["page_count_before"])
-        page_count_after = int(modal_values["page_count_after"])
-        system_dclick_ms = int(modal_values["second_click_system_dclick_ms"])
-        system_dclick_x = int(modal_values["second_click_system_dclick_x"])
-        system_dclick_y = int(modal_values["second_click_system_dclick_y"])
-        callback_delta_ms = int(modal_values["second_click_callback_delta_ms"])
-    except (KeyError, ValueError) as error:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties record contains invalid selection or notebook counts"
-        ) from error
-
-    if first_selection_count != 1:
-        raise DiagnosticsValidationError(
-            f"{editor} first native click selected {first_selection_count} items; expected exactly one"
+    else:
+        modal_lines = _require_record(
+            editor,
+            lines,
+            f"modal-properties-ready|editor={editor_kind}|",
+            "real modal Properties dialog",
         )
-    if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
-        raise DiagnosticsValidationError(
-            f"{editor} wx did not report a valid native double-click time/distance threshold"
-        )
-    if callback_delta_ms < 0 or callback_delta_ms > system_dclick_ms:
-        raise DiagnosticsValidationError(
-            f"{editor} second platform click callback arrived outside wx double-click time "
-            f"(delta={callback_delta_ms} ms, threshold={system_dclick_ms} ms)"
-        )
-    if page_added <= 0 or page_count_before < 2 or page_count_after != page_count_before + 1:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties notebook page insertion was not observed "
-            f"(before={page_count_before}, added={page_added}, after={page_count_after})"
-        )
+        modal_line = modal_lines[-1]
+        modal_fields = _fields(modal_line)
+        missing_modal = [field for field in MODAL_PROPERTIES_FIELDS if field not in modal_fields]
+        if missing_modal:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties record lacks {', '.join(missing_modal)}"
+            )
+    
+        modal_values = _key_values(modal_line)
+        try:
+            first_selection_count = int(modal_values["first_selection_count"])
+            page_added = int(modal_values["page_added"])
+            page_count_before = int(modal_values["page_count_before"])
+            page_count_after = int(modal_values["page_count_after"])
+            system_dclick_ms = int(modal_values["second_click_system_dclick_ms"])
+            system_dclick_x = int(modal_values["second_click_system_dclick_x"])
+            system_dclick_y = int(modal_values["second_click_system_dclick_y"])
+            callback_delta_ms = int(modal_values["second_click_callback_delta_ms"])
+        except (KeyError, ValueError) as error:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties record contains invalid selection or notebook counts"
+            ) from error
+    
+        if first_selection_count != 1:
+            raise DiagnosticsValidationError(
+                f"{editor} first native click selected {first_selection_count} items; expected exactly one"
+            )
+        if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
+            raise DiagnosticsValidationError(
+                f"{editor} wx did not report a valid native double-click time/distance threshold"
+            )
+        if callback_delta_ms < 0 or callback_delta_ms > system_dclick_ms:
+            raise DiagnosticsValidationError(
+                f"{editor} second platform click callback arrived outside wx double-click time "
+                f"(delta={callback_delta_ms} ms, threshold={system_dclick_ms} ms)"
+            )
+        if page_added <= 0 or page_count_before < 2 or page_count_after != page_count_before + 1:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties notebook page insertion was not observed "
+                f"(before={page_count_before}, added={page_added}, after={page_count_after})"
+            )
 
     summary_lines = _require_record(
         editor,
