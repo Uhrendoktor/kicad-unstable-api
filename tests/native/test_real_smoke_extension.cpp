@@ -393,6 +393,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
             first_handle && state.host->ui_window_get_class_name
                 ? state.host->ui_window_get_class_name(first_handle, symbol_class, sizeof(symbol_class))
                 : -1;
+        // KiCad's editor-kind callback is authoritative; wx runtime class names may be base classes.
         const bool class_name_available = class_read > 0 && symbol_class[0] != '\0';
         const bool invalid_handle_rejected =
             state.host && state.host->ui_symbol_editor_open && state.host->ui_symbol_editor_open(UINT64_MAX) == 0;
