@@ -11,6 +11,7 @@
 #include "selection_observer_api.h"
 
 #include <kiway.h>
+#include <kiway_player.h>
 #include <frame_type.h>
 #include <eda_draw_frame.h>
 #include <wx/app.h>
