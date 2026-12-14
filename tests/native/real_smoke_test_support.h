@@ -295,8 +295,7 @@ void pump_selection_events_for(int milliseconds);
 void on_menu_command(void* user_data);
 
 bool run_canvas_item_candidate_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t editor_frame,
-                                     const char* document_uuid, const char* expected_sheet_path,
-                                     bool prerequisites_ok);
+                                     const char* document_uuid, const char* expected_sheet_path, bool prerequisites_ok);
 DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContext*);
 bool run_selection_mutation_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t editor_frame,
                                   const char* document_uuid, const char* expected_document_uuid,

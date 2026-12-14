@@ -32,9 +32,8 @@ namespace kua::smoke
 {
 
 // Live-editor cross-check of the copied C ABI result against native GAL/model candidates.
-bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContext* context,
-                                     uint64_t editor_frame, const char* document_uuid,
-                                     const char* expected_sheet_path, bool prerequisites_ok)
+bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t editor_frame,
+                                     const char* document_uuid, const char* expected_sheet_path, bool prerequisites_ok)
 {
     bool result = false;
     bool positive_query_ok = false;
@@ -67,11 +66,16 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         if (context->editor_kind == KUA_EDITOR_PCB) {
             BOARD* board = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
             if (board) {
-                for (BOARD_ITEM* item : board->Drawings()) add_item(item);
-                for (BOARD_ITEM* item : board->Footprints()) add_item(item);
-                for (BOARD_ITEM* item : board->Tracks()) add_item(item);
-                for (BOARD_ITEM* item : board->Zones()) add_item(item);
-                for (BOARD_ITEM* item : board->Groups()) add_item(item);
+                for (BOARD_ITEM* item : board->Drawings())
+                    add_item(item);
+                for (BOARD_ITEM* item : board->Footprints())
+                    add_item(item);
+                for (BOARD_ITEM* item : board->Tracks())
+                    add_item(item);
+                for (BOARD_ITEM* item : board->Zones())
+                    add_item(item);
+                for (BOARD_ITEM* item : board->Groups())
+                    add_item(item);
             }
         } else {
             auto* screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
@@ -80,8 +84,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                 for (SCH_ITEM* item : screen->Items().OfType(SCH_LOCATE_ANY_T)) {
                     add_item(item);
                     if (item) {
-                        item->RunOnChildren([&add_item](SCH_ITEM* child) { add_item(child); },
-                                            RECURSE_MODE::RECURSE);
+                        item->RunOnChildren([&add_item](SCH_ITEM* child) { add_item(child); }, RECURSE_MODE::RECURSE);
                     }
                 }
             }
@@ -105,9 +108,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             if (x - radius < minimum || x + radius > maximum || y - radius < minimum || y + radius > maximum)
                 return false;
 
-            const BOX2I query = BOX2I::ByCorners(
-                VECTOR2I(static_cast<int32_t>(x - radius), static_cast<int32_t>(y - radius)),
-                VECTOR2I(static_cast<int32_t>(x + radius), static_cast<int32_t>(y + radius)));
+            const BOX2I query =
+                BOX2I::ByCorners(VECTOR2I(static_cast<int32_t>(x - radius), static_cast<int32_t>(y - radius)),
+                                 VECTOR2I(static_cast<int32_t>(x + radius), static_cast<int32_t>(y + radius)));
             std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> candidates;
             native_view->Query(query, candidates);
             for (const auto& candidate : candidates) {
@@ -162,8 +165,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                     uint32_t count = 0xabcdefu;
                     const int32_t query_result = state.host->ui_canvas_query_unique_item_candidate(
                         editor_frame, point.x, point.y, 2, uuid, sizeof(uuid), class_name, sizeof(class_name),
-                        root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left,
-                        &box_top, &box_right, &box_bottom, &count);
+                        root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top,
+                        &box_right, &box_bottom, &count);
 
                     bool matches = false;
                     if (expected_hits.size() == 1) {
@@ -184,12 +187,10 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                         ambiguous_no_write_ok = matches;
                     } else {
                         matches = query_result == 2 && count == expected_hits.size() &&
-                                  std::string(uuid) == "uuid-sentinel" &&
-                                  std::string(class_name) == "class-sentinel" &&
+                                  std::string(uuid) == "uuid-sentinel" && std::string(class_name) == "class-sentinel" &&
                                   std::string(root_uuid) == "document-sentinel" &&
-                                  std::string(sheet) == "sheet-sentinel" && layer == -71 &&
-                                  has_bounds == -72 && box_left == -73.0 && box_top == -74.0 &&
-                                  box_right == -75.0 && box_bottom == -76.0;
+                                  std::string(sheet) == "sheet-sentinel" && layer == -71 && has_bounds == -72 &&
+                                  box_left == -73.0 && box_top == -74.0 && box_right == -75.0 && box_bottom == -76.0;
                     }
                     if (matches) {
                         positive_query_ok = true;
@@ -203,8 +204,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         // object; accept only a point independently confirmed to have no hit.
         const int32_t edge = std::numeric_limits<int32_t>::max() - 10000;
         const int32_t low_edge = std::numeric_limits<int32_t>::min() + 10000;
-        const VECTOR2I far_points[] = {VECTOR2I(edge, edge), VECTOR2I(edge, low_edge),
-                                       VECTOR2I(low_edge, edge), VECTOR2I(low_edge, low_edge)};
+        const VECTOR2I far_points[] = {VECTOR2I(edge, edge), VECTOR2I(edge, low_edge), VECTOR2I(low_edge, edge),
+                                       VECTOR2I(low_edge, low_edge)};
         for (const VECTOR2I& point : far_points) {
             std::vector<const EDA_ITEM*> hits;
             std::vector<int32_t> layers;
@@ -218,9 +219,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
             uint32_t count = 0xabcdefu;
             const int32_t no_hit = state.host->ui_canvas_query_unique_item_candidate(
-                editor_frame, point.x, point.y, 0, uuid, sizeof(uuid), class_name, sizeof(class_name),
-                root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left,
-                &box_top, &box_right, &box_bottom, &count);
+                editor_frame, point.x, point.y, 0, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid,
+                sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
+                &box_bottom, &count);
             no_hit_ok = no_hit == 0 && count == 0 && std::string(uuid) == "uuid-sentinel" &&
                         std::string(class_name) == "class-sentinel" && std::string(root_uuid) == "document-sentinel" &&
                         std::string(sheet) == "sheet-sentinel" && layer == -71 && has_bounds == -72 &&
@@ -238,35 +239,33 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
             uint32_t count = 0xabcdefu;
             const int32_t nan_result = state.host->ui_canvas_query_unique_item_candidate(
-                editor_frame, std::numeric_limits<double>::quiet_NaN(), 0.0, 2, uuid, sizeof(uuid),
-                class_name, sizeof(class_name), root_uuid, sizeof(root_uuid), sheet, sizeof(sheet),
-                &layer, &has_bounds, &box_left, &box_top, &box_right, &box_bottom, &count);
-            const bool nan_no_write = nan_result == -1 && std::string(uuid) == "uuid-sentinel" &&
-                                      std::string(class_name) == "class-sentinel" &&
-                                      std::string(root_uuid) == "document-sentinel" &&
-                                      std::string(sheet) == "sheet-sentinel" && layer == -71 &&
-                                      has_bounds == -72 && box_left == -73.0 && box_top == -74.0 &&
-                                      box_right == -75.0 && box_bottom == -76.0 && count == 0xabcdefu;
+                editor_frame, std::numeric_limits<double>::quiet_NaN(), 0.0, 2, uuid, sizeof(uuid), class_name,
+                sizeof(class_name), root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left,
+                &box_top, &box_right, &box_bottom, &count);
+            const bool nan_no_write =
+                nan_result == -1 && std::string(uuid) == "uuid-sentinel" &&
+                std::string(class_name) == "class-sentinel" && std::string(root_uuid) == "document-sentinel" &&
+                std::string(sheet) == "sheet-sentinel" && layer == -71 && has_bounds == -72 && box_left == -73.0 &&
+                box_top == -74.0 && box_right == -75.0 && box_bottom == -76.0 && count == 0xabcdefu;
 
             char overlap[128] = "overlap-sentinel";
             const int32_t overlap_result = state.host->ui_canvas_query_unique_item_candidate(
-                editor_frame, 0.0, 0.0, 0, overlap, sizeof(overlap), overlap, sizeof(overlap),
-                root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds,
-                &box_left, &box_top, &box_right, &box_bottom, &count);
-            const bool overlap_no_write = overlap_result == -1 && std::string(overlap) == "overlap-sentinel" &&
-                                          count == 0xabcdefu;
+                editor_frame, 0.0, 0.0, 0, overlap, sizeof(overlap), overlap, sizeof(overlap), root_uuid,
+                sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
+                &box_bottom, &count);
+            const bool overlap_no_write =
+                overlap_result == -1 && std::string(overlap) == "overlap-sentinel" && count == 0xabcdefu;
             const int32_t invalid_handle = state.host->ui_canvas_query_unique_item_candidate(
-                0, 0.0, 0.0, 0, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid,
-                sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left,
-                &box_top, &box_right, &box_bottom, &count);
+                0, 0.0, 0.0, 0, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid, sizeof(root_uuid), sheet,
+                sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right, &box_bottom, &count);
             const bool invalid_handle_no_write = invalid_handle == -1 && count == 0xabcdefu;
             const int32_t invalid_accuracy = state.host->ui_canvas_query_unique_item_candidate(
-                editor_frame, 0.0, 0.0, -1, uuid, sizeof(uuid), class_name, sizeof(class_name),
-                root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds,
-                &box_left, &box_top, &box_right, &box_bottom, &count);
+                editor_frame, 0.0, 0.0, -1, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid,
+                sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
+                &box_bottom, &count);
             const bool invalid_accuracy_no_write = invalid_accuracy == -1 && count == 0xabcdefu;
-            invalid_inputs_ok = nan_no_write && overlap_no_write && invalid_handle_no_write &&
-                                invalid_accuracy_no_write;
+            invalid_inputs_ok =
+                nan_no_write && overlap_no_write && invalid_handle_no_write && invalid_accuracy_no_write;
         }
 
         const int32_t selection_after = state.host->ui_selection_get_count(editor_frame);
@@ -278,8 +277,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         const bool view_unchanged =
             scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 && center_after_read > 0 &&
             std::abs(scale_after - scale_before) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
-            std::abs(center_x_after - center_x_before) <= 1.0 &&
-            std::abs(center_y_after - center_y_before) <= 1.0;
+            std::abs(center_x_after - center_x_before) <= 1.0 && std::abs(center_y_after - center_y_before) <= 1.0;
         result = positive_query_ok && no_hit_ok && invalid_inputs_ok && ambiguous_no_write_ok &&
                  selection_before >= 0 && selection_after == selection_before && modified_before >= 0 &&
                  modified_after == modified_before && view_unchanged;

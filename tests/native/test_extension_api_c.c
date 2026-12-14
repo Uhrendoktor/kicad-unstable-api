@@ -491,9 +491,8 @@ int main(void)
 
     {
         uint32_t candidate_count = 99u;
-        if (host.ui_canvas_query_unique_item_candidate(7u, 0.0, 0.0, 1, NULL, 0u, NULL, 0u, NULL, 0u, NULL,
-                                                       0u, NULL, NULL, NULL, NULL, NULL, NULL,
-                                                       &candidate_count) != 0 ||
+        if (host.ui_canvas_query_unique_item_candidate(7u, 0.0, 0.0, 1, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u, NULL,
+                                                       NULL, NULL, NULL, NULL, NULL, &candidate_count) != 0 ||
             candidate_count != 0u)
             return 7;
     }
