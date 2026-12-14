@@ -85,6 +85,29 @@ class PluginRestartTests(unittest.TestCase):
         self.assertIn('keystroke "q" using {command down}', command[2])
         self.assertEqual(command[3:], ["1234", "5678"])
 
+    def test_linux_filters_owned_modal_dialogs_before_requesting_close(self) -> None:
+        fake_os = SimpleNamespace(name="posix")
+        main = subprocess.CompletedProcess(
+            ["xprop"], 0, stdout="WM_TRANSIENT_FOR:  not found.\n", stderr=""
+        )
+        dialog = subprocess.CompletedProcess(
+            ["xprop"], 0, stdout="WM_TRANSIENT_FOR(WINDOW): window id # 0x100001\n", stderr=""
+        )
+        with (
+            mock.patch.object(_plugin_restart, "os", fake_os),
+            mock.patch.object(_plugin_restart.shutil, "which", return_value="/usr/bin/xprop"),
+            mock.patch.object(
+                _plugin_restart.subprocess,
+                "run",
+                side_effect=[main, dialog],
+            ),
+        ):
+            result = _plugin_restart._filter_linux_transient_windows(
+                {1234: ["0x100000", "0x100001"]}
+            )
+
+        self.assertEqual(result, {1234: ["0x100000"]})
+
     def test_linux_close_sends_window_manager_close_requests(self) -> None:
         hosts = HostProcessSet((1234,), ((1234, Path("/usr/bin/pcbnew")),))
         fake_os = SimpleNamespace(name="posix")
