@@ -19,7 +19,7 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
 #if defined(KUA_SMOKE_WITH_WX)
     auto* menu_owner_probe_frame =
         dynamic_cast<wxFrame*>(context_window(state.host, context))
-            ? new wxFrame(static_cast<wxWindow*>(context->frame), wxID_ANY, "KUA menu ownership probe")
+            ? new wxFrame(context_window(state.host, context), wxID_ANY, "KUA menu ownership probe")
             : nullptr;
     if (menu_owner_probe_frame)
         menu_owner_probe_frame->SetMenuBar(new wxMenuBar());
@@ -64,7 +64,7 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
 
 #if defined(KUA_SMOKE_WITH_WX)
     auto* menu_replace_probe_frame =
-        new wxFrame(static_cast<wxWindow*>(context->frame), wxID_ANY, "KUA menu replace probe");
+        new wxFrame(context_window(state.host, context), wxID_ANY, "KUA menu replace probe");
     if (menu_replace_probe_frame)
         menu_replace_probe_frame->SetMenuBar(new wxMenuBar());
     const uint64_t menu_replace_probe_frame_handle =
@@ -497,7 +497,7 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
                                                     : 0;
     int menu_dispatch_ok = 1;
 #if defined(KUA_SMOKE_WITH_WX)
-    auto* editor_frame = dynamic_cast<wxFrame*>(static_cast<wxWindow*>(context->frame));
+    auto* editor_frame = dynamic_cast<wxFrame*>(context_window(state.host, context));
     wxMenuBar* native_menu_bar = editor_frame ? editor_frame->GetMenuBar() : nullptr;
     const int native_menu_count = native_menu_bar ? native_menu_bar->GetMenuCount() : 0;
     wxMenu* source_menu = native_menu_count > 0 ? native_menu_bar->GetMenu(native_menu_count - 1) : nullptr;
