@@ -327,10 +327,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         "positive=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u|model_items=%u|attempted=%u|"
         "expected_hits=%u|query_result=%d|api_count=%u|uuid_match=%d|class_match=%d|document_match=%d|"
         "sheet_match=%d|layer_match=%d|bounds_match=%d",
-        positive_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0,
-        invalid_inputs_ok ? 1 : 0, expected_candidates, model_item_count, attempted_points,
-        last_expected_count, last_query_result, last_api_count, last_uuid_match ? 1 : 0,
-        last_class_match ? 1 : 0, last_document_match ? 1 : 0, last_sheet_match ? 1 : 0,
+        positive_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0, invalid_inputs_ok ? 1 : 0,
+        expected_candidates, model_item_count, attempted_points, last_expected_count, last_query_result, last_api_count,
+        last_uuid_match ? 1 : 0, last_class_match ? 1 : 0, last_document_match ? 1 : 0, last_sheet_match ? 1 : 0,
         last_layer_match ? 1 : 0, last_bounds_match ? 1 : 0);
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
