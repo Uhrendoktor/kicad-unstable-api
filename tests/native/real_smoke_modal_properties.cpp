@@ -1033,7 +1033,7 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
         result.second_click_parent_monitor_registered = parent_monitor.attach();
         wxEvtHandler::AddFilter(&event_filter);
         result.input_dispatched = send_properties_double_click(
-            context->editor_kind, frame, static_cast<wxWindow*>(context->canvas),
+            context->editor_kind, frame, static_cast<wxWindow*>(context_canvas(runtime_state.host, context)),
             context_view(runtime_state.host, context), target, click_dispatcher.Simulator(), click_probe);
         result.first_click_selection_count = click_probe.first_click_selection_count;
         result.first_click_contains_target = click_probe.first_click_contains_target;
