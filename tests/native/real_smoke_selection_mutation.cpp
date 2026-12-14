@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <limits>
 #include <optional>
 #include <string>
@@ -24,6 +25,8 @@
 #include <sch_screen.h>
 #include <sch_sheet.h>
 #include <sch_sheet_path.h>
+#include <view/view.h>
+#include <view/view_item.h>
 #endif
 
 namespace kua::smoke
@@ -32,7 +35,7 @@ namespace kua::smoke
 bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t editor_frame,
                                   const char* document_uuid, const char* expected_document_uuid_value,
                                   const char* expected_sheet_path_value, bool prerequisites_ok, bool* document_focus_ok,
-                                  bool* document_focus_items_ok)
+                                  bool* document_focus_items_ok, bool* canvas_item_candidate_ok)
 {
     const std::string expected_document_uuid = expected_document_uuid_value ? expected_document_uuid_value : "";
     const std::string expected_sheet_path = expected_sheet_path_value ? expected_sheet_path_value : "";
@@ -439,6 +442,239 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
 
     if (document_focus_items_ok)
         *document_focus_items_ok = focus_items_ok;
+
+    bool candidate_query_ok = false;
+#if defined(KUA_SMOKE_WITH_WX)
+    if (context && context->view && state.host && state.host->ui_canvas_query_unique_item_candidate) {
+        auto* native_view = static_cast<KIGFX::VIEW*>(context->view);
+        const auto collect_native_hits = [native_view](const VECTOR2I& point, int32_t accuracy,
+                                                       std::vector<const EDA_ITEM*>* hit_items,
+                                                       std::vector<int32_t>* hit_layers) {
+            if (!native_view || !hit_items || !hit_layers || accuracy < 0)
+                return false;
+
+            const int64_t x = point.x;
+            const int64_t y = point.y;
+            const int64_t radius = accuracy;
+            const int64_t minimum = std::numeric_limits<int32_t>::min();
+            const int64_t maximum = std::numeric_limits<int32_t>::max();
+            if (x - radius < minimum || x + radius > maximum || y - radius < minimum || y + radius > maximum)
+                return false;
+
+            const BOX2I query_bounds =
+                BOX2I::ByCorners(VECTOR2I(static_cast<int32_t>(x - radius), static_cast<int32_t>(y - radius)),
+                                 VECTOR2I(static_cast<int32_t>(x + radius), static_cast<int32_t>(y + radius)));
+            std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> native_candidates;
+            native_view->Query(query_bounds, native_candidates);
+            for (const KIGFX::VIEW::LAYER_ITEM_PAIR& native_candidate : native_candidates) {
+                const EDA_ITEM* item = dynamic_cast<const EDA_ITEM*>(native_candidate.first);
+                if (!item || std::find(hit_items->begin(), hit_items->end(), item) != hit_items->end())
+                    continue;
+
+                if (item->HitTest(point, accuracy)) {
+                    hit_items->push_back(item);
+                    hit_layers->push_back(native_candidate.second);
+                }
+            }
+
+            return true;
+        };
+
+        bool positive_query_ok = false;
+        int32_t positive_point_x = 0;
+        int32_t positive_point_y = 0;
+        uint32_t expected_candidate_count = 0;
+        const EDA_ITEM* expected_unique_item = nullptr;
+        int32_t expected_unique_layer = -1;
+
+        for (const EDA_ITEM* source_item : native_focus_items) {
+            if (!source_item)
+                continue;
+
+            const BOX2I bounds = source_item->GetBoundingBox();
+            if (!bounds.IsValid() || bounds.GetLeft() >= bounds.GetRight() || bounds.GetTop() >= bounds.GetBottom())
+                continue;
+
+            const int64_t left_edge = bounds.GetLeft();
+            const int64_t top_edge = bounds.GetTop();
+            const int64_t width = static_cast<int64_t>(bounds.GetRight()) - left_edge;
+            const int64_t height = static_cast<int64_t>(bounds.GetBottom()) - top_edge;
+            for (int32_t x_step = 1; x_step <= 5 && !positive_query_ok; ++x_step) {
+                for (int32_t y_step = 1; y_step <= 5 && !positive_query_ok; ++y_step) {
+                    const int64_t sample_x = left_edge + width * x_step / 6;
+                    const int64_t sample_y = top_edge + height * y_step / 6;
+                    if (sample_x < std::numeric_limits<int32_t>::min() + 2LL ||
+                        sample_x > std::numeric_limits<int32_t>::max() - 2LL ||
+                        sample_y < std::numeric_limits<int32_t>::min() + 2LL ||
+                        sample_y > std::numeric_limits<int32_t>::max() - 2LL)
+                        continue;
+
+                    const VECTOR2I point(static_cast<int32_t>(sample_x), static_cast<int32_t>(sample_y));
+                    std::vector<const EDA_ITEM*> expected_hits;
+                    std::vector<int32_t> expected_layers;
+                    if (!collect_native_hits(point, 2, &expected_hits, &expected_layers) || expected_hits.empty())
+                        continue;
+
+                    char output_uuid[128] = "uuid-sentinel";
+                    char output_class[128] = "class-sentinel";
+                    char output_document[128] = "document-sentinel";
+                    char output_sheet[256] = "sheet-sentinel";
+                    int32_t output_layer = -71;
+                    int32_t output_has_bounds = -72;
+                    double output_left = -73.0;
+                    double output_top = -74.0;
+                    double output_right = -75.0;
+                    double output_bottom = -76.0;
+                    uint32_t output_count = 0xabcdefu;
+                    const int32_t query_result = state.host->ui_canvas_query_unique_item_candidate(
+                        editor_frame, static_cast<double>(point.x), static_cast<double>(point.y), 2, output_uuid,
+                        sizeof(output_uuid), output_class, sizeof(output_class), output_document,
+                        sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds,
+                        &output_left, &output_top, &output_right, &output_bottom, &output_count);
+
+                    bool query_matches_native = false;
+                    if (expected_hits.size() == 1) {
+                        const EDA_ITEM* expected_item = expected_hits.front();
+                        const wxScopedCharBuffer expected_class_utf8 = expected_item->GetClass().utf8_str();
+                        const std::string expected_class = expected_class_utf8.data() ? expected_class_utf8.data() : "";
+                        const BOX2I expected_bounds = expected_item->GetBoundingBox();
+                        const int32_t expected_has_bounds = expected_bounds.IsValid() ? 1 : 0;
+                        const double expected_left =
+                            expected_has_bounds ? static_cast<double>(expected_bounds.GetLeft()) : 0.0;
+                        const double expected_top =
+                            expected_has_bounds ? static_cast<double>(expected_bounds.GetTop()) : 0.0;
+                        const double expected_right =
+                            expected_has_bounds ? static_cast<double>(expected_bounds.GetRight()) : 0.0;
+                        const double expected_bottom =
+                            expected_has_bounds ? static_cast<double>(expected_bounds.GetBottom()) : 0.0;
+                        query_matches_native =
+                            query_result == 1 && output_count == 1 &&
+                            output_uuid == expected_item->m_Uuid.AsStdString() && output_class == expected_class &&
+                            output_document == expected_document_uuid && output_sheet == expected_sheet_path &&
+                            output_layer == expected_layers.front() && output_has_bounds == expected_has_bounds &&
+                            std::abs(output_left - expected_left) <= 1.0 &&
+                            std::abs(output_top - expected_top) <= 1.0 &&
+                            std::abs(output_right - expected_right) <= 1.0 &&
+                            std::abs(output_bottom - expected_bottom) <= 1.0;
+                        if (query_matches_native) {
+                            expected_unique_item = expected_item;
+                            expected_unique_layer = expected_layers.front();
+                        }
+                    } else {
+                        query_matches_native = query_result == 2 && output_count == expected_hits.size() &&
+                                               std::string(output_uuid) == "uuid-sentinel" &&
+                                               std::string(output_class) == "class-sentinel" &&
+                                               std::string(output_document) == "document-sentinel" &&
+                                               std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 &&
+                                               output_has_bounds == -72 && output_left == -73.0 &&
+                                               output_top == -74.0 && output_right == -75.0 && output_bottom == -76.0;
+                    }
+
+                    if (query_matches_native) {
+                        positive_query_ok = true;
+                        positive_point_x = point.x;
+                        positive_point_y = point.y;
+                        expected_candidate_count = static_cast<uint32_t>(expected_hits.size());
+                    }
+                }
+            }
+
+            if (positive_query_ok)
+                break;
+        }
+
+        bool no_hit_ok = false;
+        const int32_t edge = std::numeric_limits<int32_t>::max() - 10000;
+        const int32_t low_edge = std::numeric_limits<int32_t>::min() + 10000;
+        const VECTOR2I far_points[] = {VECTOR2I(edge, edge), VECTOR2I(edge, low_edge), VECTOR2I(low_edge, edge),
+                                       VECTOR2I(low_edge, low_edge)};
+        for (const VECTOR2I& far_point : far_points) {
+            std::vector<const EDA_ITEM*> expected_far_hits;
+            std::vector<int32_t> expected_far_layers;
+            if (!collect_native_hits(far_point, 0, &expected_far_hits, &expected_far_layers) ||
+                !expected_far_hits.empty())
+                continue;
+
+            char output_uuid[128] = "uuid-sentinel";
+            char output_class[128] = "class-sentinel";
+            char output_document[128] = "document-sentinel";
+            char output_sheet[256] = "sheet-sentinel";
+            int32_t output_layer = -71;
+            int32_t output_has_bounds = -72;
+            double output_left = -73.0;
+            double output_top = -74.0;
+            double output_right = -75.0;
+            double output_bottom = -76.0;
+            uint32_t output_count = 0xabcdefu;
+            const int32_t no_hit_result = state.host->ui_canvas_query_unique_item_candidate(
+                editor_frame, static_cast<double>(far_point.x), static_cast<double>(far_point.y), 0, output_uuid,
+                sizeof(output_uuid), output_class, sizeof(output_class), output_document, sizeof(output_document),
+                output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds, &output_left, &output_top,
+                &output_right, &output_bottom, &output_count);
+            no_hit_ok =
+                no_hit_result == 0 && output_count == 0 && std::string(output_uuid) == "uuid-sentinel" &&
+                std::string(output_class) == "class-sentinel" && std::string(output_document) == "document-sentinel" &&
+                std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 && output_has_bounds == -72 &&
+                output_left == -73.0 && output_top == -74.0 && output_right == -75.0 && output_bottom == -76.0;
+            if (no_hit_ok)
+                break;
+        }
+
+        bool invalid_inputs_ok = false;
+        if (positive_query_ok) {
+            char output_uuid[128] = "uuid-sentinel";
+            char output_class[128] = "class-sentinel";
+            char output_document[128] = "document-sentinel";
+            char output_sheet[256] = "sheet-sentinel";
+            int32_t output_layer = -71;
+            int32_t output_has_bounds = -72;
+            double output_left = -73.0;
+            double output_top = -74.0;
+            double output_right = -75.0;
+            double output_bottom = -76.0;
+            uint32_t output_count = 0xabcdefu;
+            const int32_t nan_result = state.host->ui_canvas_query_unique_item_candidate(
+                editor_frame, std::numeric_limits<double>::quiet_NaN(), static_cast<double>(positive_point_y), 2,
+                output_uuid, sizeof(output_uuid), output_class, sizeof(output_class), output_document,
+                sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds,
+                &output_left, &output_top, &output_right, &output_bottom, &output_count);
+            const bool nan_no_write = nan_result == -1 && std::string(output_uuid) == "uuid-sentinel" &&
+                                      std::string(output_class) == "class-sentinel" &&
+                                      std::string(output_document) == "document-sentinel" &&
+                                      std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 &&
+                                      output_has_bounds == -72 && output_left == -73.0 && output_top == -74.0 &&
+                                      output_right == -75.0 && output_bottom == -76.0 && output_count == 0xabcdefu;
+
+            char overlapping_output[128] = "overlap-sentinel";
+            const int32_t overlap_result = state.host->ui_canvas_query_unique_item_candidate(
+                editor_frame, static_cast<double>(positive_point_x), static_cast<double>(positive_point_y), 2,
+                overlapping_output, sizeof(overlapping_output), overlapping_output, sizeof(overlapping_output),
+                output_document, sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer,
+                &output_has_bounds, &output_left, &output_top, &output_right, &output_bottom, &output_count);
+            const bool overlap_no_write = overlap_result == -1 &&
+                                          std::string(overlapping_output) == "overlap-sentinel" &&
+                                          output_count == 0xabcdefu;
+            const int32_t invalid_handle_result = state.host->ui_canvas_query_unique_item_candidate(
+                0, static_cast<double>(positive_point_x), static_cast<double>(positive_point_y), 2, output_uuid,
+                sizeof(output_uuid), output_class, sizeof(output_class), output_document, sizeof(output_document),
+                output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds, &output_left, &output_top,
+                &output_right, &output_bottom, &output_count);
+            const bool invalid_handle_no_write = invalid_handle_result == -1 && output_count == 0xabcdefu;
+            invalid_inputs_ok = nan_no_write && overlap_no_write && invalid_handle_no_write;
+        }
+
+        const int32_t candidate_selection_after = state.host->ui_selection_get_count(editor_frame);
+        const int32_t candidate_modified_after = state.host->ui_document_is_modified(editor_frame);
+        candidate_query_ok =
+            positive_query_ok && no_hit_ok && invalid_inputs_ok && candidate_selection_after == 0 &&
+            document_modified_before >= 0 && candidate_modified_after == document_modified_before &&
+            (expected_candidate_count == 1 || expected_candidate_count > 1) &&
+            (expected_candidate_count == 1 ? expected_unique_item != nullptr && expected_unique_layer >= 0
+                                           : expected_unique_item == nullptr);
+    }
+#endif
+    if (canvas_item_candidate_ok)
+        *canvas_item_candidate_ok = candidate_query_ok;
 
     const int32_t invalid_document =
         state.host->ui_selection_set_item_selected(editor_frame, wrong_document_uuid, sheet_path, item_uuid.c_str(), 1);
