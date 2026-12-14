@@ -87,8 +87,10 @@ class ModloaderTests(unittest.TestCase):
             modloader.install(self.install_dir, self.proxy_dir)
 
     def test_uninstall_rejects_manifest_targets_outside_install_directory(self) -> None:
-        outside = self.root / "outside.kiface"
-        outside.write_bytes(b"leave this file unchanged")
+        outside = self.install_dir.parent / "outside.kiface"
+        outside.write_bytes(b"proxy data outside the install directory")
+        backup = self.install_dir / "_eeschema.original.kiface"
+        backup.write_bytes(b"original KIFACE backup")
         manifest = self.install_dir / modloader.MANIFEST_NAME
         manifest.write_text(
             json.dumps({
@@ -98,10 +100,10 @@ class ModloaderTests(unittest.TestCase):
                 "modules": [{
                     "module": "_eeschema",
                     "target": "../outside.kiface",
-                    "backup": "_eeschema.original.kiface",
+                    "backup": backup.name,
                     "proxy_source": str(self.proxy_dir / "_eeschema.kiface"),
-                    "original_sha256": "0" * 64,
-                    "proxy_sha256": "1" * 64,
+                    "original_sha256": modloader.sha256(backup),
+                    "proxy_sha256": modloader.sha256(outside),
                 }],
             }),
             encoding="utf-8",
@@ -109,7 +111,7 @@ class ModloaderTests(unittest.TestCase):
 
         with self.assertRaises(modloader.ModloaderError):
             modloader.uninstall(self.install_dir)
-        self.assertEqual(outside.read_bytes(), b"leave this file unchanged")
+        self.assertEqual(outside.read_bytes(), b"proxy data outside the install directory")
 
     def test_process_wait_returns_only_after_child_exits(self) -> None:
         marker = self.root / "host-exited"
