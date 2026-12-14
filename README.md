@@ -32,6 +32,7 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - docs/symbol-editor-lifecycle-proposal.md — pinned KIWAY/Symbol Editor lifecycle audit, native LIB_ID open path, save-state limits and KUA wrapper proposal.
 - docs/native-preview-renderer-proposal.md — pinned symbol/footprint preview renderer audit, export/ownership limits and independent preview-context design proposal.
 - docs/native-gal-hit-test-proposal.md — pinned GAL query, EDA_ITEM hit-test, visibility/order audit and safe native item-picking contract proposal.
+- docs/native-schematic-sheet-navigation-proposal.md — pinned SCH_SHEET_PATH, SCH_EDIT_FRAME and SCH_NAVIGATE_TOOL audit; documents why switching needs a KiCad-owned navigation bridge.
 - docs/native-cross-probe-proposal.md — pinned KIWAY/CROSS_PROBE_CLIENT transport audit, native HighlightNets semantics, response asymmetry and safe value-only wrapper proposal.
 - docs/use-case-matrix.md — requirements derived from kicad-blocks, kicad-jlcpcb-interface and kicad-clippy.
 - docs/api/README.md — native extension developer guide: build a C module, implement the ABI lifecycle, schedule GUI work, and handle opaque ownership safely.

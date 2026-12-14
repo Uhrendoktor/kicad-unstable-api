@@ -1,0 +1,144 @@
+# Native Eeschema sheet navigation and active-path switching
+
+**Status:** source audit and upstream integration proposal. This document does not claim that KUA currently switches the active Eeschema sheet.  
+**Audit baseline:** KiCad source mirror commit [`b7066f886375b186ca8fa469de3a6382f6bba400`](https://github.com/KiCad/kicad-source-mirror/tree/b7066f886375b186ca8fa469de3a6382f6bba400), the exact source revision pinned by the repository's production live-editor workflow.  
+**Scope:** issue #31, section 4 — explicit navigation to other Eeschema sheet paths.
+
+## Executive summary
+
+KUA can read the current full `SCH_SHEET_PATH` as a copied KIID path and can focus one or multiple items only when they belong to the currently active sheet instance. A correct sheet switch is not just changing `SCHEMATIC::CurrentSheet()`: KiCad must cancel interactive tools, clear selection, save the outgoing screen's zoom, update the active page/path, replace the visible screen, reset tools for the new model, refresh symbol/sheet references, and refresh the GAL display. Native navigation also maintains Back/Forward history.
+
+The pinned source identifies the correct native sequence in `SCH_NAVIGATE_TOOL::changeSheet()`, which delegates to `SCH_EDIT_FRAME::SetCurrentSheet()` and `DisplayCurrentSheet()`. Those operations and the path-construction helpers are Eeschema C++ implementation APIs, not a C/KIFACE extension service that KUA can safely assume is exported to a separately loaded module. In particular, `SCH_SHEET_PATH` construction and `push_back()` are out-of-line, while `SCHEMATIC::Hierarchy()` and `SCH_SHEET_LIST::GetSheetPathByKIIDPath()` are also out-of-line.
+
+The safe implementation therefore needs a KiCad-owned, per-build navigation bridge that accepts a copied `KIID_PATH`, resolves it to a real `SCH_SHEET_PATH` inside Eeschema, and performs the complete native navigation transaction. KUA can then expose a small document-scoped C function that accepts only the root document UUID and the target path string. Do not write to `SCHEMATIC::CurrentSheet()` directly and stop there, and do not synthesize private TOOL_MANAGER or wx menu events from KUA.
+
+## 1. KIID path identity is an instance path, not a file path
+
+The pinned [`SCH_SHEET_PATH` documentation](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_sheet_path.h#L192-L228) describes a hierarchical path as a sequence of sheet-instance UUIDs:
+
+```
+/ROOT_SHEET_UUID/SHEET_UUID/SUB_SHEET_UUID/...
+```
+
+A path identifies a particular sheet instance. It is not the sheet filename and must not be reduced to the child screen's identity: a reused schematic file can appear at multiple places in a project hierarchy, and those instances can share one `SCH_SCREEN` while having distinct `SCH_SHEET_PATH` values.
+
+KUA's current `ui_schematic_get_current_sheet_path()` returns the active path from `SCHEMATIC::CurrentSheet().PathRef().AsString()`. The existing item identity, selection mutation and focus APIs also validate against this exact active KIID path. That is the appropriate identity to keep using for explicit navigation.
+
+The parser `KIID_PATH(const wxString&)` and `KIID_PATH::AsString()` are exported from `kicommon` in the pinned source ([`include/kiid.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/kiid.h#L173-L213)). Parsing a path string is therefore distinct from resolving that path to Eeschema-owned sheet objects.
+
+## 2. Native switching sequence
+
+### `SCHEMATIC::SetCurrentSheet()` is only a state setter
+
+[`SCHEMATIC::SetCurrentSheet()`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/schematic.h#L399-L409) is inline and assigns the supplied path to the schematic's current-path state. That assignment alone does not display the new screen, cancel an active tool, clear native selection, update all references, or maintain navigation history. It is not a suitable complete public navigation operation.
+
+### The editor frame has the native display operations
+
+[`SCH_EDIT_FRAME::SetCurrentSheet()`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_edit_frame.cpp#L1154-L1170) clears focus, writes the current path, updates the sheet-number metadata and calls the schematic canvas's `DisplaySheet()` with the target screen. Its declaration is in [`sch_edit_frame.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_edit_frame.h#L476-L493).
+
+[`SCH_EDIT_FRAME::DisplayCurrentSheet()`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_edit_frame.cpp#L2512-L2565) performs the broader transition: cancel interactive operation, clear selection, update the active screen on the frame, update sheet numbering, reset tools with `MODEL_RELOAD`, update sheet/symbol instance references, retest dangling ends and refresh the operating-point display and selection-tool state. The remaining implementation refreshes item visibility and the displayed canvas state.
+
+### The navigation tool adds history and zoom preservation
+
+[`SCH_NAVIGATE_TOOL::changeSheet()`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/tools/sch_navigate_tool.cpp#L309-L322) is the authoritative full sequence used by native sheet navigation. It cancels interactive work and selection, stores the current screen's last zoom level, pushes the target path into navigation history, clears focus, sets the current path and calls `DisplayCurrentSheet()`.
+
+A KUA wrapper that calls only `SCHEMATIC::SetCurrentSheet()` would leave the frame showing the wrong screen. A wrapper that calls only `SCH_EDIT_FRAME::SetCurrentSheet()` would omit the native tool reset, selection cleanup, reference refresh and Back/Forward history behavior. A correct bridge should reuse this navigation tool behavior or a KiCad-owned helper that deliberately preserves its semantics.
+
+## 3. Why the current KUA module must not implement this by direct calls
+
+The exact-source audit finds no exported C entry point or existing KIFACE virtual hook that accepts a KIID path and performs an Eeschema navigation operation.
+
+The missing operations sit behind the Eeschema module boundary:
+
+- `SCH_EDIT_FRAME::SetCurrentSheet()` and `DisplayCurrentSheet()` are ordinary out-of-line frame methods, not a KUA/KIFACE C ABI.
+- `SCH_SHEET_PATH` has an out-of-line default constructor and `push_back(SCH_SHEET*)`; callers cannot assume that a separately loaded KUA proxy can construct and mutate paths by linking against arbitrary Eeschema internals ([header](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_sheet_path.h#L254-L310)).
+- `SCHEMATIC::Hierarchy()` and `SCH_SHEET_LIST::GetSheetPathByKIIDPath()` are out-of-line Eeschema functions ([`schematic.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/schematic.h#L182-L206), [`sch_sheet_path.h`](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_sheet_path.h#L637-L717)).
+- `SCH_NAVIGATE_TOOL::changeSheet()` is an Eeschema tool implementation, not a callable extension entry point.
+
+Public header declarations and successful compilation against those headers are not proof that the symbols are exported from the editor module. The KUA proxy should not bind to mangled Eeschema implementation symbols, infer private object layouts, retain `SCH_SHEET*` pointers, or construct synthetic `TOOL_EVENT` / `wxCommandEvent` messages in an attempt to reach the private navigation tool.
+
+The safe dependency is a KiCad-owned service that performs path resolution and native switching inside the module that owns the Eeschema frame and its tools.
+
+## 4. Recommended KiCad-owned bridge
+
+Add one per-build Eeschema navigation operation to a supported KIFACE/editor service. A suitable conceptual contract is:
+
+```cpp
+// KiCad-side C++ interface sketch; not a current KUA function.
+enum class SHEET_NAVIGATION_RESULT
+{
+    CHANGED,
+    ALREADY_CURRENT,
+    NOT_FOUND,
+    INVALID_CONTEXT
+};
+
+virtual SHEET_NAVIGATION_RESULT NavigateToSheetPath(
+        EDA_BASE_FRAME* aEditorFrame,
+        const KIID_PATH& aTargetPath ) = 0;
+```
+
+The implementation inside Eeschema should:
+
+1. Verify the frame belongs to the active Eeschema KIFACE and that its schematic, current screen and tool manager are live.
+2. Build or query the current `SCH_SHEET_LIST` inside Eeschema, then resolve the complete `KIID_PATH` with `GetSheetPathByKIIDPath()`. Do not match by filename or final sheet UUID alone.
+3. Reject an empty, malformed, wrong-root or nonexistent path without changing editor state.
+4. Return `ALREADY_CURRENT` without disturbing selection/tools if the target path is already current.
+5. For a real transition, reuse `SCH_NAVIGATE_TOOL::changeSheet()` semantics: cancel the active interaction, clear selection, preserve the outgoing screen's zoom, update navigation history, set the path, display the sheet, reset model-dependent tools and update native reference/dangling state.
+6. Return only a small status value and the resulting copied path; never return a borrowed `SCH_SHEET_PATH*`, `SCH_SHEET*`, `SCH_SCREEN*`, frame or tool pointer.
+7. Run synchronously on the GUI thread. If the bridge needs to queue the transition, it must return an explicit queued status and deliver completion through a lifecycle-safe callback rather than reporting the new path before it is active.
+
+The exact method can be an appended KIFACE virtual function or an explicitly exported Eeschema service. If a virtual is added, append it to the per-build interface and provide a matching `KIFACE_BASE` implementation so the proxy can forward it to the original KIFACE. This is a versioned per-build interface change, not a stable third-party KiCad ABI.
+
+## 5. Recommended append-only KUA C ABI
+
+After the native bridge exists, add:
+
+```c
+int32_t (*ui_schematic_set_current_sheet_path)(
+    uint64_t editor_frame,
+    const char* document_uuid,
+    const char* target_sheet_path);
+```
+
+Proposed semantics:
+
+- Accept a live primary Eeschema editor-frame handle only. PCB Editor and Symbol Editor return `-1`.
+- Require the matching root schematic UUID from `ui_document_get_identity()`.
+- Parse a canonical full KIID path. The path must include the root sheet UUID and identify one exact existing sheet instance. Shared-screen instances remain distinct because the complete UUID chain is compared.
+- Return `1` for `CHANGED` or `ALREADY_CURRENT`; return `0` for a syntactically valid path that does not resolve in this document; return `-1` for malformed/empty path, mismatched document, invalid handle, unavailable/closing editor or off-GUI-thread call.
+- On `1`, `ui_schematic_get_current_sheet_path()` must return the target path. No item or native object pointer is returned.
+- Switching uses native KiCad behavior, including interactive cancellation, selection clearing and Back/Forward history. This API does not modify the schematic content or its modified flag.
+- A subsequent `ui_selection_get_item_identity()`, `ui_document_focus_item()` or `ui_document_focus_items()` call must be scoped to the new active path. An item UUID that exists only on another sheet remains unresolved until that path is activated.
+- Do not silently switch sheets as a side effect of selection mutation or focus. Those operations remain explicitly active-sheet-scoped.
+
+## 6. Exact-source acceptance tests
+
+Add a small hierarchical schematic fixture with at least two child sheet instances, preferably two instances that share one child screen, plus one nested sheet. The test must use their real KIID paths, not fabricated path strings.
+
+In a live Eeschema session verify:
+
+- Read the starting root path, switch to child instance A, read back its exact path, then switch to child instance B that shares the same screen and prove the UUID paths remain distinct.
+- Switch to a nested sheet, return to root, and exercise the native navigation Back/Forward behavior after API transitions.
+- On a real transition, an active interactive tool is cancelled, selection is cleared, the outgoing screen zoom is preserved using native behavior, the new screen/page-number/reference state is current and the GAL canvas displays the target sheet.
+- Repeating the current path is idempotent and does not unnecessarily clear selection or cancel tools.
+- Reject wrong-root paths, unknown child UUIDs, truncated/nonnormalized paths, an empty path, wrong document UUID, stale/closing frame and PCB/Symbol Editor handles without partially changing the current path or camera.
+- Navigate to a shared-screen instance and verify path-sensitive symbol references/instance values resolve against that instance rather than another sheet using the same screen.
+- The operation leaves the schematic modified flag unchanged and returns to a safe state on extension unload, frame close and KIFACE shutdown.
+
+Run the exact-source production KIFACE build and live Eeschema/PCB smoke, plus the Ubuntu/Windows/macOS adapter and C ABI checks. A successful declaration/adapter test alone does not complete this capability.
+
+## Pinned source references
+
+All KiCad source references below refer to `b7066f886375b186ca8fa469de3a6382f6bba400`.
+
+- [KIID path representation and parsing](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/kiid.h#L173-L213)
+- [Schematic hierarchy and current-path getter/setter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/schematic.h#L182-L206) and [current-path setter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/schematic.h#L399-L409)
+- [SCH_SHEET_PATH construction and append operations](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_sheet_path.h#L254-L310)
+- [SCH_SHEET_LIST hierarchy path resolution](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_sheet_path.h#L637-L717)
+- [SCH_EDIT_FRAME sheet setter and display declarations](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_edit_frame.h#L476-L493)
+- [SCH_EDIT_FRAME::SetCurrentSheet implementation](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_edit_frame.cpp#L1154-L1170)
+- [SCH_EDIT_FRAME::DisplayCurrentSheet implementation](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_edit_frame.cpp#L2512-L2565)
+- [Native SCH_NAVIGATE_TOOL changeSheet sequence](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/tools/sch_navigate_tool.cpp#L309-L322)
+- [KUA's current read-only active sheet path implementation](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/editor_api.cpp)
+- [KUA's current single- and multi-item active-sheet scope](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/editor_api.cpp)
