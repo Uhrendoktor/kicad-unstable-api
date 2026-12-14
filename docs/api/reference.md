@@ -532,12 +532,12 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 The public header also defines:
 
 - `KUA_EditorKind`: `UNKNOWN`, `SCHEMATIC`, `PCB`, `SYMBOL_EDITOR`. Symbol Editor callbacks have null GAL canvas/view fields; primary document/GAL APIs remain limited to schematic/PCB roots.
-- `KUA_EditorContext`: host-populated, versioned callback payload. Its `struct_size` describes the context supplied by the host. `frame`, `program`, `kiway`, `canvas` and `view` are borrowed host-owned pointers; **do not dereference or retain them**. Use `frame` only as an input to `ui_window_get_handle`, and use the `frame/canvas/view` tuple only as immediate inputs to `overlay_create`. The context object itself is callback-scoped.
-- `KUA_AuiPaneOptions`: caller-populated `ui_aui_add_pane` input. Set `struct_size = sizeof(KUA_AuiPaneOptions)`; the host requires the complete current options struct.
-- `KUA_AuiPaneState`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_AuiPaneState)`; the getter requires the full current struct.
-- `KUA_AuiPaneDetails`: caller-sized output snapshot. The getter accepts the original prefix size; it writes appended fields such as `is_toolbar` and `has_icon` only when the supplied `struct_size` covers them.
-- `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
-- `KUA_UiActionDescriptor`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_UiActionDescriptor)`; name and optional group name are returned separately in UTF-8 buffers. Reserved fields are zero.
+- `KUA_EditorContext`: host-populated callback value containing `editor_kind` and a borrowed KUA `editor_window` handle. The context pointer is callback-scoped; the handle remains valid until the editor window is destroyed. C++ extensions may obtain a borrowed `wxWindow*` through `host->windows->ui_window_get_native_window(editor_window)`. No KiCad frame, canvas, view, `KIWAY` or `PGM_BASE` pointer is exposed.
+- `KUA_AuiPaneOptions`: caller-populated fixed-layout ABI v1 `ui_aui_add_pane` input. Fully initialize the documented fields before calling.
+- `KUA_AuiPaneState`: fixed-layout ABI v1 output snapshot. The getter writes every documented field.
+- `KUA_AuiPaneDetails`: fixed-layout ABI v1 output snapshot. The getter writes every field, including `is_toolbar` and `has_icon`.
+- `KUA_HostApi`: host-populated root descriptor containing the ABI version, host/editor metadata and named capability-table pointers. `abi_version` selects the complete fixed layout. A NULL capability pointer means unavailable; a non-NULL table contains every member defined by ABI v1. `KUA_ExtensionApi` is a fixed-layout extension-populated descriptor.
+- `KUA_UiActionDescriptor`: fixed-layout ABI v1 output snapshot. Name and optional group name are returned separately in UTF-8 buffers. Reserved fields are zero.
 - `KUA_UiActionScope`, `KUA_UiActionFlags`, and `KUA_UiActionToolbarState`: copied native action metadata enumerations/bit masks. Icon IDs are KiCad build-specific numeric identifiers, not image data.
 - `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
