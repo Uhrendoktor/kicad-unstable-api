@@ -41,9 +41,9 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         state.host && editor_frame ? state.host->ui_document_is_modified(editor_frame) : -1;
     std::string item_uuid;
     bool native_item_found = false;
-    std::vector<EDA_ITEM*> native_focus_items;
 
 #if defined(KUA_SMOKE_WITH_WX)
+    std::vector<EDA_ITEM*> native_focus_items;
     EDA_ITEM* native_probe_item = nullptr;
     auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     BOARD* native_board = nullptr;
@@ -293,6 +293,12 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         *document_focus_ok = focus_ok;
 
     std::vector<std::string> focus_item_uuids;
+    bool focus_items_bounds_usable = false;
+    double focus_items_left = std::numeric_limits<double>::max();
+    double focus_items_top = std::numeric_limits<double>::max();
+    double focus_items_right = std::numeric_limits<double>::lowest();
+    double focus_items_bottom = std::numeric_limits<double>::lowest();
+#if defined(KUA_SMOKE_WITH_WX)
     std::vector<EDA_ITEM*> focus_items_for_bounds;
     for (EDA_ITEM* candidate : native_focus_items) {
         if (!candidate)
@@ -307,12 +313,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
             break;
     }
 
-    bool focus_items_bounds_usable = focus_items_for_bounds.size() == 2;
-    double focus_items_left = std::numeric_limits<double>::max();
-    double focus_items_top = std::numeric_limits<double>::max();
-    double focus_items_right = std::numeric_limits<double>::lowest();
-    double focus_items_bottom = std::numeric_limits<double>::lowest();
-#if defined(KUA_SMOKE_WITH_WX)
+    focus_items_bounds_usable = focus_items_for_bounds.size() == 2;
     for (const EDA_ITEM* candidate : focus_items_for_bounds) {
         const BOX2I bounds = candidate ? candidate->GetBoundingBox() : BOX2I();
         if (!bounds.IsValid() || bounds.GetLeft() >= bounds.GetRight() || bounds.GetTop() >= bounds.GetBottom()) {
@@ -324,8 +325,6 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         focus_items_right = std::max(focus_items_right, static_cast<double>(bounds.GetRight()));
         focus_items_bottom = std::max(focus_items_bottom, static_cast<double>(bounds.GetBottom()));
     }
-#else
-    focus_items_bounds_usable = false;
 #endif
 
     const char* focus_items_values[2] = {
