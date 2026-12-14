@@ -12,13 +12,13 @@ else()
 endif()
 
 configure_file(
-    "\${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.toml.in"
-    "\${CMAKE_CURRENT_BINARY_DIR}/kua-plugin.toml"
+    "${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.toml.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/kua-plugin.toml"
     @ONLY
 )
 
 kua_add_extension(kua_c_capability_example
-    MANIFEST "\${CMAKE_CURRENT_BINARY_DIR}/kua-plugin.toml"
-    OUTPUT_DIRECTORY "\${CMAKE_CURRENT_BINARY_DIR}/native/extensions"
+    MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/kua-plugin.toml"
+    OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"
     SOURCES capability_extension.c
 )
