@@ -108,7 +108,9 @@ int main()
     const uint64_t second_registration =
         registry.register_service(&provider_owner, "org.example.hotkeys", 2, &hotkey_api_v2,
                                   sizeof(hotkey_api_v2));
-    if (!second_registration || first_events.size() != 2 || second_events.size() != 2)
+    if (!second_registration || first_events.size() != 2 || second_events.size() != 3 ||
+        second_events[2].kind != KUA_EXTENSION_SERVICE_AVAILABLE || second_events[2].version != 2 ||
+        second_events[2].registration != second_registration)
         return 13;
     std::vector<Event> late_events;
     const uint64_t late_subscription =
@@ -136,10 +138,14 @@ int main()
     if (!registry.unregister_service(&provider_owner, reentrant_registration) || reentrant_events.size() != 1)
         return 18;
 
+    // Owner teardown withdraws every remaining service and notifies matched consumers.
     registry.unregister_owner_services(&provider_owner);
     ExtensionServiceLookup absent{};
     if (registry.find_service("org.example.hotkeys", 1, 2, &absent))
         return 19;
+    if (second_events.size() != 4 || second_events[3].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE ||
+        second_events[3].registration != second_registration || second_events[3].api != nullptr)
+        return 22;
     if (!registry.unobserve_service(&first_consumer_owner, first_subscription) ||
         !registry.unobserve_service(&second_consumer_owner, second_subscription) ||
         !registry.unobserve_service(&first_consumer_owner, late_subscription))
