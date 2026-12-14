@@ -577,7 +577,7 @@ class ApiDocumentationTests(unittest.TestCase):
         for function in ("service_register", "service_unregister", "service_find",
                          "service_observe", "service_unobserve"):
             declaration = re.search(
-                r"(?m)^[ \\t]*(?:uint64_t|int32_t)\\s*\\(\\s*\\*" + re.escape(function) + r"\\s*\\)",
+                r"(?m)^[ \t]*(?:uint64_t|int32_t)\s*\(\s*\*" + re.escape(function) + r"\s*\)",
                 host,
             )
             with self.subTest(function=function):
