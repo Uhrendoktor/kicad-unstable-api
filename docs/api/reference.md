@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 179 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 184 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -230,16 +230,29 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_aui_pane_set_icon` | Returns `1` after copying the RGBA icon into pane state, `0` when the valid manager has no pane for the supplied window handle, and `-1` for null pixels, zero or greater-than-256 dimensions, a byte count other than `width * height * 4`, or invalid manager/window handles. |
 | `host->ui_aui_pane_clear_icon` | Returns `1` after clearing the pane icon, `0` when the valid manager has no pane for the supplied window handle, and `-1` when the manager/window pair cannot be resolved. |
 
+### Extension service registry operations
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->service_unregister` | Returns `1` when the calling extension withdraws its registration, `0` for an unknown token or a token owned by another extension, and `-1` for invalid input, an unavailable owner context, or a call off the GUI thread. |
+| `host->service_find` | Returns `1` when a compatible published service is found, `0` when no provider is available or its version is outside the requested inclusive range, and `-1` for invalid arguments, an unavailable owner context, or a call off the GUI thread. |
+| `host->service_unobserve` | Returns `1` when the calling extension removes its subscription, `0` for an unknown token or a token owned by another extension, and `-1` for invalid input, an unavailable owner context, or a call off the GUI thread. |
+
 ## Function index
 
 ### Host services
 
-Host logging and the only supported cross-thread entry to GUI work.
+Host logging, GUI dispatch, and the host-managed in-process extension service registry.
 
 | Function | Contract |
 |---|---|
 | `host->log` | Write a diagnostic message to the host log. |
 | `host->post_to_gui` | Queue a callback for the editor GUI thread; returns 1 when queued and 0 when rejected. |
+| `host->service_register` | Publish a provider-owned, versioned C API table under a unique service identifier. |
+| `host->service_unregister` | Withdraw a provider registration and synchronously notify existing consumers before provider teardown. |
+| `host->service_find` | Find a currently published API table within an inclusive version range. |
+| `host->service_observe` | Subscribe to future compatible service registration/withdrawal transitions. |
+| `host->service_unobserve` | Remove an extension-owned availability subscription. |
 
 ### GAL overlays
 
@@ -500,7 +513,8 @@ The public header also defines:
 - `KUA_AuiPaneOptions`: caller-populated `ui_aui_add_pane` input. Set `struct_size = sizeof(KUA_AuiPaneOptions)`; the host requires the complete current options struct.
 - `KUA_AuiPaneState`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_AuiPaneState)`; the getter requires the full current struct.
 - `KUA_AuiPaneDetails`: caller-sized output snapshot. The getter accepts the original prefix size; it writes appended fields such as `is_toolbar` and `has_icon` only when the supplied `struct_size` covers them.
-- `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
+- `KUA_HostApi`: host-populated, per-extension function table; `struct_size` bounds which appended entries the extension may read. Its `user_data` is an opaque extension-scoped context passed unchanged to service-registry functions. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
+- `KUA_ExtensionServiceEventKind`, `KUA_ExtensionServiceAvailabilityCallback`: service availability transitions. Consumers receive a borrowed API table on AVAILABLE and must clear it on UNAVAILABLE.
 - `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
 ## Known limits
