@@ -117,8 +117,8 @@ jobs:
                   "        document_view.selection_mutation_ok && document_view.document_summary_ok",
               ),
               (
-                  '"document_path_len=%d|document_modified=%d|"',
-                  '"document_path_len=%d|document_modified=%d|selection_mutation=%d|"',
+                  'document_path_len=%d|document_modified=%d|',
+                  'document_path_len=%d|document_modified=%d|selection_mutation=%d|',
               ),
               (
                   "document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,",
