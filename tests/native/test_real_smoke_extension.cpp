@@ -300,9 +300,16 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
     {
         auto* frame = static_cast<PCB_BASE_FRAME*>(window);
         BOARD* board = frame->GetBoard();
-        NETINFO_ITEM* net = board ? board->FindNet(wxString::FromUTF8(kCrossProbeSmokeNet)) : nullptr;
-        return board && net && board->IsHighLightNetON() &&
-               board->GetHighLightNetCodes().find(net->GetNetCode()) != board->GetHighLightNetCodes().end();
+        if (!board || !board->IsHighLightNetON())
+            return false;
+
+        // BOARD::FindNet(wxString) is implemented inside the separately loaded
+        // PCB KIFACE and is not exported to extension modules. Use only inline
+        // accessors on the board's name map and NETINFO_ITEM identity here.
+        const auto& nets = board->GetNetInfo().NetsByName();
+        const auto net = nets.find(wxString::FromUTF8(kCrossProbeSmokeNet));
+        return net != nets.end() && net->second &&
+               board->GetHighLightNetCodes().find(net->second->GetNetCode()) != board->GetHighLightNetCodes().end();
     }
 
     void retry(const char* reason)
