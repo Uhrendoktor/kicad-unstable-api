@@ -212,7 +212,6 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     auto& state = runtime();
     const DocumentViewResult document_view = run_document_view_smoke(state, context);
     const ActionDescriptorSmokeResult actions = run_action_descriptor_smoke(state, document_view.frame_window);
-    const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
     // Exercise the real quasi-modal Properties dialogs before other smoke
     // domains; all acceptance evidence comes from native editor behavior.
     // domains create, float, or destroy AUI panes and auxiliary windows.
@@ -223,6 +222,9 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const PropertyGridSmokeResult properties = run_property_grid_smoke(state, context, document_view.frame_window);
     WindowSmokeResult windows = window_result;
     finish_window_smoke(state, document_view.frame_window, windows);
+    // The canvas smoke opens a native popup menu; run it last so that its nested
+    // menu loop cannot perturb the other editor-window lifecycle checks.
+    const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
 
     char ui_details[5120]{};
     const bool frame_window_valid = document_view.frame_window != 0;
