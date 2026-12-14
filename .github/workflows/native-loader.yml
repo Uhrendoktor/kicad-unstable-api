@@ -30,7 +30,6 @@ on:
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
       - feature/native-selection-mutation
-      - feature/native-selection-mutation
       - feature/native-canvas-input
       - test/canvas-pointer-enter-leave-smoke
       - feature/aui-pane-serialization-maximize
@@ -78,80 +77,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sync-main:
-    if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/feature/native-selection-mutation' &&
-      startsWith(github.event.head_commit.message, '[sync-main]')
-    name: Synchronize latest main into selection mutation
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      # [sync-main] retry after matching the merged modal smoke diagnostics
-      - name: Merge main and resolve selection smoke handoff
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          if ! git merge --no-edit --no-ff origin/main; then
-            # Keep main's complete modal Properties smoke/orchestrator and re-add
-            # the selection-mutation host checks/result fields from this branch.
-            git checkout origin/main -- tests/native/test_real_smoke_extension.cpp
-            python - <<'PY'
-          from pathlib import Path
-
-          path = Path("tests/native/test_real_smoke_extension.cpp")
-          source = path.read_text(encoding="utf-8")
-          replacements = [
-              (
-                  "!host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_view_set_scale ||",
-                  "!host->ui_document_get_identity || !host->ui_document_is_modified ||\n"
-                  "        !host->ui_selection_set_item_selected || !host->ui_selection_clear || !host->ui_view_set_scale ||",
-              ),
-              (
-                  "frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&\n"
-                  "        document_view.document_summary_ok",
-                  "frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&\n"
-                  "        document_view.selection_mutation_ok && document_view.document_summary_ok",
-              ),
-              (
-                  'document_path_len=%d|document_modified=%d|',
-                  'document_path_len=%d|document_modified=%d|selection_mutation=%d|',
-              ),
-              (
-                  "document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,",
-                  "document_view.document_path_length, document_view.document_modified,\n"
-                  "        document_view.selection_mutation_ok ? 1 : 0, document_view.view_coordinates_ok ? 1 : 0,",
-              ),
-          ]
-          for before, after in replacements:
-              if source.count(before) != 1:
-                  raise SystemExit(f"expected exactly one selection integration anchor: {before!r}")
-              source = source.replace(before, after, 1)
-          path.write_text(source, encoding="utf-8")
-          PY
-            # main intentionally removed these source-layout-only checks.
-            git rm -f tests/test_smoke_fixture_structure.py || true
-            git add tests/native/test_real_smoke_extension.cpp
-            unresolved="$(git diff --name-only --diff-filter=U)"
-            if [ -n "$unresolved" ]; then
-              echo "::error::Unresolved merge conflicts:"
-              printf '%s\\n' "$unresolved"
-              git status --short
-              exit 1
-            fi
-            # Preserve main's workflow exactly so the Actions token does not need
-            # the separate workflow permission to push the merge commit.
-            git checkout origin/main -- .github/workflows/native-loader.yml
-            git add .github/workflows/native-loader.yml
-            git commit -m "[full-editor-validation] Merge main and preserve selection smoke"
-          fi
-          git push origin "HEAD:feature/native-selection-mutation"
-
   format-pr-source:
     if: github.event_name == 'push' && startsWith(github.event.head_commit.message, '[format-source]')
     name: Apply pinned formatting to changed C and C++ ranges
@@ -211,7 +136,6 @@ jobs:
         github.ref == 'refs/heads/fix/main-clang-format' ||
         github.ref == 'refs/heads/fix/format-check-authored-lines' ||
         github.ref == 'refs/heads/feature/native-selection-observer-api' ||
-        github.ref == 'refs/heads/feature/native-selection-mutation' ||
         github.ref == 'refs/heads/feature/native-selection-mutation' ||
         github.ref == 'refs/heads/feature/native-canvas-input' ||
         github.ref == 'refs/heads/test/canvas-pointer-enter-leave-smoke') &&
@@ -299,7 +223,6 @@ jobs:
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
          github.ref == 'refs/heads/feature/view-fit-bounds' ||
          github.ref == 'refs/heads/feature/native-selection-observer-api' ||
-         github.ref == 'refs/heads/feature/native-selection-mutation' ||
          github.ref == 'refs/heads/feature/native-selection-mutation' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||
          github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
