@@ -167,7 +167,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                     bool matches = false;
                     if (expected_hits.size() == 1) {
                         const EDA_ITEM* expected = expected_hits.front();
-                        const wxScopedCharBuffer class_utf8 = expected->GetClass().utf8_str();
+                        const wxString expected_class_text = expected->GetClass();
+                        const wxScopedCharBuffer class_utf8 = expected_class_text.utf8_str();
                         const std::string expected_class = class_utf8.data() ? class_utf8.data() : "";
                         const BOX2I expected_box = expected->GetBoundingBox();
                         const int32_t expected_has_bounds = expected_box.IsValid() ? 1 : 0;
