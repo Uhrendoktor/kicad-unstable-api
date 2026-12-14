@@ -64,6 +64,36 @@ extern "C" {
  * @return No value.
  */
 typedef void (*KUA_GuiCallback)(void* user_data);
+
+/**
+ * @brief Identifies an extension service availability transition.
+ * @details Service callbacks are invoked synchronously on the editor GUI thread. AVAILABLE supplies a borrowed
+ * service API pointer; UNAVAILABLE supplies NULL and zero size so consumers can clear any retained pointer.
+ */
+typedef enum KUA_ExtensionServiceEventKind
+{
+    /** @brief A matching service has been registered and can be used. */
+    KUA_EXTENSION_SERVICE_AVAILABLE = 1,
+    /** @brief A previously available service is being withdrawn before its provider shuts down. */
+    KUA_EXTENSION_SERVICE_UNAVAILABLE = 2
+} KUA_ExtensionServiceEventKind;
+
+/**
+ * @brief Receives availability transitions for one version-compatible extension service.
+ * @details The callback runs synchronously on the editor GUI thread. AVAILABLE supplies the provider's borrowed,
+ * provider-owned C API table. UNAVAILABLE is delivered before provider shutdown with a NULL API pointer and zero
+ * size. Do not retain the API pointer after UNAVAILABLE; keep user_data alive until unobserve or extension shutdown.
+ * @param event_kind KUA_EXTENSION_SERVICE_AVAILABLE or KUA_EXTENSION_SERVICE_UNAVAILABLE.
+ * @param registration Opaque token identifying the provider registration for this availability period.
+ * @param service_version Provider's published API version.
+ * @param service_api Borrowed provider-owned API table on AVAILABLE; NULL on UNAVAILABLE.
+ * @param service_api_size Number of bytes in the API table on AVAILABLE; zero on UNAVAILABLE.
+ * @param user_data Extension-owned context supplied to service_observe.
+ * @return No value. Exceptions are contained and logged by the host.
+ */
+typedef void (*KUA_ExtensionServiceAvailabilityCallback)(uint32_t event_kind, uint64_t registration,
+                                                         uint32_t service_version, const void* service_api,
+                                                         uint32_t service_api_size, void* user_data);
 /**
  * @brief Receives shown, hidden and destroying notifications for native editor windows.
  * @details Use after ui_window_observe when an extension needs to track editor-created dialogs or child windows.
@@ -582,7 +612,7 @@ typedef struct KUA_HostApi
     const char* host_build_tag;
     /** @brief Editor identifier from KUA_EditorKind for the current callback or host instance. */
     uint32_t editor_kind;
-    /** @brief Reserved host context pointer. Treat as opaque; do not modify or retain. */
+    /** @brief Extension-scoped host context. Treat as opaque; pass unchanged to the service registry functions. */
     void* user_data;
     /**
      * @brief Write a diagnostic message to the host log.
@@ -2989,6 +3019,76 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_document_focus_item)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                       const char* item_uuid, double margin_fraction);
+    /* Appended extension-to-extension service registry; earlier KUA_HostApi offsets remain unchanged. */
+    /**
+     * @brief Publish a versioned C API table for other loaded extensions.
+     * @details Service identifiers are unique, case-sensitive ASCII names containing only letters, digits, dot,
+     * underscore or hyphen (maximum 127 bytes). Only one provider may publish a given identifier at a time.
+     * The provider owns the API table and must keep it valid until it is unregistered. Registration immediately
+     * notifies matching observers; publish only after the provider has initialized the service. GUI-thread-only.
+     * @param host_context The unchanged extension-scoped host->user_data pointer.
+     * @param service_id Globally unique service identifier, for example "org.example.hotkeys".
+     * @param service_version Nonzero API version published by the provider.
+     * @param service_api Pointer to the provider-owned C function table; it must remain valid while registered.
+     * @param service_api_size Nonzero byte size of the API table.
+     * @return Nonzero opaque registration token on success; returns 0 for invalid input, a duplicate service identifier,
+     * unavailable host context, or a call off the GUI thread.
+     */
+    uint64_t (*service_register)(void* host_context, const char* service_id, uint32_t service_version,
+                                 const void* service_api, uint32_t service_api_size);
+    /**
+     * @brief Withdraw a service published by the calling extension.
+     * @details The host notifies every consumer that received AVAILABLE before this call returns. UNAVAILABLE
+     * callbacks run before the provider may release its API table or service state. GUI-thread-only.
+     * @param host_context The unchanged extension-scoped host->user_data pointer.
+     * @param registration Token returned by service_register for this provider.
+     * @return Returns 1 when withdrawn; returns 0 for an unknown token or a token owned by another extension;
+     * returns -1 for invalid arguments, an unavailable host context, or a call off the GUI thread.
+     */
+    int32_t (*service_unregister)(void* host_context, uint64_t registration);
+    /**
+     * @brief Find a currently published service whose version is within an inclusive range.
+     * @details The returned API pointer is borrowed from the provider. To safely retain it across callbacks, first
+     * subscribe with service_observe and clear it on UNAVAILABLE. Lookup and service calls are GUI-thread-only.
+     * @param host_context The unchanged extension-scoped host->user_data pointer.
+     * @param service_id Exact, case-sensitive service identifier.
+     * @param min_version Inclusive minimum compatible API version; must be nonzero.
+     * @param max_version Inclusive maximum compatible API version; must be >= min_version.
+     * @param registration Required output for the provider's opaque registration token.
+     * @param service_version Required output for the published API version.
+     * @param service_api Required output for the borrowed provider-owned API table pointer.
+     * @param service_api_size Required output for the API table size in bytes.
+     * @return Returns 1 when a compatible service is found; returns 0 when unavailable or version-incompatible;
+     * returns -1 for invalid arguments, an unavailable host context, or a call off the GUI thread.
+     */
+    int32_t (*service_find)(void* host_context, const char* service_id, uint32_t min_version, uint32_t max_version,
+                            uint64_t* registration, uint32_t* service_version, const void** service_api,
+                            uint32_t* service_api_size);
+    /**
+     * @brief Subscribe to future availability transitions for a version-compatible service.
+     * @details Notifications are synchronous on the editor GUI thread. This function does not emit an initial
+     * AVAILABLE event for a service that is already registered; call service_find after observing to acquire that
+     * current service. A service registered later emits AVAILABLE, and provider withdrawal emits UNAVAILABLE.
+     * @param host_context The unchanged extension-scoped host->user_data pointer.
+     * @param service_id Exact, case-sensitive service identifier.
+     * @param min_version Inclusive minimum compatible API version; must be nonzero.
+     * @param max_version Inclusive maximum compatible API version; must be >= min_version.
+     * @param callback Availability callback invoked for matching future transitions.
+     * @param user_data Extension-owned context forwarded unchanged to the callback.
+     * @return Nonzero opaque subscription token on success; returns 0 for invalid input, unavailable host context,
+     * or a call off the GUI thread.
+     */
+    uint64_t (*service_observe)(void* host_context, const char* service_id, uint32_t min_version, uint32_t max_version,
+                                KUA_ExtensionServiceAvailabilityCallback callback, void* user_data);
+    /**
+     * @brief Remove an availability subscription owned by the calling extension.
+     * @details Queued notifications not yet dispatched are discarded for this subscription. GUI-thread-only.
+     * @param host_context The unchanged extension-scoped host->user_data pointer.
+     * @param subscription Token returned by service_observe.
+     * @return Returns 1 when removed; returns 0 for an unknown token or a token owned by another extension;
+     * returns -1 for invalid arguments, an unavailable host context, or a call off the GUI thread.
+     */
+    int32_t (*service_unobserve)(void* host_context, uint64_t subscription);
 } KUA_HostApi;
 
 /**
