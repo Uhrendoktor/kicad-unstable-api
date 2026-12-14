@@ -71,7 +71,7 @@ class PluginRegistrationTests(unittest.TestCase):
             result = register_plugin(plugin_dir=self.plugin_dir, host=self.host)
 
         self.assertTrue(result.scheduled)
-        self.assertIn("Close every open KiCad", result.reason)
+        self.assertIn("Close every KiCad", result.reason)
         install.assert_called_once()
         arguments = install.call_args.kwargs
         self.assertEqual(arguments["install_dir"], self.install_dir)
@@ -143,7 +143,7 @@ class PluginRegistrationTests(unittest.TestCase):
 
         self.assertTrue(result.scheduled)
         self.assertEqual(result.helper_pid, scheduled.helper_pid)
-        self.assertIn("Close every open KiCad", result.reason)
+        self.assertIn("Close every KiCad", result.reason)
         uninstall.assert_called_once_with(
             install_dir=self.install_dir,
             plugin_manifest=self.manifest_path.resolve(),
@@ -186,7 +186,7 @@ class PluginRegistrationTests(unittest.TestCase):
 
         discover.assert_called_once_with()
         self.assertTrue(result.scheduled)
-        self.assertIn("Close every open KiCad", result.reason)
+        self.assertIn("Close every KiCad", result.reason)
         self.assertEqual(install.call_args.kwargs["install_dir"], self.install_dir)
         self.assertEqual(install.call_args.kwargs["host_pids"], self.host.host_pids)
 
