@@ -307,7 +307,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "modal_dialog_stale=%d|modal_notebook_stale=%d|modal_page_stale=%d|"
         "modal_observer_removed=%d|modal_watchdog=%d|"
         "canvas_input=%d|canvas_move=%d|canvas_coordinates=%d|canvas_right_down=%d|"
-        "canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_stopped=%d|"
+        "canvas_right_click_passthrough=%d|canvas_popup=%d|canvas_key_down=%d|"
+        "canvas_unsubscribed=%d|canvas_callbacks_stopped=%d|"
         "property_grid_event_callback_property=%s",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified,
@@ -359,7 +360,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         modal.page_label_matched ? 1 : 0, modal.fixture_selection_preserved ? 1 : 0, modal.dialog_destroyed ? 1 : 0,
         modal.dialog_stale, modal.notebook_stale, modal.page_stale, modal.observer_removed,
         modal.watchdog_fired ? 1 : 0, canvas_input.input_ops_ok ? 1 : 0, canvas_input.pointer_move_seen ? 1 : 0,
-        canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0, canvas_input.popup_result,
+        canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0,
+        canvas_input.right_click_passthrough_reached_native ? 1 : 0, canvas_input.popup_result,
         canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0, canvas_input.callbacks_stopped ? 1 : 0,
         state.property_grid_event_property);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed", context->editor_kind, ui_details);
