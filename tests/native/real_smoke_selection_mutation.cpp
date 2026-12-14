@@ -448,8 +448,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     if (context && context->view && state.host && state.host->ui_canvas_query_unique_item_candidate) {
         auto* native_view = static_cast<KIGFX::VIEW*>(context->view);
         const auto collect_native_hits = [native_view](const VECTOR2I& point, int32_t accuracy,
-                                                        std::vector<const EDA_ITEM*>* hit_items,
-                                                        std::vector<int32_t>* hit_layers) {
+                                                       std::vector<const EDA_ITEM*>* hit_items,
+                                                       std::vector<int32_t>* hit_layers) {
             if (!native_view || !hit_items || !hit_layers || accuracy < 0)
                 return false;
 
@@ -529,15 +529,14 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                     const int32_t query_result = state.host->ui_canvas_query_unique_item_candidate(
                         editor_frame, static_cast<double>(point.x), static_cast<double>(point.y), 2, output_uuid,
                         sizeof(output_uuid), output_class, sizeof(output_class), output_document,
-                        sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer,
-                        &output_has_bounds, &output_left, &output_top, &output_right, &output_bottom, &output_count);
+                        sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds,
+                        &output_left, &output_top, &output_right, &output_bottom, &output_count);
 
                     bool query_matches_native = false;
                     if (expected_hits.size() == 1) {
                         const EDA_ITEM* expected_item = expected_hits.front();
                         const wxScopedCharBuffer expected_class_utf8 = expected_item->GetClass().utf8_str();
-                        const std::string expected_class =
-                            expected_class_utf8.data() ? expected_class_utf8.data() : "";
+                        const std::string expected_class = expected_class_utf8.data() ? expected_class_utf8.data() : "";
                         const BOX2I expected_bounds = expected_item->GetBoundingBox();
                         const int32_t expected_has_bounds = expected_bounds.IsValid() ? 1 : 0;
                         const double expected_left =
@@ -549,10 +548,10 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                         const double expected_bottom =
                             expected_has_bounds ? static_cast<double>(expected_bounds.GetBottom()) : 0.0;
                         query_matches_native =
-                            query_result == 1 && output_count == 1 && output_uuid == expected_item->m_Uuid.AsStdString() &&
-                            output_class == expected_class && output_document == expected_document_uuid &&
-                            output_sheet == expected_sheet_path && output_layer == expected_layers.front() &&
-                            output_has_bounds == expected_has_bounds &&
+                            query_result == 1 && output_count == 1 &&
+                            output_uuid == expected_item->m_Uuid.AsStdString() && output_class == expected_class &&
+                            output_document == expected_document_uuid && output_sheet == expected_sheet_path &&
+                            output_layer == expected_layers.front() && output_has_bounds == expected_has_bounds &&
                             std::abs(output_left - expected_left) <= 1.0 &&
                             std::abs(output_top - expected_top) <= 1.0 &&
                             std::abs(output_right - expected_right) <= 1.0 &&
@@ -562,14 +561,13 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                             expected_unique_layer = expected_layers.front();
                         }
                     } else {
-                        query_matches_native =
-                            query_result == 2 && output_count == expected_hits.size() &&
-                            std::string(output_uuid) == "uuid-sentinel" &&
-                            std::string(output_class) == "class-sentinel" &&
-                            std::string(output_document) == "document-sentinel" &&
-                            std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 &&
-                            output_has_bounds == -72 && output_left == -73.0 && output_top == -74.0 &&
-                            output_right == -75.0 && output_bottom == -76.0;
+                        query_matches_native = query_result == 2 && output_count == expected_hits.size() &&
+                                               std::string(output_uuid) == "uuid-sentinel" &&
+                                               std::string(output_class) == "class-sentinel" &&
+                                               std::string(output_document) == "document-sentinel" &&
+                                               std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 &&
+                                               output_has_bounds == -72 && output_left == -73.0 &&
+                                               output_top == -74.0 && output_right == -75.0 && output_bottom == -76.0;
                     }
 
                     if (query_matches_native) {
@@ -588,8 +586,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         bool no_hit_ok = false;
         const int32_t edge = std::numeric_limits<int32_t>::max() - 10000;
         const int32_t low_edge = std::numeric_limits<int32_t>::min() + 10000;
-        const VECTOR2I far_points[] = {VECTOR2I(edge, edge), VECTOR2I(edge, low_edge),
-                                       VECTOR2I(low_edge, edge), VECTOR2I(low_edge, low_edge)};
+        const VECTOR2I far_points[] = {VECTOR2I(edge, edge), VECTOR2I(edge, low_edge), VECTOR2I(low_edge, edge),
+                                       VECTOR2I(low_edge, low_edge)};
         for (const VECTOR2I& far_point : far_points) {
             std::vector<const EDA_ITEM*> expected_far_hits;
             std::vector<int32_t> expected_far_layers;
@@ -613,13 +611,11 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                 sizeof(output_uuid), output_class, sizeof(output_class), output_document, sizeof(output_document),
                 output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds, &output_left, &output_top,
                 &output_right, &output_bottom, &output_count);
-            no_hit_ok = no_hit_result == 0 && output_count == 0 &&
-                        std::string(output_uuid) == "uuid-sentinel" &&
-                        std::string(output_class) == "class-sentinel" &&
-                        std::string(output_document) == "document-sentinel" &&
-                        std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 &&
-                        output_has_bounds == -72 && output_left == -73.0 && output_top == -74.0 &&
-                        output_right == -75.0 && output_bottom == -76.0;
+            no_hit_ok =
+                no_hit_result == 0 && output_count == 0 && std::string(output_uuid) == "uuid-sentinel" &&
+                std::string(output_class) == "class-sentinel" && std::string(output_document) == "document-sentinel" &&
+                std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 && output_has_bounds == -72 &&
+                output_left == -73.0 && output_top == -74.0 && output_right == -75.0 && output_bottom == -76.0;
             if (no_hit_ok)
                 break;
         }
@@ -642,12 +638,12 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                 output_uuid, sizeof(output_uuid), output_class, sizeof(output_class), output_document,
                 sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds,
                 &output_left, &output_top, &output_right, &output_bottom, &output_count);
-            const bool nan_no_write =
-                nan_result == -1 && std::string(output_uuid) == "uuid-sentinel" &&
-                std::string(output_class) == "class-sentinel" && std::string(output_document) == "document-sentinel" &&
-                std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 && output_has_bounds == -72 &&
-                output_left == -73.0 && output_top == -74.0 && output_right == -75.0 && output_bottom == -76.0 &&
-                output_count == 0xabcdefu;
+            const bool nan_no_write = nan_result == -1 && std::string(output_uuid) == "uuid-sentinel" &&
+                                      std::string(output_class) == "class-sentinel" &&
+                                      std::string(output_document) == "document-sentinel" &&
+                                      std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 &&
+                                      output_has_bounds == -72 && output_left == -73.0 && output_top == -74.0 &&
+                                      output_right == -75.0 && output_bottom == -76.0 && output_count == 0xabcdefu;
 
             char overlapping_output[128] = "overlap-sentinel";
             const int32_t overlap_result = state.host->ui_canvas_query_unique_item_candidate(
@@ -655,9 +651,9 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                 overlapping_output, sizeof(overlapping_output), overlapping_output, sizeof(overlapping_output),
                 output_document, sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer,
                 &output_has_bounds, &output_left, &output_top, &output_right, &output_bottom, &output_count);
-            const bool overlap_no_write =
-                overlap_result == -1 && std::string(overlapping_output) == "overlap-sentinel" &&
-                output_count == 0xabcdefu;
+            const bool overlap_no_write = overlap_result == -1 &&
+                                          std::string(overlapping_output) == "overlap-sentinel" &&
+                                          output_count == 0xabcdefu;
             const int32_t invalid_handle_result = state.host->ui_canvas_query_unique_item_candidate(
                 0, static_cast<double>(positive_point_x), static_cast<double>(positive_point_y), 2, output_uuid,
                 sizeof(output_uuid), output_class, sizeof(output_class), output_document, sizeof(output_document),
