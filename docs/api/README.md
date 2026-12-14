@@ -1,6 +1,6 @@
 # Developing a KUA native extension
 
-KUA loads native extension modules into the KiCad process through its experimental KIFACE proxy. Extensions use the versioned C ABI for KiCad functionality and do not include or link KiCad C++ internals. C++ extensions may use wxWidgets directly for their own UI when built against the wxWidgets binary configuration loaded by KiCad; they do not receive a KiCad C++ SDK. The KUA host adapter is the only KiCad C++ integration layer.
+KUA loads native extension modules into the KiCad process through its experimental KIFACE proxy. Extensions use the versioned C ABI by default for KiCad functionality, especially high-churn or internal APIs. A direct KiCad dependency is an exceptional opt-in for a documented, explicitly exported, low-churn public API and requires exact-build coupling. C++ extensions may use wxWidgets directly for their own UI when built against the wxWidgets binary configuration loaded by KiCad; KUA does not provide wxWidgets wrappers.
 
 Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
 
