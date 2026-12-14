@@ -22,12 +22,9 @@ namespace
 {
 
 #if defined(KUA_SMOKE_WITH_WX)
-void schedule_graceful_exit(uint32_t editor_kind,
-                           wxWeakRef<wxWindow> weak_frame,
-                           int delay_ms = 10000);
+void schedule_graceful_exit(uint32_t editor_kind, wxWeakRef<wxWindow> weak_frame, int delay_ms = 10000);
 
-void graceful_close_top_level_windows(uint32_t editor_kind,
-                                      wxWeakRef<wxWindow> weak_frame,
+void graceful_close_top_level_windows(uint32_t editor_kind, wxWeakRef<wxWindow> weak_frame,
                                       bool modal_loop_was_ended = false)
 {
     if (!wxTheApp)
@@ -39,9 +36,7 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
     // KiCad's setup wizard runs a nested modal loop. Close(true) dispatches
     // wxEVT_WIZARD_CANCEL, whose KiCad handler opens a confirmation dialog.
     // End the modal dialog directly, then continue after RunWizard() unwinds.
-    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst();
-         node; node = node->GetNext())
-    {
+    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
         wxWindow* window = node->GetData();
         auto* dialog = dynamic_cast<wxDialog*>(window);
         if (!dialog || !dialog->IsModal())
@@ -53,8 +48,7 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
             class_name = info->GetClassName();
         const auto class_utf8 = class_name.utf8_str();
         char details[160]{};
-        std::snprintf(details, sizeof(details), "class=%s",
-                      class_utf8.data() ? class_utf8.data() : "unknown");
+        std::snprintf(details, sizeof(details), "class=%s", class_utf8.data() ? class_utf8.data() : "unknown");
         record("graceful-modal-dialog-end-begin", editor_kind, details);
         dialog->EndModal(wxID_CANCEL);
         record("graceful-modal-dialog-end-requested", editor_kind, details);
@@ -68,9 +62,7 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
     // after RunWizard() returns, before enumerating the remaining frames.
     wxYieldIfNeeded();
     std::vector<wxWeakRef<wxWindow>> top_level_windows;
-    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst();
-         node; node = node->GetNext())
-    {
+    for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
         if (wxWindow* window = node->GetData())
             top_level_windows.emplace_back(window);
     }
@@ -78,10 +70,8 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
     int32_t close_requested = 0;
     int32_t close_failed = 0;
     // Close modal/auxiliary windows before the active editor frame.
-    for (int pass = 0; pass < 2; ++pass)
-    {
-        for (size_t index = 0; index < top_level_windows.size(); ++index)
-        {
+    for (int pass = 0; pass < 2; ++pass) {
+        for (size_t index = 0; index < top_level_windows.size(); ++index) {
             wxWeakRef<wxWindow>& weak_window = top_level_windows[index];
             wxWindow* window = weak_window.get();
             if (!window || window->IsBeingDeleted())
@@ -103,23 +93,17 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
             const auto class_utf8 = class_name.utf8_str();
             const auto parent_utf8 = parent_class.utf8_str();
             char details[256]{};
-            std::snprintf(details, sizeof(details),
-                          "index=%zu|class=%s|parent=%s|shown=%d|editor_frame=%d",
-                          index,
+            std::snprintf(details, sizeof(details), "index=%zu|class=%s|parent=%s|shown=%d|editor_frame=%d", index,
                           class_utf8.data() ? class_utf8.data() : "unknown",
-                          parent_utf8.data() ? parent_utf8.data() : "none",
-                          window->IsShown() ? 1 : 0,
+                          parent_utf8.data() ? parent_utf8.data() : "none", window->IsShown() ? 1 : 0,
                           is_editor_frame ? 1 : 0);
             record("graceful-window-close-begin", editor_kind, details);
 
             const bool close_ok = window->Close(true);
-            if (close_ok)
-            {
+            if (close_ok) {
                 ++close_requested;
                 record("graceful-window-close-requested", editor_kind, details);
-            }
-            else
-            {
+            } else {
                 ++close_failed;
                 record("graceful-window-close-failed", editor_kind, details);
             }
@@ -127,21 +111,17 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
             wxYieldIfNeeded();
             wxWindow* remaining = weak_window.get();
             char processed[256]{};
-            std::snprintf(processed, sizeof(processed),
-                          "index=%zu|closed=%d|weak_alive=%d|being_deleted=%d",
-                          index, close_ok ? 1 : 0, remaining ? 1 : 0,
-                          remaining && remaining->IsBeingDeleted() ? 1 : 0);
+            std::snprintf(processed, sizeof(processed), "index=%zu|closed=%d|weak_alive=%d|being_deleted=%d", index,
+                          close_ok ? 1 : 0, remaining ? 1 : 0, remaining && remaining->IsBeingDeleted() ? 1 : 0);
             record("graceful-window-close-processed", editor_kind, processed);
         }
     }
 
     char close_details[128]{};
-    std::snprintf(close_details, sizeof(close_details),
-                  "top_level=%zu|close_requested=%d|close_failed=%d",
+    std::snprintf(close_details, sizeof(close_details), "top_level=%zu|close_requested=%d|close_failed=%d",
                   top_level_windows.size(), close_requested, close_failed);
-    record(close_requested > 0 && close_failed == 0
-               ? "graceful-windows-close-requested"
-               : "graceful-windows-close-failed",
+    record(close_requested > 0 && close_failed == 0 ? "graceful-windows-close-requested"
+                                                    : "graceful-windows-close-failed",
            editor_kind, close_details);
     if (wxTheApp)
         wxTheApp->ExitMainLoop();
@@ -149,7 +129,7 @@ void graceful_close_top_level_windows(uint32_t editor_kind,
 
 class KuaSmokeGracefulExitTimer final : public wxTimer
 {
-public:
+  public:
     void Arm(uint32_t editor_kind, const wxWeakRef<wxWindow>& weak_frame, int delay_ms)
     {
         editor_kind_ = editor_kind;
@@ -168,7 +148,7 @@ public:
         graceful_close_top_level_windows(editor_kind_, weak_frame_);
     }
 
-private:
+  private:
     uint32_t editor_kind_ = KUA_EDITOR_UNKNOWN;
     wxWeakRef<wxWindow> weak_frame_;
 };
@@ -202,9 +182,10 @@ int initialize(const KUA_HostApi* host)
         !host->ui_view_get_viewport || !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
-        !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_view_set_scale ||
-        !host->ui_view_set_center || !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
-        !host->ui_property_grid_bind_changing_event || !host->ui_symbol_editor_open) {
+        !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_selection_set_item_selected ||
+        !host->ui_selection_clear || !host->ui_view_set_scale || !host->ui_view_set_center ||
+        !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
+        !host->ui_property_grid_bind_changing_event) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -245,13 +226,13 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const bool frame_window_valid = document_view.frame_window != 0;
     const bool ui_ok =
         frame_window_valid && document_view.document_ops_ok && document_view.document_identity_ok &&
-        document_view.document_summary_ok && document_view.view_coordinates_ok && document_view.view_invalids_ok &&
-        document_view.view_state_ok && document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
-        document_view.view_navigation_invalids_ok && document_view.view_layer_ops_ok &&
-        document_view.view_layer_invalids_ok && document_view.selection_ok && windows.top_level_initial > 0 &&
-        windows.window_observer && windows.dialog && windows.dialog_shown > 0 && windows.dialog_hidden > 0 &&
-        windows.dialog_enumerated && windows.notebook_ops_ok && windows.dialog_destroyed > 0 &&
-        windows.stale_dialog_handle == -1 && state.destroy_event_handle_valid > 0 &&
+        document_view.selection_mutation_ok && document_view.document_summary_ok && document_view.view_coordinates_ok &&
+        document_view.view_invalids_ok && document_view.view_state_ok && document_view.view_state_invalids_ok &&
+        document_view.view_navigation_ok && document_view.view_navigation_invalids_ok &&
+        document_view.view_layer_ops_ok && document_view.view_layer_invalids_ok && document_view.selection_ok &&
+        windows.top_level_initial > 0 && windows.window_observer && windows.dialog && windows.dialog_shown > 0 &&
+        windows.dialog_hidden > 0 && windows.dialog_enumerated && windows.notebook_ops_ok &&
+        windows.dialog_destroyed > 0 && windows.stale_dialog_handle == -1 && state.destroy_event_handle_valid > 0 &&
         windows.expired_destroy_event_handle == -1 && aui.window_observer_removed > 0 &&
         state.window_shown_events > 0 && state.window_hidden_events > 0 && state.window_destroying_events > 0 &&
         windows.panel && windows.panel_destroyed > 0 && windows.notebook && windows.page_added > 0 &&
@@ -279,7 +260,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 
     std::snprintf(
         ui_details, sizeof(ui_details),
-        "frame=%d|document=%d|document_identity=%d|document_path_len=%d|document_modified=%d|"
+        "frame=%d|document=%d|document_identity=%d|document_path_len=%d|document_modified=%d|selection_mutation=%d|"
         "view_coordinates=%d|view_invalids=%d|view_state=%d|view_state_invalids=%d|"
         "view_navigation=%d|view_navigation_invalids=%d|view_layer_ops=%d|"
         "view_layer_invalids=%d|selection=%d|top=%d|dialog=%d|shown=%d|hidden=%d|"
@@ -326,7 +307,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_stopped=%d|"
         "property_grid_event_callback_property=%s",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
-        document_view.document_path_length, document_view.document_modified, document_view.view_coordinates_ok ? 1 : 0,
+        document_view.document_path_length, document_view.document_modified,
+        document_view.selection_mutation_ok ? 1 : 0, document_view.view_coordinates_ok ? 1 : 0,
         document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
         document_view.view_state_invalids_ok ? 1 : 0, document_view.view_navigation_ok ? 1 : 0,
         document_view.view_navigation_invalids_ok ? 1 : 0, document_view.view_layer_ops_ok ? 1 : 0,
@@ -376,8 +358,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         canvas_input.pointer_coordinates_ok ? 1 : 0, canvas_input.right_down_seen ? 1 : 0, canvas_input.popup_result,
         canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0, canvas_input.callbacks_stopped ? 1 : 0,
         state.property_grid_event_property);
-    record(ui_ok ? "native-ui-ready" : "native-ui-failed",
-           context->editor_kind, ui_details);
+    record(ui_ok ? "native-ui-ready" : "native-ui-failed", context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
     if (ui_ok && context->editor_kind == KUA_EDITOR_SCHEMATIC && graceful_exit &&
@@ -734,10 +715,13 @@ void shutdown()
     record("shutdown", state.editor_kind, details);
 }
 
-const KUA_ExtensionApi api{
-    KUA_EXTENSION_ABI_V1, sizeof(KUA_ExtensionApi), "kicad-unstable-api.real-smoke",
-    &initialize, &on_window, &on_reset, &shutdown
-};
+const KUA_ExtensionApi api{KUA_EXTENSION_ABI_V1,
+                           sizeof(KUA_ExtensionApi),
+                           "kicad-unstable-api.real-smoke",
+                           &initialize,
+                           &on_window,
+                           &on_reset,
+                           &shutdown};
 } // namespace
 
 extern "C" KUA_EXTENSION_EXPORT const KUA_ExtensionApi* KUA_GetExtension(uint32_t requested_abi)

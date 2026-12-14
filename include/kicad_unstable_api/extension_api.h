@@ -2924,18 +2924,40 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_canvas_input_unsubscribe)(uint64_t subscription);
     /**
-     * @brief Open or activate the native Symbol Editor owned by a primary Eeschema frame.
-     * @details Resolves the owning frame's KIWAY internally and uses KiCad's native player
-     * creation/reuse path. The returned opaque root handle is stable for that live Symbol
-     * Editor window; repeated calls from the same project return the same handle. The host
-     * shows, raises and focuses the player. This does not load or select a library symbol.
-     * This operation is GUI-thread-only and is unavailable from PCB Editor.
-     * @param eeschema_frame Live primary Eeschema root handle, not a child-window handle.
-     * @return Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary
-     * Eeschema frame; repeated calls in that project return the same handle. Returns 0 for PCB Editor,
-     * invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread.
+     * @brief Set one native item's selected state using its document-scoped UUID.
+     * @details The document UUID must match the root schematic/board identity. Eeschema also requires the full,
+     * unambiguous sheet-instance path, and the item must belong to the currently displayed sheet; PCB Editor
+     * requires an empty sheet_path. The host updates the native SELECTION group, SELECTED flags, and GAL highlight
+     * visibility. It does not invoke the native selection tool, dispatch TOOL_MANAGER item-selection events, or
+     * enter/exit group editing; use ui_selection_observe() to receive coalesced snapshots of the resulting
+     * selection state. Repeating the current selected state is successful and does not add a duplicate selection.
+     * @param editor_frame Live primary editor-frame handle for the owning document.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @param item_uuid KIID of an item in the supplied document and sheet. In PCB Editor, the root BOARD UUID is
+     * also accepted as a selection target when the board has no child items.
+     * @param selected Set to 1 to select the item or 0 to remove it from the selection.
+     * @return Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found,
+     * and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable
+     * editor view, or a calling-thread violation.
      */
-    uint64_t (*ui_symbol_editor_open)(uint64_t eeschema_frame);
+    int32_t (*ui_selection_set_item_selected)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                              const char* item_uuid, int32_t selected);
+    /**
+     * @brief Clear the active native selection for one document and sheet context.
+     * @details The document UUID must match the root schematic/board identity. Eeschema requires the full active
+     * sheet-instance path; PCB Editor requires an empty sheet_path. The host clears selected flags, selection-group
+     * membership, and GAL highlight visibility, then resets hover state. It does not invoke the native selection
+     * tool, dispatch the TOOL_MANAGER cleared-selection event, reset tool-specific reference/anchor or
+     * group-editing state, or hide the PCB local ratsnest; use ui_selection_observe() to receive the resulting
+     * coalesced snapshot.
+     * @param editor_frame Live primary editor-frame handle for the owning document.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @return Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched
+     * document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation.
+     */
+    int32_t (*ui_selection_clear)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path);
 } KUA_HostApi;
 
 /**

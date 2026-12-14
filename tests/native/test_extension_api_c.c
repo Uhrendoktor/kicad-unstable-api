@@ -394,8 +394,11 @@ _Static_assert(offsetof(KUA_HostApi, ui_canvas_input_subscribe) > offsetof(KUA_H
                "Canvas input subscriptions must append after existing host calls");
 _Static_assert(offsetof(KUA_HostApi, ui_canvas_input_unsubscribe) > offsetof(KUA_HostApi, ui_canvas_input_subscribe),
                "Canvas input unsubscription must follow subscription");
-_Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) > offsetof(KUA_HostApi, ui_canvas_input_unsubscribe),
-               "Symbol Editor open must append after canvas input calls");
+_Static_assert(offsetof(KUA_HostApi, ui_selection_set_item_selected) >
+                   offsetof(KUA_HostApi, ui_canvas_input_unsubscribe),
+               "Selection mutation must append after all current host APIs");
+_Static_assert(offsetof(KUA_HostApi, ui_selection_clear) > offsetof(KUA_HostApi, ui_selection_set_item_selected),
+               "Selection clear must append after selection mutation");
 
 int main(void)
 {
