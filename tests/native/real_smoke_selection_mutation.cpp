@@ -131,7 +131,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         if (document_item_uuid_out)
             *document_item_uuid_out = native_probe_item->m_Uuid.AsStdString();
         if (document_item_class_out) {
-            const wxScopedCharBuffer class_utf8 = native_probe_item->GetClass().utf8_str();
+            const wxString native_item_class_name = native_probe_item->GetClass();
+            const wxScopedCharBuffer class_utf8 = native_item_class_name.utf8_str();
             *document_item_class_out = class_utf8.data() ? class_utf8.data() : "";
         }
     }
