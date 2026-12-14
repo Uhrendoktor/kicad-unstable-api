@@ -448,9 +448,12 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
     """Request a normal GUI close for every recorded KiCad process.
 
     Windows receives WM_CLOSE, macOS receives Command-Q through System Events,
-    and Linux X11 receives a window-manager close request. Linux filters out
-    WM_TRANSIENT_FOR dialogs before sending close requests. This is not a forced
-    process termination. Unsaved-document dialogs remain under the user's control.
+    Linux X11 receives a window-manager close request, and Linux Wayland uses
+    compositor-mediated close requests through wdotool. The X11 path filters
+    WM_TRANSIENT_FOR dialogs; Wayland backends may also report application
+    dialogs as toplevels. Every request is a normal close request, never a
+    forced process termination, and KiCad handles any close/save confirmation
+    it presents in response.
     """
     expected = hosts.expected_by_pid
     live_pids: list[int] = []
