@@ -109,8 +109,10 @@ argument is needed.
 ### Optional confirmation, close, and restart
 
 The default path is non-interactive: it starts a detached worker and asks the
-user to close KiCad manually. For a built-in confirmation dialog followed by
-a graceful close and automatic restart, opt in explicitly:
+user to close KiCad manually. In this mode, keep that KiCad installation closed
+until the worker finishes; do not launch another instance while it is changing
+KIFACE files. For a built-in confirmation dialog followed by a graceful close
+and automatic restart, opt in explicitly:
 
 ```python
 from pathlib import Path
@@ -190,7 +192,9 @@ it does not indicate that installation has completed or succeeded.
 worker was started and no files were changed.
 
 If no work is needed, KiCad can remain open. No shutdown or restart is
-necessary.
+necessary. In manual-close mode, do not reopen KiCad until the detached worker
+has completed its transaction; the worker waits only for the process IDs
+captured when registration was scheduled.
 
 ## Updating
 
@@ -200,7 +204,8 @@ the target installation normally. With `prompt_for_restart=True`, accept the
 confirmation dialog and let the worker request normal window closure. In both
 cases, the worker waits for all recorded processes before replacing files owned
 by this `extension-id`; it retains the original KIFACE backups and does not
-downgrade KUA.
+downgrade KUA. In manual-close mode, keep KiCad closed until the worker has
+finished and logged its result.
 
 ## Uninstalling
 
@@ -227,7 +232,8 @@ on `unregister_plugin` only when no other plugin uses it; the worker refuses
 to restore the original KIFACE modules while other extension ownership records
 remain. Set `prompt_for_restart=True` to show the same confirmation dialog,
 request graceful close, remove the owned files after all hosts exit, and restart
-the KiCad project manager. Without that option, close KiCad manually.
+the KiCad project manager. Without that option, close KiCad manually and keep
+it closed until the worker has finished.
 
 ## Check installation state
 
