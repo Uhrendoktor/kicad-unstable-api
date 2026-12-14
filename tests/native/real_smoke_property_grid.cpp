@@ -224,7 +224,7 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
         const int initial_event_calls = state.property_grid_event_calls;
         int32_t event_dispatch_ok = 0;
 #if defined(KUA_SMOKE_WITH_WX)
-        wxPropertyGrid* native_property_grid = find_native_property_grid(static_cast<wxWindow*>(context->frame));
+        wxPropertyGrid* native_property_grid = find_native_property_grid(context_window(state.host, context));
         // KiCad's PROPERTIES_PANEL binds wxPropertyGrid notifications on the
         // grid's parent (wxPropertyGrid::m_eventObject), not on the grid child.
         wxWindow* native_property_grid_event_target =
