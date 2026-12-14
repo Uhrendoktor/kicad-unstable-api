@@ -114,11 +114,12 @@ class ApiDocumentationTests(unittest.TestCase):
         )
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(host, declaration.start())
+        normalized = re.sub(r"\s+", " ", re.sub(r"(?m)^\s*\* ?", " ", comment))
         for phrase in ("GAL canvas", "screen pixels", "world-space IU",
                        "Return exactly 1 to consume", "normal event handling",
                        "editor frame/canvas is destroyed"):
             with self.subTest(phrase=phrase):
-                self.assertIn(phrase, comment)
+                self.assertIn(phrase, normalized)
 
     def test_function_return_contracts_are_not_misleading(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -464,7 +465,10 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn("@brief", comment)
 
         # The anonymous flag enum must also explain how its bit values are used.
-        flags_enum = source.index("enum\n{", source.index("typedef enum KUA_AuiPanePreset"))
+        preset_start = source.index("typedef enum KUA_AuiPanePreset")
+        flags_match = re.search(r"\benum\s*\{", source[preset_start:])
+        self.assertIsNotNone(flags_match)
+        flags_enum = preset_start + flags_match.start()
         self.assertIn("@brief", preceding_doxygen_comment(source, flags_enum))
 
     def test_public_structs_and_callback_typedefs_have_type_documentation(self) -> None:
