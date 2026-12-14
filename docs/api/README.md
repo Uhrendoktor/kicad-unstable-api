@@ -23,9 +23,7 @@ The current validation boundary is deliberately conservative: the cross-platform
 
 The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version and safely deploy native modules after host exit. The normal Python path uses `register_plugin` and `unregister_plugin`; they discover the manifest, standard KIFACE directory, and visible same-install KiCad processes. The default behavior is non-interactive and requires the add-on to ask the user to close KiCad manually. Set `prompt_for_restart=True` to show a built-in confirmation dialog, request a graceful platform-native close, wait for the captured KiCad processes, perform the transaction, and relaunch the project manager. Automatic close supports Windows, macOS, and Linux X11. On Linux Wayland, KUA supports PID-targeted Sway and Hyprland IPC; other compositors can use `wdotool` only when its active backend advertises PID matching and window-close support. Every Wayland backend requires exactly one verifiable toplevel per recorded process and refuses ambiguous multi-window processes before sending any close request. When native Wayland handling is unavailable, a verified XWayland/X11 fallback may be used; otherwise the user must close KiCad manually. This is not universal Wayland coverage, and the per-compositor runtime matrix remains an explicit validation requirement. A custom launcher can be supplied with `restart_command`.
 
-`KiCadHostAdapter` remains available for custom layouts and explicit process control, while the lower-level `schedule_plugin_install` and `schedule_plugin_uninstall` functions remain available for direct control. The Python package is split by responsibility: `plugin.py` exposes the public API; `_plugin_types.py` defines immutable value types; `_plugin_installation.py` owns on-disk state and extension transactions; `_plugin_process.py` verifies process identities and waits for all hosts; `_plugin_restart.py` coordinates consent and restart; `_plugin_linux_window_control.py` owns Linux X11/Wayland targeting; `_plugin_worker.py` validates and runs detached requests; and `modloader.py` owns the canonical KIFACE manifest and low-level file operations. `PluginInstallSchedule.scheduled` records only that the detached worker was launched; it is not a live completion state. Import the package API rather than copying the loader or building a second wrapper script. This repository does not include the downstream IPC add-on itself.
-
-`KiCadHostAdapter` remains available for custom layouts and explicit process control.
+`KiCadHostAdapter` remains available for custom layouts and explicit process control, while the lower-level `schedule_plugin_install` and `schedule_plugin_uninstall` functions remain available for direct control. The Python package is split by responsibility: `plugin.py` exposes the public API; `_plugin_types.py` defines immutable value types; `_plugin_installation.py` validates on-disk state and owns extension transactions; `_plugin_process.py` verifies process identities and waits for all hosts; `_plugin_restart.py` coordinates consent and restart; `_plugin_linux_window_control.py` owns Linux X11/Wayland targeting; `_plugin_worker.py` validates and runs detached requests; and `modloader.py` owns the canonical KIFACE manifest and low-level file operations. `PluginInstallSchedule.scheduled` records only that the detached worker was launched; it is not a live completion state. Import the package API rather than copying the loader or building a second wrapper script. This repository does not include the downstream IPC add-on itself.
 
 ## Build a C extension
 
@@ -118,8 +116,115 @@ static void on_editor_window_created(const KUA_EditorContext *context)
     if (frame == 0)
         return;
 
-    length = g_host->ui_document_get_path(frame, path, sizeof(path));
-    if (length < 0)
-        g_host->log(2, "Could not read the active document path.");
+    length = g_host->ui_document_get_path(frame, path, (uint32_t) sizeof(path));
+    if (length >= 0)
+        g_host->log(1, path);
 }
+
+KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, 0);
 ```
+
+The public wrapper is C-compatible and can also be included from C++ modules.
+Use the full [host API reference](reference.md) for function-specific
+semantics, GUI-thread requirements and handle ownership.
+
+## Lifecycle
+
+1. **Discovery:** KUA scans the platform extension directory and looks for native modules with the platform suffix.
+2. **Entry point:** each module exports `KUA_GetExtension(uint32_t requested_abi)`. It returns a pointer to a static `KUA_ExtensionApi` descriptor for a supported ABI, or `NULL`. The host contains exceptions thrown by this entry point; an exception is logged and treated as a rejected module, which is unloaded.
+3. **Initialization:** KUA validates the descriptor, builds one host function table and calls `initialize(host)`. Return zero to reject the module; nonzero accepts it.
+4. **Editor ready:** `on_editor_window_created(context)` is called for primary Eeschema and PCB Editor frames, after their initial menu setup. It runs synchronously on the GUI thread. The context structure is callback-scoped.
+5. **Editor reset:** `on_editor_reset(editor_kind)` notifies the extension when the proxy observes a native editor reset.
+6. **Shutdown:** KUA stops normal queued callbacks, destroys its transient overlays, and calls extension `shutdown` callbacks in reverse load order. Native modules stay mapped until process exit because KiCad may retain code/RTTI references.
+
+Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*` address. Its native pointer fields are borrowed and must not be dereferenced or retained. The host function-table pointer is stable for the loaded process lifetime, but normal UI functions are disabled during shutdown. The PropertyGrid unbind function is the documented teardown exception.
+
+## Threading and callbacks
+
+- Treat all functions that create, inspect or mutate wxWidgets/KiCad UI as GUI-thread-only.
+- From a worker thread, use `post_to_gui(callback, user_data)`; the callback is deferred with wxWidgets `CallAfter`. It returns 1 when queued and 0 when rejected. A queued callback may be dropped once shutdown starts.
+- `post_to_gui` does not copy or own `user_data`; keep it alive until the callback runs or until your shutdown logic has made it irrelevant.
+- Window, menu, PropertyGrid and canvas input callbacks are synchronous on the GUI thread. Return promptly; do not block the editor.
+- `ui_canvas_input_subscribe` observes only native events targeted at the registered GAL canvas or its child windows. Its borrowed event snapshot includes screen pixels, canvas-client pixels, world-space IU, modifiers and key/wheel data. Return exactly `1` to consume the native event; every other result lets KiCad process it normally. Multiple matching callbacks run in token order, and any one may consume the event.
+- `ui_menu_popup(window, menu, x, y)` displays a detached KUA-owned menu using the native wxWidgets popup loop. The call does not return until the menu is dismissed; a bound menu-command callback may run inside that nested loop. Do not destroy, attach or reuse that menu until `ui_menu_popup` returns.
+- PropertyGrid and other callback strings are borrowed for the callback duration. Copy them before returning.
+- The host catches C++ exceptions from the `KUA_GetExtension` entry point and from lifecycle, menu, window, PropertyGrid and queued-GUI callbacks so they cannot unwind through KiCad or wxWidgets. An entry-point exception rejects and unloads the candidate module. A throwing initialization callback rejects the module; a throwing vetoable PropertyGrid callback rejects the edit. The exception name and message are written to stderr. Extensions should still avoid exceptions for normal control flow and must never rely on exceptions crossing the C ABI.
+
+## Handles, ownership and strings
+
+- A nonzero `uint64_t` is an opaque token, not a native pointer. Do not inspect or synthesize token values.
+- Handles are frame/window scoped and are invalidated when the corresponding native owner is destroyed. A stale handle is rejected; reacquire it from a live frame/window after recreating UI.
+- `ui_window_get_handle` wraps a borrowed KiCad window. `ui_window_create` creates a KUA-managed child. Native parents own child windows; use sizers to lay them out.
+- Menus, sizers, notebook pages and AUI managers have specific transfer/borrow semantics. Read their sections in the [reference](reference.md) before destroying or reparenting them. A popup menu must be a KUA-owned detached root menu; the host retains it across the nested popup loop and releases that guard when the call returns.
+- API strings are UTF-8. Input strings are consumed during the call. For output buffers, some operations return the required byte length and truncate/NUL-terminate the supplied buffer, while others return 1/-1 and only provide a truncated NUL-terminated value.
+- Selection/document functions return copied snapshots, not durable document or object handles.
+- `ui_document_get_item_class` resolves one UUID in the matching active document and sheet, returning only its copied runtime class name through a bounded UTF-8 buffer; it does not expose a native item pointer. `ui_document_focus_item` is a view-only navigation operation: it resolves an item UUID in the active document/sheet and fits its bounds without selecting it or marking the document modified.
+- Canvas input subscription tokens are frame/canvas scoped; explicitly unsubscribe when finished. The host also revokes them when the canvas or editor frame is destroyed, when the frame begins closing, or when host shutdown starts.
+`ui_selection_observe` starts a frame-scoped wxTimer while at least one observer is active. Every 100 ms it samples the selected-item UUID/pointer set and KiCad's native last-added (primary) item. A changed snapshot emits a coalesced `KUA_UI_SELECTION_CHANGED` callback on the GUI thread; several changes in one interval may coalesce, and a change reverted before the next sample is not reported. It does not subscribe to TOOL_MANAGER message categories, classify point-selected/added/removed/cleared/property-modified events, intercept input or mutate selection. Query the existing selection count/identity functions inside the callback. The dispatcher snapshots and rechecks observer tokens so reentrant unsubscriptions take effect in the same pass. Polling stops after the last unsubscription and at the start of the editor frame's close request, before KiCad tears down document selection state. The close request revokes all frame-scoped observer tokens even if a later handler vetoes the close; extensions that keep the frame open must subscribe again. Frame destruction and KIFACE shutdown also stop the timer. Keep `user_data` alive until unobserve or close revocation and any callback already in progress has returned.
+
+
+## Plugin-owned pages in native Properties dialogs
+
+The Eeschema Symbol Properties dialog
+(`DIALOG_SYMBOL_PROPERTIES_BASE`) and PCB Footprint Properties dialog
+(`DIALOG_FOOTPRINT_PROPERTIES_BASE`) each contain a native `wxNotebook`.
+The corresponding notebook members are protected KiCad implementation details;
+extensions must not access them through C++ casts, private member layouts or KiCad
+symbols. Discover the native child through the public KUA window API instead.
+
+A typical GUI-thread workflow is:
+
+1. Register `ui_window_observe` for the owning editor frame and handle the
+   `KUA_UI_WINDOW_SHOWN` event. The callback's window handle is callback-scoped;
+   inspect or wrap it while the callback is running rather than retaining it.
+2. Identify the dialog by its runtime class and expected dialog context. Traverse
+   its descendants with `ui_window_get_children` (recursively where needed),
+   inspect candidates with `ui_window_get_class_name`, and query notebook page
+   labels with `ui_notebook_get_page_text`. Confirm that the notebook belongs to
+   the Symbol Properties or Footprint Properties dialog you intended to extend.
+   Do not assume the first notebook below an arbitrary top-level window is the
+   right one.
+3. Create the page as a plugin-owned `KUA_UI_WINDOW_PANEL` child of that
+   notebook using `ui_window_create`, then attach it with
+   `ui_notebook_add_page` or `ui_notebook_insert_page`. Build the controls and
+   layout on that page using the normal window and sizer APIs.
+4. Remove any observation you registered when it is no longer needed. When the
+   native dialog is destroyed, its child page is destroyed with it and the
+   dialog-scoped handles become stale; do not reuse them for another dialog.
+
+All discovery, notebook and window operations run on the GUI thread. Use the
+window observer's destroy notification or the owning dialog lifecycle to stop
+keeping dialog-specific state. The protected KiCad notebook members are not a
+public extension ABI, and runtime class names/page labels should be validated
+against each supported KiCad build.
+
+### Validation and persistence are plugin responsibilities
+
+A plugin page is an additional UI surface, not an extension of KiCad's built-in
+dialog data-transfer contract. KiCad's normal `TransferDataFromWindow` and
+built-in apply handlers do not automatically read, validate or persist values
+from third-party controls. The built-in page-change handlers commit their own
+pending fields; that does not include controls created by an extension.
+
+The plugin must own the page's value model, validation rules, conversion to its
+domain data, and persistence. On the plugin's explicit apply/commit path, read
+the plugin controls, validate them, update the plugin's model and persist the
+result through the consuming plugin's appropriate KiCad object/commit path or
+its own storage mechanism. Define what Cancel, dialog close and failed
+validation mean for pending plugin edits. Do not rely on changing notebook
+pages, closing the dialog or KiCad's built-in `TransferDataFromWindow` call to
+save third-party control values.
+
+KUA supplies child-window discovery, notebook insertion and window lifetime
+operations only. It does not provide a page registry, plugin data model,
+automatic validation, or automatic persistence for these controls.
+
+## Compatibility and struct-size checks
+
+`KUA_EXTENSION_ABI_V1` is currently the sole ABI version. `KUA_HostApi` is a host-populated, append-only function table: preserve all existing field order and signatures. Before using a field added after the version your extension targets, verify that `host->struct_size` reaches the end of that field and then check the function pointer is non-NULL. `KUA_ExtensionApi` and `KUA_AuiPaneOptions` are caller-populated inputs; set their `struct_size` to the complete current size. `KUA_AuiPaneState` and `KUA_AuiPaneDetails` are caller-sized output snapshots: set `struct_size` before calling the getter, and use only fields covered by the supplied size. The details getter explicitly supports an older prefix; the state getter requires the complete current struct. `KUA_EditorContext` is host-populated and callback-scoped.
+
+## Build and validate the repository
+
+The repository's own test/build instructions are in the [root README](../../README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
+
+To rerun the documentation inventory and shared-helper contract checks after an API edit, use `ctest --test-dir build -R 'python_api_(documentation|shared_helpers)_unit' --output-on-failure`. These tests ensure all public host function pointers have one reference entry and that the shared output-buffer/GUI-thread validation helpers remain the single implementation.
