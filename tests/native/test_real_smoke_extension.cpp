@@ -210,8 +210,7 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
             }
 
             if (editor_kind_ == KUA_EDITOR_SCHEMATIC) {
-                const int32_t dispatched =
-                    state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                const int32_t dispatched = state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
                 if (dispatched == 1) {
                     record("cross-probe-forward-highlight-dispatched", editor_kind_, "result=1");
                     phase_ = 1;
@@ -227,8 +226,7 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
                 }
 
                 record("cross-probe-forward-highlight-observed", editor_kind_, "net=KUA_XPROBE_NET");
-                const int32_t dispatched =
-                    state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                const int32_t dispatched = state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
                 if (dispatched == 1) {
                     record("cross-probe-reverse-highlight-dispatched", editor_kind_, "result=1");
                     phase_ = 1;
@@ -335,10 +333,11 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
         const bool no_document_or_selection_side_effects =
             selection_after == selection_before_ && modified_after == modified_before_;
         char details[192]{};
-        std::snprintf(details, sizeof(details),
-                      "phase=%d|selection_before=%d|selection_after=%d|modified_before=%d|modified_after=%d|side_effects=%d",
-                      phase_, selection_before_, selection_after, modified_before_, modified_after,
-                      no_document_or_selection_side_effects ? 1 : 0);
+        std::snprintf(
+            details, sizeof(details),
+            "phase=%d|selection_before=%d|selection_after=%d|modified_before=%d|modified_after=%d|side_effects=%d",
+            phase_, selection_before_, selection_after, modified_before_, modified_after,
+            no_document_or_selection_side_effects ? 1 : 0);
         if (!no_document_or_selection_side_effects) {
             fail("selection-or-document-state-changed");
             return;
@@ -385,8 +384,8 @@ int initialize(const KUA_HostApi* host)
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
         !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_selection_set_item_selected ||
-        !host->ui_selection_clear || !host->ui_cross_probe_highlight_net || !host->ui_view_set_scale || !host->ui_view_set_center ||
-        !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
+        !host->ui_selection_clear || !host->ui_cross_probe_highlight_net || !host->ui_view_set_scale ||
+        !host->ui_view_set_center || !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
         !host->ui_property_grid_bind_changing_event || !host->ui_symbol_editor_open) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");

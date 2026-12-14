@@ -404,8 +404,7 @@ _Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) > offsetof(KUA_HostA
 _Static_assert(offsetof(KUA_HostApi, ui_document_focus_item) > offsetof(KUA_HostApi, ui_symbol_editor_open),
                "Document focus must append after Symbol Editor open");
 
-_Static_assert(offsetof(KUA_HostApi, ui_cross_probe_highlight_net) >
-                   offsetof(KUA_HostApi, ui_document_focus_item),
+_Static_assert(offsetof(KUA_HostApi, ui_cross_probe_highlight_net) > offsetof(KUA_HostApi, ui_document_focus_item),
                "Cross-probe net highlighting must append after document focus");
 
 int main(void)
