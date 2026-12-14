@@ -2376,6 +2376,11 @@ KUA_HostApi make_host_api_internal()
     host.ui_selection_clear = &kua::proxy_internal::ui_selection_clear;
     host.ui_symbol_editor_open = &ui_symbol_editor_open;
     host.ui_document_focus_item = &kua::proxy_internal::ui_document_focus_item;
+    host.service_register = &kua::proxy_internal::extension_service_register;
+    host.service_unregister = &kua::proxy_internal::extension_service_unregister;
+    host.service_find = &kua::proxy_internal::extension_service_find;
+    host.service_observe = &kua::proxy_internal::extension_service_observe;
+    host.service_unobserve = &kua::proxy_internal::extension_service_unobserve;
     return host;
 }
 
