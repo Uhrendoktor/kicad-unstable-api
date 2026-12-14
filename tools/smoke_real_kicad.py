@@ -61,7 +61,15 @@ def _write_cross_probe_api_profile(config_home: Path, settings_version: str) -> 
     settings_file = config_home / settings_version / "kicad_common.json"
     settings_file.parent.mkdir(parents=True, exist_ok=True)
     settings_file.write_text(
-        json.dumps({"api": {"enable_server": True}, "meta": {"version": 7}}, indent=2) + "\n",
+        json.dumps(
+            {
+                "api": {"enable_server": True},
+                "cross_probing": {"auto_highlight": True},
+                "meta": {"version": 7},
+            },
+            indent=2,
+        )
+        + "\n",
         encoding="utf-8",
     )
     return settings_file
