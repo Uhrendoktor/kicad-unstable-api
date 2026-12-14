@@ -18,7 +18,11 @@ from kicad_unstable_api import (
 from kicad_unstable_api import plugin
 from kicad_unstable_api import _plugin_process
 from kicad_unstable_api._plugin_process import HostProcessSet, wait_for_hosts
-from kicad_unstable_api._plugin_installation import _read_json_object, uninstall_extension_modules
+from kicad_unstable_api._plugin_installation import (
+    _read_json_object,
+    uninstall_extension_modules,
+    uninstall_plugin,
+)
 from kicad_unstable_api._plugin_types import NumericVersion, load_plugin_bundle, platform_extension_suffix
 
 
@@ -315,6 +319,47 @@ class PluginInstallerTests(unittest.TestCase):
                 modules=("_eeschema", "_pcbnew"),
                 suffix=self.suffix,
             )
+
+    def test_uninstall_kua_restores_original_modules_from_schema_two_manifest(self) -> None:
+        self.install()
+        manifest_path = self.install_dir / ".kicad-unstable-api-install.json"
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(payload["schema"], 2)
+
+        result = uninstall_plugin(
+            self.install_dir,
+            "org.example.demo",
+            uninstall_kua=True,
+        )
+
+        self.assertEqual(result["state"], "uninstalled")
+        self.assertEqual(result["kua"]["state"], "uninstalled")
+        self.assertEqual(
+            (self.install_dir / f"_eeschema{self.suffix}").read_bytes(),
+            b"original",
+        )
+        self.assertFalse((self.install_dir / f"_eeschema.original{self.suffix}").exists())
+        self.assertFalse(manifest_path.exists())
+        extension_dir = self.install_dir / "kicad-unstable-api" / "extensions"
+        self.assertFalse((extension_dir / f"example{self.extension_suffix}").exists())
+        self.assertFalse((extension_dir / ".kua-plugin-org.example.demo.json").exists())
+
+    def test_uninstall_kua_after_proxy_upgrade_restores_original_modules(self) -> None:
+        self.install()
+        (self.proxy_dir / f"_eeschema{self.suffix}").write_text("proxy-v2", encoding="utf-8")
+        self.install(kua_version="0.2.0")
+
+        uninstall_plugin(
+            self.install_dir,
+            "org.example.demo",
+            uninstall_kua=True,
+        )
+
+        self.assertEqual(
+            (self.install_dir / f"_eeschema{self.suffix}").read_bytes(),
+            b"original",
+        )
+        self.assertFalse((self.install_dir / ".kicad-unstable-api-install.json").exists())
 
     def test_uninstall_kua_checks_other_plugins_before_removing_this_one(self) -> None:
         self.install()
