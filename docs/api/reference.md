@@ -509,8 +509,9 @@ topmost picking. It uses `VIEW::Query()` for spatial candidates, deduplicates it
 calls each model item's native `EDA_ITEM::HitTest()` with the requested IU accuracy. It returns `0` for no match, `1`
 with copied UUID/class/document/sheet/layer/bounds for one unique geometric candidate, and `2` with only the distinct
 candidate count for overlapping candidates. Negative accuracy, non-finite/out-of-range coordinates, invalid handles,
-overlapping output ranges or insufficient buffers return `-1` without modifying outputs. The query never returns or
-retains native pointers and does not change view state, selection, document-modified state, active tools or undo
+overlapping output ranges or insufficient buffers return `-1` without modifying outputs. For a unique match, the four
+string outputs must be distinct writable buffers large enough for each complete UTF-8 value plus its NUL terminator. The
+query never returns or retains native pointers and does not change view state, selection, document-modified state, active tools or undo
 history. It must not be used as an authoritative hover/selection action: public `VIEW::Query()` does not expose
 per-item `HIDDEN` state, and same-layer R-tree order is not guaranteed to match draw priority. A candidate may
 therefore be hidden or not be the pixel-visible topmost object. The copied UUID/class/document/sheet tuple is a
