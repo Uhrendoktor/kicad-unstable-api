@@ -128,7 +128,7 @@ class PluginRestartTests(unittest.TestCase):
             _plugin_restart.request_kicad_close(hosts)
 
         run.assert_called_once_with(
-            ["/usr/bin/xdotool", "windowclose", "0x100001"],
+            ["/usr/bin/xdotool", "windowquit", "0x100001"],
             check=False,
             capture_output=True,
             text=True,
