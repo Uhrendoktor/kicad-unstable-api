@@ -232,13 +232,19 @@ This section is normative for the integer result returned by each listed host-ta
 
 ### Extension service registry operations
 
-Service API tables are borrowed provider memory, not KUA-owned allocations; only the provider may unregister its registration.
+The registry publishes in-process, versioned C function tables between loaded extensions. Service IDs are case-sensitive ASCII names (maximum 127 bytes, letters/digits/dot/underscore/hyphen); use reverse-DNS-style IDs. Only one provider may register an ID at a time. API tables are borrowed provider memory, not KUA-owned allocations. The provider owns the table and its backing state; only that provider may withdraw its registration.
 
-| Host-table member | Exact result semantics |
-| --- | --- |
-| `host->service_unregister` | Returns `1` when withdrawn; returns `0` for an unknown token or a token owned by another extension; returns `-1` for invalid arguments, an unavailable host context, or a call off the GUI thread. |
-| `host->service_find` | Returns `1` when a compatible service is found; returns `0` when unavailable or version-incompatible; returns `-1` for invalid arguments, an unavailable host context, or a call off the GUI thread. |
-| `host->service_unobserve` | Returns `1` when removed; returns `0` for an unknown token or a token owned by another extension; returns `-1` for invalid arguments, an unavailable host context, or a call off the GUI thread. |
+All five operations are GUI-thread-only. Check `host->struct_size` before reading appended host-table members and check each function pointer for NULL. The complete provider/consumer walkthrough, including the shared service type, callback, version/size validation and shutdown paths, is in the [extension services developer guide](README.md#extension-services).
+
+| Host-table member | Example call | Exact result semantics |
+| --- | --- | --- |
+| `host->service_register` | `registration = host->service_register(host->user_data, "org.example.metrics", 1u, &api, (uint32_t) sizeof(api));` | Returns a nonzero provider-owned registration token on success; returns `0` for invalid input, a duplicate ID, unavailable host context or a call off the GUI thread. Keep `api` and its backing state alive until withdrawal completes. |
+| `host->service_unregister` | `result = host->service_unregister(host->user_data, registration);` | Returns `1` when withdrawn; returns `0` for an unknown token or a token owned by another extension; returns `-1` for invalid arguments, an unavailable host context or a call off the GUI thread. All matching consumers receive UNAVAILABLE before a successful call returns. |
+| `host->service_find` | `found = host->service_find(host->user_data, "org.example.metrics", 1u, 1u, &provider, &version, &api, &api_size);` | Returns `1` when a compatible service is found; returns `0` when unavailable or version-incompatible; returns `-1` for invalid arguments, an unavailable host context or a call off the GUI thread. Without an observer, consume the borrowed pointer immediately; do not retain it across event-loop dispatch. |
+| `host->service_observe` | `subscription = host->service_observe(host->user_data, "org.example.metrics", 1u, 1u, on_metrics_availability, user_data);` | Returns a nonzero consumer-owned subscription token on success; returns `0` for invalid input, unavailable host context or a call off the GUI thread. If a compatible provider already exists, AVAILABLE is called synchronously before this function returns. |
+| `host->service_unobserve` | `result = host->service_unobserve(host->user_data, subscription);` | Returns `1` when removed; returns `0` for an unknown token or a token owned by another extension; returns `-1` for invalid arguments, an unavailable host context or a call off the GUI thread. A callback already in progress may return normally; observers removed before their turn are skipped. |
+
+A consumer that retains an API pointer must subscribe with `service_observe`, validate `service_version`, `service_api_size` and the service table's own `struct_size` on AVAILABLE, and clear the pointer on the matching UNAVAILABLE registration. Callbacks are synchronous and may be reentrant when a service operation is invoked from another availability callback. Keep callback state alive until unobserve returns or extension shutdown cleanup completes.
 
 ## Function index
 
