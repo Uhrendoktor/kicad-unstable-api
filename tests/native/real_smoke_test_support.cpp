@@ -118,24 +118,24 @@ void on_native_window_event(uint64_t window, uint32_t event_kind, void*)
         ++state.window_destroying_events;
         state.last_destroy_event_handle = window;
         char class_name[64]{};
-        if (state.host && state.host->windows->ui_window_get_class_name &&
-            state.host->windows->ui_window_get_class_name(window, class_name, sizeof(class_name)) > 0)
+        if (state.host && state.host->windows->windows->ui_window_get_class_name &&
+            state.host->windows->windows->ui_window_get_class_name(window, class_name, sizeof(class_name)) > 0)
             ++state.destroy_event_handle_valid;
 
         if (state.expect_aui_manager_destroy && state.managed_aui_manager_handle && state.host &&
-            state.host->docking->ui_aui_update) {
+            state.host->docking->docking->ui_aui_update) {
             // DESTROYING handles are callback-scoped tokens, not the earlier handle token.
             state.aui_manager_destroy_callback_result =
-                state.host->docking->ui_aui_update(state.managed_aui_manager_handle) == -1 ? 1 : -1;
+                state.host->docking->docking->ui_aui_update(state.managed_aui_manager_handle) == -1 ? 1 : -1;
             state.expect_aui_manager_destroy = false;
         }
 
         // PropertyGrid bindings are revoked before DESTROYING reaches the owner observer.
         if (window == state.property_grid_event_owner_cleanup_panel &&
             state.property_grid_event_owner_cleanup_binding && state.host &&
-            state.host->properties->ui_property_grid_unbind_event) {
+            state.host->properties->properties->ui_property_grid_unbind_event) {
             state.property_grid_event_owner_cleanup_result =
-                state.host->properties->ui_property_grid_unbind_event(state.property_grid_event_owner_cleanup_binding);
+                state.host->properties->properties->ui_property_grid_unbind_event(state.property_grid_event_owner_cleanup_binding);
         }
     }
 }
@@ -157,11 +157,11 @@ void on_native_symbol_editor_window_event(uint64_t window, uint32_t event_kind, 
             auto& current = runtime();
             char class_name[64]{};
             current.symbol_editor_root_stale =
-                current.host && current.host->windows->ui_window_get_class_name
-                    ? current.host->windows->ui_window_get_class_name(root, class_name, sizeof(class_name))
+                current.host && current.host->windows->windows->ui_window_get_class_name
+                    ? current.host->windows->windows->ui_window_get_class_name(root, class_name, sizeof(class_name))
                     : -2;
             current.symbol_editor_observer_stale =
-                current.host && current.host->windows->ui_window_unobserve ? current.host->windows->ui_window_unobserve(observer) : -2;
+                current.host && current.host->windows->windows->ui_window_unobserve ? current.host->windows->windows->ui_window_unobserve(observer) : -2;
 
             char details[160]{};
             std::snprintf(details, sizeof(details), "destroy_events=%d|root_stale=%d|observer_stale=%d",
@@ -194,7 +194,7 @@ void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind, int32
         stats.reentrant_unobserve_token = 0;
         const auto& state = runtime();
         stats.reentrant_unobserve_result =
-            state.host && state.host->editor->ui_selection_unobserve ? state.host->editor->ui_selection_unobserve(token) : -1;
+            state.host && state.host->editor->editor->ui_selection_unobserve ? state.host->editor->editor->ui_selection_unobserve(token) : -1;
     }
 }
 
