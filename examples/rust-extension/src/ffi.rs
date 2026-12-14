@@ -64,7 +64,9 @@ extern "C" fn initialize(host: *const KuaHostApi) -> i32 {
 }
 
 extern "C" fn on_editor_window_created(context: *const KuaEditorContext) {
-    let _ = catch_unwind(AssertUnwindSafe(|| extension::on_editor_window_created(context)));
+    let _ = catch_unwind(AssertUnwindSafe(|| {
+        extension::on_editor_window_created(context)
+    }));
 }
 
 extern "C" fn on_editor_reset(editor_kind: u32) {
