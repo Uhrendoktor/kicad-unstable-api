@@ -521,8 +521,6 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             : -1;
 
     const std::string missing_item_uuid = "00000000-0000-0000-0000-000000000000";
-    if (!missing_item_uuid.empty())
-        missing_item_uuid.back() = missing_item_uuid.back() == '0' ? '1' : '0';
     char untouched_item_class[128] = "item-class-sentinel";
     missing_item_class =
         frame_window ? state.host->ui_document_get_item_class(frame_window, expected_document_uuid.c_str(),
