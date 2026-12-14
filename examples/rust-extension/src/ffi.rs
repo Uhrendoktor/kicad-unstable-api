@@ -1,6 +1,7 @@
 use core::ffi::c_char;
 use core::mem::size_of;
 use core::ptr;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use crate::extension;
 
@@ -41,9 +42,9 @@ static EXTENSION_API: KuaExtensionApi = KuaExtensionApi {
     struct_size: size_of::<KuaExtensionApi>() as u32,
     extension_id: c"org.example.kua-rust-extension-poc".as_ptr(),
     initialize,
-    on_editor_window_created: Some(extension::on_editor_window_created),
-    on_editor_reset: Some(extension::on_editor_reset),
-    shutdown: Some(extension::shutdown),
+    on_editor_window_created: Some(on_editor_window_created),
+    on_editor_reset: Some(on_editor_reset),
+    shutdown: Some(shutdown),
 };
 
 extern "C" fn initialize(host: *const KuaHostApi) -> i32 {
@@ -59,7 +60,19 @@ extern "C" fn initialize(host: *const KuaHostApi) -> i32 {
         return 0;
     }
 
-    extension::initialize()
+    catch_unwind(AssertUnwindSafe(extension::initialize)).unwrap_or(0)
+}
+
+extern "C" fn on_editor_window_created(context: *const KuaEditorContext) {
+    let _ = catch_unwind(AssertUnwindSafe(|| extension::on_editor_window_created(context)));
+}
+
+extern "C" fn on_editor_reset(editor_kind: u32) {
+    let _ = catch_unwind(AssertUnwindSafe(|| extension::on_editor_reset(editor_kind)));
+}
+
+extern "C" fn shutdown() {
+    let _ = catch_unwind(AssertUnwindSafe(extension::shutdown));
 }
 
 #[unsafe(no_mangle)]
