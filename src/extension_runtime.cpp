@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <system_error>
+#include <unordered_set>
 #include <vector>
 
 #include <wx/thread.h>
@@ -48,6 +49,7 @@ void dispatch_service_availability(KUA_ExtensionServiceAvailabilityCallback call
 
 kua::proxy_internal::ExtensionServiceRegistry g_extension_services{&dispatch_service_availability};
 std::vector<LoadedExtension> g_extensions;
+std::unordered_set<ExtensionHostContext*> g_live_extension_contexts;
 KUA_HostApi g_host_api{};
 void* g_original_module_handle{};
 KIFACE* g_original_kiface{};
@@ -57,7 +59,8 @@ bool g_extensions_shutdown = false;
 ExtensionHostContext* resolve_extension_host_context(void* opaque)
 {
     auto* context = static_cast<ExtensionHostContext*>(opaque);
-    if (!context || context->magic != kExtensionHostContextMagic)
+    if (!context || g_live_extension_contexts.find(context) == g_live_extension_contexts.end() ||
+        context->magic != kExtensionHostContextMagic)
         return nullptr;
     return context;
 }
@@ -205,6 +208,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
         host_context->extension_id = api->extension_id ? api->extension_id : "<unnamed>";
         auto extension_host_api = std::make_unique<KUA_HostApi>(g_host_api);
         extension_host_api->user_data = host_context.get();
+        g_live_extension_contexts.insert(host_context.get());
 
         if (kua::proxy_internal::detail::invoke_extension_callback(
                 "initialize", api->initialize, extension_host_api.get()) == 0) {
@@ -212,6 +216,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             g_extension_services.unregister_owner_services(host_context.get());
             g_extension_services.remove_owner_observers(host_context.get());
             host_context->active = false;
+            g_live_extension_contexts.erase(host_context.get());
             log_runtime_message(2, ("Extension initialization failed: " + host_context->extension_id).c_str());
             continue;
         }
