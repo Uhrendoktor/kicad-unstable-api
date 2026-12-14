@@ -37,6 +37,7 @@ pub struct Host<'callback> {
     _thread_bound: PhantomData<Rc<()>>,
 }
 
+#[allow(unsafe_code)]
 impl Host<'_> {
     /// Write a UTF-8 diagnostic message to the host log.
     pub fn log(&self, level: LogLevel, message: &str) -> Result<(), Error> {
