@@ -2502,8 +2502,8 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
         g_symbol_editor_root_handles[window] = root_handle;
 
         KUA_EditorContext context{};
-
         context.editor_kind = KUA_EDITOR_SYMBOL_EDITOR;
+        context.editor_window = root_handle;
 
         wxWeakRef<wxWindow> weak_window(window);
         window->CallAfter([weak_window, context]() {
