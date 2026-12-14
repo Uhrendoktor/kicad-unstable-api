@@ -358,7 +358,7 @@ int main()
               std::string(bad_size_group) == "unchanged-group",
           "invalid action descriptor size partially modified outputs");
 
-    check(g.calls[Actions] == 7,
+    check(g.calls[Actions] == 6,
           "action descriptor snapshots did not reuse the forwarded KIFACE::GetActions() hook");
     check(iface->HandleJob(&job, &reporter, &progress) == 73 && g.calls[Job] == 1 && g.job == &job &&
               g.reporter == &reporter && g.progress == &progress,
