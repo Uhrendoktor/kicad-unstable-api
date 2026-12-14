@@ -1175,9 +1175,9 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     const int32_t point_x = static_cast<int32_t>(rounded_x);
     const int32_t point_y = static_cast<int32_t>(rounded_y);
     const VECTOR2I point(point_x, point_y);
-    const BOX2I query_bounds(
-        VECTOR2I(point_x - accuracy_iu, point_y - accuracy_iu),
-        VECTOR2I(point_x + accuracy_iu, point_y + accuracy_iu));
+    const BOX2I query_bounds =
+        BOX2I::ByCorners(VECTOR2I(point_x - accuracy_iu, point_y - accuracy_iu),
+                         VECTOR2I(point_x + accuracy_iu, point_y + accuracy_iu));
 
     EDA_DRAW_FRAME* draw_frame = nullptr;
     if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
