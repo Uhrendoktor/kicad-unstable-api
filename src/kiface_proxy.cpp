@@ -1010,7 +1010,7 @@ uint64_t ui_symbol_editor_open(uint64_t eeschema_frame_handle)
             // Normally CreateKiWindow has already registered the player through
             // the KIFACE proxy. Keep a guarded fallback for pre-existing players.
             kua::proxy_internal::notify_editor_window_created(symbol_window, FRAME_SCH_SYMBOL_EDITOR, owning_program,
-                                                                 owning_kiway);
+                                                              owning_kiway);
             root = g_symbol_editor_root_handles.find(symbol_window);
         }
 
