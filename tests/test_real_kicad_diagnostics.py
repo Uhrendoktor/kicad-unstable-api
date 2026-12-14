@@ -94,7 +94,8 @@ def make_editor_log(editor: str, kind: int) -> str:
         "popup_timer_fired=1|popup_result=1|right_consumed=1|right_pass_down=1|right_pass_up=1|"
         "right_pass_native=1|native_right_down=1|native_right_up=1|"
         "key_down=1|key_consumed=1|unsubscribed=1|stale_unsubscribe=-1|"
-        "callbacks_stopped=1|handler_removed=1|menu_destroyed=1|stale_menu=-1|input_ok=1",
+        "motion_after_unsubscribe_native=1|callbacks_stopped=1|handler_removed=1|"
+        "menu_destroyed=1|stale_menu=-1|input_ok=1",
         f"graceful-windows-close-requested|editor={kind}|windows=1",
         f"shutdown|editor={kind}|attached_stale=-1|detached_stale=-1|"
         "property_grid_event_owner_cleanup=1|submenu_stale=-1|selection_observer_cleanup=1",

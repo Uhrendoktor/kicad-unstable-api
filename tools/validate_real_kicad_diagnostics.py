@@ -151,6 +151,7 @@ CANVAS_INPUT_FIELDS = (
     "key_consumed=1",
     "unsubscribed=1",
     "stale_unsubscribe=-1",
+    "motion_after_unsubscribe_native=1",
     "callbacks_stopped=1",
     "handler_removed=1",
     "menu_destroyed=1",

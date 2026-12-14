@@ -207,6 +207,7 @@ struct CanvasInputSmokeResult
     bool key_down_consumed{};
     bool unsubscribe_ok{};
     int32_t stale_unsubscribe_result{-2};
+    bool motion_after_unsubscribe_reached_native{};
     bool callbacks_stopped{};
     bool input_ops_ok{};
 };
