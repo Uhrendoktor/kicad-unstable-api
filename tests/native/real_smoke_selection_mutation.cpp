@@ -37,7 +37,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
 {
     const std::string expected_document_uuid = expected_document_uuid_value ? expected_document_uuid_value : "";
     const std::string expected_sheet_path = expected_sheet_path_value ? expected_sheet_path_value : "";
-    bool fixture_ready = prerequisites_ok && state.host && context && context->frame && editor_frame && document_uuid &&
+    bool fixture_ready = prerequisites_ok && state.host && context && context->editor_window && editor_frame && document_uuid &&
                          expected_document_uuid.size() == 36 && state.host->editor->ui_selection_get_count(editor_frame) == 0;
     const int32_t document_modified_before =
         state.host && editor_frame ? state.host->editor->ui_document_is_modified(editor_frame) : -1;
@@ -47,7 +47,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<EDA_ITEM*> native_focus_items;
     EDA_ITEM* native_probe_item = nullptr;
-    auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
+    auto* draw_frame = context_draw_frame(state.host, context);
     BOARD* native_board = nullptr;
     const auto has_usable_focus_bounds = [](const EDA_ITEM* item) {
         if (!item)
