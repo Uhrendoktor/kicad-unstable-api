@@ -119,25 +119,5 @@ set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
 add_test(NAME native_module_loader COMMAND kua_module_loader_test $<TARGET_FILE:kua_test_native_module>)
 set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
 
-find_package(Python3 COMPONENTS Interpreter REQUIRED)
-add_test(NAME python_modloader_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_modloader.py" -v)
-add_test(NAME python_real_kicad_build_tool_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_real_kicad_build.py" -v)
-add_test(NAME python_real_kicad_smoke_runner_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_real_kicad_smoke_runner.py" -v)
-add_test(NAME python_real_kicad_diagnostics_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_real_kicad_diagnostics.py" -v)
-add_test(NAME python_clang_format_gate_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_clang_format_gate.py" -v)
-add_test(NAME python_api_documentation_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_api_documentation.py" -v)
-# Production proxies are compiled with tools/build_real_kicad_proxy.py using the
-# exact KiCad build's compile_commands.json, so generated headers, wxWidgets
-# configuration, target definitions and include paths are reused.
+# The complete Python unit suite is run once by the CI workflow and is
+# documented separately from these native CTest targets.

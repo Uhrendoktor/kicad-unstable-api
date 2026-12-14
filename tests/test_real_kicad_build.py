@@ -72,6 +72,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         }
         proxy_sources = [
             ROOT / "src" / "kiface_proxy.cpp",
+            ROOT / "src" / "ui_handle_registry.cpp",
             ROOT / "src" / "kiface_adapter.cpp",
             ROOT / "src" / "editor_api.cpp",
             ROOT / "src" / "property_grid_api.cpp",
