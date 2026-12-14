@@ -76,11 +76,14 @@ macro_rules! export_extension {
         #[allow(unsafe_code)]
         mod __kua_generated_extension_entry {
             use super::*;
+            use std::cell::RefCell;
             use std::ffi::CString;
             use std::panic::{AssertUnwindSafe, catch_unwind};
             use std::sync::OnceLock;
 
-            static INSTANCE: OnceLock<$extension> = OnceLock::new();
+            thread_local! {
+                static INSTANCE: RefCell<Option<$extension>> = const { RefCell::new(None) };
+            }
             static EXTENSION_ID: OnceLock<CString> = OnceLock::new();
             static API: OnceLock<$crate::__abi::KUA_ExtensionApi> = OnceLock::new();
 
@@ -96,20 +99,35 @@ macro_rules! export_extension {
                     let Ok(host) = host else {
                         return 0;
                     };
-                    let extension = INSTANCE.get_or_init(<$extension>::default);
-                    match extension.initialize(&host) {
-                        Ok(()) => 1,
-                        Err(_) => 0,
-                    }
+                    INSTANCE.with(|slot| {
+                        let Ok(mut slot) = slot.try_borrow_mut() else {
+                            return 0;
+                        };
+                        if slot.is_none() {
+                            *slot = Some(<$extension>::default());
+                        }
+                        match slot.as_ref().expect("extension instance was initialized").initialize(&host) {
+                            Ok(()) => 1,
+                            Err(_) => {
+                                *slot = None;
+                                0
+                            }
+                        }
+                    })
                 }))
                 .unwrap_or(0)
             }
 
             unsafe extern "C" fn shutdown() {
                 let _ = catch_unwind(AssertUnwindSafe(|| {
-                    if let Some(extension) = INSTANCE.get() {
-                        extension.shutdown();
-                    }
+                    INSTANCE.with(|slot| {
+                        if let Ok(mut slot) = slot.try_borrow_mut() {
+                            if let Some(extension) = slot.as_ref() {
+                                extension.shutdown();
+                            }
+                            *slot = None;
+                        }
+                    });
                 }));
             }
 
