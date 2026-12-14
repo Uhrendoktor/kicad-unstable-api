@@ -420,6 +420,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         short_document_uuid[1] == '\0' && state.host->ui_document_get_identity(0, nullptr, 0) == -1 &&
         state.host->ui_document_get_identity(frame_window, nullptr, 1) == -1;
 
+    const bool canvas_item_candidate_ok = run_canvas_item_candidate_smoke(
+        state, context, frame_window, document_uuid, expected_sheet_path.c_str(), document_identity_ok);
     bool document_focus_ok = false;
     bool document_focus_items_ok = false;
     std::string document_item_uuid;
@@ -809,6 +811,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.selection_mutation_ok = selection_mutation_ok;
     result.document_focus_ok = document_focus_ok;
     result.document_focus_items_ok = document_focus_items_ok;
+    result.canvas_item_candidate_ok = canvas_item_candidate_ok;
     result.selection_ok = selection_ok;
     result.document_ops_ok = document_ops_ok;
     result.document_summary_ok = document_summary_ok;
