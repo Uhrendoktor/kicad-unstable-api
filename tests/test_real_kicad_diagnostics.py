@@ -18,6 +18,7 @@ from tools.validate_real_kicad_diagnostics import (
 
 
 NATIVE_FIELDS = (
+    "actions=1",
     "document=1", "document_identity=1", "menu_ops=1", "menu_replace=1", "menu_replace_invalids=1",
     "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "selection_mutation=1",
     "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1",
@@ -42,6 +43,8 @@ def make_editor_log(editor: str, kind: int) -> str:
     )
     records = [
         f"native-ui-ready|editor={kind}|" + "|".join(NATIVE_FIELDS),
+        f"action-descriptors-ready|editor={kind}|count_nonzero=1|descriptor=1|name=1|group=1|"
+        "scope=1|flags=1|toolbar=1|reserved=1|invalids=1",
         f"modal-properties-ready|editor={kind}|item=1|observer=1|input=1|"
         "first_selection_count=1|first_contains_target=1|first_target_selected=1|"
         "second_click_timer_started=1|second_click_callback_entered=1|"
@@ -122,6 +125,17 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         )
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "Symbol Editor frame discovery"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_action_descriptor_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "action-descriptors-ready|editor=1|count_nonzero=1|descriptor=1|name=1|group=1|"
+            "scope=1|flags=1|toolbar=1|reserved=1|invalids=1",
+            "action-descriptors-failed|editor=1|count_nonzero=0",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "native action descriptors"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_native_ui_capability(self) -> None:
