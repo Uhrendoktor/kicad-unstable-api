@@ -9,9 +9,9 @@ use core::marker::PhantomData;
 use std::ffi::CString;
 use std::rc::Rc;
 
-pub use kua_abi::KUA_EXTENSION_ABI_V1;
 #[doc(hidden)]
 pub use kua_abi as __abi;
+pub use kua_abi::KUA_EXTENSION_ABI_V1;
 
 /// Error returned by a safe KUA host operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -77,16 +77,14 @@ macro_rules! export_extension {
         mod __kua_generated_extension_entry {
             use super::*;
             use std::ffi::CString;
-            use std::panic::{catch_unwind, AssertUnwindSafe};
+            use std::panic::{AssertUnwindSafe, catch_unwind};
             use std::sync::OnceLock;
 
             static INSTANCE: OnceLock<$extension> = OnceLock::new();
             static EXTENSION_ID: OnceLock<CString> = OnceLock::new();
             static API: OnceLock<$crate::__abi::KUA_ExtensionApi> = OnceLock::new();
 
-            unsafe extern "C" fn initialize(
-                host: *const $crate::__abi::KUA_HostApi,
-            ) -> i32 {
+            unsafe extern "C" fn initialize(host: *const $crate::__abi::KUA_HostApi) -> i32 {
                 catch_unwind(AssertUnwindSafe(|| {
                     let host = unsafe {
                         if host.is_null() {
@@ -159,8 +157,7 @@ pub mod __private {
             &*(raw as *const kua_abi::KUA_HostApi).cast::<kua_abi::KUA_HostApiV1Prefix>()
         };
         if prefix.abi_version != kua_abi::KUA_EXTENSION_ABI_V1
-            || (prefix.struct_size as usize)
-                < core::mem::size_of::<kua_abi::KUA_HostApiV1Prefix>()
+            || (prefix.struct_size as usize) < core::mem::size_of::<kua_abi::KUA_HostApiV1Prefix>()
         {
             return Err(());
         }
