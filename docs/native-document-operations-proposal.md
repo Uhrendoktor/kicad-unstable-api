@@ -215,7 +215,7 @@ Do not bundle these into a generic `call_native_api(method, json)` escape hatch.
 - [Settings manager](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/settings/settings_manager.h#L47-L60)
 - [Common project settings/document handler registration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_common.cpp#L48-L80)
 - [Project netclass and assignment handlers](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_common.cpp#L110-L365)
-- [Project text-variable handlers](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_common.cpp#L610-L700)
+- [Project text-variable and document lifecycle handlers](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_common.cpp#L545-L680)
 - [Library handler registration and operations](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_libraries.cpp#L46-L65)
 - [Library names/status/reload/content reads](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_libraries.cpp#L81-L525)
 - [Symbol library KIAPI adapter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch_libraries.cpp#L35-L80)
