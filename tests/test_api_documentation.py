@@ -583,7 +583,7 @@ class ApiDocumentationTests(unittest.TestCase):
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for function in functions:
             declaration = re.search(
-                r"(?m)^[ \\t]*(?:uint64_t|int32_t)\\s*\\(\\s*\\*" + re.escape(function) + r"\\s*\\)",
+                r"(?m)^[ \t]*(?:uint64_t|int32_t)\s*\(\s*\*" + re.escape(function) + r"\s*\)",
                 host,
             )
             with self.subTest(function=function):
