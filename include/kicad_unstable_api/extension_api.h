@@ -3101,7 +3101,8 @@ typedef struct KUA_HostApi
      * descriptor does not modify any output. This function intentionally omits non-inline translated menu labels,
      * tooltips/descriptions, ki::any parameters, native pointers, execution and toolbar mutation.
      * @param editor_frame Live primary Eeschema/PCB editor-frame handle belonging to this KIFACE.
-     * @param index Zero-based index in the current filtered KIFACE::GetActions() snapshot (null entries and duplicate pointers are ignored).
+     * @param index Zero-based index in the current filtered KIFACE::GetActions() snapshot (null entries and duplicate
+     * pointers are ignored).
      * @param descriptor Caller-owned output descriptor with struct_size initialized.
      * @param action_name Buffer receiving the UTF-8 action name; must fit the complete string and NUL terminator.
      * @param action_name_capacity Capacity of action_name in bytes, including NUL.

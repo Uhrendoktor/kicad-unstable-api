@@ -750,7 +750,6 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     return result;
 }
 
-
 ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uint64_t editor_frame)
 {
     ActionDescriptorSmokeResult result{};
@@ -835,18 +834,18 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uin
     result.ok = result.count > 0 && descriptor_valid && result.invalids_ok;
 
     char details[512]{};
-    std::snprintf(details, sizeof(details),
-                  "count_nonzero=%d|count=%d|descriptor=%d|name=%d|group=%d|scope=%d|flags=%d|toolbar=%d|reserved=%d|invalids=%d",
-                  result.count > 0 ? 1 : 0, result.count, result.descriptor_result, action_name[0] != '\0' ? 1 : 0,
-                  std::memchr(action_group, '\0', sizeof(action_group)) ? 1 : 0,
-                  descriptor.scope >= KUA_UI_ACTION_SCOPE_CONTEXT && descriptor.scope <= KUA_UI_ACTION_SCOPE_GLOBAL ? 1
-                                                                                                                    : 0,
-                  (descriptor.flags & ~(KUA_UI_ACTION_FLAG_ACTIVATION | KUA_UI_ACTION_FLAG_NOTIFICATION)) == 0 ? 1 : 0,
-                  (descriptor.toolbar_state &
-                   ~(KUA_UI_ACTION_TOOLBAR_HIDDEN | KUA_UI_ACTION_TOOLBAR_TOGGLE | KUA_UI_ACTION_TOOLBAR_CANCEL)) == 0
-                      ? 1
-                      : 0,
-                  reserved_zero ? 1 : 0, result.invalids_ok ? 1 : 0);
+    std::snprintf(
+        details, sizeof(details),
+        "count_nonzero=%d|count=%d|descriptor=%d|name=%d|group=%d|scope=%d|flags=%d|toolbar=%d|reserved=%d|invalids=%d",
+        result.count > 0 ? 1 : 0, result.count, result.descriptor_result, action_name[0] != '\0' ? 1 : 0,
+        std::memchr(action_group, '\0', sizeof(action_group)) ? 1 : 0,
+        descriptor.scope >= KUA_UI_ACTION_SCOPE_CONTEXT && descriptor.scope <= KUA_UI_ACTION_SCOPE_GLOBAL ? 1 : 0,
+        (descriptor.flags & ~(KUA_UI_ACTION_FLAG_ACTIVATION | KUA_UI_ACTION_FLAG_NOTIFICATION)) == 0 ? 1 : 0,
+        (descriptor.toolbar_state &
+         ~(KUA_UI_ACTION_TOOLBAR_HIDDEN | KUA_UI_ACTION_TOOLBAR_TOGGLE | KUA_UI_ACTION_TOOLBAR_CANCEL)) == 0
+            ? 1
+            : 0,
+        reserved_zero ? 1 : 0, result.invalids_ok ? 1 : 0);
     record(result.ok ? "action-descriptors-ready" : "action-descriptors-failed", state.editor_kind, details);
     return result;
 }
