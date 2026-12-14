@@ -106,6 +106,14 @@ struct DocumentViewResult
     char document_summary_details[768]{};
 };
 
+struct ActionDescriptorSmokeResult
+{
+    bool ok{};
+    int32_t count{-1};
+    int32_t descriptor_result{-1};
+    bool invalids_ok{};
+};
+
 struct WindowSmokeResult
 {
     int32_t top_level_initial{-1};
@@ -294,6 +302,7 @@ void pump_selection_events_for(int milliseconds);
 void on_menu_command(void* user_data);
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime&, const KUA_EditorContext*);
+ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime&, uint64_t editor_frame);
 bool run_selection_mutation_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t editor_frame,
                                   const char* document_uuid, const char* expected_document_uuid,
                                   const char* expected_sheet_path, bool prerequisites_ok, bool* document_focus_ok,

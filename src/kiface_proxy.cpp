@@ -2114,6 +2114,33 @@ int32_t overlay_destroy(uint64_t handle)
     return 1;
 }
 
+int32_t ui_action_get_count(uint64_t editor_frame_handle)
+{
+    if (!kua::proxy_internal::gui_thread_callbacks_enabled())
+        return -1;
+
+    kua::proxy_internal::EditorFrameAccess access{};
+    if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
+        return -1;
+
+    return kua::proxy_internal::get_kiface_action_count();
+}
+
+int32_t ui_action_get_descriptor(uint64_t editor_frame_handle, uint32_t index, KUA_UiActionDescriptor* descriptor,
+                                 char* action_name, uint32_t action_name_capacity, char* action_group,
+                                 uint32_t action_group_capacity)
+{
+    if (!kua::proxy_internal::gui_thread_callbacks_enabled())
+        return -1;
+
+    kua::proxy_internal::EditorFrameAccess access{};
+    if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
+        return -1;
+
+    return kua::proxy_internal::get_kiface_action_descriptor(index, descriptor, action_name, action_name_capacity,
+                                                             action_group, action_group_capacity);
+}
+
 KUA_HostApi make_host_api_internal()
 {
     KUA_HostApi host{};
@@ -2306,6 +2333,8 @@ KUA_HostApi make_host_api_internal()
     host.ui_document_focus_item = &kua::proxy_internal::ui_document_focus_item;
     host.ui_document_focus_items = &kua::proxy_internal::ui_document_focus_items;
     host.ui_document_get_item_class = &kua::proxy_internal::ui_document_get_item_class;
+    host.ui_action_get_count = &ui_action_get_count;
+    host.ui_action_get_descriptor = &ui_action_get_descriptor;
     return host;
 }
 

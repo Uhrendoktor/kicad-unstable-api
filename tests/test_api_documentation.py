@@ -62,7 +62,7 @@ class ApiDocumentationTests(unittest.TestCase):
         function_index = reference.split("## Function index", 1)[1].split("## Structs and enums", 1)[0]
         documented = re.findall(r"`host->([A-Za-z_]\w*)`", function_index)
 
-        self.assertEqual(len(functions), 181)
+        self.assertEqual(len(functions), 183)
         self.assertEqual(len(documented), len(set(documented)))
         self.assertEqual(set(documented), set(functions))
         self.assertNotIn("${", reference, "Unresolved documentation template placeholder")
@@ -86,7 +86,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 block,
             )
         )
-        self.assertEqual(len(declarations), 181)
+        self.assertEqual(len(declarations), 183)
 
         for declaration in declarations:
             function_name = declaration.group(2)
@@ -151,7 +151,7 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertNotEqual(brief, result)
 
 
-    def test_per_function_return_map_covers_all_133_explicit_contracts(self) -> None:
+    def test_per_function_return_map_covers_all_135_explicit_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         reference = REFERENCE.read_text(encoding="utf-8")
         section = reference.split("## Per-function return contracts", 1)[1].split(
@@ -163,8 +163,8 @@ class ApiDocumentationTests(unittest.TestCase):
             for match in re.finditer(r"(?m)^\| `host->([A-Za-z_]\w*)` \| (.*) \|$", section)
         }
         self.assertEqual(set(members), set(reference_contracts))
-        self.assertEqual(len(members), 133)
-        self.assertEqual(len(set(members)), 133)
+        self.assertEqual(len(members), 135)
+        self.assertEqual(len(set(members)), 135)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for name in members:
             with self.subTest(member=name):

@@ -102,6 +102,7 @@ jobs:
   # prune a package from its apt index while the immutable versioned archive remains.
   real-kicad-linux:
     if: >-
+      (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[full-editor-validation]')) ||
       (github.event_name == 'workflow_dispatch' && inputs.full_editor_validation) ||
       (github.event_name == 'pull_request' &&
        contains(github.event.pull_request.labels.*.name, 'full-editor-validation'))
