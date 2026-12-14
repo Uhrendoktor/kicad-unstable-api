@@ -321,6 +321,35 @@ bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame, std::string* do
     return !document_uuid->empty();
 }
 
+const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& item_id)
+{
+    if (!draw_frame)
+        return nullptr;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
+    return find_board_item_by_uuid(pcb_frame->GetBoard(), item_id);
+#else
+    auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    SCH_ITEM* item = find_schematic_item_by_uuid(schematic_screen, item_id);
+    if (item)
+        return item;
+
+    // The top-level page object shares the root screen UUID but is not stored
+    // in the screen's item R-tree. Resolve that native SCH_ITEM as a fallback.
+    auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
+    if (!schematic)
+        return nullptr;
+
+    const SCH_SHEET_PATH& current_path = schematic->CurrentSheet();
+    if (current_path.empty())
+        return nullptr;
+
+    const SCH_SHEET* current_sheet = current_path.at(current_path.size() - 1);
+    return current_sheet && current_sheet->m_Uuid == item_id ? current_sheet : nullptr;
+#endif
+}
+
 } // namespace
 
 int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
@@ -1015,6 +1044,95 @@ int32_t ui_document_focus_item(uint64_t editor_frame_handle, const char* documen
     if (!(left < right) || !(top < bottom))
         return 0;
 
+    return ui_view_fit_bounds(editor_frame_handle, left, top, right, bottom, margin_fraction);
+}
+
+int32_t ui_document_focus_items(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
+                                const char* const* item_uuids, uint32_t item_count, double margin_fraction)
+{
+    constexpr uint32_t kMaxDocumentFocusItems = 256;
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuids || item_count == 0 ||
+        item_count > kMaxDocumentFocusItems || !std::isfinite(margin_fraction) || margin_fraction < 0.0 ||
+        margin_fraction >= 0.5)
+        return -1;
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return -1;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (sheet_path[0] != '\0')
+        return -1;
+#else
+    if (sheet_path[0] == '\0')
+        return -1;
+
+    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
+    const KIID_PATH requested_path(sheet_path_text);
+    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
+        return -1;
+#endif
+
+    KIGFX::VIEW* view = nullptr;
+    EDA_DRAW_PANEL_GAL* canvas = nullptr;
+    if (!find_editor_view(editor_frame_handle, &view, &canvas) || !canvas)
+        return -1;
+    (void)view;
+
+    std::vector<std::string> resolved_uuids;
+    resolved_uuids.reserve(item_count);
+    double left = std::numeric_limits<double>::max();
+    double top = std::numeric_limits<double>::max();
+    double right = std::numeric_limits<double>::lowest();
+    double bottom = std::numeric_limits<double>::lowest();
+
+    for (uint32_t index = 0; index < item_count; ++index) {
+        if (!item_uuids[index])
+            return -1;
+
+        const wxString item_uuid_text = wxString::FromUTF8(item_uuids[index]);
+        if (!KIID::SniffTest(item_uuid_text))
+            return -1;
+
+        const KIID item_id(item_uuid_text);
+        const std::string item_key = item_id.AsStdString();
+        if (std::find(resolved_uuids.begin(), resolved_uuids.end(), item_key) != resolved_uuids.end())
+            continue;
+
+        const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, item_id);
+        if (!item)
+            return 0;
+
+        const BOX2I bounds = item->GetBoundingBox();
+        if (!bounds.IsValid())
+            return 0;
+
+        const double item_left = static_cast<double>(bounds.GetLeft());
+        const double item_top = static_cast<double>(bounds.GetTop());
+        const double item_right = static_cast<double>(bounds.GetRight());
+        const double item_bottom = static_cast<double>(bounds.GetBottom());
+        if (!std::isfinite(item_left) || !std::isfinite(item_top) || !std::isfinite(item_right) ||
+            !std::isfinite(item_bottom) || !(item_left < item_right) || !(item_top < item_bottom))
+            return 0;
+
+        left = std::min(left, item_left);
+        top = std::min(top, item_top);
+        right = std::max(right, item_right);
+        bottom = std::max(bottom, item_bottom);
+        resolved_uuids.push_back(item_key);
+    }
+
+    if (resolved_uuids.empty() || !(left < right) || !(top < bottom))
+        return 0;
+
+    // No camera state is changed until every unique UUID has been resolved
+    // and contributed valid native geometry to the union.
     return ui_view_fit_bounds(editor_frame_handle, left, top, right, bottom, margin_fraction);
 }
 

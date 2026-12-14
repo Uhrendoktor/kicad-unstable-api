@@ -384,6 +384,16 @@ static uint64_t bind_property_grid_changing_event(
 
 static uint64_t open_symbol_editor(uint64_t eeschema_frame) { return eeschema_frame == 7u ? 9u : 0u; }
 
+static int32_t focus_items(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                           const char* const* item_uuids, uint32_t item_count, double margin_fraction)
+{
+    return editor_frame == 7u && document_uuid != NULL && sheet_path != NULL && item_uuids != NULL &&
+                   item_count == 2u && item_uuids[0] != NULL && item_uuids[1] != NULL &&
+                   margin_fraction == 0.12
+               ? 1
+               : -1;
+}
+
 static void extension_shutdown(void)
 {
 }
@@ -403,6 +413,8 @@ _Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) > offsetof(KUA_HostA
                "Symbol Editor open must append after selection mutation");
 _Static_assert(offsetof(KUA_HostApi, ui_document_focus_item) > offsetof(KUA_HostApi, ui_symbol_editor_open),
                "Document focus must append after Symbol Editor open");
+_Static_assert(offsetof(KUA_HostApi, ui_document_focus_items) > offsetof(KUA_HostApi, ui_document_focus_item),
+               "Multi-item focus must append after single-item focus");
 
 int main(void)
 {
@@ -416,6 +428,7 @@ int main(void)
     host.overlay_create = &overlay_create;
     host.ui_property_grid_bind_changing_event = &bind_property_grid_changing_event;
     host.ui_symbol_editor_open = &open_symbol_editor;
+    host.ui_document_focus_items = &focus_items;
 
     editor.struct_size = (uint32_t) sizeof(editor);
     editor.editor_kind = KUA_EDITOR_SCHEMATIC;
@@ -433,6 +446,13 @@ int main(void)
 
     if (host.ui_symbol_editor_open(7u) != 9u || host.ui_symbol_editor_open(0u) != 0u)
         return 5;
+
+    {
+        const char* item_uuids[] = {"11111111-1111-1111-1111-111111111111",
+                                    "22222222-2222-2222-2222-222222222222"};
+        if (host.ui_document_focus_items(7u, "document", "sheet", item_uuids, 2u, 0.12) != 1)
+            return 6;
+    }
 
     if (host.post_to_gui(&noop_callback, NULL) != 1)
         return 2;

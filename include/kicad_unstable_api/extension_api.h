@@ -2989,6 +2989,30 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_document_focus_item)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                       const char* item_uuid, double margin_fraction);
+    /**
+     * @brief Focus multiple native items by UUID within one document and active sheet context.
+     * @details Resolves every UUID from the live board or active schematic screen, unions their native bounding boxes,
+     * and fits the combined world-space rectangle into the primary editor's GAL viewport. Eeschema requires the exact
+     * full KIID path of the currently displayed sheet instance; PCB Editor requires an empty sheet_path. The input
+     * count must be between 1 and 256 inclusive. Duplicate UUIDs are harmless. Resolution is all-or-nothing: if any
+     * well-formed UUID is not found or any item has no usable non-degenerate bounds, the function returns 0 without
+     * changing the view. Invalid arguments, malformed UUIDs, a mismatched document/sheet, unavailable frame/view/canvas
+     * or a calling-thread violation return -1. This operation changes only the view; it does not select items, modify
+     * the document, or switch to another sheet.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
+     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
+     * @param item_uuids Array of item UUID strings; each entry must be non-null and syntactically valid.
+     * @param item_count Number of UUID entries; must be in [1, 256].
+     * @param margin_fraction Fraction of canvas width and height retained as padding on each side; finite and in
+     * [0, 0.5).
+     * @return Returns 1 after fitting the union of all requested item bounds and refreshing the view; returns 0
+     * when any well-formed item UUID is not found or any item has no usable non-degenerate bounds; returns -1 for
+     * invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a
+     * calling-thread violation.
+     */
+    int32_t (*ui_document_focus_items)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                       const char* const* item_uuids, uint32_t item_count, double margin_fraction);
 } KUA_HostApi;
 
 /**
