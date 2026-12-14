@@ -106,7 +106,9 @@ class PluginRegistrationTests(unittest.TestCase):
         self.assertTrue(result.scheduled)
         self.assertTrue(install.call_args.kwargs["close_kicad"])
         self.assertEqual(install.call_args.kwargs["restart_command"], ["/custom/kicad"])
-        confirm.assert_called_once_with("install or update")
+        confirm.assert_called_once_with(
+            "Installing or updating KUA and this add-on's native modules"
+        )
 
     def test_register_declined_prompt_returns_cancelled_result(self) -> None:
         cancelled = PluginInstallSchedule(
@@ -174,7 +176,7 @@ class PluginRegistrationTests(unittest.TestCase):
         self.assertTrue(result.scheduled)
         self.assertTrue(uninstall.call_args.kwargs["close_kicad"])
         self.assertEqual(uninstall.call_args.kwargs["restart_command"], ["/custom/kicad"])
-        confirm.assert_called_once_with("uninstall")
+        confirm.assert_called_once_with("Removing this add-on's native modules")
 
     def test_get_installation_info_discovers_installation_when_path_is_omitted(self) -> None:
         expected = {"installed": False, "version": None, "install_dir": str(self.install_dir)}
