@@ -125,6 +125,9 @@ class Original final : public KIFACE
     {
         ++g.calls[Actions];
         a.push_back(&g_action_one);
+        a.push_back(nullptr);
+        a.push_back(&g_action_one);
+        a.push_back(&g_action_two);
         a.push_back(&g_action_two);
     }
     int HandleJob(JOB* j, REPORTER* r, PROGRESS_REPORTER* p) override
@@ -284,11 +287,12 @@ int main()
           "IfaceOrAddress forwarding failed");
     std::vector<TOOL_ACTION*> actions;
     iface->GetActions(actions);
-    check(g.calls[Actions] == 1 && actions.size() == 2 && actions[0] == &g_action_one && actions[1] == &g_action_two,
+    check(g.calls[Actions] == 1 && actions.size() == 5 && actions[0] == &g_action_one && actions[1] == nullptr &&
+              actions[2] == &g_action_one && actions[3] == &g_action_two && actions[4] == &g_action_two,
           "GetActions forwarding failed");
 
     check(kua::proxy_internal::get_kiface_action_count() == 2,
-          "native KIFACE action count did not use the forwarding path");
+          "native KIFACE action count did not filter null and duplicate pointers");
 
     KUA_UiActionDescriptor action_descriptor{};
     action_descriptor.struct_size = sizeof(action_descriptor);
@@ -319,7 +323,7 @@ int main()
               second_descriptor.flags == KUA_UI_ACTION_FLAG_NOTIFICATION &&
               second_descriptor.toolbar_state == KUA_UI_ACTION_TOOLBAR_HIDDEN &&
               second_descriptor.has_custom_ui_id == 0,
-          "action descriptor without an action group was not copied correctly");
+          "action descriptor without an action group was not copied correctly after null/duplicate filtering");
 
     KUA_UiActionDescriptor unchanged_descriptor{};
     unchanged_descriptor.struct_size = sizeof(unchanged_descriptor);
