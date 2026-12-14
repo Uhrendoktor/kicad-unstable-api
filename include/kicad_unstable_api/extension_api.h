@@ -7,7 +7,7 @@
 extern "C" {
 #endif
 
-/** @brief Current append-only native extension ABI version supported by this header. */
+/** @brief First supported fixed-layout native extension ABI version. */
 #define KUA_EXTENSION_ABI_V1 1u
 
     /** @brief Identifies the editor context that owns an extension callback or native handle. */
@@ -23,13 +23,6 @@ extern "C" {
         KUA_EDITOR_SYMBOL_EDITOR = 3
     } KUA_EditorKind;
 
-    /* on_editor_window_created is emitted for primary schematic/PCB frames and the native Symbol Editor frame. */
-    /**
-     * @brief Snapshot of a registered KiCad editor context supplied to extension lifecycle callbacks.
-     * @details Use in on_editor_window_created to identify the editor and obtain a borrowed native window root. Primary
-     * Eeschema and PCB contexts also include their GAL canvas/view; the Symbol Editor context has null canvas/view
-     * fields. The context contains only the editor kind and a borrowed KUA window handle.
-     */
     /**
      * @brief Identifies the editor delivered to an extension lifecycle callback.
      * @details The editor is represented by its kind and a borrowed KUA handle
