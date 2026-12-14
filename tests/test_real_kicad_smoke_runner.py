@@ -68,6 +68,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             settings_file = config_home / "10.99" / "kicad_common.json"
             settings = json.loads(settings_file.read_text(encoding="utf-8"))
             self.assertTrue(settings["api"]["enable_server"])
+            self.assertTrue(settings["cross_probing"]["auto_highlight"])
             self.assertEqual(settings["meta"]["version"], 7)
             config_homes.append(config_home)
             launched.append(editor)
