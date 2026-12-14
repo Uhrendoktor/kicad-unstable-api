@@ -178,6 +178,11 @@ def ensure_graceful_close_supported() -> None:
                 "Install one of them, or close KiCad manually and use "
                 "restart_command to relaunch it after the worker finishes."
             )
+        if shutil.which("xprop") is None:
+            raise PluginInstallError(
+                "Automatic KiCad close on Linux requires xprop (usually provided "
+                "by x11-utils) so existing modal save dialogs can be left alone."
+            )
         return
     raise PluginInstallError(
         f"Automatic graceful KiCad close is unsupported on {sys.platform!r}."
@@ -222,6 +227,58 @@ def _windows_windows_by_pid(hosts: HostProcessSet) -> dict[int, list[int]]:
     return windows
 
 
+def _filter_linux_transient_windows(
+    windows_by_pid: dict[int, list[str]],
+) -> dict[int, list[str]]:
+    """Exclude X11 transient dialogs so a pending save prompt is not closed."""
+    xprop = shutil.which("xprop")
+    if xprop is None:
+        raise PluginInstallError(
+            "Cannot safely request KiCad close because xprop is unavailable; "
+            "install x11-utils or close KiCad manually."
+        )
+
+    main_windows: dict[int, list[str]] = {}
+    for pid, window_ids in windows_by_pid.items():
+        main_windows[pid] = []
+        for window_id in window_ids:
+            try:
+                result = subprocess.run(
+                    [xprop, "-id", window_id, "WM_TRANSIENT_FOR"],
+                    check=False,
+                    capture_output=True,
+                    text=True,
+                )
+            except OSError as exc:
+                raise PluginInstallError(
+                    f"Cannot inspect X11 window {window_id}: {exc}"
+                ) from exc
+            if result.returncode != 0:
+                details = result.stderr.strip()
+                raise PluginInstallError(
+                    f"Cannot inspect X11 window {window_id} with xprop"
+                    + (f": {details}" if details else ".")
+                )
+
+            property_text = result.stdout.casefold()
+            if "not found" in property_text or "window id # 0x0" in property_text:
+                main_windows[pid].append(window_id)
+            elif "window id #" not in property_text:
+                raise PluginInstallError(
+                    f"Cannot determine whether X11 window {window_id} is a modal dialog."
+                )
+            # A nonzero WM_TRANSIENT_FOR means the window is owned by another
+            # window. Leave it untouched so KiCad's save/close prompts survive.
+    missing = [str(pid) for pid, entries in main_windows.items() if not entries]
+    if missing:
+        raise PluginInstallError(
+            "Cannot find a non-modal KiCad window for PID(s): "
+            + ", ".join(missing)
+            + ". No close requests were sent."
+        )
+    return main_windows
+
+
 def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[str]]]:
     """Collect X11 window IDs, including minimized windows, by recorded KiCad PID."""
     xdotool = shutil.which("xdotool")
@@ -244,7 +301,7 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
             if result.returncode == 0:
                 windows[pid].extend(line.strip() for line in result.stdout.splitlines() if line.strip())
         if all(windows.values()):
-            return "xdotool", windows
+            return "xdotool", _filter_linux_transient_windows(windows)
 
     if wmctrl:
         try:
@@ -269,7 +326,7 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
                 if pid in windows:
                     windows[pid].append(fields[0])
         if all(windows.values()):
-            return "wmctrl", windows
+            return "wmctrl", _filter_linux_transient_windows(windows)
 
     missing = [str(pid) for pid, entries in windows.items() if not entries]
     if not live_pids:
@@ -299,7 +356,10 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
 
     if os.name == "nt":
         windows = _windows_windows_by_pid(hosts)
-        missing = [str(pid) for pid in live_pids if not windows.get(pid)]
+        missing = [
+            str(pid) for pid in live_pids
+            if _pid_is_alive(pid) and not windows.get(pid)
+        ]
         if missing:
             raise PluginInstallError(
                 "Cannot find a visible KiCad window for PID(s): "
@@ -331,9 +391,15 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
             "  tell application \"System Events\"\n"
             "    repeat with rawPid in argv\n"
             "      set targetPid to rawPid as integer\n"
-            "      set targetProcess to first application process whose unix id is targetPid\n"
-            "      set frontmost of targetProcess to true\n"
-            "      tell targetProcess to keystroke \"q\" using {command down}\n"
+            "      try\n"
+            "        set targetProcess to first application process whose unix id is targetPid\n"
+            "        set frontmost of targetProcess to true\n"
+            "        tell targetProcess to keystroke \"q\" using {command down}\n"
+            "      on error errorMessage number errorNumber\n"
+            "        if errorNumber is not -1728 then\n"
+            "          error errorMessage number errorNumber\n"
+            "        end if\n"
+            "      end try\n"
             "    end repeat\n"
             "  end tell\n"
             "end run"
