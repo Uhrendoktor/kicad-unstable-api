@@ -742,7 +742,7 @@ class CanvasDoubleClickTimer final : public wxTimer
         frame->SetFocus();
         canvas->SetFocus();
         wxTheApp->Yield(true);
-        const wxPoint global_point = canvas->ClientToScreen(wxPoint(m_probe.screen_x, m_probe.screen_y));
+        wxPoint global_point = canvas->ClientToScreen(wxPoint(m_probe.screen_x, m_probe.screen_y));
         const bool pointer_moved = m_simulator.MouseMove(global_point);
         if (pointer_moved)
             wxTheApp->Yield(true);
@@ -1076,8 +1076,8 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
             record("modal-properties-tool-trace", context->editor_kind,
                    added_tool_trace_mask ? "tool_stack_trace_enabled=1" : "tool_stack_trace_already_enabled=1");
             watchdog.StartOnce(10000);
-            result.second_click_timer_started = click_dispatcher.StartForCanvas(
-                static_cast<wxWindow*>(context->canvas), static_cast<wxWindow*>(context->frame));
+            result.second_click_timer_started = click_dispatcher.StartForCanvas(static_cast<wxWindow*>(context->canvas),
+                                                                                static_cast<wxWindow*>(context->frame));
             record("modal-properties-second-click", context->editor_kind,
                    result.second_click_timer_started ? "second_click_timer_started=1" : "second_click_timer_started=0");
             const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(12);
