@@ -72,7 +72,16 @@ class KiCadHostAdapter:
 
     @classmethod
     def from_current_process(cls) -> KiCadHostAdapter:
-        """Discover the current KiCad IPC host and its same-install processes."""
+        """Build an adapter from the KiCad IPC host that launched this process.
+
+        Returns:
+            An adapter containing the discovered KIFACE directory, verified
+            host PIDs, and their executable paths.
+
+        Raises:
+            PluginInstallError: If this process was not launched by KiCad IPC,
+                or the host installation and process set cannot be verified.
+        """
         install_dir, hosts = discover_kicad_host()
         return cls(
             install_dir=install_dir,
@@ -412,9 +421,11 @@ def verify_kicad_process(
     pid: int,
     expected_executable: os.PathLike[str] | str | None = None,
 ) -> Path:
-    """Verify that a PID is KiCad manager, Eeschema, or PCB Editor.
+    """Verify that a PID belongs to a recognized KiCad process.
 
-    Supplying expected_executable also requires an exact resolved-path match.
+    Recognized executables are the KiCad project manager, Eeschema, and PCB
+    Editor. When ``expected_executable`` is supplied, its resolved path must
+    exactly match the operating-system-reported executable path.
 
     Example::
 
@@ -422,6 +433,18 @@ def verify_kicad_process(
             eeschema_pid,
             expected_executable="/usr/bin/eeschema",
         )
+
+    Args:
+        pid: Positive process ID to inspect.
+        expected_executable: Optional executable path that must match exactly
+            after path resolution and platform case normalization.
+
+    Returns:
+        The executable path reported by the operating system.
+
+    Raises:
+        PluginInstallError: If the PID is invalid, cannot be inspected, does
+            not identify KiCad, or does not match ``expected_executable``.
     """
     return _verify_kicad_process(pid, expected_executable)
 
@@ -542,7 +565,7 @@ def schedule_plugin_install(
                 "close_kicad=True requires a confirmation callback; use "
                 "register_plugin(prompt_for_restart=True) for the built-in dialog."
             )
-        ensure_graceful_close_supported()
+        ensure_graceful_close_supported(hosts)
         if restart.command is None:
             restart = RestartOptions(discover_kicad_restart_command(install_path, hosts))
     if confirm_restart is not None and not confirm_restart():
@@ -682,7 +705,7 @@ def schedule_plugin_uninstall(
                 "close_kicad=True requires a confirmation callback; use "
                 "unregister_plugin(prompt_for_restart=True) for the built-in dialog."
             )
-        ensure_graceful_close_supported()
+        ensure_graceful_close_supported(hosts)
         if restart.command is None:
             restart = RestartOptions(discover_kicad_restart_command(install_path, hosts))
     if confirm_restart is not None and not confirm_restart():
