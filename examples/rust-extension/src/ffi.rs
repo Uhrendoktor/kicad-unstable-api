@@ -9,10 +9,10 @@ const KUA_EXTENSION_ABI_V1: u32 = 1;
 // These marker structs make the callback signatures type-safe inside Rust.
 // The host-owned objects are intentionally opaque and are never dereferenced
 // or copied by this proof of concept.
-#[allow(dead_code)]
 #[repr(C)]
 pub struct KuaHostApi {
-    _opaque: u8,
+    pub abi_version: u32,
+    pub struct_size: u32,
 }
 
 #[allow(dead_code)]
@@ -40,11 +40,28 @@ static EXTENSION_API: KuaExtensionApi = KuaExtensionApi {
     abi_version: KUA_EXTENSION_ABI_V1,
     struct_size: size_of::<KuaExtensionApi>() as u32,
     extension_id: c"org.example.kua-rust-extension-poc".as_ptr(),
-    initialize: extension::initialize,
+    initialize,
     on_editor_window_created: Some(extension::on_editor_window_created),
     on_editor_reset: Some(extension::on_editor_reset),
     shutdown: Some(extension::shutdown),
 };
+
+extern "C" fn initialize(host: *const KuaHostApi) -> i32 {
+    if host.is_null() {
+        return 0;
+    }
+
+    // SAFETY: KUA calls this entrypoint with a live host table. The first two
+    // fixed-width fields are the stable version/size prefix of KUA_HostApi.
+    let host = unsafe { &*host };
+    if host.abi_version != KUA_EXTENSION_ABI_V1
+        || host.struct_size < size_of::<KuaHostApi>() as u32
+    {
+        return 0;
+    }
+
+    extension::initialize()
+}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn KUA_GetExtension(requested_abi: u32) -> *const KuaExtensionApi {
