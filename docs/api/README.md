@@ -141,9 +141,9 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 
 Native extensions can expose versioned C function tables to other loaded extensions through the host-managed service registry. This is in-process communication; it is not IPC and does not expose KiCad or wxWidgets C++ objects.
 
-A provider publishes a service with `service_register(host->user_data, service_id, version, api, api_size)`. Service identifiers are unique, case-sensitive ASCII strings of at most 127 bytes containing letters, digits, dot, underscore or hyphen. Only one provider can publish a given identifier at a time. The provider owns its API table and must keep it valid until the registration is withdrawn.
+A provider publishes a service with `service_register(host->user_data, service_id, version, api, api_size)`. Service identifiers are unique, case-sensitive ASCII strings of at most 127 bytes containing letters, digits, dot, underscore or hyphen. Only one provider can publish a given identifier at a time. The provider owns its API table and must keep it valid until the registration is withdrawn. A consumer using `service_find` without `service_observe` must use the borrowed pointer immediately on the GUI thread and must not retain it across event-loop dispatch.
 
-A consumer should subscribe before looking up an already-available service:
+A consumer subscribes to both the current state and future availability transitions:
 
 ```c
 static const KUA_HotkeyServiceV1* g_hotkeys;
@@ -166,30 +166,20 @@ static void on_hotkey_service(uint32_t event_kind, uint64_t registration,
 
 static int32_t initialize(const KUA_HostApi* host)
 {
-    uint64_t registration = 0;
-    uint32_t version = 0;
-    const void* api = NULL;
-    uint32_t api_size = 0;
-
     g_hotkey_subscription = host->service_observe(
         host->user_data, "org.example.hotkeys", 1, 1,
         on_hotkey_service, NULL);
     if (!g_hotkey_subscription)
         return 0;
 
-    /* service_observe reports future transitions only. */
-    if (host->service_find(host->user_data, "org.example.hotkeys", 1, 1,
-                           &registration, &version, &api, &api_size) == 1 &&
-        version == 1 && api_size >= sizeof(KUA_HotkeyServiceV1))
-        g_hotkeys = (const KUA_HotkeyServiceV1*) api;
-
+    /* AVAILABLE may already have run synchronously inside service_observe. */
     return 1;
 }
 ```
 
-`KUA_HotkeyServiceV1` above represents a service-specific C struct defined by the provider, not a KUA built-in type. Service tables should start with a `struct_size` field and define their own versioned, C-compatible function signatures. Consumers must check the reported size before accessing appended service fields and must not pass KiCad/wxWidgets C++ objects through the table.
+`KUA_HotkeyServiceV1` above represents a service-specific C struct defined by the provider, not a KUA built-in type. Service tables should start with a `struct_size` field and define their own versioned, C-compatible function signatures. Consumers must check the reported size before accessing appended service fields and must not pass KiCad/wxWidgets C++ objects through the table. The host rejects service tables larger than 1 MiB.
 
-Service availability callbacks are synchronous on the editor GUI thread. `service_observe` does not emit an initial event for a service that is already registered; call `service_find` after subscribing to obtain that initial state. If the provider registers later, the consumer receives AVAILABLE. Before a provider releases its table or service state, KUA withdraws its registrations and sends UNAVAILABLE to each consumer that received AVAILABLE. Consumers must clear their borrowed API pointer during that callback. All service-registry host calls and service API calls are GUI-thread-only in this initial implementation.
+Service availability callbacks are synchronous on the editor GUI thread. When a compatible provider is already registered, `service_observe` invokes AVAILABLE before returning its subscription token; when no provider is present, a later registration invokes AVAILABLE. In either case, provider withdrawal invokes UNAVAILABLE before releasing provider-owned state. The callback can therefore run before the caller has stored the subscription token. Before a provider releases its table or service state, KUA withdraws its registrations and sends UNAVAILABLE to each consumer that received AVAILABLE. Consumers must clear their borrowed API pointer during that callback. All service-registry host calls and service API calls are GUI-thread-only in this initial implementation.
 
 The host automatically withdraws all services owned by an extension before invoking its `shutdown` callback, then removes that extension's subscriptions after the callback returns. Failed initialization also rolls back registrations and subscriptions. Extensions may explicitly unregister or unobserve earlier. Calls from one extension cannot unregister another extension's registration or subscription.
 
