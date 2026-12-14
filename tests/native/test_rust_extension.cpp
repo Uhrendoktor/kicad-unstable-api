@@ -22,8 +22,7 @@ void check(bool condition, const std::string& message)
         fail(message);
 }
 
-template <typename Function>
-Function lookup(kua::proxy_internal::NativeModule& module, const char* name)
+template <typename Function> Function lookup(kua::proxy_internal::NativeModule& module, const char* name)
 {
     return reinterpret_cast<Function>(module.symbol(name));
 }
@@ -70,8 +69,7 @@ int main(int argc, char** argv)
     extension->on_editor_reset(UINT32_MAX);
     extension->on_editor_reset(KUA_EDITOR_SCHEMATIC);
 
-    const auto editor_created_count =
-        lookup<Counter>(module, "kua_rust_poc_editor_window_created_count");
+    const auto editor_created_count = lookup<Counter>(module, "kua_rust_poc_editor_window_created_count");
     const auto editor_reset_count = lookup<Counter>(module, "kua_rust_poc_editor_reset_count");
     const auto panic_was_contained = lookup<Counter>(module, "kua_rust_poc_panic_was_contained");
     const auto shutdown_count = lookup<Counter>(module, "kua_rust_poc_shutdown_count");
