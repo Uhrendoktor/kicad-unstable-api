@@ -50,7 +50,7 @@ jobs:
 
   native-loader:
     if: github.event_name != 'push' || github.ref == 'refs/heads/main'
-    name: ${{ matrix.os }} KIFACE adapter and ABI tests    name: ${{ matrix.os }} KIFACE adapter and ABI tests
+    name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
     strategy:
       fail-fast: false
@@ -105,7 +105,7 @@ jobs:
       (github.event_name == 'workflow_dispatch' && inputs.full_editor_validation) ||
       (github.event_name == 'pull_request' &&
        contains(github.event.pull_request.labels.*.name, 'full-editor-validation'))
-    name: Exact-source KiCad nightly runtime and live-editor smoke    name: Exact-source KiCad nightly runtime and live-editor smoke
+    name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
     timeout-minutes: 40
@@ -411,3 +411,57 @@ jobs:
           fi
 
           /usr/bin/python3 tests/wayland_sway_smoke.py
+
+  prune-merged-branches:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Prune merged source branches
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Delete only unchanged merged PR branches
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const fullName = `${owner}/${repo}`;
+            const [{ data: repository }, closedPulls, openPulls] = await Promise.all([
+              github.rest.repos.get({ owner, repo }),
+              github.paginate(github.rest.pulls.list, { owner, repo, state: "closed", per_page: 100 }),
+              github.paginate(github.rest.pulls.list, { owner, repo, state: "open", per_page: 100 }),
+            ]);
+            const activeHeads = new Set(
+              openPulls
+                .filter(pr => pr.head.repo?.full_name === fullName)
+                .map(pr => pr.head.ref)
+            );
+            const mergedHeads = new Map();
+            for (const pr of closedPulls) {
+              if (
+                !pr.merged_at ||
+                pr.head.repo?.full_name !== fullName ||
+                pr.head.ref === repository.default_branch ||
+                activeHeads.has(pr.head.ref) ||
+                mergedHeads.has(pr.head.ref)
+              ) continue;
+              mergedHeads.set(pr.head.ref, pr.head.sha);
+            }
+
+            for (const [branch, expectedSha] of mergedHeads) {
+              try {
+                const { data } = await github.rest.repos.getBranch({ owner, repo, branch });
+                if (data.commit.sha !== expectedSha) {
+                  core.info(`Keeping ${branch}: it has commits beyond the merged PR head.`);
+                  continue;
+                }
+                await github.rest.git.deleteRef({ owner, repo, ref: `heads/${branch}` });
+                core.info(`Deleted merged branch ${branch} at ${expectedSha}.`);
+              } catch (error) {
+                if (error.status === 404) {
+                  core.info(`Skipping ${branch}: the branch no longer exists.`);
+                  continue;
+                }
+                throw error;
+              }
+            }
