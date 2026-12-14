@@ -87,7 +87,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 block,
             )
         )
-        self.assertEqual(len(declarations), 183)
+        self.assertEqual(len(declarations), 184)
 
         for declaration in declarations:
             function_name = declaration.group(2)
@@ -165,7 +165,7 @@ class ApiDocumentationTests(unittest.TestCase):
         }
         self.assertEqual(set(members), set(reference_contracts))
         self.assertEqual(len(members), 136)
-        self.assertEqual(len(set(members)), 135)
+        self.assertEqual(len(set(members)), 136)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for name in members:
             with self.subTest(member=name):
