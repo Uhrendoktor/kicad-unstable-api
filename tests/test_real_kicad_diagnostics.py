@@ -25,7 +25,7 @@ NATIVE_FIELDS = (
     "property_grid_attributes=1", "property_grid_categories=1",
     "property_grid_events=1", "property_grid_changing=1",
     "property_grid_event_owner_cleanup_armed=1", "canvas_input=1", "canvas_move=1",
-    "canvas_coordinates=1", "canvas_right_down=1", "canvas_popup=1",
+    "canvas_coordinates=1", "canvas_right_down=1", "canvas_right_click_passthrough=1", "canvas_popup=1",
     "canvas_key_down=1", "canvas_unsubscribed=1", "canvas_callbacks_stopped=1",
     "view_coordinates=1",
     "view_invalids=1", "view_state=1", "view_state_invalids=1",
@@ -138,6 +138,13 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         content = path.read_text(encoding="utf-8").replace("|canvas_input=1", "")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "canvas_input=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_canvas_right_click_passthrough_evidence(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|canvas_right_click_passthrough=1", "")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "canvas_right_click_passthrough=1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_document_focus_evidence(self) -> None:
