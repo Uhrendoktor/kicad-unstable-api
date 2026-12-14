@@ -62,7 +62,7 @@ class ApiDocumentationTests(unittest.TestCase):
         function_index = reference.split("## Function index", 1)[1].split("## Structs and enums", 1)[0]
         documented = re.findall(r"`host->([A-Za-z_]\w*)`", function_index)
 
-        self.assertEqual(len(functions), 179)
+        self.assertEqual(len(functions), 184)
         self.assertEqual(len(documented), len(set(documented)))
         self.assertEqual(set(documented), set(functions))
         self.assertNotIn("${", reference, "Unresolved documentation template placeholder")
@@ -86,7 +86,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 block,
             )
         )
-        self.assertEqual(len(declarations), 179)
+        self.assertEqual(len(declarations), 184)
 
         for declaration in declarations:
             function_name = declaration.group(2)
@@ -163,8 +163,8 @@ class ApiDocumentationTests(unittest.TestCase):
             for match in re.finditer(r"(?m)^\| `host->([A-Za-z_]\w*)` \| (.*) \|$", section)
         }
         self.assertEqual(set(members), set(reference_contracts))
-        self.assertEqual(len(members), 131)
-        self.assertEqual(len(set(members)), 131)
+        self.assertEqual(len(members), 134)
+        self.assertEqual(len(set(members)), 134)
         host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
         for name in members:
             with self.subTest(member=name):
@@ -457,6 +457,7 @@ class ApiDocumentationTests(unittest.TestCase):
         enum_types = (
             "KUA_EditorKind",
             "KUA_UiPropertyGridEventKind",
+            "KUA_ExtensionServiceEventKind",
             "KUA_UiWindowKind",
             "KUA_UiWindowEventKind",
             "KUA_UiCanvasInputEventKind",
@@ -495,6 +496,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "typedef struct KUA_HostApi",
             "typedef struct KUA_ExtensionApi",
             "typedef void (*KUA_GuiCallback)",
+            "typedef void (*KUA_ExtensionServiceAvailabilityCallback)",
             "typedef void (*KUA_UiWindowEventCallback)",
             "typedef void (*KUA_UiPropertyGridEventCallback)",
             "typedef int32_t (*KUA_UiPropertyGridChangingCallback)",
@@ -565,6 +567,33 @@ class ApiDocumentationTests(unittest.TestCase):
             "persistence",
             "Cancel",
             "automatic persistence",
+        ):
+            with self.subTest(contract=contract):
+                self.assertIn(contract, guide)
+
+    def test_extension_service_registry_contract_is_documented(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        host = source.split("typedef struct KUA_HostApi", 1)[1].split("} KUA_HostApi;", 1)[0]
+        for function in ("service_register", "service_unregister", "service_find",
+                         "service_observe", "service_unobserve"):
+            declaration = re.search(
+                r"(?m)^[ \\t]*(?:uint64_t|int32_t)\\s*\\(\\s*\\*" + re.escape(function) + r"\\s*\\)",
+                host,
+            )
+            with self.subTest(function=function):
+                self.assertIsNotNone(declaration)
+                comment = preceding_doxygen_comment(host, declaration.start())
+                self.assertIn("GUI-thread-only", comment)
+                self.assertIn("host_context", comment)
+
+        guide = GUIDE.read_text(encoding="utf-8")
+        for contract in (
+            "Extension services",
+            "service_observe",
+            "service_find",
+            "KUA_EXTENSION_SERVICE_UNAVAILABLE",
+            "borrowed",
+            "per-extension host function table",
         ):
             with self.subTest(contract=contract):
                 self.assertIn(contract, guide)
