@@ -120,7 +120,7 @@ class ApiDocumentationTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, normalized)
 
-        self.assertRegex(comment, r"Return\\s+\\*?\\s*exactly 1 to consume")
+        self.assertRegex(comment, r"Return\s+\*?\s*exactly 1 to consume")
 
     def test_function_return_contracts_are_not_misleading(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
