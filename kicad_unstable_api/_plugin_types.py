@@ -17,22 +17,37 @@ class PluginInstallError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class PluginInstallSchedule:
-    """Outcome of scheduling a deferred plugin installation or removal.
+    """Result of checking and optionally scheduling a plugin file transaction.
 
-    scheduled is false when no filesystem changes are needed. When true,
-    helper_pid is the detached worker PID. The user should close every affected
-    KiCad window normally; the worker applies the operation after those hosts exit.
+    This is an immutable snapshot, not a live worker-status object.
+
+    Attributes:
+        scheduled: True only when a detached worker was successfully launched.
+            It does not mean that the worker has finished or that the transaction
+            succeeded. False means no worker was launched.
+        helper_pid: PID of the detached worker, or None when no worker was launched.
+        reason: Human-readable explanation or next step.
+        cancelled: True when a requested confirmation dialog was declined.
+
+    A scheduled worker waits until every recorded KiCad process exits, performs
+    the transaction, and optionally starts KiCad again. Inspect the worker log
+    for its eventual outcome; this object is never updated.
 
     Example::
 
         result = register_plugin(plugin_dir=Path(__file__).parent)
-        if result.scheduled:
+        if result.cancelled:
+            print("Restart cancelled; no files were changed.")
+        elif result.scheduled:
+            print(f"Installer worker started as PID {result.helper_pid}.")
+        else:
             print(result.reason)
     """
 
     scheduled: bool
     helper_pid: int | None = None
     reason: str = ""
+    cancelled: bool = False
 
 
 @dataclass(frozen=True, order=True, slots=True)
