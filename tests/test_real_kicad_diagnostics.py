@@ -131,10 +131,12 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_rejects_missing_reverse_cross_probe_stage(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace(
-            "cross-probe-reverse-highlight-dispatched|editor=2|result=1\\n", ""
-        )
-        path.write_text(content, encoding="utf-8")
+        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = [
+            line for line in lines
+            if not line.startswith("cross-probe-reverse-highlight-dispatched|editor=2|")
+        ]
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "reverse-highlight-dispatched"):
             validate_diagnostics(self.diagnostics_dir)
 
