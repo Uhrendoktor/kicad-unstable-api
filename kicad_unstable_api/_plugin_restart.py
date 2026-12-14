@@ -304,6 +304,10 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
             return "xdotool", _filter_linux_transient_windows(windows)
 
     if wmctrl:
+        # xdotool may have returned a partial set. Rebuild the map from wmctrl
+        # rather than extending it, otherwise those windows can receive two
+        # close requests and potentially repeat a pending save prompt.
+        windows = {pid: [] for pid in live_pids}
         try:
             result = subprocess.run(
                 [wmctrl, "-lp"],
@@ -509,7 +513,8 @@ def discover_kicad_restart_command(
         if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
             return (str(candidate.resolve()),)
 
+    expected_launcher_names = " or ".join(executable_names)
     raise PluginInstallError(
-        f"Cannot locate {executable_name} beside the KIFACE installation at {root}; "
-        "pass restart_command explicitly."
+        f"Cannot locate {expected_launcher_names} beside the KIFACE installation "
+        f"at {root}; pass restart_command explicitly."
     )
