@@ -42,7 +42,8 @@ This live-editor evidence supersedes earlier GAL-only validation notes. The late
 - docs/platform-loader.md — platform mechanics, installation, recovery and validation plan.
 - tests/native/test_kiface_contract.hpp — signature-only KIFACE projection used to compile the production forwarding adapter unit test; it does not emulate editor APIs.
 - include/kicad_unstable_api/extension_api.h — C ABI for privately maintained native extension modules.
-- src/kiface_proxy.cpp — proxy KIFACE, host API table and central UI handle/ownership registry; frame cleanup and native owner teardown stay here.
+- src/kiface_proxy.cpp — proxy KIFACE, host API table and editor lifecycle/owner cleanup.
+- src/ui_handle_registry.cpp — typed opaque UI-handle registry and monotonic cross-resource token allocation.
 - src/extension_runtime.cpp — original KIFACE acquisition, extension discovery, ABI validation and extension lifecycle.
 - src/kiface_adapter.cpp and src/module_loader.cpp — KIFACE forwarding adapter and move-only platform module loader.
 - src/editor_api.cpp — document, selection and GAL view bindings.

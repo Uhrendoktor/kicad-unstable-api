@@ -9,6 +9,7 @@
 #include "overlay_api.h"
 #include "sizer_api.h"
 #include "selection_observer_api.h"
+#include "ui_handle_registry.h"
 
 #include <kiway.h>
 #include <kiway_player.h>
@@ -108,30 +109,6 @@ std::unordered_map<void*, EditorFrameState> g_editor_frames;
 std::unordered_set<wxWindow*> g_symbol_editor_frames;
 std::unordered_map<wxWindow*, uint64_t> g_symbol_editor_root_handles;
 
-enum class UiHandleKind
-{
-    Window,
-    Sizer,
-    MenuBar,
-    Menu,
-    AuiManager,
-    PropertyGrid
-};
-
-// Private event kind used only to share lifetime-safe binding-token cleanup.
-struct UiHandleEntry
-{
-    UiHandleKind kind{};
-    void* pointer{};
-    void* frame{};
-    wxWindow* owner_window{};
-    wxSizer* parent_sizer{};
-    bool menu_owned{};
-    bool menu_attached{};
-    bool menu_popup_active{};
-    uint64_t menu_parent{};
-};
-
 struct KuaMenuEventHandler : public wxEvtHandler
 {
     KUA_GuiCallback callback{};
@@ -188,7 +165,14 @@ struct CanvasInputSubscriptionEntry
     void* user_data{};
 };
 
-std::unordered_map<uint64_t, UiHandleEntry> g_ui_handles;
+using kua::proxy_internal::UiHandleEntry;
+using kua::proxy_internal::UiHandleKind;
+using kua::proxy_internal::allocate_ui_token;
+using kua::proxy_internal::find_ui_handle;
+using kua::proxy_internal::find_ui_window;
+using kua::proxy_internal::register_ui_handle;
+
+auto& g_ui_handles = kua::proxy_internal::ui_handle_registry().entries();
 std::unordered_map<uint64_t, MenuBindingEntry> g_menu_bindings;
 std::unordered_map<uint64_t, PropertyGridBindingEntry> g_property_grid_bindings;
 std::unordered_map<uint64_t, WindowObserverEntry> g_window_observers;
@@ -196,7 +180,6 @@ std::unordered_map<uint64_t, SelectionObserverEntry> g_selection_observers;
 std::unordered_map<uint64_t, CanvasInputSubscriptionEntry> g_canvas_input_subscriptions;
 std::unordered_map<wxWindow*, std::shared_ptr<KuaCanvasInputEventHandler>> g_canvas_input_window_bindings;
 std::unordered_set<wxWindow*> g_watched_ui_windows;
-uint64_t g_next_ui_handle = 1;
 bool g_window_event_filter_installed = false;
 
 bool on_gui_thread();
@@ -206,61 +189,6 @@ void ensure_canvas_input_binding_for_window(wxWindow* window);
 void ensure_canvas_input_bindings_for_tree(wxWindow* window);
 void cleanup_canvas_input_window_bindings();
 void mark_canvas_input_window_destroying(wxWindow* window);
-
-uint64_t allocate_ui_token()
-{
-    // All public UI handles and callback/observer tokens share one ID space.
-    // Check every live registry so counter wrap cannot alias an active object.
-    for (;;) {
-        const uint64_t candidate = g_next_ui_handle++;
-        if (candidate == 0)
-            continue;
-
-        if (g_ui_handles.find(candidate) != g_ui_handles.end() ||
-            g_menu_bindings.find(candidate) != g_menu_bindings.end() ||
-            g_property_grid_bindings.find(candidate) != g_property_grid_bindings.end() ||
-            g_window_observers.find(candidate) != g_window_observers.end() ||
-            g_selection_observers.find(candidate) != g_selection_observers.end() ||
-            g_canvas_input_subscriptions.find(candidate) != g_canvas_input_subscriptions.end())
-            continue;
-
-        return candidate;
-    }
-}
-
-uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame, wxWindow* owner_window = nullptr)
-{
-    if (!pointer)
-        return 0;
-
-    for (auto& [handle, entry] : g_ui_handles) {
-        if (entry.pointer == pointer && entry.kind == kind) {
-            if (!entry.frame)
-                entry.frame = frame;
-            if (!entry.owner_window)
-                entry.owner_window = owner_window;
-            return handle;
-        }
-    }
-
-    const uint64_t handle = allocate_ui_token();
-    g_ui_handles.emplace(handle, UiHandleEntry{kind, pointer, frame, owner_window, nullptr, false, false, false, 0});
-    return handle;
-}
-
-UiHandleEntry* find_ui_handle(uint64_t handle, UiHandleKind kind)
-{
-    const auto it = g_ui_handles.find(handle);
-    if (it == g_ui_handles.end() || it->second.kind != kind)
-        return nullptr;
-    return &it->second;
-}
-
-wxWindow* find_ui_window(uint64_t handle)
-{
-    UiHandleEntry* entry = find_ui_handle(handle, UiHandleKind::Window);
-    return entry ? static_cast<wxWindow*>(entry->pointer) : nullptr;
-}
 
 wxNotebook* resolve_notebook_handle(uint64_t notebook_handle)
 {
