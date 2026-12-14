@@ -254,7 +254,7 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
             raise DiagnosticsValidationError(
                 f"{editor} modal Properties record lacks {', '.join(missing_modal)}"
             )
-    
+
         modal_values = _key_values(modal_line)
         try:
             first_selection_count = int(modal_values["first_selection_count"])
@@ -269,7 +269,7 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
             raise DiagnosticsValidationError(
                 f"{editor} modal Properties record contains invalid selection or notebook counts"
             ) from error
-    
+
         if first_selection_count != 1:
             raise DiagnosticsValidationError(
                 f"{editor} first native click selected {first_selection_count} items; expected exactly one"
