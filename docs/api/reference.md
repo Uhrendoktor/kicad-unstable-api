@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 179 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 180 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -130,6 +130,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_selection_set_item_selected` | Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found, and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable editor view, or a calling-thread violation. |
 | `host->ui_selection_clear` | Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation. |
 | `host->ui_document_focus_item` | Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
+| `host->ui_cross_probe_highlight_net` | Returns 1 for remote CPS_OK in standalone mode or successful KIWAY dispatch to a live counterpart in project mode; returns -1 for null/overlong/malformed UTF-8 input, invalid/stale/non-primary frame, unavailable peer/transport, failed serialization or a call off the GUI thread. Project-mode success means dispatched, not confirmed applied. |
 
 ### Selection identity and observer results
 
@@ -457,6 +458,7 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_selection_set_item_selected` | Set or clear one native item using its UUID, root document UUID and (in Eeschema) the full currently active sheet-instance path; on an empty PCB board the root BOARD UUID is also accepted. Update native selected flags, selection-group membership and GAL highlight visibility without dispatching TOOL_MANAGER item-selection events. |
 | `host->ui_selection_clear` | Clear native selected flags, selection-group membership and GAL highlight visibility for the matching document and current sheet context; no TOOL_MANAGER cleared-selection event is dispatched. |
 | `host->ui_document_focus_item` | Focus a UUID-resolved native item's non-degenerate bounding box in the current GAL viewport. Requires the matching document and active Eeschema sheet path (or an empty PCB sheet path); it does not change selection or mark the document modified. |
+`host->ui_cross_probe_highlight_net` | Focus a UUID-resolved native item's non-degenerate bounding box in the current GAL viewport. Requires the matching document and active Eeschema sheet path (or an empty PCB sheet path); it does not change selection or mark the document modified. | Request native single-net highlight or clear in the counterpart editor.
 | `host->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
 | `host->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 
