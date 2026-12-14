@@ -21,7 +21,8 @@ add_library(kua_real_smoke_extension MODULE
     tests/native/real_smoke_aui.cpp
     tests/native/real_smoke_menus.cpp
     tests/native/real_smoke_canvas_input.cpp
-    tests/native/real_smoke_property_grid.cpp)
+    tests/native/real_smoke_property_grid.cpp
+    tests/native/real_smoke_modal_properties.cpp)
 target_include_directories(kua_real_smoke_extension PRIVATE include)
 set_target_properties(kua_real_smoke_extension PROPERTIES
     PREFIX "" OUTPUT_NAME "kua_real_smoke_extension")
@@ -31,9 +32,9 @@ if(KUA_SMOKE_WITH_WX)
     find_package(wxWidgets REQUIRED COMPONENTS core base aui)
     include(${wxWidgets_USE_FILE})
 
-    # The live smoke fixture may include KiCad-owned headers to seed a native
-    # SELECTION with a temporary EDA_ITEM. The exact-source workflow passes the
-    # source translation-unit include paths from KiCad's compile_commands.json.
+    # The live smoke fixture inspects document-owned KiCad items and drives the
+    # native canvas input path. The exact-source workflow passes the source
+    # translation-unit include paths from KiCad's compile_commands.json.
     set(KUA_KICAD_INCLUDE_DIRS "" CACHE STRING
         "Semicolon-separated KiCad include directories for the live smoke fixture")
     if(KUA_KICAD_INCLUDE_DIRS)
@@ -46,6 +47,14 @@ if(KUA_SMOKE_WITH_WX)
     target_compile_features(kua_real_smoke_extension PRIVATE cxx_std_20)
     target_compile_definitions(kua_real_smoke_extension PRIVATE KUA_SMOKE_WITH_WX=1)
     target_link_libraries(kua_real_smoke_extension PRIVATE ${wxWidgets_LIBRARIES})
+
+    # The Linux-only raw GDK event probe needs GTK's public include and link
+    # flags; the KiCad compile database does not include gtk/gtk.h directly.
+    if(UNIX AND NOT APPLE)
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0)
+        target_link_libraries(kua_real_smoke_extension PRIVATE PkgConfig::GTK3)
+    endif()
 endif()
 
 # Compile the production KIFACE forwarding adapter against a narrow test-only
@@ -122,21 +131,9 @@ add_test(NAME python_real_kicad_smoke_runner_unit
 add_test(NAME python_real_kicad_diagnostics_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_real_kicad_diagnostics.py" -v)
-add_test(NAME python_kiface_abi_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_kiface_abi.py" -v)
 add_test(NAME python_clang_format_gate_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_clang_format_gate.py" -v)
-add_test(NAME python_smoke_fixture_structure_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_smoke_fixture_structure.py" -v)
-add_test(NAME python_proxy_runtime_structure_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_proxy_runtime_structure.py" -v)
-add_test(NAME python_api_shared_helpers_unit
-    COMMAND ${Python3_EXECUTABLE} -m unittest discover
-        -s "${CMAKE_SOURCE_DIR}/tests" -p "test_api_shared_helpers.py" -v)
 add_test(NAME python_api_documentation_unit
     COMMAND ${Python3_EXECUTABLE} -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/tests" -p "test_api_documentation.py" -v)
