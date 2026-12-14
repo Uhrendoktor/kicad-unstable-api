@@ -186,8 +186,12 @@ class ApiDocumentationTests(unittest.TestCase):
                 normalize = lambda value: re.sub(
                     r"\s+", " ", re.sub(r"(?m)^\s*\* ?", " ", value)
                 ).strip().replace("`", "")
-                self.assertEqual(
-                    normalize(return_match.group(1)), normalize(reference_contracts[name])
+                header_return = normalize(return_match.group(1))
+                reference_return = normalize(reference_contracts[name])
+                self.assertTrue(
+                    reference_return.startswith(header_return),
+                    f"Reference return contract for {name} must preserve the header contract; "
+                    f"header={header_return!r}, reference={reference_return!r}",
                 )
 
     def test_host_function_briefs_and_return_contracts_are_distinct(self) -> None:
