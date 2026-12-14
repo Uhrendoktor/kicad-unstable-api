@@ -16,11 +16,11 @@ if str(REPOSITORY_ROOT) not in sys.path:
 from tools.check_clang_format import (
     FormatCheckError,
     _clang_format_executable,
-    changed_cpp_files,
     changed_cpp_line_ranges,
     check_files,
     is_cpp_source,
     resolve_diff_base,
+    resolve_diff_head,
 )
 
 
@@ -40,19 +40,6 @@ class ClangFormatGateTests(unittest.TestCase):
         for path in ("README.md", "tools/build.py", "image.png", "CMakeLists.txt"):
             with self.subTest(path=path):
                 self.assertFalse(is_cpp_source(path))
-
-    @patch("tools.check_clang_format.subprocess.run")
-    def test_changed_cpp_files_filters_documentation_and_python(self, run) -> None:
-        run.return_value.returncode = 0
-        run.return_value.stdout = (
-            b"src/editor.cpp\0include/api.h\0docs/catalog.md\0tools/check.py\0"
-        )
-        run.return_value.stderr = b""
-
-        changed = changed_cpp_files("base-sha", "head-sha", self.repository_root)
-
-        self.assertEqual(changed, [Path("include/api.h"), Path("src/editor.cpp")])
-        self.assertEqual(run.call_args.args[0][-1], "base-sha...head-sha")
 
     @patch("tools.check_clang_format._git_output")
     def test_changed_cpp_line_ranges_returns_only_added_and_modified_hunks(self, git_output) -> None:
@@ -140,9 +127,26 @@ class ClangFormatGateTests(unittest.TestCase):
         run.return_value.stderr = b"fatal: ambiguous argument 'head-sha^'"
 
         self.assertEqual(
-            changed_cpp_files("0" * 40, "head-sha", self.repository_root),
+            changed_cpp_line_ranges("0" * 40, "head-sha", self.repository_root),
             [],
         )
+
+
+    @patch("tools.check_clang_format._git_output")
+    def test_resolves_local_head_when_no_explicit_head_is_supplied(self, git_output) -> None:
+        git_output.return_value = b"resolved-head\n"
+
+        self.assertEqual(resolve_diff_head("", self.repository_root), "resolved-head")
+        git_output.assert_called_once_with(["rev-parse", "HEAD"], self.repository_root)
+
+    @patch("tools.check_clang_format._git_output")
+    def test_explicit_head_does_not_invoke_git(self, git_output) -> None:
+        self.assertEqual(resolve_diff_head(" supplied-head ", self.repository_root), "supplied-head")
+        git_output.assert_not_called()
+
+    @patch("tools.check_clang_format._git_output", side_effect=FormatCheckError("not a repository"))
+    def test_local_head_resolution_failure_is_reported_as_none(self, _git_output) -> None:
+        self.assertIsNone(resolve_diff_head("", self.repository_root))
 
     def test_user_scripts_directory_precedes_system_path(self) -> None:
         executable_name = "clang-format.exe" if os.name == "nt" else "clang-format"
@@ -165,7 +169,7 @@ class ClangFormatGateTests(unittest.TestCase):
         run.return_value.stderr = b"fatal: bad revision"
 
         with self.assertRaises(FormatCheckError):
-            changed_cpp_files("base-sha", "head-sha", self.repository_root)
+            changed_cpp_line_ranges("base-sha", "head-sha", self.repository_root)
 
 
 if __name__ == "__main__":
