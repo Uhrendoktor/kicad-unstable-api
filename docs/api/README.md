@@ -226,3 +226,14 @@ automatic validation, or automatic persistence for these controls.
 The repository's own test/build instructions are in the [root README](../../README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
 
 To rerun the documentation inventory and shared-helper contract checks after an API edit, use `ctest --test-dir build -R 'python_api_(documentation|shared_helpers)_unit' --output-on-failure`. These tests ensure all public host function pointers have one reference entry and that the shared output-buffer/GUI-thread validation helpers remain the single implementation.
+
+
+## Rust `cdylib` loader proof of concept
+
+`examples/rust-extension` demonstrates the first Rust-only extension milestone from Issue #109. It builds a Rust 2024 `cdylib` that exports `KUA_GetExtension` and returns a static descriptor matching the current `KUA_ExtensionApi` C layout. No KiCad or wxWidgets C++ type crosses this boundary.
+
+The extension behavior is in a crate-level `#![deny(unsafe_code)]` module. A small private FFI module contains the exported symbol, C-layout descriptor and immutable static descriptor; lifecycle callbacks use `catch_unwind` so a Rust panic cannot unwind through an `extern "C"` callback. The fixture intentionally treats the host table and editor context as opaque pointers and does not call host functions yet.
+
+When Cargo is available, CMake builds the `cdylib` and adds the `rust_extension_cdylib_lifecycle` CTest. The C++ test loads the Rust module through the same `NativeModule` loader used by the proxy and checks symbol lookup, ABI negotiation, descriptor size, initialization, editor callbacks, panic containment and shutdown. CI installs stable Rust and checks the crate with rustfmt on Ubuntu, Windows and macOS.
+
+This is a loader/lifecycle proof of concept, not the ABI-source migration. The existing public C header remains canonical for `KUA_HostApi` and the complete value-type inventory. A later Issue #109 slice must move those definitions into the Rust ABI crate and generate the C/C++ header (for example with cbindgen). The C++ KIFACE proxy remains necessary for the current KiCad integration.
