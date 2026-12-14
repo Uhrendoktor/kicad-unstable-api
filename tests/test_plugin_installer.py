@@ -18,7 +18,7 @@ from kicad_unstable_api import (
 from kicad_unstable_api import plugin
 from kicad_unstable_api import _plugin_process
 from kicad_unstable_api._plugin_process import HostProcessSet, wait_for_hosts
-from kicad_unstable_api._plugin_installation import uninstall_extension_modules
+from kicad_unstable_api._plugin_installation import _read_json_object, uninstall_extension_modules
 from kicad_unstable_api._plugin_types import NumericVersion, load_plugin_bundle, platform_extension_suffix
 
 
@@ -399,6 +399,13 @@ class PluginInstallerTests(unittest.TestCase):
                 modules=self.modules,
                 suffix=self.suffix,
             )
+
+    def test_invalid_utf8_installation_state_uses_plugin_install_error(self) -> None:
+        state_path = self.install_dir / "invalid-state.json"
+        state_path.write_bytes(bytes((0xFF,)))
+
+        with self.assertRaises(PluginInstallError):
+            _read_json_object(state_path, "test installation state")
 
     def test_process_identity_requires_a_kicad_executable(self) -> None:
         with mock.patch.object(
