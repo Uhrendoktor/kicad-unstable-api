@@ -30,10 +30,7 @@ uint64_t ExtensionServiceRegistry::allocate_token_locked()
 void ExtensionServiceRegistry::enqueue_locked(Notification notification, bool* should_dispatch)
 {
     notifications_.push_back(std::move(notification));
-    if (!dispatching_) {
-        dispatching_ = true;
-        *should_dispatch = true;
-    }
+    *should_dispatch = true;
 }
 
 uint64_t ExtensionServiceRegistry::register_service(const void* owner, const std::string& service_id, uint32_t version,
@@ -236,10 +233,8 @@ void ExtensionServiceRegistry::drain_notifications()
 
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            if (notifications_.empty()) {
-                dispatching_ = false;
+            if (notifications_.empty())
                 return;
-            }
 
             notification = std::move(notifications_.front());
             notifications_.pop_front();
