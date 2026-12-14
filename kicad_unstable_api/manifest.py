@@ -87,7 +87,7 @@ def read_plugin_manifest(
     path = Path(manifest_path).expanduser().resolve()
     try:
         payload = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as exc:
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as exc:
         raise PluginManifestError(f"Cannot read TOML plugin manifest at {path}: {exc}") from exc
 
     if not isinstance(payload, dict):
@@ -100,7 +100,8 @@ def read_plugin_manifest(
         raise PluginManifestError("Plugin manifest must contain a [project] table.")
     if not isinstance(kua_tool, dict):
         raise PluginManifestError("Plugin manifest must contain a [tool.kicad-unstable-api] table.")
-    if kua_tool.get("manifest-version") != 1:
+    manifest_version = kua_tool.get("manifest-version")
+    if type(manifest_version) is not int or manifest_version != 1:
         raise PluginManifestError(
             "Unsupported or missing manifest-version; expected 1 in [tool.kicad-unstable-api]."
         )
@@ -113,13 +114,14 @@ def read_plugin_manifest(
         raise PluginManifestError("[project].version must be a non-empty string.")
 
     kua_version = kua_tool.get("kua-version")
-    if kua_version is not None and (
-        not isinstance(kua_version, str)
-        or not re.fullmatch(r"v?\d+(?:\.\d+)*", kua_version.strip())
-    ):
-        raise PluginManifestError(
-            "[tool.kicad-unstable-api].kua-version must be a dotted numeric version."
-        )
+    if kua_version is not None:
+        if not isinstance(kua_version, str) or not re.fullmatch(
+            r"v?\d+(?:\.\d+)*", kua_version.strip()
+        ):
+            raise PluginManifestError(
+                "[tool.kicad-unstable-api].kua-version must be a dotted numeric version."
+            )
+        kua_version = kua_version.strip()
 
     extension_id = kua_tool.get("extension-id")
     if not isinstance(extension_id, str) or not _EXTENSION_ID_PATTERN.fullmatch(extension_id):
@@ -157,11 +159,12 @@ def read_plugin_manifest(
             raise PluginManifestError(
                 f"Extension module path escapes the manifest directory: {raw_module!r}"
             ) from exc
-        if source.name in names:
+        filename_key = source.name.casefold()
+        if filename_key in names:
             raise PluginManifestError(
                 f"Duplicate extension module filename in plugin manifest: {source.name}"
             )
-        names.add(source.name)
+        names.add(filename_key)
         if require_module_files and not source.is_file():
             raise PluginManifestError(f"Extension module does not exist: {source}")
         modules.append(source)
