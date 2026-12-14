@@ -30,8 +30,8 @@ on:
       - feature/selection-identity-validation
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
+      - feature/native-selection-mutation
       - feature/native-canvas-input
-      - test/live-modal-properties-dialog-smoke
       - test/canvas-pointer-enter-leave-smoke
       - feature/aui-pane-serialization-maximize
       - feature/aui-pane-presets-icons
@@ -120,8 +120,8 @@ jobs:
         github.ref == 'refs/heads/fix/format-check-authored-lines' ||
         github.ref == 'refs/heads/feature/native-selection-observer-api' ||
         github.ref == 'refs/heads/feature/symbol-editor-open-api' ||
+        github.ref == 'refs/heads/feature/native-selection-mutation' ||
         github.ref == 'refs/heads/feature/native-canvas-input' ||
-        github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
         github.ref == 'refs/heads/test/canvas-pointer-enter-leave-smoke') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
@@ -169,8 +169,8 @@ jobs:
   # The default inner loop above is capped at five minutes and never builds KiCad.
   # Full editor smoke uses the official KiCad nightly binary package built from
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
-  # This is the release gate for native wx/GAL input, quasi-modal Properties dialogs,
-  # selection and PropertyGrid callbacks, plus their lifetime-safe unbinding.
+  # This is the release gate for callbacks that depend on native wx event routing,
+  # including vetoable PropertyGrid edits and their lifetime-safe unbinding.
   # Package-manager index refresh and dependency installation are separately bounded.
   # Fetch the exact versioned .deb from KiCad's official pool: Launchpad can
   # prune a package from its apt index while the immutable versioned archive remains.
@@ -208,6 +208,7 @@ jobs:
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
          github.ref == 'refs/heads/feature/view-fit-bounds' ||
          github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+         github.ref == 'refs/heads/feature/native-selection-mutation' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||
          github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
          github.ref == 'refs/heads/feature/menu-bar-replace-ownership' ||
@@ -233,7 +234,6 @@ jobs:
          github.ref == 'refs/heads/refactor/centralize-ui-token-allocation' ||
          github.ref == 'refs/heads/safety/catch-extension-callback-exceptions' ||
          github.ref == 'refs/heads/feature/native-canvas-input' ||
-         github.ref == 'refs/heads/test/live-modal-properties-dialog-smoke' ||
          github.ref == 'refs/heads/test/canvas-pointer-enter-leave-smoke'
        ) &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
@@ -497,230 +497,3 @@ jobs:
             build/real-kicad-diagnostics/
           if-no-files-found: warn
           retention-days: 7
-
-  # TEMP SYNC SYMBOL EDITOR BEGIN
-  sync-symbol-editor-branch:
-    if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/feature/symbol-editor-open-api' &&
-      startsWith(github.event.head_commit.message, '[automation-sync-symbol-editor]')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Merge current main and remove temporary sync job
-        run: |
-          set -euxo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          git merge -X theirs --no-ff --no-edit origin/main -m "[full-editor-validation] merge latest main into Symbol Editor API"
-          python3 - <<'PY'
-          import subprocess
-          from pathlib import Path
-
-          def source(path):
-              return subprocess.check_output(["git", "show", f"7ae5f25af64ff6c513f1dbaffce3d709163da215:{path}"], text=True)
-
-          def write(path, text):
-              Path(path).write_text(text, encoding="utf-8")
-
-          def replace_once(text, old, new, label):
-              count = text.count(old)
-              if count != 1:
-                  raise RuntimeError(f"{label}: expected one match, got {count}")
-              return text.replace(old, new, 1)
-
-          # Append the Symbol Editor host call after the mainline selection API.
-          path = "include/kicad_unstable_api/extension_api.h"
-          header = Path(path).read_text(encoding="utf-8")
-          original_header = source(path)
-          begin = original_header.index("    /**\n     * @brief Open or activate the native Symbol Editor")
-          end = original_header.index("    uint64_t (*ui_symbol_editor_open)", begin)
-          end = original_header.index("\n", end) + 1
-          symbol_member = original_header[begin:end]
-          header = replace_once(header, "} KUA_HostApi;", symbol_member + "} KUA_HostApi;",
-                                "append Symbol Editor ABI member")
-          write(path, header)
-
-          # Keep the new mainline editor API extraction, then restore only the
-          # Symbol Editor root registry, open call and lifecycle registration.
-          path = "src/kiface_proxy.cpp"
-          proxy = Path(path).read_text(encoding="utf-8")
-          original_proxy = source(path)
-          if "#include <kiway_player.h>" not in proxy:
-              proxy = replace_once(proxy, "#include <kiway.h>\n",
-                                   "#include <kiway.h>\n#include <kiway_player.h>\n",
-                                   "include KIWAY_PLAYER")
-          proxy = replace_once(
-              proxy,
-              "struct EditorFrameState\n{\n    EDA_DRAW_PANEL_GAL* canvas{};\n    KIGFX::VIEW* view{};\n};",
-              "struct EditorFrameState\n{\n    EDA_DRAW_PANEL_GAL* canvas{};\n    KIGFX::VIEW* view{};\n    PGM_BASE* program{};\n    KIWAY* kiway{};\n};",
-              "extend editor frame state")
-          proxy = replace_once(
-              proxy,
-              "std::unordered_set<wxWindow*> g_symbol_editor_frames;\n",
-              "std::unordered_set<wxWindow*> g_symbol_editor_frames;\n"
-              "std::unordered_map<wxWindow*, uint64_t> g_symbol_editor_root_handles;\n",
-              "add Symbol Editor root registry")
-          proxy = replace_once(
-              proxy,
-              "const bool symbol_editor = g_symbol_editor_frames.erase(window) != 0;\n",
-              "const bool symbol_editor = g_symbol_editor_frames.erase(window) != 0;\n"
-              "        g_symbol_editor_root_handles.erase(window);\n",
-              "invalidate Symbol Editor root handle")
-          old_start = "uint64_t ui_window_get_handle(void* borrowed_window)"
-          old_end = "uint64_t ui_window_create("
-          current_start = proxy.index(old_start)
-          current_end = proxy.index(old_end, current_start)
-          original_start = original_proxy.index(old_start)
-          original_end = original_proxy.index(old_end, original_start)
-          proxy = proxy[:current_start] + original_proxy[original_start:original_end] + proxy[current_end:]
-          old_start = "void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway)"
-          old_end = "bool gui_thread_callbacks_enabled()"
-          current_start = proxy.index(old_start)
-          current_end = proxy.index(old_end, current_start)
-          original_start = original_proxy.index(old_start)
-          original_end = original_proxy.index(old_end, original_start)
-          proxy = proxy[:current_start] + original_proxy[original_start:original_end] + proxy[current_end:]
-          proxy = replace_once(
-              proxy,
-              "host.ui_selection_clear = &kua::proxy_internal::ui_selection_clear;\n    return host;",
-              "host.ui_selection_clear = &kua::proxy_internal::ui_selection_clear;\n"
-              "    host.ui_symbol_editor_open = &ui_symbol_editor_open;\n"
-              "    return host;",
-              "wire Symbol Editor host callback")
-          write(path, proxy)
-
-          # Preserve the C ABI ordering assertion and a callable C fixture.
-          path = "tests/native/test_extension_api_c.c"
-          c_test = Path(path).read_text(encoding="utf-8")
-          original_c_test = source(path)
-          helper_start = original_c_test.index("static uint64_t open_symbol_editor(")
-          helper_end = original_c_test.index("static void extension_shutdown(void)", helper_start)
-          helper = original_c_test[helper_start:helper_end]
-          c_test = replace_once(c_test, "static void extension_shutdown(void)", helper +
-                                "static void extension_shutdown(void)", "add C ABI callback fixture")
-          c_test = replace_once(
-              c_test,
-              '"Selection clear must append after selection mutation");\n',
-              '"Selection clear must append after selection mutation");\n'
-              '_Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) >\n'
-              '                   offsetof(KUA_HostApi, ui_selection_clear),\n'
-              '               "Symbol Editor open must append after selection mutation");\n',
-              "assert Symbol Editor ABI append order")
-          c_test = replace_once(
-              c_test,
-              "    host.ui_property_grid_bind_changing_event = &bind_property_grid_changing_event;\n",
-              "    host.ui_property_grid_bind_changing_event = &bind_property_grid_changing_event;\n"
-              "    host.ui_symbol_editor_open = &open_symbol_editor;\n",
-              "wire C ABI fixture callback")
-          c_test = replace_once(
-              c_test,
-              "    if (host.post_to_gui(&noop_callback, NULL) != 1)\n",
-              "    if (host.ui_symbol_editor_open(7u) != 9u || host.ui_symbol_editor_open(0u) != 0u)\n"
-              "        return 5;\n\n"
-              "    if (host.post_to_gui(&noop_callback, NULL) != 1)\n",
-              "exercise C ABI fixture callback")
-          write(path, c_test)
-
-          # Add the opened handle to the smoke runtime, preserving mainline
-          # selection-mutation smoke fields in the other result structures.
-          path = "tests/native/real_smoke_test_support.h"
-          support = Path(path).read_text(encoding="utf-8")
-          support = replace_once(
-              support,
-              "    uint64_t symbol_editor_root_handle{};\n",
-              "    uint64_t symbol_editor_root_handle{};\n"
-              "    uint64_t symbol_editor_open_handle{};\n",
-              "track opened Symbol Editor handle")
-          write(path, support)
-
-          # Exercise the new host call (rather than calling KIWAY directly),
-          # and verify the resulting ready callback matches the returned root.
-          path = "tests/native/test_real_smoke_extension.cpp"
-          smoke = Path(path).read_text(encoding="utf-8")
-          original_smoke = source(path)
-          smoke = replace_once(
-              smoke,
-              "!host->ui_property_grid_bind_changing_event) {",
-              "!host->ui_property_grid_bind_changing_event || !host->ui_symbol_editor_open) {",
-              "require Symbol Editor host callback")
-          feature_start = original_smoke.index(
-              "    if (ui_ok && context->editor_kind == KUA_EDITOR_SCHEMATIC"
-          )
-          feature_end = original_smoke.index(
-              "    if (ui_ok && graceful_exit && std::strcmp(graceful_exit, \"1\") == 0 && wxTheApp)",
-              feature_start,
-          )
-          symbol_open_smoke = original_smoke[feature_start:feature_end]
-          if "ui_symbol_editor_open(document_view.frame_window)" not in smoke:
-              native_ui_log = smoke.index('record(ui_ok ? "native-ui-ready"')
-              old_start = smoke.index("    if (ui_ok && graceful_exit", native_ui_log)
-              old_end = smoke.index("    if (ui_ok && graceful_exit", old_start + 8)
-              smoke = smoke[:old_start] + symbol_open_smoke + smoke[old_end:]
-
-          if "const bool open_handle_matches = root != 0 && root == state.symbol_editor_open_handle;" not in smoke:
-              feature_ready_start = original_smoke.index(
-                  "        const bool open_handle_matches = root != 0 && root == state.symbol_editor_open_handle;"
-              )
-              feature_ready_end_marker = (
-                  '        record(ready ? "symbol-editor-ready" : "symbol-editor-failed", '
-                  "KUA_EDITOR_SYMBOL_EDITOR, details);\\n"
-              )
-              feature_ready_end = original_smoke.index(feature_ready_end_marker, feature_ready_start) + len(
-                  feature_ready_end_marker
-              )
-              current_ready_start = smoke.index(
-                  "        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR"
-              )
-              current_ready_end = smoke.index(feature_ready_end_marker, current_ready_start) + len(
-                  feature_ready_end_marker
-              )
-              smoke = (
-                  smoke[:current_ready_start]
-                  + original_smoke[feature_ready_start:feature_ready_end]
-                  + smoke[current_ready_end:]
-              )
-          write(path, smoke)
-
-          # The merged reference already contains both mainline selection
-          # contracts and the Symbol Editor docs; advance executable counts.
-          path = "tests/test_api_documentation.py"
-          doc_test = Path(path).read_text(encoding="utf-8")
-          doc_test = replace_once(doc_test, "self.assertEqual(len(functions), 177)",
-                                  "self.assertEqual(len(functions), 178)", "host function count")
-          doc_test = replace_once(doc_test, "self.assertEqual(len(declarations), 177)",
-                                  "self.assertEqual(len(declarations), 178)", "host declaration count")
-          doc_test = replace_once(doc_test, "self.assertEqual(len(members), 129)",
-                                  "self.assertEqual(len(members), 130)", "return contract count")
-          doc_test = replace_once(doc_test, "covers_all_129_explicit_contracts",
-                                  "covers_all_130_explicit_contracts", "return contract test name")
-          write(path, doc_test)
-
-          # Catch lost docs or an incorrect ABI count before committing.
-          reference = Path("docs/api/reference.md").read_text(encoding="utf-8")
-          if "host->ui_symbol_editor_open" not in reference:
-              raise RuntimeError("Merged API reference lost the Symbol Editor open entry")
-          if "host->ui_selection_set_item_selected" not in reference or "host->ui_selection_clear" not in reference:
-              raise RuntimeError("Merged API reference lost selection mutation entries")
-          if "ui_symbol_editor_open" not in Path("docs/api-capability-catalog.md").read_text(encoding="utf-8"):
-              raise RuntimeError("Merged capability catalogue lost the Symbol Editor description")
-          if "ui_selection_set_item_selected" not in Path("include/kicad_unstable_api/extension_api.h").read_text(
-              encoding="utf-8"
-          ):
-              raise RuntimeError("Merged host ABI lost selection mutation")
-
-          print("Reapplied Symbol Editor ABI, open/reuse implementation, lifecycle registry, C fixture and live smoke.")
-          PY
-          git add -u
-          git commit -m "[full-editor-validation] reapply Symbol Editor API after current main"
-          grep -q 'ui_symbol_editor_open' include/kicad_unstable_api/extension_api.h
-          grep -q 'ui_symbol_editor_open' src/kiface_proxy.cpp
-          grep -q 'symbol-editor-open-requested' tests/native/test_real_smoke_extension.cpp
-          grep -q 'selection_mutation_ok' tests/native/test_real_smoke_extension.cpp
-          git push origin HEAD:refs/heads/feature/symbol-editor-open-api
-  # TEMP SYNC SYMBOL EDITOR END
