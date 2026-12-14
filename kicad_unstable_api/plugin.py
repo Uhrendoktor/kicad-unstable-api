@@ -10,7 +10,9 @@ Example::
     from kicad_unstable_api import register_plugin
 
     result = register_plugin(plugin_dir=Path(__file__).parent)
-    if result.scheduled:
+    if result.cancelled:
+        print("Restart cancelled; no files were changed.")
+    elif result.scheduled:
         print(result.reason)  # Ask the user to close KiCad normally.
 """
 
@@ -19,7 +21,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
+from typing import Callable, Iterable, Mapping, Sequence
 
 from ._plugin_installation import (
     get_installation_info as _get_installation_info,
@@ -32,6 +34,11 @@ from ._plugin_process import (
     HostProcessSet,
     discover_kicad_host,
     verify_kicad_process as _verify_kicad_process,
+)
+from ._plugin_restart import (
+    confirm_kicad_restart,
+    discover_kicad_restart_command,
+    ensure_graceful_close_supported,
 )
 from ._plugin_types import (
     NumericVersion,
@@ -104,23 +111,6 @@ def _validate_host_adapter(host: KiCadHostAdapter) -> None:
         )
 
 
-def _with_restart_instruction(
-    result: PluginInstallSchedule,
-    operation: str,
-) -> PluginInstallSchedule:
-    if not result.scheduled:
-        return result
-    return PluginInstallSchedule(
-        scheduled=True,
-        helper_pid=result.helper_pid,
-        reason=(
-            f"{operation} is scheduled. Close every open KiCad manager/editor "
-            "window using this installation normally; the detached worker applies "
-            "the files after all of those processes exit."
-        ),
-    )
-
-
 def register_plugin(
     *,
     plugin_dir: os.PathLike[str] | str,
@@ -128,19 +118,67 @@ def register_plugin(
     proxy_dir: os.PathLike[str] | str | None = None,
     modules: Sequence[str] = ("_eeschema", "_pcbnew"),
     suffix: str | None = None,
+    prompt_for_restart: bool = False,
+    restart_command: Sequence[str] | None = None,
+    restart_cwd: os.PathLike[str] | str | None = None,
 ) -> PluginInstallSchedule:
-    """Install/update this IPC add-on with automatic KiCad host discovery.
+    """Install or update this IPC add-on and deploy its native extension modules.
 
-    Only plugin_dir is required for a standard KiCad-launched IPC add-on.
-    The host installation and all visible manager/editor processes using its
-    KIFACE directory are discovered automatically. Pass host only for custom
-    KiCad layouts or controlled integrations. The manifest is discovered as
-    <plugin_dir>/kua-plugin.toml and must declare kua-version. Proxy binaries
-    default to <plugin_dir>/native/proxy.
+    The standard KiCad-launched path needs only plugin_dir: KUA discovers the
+    launching KiCad installation and visible manager/editor processes using
+    the same KIFACE directory. Pass host only for custom layouts or controlled
+    integrations. The manifest is discovered as <plugin_dir>/kua-plugin.toml;
+    proxy binaries default to <plugin_dir>/native/proxy.
 
-    KUA never tries to quit KiCad. When work is scheduled, close all KiCad
-    windows using this installation normally; the detached worker waits until
-    all corresponding processes have exited before changing KIFACE files.
+    By default this function is non-interactive. If work is required, it starts
+    a detached worker and returns instructions for the add-on to ask the user
+    to close KiCad normally. In this
+    mode, keep the target installation closed until the worker has finished;
+    the worker waits only for the process IDs captured at scheduling time.
+    Set prompt_for_restart=True to show a built-in confirmation dialog. On
+    acceptance, the worker requests a normal close of every affected KiCad
+    window, waits for all recorded processes to exit, applies the update, and
+    starts the KiCad project manager again. KiCad's save prompts remain under
+    the user's control. The automatic close path uses native Windows messages,
+    macOS System Events Command-Q scripting, or X11 window-manager tools on
+    Linux; Linux Wayland-only sessions must use manual-close mode.
+
+    Example::
+
+        from pathlib import Path
+        from kicad_unstable_api import register_plugin
+
+        result = register_plugin(
+            plugin_dir=Path(__file__).resolve().parent,
+            prompt_for_restart=True,
+        )
+        if result.cancelled:
+            logger.info("The user cancelled; no files were changed.")
+        elif result.scheduled:
+            logger.info("Installer worker PID: %s", result.helper_pid)
+
+    Args:
+        plugin_dir: Directory containing this add-on's kua-plugin.toml manifest.
+        host: Optional explicit host adapter for custom KiCad layouts.
+        proxy_dir: Directory containing matching KUA proxy binaries. Defaults
+            to native/proxy below plugin_dir.
+        modules: KIFACE modules managed by KUA; defaults to Eeschema and PCB Editor.
+        suffix: Optional platform-specific KIFACE suffix override.
+        prompt_for_restart: Show a yes/no dialog and request graceful close and
+            restart after the user accepts. Defaults to False.
+        restart_command: Optional KiCad launcher command. When omitted in
+            prompt mode, KUA discovers the manager executable. Pass an argument
+            sequence for custom builds; commands are never run through a shell.
+        restart_cwd: Optional working directory for restart_command.
+
+    Returns:
+        PluginInstallSchedule. scheduled means only that a detached worker was
+        launched; it is not a live completion status. cancelled is true when
+        the user declined the confirmation dialog.
+
+    Raises:
+        PluginInstallError: If host discovery, metadata validation, restart
+            discovery, or safe scheduling checks fail.
     """
     selected_host = host or KiCadHostAdapter.from_current_process()
     _validate_host_adapter(selected_host)
@@ -168,8 +206,18 @@ def register_plugin(
         modules=modules,
         suffix=suffix,
         expected_executables=selected_host.expected_executables,
+        restart_command=restart_command,
+        restart_cwd=restart_cwd,
+        confirm_restart=(
+            (lambda: confirm_kicad_restart(
+                "Installing or updating KUA and this add-on's native modules"
+            ))
+            if prompt_for_restart
+            else None
+        ),
+        close_kicad=prompt_for_restart,
     )
-    return _with_restart_instruction(result, "Plugin installation/update")
+    return result
 
 
 def unregister_plugin(
@@ -177,12 +225,51 @@ def unregister_plugin(
     plugin_dir: os.PathLike[str] | str,
     host: KiCadHostAdapter | None = None,
     uninstall_kua: bool = False,
+    prompt_for_restart: bool = False,
+    restart_command: Sequence[str] | None = None,
+    restart_cwd: os.PathLike[str] | str | None = None,
 ) -> PluginInstallSchedule:
-    """Remove this add-on's native extensions with automatic KiCad host discovery.
+    """Uninstall this add-on's native files and optionally remove KUA itself.
 
-    KUA is retained by default. Pass host only when a custom KiCad layout or
-    controlled process list needs to override automatic discovery. When work
-    is scheduled, close every KiCad window using this installation normally.
+    KUA is retained by default because other add-ons may depend on it. Set
+    uninstall_kua=True only when no other installed extension uses KUA.
+
+    Set prompt_for_restart=True to ask before requesting a graceful close of
+    all KiCad windows using the target installation. After every affected
+    process exits and removal succeeds, the worker restarts the KiCad project
+    manager. The default is False: the user closes KiCad manually and keeps it
+    closed until the worker finishes. The
+    automatic close path has the same Windows/macOS/X11 platform requirements
+    as register_plugin.
+
+    Example::
+
+        from pathlib import Path
+        from kicad_unstable_api import unregister_plugin
+
+        result = unregister_plugin(
+            plugin_dir=Path(__file__).resolve().parent,
+            prompt_for_restart=True,
+            uninstall_kua=False,
+        )
+        if result.cancelled:
+            logger.info("The user cancelled; no files were changed.")
+        elif result.scheduled:
+            logger.info("Uninstaller worker PID: %s", result.helper_pid)
+
+    Args:
+        plugin_dir: Directory containing this add-on's kua-plugin.toml manifest.
+        host: Optional explicit host adapter for custom KiCad layouts.
+        uninstall_kua: Also restore the original KIFACE modules, only when no
+            other plugin ownership records remain.
+        prompt_for_restart: Ask for confirmation before close/remove/restart.
+        restart_command: Optional custom KiCad launcher argument sequence.
+            In prompt mode, the manager executable is discovered when omitted.
+        restart_cwd: Optional working directory for restart_command.
+
+    Returns:
+        An immutable PluginInstallSchedule result. A declined prompt sets
+        cancelled=True; scheduled=True means only that the worker was launched.
     """
     selected_host = host or KiCadHostAdapter.from_current_process()
     _validate_host_adapter(selected_host)
@@ -190,14 +277,28 @@ def unregister_plugin(
         plugin_dir,
         require_module_files=False,
     )
-    result = schedule_plugin_uninstall(
+    return schedule_plugin_uninstall(
         install_dir=selected_host.install_dir,
         plugin_manifest=manifest_path,
         host_pids=selected_host.host_pids,
         uninstall_kua=uninstall_kua,
         expected_executables=selected_host.expected_executables,
+        restart_command=restart_command,
+        restart_cwd=restart_cwd,
+        confirm_restart=(
+            (lambda: confirm_kicad_restart(
+                "Removing this add-on's native modules"
+                + (
+                    " and restoring the original KiCad KIFACE modules"
+                    if uninstall_kua
+                    else ""
+                )
+            ))
+            if prompt_for_restart
+            else None
+        ),
+        close_kicad=prompt_for_restart,
     )
-    return _with_restart_instruction(result, "Plugin uninstallation")
 
 
 def _restart_options(
@@ -334,14 +435,24 @@ def schedule_plugin_install(
     restart_command: Sequence[str] | None = None,
     restart_cwd: os.PathLike[str] | str | None = None,
     log_path: os.PathLike[str] | str | None = None,
+    confirm_restart: Callable[[], bool] | None = None,
+    close_kicad: bool = False,
 ) -> PluginInstallSchedule:
     """Schedule KUA installation/update and this add-on's native deployment.
 
     The caller must pass every KiCad process which may have the target KIFACE
     modules loaded. PIDs are verified before scheduling and revalidated by the
-    detached worker. The worker waits for all surviving hosts before changing
-    files. When scheduled is true, the user must close every KiCad manager or
-    editor window using the installation normally. KUA never terminates KiCad.
+    detached worker. By default the worker waits for the caller to close those
+    hosts normally; keep KiCad closed until the worker has finished. Set
+    close_kicad=True only with a confirmation callback; the worker then requests
+    a normal window close before waiting and never kills a KiCad process.
+
+    confirm_restart is an optional zero-argument callback. It is called only
+    when a file change is actually needed and before the worker is launched.
+    Returning False cancels scheduling without changing any files. Setting
+    close_kicad=True requires this callback; it cannot request automatic close
+    without explicit consent. The high-level register_plugin(...,
+    prompt_for_restart=True) helper supplies the built-in desktop dialog.
 
     Example::
 
@@ -360,7 +471,9 @@ def schedule_plugin_install(
             },
             restart_command=["/usr/bin/kicad"],
         )
-        if result.scheduled:
+        if result.cancelled:
+            print("Restart cancelled; no files were changed.")
+        elif result.scheduled:
             print(result.reason)
 
     Args:
@@ -378,12 +491,20 @@ def schedule_plugin_install(
             path to guard against PID reuse or the wrong KiCad build.
         restart_command: Optional argument vector for starting KiCad normally
             after the transaction succeeds. It is not executed through a shell.
-        restart_cwd: Optional working directory for restart_command.
+        restart_cwd: Optional working directory for restart_command. It requires
+            an explicit restart_command.
         log_path: Optional detached-worker log path.
+        confirm_restart: Optional callback invoked only when an update is
+            needed. Returning False cancels without launching the worker.
+        close_kicad: Ask the worker to request graceful GUI closure before
+            waiting. Requires confirm_restart to obtain explicit consent; it
+            never terminates KiCad processes.
 
     Returns:
-        PluginInstallSchedule. scheduled is false when KUA and the plugin's
-        deployed binaries are already current.
+        PluginInstallSchedule. scheduled is true only when the detached worker
+        was launched; it is not a completion indicator. cancelled is true when
+        confirm_restart declined the operation. scheduled is false with
+        cancelled false when everything is already current.
 
     Raises:
         PluginInstallError: If a PID, manifest, version, file, ownership
@@ -411,6 +532,22 @@ def schedule_plugin_install(
             reason="KUA and this plugin's native modules are already up to date.",
         )
 
+    if close_kicad:
+        if confirm_restart is None:
+            raise PluginInstallError(
+                "close_kicad=True requires a confirmation callback; use "
+                "register_plugin(prompt_for_restart=True) for the built-in dialog."
+            )
+        ensure_graceful_close_supported()
+        if restart.command is None:
+            restart = RestartOptions(discover_kicad_restart_command(install_path, hosts))
+    if confirm_restart is not None and not confirm_restart():
+        return PluginInstallSchedule(
+            scheduled=False,
+            reason="Restart declined by the user; no files were changed.",
+            cancelled=True,
+        )
+
     request_path = stage_install_request(
         install_dir=install_path,
         proxy_dir=proxy_path,
@@ -419,6 +556,7 @@ def schedule_plugin_install(
         modules=kiface_modules,
         suffix=kiface_suffix,
         hosts=hosts,
+        close_kicad=close_kicad,
         restart=restart,
     )
     helper_pid = spawn_worker(
@@ -429,8 +567,14 @@ def schedule_plugin_install(
         scheduled=True,
         helper_pid=helper_pid,
         reason=(
-            "Install/update scheduled after KiCad exits. Close every KiCad "
-            "manager/editor window using this installation normally."
+            "Install/update scheduled. The detached worker will request a "
+            "normal KiCad window close and restart the project manager after "
+            "the update succeeds."
+            if close_kicad
+            else
+            "Install/update scheduled. Close every KiCad manager/editor "
+            "window using this installation normally; the worker will apply "
+            "the files after those processes exit."
         ),
     )
 
@@ -445,12 +589,19 @@ def schedule_plugin_uninstall(
     restart_command: Sequence[str] | None = None,
     restart_cwd: os.PathLike[str] | str | None = None,
     log_path: os.PathLike[str] | str | None = None,
+    confirm_restart: Callable[[], bool] | None = None,
+    close_kicad: bool = False,
 ) -> PluginInstallSchedule:
     """Schedule removal of this add-on's owned files after KiCad exits.
 
     KUA is retained by default because other add-ons may depend on it. Setting
     uninstall_kua true restores original KIFACE modules and is refused while
-    ownership manifests for any other plugin remain.
+    ownership manifests for any other plugin remain. close_kicad requests
+    normal GUI close events only after the caller has obtained user consent.
+    confirm_restart is invoked only when owned files actually need removal;
+    returning False cancels without starting the worker. close_kicad=True
+    requires a confirmation callback and is rejected without one. In manual
+    mode, keep KiCad closed until the worker has finished.
 
     Example::
 
@@ -476,12 +627,19 @@ def schedule_plugin_uninstall(
         expected_executables: Optional mapping from PID to expected executable.
         restart_command: Optional argument vector for restarting KiCad after
             successful removal.
-        restart_cwd: Optional working directory for restart_command.
+        restart_cwd: Optional working directory for restart_command. It requires
+            an explicit restart_command.
         log_path: Optional detached-worker log path.
+        confirm_restart: Optional callback invoked only when owned files need
+            removal. Returning False cancels without launching the worker.
+        close_kicad: Request a graceful close before waiting; requires
+            confirm_restart to obtain user consent.
 
     Returns:
-        PluginInstallSchedule. scheduled is false when nothing owned by this
-        plugin exists and KUA removal was not requested.
+        PluginInstallSchedule. scheduled is true only when the detached worker
+        was launched; it does not reflect eventual completion. cancelled is
+        true when confirm_restart declined. scheduled is false with cancelled
+        false when no removal is needed.
 
     Raises:
         PluginInstallError: If process identity, ownership, or KUA uninstall
@@ -514,11 +672,28 @@ def schedule_plugin_uninstall(
             )
         ensure_no_other_extension_owners(extension_dir, bundle.extension_id)
 
+    if close_kicad:
+        if confirm_restart is None:
+            raise PluginInstallError(
+                "close_kicad=True requires a confirmation callback; use "
+                "unregister_plugin(prompt_for_restart=True) for the built-in dialog."
+            )
+        ensure_graceful_close_supported()
+        if restart.command is None:
+            restart = RestartOptions(discover_kicad_restart_command(install_path, hosts))
+    if confirm_restart is not None and not confirm_restart():
+        return PluginInstallSchedule(
+            scheduled=False,
+            reason="Restart declined by the user; no files were changed.",
+            cancelled=True,
+        )
+
     request_path = stage_uninstall_request(
         install_dir=install_path,
         extension_id=bundle.extension_id,
         uninstall_kua=uninstall_kua,
         hosts=hosts,
+        close_kicad=close_kicad,
         restart=restart,
     )
     helper_pid = spawn_worker(
@@ -529,7 +704,13 @@ def schedule_plugin_uninstall(
         scheduled=True,
         helper_pid=helper_pid,
         reason=(
-            "Uninstall scheduled after KiCad exits. Close every KiCad "
-            "manager/editor window using this installation normally."
+            "Uninstall scheduled. The detached worker will request a "
+            "normal KiCad window close and restart the project manager after "
+            "removal succeeds."
+            if close_kicad
+            else
+            "Uninstall scheduled. Close every KiCad manager/editor window "
+            "using this installation normally; the worker will remove files "
+            "after those processes exit."
         ),
     )
