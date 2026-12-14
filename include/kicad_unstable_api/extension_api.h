@@ -3070,7 +3070,7 @@ typedef struct KUA_HostApi
      *     host->user_data, "org.example.metrics", 1u,
      *     &g_metrics_api, (uint32_t) sizeof(g_metrics_api));
      * if (g_metrics_registration == 0)
-     *     return 0; /* duplicate ID, invalid input, or unavailable host context */
+     *     return 0; // duplicate ID, invalid input, or unavailable host context
      * @endcode
      * The table and every function it references must remain valid until the registration is withdrawn.
      */
@@ -3093,7 +3093,7 @@ typedef struct KUA_HostApi
      * int32_t result = host->service_unregister(host->user_data, g_metrics_registration);
      * if (result == 1)
      *     g_metrics_registration = 0;
-     * /* Keep the table/state alive unless withdrawal succeeded. */
+     * // Keep the table/state alive unless withdrawal succeeded.
      * @endcode
      * KUA also withdraws remaining registrations automatically before invoking the provider's shutdown callback.
      */
@@ -3127,7 +3127,7 @@ typedef struct KUA_HostApi
      *     api_size >= sizeof(ExampleMetricsServiceV1)) {
      *     const ExampleMetricsServiceV1* metrics = (const ExampleMetricsServiceV1*) service_api;
      *     if (metrics->struct_size >= sizeof(*metrics))
-     *         (void) metrics->read("default"); /* consume the borrowed pointer in this call */
+     *         (void) metrics->read("default"); // consume the borrowed pointer in this call
      * }
      * @endcode
      * Use service_observe first when the API pointer must be retained across callbacks or event-loop turns.
