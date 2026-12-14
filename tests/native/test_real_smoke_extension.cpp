@@ -318,6 +318,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified,
         document_view.selection_mutation_ok ? 1 : 0, document_view.document_focus_ok ? 1 : 0,
+        // Candidate query is independent of selection, document-modified state and viewport state.
         document_view.document_focus_items_ok ? 1 : 0, document_view.canvas_item_candidate_ok ? 1 : 0,
         document_view.view_coordinates_ok ? 1 : 0,
         document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
