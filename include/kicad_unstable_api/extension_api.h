@@ -335,6 +335,74 @@ typedef enum KUA_UiMenuItemKind
     KUA_UI_MENU_SEPARATOR = 3
 } KUA_UiMenuItemKind;
 
+/** @brief Native KiCad action scope values copied from TOOL_ACTION::GetScope(). */
+typedef enum KUA_UiActionScope
+{
+    /** @brief Action is available only in the owning tool's context. */
+    KUA_UI_ACTION_SCOPE_CONTEXT = 1,
+    /** @brief Action is available while its owning editor tools are active. */
+    KUA_UI_ACTION_SCOPE_ACTIVE = 2,
+    /** @brief Action has global editor scope. */
+    KUA_UI_ACTION_SCOPE_GLOBAL = 3
+} KUA_UiActionScope;
+
+/** @brief Bit mask values copied from TOOL_ACTION activation/notification flags. */
+typedef enum KUA_UiActionFlags
+{
+    /** @brief Action activates or switches to a tool. */
+    KUA_UI_ACTION_FLAG_ACTIVATION = 1u << 0,
+    /** @brief Action is a broadcast notification rather than an interactive command. */
+    KUA_UI_ACTION_FLAG_NOTIFICATION = 1u << 1
+} KUA_UiActionFlags;
+
+/** @brief Bit mask values describing how an action is configured for native toolbars. */
+typedef enum KUA_UiActionToolbarState
+{
+    /** @brief Action is hidden from the toolbar. */
+    KUA_UI_ACTION_TOOLBAR_HIDDEN = 1u << 0,
+    /** @brief Action is displayed as a toggle button. */
+    KUA_UI_ACTION_TOOLBAR_TOGGLE = 1u << 1,
+    /** @brief Action can be cancelled by clicking its toolbar button again. */
+    KUA_UI_ACTION_TOOLBAR_CANCEL = 1u << 2
+} KUA_UiActionToolbarState;
+
+/**
+ * @brief Caller-sized snapshot of inline TOOL_ACTION metadata.
+ * @details All fields are copied values. icon_id is the numeric KiCad BITMAPS identifier for this build; it is not
+ * image data or a stable cross-version identifier. action_id may be negative when KiCad has not registered the action.
+ * The action name and optional group name are returned separately as UTF-8 strings. Translated labels/descriptions,
+ * arbitrary ki::any parameters, native action pointers and dispatch functions are deliberately not exposed.
+ */
+typedef struct KUA_UiActionDescriptor
+{
+    /** @brief Set to sizeof(KUA_UiActionDescriptor) before calling ui_action_get_descriptor. */
+    uint32_t struct_size;
+    /** @brief Native action scope from KUA_UiActionScope. */
+    uint32_t scope;
+    /** @brief KUA_UI_ACTION_FLAG_* bit mask. */
+    uint32_t flags;
+    /** @brief KUA_UI_ACTION_TOOLBAR_* bit mask. */
+    uint32_t toolbar_state;
+    /** @brief Numeric KiCad BITMAPS identifier, or zero when no icon is assigned. */
+    uint32_t icon_id;
+    /** @brief Native TOOL_ACTION identifier; may be negative before registration. */
+    int32_t action_id;
+    /** @brief Native UI command identifier returned by TOOL_ACTION::GetUIId(). */
+    int32_t ui_id;
+    /** @brief Nonzero when an explicit UI identifier was assigned. */
+    int32_t has_custom_ui_id;
+    /** @brief Default primary hotkey key code, or zero when none is configured. */
+    int32_t default_hotkey;
+    /** @brief Default alternate hotkey key code, or zero when none is configured. */
+    int32_t default_hotkey_alt;
+    /** @brief Current primary hotkey key code after user settings are applied. */
+    int32_t hotkey;
+    /** @brief Current alternate hotkey key code after user settings are applied. */
+    int32_t hotkey_alt;
+    /** @brief Reserved for append-only descriptor growth; returned as zero. */
+    uint32_t reserved[4];
+} KUA_UiActionDescriptor;
+
 /** @brief Initial or reported wxAuiManager pane docking directions. */
 typedef enum KUA_AuiDirection
 {
@@ -3013,6 +3081,40 @@ typedef struct KUA_HostApi
      */
     int32_t (*ui_document_focus_items)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                        const char* const* item_uuids, uint32_t item_count, double margin_fraction);
+    /**
+     * @brief Count actions registered by the native editor KIFACE.
+     * @details Uses the proxy's existing virtual KIFACE::GetActions() forwarding path. It reads only the action list
+     * for the KIFACE that owns editor_frame; it does not call ACTION_MANAGER registry methods or retain action
+     * pointers. Null entries are ignored and repeated pointers are included once, preserving first-occurrence order.
+     * Indexes address this filtered snapshot and are for immediate enumeration only, not persistent action identifiers.
+     * @param editor_frame Live primary Eeschema/PCB editor-frame handle belonging to this KIFACE.
+     * @return Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is
+     * valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the
+     * GUI thread.
+     */
+    int32_t (*ui_action_get_count)(uint64_t editor_frame);
+    /**
+     * @brief Copy one registered native action's inline metadata by index.
+     * @details The action name and optional action-group name are copied as complete UTF-8 strings; an action without
+     * a group returns an empty group string. All other metadata is copied into KUA_UiActionDescriptor. The caller
+     * must set descriptor->struct_size to at least sizeof(KUA_UiActionDescriptor). A too-small buffer or invalid
+     * descriptor does not modify any output. This function intentionally omits non-inline translated menu labels,
+     * tooltips/descriptions, ki::any parameters, native pointers, execution and toolbar mutation.
+     * @param editor_frame Live primary Eeschema/PCB editor-frame handle belonging to this KIFACE.
+     * @param index Zero-based index in the current filtered KIFACE::GetActions() snapshot (null entries and duplicate pointers are ignored).
+     * @param descriptor Caller-owned output descriptor with struct_size initialized.
+     * @param action_name Buffer receiving the UTF-8 action name; must fit the complete string and NUL terminator.
+     * @param action_name_capacity Capacity of action_name in bytes, including NUL.
+     * @param action_group Buffer receiving the UTF-8 action-group name or an empty string when no group is set.
+     * @param action_group_capacity Capacity of action_group in bytes, including NUL.
+     * @return Returns 1 after copying one descriptor and both UTF-8 strings, 0 when the index is outside the
+     * current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs,
+     * insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on
+     * failure.
+     */
+    int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
+                                        char* action_name, uint32_t action_name_capacity, char* action_group,
+                                        uint32_t action_group_capacity);
 } KUA_HostApi;
 
 /**

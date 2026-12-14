@@ -414,6 +414,16 @@ _Static_assert(offsetof(KUA_HostApi, ui_document_focus_item) > offsetof(KUA_Host
                "Document focus must append after Symbol Editor open");
 _Static_assert(offsetof(KUA_HostApi, ui_document_focus_items) > offsetof(KUA_HostApi, ui_document_focus_item),
                "Multi-item focus must append after single-item focus");
+_Static_assert(offsetof(KUA_HostApi, ui_action_get_count) >
+                   offsetof(KUA_HostApi, ui_document_focus_items),
+               "Native action discovery must append after document focus operations");
+_Static_assert(offsetof(KUA_HostApi, ui_action_get_descriptor) > offsetof(KUA_HostApi, ui_action_get_count),
+               "Native action descriptor retrieval must follow action count");
+_Static_assert(offsetof(KUA_UiActionDescriptor, struct_size) == 0,
+               "Action descriptor must begin with caller-visible size");
+_Static_assert(KUA_UI_ACTION_SCOPE_CONTEXT == 1 && KUA_UI_ACTION_SCOPE_ACTIVE == 2 &&
+                   KUA_UI_ACTION_SCOPE_GLOBAL == 3,
+               "Native action scope values must match the pinned KiCad enum");
 
 int main(void)
 {

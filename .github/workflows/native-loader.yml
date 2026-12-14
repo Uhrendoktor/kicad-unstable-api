@@ -31,6 +31,7 @@ on:
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
       - feature/native-selection-mutation
+      - feature/native-action-descriptors
       - feature/document-focus-item
       - feature/document-focus-items
       - feature/native-canvas-input
@@ -123,6 +124,7 @@ jobs:
         github.ref == 'refs/heads/feature/native-selection-observer-api' ||
         github.ref == 'refs/heads/feature/symbol-editor-open-api' ||
         github.ref == 'refs/heads/feature/native-selection-mutation' ||
+        github.ref == 'refs/heads/feature/native-action-descriptors' ||
         github.ref == 'refs/heads/feature/document-focus-item' ||
         github.ref == 'refs/heads/feature/document-focus-items' ||
         github.ref == 'refs/heads/feature/native-canvas-input' ||
@@ -215,6 +217,7 @@ jobs:
          github.ref == 'refs/heads/feature/view-fit-bounds' ||
          github.ref == 'refs/heads/feature/native-selection-observer-api' ||
          github.ref == 'refs/heads/feature/native-selection-mutation' ||
+         github.ref == 'refs/heads/feature/native-action-descriptors' ||
          github.ref == 'refs/heads/feature/document-focus-item' ||
          github.ref == 'refs/heads/feature/document-focus-items' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||

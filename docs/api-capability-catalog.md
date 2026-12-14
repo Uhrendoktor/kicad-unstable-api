@@ -263,9 +263,24 @@ wxMenu. Unbinding removes only the matching handler object and ID, leaving unrel
 handlers intact. Editor close and extension shutdown disconnect outstanding KUA menu handlers before
 their callback state is released.
 
-Expose existing ACTION_MANAGER/toolbar methods where available: list/run registered actions, get a
-toolbar, add/delete/enable tool items and bind their native command events. Do not implement a new
-KUA action or hotkey framework.
+### Read-only native action descriptors
+
+Implemented on the in-process host ABI through the existing virtual `KIFACE::GetActions()` forwarding
+hook and inline `TOOL_ACTION` getters. Plugins can enumerate a copied action list and read each action's
+name, optional group, scope, registered/UI IDs, activation/notification flags, toolbar-state flags,
+build-specific bitmap enum ID and default/current primary/alternate hotkeys. The list is queried from
+the KIFACE associated with the validated primary editor frame. Null entries are skipped and duplicate
+pointers are emitted only once, preserving first-occurrence order; indexes address this filtered snapshot
+and remain transient enumeration positions, not persistent identifiers.
+
+This surface deliberately does not call `ACTION_MANAGER` registry methods or non-inline
+`TOOL_ACTION` label/tooltip/description getters. Native pointers, `ki::any` parameters, action
+dispatch and toolbar mutation remain unavailable until KiCad supplies a suitable extension dispatch
+bridge. The read-only snapshot does not constitute a plugin-owned action framework.
+
+Typed action execution, toolbar discovery/mutation and native command
+handoff remain deferred until a KiCad-owned dispatch bridge is available. Do not call hidden
+ACTION_MANAGER methods or implement a competing KUA action/hotkey framework.
 
 ## 6. AUI docking
 
