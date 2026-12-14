@@ -462,8 +462,7 @@ enum
 
 /**
  * @brief Input options for adding an existing native window to a wxAuiManager.
- * @details Use when an extension contributes a dockable panel or toolbar. Set struct_size to
- * sizeof(KUA_AuiPaneOptions); strings are UTF-8 and are consumed during the call.
+ * @details Use when an extension contributes a dockable panel or toolbar. Pass a fully initialized KUA_AuiPaneOptions value; strings are UTF-8 and are consumed during the call.
  */
 typedef struct KUA_AuiPaneOptions
 {
@@ -507,7 +506,7 @@ typedef enum KUA_AuiInsertLevel
 /**
  * @brief Basic value snapshot of a native AUI pane's state and docking position.
  * @details Use after pane creation or docking changes to inspect visibility, docking mode, flags and location without
- * exposing wxAuiPaneInfo storage. Set struct_size before calling the getter.
+ * exposing wxAuiPaneInfo storage. The getter writes the complete fixed v1 state structure.
  */
 typedef struct KUA_AuiPaneState
 {
@@ -544,8 +543,7 @@ typedef struct KUA_AuiPaneState
    denotes wxDefaultSize. Floating position is in screen pixels. */
 /**
  * @brief Extended value snapshot of AUI pane sizing, floating geometry and presentation flags.
- * @details Use when restoring or displaying detailed pane configuration. The struct is append-only; initialize
- * struct_size and read appended fields only when the returned size reaches those fields.
+ * @details Use when restoring or displaying detailed pane configuration. The fixed v1 structure contains all fields returned by this getter.
  */
 typedef struct KUA_AuiPaneDetails
 {
@@ -3107,8 +3105,7 @@ typedef struct KUA_HostApi
 
 /**
  * @brief Static descriptor exported by a native KUA extension module.
- * @details Return this descriptor from KUA_GetExtension for a supported ABI. The host validates abi_version,
- * struct_size and initialize before retaining the module; optional lifecycle callbacks may be NULL.
+ * @details Return this descriptor from KUA_GetExtension for a supported ABI. The host validates abi_version and initialize before retaining the module; optional lifecycle callbacks may be NULL.
  */
 typedef struct KUA_ExtensionApi
 {
