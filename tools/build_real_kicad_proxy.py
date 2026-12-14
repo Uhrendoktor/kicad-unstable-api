@@ -176,6 +176,7 @@ def main() -> int:
         repository_src = Path(__file__).resolve().parents[1] / "src"
         proxy_sources = [
             repository_src / "kiface_proxy.cpp",
+            repository_src / "ui_handle_registry.cpp",
             repository_src / "kiface_adapter.cpp",
             repository_src / "extension_runtime.cpp",
             repository_src / "module_loader.cpp",

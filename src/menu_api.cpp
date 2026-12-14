@@ -21,23 +21,6 @@ wxMenu* find_menu(uint64_t menu_handle) { return resolve_menu_handle(menu_handle
 
 wxMenuBar* find_menu_bar(uint64_t menu_bar_handle) { return resolve_menu_bar_handle(menu_bar_handle); }
 
-bool output_ranges_overlap(const void* first, size_t first_size, const void* second, size_t second_size)
-{
-    if (!first || !second || first_size == 0 || second_size == 0)
-        return false;
-
-    const std::uintptr_t first_begin = reinterpret_cast<std::uintptr_t>(first);
-    const std::uintptr_t second_begin = reinterpret_cast<std::uintptr_t>(second);
-    const std::uintptr_t maximum = std::numeric_limits<std::uintptr_t>::max();
-
-    if (first_size > maximum - first_begin || second_size > maximum - second_begin)
-        return true;
-
-    const std::uintptr_t first_end = first_begin + first_size;
-    const std::uintptr_t second_end = second_begin + second_size;
-    return first_begin < second_end && second_begin < first_end;
-}
-
 std::string wx_to_utf8(const wxString& value)
 {
     const wxScopedCharBuffer utf8 = value.utf8_str();
@@ -236,16 +219,16 @@ int32_t ui_menu_get_item_details(uint64_t menu_handle, uint32_t index, int32_t* 
 
     for (size_t i = 0; i < 5; ++i) {
         for (size_t j = i + 1; j < 5; ++j) {
-            if (output_ranges_overlap(scalar_outputs[i], scalar_sizes[i], scalar_outputs[j], scalar_sizes[j]))
+            if (detail::output_ranges_overlap(scalar_outputs[i], scalar_sizes[i], scalar_outputs[j], scalar_sizes[j]))
                 return -1;
         }
 
-        if (output_ranges_overlap(scalar_outputs[i], scalar_sizes[i], label, label_capacity) ||
-            output_ranges_overlap(scalar_outputs[i], scalar_sizes[i], help, help_capacity))
+        if (detail::output_ranges_overlap(scalar_outputs[i], scalar_sizes[i], label, label_capacity) ||
+            detail::output_ranges_overlap(scalar_outputs[i], scalar_sizes[i], help, help_capacity))
             return -1;
     }
 
-    if (output_ranges_overlap(label, label_capacity, help, help_capacity))
+    if (detail::output_ranges_overlap(label, label_capacity, help, help_capacity))
         return -1;
 
     wxMenu* menu = find_menu(menu_handle);

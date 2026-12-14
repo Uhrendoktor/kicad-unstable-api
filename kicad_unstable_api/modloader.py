@@ -30,6 +30,7 @@ import shutil
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
@@ -38,6 +39,116 @@ MANIFEST_NAME = ".kicad-unstable-api-install.json"
 
 class ModloaderError(RuntimeError):
     """Raised when a KIFACE file transaction cannot be completed safely."""
+
+
+class ManifestError(ValueError):
+    """Raised when a KIFACE installation manifest is malformed."""
+
+
+@dataclass(frozen=True, slots=True)
+class KuaModuleRecord:
+    """One KIFACE proxy and its preserved original."""
+
+    module: str
+    target: str
+    backup: str
+    proxy_source: str
+    original_sha256: str
+    proxy_sha256: str
+
+    @classmethod
+    def from_payload(cls, payload: object) -> "KuaModuleRecord":
+        if not isinstance(payload, dict):
+            raise ManifestError("KUA manifest contains an invalid module record.")
+
+        def required_string(key: str) -> str:
+            value = payload.get(key)
+            if not isinstance(value, str) or not value:
+                raise ManifestError(f"KUA module record has an invalid {key!r} field.")
+            return value
+
+        module = required_string("module")
+        target = required_string("target")
+        backup = required_string("backup")
+        proxy_source = required_string("proxy_source")
+        original_hash = required_string("original_sha256")
+        proxy_hash = required_string("proxy_sha256")
+
+        if module not in {"_eeschema", "_pcbnew"}:
+            raise ManifestError(f"Unsupported module in KUA manifest: {module!r}")
+        for key, value in (("original_sha256", original_hash), ("proxy_sha256", proxy_hash)):
+            if len(value) != 64 or any(character not in "0123456789abcdef" for character in value):
+                raise ManifestError(f"KUA module record has an invalid {key!r} digest.")
+        if not Path(proxy_source).is_absolute() or chr(0) in proxy_source:
+            raise ManifestError("KUA module record has an invalid proxy source.")
+        return cls(module, target, backup, proxy_source, original_hash, proxy_hash)
+
+    def to_payload(self) -> dict[str, str]:
+        return {
+            "module": self.module,
+            "target": self.target,
+            "backup": self.backup,
+            "proxy_source": self.proxy_source,
+            "original_sha256": self.original_sha256,
+            "proxy_sha256": self.proxy_sha256,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class KuaInstallManifest:
+    """Canonical validated representation of the KUA KIFACE installation manifest."""
+
+    schema: int
+    suffix: str
+    modules: tuple[KuaModuleRecord, ...]
+    kua_version: str | None = None
+
+    @classmethod
+    def from_payload(cls, payload: object) -> "KuaInstallManifest":
+        if not isinstance(payload, dict) or payload.get("state") != "installed":
+            raise ManifestError("KUA installation manifest is not in the installed state.")
+
+        schema = payload.get("schema")
+        suffix = payload.get("suffix")
+        raw_modules = payload.get("modules")
+        version = payload.get("kua_version")
+        if type(schema) is not int or schema not in {1, 2}:
+            raise ManifestError("Unsupported KUA installation manifest schema.")
+        if (
+            not isinstance(suffix, str)
+            or not suffix.startswith(".")
+            or len(suffix) < 2
+            or any(character in suffix for character in ("/", chr(92), chr(0)))
+        ):
+            raise ManifestError("KUA installation manifest has an invalid suffix.")
+        if not isinstance(raw_modules, list) or not raw_modules:
+            raise ManifestError("KUA installation manifest has no module records.")
+        if version is not None and (not isinstance(version, str) or not version):
+            raise ManifestError("KUA installation manifest has an invalid KUA version.")
+
+        modules = tuple(KuaModuleRecord.from_payload(item) for item in raw_modules)
+        names = [module.module for module in modules]
+        if len(set(names)) != len(names):
+            raise ManifestError("KUA installation manifest contains duplicate modules.")
+        for module in modules:
+            if module.target != f"{module.module}{suffix}":
+                raise ManifestError("KUA manifest target does not match its module and suffix.")
+            if module.backup != f"{module.module}.original{suffix}":
+                raise ManifestError("KUA manifest backup does not match its module and suffix.")
+        return cls(schema, suffix, modules, version)
+
+    def to_payload(self) -> dict[str, object]:
+        return {
+            "schema": self.schema,
+            "state": "installed",
+            "suffix": self.suffix,
+            "modules": [module.to_payload() for module in self.modules],
+            "kua_version": self.kua_version,
+        }
+
+    @property
+    def modules_by_name(self) -> dict[str, KuaModuleRecord]:
+        return {module.module: module for module in self.modules}
 
 
 def sha256(path: Path) -> str:
@@ -119,61 +230,12 @@ def _read_install_manifest(path: Path) -> dict:
 
 
 def _validate_install_manifest(payload: dict, path: Path) -> dict:
-    """Validate state records before using any manifest-supplied file paths."""
-    schema = payload.get("schema")
-    if type(schema) is not int or schema != 1:
-        raise ModloaderError(f"Unsupported KUA installation manifest schema at {path}.")
-    if payload.get("state") != "installed":
-        raise ModloaderError(f"KUA installation manifest is not in the installed state: {path}")
-
-    suffix = payload.get("suffix")
-    if (
-        not isinstance(suffix, str)
-        or not suffix.startswith(".")
-        or len(suffix) < 2
-        or any(character in suffix for character in ("/", chr(92), chr(0)))
-    ):
-        raise ModloaderError(f"KUA installation manifest has an invalid suffix: {path}")
-
-    modules = payload.get("modules")
-    if not isinstance(modules, list) or not modules:
-        raise ModloaderError(f"KUA installation manifest has no module records: {path}")
-
-    seen: set[str] = set()
-    for item in modules:
-        if not isinstance(item, dict):
-            raise ModloaderError(
-                f"KUA installation manifest has an invalid module record: {path}"
-            )
-        module = item.get("module")
-        if not isinstance(module, str) or module not in {"_eeschema", "_pcbnew"}:
-            raise ModloaderError(f"KUA installation manifest has an invalid module: {path}")
-        if module in seen:
-            raise ModloaderError(f"KUA installation manifest contains duplicate modules: {path}")
-        seen.add(module)
-        if item.get("target") != f"{module}{suffix}":
-            raise ModloaderError(f"KUA installation manifest has an unsafe target path: {path}")
-        if item.get("backup") != f"{module}.original{suffix}":
-            raise ModloaderError(f"KUA installation manifest has an unsafe backup path: {path}")
-        proxy_source = item.get("proxy_source")
-        if (
-            not isinstance(proxy_source, str)
-            or not proxy_source
-            or chr(0) in proxy_source
-            or not Path(proxy_source).is_absolute()
-        ):
-            raise ModloaderError(f"KUA installation manifest has an invalid proxy source: {path}")
-        for key in ("original_sha256", "proxy_sha256"):
-            digest = item.get(key)
-            if (
-                not isinstance(digest, str)
-                or len(digest) != 64
-                or any(character not in "0123456789abcdef" for character in digest)
-            ):
-                raise ModloaderError(
-                    f"KUA installation manifest has an invalid {key}: {path}"
-                )
-    return payload
+    """Validate state records while preserving the original serialized payload."""
+    try:
+        KuaInstallManifest.from_payload(payload)
+        return payload
+    except ManifestError as exc:
+        raise ModloaderError(f"Invalid KUA installation manifest at {path}: {exc}") from exc
 
 def install(
     install_dir: Path,
