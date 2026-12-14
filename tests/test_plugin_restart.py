@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from kicad_unstable_api import _plugin_restart
+from kicad_unstable_api import _plugin_linux_window_control
 from kicad_unstable_api._plugin_process import HostProcessSet
 
 
