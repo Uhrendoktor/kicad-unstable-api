@@ -139,51 +139,294 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 
 ## Extension services
 
-Native extensions can expose versioned C function tables to other loaded extensions through the host-managed service registry. This is in-process communication; it is not IPC and does not expose KiCad or wxWidgets C++ objects.
+The service registry lets one native extension publish a C function table and lets another loaded extension discover and use it. It is an in-process code API, not IPC, shared application state or a KiCad/wxWidgets C++ ABI. All registry calls, availability callbacks and service functions in this initial implementation run on the editor GUI thread.
 
-A provider publishes a service with `service_register(host->user_data, service_id, version, api, api_size)`. Service identifiers are unique, case-sensitive ASCII strings of at most 127 bytes containing letters, digits, dot, underscore or hyphen. Use reverse-DNS-style names (for example, `org.example.hotkeys`) to avoid collisions between independently maintained extensions. Only one provider can publish a given identifier at a time. The provider owns its API table and must keep it valid until the registration is withdrawn. A consumer using `service_find` without `service_observe` must use the borrowed pointer immediately on the GUI thread and must not retain it across event-loop dispatch.
+Service identifiers are case-sensitive ASCII names of at most 127 bytes containing only letters, digits, dot, underscore or hyphen. Prefer reverse-DNS-style IDs, such as `org.example.metrics`, to avoid collisions. Only one provider can register a given ID at a time. A provider owns its table and its backing state; it must keep both alive until its registration has been withdrawn and all UNAVAILABLE callbacks have returned.
 
-A consumer subscribes to both the current state and future availability transitions:
+### 1. Define the service contract once
+
+Put the service-specific C type in a small header shared by the provider and consumer modules. The service version is supplied separately to `service_register` and the version range used by the consumer. The `struct_size` field allows a consumer to check the table layout before reading its function pointers.
 
 ```c
-static const KUA_HotkeyServiceV1* g_hotkeys;
-static uint64_t g_hotkey_subscription;
+/* example_metrics_service.h - shared by both extension modules */
+#ifndef EXAMPLE_METRICS_SERVICE_H
+#define EXAMPLE_METRICS_SERVICE_H
 
-static void on_hotkey_service(uint32_t event_kind, uint64_t registration,
-                              uint32_t service_version, const void* service_api,
-                              uint32_t service_api_size, void* user_data)
+#include <stdint.h>
+
+typedef struct ExampleMetricsServiceV1
 {
-    (void) registration;
+    uint32_t struct_size;
+    int32_t (*add)(const char* counter, int64_t delta);
+    int64_t (*read)(const char* counter);
+} ExampleMetricsServiceV1;
+
+#define EXAMPLE_METRICS_SERVICE_ID "org.example.metrics"
+#define EXAMPLE_METRICS_SERVICE_VERSION 1u
+
+#endif
+```
+
+This struct is an example extension-owned contract; KUA does not define `ExampleMetricsServiceV1`. For an incompatible function signature or semantic change, publish a new service version and keep consumers' accepted version ranges explicit. When appending optional members without changing the existing contract, preserve the old prefix and update `struct_size`; consumers must check the reported byte size and the table's own `struct_size` before reading appended members.
+
+The examples below use the repository's `KUA_DEFINE_PLUGIN_WITH_INIT` helper. `KUA_HAS_HOST_FIELD` checks the append-only `KUA_HostApi` size before reading a member; always also check that the corresponding function pointer is non-NULL.
+
+```c
+#include <stddef.h>
+
+#define KUA_HAS_HOST_FIELD(host, field) \
+    ((host) != NULL && \
+     (host)->struct_size >= offsetof(KUA_HostApi, field) + sizeof((host)->field))
+```
+
+### 2. Provider: implement, register and withdraw the service
+
+The provider creates its implementation first, then registers a pointer to a static table. The returned token belongs to that provider and is the only token it may use to withdraw this registration.
+
+```c
+#include <kicad_unstable_api/plugin_metadata.h>
+
+#include <limits.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#include "example_metrics_service.h"
+
+#define KUA_HAS_HOST_FIELD(host, field) \
+    ((host) != NULL && \
+     (host)->struct_size >= offsetof(KUA_HostApi, field) + sizeof((host)->field))
+
+static const KUA_HostApi* g_host;
+static uint64_t g_registration;
+static int64_t g_total;
+
+static int32_t metrics_add(const char* counter, int64_t delta)
+{
+    if (counter == NULL || strcmp(counter, "total") != 0)
+        return -1;
+    if ((delta > 0 && g_total > INT64_MAX - delta) ||
+        (delta < 0 && g_total < INT64_MIN - delta))
+        return -1;
+
+    g_total += delta;
+    return 1;
+}
+
+static int64_t metrics_read(const char* counter)
+{
+    if (counter == NULL || strcmp(counter, "total") != 0)
+        return -1;
+    return g_total;
+}
+
+static const ExampleMetricsServiceV1 g_metrics_api = {
+    (uint32_t) sizeof(ExampleMetricsServiceV1),
+    metrics_add,
+    metrics_read
+};
+
+static int32_t initialize(const KUA_HostApi* host)
+{
+    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 ||
+        !KUA_HAS_HOST_FIELD(host, service_register) ||
+        !KUA_HAS_HOST_FIELD(host, service_unregister) ||
+        host->service_register == NULL || host->service_unregister == NULL)
+        return 0;
+
+    g_host = host;
+    g_registration = host->service_register(
+        host->user_data,
+        EXAMPLE_METRICS_SERVICE_ID,
+        EXAMPLE_METRICS_SERVICE_VERSION,
+        &g_metrics_api,
+        (uint32_t) sizeof(g_metrics_api));
+
+    if (g_registration == 0) {
+        g_host = NULL;
+        return 0; /* Invalid input, duplicate service ID or unavailable host context. */
+    }
+
+    return 1;
+}
+
+/* Call this on the GUI thread to stop publishing before provider state is released. */
+static int32_t stop_publishing(void)
+{
+    int32_t result;
+
+    if (g_host == NULL || g_registration == 0)
+        return -1;
+
+    result = g_host->service_unregister(g_host->user_data, g_registration);
+    if (result == 1)
+        g_registration = 0; /* All matching consumers have received UNAVAILABLE. */
+
+    return result;
+}
+
+static void shutdown(void)
+{
+    /* KUA already withdrew this extension's registrations before calling shutdown. */
+    g_registration = 0;
+    g_host = NULL;
+}
+
+KUA_DEFINE_PLUGIN_WITH_INIT(initialize, 0, 0, shutdown);
+```
+
+Call `stop_publishing()` when the provider is deliberately disabling the service before extension shutdown. Release or replace provider-owned state only after it returns `1`. A return of `0` means the token is not currently registered by this owner; `-1` indicates invalid input, an unavailable owner context or a GUI-thread violation. KUA automatically withdraws any remaining registrations immediately before the provider's `shutdown` callback, so do not try to unregister the same token again from that callback.
+
+### 3. Consumer: observe availability and use the service
+
+A consumer should normally subscribe when it needs to keep a service pointer. `service_observe` reports the current state as well as future transitions: when a compatible provider is already registered, AVAILABLE is called synchronously before `service_observe` returns. Therefore the callback must not assume the caller has stored the returned subscription token yet.
+
+```c
+#include <kicad_unstable_api/plugin_metadata.h>
+
+#include <stddef.h>
+#include <stdint.h>
+
+#include "example_metrics_service.h"
+
+#define KUA_HAS_HOST_FIELD(host, field) \
+    ((host) != NULL && \
+     (host)->struct_size >= offsetof(KUA_HostApi, field) + sizeof((host)->field))
+
+static const KUA_HostApi* g_host;
+static const ExampleMetricsServiceV1* g_metrics; /* Borrowed; never free this pointer. */
+static uint64_t g_provider_registration;
+static uint64_t g_subscription;
+
+static void on_metrics_availability(uint32_t event_kind, uint64_t registration,
+                                    uint32_t service_version, const void* service_api,
+                                    uint32_t service_api_size, void* user_data)
+{
     (void) user_data;
 
-    if (event_kind == KUA_EXTENSION_SERVICE_AVAILABLE &&
-        service_version == 1 &&
-        service_api_size >= sizeof(KUA_HotkeyServiceV1))
-        g_hotkeys = (const KUA_HotkeyServiceV1*) service_api;
-    else if (event_kind == KUA_EXTENSION_SERVICE_UNAVAILABLE)
-        g_hotkeys = NULL;
+    if (event_kind == KUA_EXTENSION_SERVICE_AVAILABLE) {
+        const ExampleMetricsServiceV1* candidate;
+
+        /* Clear any previous view before validating this availability event. */
+        g_metrics = NULL;
+        g_provider_registration = 0;
+
+        if (service_version != EXAMPLE_METRICS_SERVICE_VERSION ||
+            service_api == NULL || service_api_size < sizeof(ExampleMetricsServiceV1))
+            return;
+
+        candidate = (const ExampleMetricsServiceV1*) service_api;
+        if (candidate->struct_size < sizeof(*candidate) ||
+            candidate->add == NULL || candidate->read == NULL)
+            return;
+
+        g_metrics = candidate;
+        g_provider_registration = registration;
+    } else if (event_kind == KUA_EXTENSION_SERVICE_UNAVAILABLE &&
+               registration == g_provider_registration) {
+        /* The provider is about to release its table/state. Stop using the pointer now. */
+        g_metrics = NULL;
+        g_provider_registration = 0;
+    }
 }
 
 static int32_t initialize(const KUA_HostApi* host)
 {
-    g_hotkey_subscription = host->service_observe(
-        host->user_data, "org.example.hotkeys", 1, 1,
-        on_hotkey_service, NULL);
-    if (!g_hotkey_subscription)
+    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 ||
+        !KUA_HAS_HOST_FIELD(host, service_observe) ||
+        !KUA_HAS_HOST_FIELD(host, service_unobserve) ||
+        !KUA_HAS_HOST_FIELD(host, service_find) ||
+        host->service_observe == NULL || host->service_unobserve == NULL ||
+        host->service_find == NULL)
         return 0;
 
-    /* AVAILABLE may already have run synchronously inside service_observe. */
+    g_host = host;
+    g_subscription = host->service_observe(
+        host->user_data,
+        EXAMPLE_METRICS_SERVICE_ID,
+        EXAMPLE_METRICS_SERVICE_VERSION,
+        EXAMPLE_METRICS_SERVICE_VERSION,
+        on_metrics_availability,
+        NULL);
+
+    if (g_subscription == 0) {
+        g_host = NULL;
+        return 0;
+    }
+
+    /* If the provider already exists, g_metrics was set inside service_observe above. */
     return 1;
 }
+
+/* Use the retained pointer only while the matching registration is AVAILABLE. */
+static int64_t read_observed_total(void)
+{
+    if (g_metrics == NULL)
+        return -1; /* Service currently unavailable or incompatible. */
+
+    return g_metrics->read("total");
+}
+
+/* One-shot alternative: use service_find and consume the borrowed pointer immediately. */
+static int64_t read_total_once(const KUA_HostApi* host)
+{
+    uint64_t registration = 0;
+    uint32_t version = 0;
+    uint32_t api_size = 0;
+    const void* service_api = NULL;
+    int32_t found;
+    const ExampleMetricsServiceV1* api;
+
+    if (host == NULL || host->service_find == NULL)
+        return -1;
+
+    found = host->service_find(host->user_data, EXAMPLE_METRICS_SERVICE_ID,
+                               EXAMPLE_METRICS_SERVICE_VERSION,
+                               EXAMPLE_METRICS_SERVICE_VERSION,
+                               &registration, &version, &service_api, &api_size);
+    if (found != 1 || version != EXAMPLE_METRICS_SERVICE_VERSION ||
+        service_api == NULL || api_size < sizeof(ExampleMetricsServiceV1))
+        return -1;
+
+    api = (const ExampleMetricsServiceV1*) service_api;
+    if (api->struct_size < sizeof(*api) || api->read == NULL)
+        return -1;
+
+    return api->read("total"); /* Do not retain api beyond this same-thread call. */
+}
+
+static void shutdown(void)
+{
+    if (g_host != NULL && g_subscription != 0) {
+        int32_t result = g_host->service_unobserve(g_host->user_data, g_subscription);
+        if (result == 1)
+            g_subscription = 0;
+    }
+
+    g_metrics = NULL;
+    g_provider_registration = 0;
+    g_subscription = 0;
+    g_host = NULL;
+}
+
+KUA_DEFINE_PLUGIN_WITH_INIT(initialize, 0, 0, shutdown);
 ```
 
-`KUA_HotkeyServiceV1` above represents a service-specific C struct defined by the provider, not a KUA built-in type. Service tables should start with a `struct_size` field and define their own versioned, C-compatible function signatures. Consumers must check the reported size before accessing appended service fields and must not pass KiCad/wxWidgets C++ objects through the table. The host rejects service tables larger than 1 MiB.
+Use `read_observed_total()` from a GUI-thread callback while `g_metrics` is non-NULL. The observer keeps the pointer's lifetime tracked: UNAVAILABLE clears it before the provider releases its table. If the consumer only needs one synchronous call, `read_total_once()` demonstrates the `service_find` path without storing the borrowed pointer. A `service_find` result is not safe to retain across event-loop dispatch unless the consumer has an observer for the same service/version range.
 
-Service availability callbacks are synchronous on the editor GUI thread. When a compatible provider is already registered, `service_observe` invokes AVAILABLE before returning its subscription token; when no provider is present, a later registration invokes AVAILABLE. In either case, provider withdrawal invokes UNAVAILABLE before releasing provider-owned state. The callback can therefore run before the caller has stored the subscription token. Notification callbacks may be nested: when a service is registered or withdrawn from inside another availability callback, the resulting notifications are dispatched reentrantly before the nested registry operation returns. Callbacks should tolerate nested invocation and avoid assuming a flat dispatch stack. Keep callbacks short and non-blocking; do not hold locks that another extension's service implementation may need. Consumers must clear their borrowed API pointer during UNAVAILABLE. All service-registry host calls and service API calls are GUI-thread-only in this initial implementation.
+Call `service_unobserve` before releasing callback `user_data` or state referenced by the callback. It returns `1` when removed, `0` for an unknown/foreign token and `-1` for invalid input, unavailable host context or a call off the GUI thread. KUA also removes an extension's remaining subscriptions after its `shutdown` callback returns.
 
-The host automatically withdraws all services owned by an extension before invoking its `shutdown` callback, then removes that extension's subscriptions after the callback returns. Failed initialization also rolls back registrations and subscriptions. Extensions may explicitly unregister or unobserve earlier. Calls from one extension cannot unregister another extension's registration or subscription.
+### Availability, reentrancy and ownership rules
 
-Service operations are synchronous direct C calls. The registry does not marshal service-specific calls, define the provider's internal threading model, or sandbox native extensions. A provider should document each service function's thread and lifetime contract. Optional service availability is supported; manifest dependency declarations, load ordering and a general event bus are not part of this initial implementation.
+- AVAILABLE contains the provider's borrowed API pointer and its byte size. UNAVAILABLE contains a NULL pointer and zero size. Consumers must stop using the borrowed pointer inside UNAVAILABLE.
+- Callbacks are synchronous on the editor GUI thread. They may be reentrant: registering or withdrawing another service inside a callback can invoke nested availability callbacks before the nested registry operation returns. Do not assume a flat callback stack.
+- Keep callbacks short and non-blocking. Do not hold locks that a provider's service implementation or another callback may need.
+- Keep the callback and its `user_data` valid until `service_unobserve` returns or the extension's shutdown callback has completed. An already-running callback is allowed to return; observers removed before their turn are skipped.
+- A provider may withdraw only its own registration, and a consumer may remove only its own subscription. Tokens are opaque; do not inspect or synthesize them.
+- API table pointers are borrowed, not copied or freed by KUA. The provider owns the table and all implementation state it references until UNAVAILABLE has returned.
+- Service API functions and all registry functions are GUI-thread-only. A service function called on the wrong thread must not access the provider's GUI-owned state.
+- KUA automatically withdraws a provider's registrations before its `shutdown` callback and removes its subscriptions after that callback. Failed initialization rolls back registrations and subscriptions as well.
+- This registry discovers optional code services; it does not impose manifest dependencies, deterministic extension load order, a general event bus or IPC.
 
 ## Threading and callbacks
 
