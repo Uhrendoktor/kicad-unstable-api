@@ -81,11 +81,11 @@ def confirm_kicad_restart(operation: str) -> bool:
     leaves KiCad running and does not create a worker request.
     """
     message = (
-        f"KUA needs to {operation} its native KiCad files.\\n\\n"
+        f"KUA needs to {operation} its native KiCad files.\n\n"
         "Save your work. If you continue, KUA will request a normal close of "
         "all KiCad windows from this installation. KiCad's own save prompts "
         "will remain available. After every affected KiCad process exits and "
-        "the file update succeeds, KUA will restart the KiCad project manager.\\n\\n"
+        "the file update succeeds, KUA will restart the KiCad project manager.\n\n"
         "Restart KiCad now?"
     )
     if os.name == "nt":
@@ -103,16 +103,16 @@ def confirm_kicad_restart(operation: str) -> bool:
 
     if sys.platform == "darwin":
         script = (
-            "on run argv\\n"
-            "  set promptText to item 1 of argv\\n"
-            "  try\\n"
+            "on run argv\n"
+            "  set promptText to item 1 of argv\n"
+            "  try\n"
             "    set answer to display dialog promptText with title "
             '"Restart KiCad" buttons {"Cancel", "Restart KiCad"} '
-            'default button "Cancel" cancel button "Cancel"\\n'
-            '    return button returned of answer\\n'
-            "  on error number -128\\n"
-            '    return "Cancel"\\n'
-            "  end try\\n"
+            'default button "Cancel" cancel button "Cancel"\n'
+            '    return button returned of answer\n'
+            "  on error number -128\n"
+            '    return "Cancel"\n'
+            "  end try\n"
             "end run"
         )
         try:
@@ -312,16 +312,16 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
 
     if sys.platform == "darwin":
         script = (
-            "on run argv\\n"
-            "  tell application \\"System Events\\"\\n"
-            "    repeat with rawPid in argv\\n"
-            "      set targetPid to rawPid as integer\\n"
-            "      try\\n"
-            "        set targetProcess to first application process whose unix id is targetPid\\n"
-            "        tell targetProcess to quit\\n"
-            "      end try\\n"
-            "    end repeat\\n"
-            "  end tell\\n"
+            "on run argv\n"
+            "  tell application \"System Events\"\n"
+            "    repeat with rawPid in argv\n"
+            "      set targetPid to rawPid as integer\n"
+            "      try\n"
+            "        set targetProcess to first application process whose unix id is targetPid\n"
+            "        tell targetProcess to quit\n"
+            "      end try\n"
+            "    end repeat\n"
+            "  end tell\n"
             "end run"
         )
         result = subprocess.run(
