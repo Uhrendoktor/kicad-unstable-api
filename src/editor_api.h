@@ -12,6 +12,8 @@ struct EditorFrameAccess
     // View operations must check both pointers and validate canvas->GetView().
     void* canvas{};
     void* view{};
+    void* kiway{};
+    bool standalone{};
 };
 
 // The proxy runtime remains the owner of the handle registry and shutdown gate.
@@ -39,6 +41,7 @@ int32_t ui_selection_set_item_selected(uint64_t editor_frame_handle, const char*
 int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path);
 int32_t ui_document_focus_item(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
                                const char* item_uuid, double margin_fraction);
+int32_t ui_cross_probe_highlight_net(uint64_t editor_frame_handle, const char* net_name);
 
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,
                          double* world_x, double* world_y);
