@@ -25,6 +25,7 @@ on:
       - feature/native-view-zoom-pan
       - feature/native-menu-item-snapshot
       - feature/symbol-editor-frame-discovery
+      - feature/symbol-editor-open-api
       - feature/selection-item-bounds
       - feature/selection-identity-validation
       - feature/view-fit-bounds
@@ -118,6 +119,7 @@ jobs:
         github.ref == 'refs/heads/fix/main-clang-format' ||
         github.ref == 'refs/heads/fix/format-check-authored-lines' ||
         github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+        github.ref == 'refs/heads/feature/symbol-editor-open-api' ||
         github.ref == 'refs/heads/feature/native-selection-mutation' ||
         github.ref == 'refs/heads/feature/native-canvas-input' ||
         github.ref == 'refs/heads/test/canvas-pointer-enter-leave-smoke') &&
@@ -175,6 +177,10 @@ jobs:
   real-kicad-linux:
     if: >-
       (github.event_name == 'workflow_dispatch' && inputs.full_editor_validation) ||
+      (github.event_name == 'pull_request' &&
+       (github.event.pull_request.head.ref == 'feature/native-canvas-input' ||
+        github.event.pull_request.head.ref == 'test/canvas-pointer-enter-leave-smoke' ||
+        github.event.pull_request.head.ref == 'feature/symbol-editor-open-api')) ||
       (github.event_name == 'push' &&
        (
          github.ref == 'refs/heads/test/graceful-kiface-shutdown' ||
@@ -197,6 +203,7 @@ jobs:
          github.ref == 'refs/heads/feature/native-view-zoom-pan' ||
          github.ref == 'refs/heads/feature/native-menu-item-snapshot' ||
          github.ref == 'refs/heads/feature/symbol-editor-frame-discovery' ||
+         github.ref == 'refs/heads/feature/symbol-editor-open-api' ||
          github.ref == 'refs/heads/feature/selection-item-bounds' ||
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
          github.ref == 'refs/heads/feature/view-fit-bounds' ||

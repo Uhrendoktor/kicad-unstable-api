@@ -370,9 +370,9 @@ Expose KiCad accessors through typed requests and opaque handles.
 
 ### Symbol Editor lifecycle
 
-**Partially implemented:** KUA now emits `KUA_EDITOR_SYMBOL_EDITOR` for the native `FRAME_SCH_SYMBOL_EDITOR` KIWAY player, registers its top-level window as an independent opaque UI root, and permits generic window/class/top-level enumeration and lifecycle observation. The primary Eeschema/PCB document, selection and GAL accessors remain restricted to their actual primary `EDA_DRAW_FRAME` roots. The exact-source Eeschema smoke opens/reuses the native player through the public KIWAY API and verifies root-handle and observer invalidation on close.
+**Partially implemented:** KUA emits `KUA_EDITOR_SYMBOL_EDITOR` for the native `FRAME_SCH_SYMBOL_EDITOR` KIWAY player, registers its top-level window as an independent opaque UI root, and permits generic window/class/top-level enumeration and lifecycle observation. The append-only `ui_symbol_editor_open(eeschema_frame)` host operation now opens or activates that project's native player, returns its stable root handle, and reuses the same handle on repeated calls. It is GUI-thread-only and rejects PCB, stale, child-window and foreign handles. The primary Eeschema/PCB document, selection and GAL accessors remain restricted to their actual primary `EDA_DRAW_FRAME` roots.
 
-Still open: a KUA-owned open/activate API, exact `LIB_ID` load request, confirmed loaded-symbol identity, save/unsaved result semantics, document-changed/saved notifications and editor lifecycle observation callbacks beyond generic wxWindow lifecycle events. Do not call hidden `SYMBOL_EDIT_FRAME` methods or retain a `KIWAY*` across callbacks.
+Still open: exact `LIB_ID` loading, confirmation of the loaded library item identity, save/unsaved result semantics, document-changed/saved notifications and project-switch isolation tests. Generic window observers provide close/destroy events; no native Symbol Editor C++ object or `KIWAY*` is exposed across the C ABI. Do not call hidden `SYMBOL_EDIT_FRAME` methods.
 
 The source-backed wrapper sequence and remaining save/unsaved limitations are documented in [`docs/symbol-editor-lifecycle-proposal.md`](symbol-editor-lifecycle-proposal.md). This completes only the initial frame-discovery/identity slice; the other #31 Symbol Editor requirements remain open.
 

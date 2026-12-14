@@ -382,6 +382,8 @@ static uint64_t bind_property_grid_changing_event(
     return grid != 0 && callback != NULL ? grid : 0;
 }
 
+static uint64_t open_symbol_editor(uint64_t eeschema_frame) { return eeschema_frame == 7u ? 9u : 0u; }
+
 static void extension_shutdown(void)
 {
 }
@@ -397,6 +399,8 @@ _Static_assert(offsetof(KUA_HostApi, ui_selection_set_item_selected) >
                "Selection mutation must append after all current host APIs");
 _Static_assert(offsetof(KUA_HostApi, ui_selection_clear) > offsetof(KUA_HostApi, ui_selection_set_item_selected),
                "Selection clear must append after selection mutation");
+_Static_assert(offsetof(KUA_HostApi, ui_symbol_editor_open) > offsetof(KUA_HostApi, ui_selection_clear),
+               "Symbol Editor open must append after selection mutation");
 
 int main(void)
 {
@@ -409,6 +413,7 @@ int main(void)
     host.post_to_gui = &post_to_gui;
     host.overlay_create = &overlay_create;
     host.ui_property_grid_bind_changing_event = &bind_property_grid_changing_event;
+    host.ui_symbol_editor_open = &open_symbol_editor;
 
     editor.struct_size = (uint32_t) sizeof(editor);
     editor.editor_kind = KUA_EDITOR_SCHEMATIC;
@@ -423,6 +428,9 @@ int main(void)
     if (host.ui_property_grid_bind_changing_event(
             7u, &approve_property_grid_change, NULL) != 7u)
         return 4;
+
+    if (host.ui_symbol_editor_open(7u) != 9u || host.ui_symbol_editor_open(0u) != 0u)
+        return 5;
 
     if (host.post_to_gui(&noop_callback, NULL) != 1)
         return 2;

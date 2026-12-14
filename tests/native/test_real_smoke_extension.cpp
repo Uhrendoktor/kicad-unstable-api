@@ -185,7 +185,7 @@ int initialize(const KUA_HostApi* host)
         !host->ui_document_get_identity || !host->ui_document_is_modified || !host->ui_selection_set_item_selected ||
         !host->ui_selection_clear || !host->ui_view_set_scale || !host->ui_view_set_center ||
         !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
-        !host->ui_property_grid_bind_changing_event) {
+        !host->ui_property_grid_bind_changing_event || !host->ui_symbol_editor_open) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -362,30 +362,34 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 #if defined(KUA_SMOKE_WITH_WX)
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
     if (ui_ok && context->editor_kind == KUA_EDITOR_SCHEMATIC && graceful_exit &&
-        std::strcmp(graceful_exit, "1") == 0 && wxTheApp && context->kiway) {
-        int32_t player_created = 0;
-        int32_t player_reused = 0;
-        int32_t player_shown = 0;
-        try {
-            auto* kiway = static_cast<KIWAY*>(context->kiway);
-            KIWAY_PLAYER* player = kiway->Player(FRAME_SCH_SYMBOL_EDITOR, true);
-            KIWAY_PLAYER* existing_player = kiway->Player(FRAME_SCH_SYMBOL_EDITOR, false);
-            player_created = player ? 1 : 0;
-            player_reused = player && existing_player == player ? 1 : 0;
-            if (player) {
-                player->Show();
-                player->Raise();
-                player_shown = player->IsShown() ? 1 : 0;
-            }
-        } catch (...) {
-            player_created = 0;
-        }
+        std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
+        const uint64_t first_handle = state.host && state.host->ui_symbol_editor_open
+                                          ? state.host->ui_symbol_editor_open(document_view.frame_window)
+                                          : 0;
+        const uint64_t second_handle = first_handle && state.host->ui_symbol_editor_open
+                                           ? state.host->ui_symbol_editor_open(document_view.frame_window)
+                                           : 0;
+        char symbol_class[128]{};
+        const int32_t class_read =
+            first_handle && state.host->ui_window_get_class_name
+                ? state.host->ui_window_get_class_name(first_handle, symbol_class, sizeof(symbol_class))
+                : -1;
+        // KiCad's editor-kind callback is authoritative; wx runtime class names may be base classes.
+        const bool class_name_available = class_read > 0 && symbol_class[0] != '\0';
+        const bool invalid_handle_rejected =
+            state.host && state.host->ui_symbol_editor_open && state.host->ui_symbol_editor_open(UINT64_MAX) == 0;
+        const bool player_created = first_handle != 0;
+        const bool player_reused = player_created && first_handle == second_handle;
+        state.symbol_editor_open_handle = first_handle;
 
-        char symbol_open_details[160]{};
-        std::snprintf(symbol_open_details, sizeof(symbol_open_details), "player=%d|reused=%d|shown=%d", player_created,
-                      player_reused, player_shown);
-        record(player_created && player_reused && player_shown ? "symbol-editor-open-requested"
-                                                               : "symbol-editor-open-failed",
+        char symbol_open_details[192]{};
+        std::snprintf(symbol_open_details, sizeof(symbol_open_details),
+                      "opened=%d|reused=%d|class_name=%d|root=%d|invalids=%d", player_created ? 1 : 0,
+                      player_reused ? 1 : 0, class_name_available ? 1 : 0, first_handle ? 1 : 0,
+                      invalid_handle_rejected ? 1 : 0);
+        record(player_created && player_reused && class_name_available && invalid_handle_rejected
+                   ? "symbol-editor-open-requested"
+                   : "symbol-editor-open-failed",
                context->editor_kind, symbol_open_details);
     }
 
@@ -636,13 +640,15 @@ void on_window(const KUA_EditorContext* context)
                 ? state.host->ui_window_observe(root, &on_native_symbol_editor_window_event, nullptr)
                 : 0;
 
-        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR && root != 0 && class_read > 0 &&
+        const bool open_handle_matches = root != 0 && root == state.symbol_editor_open_handle;
+        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR && open_handle_matches && class_read > 0 &&
                            class_name[0] != '\0' && root_is_top_level && state.symbol_editor_window_observer != 0 &&
                            context->canvas == nullptr && context->view == nullptr;
-        char details[320]{};
+        char details[352]{};
         std::snprintf(details, sizeof(details),
-                      "class_id=%d|handle=%d|class_name_present=%d|top_level=%d|observer=%d|canvas=%d|view=%d",
-                      context->class_id == FRAME_SCH_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0,
+                      "class_id=%d|handle=%d|open_handle_match=%d|class_name_present=%d|top_level=%d|"
+                      "observer=%d|canvas=%d|view=%d",
+                      context->class_id == FRAME_SCH_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0, open_handle_matches ? 1 : 0,
                       class_read > 0 && class_name[0] != '\0' ? 1 : 0, root_is_top_level ? 1 : 0,
                       state.symbol_editor_window_observer ? 1 : 0, context->canvas ? 1 : 0, context->view ? 1 : 0);
         record(ready ? "symbol-editor-ready" : "symbol-editor-failed", KUA_EDITOR_SYMBOL_EDITOR, details);

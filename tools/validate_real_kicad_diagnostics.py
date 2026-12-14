@@ -324,7 +324,7 @@ def _validate_symbol_editor(lines: list[str]) -> list[str]:
     )
     _require_fields(
         "eeschema", "Symbol Editor player", open_lines,
-        ("player=1", "reused=1", "shown=1"),
+        ("opened=1", "reused=1", "class_name=1", "root=1", "invalids=1"),
     )
     ready_lines = _require_record(
         "eeschema", lines, "symbol-editor-ready|editor=3|",
@@ -332,8 +332,8 @@ def _validate_symbol_editor(lines: list[str]) -> list[str]:
     )
     _require_fields(
         "eeschema", "Symbol Editor frame", ready_lines,
-        ("class_id=1", "handle=1", "class_name_present=1", "top_level=1",
-         "observer=1", "canvas=0", "view=0"),
+        ("class_id=1", "handle=1", "open_handle_match=1", "class_name_present=1",
+         "top_level=1", "observer=1", "canvas=0", "view=0"),
     )
     destroyed_lines = _require_record(
         "eeschema", lines, "symbol-editor-destroyed|editor=3|",
