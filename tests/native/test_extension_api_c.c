@@ -388,8 +388,7 @@ static int32_t focus_items(uint64_t editor_frame, const char* document_uuid, con
                            const char* const* item_uuids, uint32_t item_count, double margin_fraction)
 {
     return editor_frame == 7u && document_uuid != NULL && sheet_path != NULL && item_uuids != NULL &&
-                   item_count == 2u && item_uuids[0] != NULL && item_uuids[1] != NULL &&
-                   margin_fraction == 0.12
+                   item_count == 2u && item_uuids[0] != NULL && item_uuids[1] != NULL && margin_fraction == 0.12
                ? 1
                : -1;
 }
@@ -448,8 +447,7 @@ int main(void)
         return 5;
 
     {
-        const char* item_uuids[] = {"11111111-1111-1111-1111-111111111111",
-                                    "22222222-2222-2222-2222-222222222222"};
+        const char* item_uuids[] = {"11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"};
         if (host.ui_document_focus_items(7u, "document", "sheet", item_uuids, 2u, 0.12) != 1)
             return 6;
     }

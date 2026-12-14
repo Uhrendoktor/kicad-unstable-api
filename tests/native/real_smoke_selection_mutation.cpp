@@ -335,8 +335,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     double focus_items_scale_before = 0.0;
     double focus_items_center_x_before = 0.0;
     double focus_items_center_y_before = 0.0;
-    const int32_t focus_items_scale_read =
-        state.host->ui_view_get_scale(editor_frame, &focus_items_scale_before);
+    const int32_t focus_items_scale_read = state.host->ui_view_get_scale(editor_frame, &focus_items_scale_before);
     const int32_t focus_items_center_read =
         state.host->ui_view_get_center(editor_frame, &focus_items_center_x_before, &focus_items_center_y_before);
     const int32_t focus_items_result =
@@ -356,25 +355,22 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
             : -1;
     const bool focus_items_viewport_contains_union =
         focus_items_viewport_read > 0 && focus_items_viewport_left <= focus_items_left + 1.0 &&
-        focus_items_viewport_top <= focus_items_top + 1.0 &&
-        focus_items_viewport_right >= focus_items_right - 1.0 &&
+        focus_items_viewport_top <= focus_items_top + 1.0 && focus_items_viewport_right >= focus_items_right - 1.0 &&
         focus_items_viewport_bottom >= focus_items_bottom - 1.0;
     const char* duplicate_focus_items[2] = {focus_items_values[0], focus_items_values[0]};
     const int32_t focus_items_duplicate_result =
-        focus_items_result > 0
-            ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, duplicate_focus_items, 2,
-                                                  0.12)
-            : -1;
+        focus_items_result > 0 ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path,
+                                                                     duplicate_focus_items, 2, 0.12)
+                               : -1;
     const int32_t focus_items_restore_scale =
         focus_items_result > 0 ? state.host->ui_view_set_scale(editor_frame, focus_items_scale_before) : -1;
     const int32_t focus_items_restore_center =
         focus_items_result > 0
             ? state.host->ui_view_set_center(editor_frame, focus_items_center_x_before, focus_items_center_y_before)
             : -1;
-    const int32_t focus_items_restore_refresh =
-        focus_items_restore_scale > 0 && focus_items_restore_center > 0
-            ? state.host->ui_view_refresh(editor_frame)
-            : -1;
+    const int32_t focus_items_restore_refresh = focus_items_restore_scale > 0 && focus_items_restore_center > 0
+                                                    ? state.host->ui_view_refresh(editor_frame)
+                                                    : -1;
 
     const char* missing_focus_item = "00000000-0000-0000-0000-000000000000";
     const char* missing_focus_items[2] = {focus_items_values[0], missing_focus_item};
@@ -382,13 +378,11 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     const char* malformed_focus_items[2] = {"not-a-uuid", focus_items_values[1]};
     const int32_t focus_items_missing_single =
         focus_items_values[0]
-            ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, &missing_focus_item, 1,
-                                                  0.12)
+            ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, &missing_focus_item, 1, 0.12)
             : -1;
     const int32_t focus_items_missing_mixed =
         focus_items_values[0]
-            ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, missing_focus_items, 2,
-                                                  0.12)
+            ? state.host->ui_document_focus_items(editor_frame, document_uuid, sheet_path, missing_focus_items, 2, 0.12)
             : -1;
     const int32_t focus_items_invalid_handle =
         state.host->ui_document_focus_items(0, document_uuid, sheet_path, focus_items_values, 2, 0.12);
@@ -411,12 +405,10 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     int32_t focus_items_invalid_sheet = -1;
     if (context && context->editor_kind == KUA_EDITOR_PCB) {
         focus_items_invalid_sheet =
-            state.host->ui_document_focus_items(editor_frame, document_uuid, "not-empty", focus_items_values, 2,
-                                                0.12);
+            state.host->ui_document_focus_items(editor_frame, document_uuid, "not-empty", focus_items_values, 2, 0.12);
     } else {
-        focus_items_invalid_sheet =
-            state.host->ui_document_focus_items(editor_frame, document_uuid, wrong_sheet_path.c_str(),
-                                                focus_items_values, 2, 0.12);
+        focus_items_invalid_sheet = state.host->ui_document_focus_items(
+            editor_frame, document_uuid, wrong_sheet_path.c_str(), focus_items_values, 2, 0.12);
     }
     const bool focus_items_invalids_ok =
         focus_items_missing_single == 0 && focus_items_missing_mixed == 0 && focus_items_invalid_handle == -1 &&
@@ -428,9 +420,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     double focus_items_center_y_after_invalid = 0.0;
     const int32_t focus_items_scale_after_invalid_read =
         state.host->ui_view_get_scale(editor_frame, &focus_items_scale_after_invalid);
-    const int32_t focus_items_center_after_invalid_read =
-        state.host->ui_view_get_center(editor_frame, &focus_items_center_x_after_invalid,
-                                       &focus_items_center_y_after_invalid);
+    const int32_t focus_items_center_after_invalid_read = state.host->ui_view_get_center(
+        editor_frame, &focus_items_center_x_after_invalid, &focus_items_center_y_after_invalid);
     const bool focus_items_view_restored =
         focus_items_restore_refresh > 0 && focus_items_scale_after_invalid_read > 0 &&
         focus_items_center_after_invalid_read > 0 &&
@@ -440,13 +431,11 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         std::abs(focus_items_center_y_after_invalid - focus_items_center_y_before) <= 1.0;
     const int32_t focus_items_selection_after = state.host->ui_selection_get_count(editor_frame);
     const int32_t focus_items_modified_after = state.host->ui_document_is_modified(editor_frame);
-    const bool focus_items_state_unchanged =
-        focus_items_selection_after == 0 && document_modified_before >= 0 &&
-        focus_items_modified_after == document_modified_before;
-    const bool focus_items_ok =
-        focus_items_result == 1 && focus_items_bounds_usable && focus_items_viewport_contains_union &&
-        focus_items_duplicate_result == 1 && focus_items_invalids_ok && focus_items_view_restored &&
-        focus_items_state_unchanged;
+    const bool focus_items_state_unchanged = focus_items_selection_after == 0 && document_modified_before >= 0 &&
+                                             focus_items_modified_after == document_modified_before;
+    const bool focus_items_ok = focus_items_result == 1 && focus_items_bounds_usable &&
+                                focus_items_viewport_contains_union && focus_items_duplicate_result == 1 &&
+                                focus_items_invalids_ok && focus_items_view_restored && focus_items_state_unchanged;
 
     if (document_focus_items_ok)
         *document_focus_items_ok = focus_items_ok;
@@ -489,28 +478,27 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     const int32_t initial_selection_count =
         state.host && editor_frame ? state.host->ui_selection_get_count(editor_frame) : -1;
     char details[1400]{};
-    std::snprintf(details, sizeof(details),
-                  "fixture=%d|item_found=%d|initial_count=%d|add=%d|count_add=%d|flag_add=%d|identity=%d|"
-                  "repeat=%d|count_repeat=%d|remove=%d|count_remove=%d|flag_remove=%d|readd=%d|clear=%d|"
-                  "count_clear=%d|flag_clear=%d|clear_empty=%d|count_clear_empty=%d|"
-                  "focus=%d|focus_bounds=%d|focus_viewport=%d|focus_contains=%d|focus_selection=%d|"
-                  "focus_restore=%d|focus_invalids=%d|focus_invalid_view_unchanged=%d|"
-                  "focus_modified_unchanged=%d|focus_items=%d|focus_items_bounds=%d|focus_items_viewport=%d|"
-                  "focus_items_contains_union=%d|focus_items_duplicate=%d|focus_items_invalids=%d|"
-                  "focus_items_view_restored=%d|focus_items_state_unchanged=%d|"
-                  "document_modified_before=%d|document_modified_after=%d|modified_unchanged=%d|invalids=%d",
-                  fixture_ready ? 1 : 0, native_item_found ? 1 : 0, initial_selection_count, add_result,
-                  count_after_add, native_flag_after_add ? 1 : 0, identity_result, repeat_result, count_after_repeat,
-                  remove_result, count_after_remove, native_flag_after_remove ? 1 : 0, readd_result, clear_result,
-                  count_after_clear, native_flag_after_clear ? 1 : 0, clear_empty_result, count_after_clear_empty,
-                  focus_result, focus_bounds_usable ? 1 : 0, focus_viewport_read, focus_viewport_contains_item ? 1 : 0,
-                  focus_selection_after, focus_view_restored ? 1 : 0, focus_invalids_ok ? 1 : 0,
-                  focus_invalid_view_unchanged ? 1 : 0, focus_ok ? 1 : 0, focus_items_result,
-                  focus_items_bounds_usable ? 1 : 0, focus_items_viewport_read,
-                  focus_items_viewport_contains_union ? 1 : 0, focus_items_duplicate_result,
-                  focus_items_invalids_ok ? 1 : 0, focus_items_view_restored ? 1 : 0,
-                  focus_items_state_unchanged ? 1 : 0, document_modified_before, document_modified_after,
-                  document_modified_unchanged ? 1 : 0, invalids_ok ? 1 : 0);
+    std::snprintf(
+        details, sizeof(details),
+        "fixture=%d|item_found=%d|initial_count=%d|add=%d|count_add=%d|flag_add=%d|identity=%d|"
+        "repeat=%d|count_repeat=%d|remove=%d|count_remove=%d|flag_remove=%d|readd=%d|clear=%d|"
+        "count_clear=%d|flag_clear=%d|clear_empty=%d|count_clear_empty=%d|"
+        "focus=%d|focus_bounds=%d|focus_viewport=%d|focus_contains=%d|focus_selection=%d|"
+        "focus_restore=%d|focus_invalids=%d|focus_invalid_view_unchanged=%d|"
+        "focus_modified_unchanged=%d|focus_items=%d|focus_items_bounds=%d|focus_items_viewport=%d|"
+        "focus_items_contains_union=%d|focus_items_duplicate=%d|focus_items_invalids=%d|"
+        "focus_items_view_restored=%d|focus_items_state_unchanged=%d|"
+        "document_modified_before=%d|document_modified_after=%d|modified_unchanged=%d|invalids=%d",
+        fixture_ready ? 1 : 0, native_item_found ? 1 : 0, initial_selection_count, add_result, count_after_add,
+        native_flag_after_add ? 1 : 0, identity_result, repeat_result, count_after_repeat, remove_result,
+        count_after_remove, native_flag_after_remove ? 1 : 0, readd_result, clear_result, count_after_clear,
+        native_flag_after_clear ? 1 : 0, clear_empty_result, count_after_clear_empty, focus_result,
+        focus_bounds_usable ? 1 : 0, focus_viewport_read, focus_viewport_contains_item ? 1 : 0, focus_selection_after,
+        focus_view_restored ? 1 : 0, focus_invalids_ok ? 1 : 0, focus_invalid_view_unchanged ? 1 : 0, focus_ok ? 1 : 0,
+        focus_items_result, focus_items_bounds_usable ? 1 : 0, focus_items_viewport_read,
+        focus_items_viewport_contains_union ? 1 : 0, focus_items_duplicate_result, focus_items_invalids_ok ? 1 : 0,
+        focus_items_view_restored ? 1 : 0, focus_items_state_unchanged ? 1 : 0, document_modified_before,
+        document_modified_after, document_modified_unchanged ? 1 : 0, invalids_ok ? 1 : 0);
     record(result ? "selection-mutation-ready" : "selection-mutation-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), details);
     return result;

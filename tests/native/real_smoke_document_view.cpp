@@ -422,10 +422,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     bool document_focus_ok = false;
     bool document_focus_items_ok = false;
-    const bool selection_mutation_ok =
-        run_selection_mutation_smoke(state, context, frame_window, document_uuid, expected_document_uuid.c_str(),
-                                     expected_sheet_path.c_str(), document_identity_ok, &document_focus_ok,
-                                     &document_focus_items_ok);
+    const bool selection_mutation_ok = run_selection_mutation_smoke(
+        state, context, frame_window, document_uuid, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+        document_identity_ok, &document_focus_ok, &document_focus_items_ok);
 
     const size_t expected_document_bytes = document_path_length < 0
                                                ? 0
