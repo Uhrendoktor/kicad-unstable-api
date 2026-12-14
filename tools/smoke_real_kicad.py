@@ -56,23 +56,40 @@ def _kicad_settings_version(executable: Path) -> str:
     return f"{match.group(1)}.{match.group(2)}"
 
 
-def _write_cross_probe_api_profile(config_home: Path, settings_version: str) -> Path:
-    """Enable standalone IPC in a private KiCad config root without touching user settings."""
-    settings_file = config_home / settings_version / "kicad_common.json"
-    settings_file.parent.mkdir(parents=True, exist_ok=True)
-    settings_file.write_text(
+def _write_cross_probe_api_profile(
+    config_home: Path, settings_version: str, editor_name: str
+) -> tuple[Path, Path]:
+    """Enable standalone IPC and net highlight in an isolated editor-specific profile."""
+    editor_settings = {
+        "eeschema": ("eeschema.json", 4),
+        "pcbnew": ("pcbnew.json", 5),
+    }
+    try:
+        settings_filename, schema_version = editor_settings[editor_name]
+    except KeyError as error:
+        raise ValueError(f"Unsupported cross-probe editor profile: {editor_name}") from error
+
+    settings_dir = config_home / settings_version
+    settings_dir.mkdir(parents=True, exist_ok=True)
+    common_file = settings_dir / "kicad_common.json"
+    common_file.write_text(
+        json.dumps({"api": {"enable_server": True}, "meta": {"version": 7}}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    editor_file = settings_dir / settings_filename
+    editor_file.write_text(
         json.dumps(
             {
-                "api": {"enable_server": True},
                 "cross_probing": {"auto_highlight": True},
-                "meta": {"version": 7},
+                "meta": {"version": schema_version},
             },
             indent=2,
         )
         + "\n",
         encoding="utf-8",
     )
-    return settings_file
+    return common_file, editor_file
 
 
 def stop_process(process: subprocess.Popen, grace_seconds: float = 10.0) -> None:
@@ -305,7 +322,7 @@ def run_editor_pair(
             # is enabled. Give each editor a private profile to avoid racing
             # over shared settings or changing the runner user's preferences.
             config_home = config_root / label
-            _write_cross_probe_api_profile(config_home, settings_version)
+            _write_cross_probe_api_profile(config_home, settings_version, label)
             environment["KICAD_CONFIG_HOME"] = str(config_home)
             if os.environ.get("KUA_SMOKE_LD_DEBUG"):
                 environment["LD_DEBUG"] = "libs,files"
