@@ -128,7 +128,7 @@ class ClangFormatGateTests(unittest.TestCase):
 
         self.assertEqual(
             changed_cpp_line_ranges("0" * 40, "head-sha", self.repository_root),
-            [],
+            {},
         )
 
 
