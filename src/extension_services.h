@@ -90,7 +90,6 @@ class ExtensionServiceRegistry
     std::unordered_map<uint64_t, Observer> observers_;
     std::deque<Notification> notifications_;
     uint64_t next_token_{1};
-    bool dispatching_{};
     ExtensionServiceCallbackInvoker callback_invoker_{};
 };
 
