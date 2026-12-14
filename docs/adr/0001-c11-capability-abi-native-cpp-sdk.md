@@ -84,44 +84,85 @@ C++ extensions use wxWidgets directly for their own UI: `wxWindow`, `wxPanel`, `
 
 KUA must not provide a second widget toolkit, UI hierarchy, layout API, event system, menu/docking facade or drawing API for C++ callers. In particular, do not add KUA equivalents of `wxWindow`, controls, sizers, `Bind`/`Unbind`, `CallAfter`, AUI, PropertyGrid or drawing. Existing C ABI operations may remain useful to C clients; their existence is not a reason to wrap them again in C++.
 
-Classify each proposed KiCad operation before exposing it:
+“Callable” is broader than “has an exported non-inline symbol”, but it must be proven for the actual target build. Classify each proposed native operation:
 
-1. **Direct native API.** The relevant method is callable by an extension through an exported symbol, a header-inline implementation, or an explicitly supported KIFACE/service interface. C++ extensions call it directly; KUA adds no one-to-one wrapper.
-2. **Native API requiring a host bridge.** The native operation exists but is not directly available to an extension. A bridge is permitted only with a legitimate callable seam in the actual host/module architecture. It performs the minimum conversion, handle/lifetime validation, thread check and call-through. It does not copy or reimplement KiCad algorithms or business behavior.
-3. **KUA-specific infrastructure.** KUA implements only what KiCad does not provide, such as extension lifecycle, opaque-handle validation, owner-scoped registrations, callback cleanup or capability negotiation.
-4. **No supported call path.** A hidden, non-inline method without an exported symbol or supported service is not callable merely because its header is visible. Do not clone its implementation. Propose an upstream KiCad export/extension hook or leave the capability unavailable.
+1. **Exported shared-library API.** The class/member has the appropriate KiCad export annotation and its implementation is exported by a library loaded by the process. Example: `KIGFX::VIEW` is declared `GAL_API`, and `KIGFX::VIEW::SetScale(double, VECTOR2D)` is a public virtual method implemented in `view.cpp`. This is a real callable shared-library API when linked against the matching KiCad/GAL build.
+2. **Header-inline/template API.** The implementation is compiled into the extension. Inspect the complete inline body and its dependencies: an inline wrapper that calls a hidden, non-exported out-of-line helper is not necessarily callable. Confirm with final link and runtime load/use tests.
+3. **Public virtual API on a live native object.** A call through a public virtual method can dispatch through the live object's vtable to a KiCad override even when the override's symbol is hidden. Example: `EDA_DRAW_FRAME::FocusOnItem(EDA_ITEM*, bool)` is public virtual and editor-specific frame classes override it. This requires a valid object pointer, exact matching class/vtable layout, correct lifetime and correct thread. It is exact-build native access, not a stable cross-version ABI.
+4. **Host/service/extension hook.** Use a documented KIFACE service, registered native action or explicit host hook when it is the supported route to behavior.
+5. **No callable route.** A public-looking declaration, non-virtual out-of-line method or inline wrapper is not enough if its implementation depends on hidden symbols. Do not assume the KUA proxy bypasses KiCad symbol visibility. Do not depend on private object layout or undocumented state.
 
-KiCad's public-looking headers do not guarantee linkable implementations. Every proposed direct call must pass an actual compile-and-link test against the exact target build. If the build hides a method and there is no supported seam, the correct result is unavailable—not a copied KiCad implementation.
+KiCad uses hidden C++ visibility in its build, so every direct native call must pass an actual compile, final-link and runtime load/use test against the exact target build. Record which callability route makes it possible. If there is no supported route, the method is not callable merely because the header is present.
+
+### Native method versus KUA convenience
+
+Do not apply a blanket “never wrap native APIs” rule. Ask whether the native API already gives extension authors the right abstraction and semantics:
+
+- If an existing native method is cohesive, understandable and appropriate for extension authors, expose the native object and let authors call it directly. Do not add a one-to-one KUA wrapper. `KIGFX::VIEW::SetScale` is this case.
+- If several native operations must be combined for a common extension task, or Eeschema and PCB expose different low-level details for one useful concept, a KUA convenience helper may be justified. It must add a demonstrable benefit (consistent semantics, fewer invalid intermediate states, correct owner/thread checks, or a useful cross-editor operation), not just different naming.
+- If KiCad has a useful but non-callable internal helper, consider implementing a **KUA-defined compatibility helper** using only callable native APIs and lower-level KUA ABI operations. Keep it small, deterministic, documented and testable. It is not automatically a faithful clone of the KiCad helper.
+- If the internal helper depends on editor state machines, hidden registries, commits/undo, snapping, selection bookkeeping, connectivity, event ordering, tool ownership or other non-trivial invariants, do not approximate it by mutating lower-level objects. Obtain a real native action/service/extension hook or leave the operation unavailable.
+
+A KUA helper must be named and documented for what it actually guarantees. Do not impersonate a private KiCad API when semantics differ. If both C and C++ authors need the same composite behavior, implement it once behind the C ABI and let the C++ layer delegate. A C++-only inline helper is acceptable for genuinely C++ convenience composition, provided it has no second implementation or host state.
+
+### Initial KiCad case studies
+
+These are architecture examples to validate per supported KiCad build, not a claim that every KiCad version has identical exports:
+
+| Operation | Callability / native behavior | Decision |
+|---|---|---|
+| `KIGFX::VIEW::SetScale` and `GetScale` | `VIEW` is `GAL_API`; `SetScale` is public virtual/out-of-line and `GetScale` is inline. | Call native `view->SetScale(...)` / `GetScale()` directly. No KUA C++ wrapper. |
+| `EDA_DRAW_FRAME::FocusOnItem` | Public virtual method; concrete editor frames override it. Virtual dispatch through a valid live frame is a separate callability route. | Prefer native virtual behavior for a single item when UUID/document/sheet validation yields the correct native item and native semantics satisfy the contract. |
+| `PCB_BASE_FRAME::FocusOnItems` | Non-virtual out-of-line implementation. It also manages brightening/unbrightening, child traversal and viewport areas obscured by dialogs; it is more than fitting a bounding rectangle. | Do not assume it is directly callable or clone its full implementation. A simpler KUA-defined fit-bounds helper can be useful, but must be named/documented as a subset, not as native `FocusOnItems`. |
+| `TOOL_MANAGER::PostAPIAction` / `PostAction` | Public inline methods call private out-of-line `doRunAction`; the inline declaration does not make that dependency linkable. Tool dispatch owns complex state, event and commit behavior. | Do not add a KUA wrapper or recreate the tool/action dispatcher. Use an actual KiCad hook/service or leave unavailable. |
+| Native selection-tool operations | Selection semantics include editor-specific tool state, reference/anchor/group state and event delivery, not only membership in a `SELECTION` container. | A narrow low-level selection mutation may be useful, but document its limitations. Do not claim it is equivalent to native selection actions. |
+
+The current KUA implementation illustrates why semantic review matters:
+
+- `ui_view_fit_bounds` defines a simple, deterministic rectangle-to-viewport composition using native view geometry, `VIEW::SetScale` / `SetCenter` and canvas refresh. This is a plausible KUA convenience; C++ authors should still call `SetScale` directly when that is all they need.
+- `ui_document_focus_items` currently resolves UUIDs, unions their native bounding boxes and fits the resulting rectangle. It is not equivalent to `PCB_BASE_FRAME::FocusOnItems`. Keep or rename it as an explicitly KUA-defined fit-bounds operation unless a safe native route is proven.
+- `ui_document_focus_item` currently resolves an item and fits its bounds even though KiCad exposes public virtual `EDA_DRAW_FRAME::FocusOnItem`. Audit whether the host can use the native virtual after UUID/document/sheet validation. Prefer native semantics if they satisfy the intended contract; otherwise document why a separate KUA behavior is needed.
+- `ui_selection_set_item_selected` and `ui_selection_clear` explicitly bypass parts of the native selection-tool event/state path. Preserve that distinction.
+
+
 
 ### 4. Maintain a native API mapping ledger
 
-Extend `docs/api-capability-catalog.md` into the native API mapping ledger. For each KUA operation/capability record:
+Extend `docs/api-capability-catalog.md` into the native API mapping ledger. For every current and proposed KUA operation record:
 
-- corresponding KiCad/wxWidgets class, method, event or service, if one exists;
+- corresponding KiCad/wxWidgets class, method, event, action or service, if one exists;
 - declaring header and implementation source;
-- callability classification: header-inline, explicitly exported, service-provided, bridge-only or unavailable;
-- why a KUA bridge is required instead of direct native use;
-- the KUA-specific validation, ownership, lifecycle or threading guarantees added around the native call;
-- links to native Doxygen and source at the exact KiCad revision/build used for validation.
+- callability route: exported, header-inline/template (including dependencies), virtual dispatch, service/hook, non-callable;
+- the exact KiCad library/target that supplies the symbol where relevant;
+- whether KUA provides native call-through, minimal boundary bridge, KUA-defined composition or no supported operation;
+- why a KUA API/helper is useful from an extension author's perspective instead of direct native use;
+- KUA-specific validation, ownership, lifetime, lifecycle or threading behavior;
+- precise semantic differences from the corresponding internal KiCad behavior, including behavior deliberately not reproduced;
+- exact-revision KiCad Doxygen/source links and the test proving the callability claim.
 
-C++ SDK documentation uses native class/method names and links to native docs/source. Explain KUA's additional guarantees, not duplicate the native method's description. Examples show the real native API when that is the supported path.
+C++ SDK documentation leads with native KiCad/wxWidgets names, links to their documentation/source, and explains KUA's additional contract only. When the best interface is a native class/method, examples show that exact native call. When a KUA compatibility helper is justified, link the native helper it was inspired by and state exactly where semantics differ.
 
-### 5. Keep the C++ SDK a small safety layer
+### 5. Keep the C++ SDK a small KUA safety/convenience layer plus direct native access
 
-The SDK is extension-side and delegates to the canonical C ABI/host implementation. It does not mirror all capability tables and does not rename native wxWidgets/KiCad methods.
+The SDK is extension-side and delegates to the canonical C ABI/host implementation where it uses KUA capabilities. It does not mirror all capability tables and does not rename native wxWidgets/KiCad methods.
 
-Its responsibilities are limited to:
+Its responsibilities are:
 
-- a small host/context entry point;
+- a small host/context entry point with correctly typed exact-build native access where that is part of the supported C++ contract;
 - strongly typed KUA handle wrappers where a KUA handle is genuinely used;
-- clear borrowed-versus-owned types;
+- clear borrowed-versus-owned types and callback-scoped native object access;
 - RAII for extension-owned KUA resources and callback/subscription registrations only;
 - safe callback trampolines that catch all exceptions before returning through the C ABI;
 - consistent mapping from `KUA_Status` to one documented `kua::Error` type, with `std::optional` for genuine absence/not-found;
-- lifetime-aware native context access where a KUA handle is required;
-- only KiCad-specific operations that have no directly callable native equivalent and a legitimate host bridge.
+- lifetime-aware access to native context where a KUA handle is required;
+- a small curated set of KUA-specific composite helpers where the native equivalent is unavailable and composition adds a demonstrable benefit;
+- no one-to-one wrappers around callable wxWidgets or KiCad methods.
 
-A borrowed native `wxWindow` reference is tied to the exact KiCad/wxWidgets build and native lifetime rules. Make borrowing and invalidation explicit; use wxWidgets' existing weak-reference/lifetime mechanism where applicable (for example, `wxWeakRef`). A wrapper must not extend or own a host window's lifetime. This is the only intended native-object escape hatch and is not exposed as a usable raw pointer in the ordinary C API.
+For native UI, C++ authors use wxWidgets directly. For callable KiCad APIs, they use native classes and methods directly. The SDK may expose typed borrowed access to a native object (for example a live `KIGFX::VIEW&`) when that avoids forcing extensions to repeat unsafe casts from opaque context fields. It should not mirror that native class's methods. Do not add KUA equivalents for widgets, sizers, event binding, menus, AUI or drawing.
+
+KUA-defined composite helpers must be named for the behavior they actually provide, use only callable native/KUA primitives, be implemented once, and document semantic differences from any private KiCad helper they resemble. Simple geometry/view compositions can be reasonable. Tool dispatch, selection state machines, commits/undo, snapping, connectivity and event-routing behavior must use a real native hook/service or remain unavailable; do not clone those state machines.
+
+A borrowed native `wxWindow` reference is tied to the exact KiCad/wxWidgets build and native lifetime rules. Make borrowing and invalidation explicit; use wxWidgets' weak-reference mechanism where applicable (for example, `wxWeakRef`). A wrapper must not extend or own a host window's lifetime. Similar callback-scoped borrowing applies to non-wx native objects; never imply they outlive their owner. Native C++ access is not exposed as dereferenceable pointers to ordinary C callers.
 
 C++ exceptions may be used inside extension code, but none crosses the C ABI. RAII cleanup is `noexcept` and never destroys host-owned native objects. This is safe-by-default KUA integration, not a claim that arbitrary C++ or wxWidgets code is memory-safe in the Rust sense.
 
@@ -178,6 +219,7 @@ This ADR records the target architecture; it does not prove feasibility or mark 
 
 - `include/kicad_unstable_api/extension_api.h`: current flat C ABI v1 and callback context, including native `void*` fields that require consumer/pointer audit.
 - `docs/api-capability-catalog.md`: existing capability catalogue to evolve into the native API mapping ledger.
+- `docs/research.md` and the KiCad Doxygen/source references cited in Issue #117: symbol visibility, GAL exports, inline dependencies, virtual dispatch and native editor behavior.
 - `src/extension_runtime.cpp`: extension initialization, queued-callback shutdown gate and reverse-order shutdown callback.
 - `src/module_loader.h` and `docs/platform-loader.md`: successfully initialized native modules remain loaded through process teardown.
 - `cmake/KuaExtension.cmake`: current C11/C++17 helper, which does not yet configure the exact KiCad/wxWidgets build and must not hard-code a C++ standard independent of the target.
