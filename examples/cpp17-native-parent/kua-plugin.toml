@@ -1,0 +1,9 @@
+[project]
+name = "kua-cpp17-native-parent"
+version = "0.1.0"
+
+[tool.kicad-unstable-api]
+manifest-version = 1
+extension-id = "org.kicad-unstable-api.cpp17-native-parent"
+kua-version = "0.1.0"
+extension-modules = ["build/native/extensions/kua_cpp17_native_parent.so"]

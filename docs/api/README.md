@@ -2,7 +2,9 @@
 
 KUA loads native extension modules into the KiCad process through its experimental KIFACE proxy. An extension receives a versioned C function table (`KUA_HostApi`) and calls host functions through that table. It does not link against KUA implementation symbols or KiCad C++ classes.
 
-Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
+Start with this guide, then use the [host API reference](reference.md), the [public C header](../../include/kicad_unstable_api/extension_api.h), and the [C++17/wxWidgets architecture decision record](../adr/0001-cpp17-sdk-and-native-wx-boundary.md).
+
+The architectural choices behind the low-level C boundary and the native C++ authoring surface are recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md).
 
 The public header is the IDE/Doxygen-facing contract: every `KUA_HostApi` function pointer and `KUA_ExtensionApi` lifecycle callback has its own Doxygen block with purpose, typical use, parameter meanings and return behavior. Public structs, their fields, callback typedefs, enum types and enum values are documented as well. Keep these comments synchronized with the function reference; CTest checks all 183 host members, parameter lists, lifecycle callbacks, struct fields and enum values for documentation coverage.
 
@@ -16,6 +18,44 @@ The API reference is checked by CTest: every function pointer declared in `KUA_H
 - Intended to expose narrow calls into native KiCad/wxWidgets behavior. Plugins retain their own models, workflows and business logic.
 
 The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
+
+## C++17 native wxWidgets interop (experimental)
+
+C remains the portable low-level authoring surface. C++ extensions may include
+the header-only C++17 facade at
+include/kicad_unstable_api/cpp17.hpp when they are built for the exact KiCad
+build they will load into. It does not add a C++ ABI or link against KiCad
+implementation symbols.
+
+kua::EditorContext::from() validates the callback structure prefix and GUI
+thread, copies the scalar editor identity, and turns the callback's opaque
+frame address into a wxWeakRef<wxWindow>. native_parent() returns
+std::optional<kua::BorrowedWindow>; BorrowedWindow::get() returns null when
+called off the GUI thread or after the host window starts being deleted. The
+wrapper is non-owning: destroying it never destroys the editor frame. It does
+not extend the frame lifetime or make wxWidgets thread-safe.
+
+The C header and C ABI remain unchanged. C callers must continue treating
+KUA_EditorContext.frame as opaque. Only an exact-build C++ extension may use
+the narrow wxWidgets base-class view, and it must not cast to KiCad frame
+classes or inspect KiCad implementation details. Use wxWidgets directly for
+controls, sizers and native events; KUA does not provide widget wrappers.
+
+Build against the wxWidgets headers, compile definitions and runtime libraries
+used by the matching KiCad installation. Do not fetch, bundle or link a second
+wxWidgets runtime. The complete C++17 native-parent example is in
+examples/cpp17-native-parent/README.md. It is compiled and loaded by the
+pinned Linux live-editor workflow. Windows and macOS production wxWidgets
+interop are not yet validated by this repository and are not claimed as
+supported by this feasibility slice.
+
+The live example creates a wxPanel child with native controls and a sizer,
+binds and dispatches a wxEVT_BUTTON, observes the child's destruction, and
+cleans it up during extension shutdown if the editor still owns it. The parent
+remains host-owned. A child window is owned by wxWidgets' normal parent/child
+lifetime; the extension stores only weak references. See ADR 0001 at
+docs/adr/0001-cpp17-sdk-and-native-wx-boundary.md for the audited lifecycle
+and compatibility decision.
 
 ## Python IPC plugin bootstrap
 

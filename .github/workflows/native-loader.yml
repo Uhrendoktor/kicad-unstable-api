@@ -317,6 +317,30 @@ jobs:
           cmake --build build/smoke-extension --target kua_real_smoke_extension --parallel
           echo "Smoke extension compilation seconds: $(($(date +%s) - start))"
 
+      - name: Build C++17 native-parent extension against the installed wxWidgets runtime
+        run: |
+          cmake -S examples/cpp17-native-parent \
+            -B examples/cpp17-native-parent/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build examples/cpp17-native-parent/build \
+            --target kua_cpp17_native_parent --parallel
+          sample="examples/cpp17-native-parent/build/native/extensions/kua_cpp17_native_parent.so"
+          test -f "$sample"
+          echo "Matching wxWidgets headers: $(wx-config --version)"
+          editor_wx_libraries="$(ldd "$KUA_EESCHEMA_BIN" | awk '/libwx/ {print $3}' | sort -u)"
+          sample_wx_libraries="$(ldd "$sample" | awk '/libwx/ {print $3}' | sort -u)"
+          test -n "$editor_wx_libraries"
+          test -n "$sample_wx_libraries"
+          while IFS= read -r library; do
+            if ! grep -Fxq "$library" <<<"$editor_wx_libraries"; then
+              echo "::error::C++17 extension resolves a different wxWidgets runtime: $library"
+              echo "Eeschema wxWidgets libraries:"
+              echo "$editor_wx_libraries"
+              exit 1
+            fi
+          done <<<"$sample_wx_libraries"
+          echo "C++17 extension wxWidgets runtime matches Eeschema:"
+          echo "$sample_wx_libraries"
+
       # Exercise native APIs and graceful KIFACE teardown in both real editors.
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
         env:
@@ -327,6 +351,7 @@ jobs:
             --pcbnew-install-dir "$KUA_PCBNEW_INSTALL_DIR" \
             --proxy-dir build/real-kicad \
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
+            --companion-extension examples/cpp17-native-parent/build/native/extensions/kua_cpp17_native_parent.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
             --eeschema-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_sch" \
@@ -336,8 +361,10 @@ jobs:
             --graceful-exit \
             --shutdown-timeout 45
 
-      - name: Validate native editor diagnostics and graceful KIFACE shutdown
-        run: python3 tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
+      - name: Validate native editor diagnostics, C++17 wxWidgets lifecycle and graceful KIFACE shutdown
+        run: |
+          python3 tools/validate_real_kicad_diagnostics.py \
+            build/real-kicad-diagnostics --require-cpp17-wx-smoke
       - name: Report versions and compile timings
         if: always()
         run: |
@@ -353,6 +380,7 @@ jobs:
             build/real-kicad/_eeschema.kiface
             build/real-kicad/_pcbnew.kiface
             build/smoke-extension/kua_real_smoke_extension.so
+            examples/cpp17-native-parent/build/native/extensions/kua_cpp17_native_parent.so
             build/real-kicad-diagnostics/
           if-no-files-found: warn
           retention-days: 7

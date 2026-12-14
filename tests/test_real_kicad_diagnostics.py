@@ -128,6 +128,39 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         with self.assertRaisesRegex(DiagnosticsValidationError, "Symbol Editor frame discovery"):
             validate_diagnostics(self.diagnostics_dir)
 
+    def test_accepts_cpp17_native_parent_and_shutdown_lifecycle(self) -> None:
+        for editor, kind in (("eeschema", 1), ("pcbnew", 2)):
+            path = self.diagnostics_dir / f"{editor}-extension.log"
+            with path.open("a", encoding="utf-8") as stream:
+                stream.write(
+                    f"cpp17-native-parent-ready|editor={kind}|context=1|parent_weak=1|"
+                    "panel=1|controls=1|sizer=1|button_bound=1|event_dispatched=1|event_seen=1\n"
+                    f"cpp17-native-panel-destroyed|editor={kind}|destroy_event=1\n"
+                    f"cpp17-native-shutdown|editor={kind}|parent_live=0|panel_expired=1|"
+                    "destroy_event_seen=1|destroy_requested=0|cleanup=1\n"
+                )
+
+        results = validate_diagnostics(self.diagnostics_dir, require_cpp17_wx_smoke=True)
+
+        self.assertEqual(len(results), 10)
+        self.assertTrue(any("C++17 native wxWidgets parent" in line for line in results))
+        self.assertTrue(any("C++17 child/shutdown lifecycle" in line for line in results))
+
+    def test_rejects_cpp17_shutdown_with_live_child_and_no_destroy_request(self) -> None:
+        for editor, kind in (("eeschema", 1), ("pcbnew", 2)):
+            path = self.diagnostics_dir / f"{editor}-extension.log"
+            with path.open("a", encoding="utf-8") as stream:
+                stream.write(
+                    f"cpp17-native-parent-ready|editor={kind}|context=1|parent_weak=1|"
+                    "panel=1|controls=1|sizer=1|button_bound=1|event_dispatched=1|event_seen=1\n"
+                    f"cpp17-native-panel-destroyed|editor={kind}|destroy_event=1\n"
+                    f"cpp17-native-shutdown|editor={kind}|parent_live=1|panel_expired=0|"
+                    "destroy_event_seen=1|destroy_requested=0|cleanup=1\n"
+                )
+
+        with self.assertRaisesRegex(DiagnosticsValidationError, "without requesting its destruction"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp17_wx_smoke=True)
+
     def test_rejects_missing_action_descriptor_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
         content = path.read_text(encoding="utf-8").replace(

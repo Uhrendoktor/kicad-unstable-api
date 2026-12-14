@@ -28,6 +28,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertIn("--pcbnew-install-dir", result.stdout)
         self.assertIn("--proxy-dir", result.stdout)
         self.assertIn("--diagnostics-dir", result.stdout)
+        self.assertIn("--companion-extension", result.stdout)
 
     def test_native_ui_failure_record_stops_editor_wait_immediately(self) -> None:
         class FakeProcess:

@@ -370,8 +370,47 @@ def _validate_symbol_editor(lines: list[str]) -> list[str]:
     ]
 
 
-def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
-    """Validate both primary editor logs and Eeschema's Symbol Editor player."""
+def _validate_cpp17_wx_smoke(editor: str, editor_kind: int, lines: list[str]) -> list[str]:
+    ready = _require_record(
+        editor, lines, f"cpp17-native-parent-ready|editor={editor_kind}|",
+        "C++17 native wxWidgets parent creation",
+    )
+    _require_fields(
+        editor, "C++17 native parent", ready,
+        ("context=1", "parent_weak=1", "panel=1", "controls=1", "sizer=1",
+         "button_bound=1", "event_dispatched=1", "event_seen=1"),
+    )
+    destroyed = _require_record(
+        editor, lines, f"cpp17-native-panel-destroyed|editor={editor_kind}|",
+        "C++17 child panel destruction",
+    )
+    _require_fields(editor, "C++17 child destruction", destroyed, ("destroy_event=1",))
+    shutdown = _require_record(
+        editor, lines, f"cpp17-native-shutdown|editor={editor_kind}|",
+        "C++17 extension shutdown cleanup",
+    )[-1]
+    values = _key_values(shutdown)
+    if values.get("cleanup") != "1":
+        raise DiagnosticsValidationError(f"{editor} C++17 shutdown did not clean up its child panel")
+    if values.get("parent_live") == "0":
+        if values.get("panel_expired") != "1" or values.get("destroy_event_seen") != "1":
+            raise DiagnosticsValidationError(
+                f"{editor} C++17 panel did not expire with its host-owned parent"
+            )
+    elif values.get("destroy_requested") != "1":
+        raise DiagnosticsValidationError(
+            f"{editor} C++17 shutdown left a live child without requesting its destruction"
+        )
+    return [
+        f"PASS {editor} C++17 native wxWidgets parent and event: {ready[-1]}",
+        f"PASS {editor} C++17 child/shutdown lifecycle: {shutdown}",
+    ]
+
+
+def validate_diagnostics(
+    diagnostics_dir: Path, *, require_cpp17_wx_smoke: bool = False
+) -> list[str]:
+    """Validate editor diagnostics and optionally require the C++17 wxWidgets slice."""
     results: list[str] = []
     for editor, editor_kind in (("eeschema", 1), ("pcbnew", 2)):
         path = diagnostics_dir / f"{editor}-extension.log"
@@ -379,6 +418,8 @@ def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
             raise DiagnosticsValidationError(f"Missing editor diagnostics: {path}")
         lines = path.read_text(errors="replace").splitlines()
         results.extend(_validate_editor(editor, editor_kind, lines))
+        if require_cpp17_wx_smoke:
+            results.extend(_validate_cpp17_wx_smoke(editor, editor_kind, lines))
         if editor == "eeschema":
             results.extend(_validate_symbol_editor(lines))
     return results
@@ -387,10 +428,16 @@ def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("diagnostics_dir", type=Path)
+    parser.add_argument(
+        "--require-cpp17-wx-smoke", action="store_true",
+        help="Require the C++17 native wxWidgets parent/event/destruction evidence.",
+    )
     args = parser.parse_args(argv)
 
     try:
-        for message in validate_diagnostics(args.diagnostics_dir):
+        for message in validate_diagnostics(
+            args.diagnostics_dir, require_cpp17_wx_smoke=args.require_cpp17_wx_smoke
+        ):
             print(message)
     except (OSError, DiagnosticsValidationError) as error:
         print(f"diagnostic validation failed: {error}", file=sys.stderr)

@@ -212,6 +212,10 @@ def main() -> int:
                         help="Directory containing production _eeschema.kiface and _pcbnew.kiface.")
     parser.add_argument("--smoke-extension", type=Path, required=True,
                         help="Build of kua_real_smoke_extension.")
+    parser.add_argument(
+        "--companion-extension", action="append", type=Path, default=[],
+        help="Additional native extension to load beside the smoke fixture; may be repeated.",
+    )
     parser.add_argument("--eeschema", type=Path, required=True, help="Matching Eeschema executable.")
     parser.add_argument("--pcbnew", type=Path, required=True, help="Matching PCB Editor executable.")
     parser.add_argument("--timeout", type=float, default=90.0)
@@ -252,6 +256,7 @@ def main() -> int:
 
     proxy_dir = args.proxy_dir.resolve()
     extension = args.smoke_extension.resolve()
+    companion_extensions = [path.resolve() for path in args.companion_extension]
     eeschema = args.eeschema.resolve()
     pcbnew = args.pcbnew.resolve()
     install_specs = [
@@ -274,6 +279,9 @@ def main() -> int:
 
     if not extension.is_file():
         parser.error(f"Smoke extension does not exist: {extension}")
+    for companion in companion_extensions:
+        if not companion.is_file():
+            parser.error(f"Companion extension does not exist: {companion}")
 
     extension_dirs = {
         install_root / "kicad-unstable-api" / "extensions"
@@ -307,6 +315,13 @@ def main() -> int:
             test_extension = extension_dir / test_extension_name
             shutil.copy2(extension, test_extension)
             test_extensions.append(test_extension)
+            for companion in companion_extensions:
+                companion_name = (
+                    f"kua_companion_{companion.stem}_{uuid.uuid4().hex}{companion.suffix}"
+                )
+                companion_copy = extension_dir / companion_name
+                shutil.copy2(companion, companion_copy)
+                test_extensions.append(companion_copy)
 
         # Install one KIFACE module in each editor directory. This also supports
         # KiCad's own build tree, where Eeschema and PCB Editor have separate
