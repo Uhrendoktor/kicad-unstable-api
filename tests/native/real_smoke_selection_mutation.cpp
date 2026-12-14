@@ -444,12 +444,24 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         *document_focus_items_ok = focus_items_ok;
 
     bool candidate_query_ok = false;
+    bool candidate_positive = false;
+    bool candidate_no_hit = false;
+    bool candidate_invalids = false;
+    uint32_t candidate_view_items = 0;
+    uint32_t candidate_model_items = 0;
+    uint32_t candidate_geometry_hits = 0;
+    uint32_t candidate_match_count = 0;
+    int32_t candidate_last_result = -99;
+    int32_t candidate_sample_x = 0;
+    int32_t candidate_sample_y = 0;
+    constexpr int32_t kCandidateProbeAccuracyIu = 10000;
 #if defined(KUA_SMOKE_WITH_WX)
     if (context && context->view && state.host && state.host->ui_canvas_query_unique_item_candidate) {
         auto* native_view = static_cast<KIGFX::VIEW*>(context->view);
-        const auto collect_native_hits = [native_view](const VECTOR2I& point, int32_t accuracy,
-                                                       std::vector<const EDA_ITEM*>* hit_items,
-                                                       std::vector<int32_t>* hit_layers) {
+        const auto collect_native_hits = [native_view, &candidate_view_items, &candidate_model_items,
+                                          &candidate_geometry_hits](const VECTOR2I& point, int32_t accuracy,
+                                                                    std::vector<const EDA_ITEM*>* hit_items,
+                                                                    std::vector<int32_t>* hit_layers) {
             if (!native_view || !hit_items || !hit_layers || accuracy < 0)
                 return false;
 
@@ -467,15 +479,18 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
             std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> native_candidates;
             native_view->Query(query_bounds, native_candidates);
             for (const KIGFX::VIEW::LAYER_ITEM_PAIR& native_candidate : native_candidates) {
+                ++candidate_view_items;
                 const KIGFX::VIEW_ITEM* view_item = native_candidate.first;
                 if (!view_item || (!view_item->IsSCH_ITEM() && !view_item->IsBOARD_ITEM()))
                     continue;
 
+                ++candidate_model_items;
                 const EDA_ITEM* item = static_cast<const EDA_ITEM*>(view_item);
                 if (std::find(hit_items->begin(), hit_items->end(), item) != hit_items->end())
                     continue;
 
                 if (item->HitTest(point, accuracy)) {
+                    ++candidate_geometry_hits;
                     hit_items->push_back(item);
                     hit_layers->push_back(native_candidate.second);
                 }
@@ -516,7 +531,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                     const VECTOR2I point(static_cast<int32_t>(sample_x), static_cast<int32_t>(sample_y));
                     std::vector<const EDA_ITEM*> expected_hits;
                     std::vector<int32_t> expected_layers;
-                    if (!collect_native_hits(point, 2, &expected_hits, &expected_layers) || expected_hits.empty())
+                    if (!collect_native_hits(point, kCandidateProbeAccuracyIu, &expected_hits, &expected_layers) ||
+                        expected_hits.empty())
                         continue;
 
                     char output_uuid[128] = "uuid-sentinel";
@@ -531,11 +547,14 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                     double output_bottom = -76.0;
                     uint32_t output_count = 0xabcdefu;
                     const int32_t query_result = state.host->ui_canvas_query_unique_item_candidate(
-                        editor_frame, static_cast<double>(point.x), static_cast<double>(point.y), 2, output_uuid,
+                        editor_frame, static_cast<double>(point.x), static_cast<double>(point.y),
+                        kCandidateProbeAccuracyIu, output_uuid,
                         sizeof(output_uuid), output_class, sizeof(output_class), output_document,
                         sizeof(output_document), output_sheet, sizeof(output_sheet), &output_layer, &output_has_bounds,
                         &output_left, &output_top, &output_right, &output_bottom, &output_count);
 
+                    candidate_last_result = query_result;
+                    candidate_match_count = output_count;
                     bool query_matches_native = false;
                     if (expected_hits.size() == 1) {
                         const EDA_ITEM* expected_item = expected_hits.front();
@@ -578,6 +597,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                         positive_query_ok = true;
                         positive_point_x = point.x;
                         positive_point_y = point.y;
+                        candidate_sample_x = point.x;
+                        candidate_sample_y = point.y;
                         expected_candidate_count = static_cast<uint32_t>(expected_hits.size());
                     }
                 }
@@ -620,8 +641,10 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                 std::string(output_class) == "class-sentinel" && std::string(output_document) == "document-sentinel" &&
                 std::string(output_sheet) == "sheet-sentinel" && output_layer == -71 && output_has_bounds == -72 &&
                 output_left == -73.0 && output_top == -74.0 && output_right == -75.0 && output_bottom == -76.0;
-            if (no_hit_ok)
+            if (no_hit_ok) {
+                candidate_no_hit = true;
                 break;
+            }
         }
 
         bool invalid_inputs_ok = false;
@@ -665,6 +688,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                 &output_right, &output_bottom, &output_count);
             const bool invalid_handle_no_write = invalid_handle_result == -1 && output_count == 0xabcdefu;
             invalid_inputs_ok = nan_no_write && overlap_no_write && invalid_handle_no_write;
+            candidate_invalids = invalid_inputs_ok;
         }
 
         const int32_t candidate_selection_after = state.host->ui_selection_get_count(editor_frame);
@@ -677,6 +701,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
                                            : expected_unique_item == nullptr);
     }
 #endif
+    candidate_positive = positive_query_ok;
     if (canvas_item_candidate_ok)
         *canvas_item_candidate_ok = candidate_query_ok;
 
@@ -717,7 +742,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
 
     const int32_t initial_selection_count =
         state.host && editor_frame ? state.host->ui_selection_get_count(editor_frame) : -1;
-    char details[1400]{};
+    char details[1800]{};
     std::snprintf(
         details, sizeof(details),
         "fixture=%d|item_found=%d|initial_count=%d|add=%d|count_add=%d|flag_add=%d|identity=%d|"
@@ -728,6 +753,9 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         "focus_modified_unchanged=%d|focus_items=%d|focus_items_bounds=%d|focus_items_viewport=%d|"
         "focus_items_contains_union=%d|focus_items_duplicate=%d|focus_items_invalids=%d|"
         "focus_items_view_restored=%d|focus_items_state_unchanged=%d|"
+        "candidate=%d|candidate_positive=%d|candidate_no_hit=%d|candidate_invalids=%d|"
+        "candidate_accuracy=%d|candidate_view_items=%u|candidate_model_items=%u|candidate_geometry_hits=%u|"
+        "candidate_query_result=%d|candidate_match_count=%u|candidate_sample_x=%d|candidate_sample_y=%d|"
         "document_modified_before=%d|document_modified_after=%d|modified_unchanged=%d|invalids=%d",
         fixture_ready ? 1 : 0, native_item_found ? 1 : 0, initial_selection_count, add_result, count_after_add,
         native_flag_after_add ? 1 : 0, identity_result, repeat_result, count_after_repeat, remove_result,
@@ -737,8 +765,11 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         focus_view_restored ? 1 : 0, focus_invalids_ok ? 1 : 0, focus_invalid_view_unchanged ? 1 : 0, focus_ok ? 1 : 0,
         focus_items_result, focus_items_bounds_usable ? 1 : 0, focus_items_viewport_read,
         focus_items_viewport_contains_union ? 1 : 0, focus_items_duplicate_result, focus_items_invalids_ok ? 1 : 0,
-        focus_items_view_restored ? 1 : 0, focus_items_state_unchanged ? 1 : 0, document_modified_before,
-        document_modified_after, document_modified_unchanged ? 1 : 0, invalids_ok ? 1 : 0);
+        focus_items_view_restored ? 1 : 0, focus_items_state_unchanged ? 1 : 0, candidate_query_ok ? 1 : 0,
+        candidate_positive ? 1 : 0, candidate_no_hit ? 1 : 0, candidate_invalids ? 1 : 0,
+        kCandidateProbeAccuracyIu, candidate_view_items, candidate_model_items, candidate_geometry_hits,
+        candidate_last_result, candidate_match_count, candidate_sample_x, candidate_sample_y,
+        document_modified_before, document_modified_after, document_modified_unchanged ? 1 : 0, invalids_ok ? 1 : 0);
     record(result ? "selection-mutation-ready" : "selection-mutation-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), details);
     return result;
