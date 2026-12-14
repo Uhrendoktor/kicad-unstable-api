@@ -517,7 +517,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main
-          git merge --no-ff --no-edit origin/main -m "[full-editor-validation] merge latest main into Symbol Editor API"
+          git merge -X theirs --no-ff --no-edit origin/main -m "[full-editor-validation] merge latest main into Symbol Editor API"
           python3 - <<'PY'
           from pathlib import Path
           path = Path(".github/workflows/native-loader.yml")
