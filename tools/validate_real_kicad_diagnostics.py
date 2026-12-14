@@ -15,6 +15,7 @@ NATIVE_UI_FIELDS = (
     "canvas_move=1",
     "canvas_coordinates=1",
     "canvas_right_down=1",
+    "canvas_right_click_passthrough=1",
     "canvas_popup=1",
     "canvas_key_down=1",
     "canvas_unsubscribed=1",
@@ -123,6 +124,40 @@ OVERLAY_FIELDS = (
     "polyline=1",
     "bitmap_text=1",
     "overlay_invalids=1",
+)
+
+
+CANVAS_INPUT_FIELDS = (
+    "subscribed=1",
+    "hit_test=1",
+    "move=1",
+    "coordinates=1",
+    "pointer_enter=1",
+    "pointer_leave=1",
+    "enter_coordinates=1",
+    "leave_coordinates=1",
+    "enter_passed=1",
+    "leave_passed=1",
+    "right_down=1",
+    "popup_timer=1",
+    "popup_timer_fired=1",
+    "popup_result=1",
+    "right_consumed=1",
+    "right_pass_down=1",
+    "right_pass_up=1",
+    "right_pass_native=1",
+    "native_right_down=1",
+    "native_right_up=1",
+    "key_down=1",
+    "key_consumed=1",
+    "unsubscribed=1",
+    "stale_unsubscribe=-1",
+    "motion_after_unsubscribe_native=1",
+    "callbacks_stopped=1",
+    "handler_removed=1",
+    "menu_destroyed=1",
+    "stale_menu=-1",
+    "input_ok=1",
 )
 
 
@@ -241,6 +276,11 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
     )
     _require_fields(editor, "overlay", overlay_lines, OVERLAY_FIELDS)
     _require_fields(editor, "native-ui-ready", matching, NATIVE_UI_FIELDS)
+
+    canvas_lines = _require_record(
+        editor, lines, f"canvas-input-smoke-ok|editor={editor_kind}|", "canvas input and propagation"
+    )
+    _require_fields(editor, "canvas input", canvas_lines, CANVAS_INPUT_FIELDS)
 
     action_lines = _require_record(
         editor, lines, f"action-descriptors-ready|editor={editor_kind}|",
