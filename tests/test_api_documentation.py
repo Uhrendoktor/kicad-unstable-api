@@ -611,6 +611,8 @@ class ApiDocumentationTests(unittest.TestCase):
             "service_observe",
             "service_unobserve",
             "stop_publishing",
+            "add_to_observed_total",
+            "read_observed_total",
             "read_total_once",
             "borrowed",
             "reentrant",
