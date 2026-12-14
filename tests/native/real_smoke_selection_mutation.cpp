@@ -454,6 +454,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     int32_t candidate_last_result = -99;
     int32_t candidate_sample_x = 0;
     int32_t candidate_sample_y = 0;
+    // Exercise native HitTest() with a practical IU tolerance: exact points on every
+    // model item's narrow geometry are not guaranteed to lie on a coarse bbox sample.
     constexpr int32_t kCandidateProbeAccuracyIu = 10000;
 #if defined(KUA_SMOKE_WITH_WX)
     if (context && context->view && state.host && state.host->ui_canvas_query_unique_item_candidate) {
