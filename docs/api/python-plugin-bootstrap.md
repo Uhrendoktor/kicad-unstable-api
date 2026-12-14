@@ -140,16 +140,37 @@ waiting and does not change the loaded KIFACE files.
 
 The built-in close request uses `WM_CLOSE` on Windows, sends Command-Q to
 each recorded process through macOS System Events, and uses `xdotool` or
-`wmctrl` on Linux X11. Linux Wayland sessions use `wdotool` when it is
-installed with a backend supported by the active compositor. When Wayland
-also exposes XWayland, KUA can fall back to the X11 path if `wdotool` is not
-available. The X11 path requires `xprop` (usually from `x11-utils`) to
-distinguish main application windows from transient save dialogs, together
-with `xdotool` or `wmctrl`. A Wayland-only session without a working `wdotool`
-backend must use the default manual-close flow. macOS may ask the user to grant
-Accessibility permission to System Events. The confirmation dialog uses the
-native Windows/macOS dialog and on Linux prefers `zenity` or `kdialog`, with
-Tkinter as a fallback.
+`wmctrl` on Linux X11. Linux Wayland support is compositor-aware and
+conservative:
+
+- Sway is detected through `SWAYSOCK`. KUA reads the Sway IPC tree, matches
+  each recorded process by PID, and skips XWayland windows marked as transient.
+- Hyprland is detected through `HYPRLAND_INSTANCE_SIGNATURE`. KUA reads the
+  clients JSON and matches the compositor window address to the recorded PID.
+- Other compositors may use `wdotool`, but only when its live capabilities
+  report advertises window listing, close requests, and PID matching. KUA
+  verifies each returned opaque window ID again with `getwindowpid`.
+
+All Wayland backends inventory every recorded process before sending a close
+request. The current safe policy requires exactly one remaining toplevel per
+KiCad process. A missing, ambiguous, or unverifiable window aborts the whole
+request before any window is closed; this prevents an unknown dialog from
+being treated as the main frame. Native Wayland dialogs do not expose one
+portable parent/transient API across compositors, so a process with multiple
+toplevels must use the manual-close flow. This is an intentional safety limit,
+not a claim of universal Wayland support. When a Wayland backend cannot be
+used and XWayland is available, KUA can fall back only after the X11 path
+successfully identifies the recorded PIDs and filters transient dialogs with
+`xprop` (usually from `x11-utils`). The X11 path also requires `xdotool` or
+`wmctrl`. macOS may ask the user to grant Accessibility permission to System
+Events. The confirmation dialog uses the native Windows/macOS dialog and on
+Linux prefers `zenity` or `kdialog`, with Tkinter as a fallback.
+
+The Python unit tests cover compositor IPC parsing, PID ownership checks,
+ambiguous-window rejection, command construction, and XWayland fallback. They
+do not replace end-to-end testing against each desktop environment; Sway,
+Hyprland, KDE, and GNOME versions must still be validated on the actual
+compositor releases being supported.
 
 By default, the worker restarts the KiCad project manager from the same
 installation after a successful transaction. This opens the manager; it does
