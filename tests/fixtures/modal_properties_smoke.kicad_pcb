@@ -76,7 +76,7 @@
 
   (net 0 "")
   (net 1 "Net-(J1-Pad2)")
-  (net 2 "Net-(J1-Pad1)")
+  (net 2 "KUA_XPROBE_NET")
 
   (footprint "Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical" (layer "F.Cu")
     (tedit 5C28146C) (tstamp 31e64d6a-f88c-4e7b-96a7-e658bb2d65e4)
@@ -135,7 +135,7 @@
     (fp_line (start 0 -1.35) (end 0.625 -2.35) (layer "F.Fab") (width 0.1) (tstamp 60010bc0-81ce-4b9e-9c37-3b033eb01867))
     (fp_line (start -0.625 -2.35) (end 0 -1.35) (layer "F.Fab") (width 0.1) (tstamp ff0906c6-6d91-41be-9b52-409424d48b1e))
     (pad "1" thru_hole roundrect (at 0 0 90) (locked) (size 1.7 2) (drill 1) (layers *.Cu *.Mask) (roundrect_rratio 0.147059)
-      (net 2 "Net-(J1-Pad1)") (pinfunction "Pin_1") (tstamp 845a77c2-2015-4d97-9fa8-e592765a5c33))
+      (net 2 "KUA_XPROBE_NET") (pinfunction "Pin_1") (tstamp 845a77c2-2015-4d97-9fa8-e592765a5c33))
     (pad "2" thru_hole oval (at 2.5 0 90) (locked) (size 1.7 2) (drill 1) (layers *.Cu *.Mask)
       (net 1 "Net-(J1-Pad2)") (pinfunction "Pin_2") (tstamp d22edf36-c03c-478e-a168-5316b5c211e7))
     (model "${KISYS3DMOD}/Connector_JST.3dshapes/JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical.wrl"
@@ -177,7 +177,7 @@
     (fp_line (start 1.6 0.8) (end -1.6 0.8) (layer "F.Fab") (width 0.1) (tstamp ca9c1be4-ffd6-4a8e-9e97-a5e472b24c46))
     (fp_line (start -1.6 0.8) (end -1.6 -0.8) (layer "F.Fab") (width 0.1) (tstamp d9f34d44-5fa8-45cb-839b-a7c1ceb05fe5))
     (pad "1" smd roundrect (at -1.4625 0 90) (locked) (size 1.125 1.75) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.222222)
-      (net 2 "Net-(J1-Pad1)") (tstamp caa680db-7ecc-4415-9047-7ebf1db6c37d))
+      (net 2 "KUA_XPROBE_NET") (tstamp caa680db-7ecc-4415-9047-7ebf1db6c37d))
     (pad "2" smd roundrect (at 1.4625 0 90) (locked) (size 1.125 1.75) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.222222)
       (net 1 "Net-(J1-Pad2)") (tstamp 556913fa-a365-4e6c-a386-b90179196bf5))
     (model "${KISYS3DMOD}/Resistor_SMD.3dshapes/R_1206_3216Metric.wrl"
