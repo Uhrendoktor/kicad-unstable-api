@@ -150,7 +150,7 @@ def confirm_kicad_restart(operation: str) -> bool:
     kdialog = shutil.which("kdialog")
     if kdialog:
         return _run_dialog_command(
-            [kdialog, "--title", _RESTART_TITLE, "--yesno", message],
+            [kdialog, "--title", _RESTART_TITLE, "--defaultno", "--yesno", message],
             title="kdialog",
         )
 
@@ -197,13 +197,18 @@ def _windows_windows_by_pid(hosts: HostProcessSet) -> dict[int, list[int]]:
     user32.GetWindowThreadProcessId.restype = ctypes.c_uint32
     user32.IsWindowVisible.argtypes = [hwnd_type]
     user32.IsWindowVisible.restype = ctypes.c_bool
+    user32.GetWindow.argtypes = [hwnd_type, ctypes.c_uint]
+    user32.GetWindow.restype = hwnd_type
 
     wanted = {pid for pid in hosts.pids if _pid_is_alive(pid)}
     windows = {pid: [] for pid in wanted}
 
     @callback_type
     def collect(hwnd: int, _parameter: int) -> bool:
-        if not user32.IsWindowVisible(hwnd):
+        if not user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, 4):
+            # Ignore owned dialogs so an already-open save prompt is not
+            # dismissed by the restart request. The main KiCad frame receives
+            # WM_CLOSE and can present its normal save prompts itself.
             return True
         owner_pid = pid_type()
         user32.GetWindowThreadProcessId(hwnd, ctypes.byref(owner_pid))
@@ -345,7 +350,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
         if command == "xdotool":
             executable = shutil.which("xdotool")
             assert executable is not None
-            for entries in windows.values():
+            for pid, entries in windows.items():
                 for window_id in entries:
                     result = subprocess.run(
                         [executable, "windowclose", window_id],
@@ -353,7 +358,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
                         capture_output=True,
                         text=True,
                     )
-                    if result.returncode != 0:
+                    if result.returncode != 0 and _pid_is_alive(pid):
                         raise PluginInstallError(
                             "xdotool could not request a KiCad window close: "
                             + result.stderr.strip()
@@ -361,7 +366,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
         else:
             executable = shutil.which("wmctrl")
             assert executable is not None
-            for entries in windows.values():
+            for pid, entries in windows.items():
                 for window_id in entries:
                     result = subprocess.run(
                         [executable, "-ic", window_id],
@@ -369,7 +374,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
                         capture_output=True,
                         text=True,
                     )
-                    if result.returncode != 0:
+                    if result.returncode != 0 and _pid_is_alive(pid):
                         raise PluginInstallError(
                             "wmctrl could not request a KiCad window close: "
                             + result.stderr.strip()
@@ -404,17 +409,25 @@ def discover_kicad_restart_command(
             "pass restart_command explicitly."
         )
 
-    executable_name = "kicad.exe" if os.name == "nt" else "kicad"
+    executable_names = (
+        ("kicad.exe", "kicad-nightly.exe")
+        if os.name == "nt"
+        else ("kicad", "kicad-nightly")
+    )
     if hosts is not None:
         for executable in hosts.expected_by_pid.values():
-            if executable.name.casefold() == executable_name:
+            if executable.name.casefold() in executable_names:
                 return (str(executable),)
 
-    candidates = (
-        root / executable_name,
-        root.parent / executable_name,
-        root.parent / "kicad" / executable_name,
-        root.parent.parent / "kicad" / executable_name,
+    candidates = tuple(
+        parent / name
+        for parent in (
+            root,
+            root.parent,
+            root.parent / "kicad",
+            root.parent.parent / "kicad",
+        )
+        for name in executable_names
     )
     for candidate in candidates:
         if candidate.is_file() and (os.name == "nt" or os.access(candidate, os.X_OK)):
