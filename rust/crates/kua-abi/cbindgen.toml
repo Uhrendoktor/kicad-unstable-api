@@ -16,4 +16,3 @@ include = [
     "KUA_ExtensionApi",
     "KUA_GetExtensionApi",
 ]
-opaque = ["KUA_HostApi", "KUA_EditorContext"]
