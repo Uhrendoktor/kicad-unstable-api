@@ -1,0 +1,19 @@
+language = "C"
+include_guard = "KUA_RUST_GENERATED_ABI_H"
+cpp_compat = true
+autogen_warning = "/* Generated from Rust sources by cbindgen. Do not edit. */"
+usize_is_size_t = true
+style = "type"
+
+[parse]
+parse_deps = false
+
+[export]
+include = [
+    "KUA_EXTENSION_ABI_V1",
+    "KUA_HostApi",
+    "KUA_EditorContext",
+    "KUA_ExtensionApi",
+    "KUA_GetExtensionApi",
+]
+opaque = ["KUA_HostApi", "KUA_EditorContext"]
