@@ -30,6 +30,76 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertIn("--diagnostics-dir", result.stdout)
         self.assertIn("--paired-cross-probe", result.stdout)
 
+    def test_paired_runner_starts_pcbnew_after_eeschema_native_ui_ready(self) -> None:
+        class FakeProcess:
+            pid = 12345
+            returncode = 0
+
+            def poll(self) -> int:
+                return self.returncode
+
+        launched: list[str] = []
+        first_log: Path | None = None
+
+        def start_process(command, **kwargs):
+            nonlocal first_log
+            executable = Path(command[0])
+            editor = executable.name
+            log_file = Path(kwargs["env"]["KUA_SMOKE_LOG"])
+            launched.append(editor)
+
+            if editor == "eeschema":
+                first_log = log_file
+                log_file.write_text(
+                    "initialize|editor=1|\\n"
+                    "window|editor=1|\\n"
+                    "overlay-ready|editor=1|\\n"
+                    "native-ui-ready|editor=1|\\n",
+                    encoding="utf-8",
+                )
+            else:
+                self.assertEqual(editor, "pcbnew")
+                self.assertIsNotNone(first_log)
+                assert first_log is not None
+                self.assertIn("native-ui-ready|editor=1|", first_log.read_text(encoding="utf-8"))
+                log_file.write_text(
+                    "initialize|editor=2|\\n"
+                    "window|editor=2|\\n"
+                    "overlay-ready|editor=2|\\n"
+                    "native-ui-ready|editor=2|\\n"
+                    "cross-probe-ready|editor=2|\\n"
+                    "graceful-windows-close-requested|editor=2|\\n"
+                    "shutdown|editor=2|attached_stale=-1|detached_stale=-1\\n",
+                    encoding="utf-8",
+                )
+                assert first_log is not None
+                with first_log.open("a", encoding="utf-8") as output:
+                    output.write(
+                        "cross-probe-ready|editor=1|\\n"
+                        "graceful-windows-close-requested|editor=1|\\n"
+                        "shutdown|editor=1|attached_stale=-1|detached_stale=-1\\n"
+                    )
+
+            return FakeProcess()
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            specs = [
+                ("_eeschema", root, root / "eeschema", 1, ["/workspace/fixture.kicad_sch"], "eeschema"),
+                ("_pcbnew", root, root / "pcbnew", 2, ["/workspace/fixture.kicad_pcb"], "pcbnew"),
+            ]
+
+            with (
+                mock.patch.object(smoke_real_kicad.subprocess, "Popen", side_effect=start_process),
+                mock.patch.object(smoke_real_kicad.shutil, "which", return_value=None),
+                mock.patch.dict(smoke_real_kicad.os.environ, {}, clear=False),
+            ):
+                smoke_real_kicad.run_editor_pair(
+                    specs, root, timeout_seconds=1.0, shutdown_timeout_seconds=1.0
+                )
+
+        self.assertEqual(launched, ["eeschema", "pcbnew"])
+
     def test_native_ui_failure_record_stops_editor_wait_immediately(self) -> None:
         class FakeProcess:
             pid = 12345
