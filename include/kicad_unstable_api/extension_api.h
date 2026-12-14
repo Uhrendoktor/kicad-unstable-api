@@ -2923,6 +2923,18 @@ typedef struct KUA_HostApi
      * GUI thread. This member does not use 0.
      */
     int32_t (*ui_canvas_input_unsubscribe)(uint64_t subscription);
+    /**
+     * @brief Open or activate the native Symbol Editor owned by a primary Eeschema frame.
+     * @details Resolves the owning frame's KIWAY internally and uses KiCad's native player
+     * creation/reuse path. The returned opaque root handle is stable for that live Symbol
+     * Editor window; repeated calls from the same project return the same handle. The host
+     * shows, raises and focuses the player. This does not load or select a library symbol.
+     * This operation is GUI-thread-only and is unavailable from PCB Editor.
+     * @param eeschema_frame Live primary Eeschema root handle, not a child-window handle.
+     * @return Nonzero Symbol Editor root handle on success; zero for an invalid/stale/non-root
+     * Eeschema handle, unavailable KIWAY/player, PCB Editor, or a call off the GUI thread.
+     */
+    uint64_t (*ui_symbol_editor_open)(uint64_t eeschema_frame);
 } KUA_HostApi;
 
 /**
