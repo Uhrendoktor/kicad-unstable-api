@@ -79,9 +79,6 @@ class KuaModuleRecord:
         for key, value in (("original_sha256", original_hash), ("proxy_sha256", proxy_hash)):
             if len(value) != 64 or any(character not in "0123456789abcdef" for character in value):
                 raise ManifestError(f"KUA module record has an invalid {key!r} digest.")
-        if target != f"{module}{payload.get('_suffix', '')}":
-            # The aggregate parser validates target and backup against the manifest suffix.
-            pass
         if not Path(proxy_source).is_absolute() or chr(0) in proxy_source:
             raise ManifestError("KUA module record has an invalid proxy source.")
         return cls(module, target, backup, proxy_source, original_hash, proxy_hash)

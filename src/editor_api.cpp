@@ -240,23 +240,6 @@ bool resolve_selection_editor_frame(uint64_t editor_frame_handle, EDA_DRAW_FRAME
     return *frame_out != nullptr;
 }
 
-bool output_ranges_overlap(const void* first, size_t first_size, const void* second, size_t second_size)
-{
-    if (!first || !second || first_size == 0 || second_size == 0)
-        return false;
-
-    const std::uintptr_t first_begin = reinterpret_cast<std::uintptr_t>(first);
-    const std::uintptr_t second_begin = reinterpret_cast<std::uintptr_t>(second);
-    const std::uintptr_t maximum = std::numeric_limits<std::uintptr_t>::max();
-
-    if (first_size > maximum - first_begin || second_size > maximum - second_begin)
-        return true;
-
-    const std::uintptr_t first_end = first_begin + first_size;
-    const std::uintptr_t second_end = second_begin + second_size;
-    return first_begin < second_end && second_begin < first_end;
-}
-
 #if !defined(KUA_BUILD_EDITOR_PCB)
 SCH_ITEM* find_schematic_item_by_uuid(SCH_SCREEN* screen, const KIID& item_id)
 {
@@ -530,7 +513,7 @@ int32_t ui_selection_get_item_bounds(uint64_t editor_frame_handle, uint32_t inde
 
     for (size_t i = 0; i < 5; ++i) {
         for (size_t j = i + 1; j < 5; ++j) {
-            if (output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
+            if (detail::output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
                 return -1;
         }
     }
