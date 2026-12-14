@@ -31,8 +31,7 @@ function(kua_add_extension target)
         OUTPUT "${_kua_header}"
         COMMAND "${CMAKE_COMMAND}" -E make_directory
                 "${_kua_generated}/kicad_unstable_api"
-        COMMAND "${CMAKE_COMMAND}" -E env "PYTHONPATH=${_kua_root}"
-                "${Python3_EXECUTABLE}" -m kicad_unstable_api.manifest
+        COMMAND "${Python3_EXECUTABLE}" "${_kua_root}/kicad_unstable_api/manifest.py"
                 --manifest "${_kua_manifest}"
                 --output "${_kua_header}"
         DEPENDS "${_kua_manifest}"

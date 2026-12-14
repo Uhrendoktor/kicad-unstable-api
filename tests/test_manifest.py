@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -64,6 +66,33 @@ class PluginManifestValidationTests(unittest.TestCase):
 
         with self.assertRaises(PluginManifestError):
             read_plugin_manifest(self.manifest_path, require_module_files=False)
+
+    def test_standalone_generator_cli_writes_the_native_identity_header(self) -> None:
+        self.write_manifest(kua_version='"0.1.0"')
+        output = self.root / "generated" / "kicad_unstable_api" / "kua_plugin_metadata.h"
+        script = Path(__file__).resolve().parents[1] / "kicad_unstable_api" / "manifest.py"
+
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(script),
+                "--manifest",
+                str(self.manifest_path),
+                "--output",
+                str(output),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), str(output.resolve()))
+        self.assertIn(
+            '#define KUA_PLUGIN_EXTENSION_ID "org.example.plugin"',
+            output.read_text(encoding="utf-8"),
+        )
 
 
 if __name__ == "__main__":
