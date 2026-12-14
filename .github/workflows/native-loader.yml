@@ -497,3 +497,39 @@ jobs:
             build/real-kicad-diagnostics/
           if-no-files-found: warn
           retention-days: 7
+
+  # TEMP SYNC SYMBOL EDITOR BEGIN
+  sync-symbol-editor-branch:
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/feature/symbol-editor-open-api' &&
+      startsWith(github.event.head_commit.message, '[automation-sync-symbol-editor]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Merge current main and remove temporary sync job
+        run: |
+          set -euxo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main
+          git merge --no-ff --no-edit origin/main -m "[full-editor-validation] merge latest main into Symbol Editor API"
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path(".github/workflows/native-loader.yml")
+          content = path.read_text(encoding="utf-8")
+          start_marker = "  # TEMP SYNC SYMBOL EDITOR BEGIN\n"
+          end_marker = "  # TEMP SYNC SYMBOL EDITOR END\n"
+          start = content.index(start_marker)
+          end = content.index(end_marker, start) + len(end_marker)
+          content = content[:start] + content[end:]
+          path.write_text(content, encoding="utf-8")
+          PY
+          git add .github/workflows/native-loader.yml
+          git commit -m "[full-editor-validation] remove temporary branch-sync job"
+          git push origin HEAD:refs/heads/feature/symbol-editor-open-api
+  # TEMP SYNC SYMBOL EDITOR END
