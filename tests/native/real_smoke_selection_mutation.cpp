@@ -169,9 +169,9 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
 #if defined(KUA_SMOKE_WITH_WX)
     native_flag_after_clear = native_probe_item && !native_probe_item->IsSelected();
     const BOX2I native_focus_bounds = native_probe_item ? native_probe_item->GetBoundingBox() : BOX2I();
-    const bool focus_bounds_usable =
-        native_focus_bounds.IsValid() && native_focus_bounds.GetLeft() < native_focus_bounds.GetRight() &&
-        native_focus_bounds.GetTop() < native_focus_bounds.GetBottom();
+    const bool focus_bounds_usable = native_focus_bounds.IsValid() &&
+                                     native_focus_bounds.GetLeft() < native_focus_bounds.GetRight() &&
+                                     native_focus_bounds.GetTop() < native_focus_bounds.GetBottom();
 #else
     const bool focus_bounds_usable = false;
 #endif
@@ -195,19 +195,18 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     double focus_viewport_right = 0.0;
     double focus_viewport_bottom = 0.0;
     const int32_t focus_viewport_read =
-        focus_result > 0
-            ? state.host->ui_view_get_viewport(editor_frame, &focus_viewport_left, &focus_viewport_top,
-                                               &focus_viewport_right, &focus_viewport_bottom)
-            : -1;
+        focus_result > 0 ? state.host->ui_view_get_viewport(editor_frame, &focus_viewport_left, &focus_viewport_top,
+                                                            &focus_viewport_right, &focus_viewport_bottom)
+                         : -1;
     bool focus_viewport_contains_item = false;
 #if defined(KUA_SMOKE_WITH_WX)
     if (native_probe_item && focus_viewport_read > 0) {
         const BOX2I bounds = native_probe_item->GetBoundingBox();
-        focus_viewport_contains_item =
-            bounds.IsValid() && focus_viewport_left <= static_cast<double>(bounds.GetLeft()) + 1.0 &&
-            focus_viewport_top <= static_cast<double>(bounds.GetTop()) + 1.0 &&
-            focus_viewport_right >= static_cast<double>(bounds.GetRight()) - 1.0 &&
-            focus_viewport_bottom >= static_cast<double>(bounds.GetBottom()) - 1.0;
+        focus_viewport_contains_item = bounds.IsValid() &&
+                                       focus_viewport_left <= static_cast<double>(bounds.GetLeft()) + 1.0 &&
+                                       focus_viewport_top <= static_cast<double>(bounds.GetTop()) + 1.0 &&
+                                       focus_viewport_right >= static_cast<double>(bounds.GetRight()) - 1.0 &&
+                                       focus_viewport_bottom >= static_cast<double>(bounds.GetBottom()) - 1.0;
     }
 #endif
     const int32_t focus_selection_after =
@@ -216,9 +215,8 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
     const int32_t focus_restore_scale =
         focus_result > 0 ? state.host->ui_view_set_scale(editor_frame, focus_scale_before) : -1;
     const int32_t focus_restore_center =
-        focus_result > 0
-            ? state.host->ui_view_set_center(editor_frame, focus_center_x_before, focus_center_y_before)
-            : -1;
+        focus_result > 0 ? state.host->ui_view_set_center(editor_frame, focus_center_x_before, focus_center_y_before)
+                         : -1;
     const int32_t focus_restore_refresh =
         focus_restore_scale > 0 && focus_restore_center > 0 ? state.host->ui_view_refresh(editor_frame) : -1;
     double focus_scale_restored = 0.0;
@@ -230,12 +228,11 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         focus_restore_refresh > 0
             ? state.host->ui_view_get_center(editor_frame, &focus_center_x_restored, &focus_center_y_restored)
             : -1;
-    const bool focus_view_restored =
-        focus_scale_restored_read > 0 && focus_center_restored_read > 0 &&
-        std::abs(focus_scale_restored - focus_scale_before) <=
-            std::max(1.0e-9, std::abs(focus_scale_before) * 1.0e-9) &&
-        std::abs(focus_center_x_restored - focus_center_x_before) <= 1.0 &&
-        std::abs(focus_center_y_restored - focus_center_y_before) <= 1.0;
+    const bool focus_view_restored = focus_scale_restored_read > 0 && focus_center_restored_read > 0 &&
+                                     std::abs(focus_scale_restored - focus_scale_before) <=
+                                         std::max(1.0e-9, std::abs(focus_scale_before) * 1.0e-9) &&
+                                     std::abs(focus_center_x_restored - focus_center_x_before) <= 1.0 &&
+                                     std::abs(focus_center_y_restored - focus_center_y_before) <= 1.0;
 
     const char* wrong_document_uuid = "00000000-0000-0000-0000-000000000000";
     const std::string wrong_sheet_path = expected_sheet_path + "/00000000-0000-0000-0000-000000000000";
@@ -259,10 +256,10 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         focus_invalid_sheet = state.host->ui_document_focus_item(editor_frame, document_uuid, wrong_sheet_path.c_str(),
                                                                  item_uuid.c_str(), 0.12);
     }
-    const bool focus_invalids_ok =
-        focus_invalid_document == -1 && focus_invalid_handle == -1 && focus_invalid_uuid == -1 &&
-        focus_invalid_margin == -1 && focus_invalid_non_finite == -1 && focus_invalid_sheet == -1 &&
-        focus_missing_item == 0;
+    const bool focus_invalids_ok = focus_invalid_document == -1 && focus_invalid_handle == -1 &&
+                                   focus_invalid_uuid == -1 && focus_invalid_margin == -1 &&
+                                   focus_invalid_non_finite == -1 && focus_invalid_sheet == -1 &&
+                                   focus_missing_item == 0;
     double focus_center_x_after_invalid = 0.0;
     double focus_center_y_after_invalid = 0.0;
     double focus_scale_after_invalid = 0.0;
@@ -270,21 +267,21 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         state.host->ui_view_get_center(editor_frame, &focus_center_x_after_invalid, &focus_center_y_after_invalid);
     const int32_t focus_scale_after_invalid_read =
         state.host->ui_view_get_scale(editor_frame, &focus_scale_after_invalid);
-    const bool focus_invalid_view_unchanged =
-        focus_center_after_invalid_read > 0 && focus_scale_after_invalid_read > 0 &&
-        std::abs(focus_center_x_after_invalid - focus_center_x_restored) <= 1.0 &&
-        std::abs(focus_center_y_after_invalid - focus_center_y_restored) <= 1.0 &&
-        std::abs(focus_scale_after_invalid - focus_scale_restored) <=
-            std::max(1.0e-9, std::abs(focus_scale_restored) * 1.0e-9);
+    const bool focus_invalid_view_unchanged = focus_center_after_invalid_read > 0 &&
+                                              focus_scale_after_invalid_read > 0 &&
+                                              std::abs(focus_center_x_after_invalid - focus_center_x_restored) <= 1.0 &&
+                                              std::abs(focus_center_y_after_invalid - focus_center_y_restored) <= 1.0 &&
+                                              std::abs(focus_scale_after_invalid - focus_scale_restored) <=
+                                                  std::max(1.0e-9, std::abs(focus_scale_restored) * 1.0e-9);
     const int32_t focus_selection_after_invalid = state.host->ui_selection_get_count(editor_frame);
     const int32_t document_modified_after =
         state.host && editor_frame ? state.host->ui_document_is_modified(editor_frame) : -1;
     const bool document_modified_unchanged =
         document_modified_before >= 0 && document_modified_after == document_modified_before;
-    const bool focus_ok =
-        focus_result == 1 && focus_bounds_usable && focus_viewport_read > 0 && focus_viewport_contains_item &&
-        focus_selection_after == 0 && focus_view_restored && focus_invalids_ok && focus_invalid_view_unchanged &&
-        focus_selection_after_invalid == 0 && document_modified_unchanged;
+    const bool focus_ok = focus_result == 1 && focus_bounds_usable && focus_viewport_read > 0 &&
+                          focus_viewport_contains_item && focus_selection_after == 0 && focus_view_restored &&
+                          focus_invalids_ok && focus_invalid_view_unchanged && focus_selection_after_invalid == 0 &&
+                          document_modified_unchanged;
     if (document_focus_ok)
         *document_focus_ok = focus_ok;
     const int32_t invalid_document =
