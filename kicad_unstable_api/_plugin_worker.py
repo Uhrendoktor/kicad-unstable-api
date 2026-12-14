@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeAlias
@@ -22,6 +23,7 @@ from typing import TypeAlias
 from . import modloader
 from ._plugin_installation import install_plugin_now, uninstall_plugin
 from ._plugin_process import HostProcessSet, wait_for_hosts
+from ._plugin_restart import request_kicad_close
 from ._plugin_types import (
     ExtensionModule,
     NumericVersion,
@@ -87,6 +89,7 @@ class InstallRequest:
     modules: tuple[str, ...]
     suffix: str
     hosts: HostProcessSet
+    close_kicad: bool
     restart: RestartOptions
 
     def to_payload(self) -> dict[str, object]:
@@ -100,6 +103,7 @@ class InstallRequest:
             "kua_version": self.kua_version,
             "modules": list(self.modules),
             "suffix": self.suffix,
+            "close_kicad": self.close_kicad,
             **self.hosts.to_payload(),
             **self.restart.to_payload(),
         }
@@ -114,6 +118,7 @@ class UninstallRequest:
     extension_id: str
     uninstall_kua: bool
     hosts: HostProcessSet
+    close_kicad: bool
     restart: RestartOptions
 
     def to_payload(self) -> dict[str, object]:
@@ -124,6 +129,7 @@ class UninstallRequest:
             "install_dir": str(self.install_dir),
             "extension_id": self.extension_id,
             "uninstall_kua": self.uninstall_kua,
+            "close_kicad": self.close_kicad,
             **self.hosts.to_payload(),
             **self.restart.to_payload(),
         }
@@ -165,6 +171,9 @@ def decode_request(payload: dict, request_path: Path) -> DeferredRequest:
     staging_root = _staging_root(payload, request_path)
     install_dir = _required_path(payload, "install_dir")
     hosts = HostProcessSet.from_payload(payload)
+    raw_close_kicad = payload.get("close_kicad", False)
+    if not isinstance(raw_close_kicad, bool):
+        raise PluginInstallError("Deferred request has an invalid close_kicad flag.")
     restart = RestartOptions.from_payload(payload)
 
     action = payload.get("action")
@@ -203,6 +212,7 @@ def decode_request(payload: dict, request_path: Path) -> DeferredRequest:
             modules=modules,
             suffix=suffix,
             hosts=hosts,
+            close_kicad=raw_close_kicad,
             restart=restart,
         )
 
@@ -222,6 +232,7 @@ def decode_request(payload: dict, request_path: Path) -> DeferredRequest:
             extension_id=extension_id,
             uninstall_kua=uninstall_kua,
             hosts=hosts,
+            close_kicad=raw_close_kicad,
             restart=restart,
         )
 
@@ -264,6 +275,7 @@ def stage_install_request(
     modules: tuple[str, ...],
     suffix: str,
     hosts: HostProcessSet,
+    close_kicad: bool,
     restart: RestartOptions,
 ) -> Path:
     """Create an immutable worker payload and return its request-file path."""
@@ -312,6 +324,7 @@ def stage_install_request(
             modules=modules,
             suffix=suffix,
             hosts=hosts,
+            close_kicad=close_kicad,
             restart=restart,
         )
         request_path = root / "request.json"
@@ -328,6 +341,7 @@ def stage_uninstall_request(
     extension_id: str,
     uninstall_kua: bool,
     hosts: HostProcessSet,
+    close_kicad: bool,
     restart: RestartOptions,
 ) -> Path:
     """Create a worker request for removal of a plugin's managed native files."""
@@ -339,6 +353,7 @@ def stage_uninstall_request(
             extension_id=extension_id,
             uninstall_kua=uninstall_kua,
             hosts=hosts,
+            close_kicad=close_kicad,
             restart=restart,
         )
         request_path = root / "request.json"
@@ -406,9 +421,15 @@ def _start_kicad(restart: RestartOptions) -> bool:
     if restart.command is None:
         return False
 
+    environment = os.environ.copy()
+    # Do not let the relaunched manager inherit the IPC endpoint/token belonging
+    # to the KiCad instance that has just exited.
+    environment.pop("KICAD_API_SOCKET", None)
+    environment.pop("KICAD_API_TOKEN", None)
     subprocess.Popen(
         restart.command,
         cwd=restart.cwd,
+        env=environment,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         stdin=subprocess.DEVNULL,
@@ -425,6 +446,10 @@ def apply_request(request_path: Path) -> dict[str, object]:
     try:
         payload = _read_request(request_file)
         request = decode_request(payload, request_file)
+        if request.close_kicad:
+            # Let the IPC action return before closing its parent KiCad process.
+            time.sleep(1.0)
+            request_kicad_close(request.hosts)
         wait_for_hosts(request.hosts)
 
         if isinstance(request, InstallRequest):
