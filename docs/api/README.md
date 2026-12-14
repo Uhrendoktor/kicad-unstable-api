@@ -4,7 +4,7 @@ KUA loads native extension modules into the KiCad process through its experiment
 
 Start with this guide, then use the [host API reference](reference.md) and the [public C header](../../include/kicad_unstable_api/extension_api.h).
 
-The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The current flat function table documented below is the prototype implementation; the capability-table redesign is not yet implemented.
+The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The public header and host adapter on this branch use the fixed-layout capability-table ABI v1. This replaces the unused flat prototype in place.
 
 The public header is the IDE/Doxygen-facing contract. The fixed v1 capability tables expose 184 operations. Each operation has a Doxygen block and the documentation inventory tests all operation parameters and return contracts. The target requirements are stricter: every public C and C++ declaration must document purpose, every argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
@@ -123,7 +123,7 @@ semantics, GUI-thread requirements and handle ownership.
 5. **Editor reset:** `on_editor_reset(editor_kind)` notifies the extension when the proxy observes a native editor reset.
 6. **Shutdown:** KUA stops normal queued callbacks, destroys its transient overlays, and calls extension `shutdown` callbacks in reverse load order. Native modules stay mapped until process exit because KiCad may retain code/RTTI references.
 
-Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*` address. Its native pointer fields are borrowed and must not be dereferenced or retained. The host function-table pointer is stable for the loaded process lifetime, but normal UI functions are disabled during shutdown. The PropertyGrid unbind function is the documented teardown exception.
+Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*` address; copy its editor kind or KUA window handle if needed. The context exposes no KiCad object pointers. C++ extensions may obtain the borrowed editor `wxWindow*` through the Windows capability; it remains valid only until the native window is destroyed. The host descriptor and capability tables are stable for the loaded process lifetime, but normal UI functions are disabled during shutdown. The PropertyGrid unbind function is the documented teardown exception.
 
 ## Threading and callbacks
 
@@ -207,7 +207,7 @@ automatic validation, or automatic persistence for these controls.
 
 ## Compatibility and struct-size checks
 
-`KUA_EXTENSION_ABI_V1` is currently the sole ABI version. `KUA_HostApi` is a host-populated, append-only function table: preserve all existing field order and signatures. Before using a field added after the version your extension targets, verify that `host->struct_size` reaches the end of that field and then check the function pointer is non-NULL. `KUA_ExtensionApi` and `KUA_AuiPaneOptions` are caller-populated inputs; set their `struct_size` to the complete current size. `KUA_AuiPaneState` and `KUA_AuiPaneDetails` are caller-sized output snapshots: set `struct_size` before calling the getter, and use only fields covered by the supplied size. The details getter explicitly supports an older prefix; the state getter requires the complete current struct. `KUA_EditorContext` is host-populated and callback-scoped.
+`KUA_EXTENSION_ABI_V1` selects the complete fixed v1 root, capability-table and public-structure layouts. Check `host->abi_version` once during initialization and verify that each required capability pointer and function pointer is non-NULL. Fixed v1 structures such as `KUA_ExtensionApi`, `KUA_AuiPaneOptions`, `KUA_AuiPaneState`, `KUA_AuiPaneDetails`, `KUA_UiActionDescriptor` and `KUA_EditorContext` have no per-instance `struct_size` field. `KUA_EditorContext` is host-populated and callback-scoped; copy its KUA window handle if it must be retained.
 
 ## Build and validate the repository
 
