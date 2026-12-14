@@ -745,4 +745,110 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     return result;
 }
 
+
+ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uint64_t editor_frame)
+{
+    ActionDescriptorSmokeResult result{};
+    if (!state.host || !state.host->ui_action_get_count || !state.host->ui_action_get_descriptor)
+        return result;
+
+    result.count = state.host->ui_action_get_count(editor_frame);
+    KUA_UiActionDescriptor descriptor{};
+    descriptor.struct_size = sizeof(descriptor);
+    char action_name[512]{};
+    char action_group[256]{};
+    result.descriptor_result = result.count > 0
+                                   ? state.host->ui_action_get_descriptor(
+                                         editor_frame, 0, &descriptor, action_name, sizeof(action_name),
+                                         action_group, sizeof(action_group))
+                                   : -1;
+
+    const bool reserved_zero = std::all_of(std::begin(descriptor.reserved), std::end(descriptor.reserved),
+                                           [](uint32_t value) { return value == 0; });
+    const bool descriptor_valid =
+        result.descriptor_result == 1 && descriptor.struct_size == sizeof(descriptor) &&
+        action_name[0] != '\0' && std::memchr(action_name, '\0', sizeof(action_name)) != nullptr &&
+        std::memchr(action_group, '\0', sizeof(action_group)) != nullptr &&
+        descriptor.scope >= KUA_UI_ACTION_SCOPE_CONTEXT && descriptor.scope <= KUA_UI_ACTION_SCOPE_GLOBAL &&
+        (descriptor.flags & ~(KUA_UI_ACTION_FLAG_ACTIVATION | KUA_UI_ACTION_FLAG_NOTIFICATION)) == 0 &&
+        (descriptor.toolbar_state & ~(KUA_UI_ACTION_TOOLBAR_HIDDEN | KUA_UI_ACTION_TOOLBAR_TOGGLE |
+                                      KUA_UI_ACTION_TOOLBAR_CANCEL)) == 0 &&
+        reserved_zero;
+
+    KUA_UiActionDescriptor unchanged_descriptor{};
+    unchanged_descriptor.struct_size = sizeof(unchanged_descriptor);
+    unchanged_descriptor.action_id = 777;
+    char unchanged_name[32] = "unchanged-name";
+    char unchanged_group[32] = "unchanged-group";
+    const int32_t out_of_range =
+        result.count >= 0
+            ? state.host->ui_action_get_descriptor(editor_frame, static_cast<uint32_t>(result.count),
+                                                    &unchanged_descriptor, unchanged_name,
+                                                    sizeof(unchanged_name), unchanged_group,
+                                                    sizeof(unchanged_group))
+            : -2;
+
+    KUA_UiActionDescriptor small_buffer_descriptor{};
+    small_buffer_descriptor.struct_size = sizeof(small_buffer_descriptor);
+    small_buffer_descriptor.action_id = 888;
+    char small_name[1] = {'x'};
+    char small_group[32] = "unchanged-group";
+    const int32_t small_buffer = state.host->ui_action_get_descriptor(
+        editor_frame, 0, &small_buffer_descriptor, small_name, sizeof(small_name),
+        small_group, sizeof(small_group));
+
+    KUA_UiActionDescriptor bad_size_descriptor{};
+    bad_size_descriptor.action_id = 999;
+    char bad_size_name[32] = "unchanged-name";
+    char bad_size_group[32] = "unchanged-group";
+    const int32_t bad_descriptor_size = state.host->ui_action_get_descriptor(
+        editor_frame, 0, &bad_size_descriptor, bad_size_name, sizeof(bad_size_name),
+        bad_size_group, sizeof(bad_size_group));
+
+    KUA_UiActionDescriptor overlap_descriptor{};
+    overlap_descriptor.struct_size = sizeof(overlap_descriptor);
+    char overlapping_buffers[512] = "unchanged";
+    const int32_t overlapping_outputs = state.host->ui_action_get_descriptor(
+        editor_frame, 0, &overlap_descriptor, overlapping_buffers, sizeof(overlapping_buffers),
+        overlapping_buffers, sizeof(overlapping_buffers));
+
+    const int32_t invalid_count_handle = state.host->ui_action_get_count(0);
+    KUA_UiActionDescriptor invalid_handle_descriptor{};
+    invalid_handle_descriptor.struct_size = sizeof(invalid_handle_descriptor);
+    char invalid_name[32] = "unchanged-name";
+    char invalid_group[32] = "unchanged-group";
+    const int32_t invalid_descriptor_handle = state.host->ui_action_get_descriptor(
+        0, 0, &invalid_handle_descriptor, invalid_name, sizeof(invalid_name),
+        invalid_group, sizeof(invalid_group));
+
+    result.invalids_ok =
+        out_of_range == 0 && unchanged_descriptor.action_id == 777 &&
+        std::string(unchanged_name) == "unchanged-name" &&
+        std::string(unchanged_group) == "unchanged-group" &&
+        small_buffer == -1 && small_name[0] == 'x' && small_buffer_descriptor.action_id == 888 &&
+        std::string(small_group) == "unchanged-group" &&
+        bad_descriptor_size == -1 && bad_size_descriptor.action_id == 999 &&
+        std::string(bad_size_name) == "unchanged-name" &&
+        std::string(bad_size_group) == "unchanged-group" &&
+        overlapping_outputs == -1 && std::string(overlapping_buffers) == "unchanged" &&
+        invalid_count_handle == -1 && invalid_descriptor_handle == -1 &&
+        std::string(invalid_name) == "unchanged-name" && std::string(invalid_group) == "unchanged-group";
+
+    result.ok = result.count > 0 && descriptor_valid && result.invalids_ok;
+
+    char details[512]{};
+    std::snprintf(details, sizeof(details),
+                  "count=%d|descriptor=%d|name=%d|group=%d|scope=%d|flags=%d|toolbar=%d|reserved=%d|invalids=%d",
+                  result.count, result.descriptor_result, action_name[0] != '\0' ? 1 : 0,
+                  std::memchr(action_group, '\0', sizeof(action_group)) ? 1 : 0,
+                  descriptor.scope >= KUA_UI_ACTION_SCOPE_CONTEXT &&
+                          descriptor.scope <= KUA_UI_ACTION_SCOPE_GLOBAL ? 1 : 0,
+                  (descriptor.flags & ~(KUA_UI_ACTION_FLAG_ACTIVATION | KUA_UI_ACTION_FLAG_NOTIFICATION)) == 0 ? 1 : 0,
+                  (descriptor.toolbar_state & ~(KUA_UI_ACTION_TOOLBAR_HIDDEN | KUA_UI_ACTION_TOOLBAR_TOGGLE |
+                                                KUA_UI_ACTION_TOOLBAR_CANCEL)) == 0 ? 1 : 0,
+                  reserved_zero ? 1 : 0, result.invalids_ok ? 1 : 0);
+    record(result.ok ? "action-descriptors-ready" : "action-descriptors-failed", state.editor_kind, details);
+    return result;
+}
+
 } // namespace kua::smoke
