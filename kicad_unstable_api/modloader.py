@@ -230,9 +230,10 @@ def _read_install_manifest(path: Path) -> dict:
 
 
 def _validate_install_manifest(payload: dict, path: Path) -> dict:
-    """Validate state records before using any manifest-supplied file paths."""
+    """Validate state records while preserving the original serialized payload."""
     try:
-        return KuaInstallManifest.from_payload(payload).to_payload()
+        KuaInstallManifest.from_payload(payload)
+        return payload
     except ManifestError as exc:
         raise ModloaderError(f"Invalid KUA installation manifest at {path}: {exc}") from exc
 
