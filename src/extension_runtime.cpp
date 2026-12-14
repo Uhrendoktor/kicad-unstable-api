@@ -257,9 +257,11 @@ void notify_extensions_reset()
 uint64_t extension_service_register(void* host_context, const char* service_id, uint32_t service_version,
                                     const void* service_api, uint32_t service_api_size)
 {
+    if (!wxIsMainThread())
+        return 0;
     ExtensionHostContext* context = resolve_extension_host_context(host_context);
     std::string identifier;
-    if (!wxIsMainThread() || !context || !context->active || context->shutting_down ||
+    if (!context || !context->active || context->shutting_down ||
         !copy_service_identifier(service_id, &identifier) || service_version == 0 || !service_api ||
         service_api_size == 0 || service_api_size > 1024u * 1024u)
         return 0;
@@ -269,8 +271,10 @@ uint64_t extension_service_register(void* host_context, const char* service_id, 
 
 int32_t extension_service_unregister(void* host_context, uint64_t registration)
 {
+    if (!wxIsMainThread())
+        return -1;
     ExtensionHostContext* context = resolve_extension_host_context(host_context);
-    if (!wxIsMainThread() || !context || !context->active || context->shutting_down || registration == 0)
+    if (!context || !context->active || context->shutting_down || registration == 0)
         return -1;
     return g_extension_services.unregister_service(context, registration) ? 1 : 0;
 }
@@ -288,9 +292,11 @@ int32_t extension_service_find(void* host_context, const char* service_id, uint3
     if (service_api_size)
         *service_api_size = 0;
 
+    if (!wxIsMainThread())
+        return -1;
     ExtensionHostContext* context = resolve_extension_host_context(host_context);
     std::string identifier;
-    if (!wxIsMainThread() || !context || !context->active || context->shutting_down ||
+    if (!context || !context->active || context->shutting_down ||
         !registration || !service_version || !service_api || !service_api_size ||
         !copy_service_identifier(service_id, &identifier) || !valid_service_version_range(min_version, max_version))
         return -1;
@@ -310,9 +316,11 @@ uint64_t extension_service_observe(void* host_context, const char* service_id, u
                                    uint32_t max_version, KUA_ExtensionServiceAvailabilityCallback callback,
                                    void* user_data)
 {
+    if (!wxIsMainThread())
+        return 0;
     ExtensionHostContext* context = resolve_extension_host_context(host_context);
     std::string identifier;
-    if (!wxIsMainThread() || !context || !context->active || context->shutting_down ||
+    if (!context || !context->active || context->shutting_down ||
         !copy_service_identifier(service_id, &identifier) || !valid_service_version_range(min_version, max_version) ||
         !callback)
         return 0;
@@ -322,8 +330,10 @@ uint64_t extension_service_observe(void* host_context, const char* service_id, u
 
 int32_t extension_service_unobserve(void* host_context, uint64_t subscription)
 {
+    if (!wxIsMainThread())
+        return -1;
     ExtensionHostContext* context = resolve_extension_host_context(host_context);
-    if (!wxIsMainThread() || !context || !context->active || subscription == 0)
+    if (!context || !context->active || subscription == 0)
         return -1;
     return g_extension_services.unobserve_service(context, subscription) ? 1 : 0;
 }
