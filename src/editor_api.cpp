@@ -1179,8 +1179,15 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     unique_hit_layers.reserve(native_candidates.size());
 
     for (const KIGFX::VIEW::LAYER_ITEM_PAIR& native_candidate : native_candidates) {
-        const EDA_ITEM* item = dynamic_cast<const EDA_ITEM*>(native_candidate.first);
-        if (!item || std::find(unique_hits.begin(), unique_hits.end(), item) != unique_hits.end())
+        const KIGFX::VIEW_ITEM* view_item = native_candidate.first;
+        if (!view_item || (!view_item->IsSCH_ITEM() && !view_item->IsBOARD_ITEM()))
+            continue;
+
+        // EDA_ITEM RTTI is hidden by the pinned KiCad module ABI. VIEW_ITEM
+        // exposes native schematic/board identity flags; only downcast after
+        // one of those flags proves this is an EDA model item.
+        const EDA_ITEM* item = static_cast<const EDA_ITEM*>(view_item);
+        if (std::find(unique_hits.begin(), unique_hits.end(), item) != unique_hits.end())
             continue;
 
         if (item->HitTest(point, accuracy_iu)) {
