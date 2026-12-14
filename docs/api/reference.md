@@ -259,6 +259,7 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | Function | Contract |
 |---|---|
 | `host->ui_window_get_handle` | Wrap a borrowed native wxWindow in a frame-scoped opaque handle belonging to a registered primary editor or Symbol Editor root. |
+| `host->ui_symbol_editor_open` | Open or activate the native Symbol Editor owned by an Eeschema frame and return its stable frame-scoped root handle. Repeated calls reuse the same player; this does not load a library item. |
 | `host->ui_window_create` | Create a supported native child window using a `KUA_UiWindowKind`; the returned handle inherits the parent's editor scope. `id == -1` selects `wxID_ANY`. The `style` value is consumed only by dialog, frame and notebook constructors. |
 | `host->ui_window_destroy` | Request native destruction and invalidate KUA handles for the destroyed window tree. |
 | `host->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
