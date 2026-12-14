@@ -2305,6 +2305,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_symbol_editor_open = &ui_symbol_editor_open;
     host.ui_document_focus_item = &kua::proxy_internal::ui_document_focus_item;
     host.ui_document_focus_items = &kua::proxy_internal::ui_document_focus_items;
+    host.ui_document_get_item_class = &kua::proxy_internal::ui_document_get_item_class;
     return host;
 }
 

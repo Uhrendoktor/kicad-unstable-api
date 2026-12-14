@@ -398,6 +398,50 @@ int32_t ui_document_is_modified(uint64_t editor_frame_handle)
     return screen->IsContentModified() ? 1 : 0;
 }
 
+int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
+                                   const char* item_uuid, char* buffer, uint32_t capacity)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid || (!buffer && capacity != 0))
+        return -1;
+
+    const wxString item_uuid_text = wxString::FromUTF8(item_uuid);
+    if (!KIID::SniffTest(item_uuid_text))
+        return -1;
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return -1;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (sheet_path[0] != '\0')
+        return -1;
+#else
+    if (sheet_path[0] == '\0')
+        return -1;
+
+    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
+    const KIID_PATH requested_path(sheet_path_text);
+    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
+        return -1;
+#endif
+
+    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
+    if (!item)
+        return 0;
+
+    const wxString item_class = item->GetClass();
+    if (item_class.empty())
+        return -1;
+
+    return detail::write_utf8_with_length(item_class, buffer, capacity);
+}
+
 int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
 {
     if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))

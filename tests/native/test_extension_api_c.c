@@ -414,6 +414,8 @@ _Static_assert(offsetof(KUA_HostApi, ui_document_focus_item) > offsetof(KUA_Host
                "Document focus must append after Symbol Editor open");
 _Static_assert(offsetof(KUA_HostApi, ui_document_focus_items) > offsetof(KUA_HostApi, ui_document_focus_item),
                "Multi-item focus must append after single-item focus");
+_Static_assert(offsetof(KUA_HostApi, ui_document_get_item_class) > offsetof(KUA_HostApi, ui_document_focus_items),
+               "Document item class lookup must append after focus APIs");
 
 int main(void)
 {
