@@ -436,9 +436,10 @@ def schedule_plugin_install(
 
     confirm_restart is an optional zero-argument callback. It is called only
     when a file change is actually needed and before the worker is launched.
-    Returning False cancels scheduling without changing any files. The
-    high-level register_plugin(..., prompt_for_restart=True) helper supplies
-    the built-in desktop confirmation dialog and close request together.
+    Returning False cancels scheduling without changing any files. Setting
+    close_kicad=True requires this callback; it cannot request automatic close
+    without explicit consent. The high-level register_plugin(...,
+    prompt_for_restart=True) helper supplies the built-in desktop dialog.
 
     Example::
 
@@ -519,6 +520,11 @@ def schedule_plugin_install(
         )
 
     if close_kicad:
+        if confirm_restart is None:
+            raise PluginInstallError(
+                "close_kicad=True requires a confirmation callback; use "
+                "register_plugin(prompt_for_restart=True) for the built-in dialog."
+            )
         ensure_graceful_close_supported()
         if restart.command is None:
             restart = RestartOptions(discover_kicad_restart_command(install_path, hosts))
@@ -580,7 +586,8 @@ def schedule_plugin_uninstall(
     ownership manifests for any other plugin remain. close_kicad requests
     normal GUI close events only after the caller has obtained user consent.
     confirm_restart is invoked only when owned files actually need removal;
-    returning False cancels without starting the worker.
+    returning False cancels without starting the worker. close_kicad=True
+    requires a confirmation callback and is rejected without one.
 
     Example::
 
