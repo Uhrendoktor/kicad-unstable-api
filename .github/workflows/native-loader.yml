@@ -30,6 +30,7 @@ on:
       - feature/view-fit-bounds
       - feature/native-selection-observer-api
       - feature/native-selection-mutation
+      - feature/native-selection-mutation
       - feature/native-canvas-input
       - test/canvas-pointer-enter-leave-smoke
       - feature/aui-pane-serialization-maximize
@@ -211,6 +212,7 @@ jobs:
         github.ref == 'refs/heads/fix/format-check-authored-lines' ||
         github.ref == 'refs/heads/feature/native-selection-observer-api' ||
         github.ref == 'refs/heads/feature/native-selection-mutation' ||
+        github.ref == 'refs/heads/feature/native-selection-mutation' ||
         github.ref == 'refs/heads/feature/native-canvas-input' ||
         github.ref == 'refs/heads/test/canvas-pointer-enter-leave-smoke') &&
        startsWith(github.event.head_commit.message, '[full-editor-validation]'))
@@ -297,6 +299,7 @@ jobs:
          github.ref == 'refs/heads/feature/selection-identity-validation' ||
          github.ref == 'refs/heads/feature/view-fit-bounds' ||
          github.ref == 'refs/heads/feature/native-selection-observer-api' ||
+         github.ref == 'refs/heads/feature/native-selection-mutation' ||
          github.ref == 'refs/heads/feature/native-selection-mutation' ||
          github.ref == 'refs/heads/feature/aui-pane-serialization-maximize' ||
          github.ref == 'refs/heads/feature/aui-pane-presets-icons' ||
