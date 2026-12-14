@@ -10,7 +10,9 @@ Example::
     from kicad_unstable_api import register_plugin
 
     result = register_plugin(plugin_dir=Path(__file__).parent)
-    if result.scheduled:
+    if result.cancelled:
+        print("Restart cancelled; no files were changed.")
+    elif result.scheduled:
         print(result.reason)  # Ask the user to close KiCad normally.
 """
 
@@ -107,23 +109,6 @@ def _validate_host_adapter(host: KiCadHostAdapter) -> None:
         raise PluginInstallError(
             "KiCad host adapter requires a non-empty KIFACE installation directory."
         )
-
-
-def _with_restart_instruction(
-    result: PluginInstallSchedule,
-    operation: str,
-) -> PluginInstallSchedule:
-    if not result.scheduled:
-        return result
-    return PluginInstallSchedule(
-        scheduled=True,
-        helper_pid=result.helper_pid,
-        reason=(
-            f"{operation} is scheduled. Close every open KiCad manager/editor "
-            "window using this installation normally; the detached worker applies "
-            "the files after all of those processes exit."
-        ),
-    )
 
 
 def register_plugin(
@@ -463,18 +448,20 @@ def schedule_plugin_install(
             path to guard against PID reuse or the wrong KiCad build.
         restart_command: Optional argument vector for starting KiCad normally
             after the transaction succeeds. It is not executed through a shell.
-        restart_cwd: Optional working directory for restart_command.
+        restart_cwd: Optional working directory for restart_command. It requires
+            an explicit restart_command.
         log_path: Optional detached-worker log path.
-        confirm_restart: Optional callback used to obtain consent before launch.
-        close_kicad: Request normal GUI close events after user consent.
-        confirm_restart: Optional callback used to obtain consent after KUA
-            determines that an update is needed. False cancels the operation.
-        close_kicad: Request normal GUI close events before waiting. Use only
-            after user consent; never sends forced process termination.
+        confirm_restart: Optional callback invoked only when an update is
+            needed. Returning False cancels without launching the worker.
+        close_kicad: Ask the worker to request graceful GUI closure before
+            waiting. Use only after obtaining user consent; it never terminates
+            KiCad processes.
 
     Returns:
-        PluginInstallSchedule. scheduled is false when KUA and the plugin's
-        deployed binaries are already current.
+        PluginInstallSchedule. scheduled is true only when the detached worker
+        was launched; it is not a completion indicator. cancelled is true when
+        confirm_restart declined the operation. scheduled is false with
+        cancelled false when everything is already current.
 
     Raises:
         PluginInstallError: If a PID, manifest, version, file, ownership
@@ -590,12 +577,19 @@ def schedule_plugin_uninstall(
         expected_executables: Optional mapping from PID to expected executable.
         restart_command: Optional argument vector for restarting KiCad after
             successful removal.
-        restart_cwd: Optional working directory for restart_command.
+        restart_cwd: Optional working directory for restart_command. It requires
+            an explicit restart_command.
         log_path: Optional detached-worker log path.
+        confirm_restart: Optional callback invoked only when owned files need
+            removal. Returning False cancels without launching the worker.
+        close_kicad: Request a graceful close before waiting; use only after
+            obtaining user consent.
 
     Returns:
-        PluginInstallSchedule. scheduled is false when nothing owned by this
-        plugin exists and KUA removal was not requested.
+        PluginInstallSchedule. scheduled is true only when the detached worker
+        was launched; it does not reflect eventual completion. cancelled is
+        true when confirm_restart declined. scheduled is false with cancelled
+        false when no removal is needed.
 
     Raises:
         PluginInstallError: If process identity, ownership, or KUA uninstall
