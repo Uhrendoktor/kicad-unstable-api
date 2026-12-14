@@ -2335,6 +2335,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_document_get_item_class = &kua::proxy_internal::ui_document_get_item_class;
     host.ui_action_get_count = &ui_action_get_count;
     host.ui_action_get_descriptor = &ui_action_get_descriptor;
+    host.ui_canvas_query_unique_item_candidate = &kua::proxy_internal::ui_canvas_query_unique_item_candidate;
     return host;
 }
 
