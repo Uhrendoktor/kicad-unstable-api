@@ -163,7 +163,6 @@ uint64_t ExtensionServiceRegistry::observe_service(const void* owner, const std:
         const auto provider = providers_.find(service_id);
         if (provider != providers_.end() && provider->second.version >= min_version &&
             provider->second.version <= max_version) {
-            observer.notified_registration = provider->second.registration;
             enqueue_locked({KUA_EXTENSION_SERVICE_AVAILABLE, provider->second.registration, subscription, service_id,
                             provider->second.version},
                            &should_dispatch);
