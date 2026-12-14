@@ -5,7 +5,7 @@ This workspace is the first vertical slice of the Rust-only extension direction.
 - crates/kua-abi is the canonical Rust source for the extension descriptor ABI.
 - crates/kua is the safe extension-author SDK. Raw FFI is private to its implementation and generated entrypoint macro.
 - examples/rust-smoke-extension builds a native cdylib that exports KUA_GetExtension.
-- crates/kua-abi/cbindgen.toml generates the C-compatible header consumed by the C++ host.
+- crates/kua-abi/cbindgen.toml generates the C-compatible header intended for the C++ host. The current runtime still includes the legacy header until the complete host table is migrated.
 
 Build the Rust module:
 
