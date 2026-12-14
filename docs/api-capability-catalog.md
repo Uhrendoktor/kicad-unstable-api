@@ -268,8 +268,9 @@ Implemented on the in-process host ABI through the existing virtual `KIFACE::Get
 hook and inline `TOOL_ACTION` getters. Plugins can enumerate a copied action list and read each action's
 name, optional group, scope, registered/UI IDs, activation/notification flags, toolbar-state flags,
 build-specific bitmap enum ID and default/current primary/alternate hotkeys. The list is queried from
-the KIFACE associated with the validated primary editor frame; indexes are transient enumeration
-positions, not persistent identifiers.
+the KIFACE associated with the validated primary editor frame. Null entries are skipped and duplicate
+pointers are emitted only once, preserving first-occurrence order; indexes address this filtered snapshot
+and remain transient enumeration positions, not persistent identifiers.
 
 This surface deliberately does not call `ACTION_MANAGER` registry methods or non-inline
 `TOOL_ACTION` label/tooltip/description getters. Native pointers, `ki::any` parameters, action
