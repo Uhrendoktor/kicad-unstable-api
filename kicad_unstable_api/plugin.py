@@ -140,8 +140,8 @@ def register_plugin(
     window, waits for all recorded processes to exit, applies the update, and
     starts the KiCad project manager again. KiCad's save prompts remain under
     the user's control. The automatic close path uses native Windows messages,
-    macOS AppleScript, or X11 window-manager tools on Linux; Linux Wayland-only
-    sessions must use the manual-close mode.
+    macOS System Events Command-Q scripting, or X11 window-manager tools on
+    Linux; Linux Wayland-only sessions must use manual-close mode.
 
     Example::
 
