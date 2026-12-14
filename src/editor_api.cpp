@@ -1120,7 +1120,6 @@ int32_t ui_document_focus_items(uint64_t editor_frame_handle, const char* docume
     return ui_view_fit_bounds(editor_frame_handle, left, top, right, bottom, margin_fraction);
 }
 
-
 int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
                                               int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,
                                               char* item_class, uint32_t item_class_capacity, char* document_uuid,
@@ -1137,12 +1136,12 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
         (!sheet_path && sheet_path_capacity != 0) || (sheet_path && sheet_path_capacity == 0))
         return -1;
 
-    const void* outputs[] = {item_uuid, item_class, document_uuid, sheet_path, view_layer,
-                             has_bounds, left, right, top, bottom, candidate_count};
-    const size_t output_sizes[] = {item_uuid_capacity, item_class_capacity, document_uuid_capacity,
-                                   sheet_path_capacity, sizeof(*view_layer), sizeof(*has_bounds),
-                                   sizeof(*left), sizeof(*right), sizeof(*top), sizeof(*bottom),
-                                   sizeof(*candidate_count)};
+    const void* outputs[] = {item_uuid, item_class, document_uuid, sheet_path, view_layer,     has_bounds,
+                             left,      right,      top,           bottom,     candidate_count};
+    const size_t output_sizes[] = {item_uuid_capacity,  item_class_capacity,     document_uuid_capacity,
+                                   sheet_path_capacity, sizeof(*view_layer),     sizeof(*has_bounds),
+                                   sizeof(*left),       sizeof(*right),          sizeof(*top),
+                                   sizeof(*bottom),     sizeof(*candidate_count)};
     for (size_t i = 0; i < sizeof(outputs) / sizeof(outputs[0]); ++i) {
         for (size_t j = i + 1; j < sizeof(outputs) / sizeof(outputs[0]); ++j) {
             if (output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
@@ -1160,9 +1159,8 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     const int32_t point_x = static_cast<int32_t>(rounded_x);
     const int32_t point_y = static_cast<int32_t>(rounded_y);
     const VECTOR2I point(point_x, point_y);
-    const BOX2I query_bounds =
-        BOX2I::ByCorners(VECTOR2I(point_x - accuracy_iu, point_y - accuracy_iu),
-                         VECTOR2I(point_x + accuracy_iu, point_y + accuracy_iu));
+    const BOX2I query_bounds = BOX2I::ByCorners(VECTOR2I(point_x - accuracy_iu, point_y - accuracy_iu),
+                                                VECTOR2I(point_x + accuracy_iu, point_y + accuracy_iu));
 
     EDA_DRAW_FRAME* draw_frame = nullptr;
     if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
