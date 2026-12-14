@@ -1,0 +1,58 @@
+name: Rust extension ABI
+
+on:
+  pull_request:
+    paths:
+      - "rust/**"
+      - "tests/test_rust_extension_abi.py"
+      - ".github/workflows/rust-extension-abi.yml"
+  push:
+    branches:
+      - feature/rust-authored-extension-abi
+    paths:
+      - "rust/**"
+      - "tests/test_rust_extension_abi.py"
+      - ".github/workflows/rust-extension-abi.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust-abi:
+    name: Rust cdylib ABI (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Test Rust workspace
+        run: cargo test --manifest-path rust/Cargo.toml --workspace
+      - name: Build Rust extension cdylib
+        run: cargo build --manifest-path rust/Cargo.toml --release -p kua-rust-smoke-extension
+      - name: Install pinned cbindgen
+        run: cargo install cbindgen --version 0.29.2 --locked
+      - name: Generate C header from Rust ABI definitions
+        run: cbindgen --config rust/crates/kua-abi/cbindgen.toml --crate kua-abi --output rust/target/kua_rust_abi.h rust/crates/kua-abi
+      - name: Verify generated header declarations
+        shell: bash
+        run: |
+          grep -q "KUA_ExtensionApi" rust/target/kua_rust_abi.h
+          grep -q "KUA_GetExtensionApi" rust/target/kua_rust_abi.h
+      - name: Compile generated header as C and C++
+        if: runner.os == 'Linux'
+        run: |
+          printf '#include "rust/target/kua_rust_abi.h"\nint main(void) { return KUA_EXTENSION_ABI_V1 == 1u ? 0 : 1; }\n' > /tmp/kua_abi_header.c
+          cc -std=c11 -Wall -Wextra -Werror -I. -fsyntax-only /tmp/kua_abi_header.c
+          c++ -std=c++17 -Wall -Wextra -Werror -I. -fsyntax-only /tmp/kua_abi_header.c
+      - name: Exercise exported descriptor and callback
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Linux) library="rust/target/release/libkua_rust_smoke_extension.so" ;;
+            macOS) library="rust/target/release/libkua_rust_smoke_extension.dylib" ;;
+            Windows) library="rust/target/release/kua_rust_smoke_extension.dll" ;;
+          esac
+          python tests/test_rust_extension_abi.py --library "$library"
