@@ -28,3 +28,6 @@ KUA_SMOKE_WITH_WX configuration also compiles the C++ example against the
 configured wxWidgets runtime. Install the generated native module through the
 normal KUA plugin manifest flow; do not copy it over a production KiCad
 installation while testing.
+
+
+CI compiles the C11 example in the native test configuration and compiles the C++ example in the exact KiCad wxWidgets configuration before running the live-editor smoke.
