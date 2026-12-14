@@ -1,0 +1,10 @@
+[package]
+name = "kua-rust-extension-poc"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[lib]
+name = "kua_rust_extension"
+crate-type = ["cdylib"]
