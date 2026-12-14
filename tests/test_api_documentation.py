@@ -158,10 +158,12 @@ class ApiDocumentationTests(unittest.TestCase):
             "\n## Function index", 1
         )[0]
         members = re.findall(r"(?m)^\| `host->([A-Za-z_]\w*)` \|", section)
-        reference_contracts = {
-            match.group(1): match.group(2)
-            for match in re.finditer(r"(?m)^\| `host->([A-Za-z_]\w*)` \| (.*) \|$", section)
-        }
+        reference_contracts = {}
+        for line in section.splitlines():
+            if not line.startswith("| `host->"):
+                continue
+            cells = [cell.strip() for cell in line.strip("|").split("|")]
+            reference_contracts[cells[0].strip("`")] = cells[-1]
         self.assertEqual(set(members), set(reference_contracts))
         self.assertEqual(len(members), 136)
         self.assertEqual(len(set(members)), 136)
