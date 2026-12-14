@@ -340,8 +340,9 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
 def request_kicad_close(hosts: HostProcessSet) -> None:
     """Request a normal GUI close for every recorded KiCad process.
 
-    Windows receives WM_CLOSE, macOS receives the normal AppleScript quit event,
-    and Linux X11 receives a window-manager close request. This is not a forced
+    Windows receives WM_CLOSE, macOS receives Command-Q through System Events,
+    and Linux X11 receives a window-manager close request. Linux filters out
+    WM_TRANSIENT_FOR dialogs before sending close requests. This is not a forced
     process termination. Unsaved-document dialogs remain under the user's control.
     """
     expected = hosts.expected_by_pid
