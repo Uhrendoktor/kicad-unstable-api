@@ -348,6 +348,9 @@ jobs:
             -DKICAD_BUILD_QA_TESTS=OFF \
             -DKICAD_BUILD_I18N=OFF
 
+      - name: Generate pinned KiCad API protobuf headers and library
+        run: cmake --build .cache/kicad-build --target kiapi --parallel 2
+
       - name: Locate exact nightly editor binaries, original KIFACE modules and GAL library
         run: |
           set -eu
