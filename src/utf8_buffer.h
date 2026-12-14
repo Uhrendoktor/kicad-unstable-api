@@ -12,12 +12,7 @@ namespace kua::proxy_internal::detail
 {
 
 // Detect overlap without allowing uintptr_t end-address overflow.
-inline bool output_ranges_overlap(
-    const void* first,
-    size_t first_size,
-    const void* second,
-    size_t second_size
-)
+inline bool output_ranges_overlap(const void* first, size_t first_size, const void* second, size_t second_size)
 {
     if (!first || !second || first_size == 0 || second_size == 0)
         return false;

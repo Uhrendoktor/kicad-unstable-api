@@ -15,12 +15,7 @@ uint64_t UiHandleRegistry::allocate_token() noexcept
     return m_next_token++;
 }
 
-uint64_t UiHandleRegistry::register_handle(
-    void* pointer,
-    UiHandleKind kind,
-    void* frame,
-    wxWindow* owner_window
-)
+uint64_t UiHandleRegistry::register_handle(void* pointer, UiHandleKind kind, void* frame, wxWindow* owner_window)
 {
     if (!pointer)
         return 0;
@@ -62,29 +57,17 @@ wxWindow* UiHandleRegistry::find_window(uint64_t handle) noexcept
     return entry ? static_cast<wxWindow*>(entry->pointer) : nullptr;
 }
 
-UiHandleRegistry& ui_handle_registry()
-{
-    return g_registry;
-}
+UiHandleRegistry& ui_handle_registry() { return g_registry; }
 
-uint64_t allocate_ui_token()
-{
-    return g_registry.allocate_token();
-}
+uint64_t allocate_ui_token() { return g_registry.allocate_token(); }
 
 uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame, wxWindow* owner_window)
 {
     return g_registry.register_handle(pointer, kind, frame, owner_window);
 }
 
-UiHandleEntry* find_ui_handle(uint64_t handle, UiHandleKind kind)
-{
-    return g_registry.find(handle, kind);
-}
+UiHandleEntry* find_ui_handle(uint64_t handle, UiHandleKind kind) { return g_registry.find(handle, kind); }
 
-wxWindow* find_ui_window(uint64_t handle)
-{
-    return g_registry.find_window(handle);
-}
+wxWindow* find_ui_window(uint64_t handle) { return g_registry.find_window(handle); }
 
 } // namespace kua::proxy_internal

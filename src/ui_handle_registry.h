@@ -52,12 +52,7 @@ class UiHandleRegistry
 
 UiHandleRegistry& ui_handle_registry();
 uint64_t allocate_ui_token();
-uint64_t register_ui_handle(
-    void* pointer,
-    UiHandleKind kind,
-    void* frame,
-    wxWindow* owner_window = nullptr
-);
+uint64_t register_ui_handle(void* pointer, UiHandleKind kind, void* frame, wxWindow* owner_window = nullptr);
 UiHandleEntry* find_ui_handle(uint64_t handle, UiHandleKind kind);
 wxWindow* find_ui_window(uint64_t handle);
 

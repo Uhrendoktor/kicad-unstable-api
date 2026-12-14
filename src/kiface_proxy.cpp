@@ -165,12 +165,12 @@ struct CanvasInputSubscriptionEntry
     void* user_data{};
 };
 
-using kua::proxy_internal::UiHandleEntry;
-using kua::proxy_internal::UiHandleKind;
 using kua::proxy_internal::allocate_ui_token;
 using kua::proxy_internal::find_ui_handle;
 using kua::proxy_internal::find_ui_window;
 using kua::proxy_internal::register_ui_handle;
+using kua::proxy_internal::UiHandleEntry;
+using kua::proxy_internal::UiHandleKind;
 
 auto& g_ui_handles = kua::proxy_internal::ui_handle_registry().entries();
 std::unordered_map<uint64_t, MenuBindingEntry> g_menu_bindings;
