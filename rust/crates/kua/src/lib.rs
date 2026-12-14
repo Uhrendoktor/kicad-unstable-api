@@ -88,7 +88,13 @@ macro_rules! export_extension {
                 host: *const $crate::__abi::KUA_HostApi,
             ) -> i32 {
                 catch_unwind(AssertUnwindSafe(|| {
-                    let host = unsafe { $crate::__private::host_from_raw(host) };
+                    let host = unsafe {
+                        if host.is_null() {
+                            Err(())
+                        } else {
+                            $crate::__private::host_from_raw(&*host)
+                        }
+                    };
                     let Ok(host) = host else {
                         return 0;
                     };
@@ -146,20 +152,19 @@ pub mod __private {
     /// raw must point to a readable host API prefix for the callback duration.
     #[allow(unsafe_code)]
     pub unsafe fn host_from_raw<'callback>(
-        raw: *const kua_abi::KUA_HostApi,
+        raw: &'callback kua_abi::KUA_HostApi,
     ) -> Result<Host<'callback>, ()> {
-        if raw.is_null() {
-            return Err(());
-        }
-        // SAFETY: The caller guarantees that the prefix is readable.
-        let prefix = unsafe { &*raw.cast::<kua_abi::KUA_HostApiV1Prefix>() };
+        // SAFETY: The caller guarantees that the host prefix is readable.
+        let prefix = unsafe {
+            &*(raw as *const kua_abi::KUA_HostApi).cast::<kua_abi::KUA_HostApiV1Prefix>()
+        };
         if prefix.abi_version != kua_abi::KUA_EXTENSION_ABI_V1
             || (prefix.struct_size as usize)
                 < core::mem::size_of::<kua_abi::KUA_HostApiV1Prefix>()
         {
             return Err(());
         }
-        let raw = NonNull::new(raw.cast_mut()).ok_or(())?;
+        let raw = NonNull::from(raw);
         Ok(Host {
             raw,
             _callback: PhantomData,
