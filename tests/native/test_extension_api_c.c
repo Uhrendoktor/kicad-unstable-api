@@ -393,17 +393,31 @@ static int32_t focus_items(uint64_t editor_frame, const char* document_uuid, con
                : -1;
 }
 
-static int32_t query_unique_item_candidate(
-    uint64_t editor_frame, double world_x, double world_y, int32_t accuracy_iu,
-    char* item_uuid, uint32_t item_uuid_capacity, char* item_class, uint32_t item_class_capacity,
-    char* document_uuid, uint32_t document_uuid_capacity, char* sheet_path, uint32_t sheet_path_capacity,
-    int32_t* view_layer, int32_t* has_bounds, double* left, double* top, double* right, double* bottom,
-    uint32_t* candidate_count)
+static int32_t query_unique_item_candidate(uint64_t editor_frame, double world_x, double world_y, int32_t accuracy_iu,
+                                           char* item_uuid, uint32_t item_uuid_capacity, char* item_class,
+                                           uint32_t item_class_capacity, char* document_uuid,
+                                           uint32_t document_uuid_capacity, char* sheet_path,
+                                           uint32_t sheet_path_capacity, int32_t* view_layer, int32_t* has_bounds,
+                                           double* left, double* top, double* right, double* bottom,
+                                           uint32_t* candidate_count)
 {
-    (void)world_x; (void)world_y; (void)accuracy_iu; (void)item_uuid; (void)item_uuid_capacity;
-    (void)item_class; (void)item_class_capacity; (void)document_uuid; (void)document_uuid_capacity;
-    (void)sheet_path; (void)sheet_path_capacity; (void)view_layer; (void)has_bounds;
-    (void)left; (void)top; (void)right; (void)bottom;
+    (void)world_x;
+    (void)world_y;
+    (void)accuracy_iu;
+    (void)item_uuid;
+    (void)item_uuid_capacity;
+    (void)item_class;
+    (void)item_class_capacity;
+    (void)document_uuid;
+    (void)document_uuid_capacity;
+    (void)sheet_path;
+    (void)sheet_path_capacity;
+    (void)view_layer;
+    (void)has_bounds;
+    (void)left;
+    (void)top;
+    (void)right;
+    (void)bottom;
     if (editor_frame != 7u || candidate_count == NULL)
         return -1;
     *candidate_count = 0u;
@@ -485,9 +499,9 @@ int main(void)
 
     {
         uint32_t candidate_count = 99u;
-        if (host.ui_canvas_query_unique_item_candidate(7u, 0.0, 0.0, 1, NULL, 0u, NULL, 0u, NULL, 0u,
-                                                       NULL, 0u, NULL, NULL, NULL, NULL, NULL, NULL,
-                                                       &candidate_count) != 0 || candidate_count != 0u)
+        if (host.ui_canvas_query_unique_item_candidate(7u, 0.0, 0.0, 1, NULL, 0u, NULL, 0u, NULL, 0u, NULL, 0u, NULL,
+                                                       NULL, NULL, NULL, NULL, NULL, &candidate_count) != 0 ||
+            candidate_count != 0u)
             return 7;
     }
 

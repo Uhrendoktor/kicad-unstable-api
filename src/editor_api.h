@@ -42,13 +42,13 @@ int32_t ui_document_focus_item(uint64_t editor_frame_handle, const char* documen
 int32_t ui_document_focus_items(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
                                 const char* const* item_uuids, uint32_t item_count, double margin_fraction);
 int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
-int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
-                                              int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,
-                                              char* item_class, uint32_t item_class_capacity, char* document_uuid,
-                                              uint32_t document_uuid_capacity, char* sheet_path,
-                                              uint32_t sheet_path_capacity, int32_t* view_layer, int32_t* has_bounds,
-                                              double* left, double* top, double* right, double* bottom,
-                                              uint32_t* candidate_count);
+                                   int32_t ui_canvas_query_unique_item_candidate(
+                                       uint64_t editor_frame_handle, double world_x, double world_y,
+                                       int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,
+                                       char* item_class, uint32_t item_class_capacity, char* document_uuid,
+                                       uint32_t document_uuid_capacity, char* sheet_path, uint32_t sheet_path_capacity,
+                                       int32_t* view_layer, int32_t* has_bounds, double* left, double* top,
+                                       double* right, double* bottom, uint32_t* candidate_count);
                                    const char* item_uuid, char* buffer, uint32_t capacity);
 
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,
