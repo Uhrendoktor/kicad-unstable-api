@@ -24,14 +24,14 @@ CAPABILITY_TABLES = {
 }
 
 FUNCTION_RE = re.compile(
-    r"(?m)^[ \\t]*(?:void\\s*\\*|uint64_t|int32_t|void)\\s*"
-    r"\\(\\s*\\*(\\w+)\\s*\\)\\s*\\(([\\s\\S]*?)\\)\\s*;"
+    r"(?m)^[ \t]*(?:void\s*\*|uint64_t|int32_t|void)\s*"
+    r"\(\s*\*(\w+)\s*\)\s*\(([\s\S]*?)\)\s*;"
 )
 
 
 def typedef_struct_body(source: str, type_name: str) -> str:
     match = re.search(
-        rf"typedef struct {re.escape(type_name)}\\s*\\{{(.*?)\\}}\\s*{re.escape(type_name)}\\s*;",
+        rf"typedef struct {re.escape(type_name)}\s*\{{(.*?)\}}\s*{re.escape(type_name)}\s*;",
         source,
         re.DOTALL,
     )
@@ -53,7 +53,7 @@ def callback_parameter_names(parameter_text: str) -> list[str]:
         return []
     names = []
     for parameter in parameter_text.split(","):
-        match = re.search(r"([A-Za-z_]\\w*)\\s*$", parameter.strip())
+        match = re.search(r"([A-Za-z_]\w*)\s*$", parameter.strip())
         if match is None:
             raise AssertionError(f"Could not identify parameter name in: {parameter!r}")
         names.append(match.group(1))
@@ -85,7 +85,7 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn("const KUA_CoreApi* core;", root)
         self.assertIn("const KUA_WindowsApi* windows;", root)
         self.assertIn("const KUA_GraphicsApi* graphics;", root)
-        self.assertNotRegex(root, r"\\(\\s*\\*\\w+\\s*\\)\\s*\\(")
+        self.assertNotRegex(root, r"\(\s*\*\w+\s*\)\s*\(")
         self.assertNotIn("struct_size", source)
 
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
@@ -103,14 +103,14 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("@brief", comment)
                     self.assertIn("@return", comment)
                     self.assertEqual(
-                        re.findall(r"@param\\s+([A-Za-z_]\\w*)", comment),
+                        re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
                         callback_parameter_names(match.group(2)),
                     )
 
     def test_reference_index_covers_every_capability_operation_exactly_once(self) -> None:
         reference = REFERENCE.read_text(encoding="utf-8")
         index = reference.split("## Function index", 1)[1].split("## Structs and enums", 1)[0]
-        documented = re.findall(r"`host->([A-Za-z_]\\w*)->([A-Za-z_]\\w*)`", index)
+        documented = re.findall(r"`host->([A-Za-z_]\w*)->([A-Za-z_]\w*)`", index)
         actual = api_function_declarations()
         expected = {(table, field) for field, (table, _body, _prefix) in actual.items()}
         self.assertEqual(len(documented), len(set(documented)))
@@ -129,9 +129,9 @@ class ApiDocumentationTests(unittest.TestCase):
         context = typedef_struct_body(source, "KUA_EditorContext")
         self.assertIn("uint32_t editor_kind;", context)
         self.assertIn("uint64_t editor_window;", context)
-        self.assertNotRegex(context, r"\\bvoid\\s*\\*")
+        self.assertNotRegex(context, r"\bvoid\s*\*")
         for native_field in ("frame", "canvas", "view", "program", "kiway"):
-            self.assertNotRegex(context, rf"\\b{native_field}\\s*;")
+            self.assertNotRegex(context, rf"\b{native_field}\s*;")
 
     def test_borrowed_wx_window_is_the_only_native_window_interop_operation(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -146,7 +146,7 @@ class ApiDocumentationTests(unittest.TestCase):
         source = HEADER.read_text(encoding="utf-8")
         graphics = typedef_struct_body(source, "KUA_GraphicsApi")
         declaration = re.search(
-            r"(?m)^[ \\t]*uint64_t\\s*\\(\\s*\\*ui_canvas_input_subscribe\\s*\\)",
+            r"(?m)^[ \t]*uint64_t\s*\(\s*\*ui_canvas_input_subscribe\s*\)",
             graphics,
         )
         self.assertIsNotNone(declaration)
@@ -160,7 +160,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_menu_popup_documents_native_ownership_and_nested_loop(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         menus = typedef_struct_body(source, "KUA_MenusApi")
-        declaration = re.search(r"(?m)^[ \\t]*int32_t\\s*\\(\\s*\\*ui_menu_popup\\s*\\)", menus)
+        declaration = re.search(r"(?m)^[ \t]*int32_t\s*\(\s*\*ui_menu_popup\s*\)", menus)
         self.assertIsNotNone(declaration)
         comment = preceding_doxygen_comment(menus, declaration.start())
         for phrase in ("KUA-owned detached", "nested GUI event loop", "client coordinates",
