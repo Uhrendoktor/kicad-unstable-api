@@ -523,7 +523,7 @@ jobs:
           from pathlib import Path
 
           def source(path):
-              return subprocess.check_output(["git", "show", f"HEAD^1:{path}"], text=True)
+              return subprocess.check_output(["git", "show", f"7ae5f25af64ff6c513f1dbaffce3d709163da215:{path}"], text=True)
 
           def write(path, text):
               Path(path).write_text(text, encoding="utf-8")
