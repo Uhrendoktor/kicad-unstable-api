@@ -232,6 +232,8 @@ This section is normative for the integer result returned by each listed host-ta
 
 ### Extension service registry operations
 
+Service API tables are borrowed provider memory, not KUA-owned allocations; only the provider may unregister its registration.
+
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->service_unregister` | Returns `1` when withdrawn; returns `0` for an unknown token or a token owned by another extension; returns `-1` for invalid arguments, an unavailable host context, or a call off the GUI thread. |
