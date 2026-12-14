@@ -61,6 +61,30 @@ class PluginRestartTests(unittest.TestCase):
         self.assertFalse(accepted)
         self.assertIn("--default-cancel", run.call_args.args[0])
 
+    def test_macos_close_sends_command_q_to_each_recorded_process(self) -> None:
+        hosts = HostProcessSet(
+            (1234, 5678),
+            (
+                (1234, Path("/Applications/KiCad.app/Contents/MacOS/kicad")),
+                (5678, Path("/Applications/KiCad.app/Contents/MacOS/pcbnew")),
+            ),
+        )
+        fake_os = SimpleNamespace(name="posix")
+        completed = subprocess.CompletedProcess(["osascript"], 0, stdout="", stderr="")
+        with (
+            mock.patch.object(_plugin_restart, "os", fake_os),
+            mock.patch.object(_plugin_restart.sys, "platform", "darwin"),
+            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "verify_kicad_process"),
+            mock.patch.object(_plugin_restart.subprocess, "run", return_value=completed) as run,
+        ):
+            _plugin_restart.request_kicad_close(hosts)
+
+        command = run.call_args.args[0]
+        self.assertEqual(command[0:2], ["osascript", "-e"])
+        self.assertIn('keystroke "q" using {command down}', command[2])
+        self.assertEqual(command[3:], ["1234", "5678"])
+
     def test_linux_close_sends_window_manager_close_requests(self) -> None:
         hosts = HostProcessSet((1234,), ((1234, Path("/usr/bin/pcbnew")),))
         fake_os = SimpleNamespace(name="posix")
