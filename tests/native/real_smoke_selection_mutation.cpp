@@ -126,8 +126,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
             fixture_ready = false;
     }
 
-    // Export the real native item chosen by this fixture so the document API
-    // smoke tests UUID lookup against a document item, not the SCH_SCREEN wrapper.
+    // Export the actual native document item for the UUID/class lookup smoke test.
     if (native_probe_item) {
         if (document_item_uuid_out)
             *document_item_uuid_out = native_probe_item->m_Uuid.AsStdString();
