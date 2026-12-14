@@ -28,6 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+      - name: Check Rust formatting
+        run: cargo fmt --manifest-path rust/Cargo.toml --all -- --check
       - name: Test Rust workspace
         run: cargo test --manifest-path rust/Cargo.toml --workspace
       - name: Build Rust extension cdylib
