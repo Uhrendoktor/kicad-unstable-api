@@ -1,6 +1,7 @@
 #include "extension_services.h"
 
 #include <cstdint>
+#include <cstdio>
 #include <vector>
 
 namespace
@@ -43,6 +44,10 @@ void unobserve_on_available(uint32_t kind, uint64_t registration, uint32_t versi
 
 int main()
 {
+    const auto fail = [](int code) {
+        std::fprintf(stderr, "extension service registry test failed at check %d\\n", code);
+        return code;
+    };
     using kua::proxy_internal::ExtensionServiceLookup;
     using kua::proxy_internal::ExtensionServiceRegistry;
 
@@ -62,40 +67,40 @@ int main()
     const uint64_t second_subscription =
         registry.observe_service(&second_consumer_owner, "org.example.hotkeys", 1, 2, &record_event, &second_events);
     if (!first_subscription || !second_subscription || !first_events.empty() || !second_events.empty())
-        return 1;
+        return fail(1);
 
     const uint64_t registration =
         registry.register_service(&provider_owner, "org.example.hotkeys", 1, &hotkey_api_v1, sizeof(hotkey_api_v1));
     if (!registration || first_events.size() != 1 || second_events.size() != 1)
-        return 2;
+        return fail(2);
     if (first_events[0].kind != KUA_EXTENSION_SERVICE_AVAILABLE || first_events[0].registration != registration ||
         first_events[0].version != 1 || first_events[0].api != &hotkey_api_v1 ||
         first_events[0].api_size != sizeof(hotkey_api_v1))
-        return 3;
+        return fail(3);
 
     ExtensionServiceLookup lookup{};
     if (!registry.find_service("org.example.hotkeys", 1, 1, &lookup) || lookup.registration != registration ||
         lookup.version != 1 || lookup.api != &hotkey_api_v1 || lookup.api_size != sizeof(hotkey_api_v1))
-        return 4;
+        return fail(4);
     if (registry.find_service("org.example.hotkeys", 2, 2, &lookup) || lookup.api != nullptr)
-        return 5;
+        return fail(5);
     if (registry.register_service(&wrong_owner, "org.example.hotkeys", 1, &hotkey_api_v1, sizeof(hotkey_api_v1)) != 0)
-        return 6;
+        return fail(6);
     if (registry.unregister_service(&wrong_owner, registration))
-        return 7;
+        return fail(7);
     if (!registry.find_service("org.example.hotkeys", 1, 1, &lookup))
-        return 8;
+        return fail(8);
 
     if (!registry.unregister_service(&provider_owner, registration) || first_events.size() != 2 ||
         second_events.size() != 2)
-        return 9;
+        return fail(9);
     if (first_events[1].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE || first_events[1].registration != registration ||
         first_events[1].api != nullptr || first_events[1].api_size != 0)
-        return 10;
+        return fail(10);
     if (registry.find_service("org.example.hotkeys", 1, 2, &lookup) || lookup.registration != 0)
-        return 11;
+        return fail(11);
     if (registry.unregister_service(&provider_owner, registration))
-        return 12;
+        return fail(12);
 
     // A compatible observer registered after a provider immediately receives AVAILABLE.
     const uint64_t second_registration =
@@ -103,16 +108,16 @@ int main()
     if (!second_registration || first_events.size() != 2 || second_events.size() != 3 ||
         second_events[2].kind != KUA_EXTENSION_SERVICE_AVAILABLE || second_events[2].version != 2 ||
         second_events[2].registration != second_registration)
-        return 13;
+        return fail(13);
     std::vector<Event> late_events;
     const uint64_t late_subscription =
         registry.observe_service(&first_consumer_owner, "org.example.hotkeys", 2, 2, &record_event, &late_events);
     if (!late_subscription || late_events.size() != 1 || late_events[0].kind != KUA_EXTENSION_SERVICE_AVAILABLE ||
         late_events[0].registration != second_registration || late_events[0].api != &hotkey_api_v2)
-        return 14;
+        return fail(14);
     if (!registry.find_service("org.example.hotkeys", 2, 2, &lookup) || lookup.registration != second_registration ||
         lookup.api != &hotkey_api_v2)
-        return 15;
+        return fail(15);
 
     // A reentrant unsubscription must prevent any later queued callback.
     std::vector<Event> reentrant_events;
@@ -120,32 +125,32 @@ int main()
     reentrant.subscription = registry.observe_service(&second_consumer_owner, "org.example.reentrant", 1, 1,
                                                       &unobserve_on_available, &reentrant);
     if (!reentrant.subscription)
-        return 16;
+        return fail(16);
     const uint64_t reentrant_registration =
         registry.register_service(&provider_owner, "org.example.reentrant", 1, &hotkey_api_v1, sizeof(hotkey_api_v1));
     if (!reentrant_registration || reentrant_events.size() != 1 ||
         reentrant_events[0].kind != KUA_EXTENSION_SERVICE_AVAILABLE)
-        return 17;
+        return fail(17);
     if (!registry.unregister_service(&provider_owner, reentrant_registration) || reentrant_events.size() != 1)
-        return 18;
+        return fail(18);
 
     // Owner teardown withdraws every remaining service and notifies matched consumers.
     registry.unregister_owner_services(&provider_owner);
     ExtensionServiceLookup absent{};
     if (registry.find_service("org.example.hotkeys", 1, 2, &absent))
-        return 19;
+        return fail(19);
     if (second_events.size() != 4 || second_events[3].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE ||
         second_events[3].registration != second_registration || second_events[3].api != nullptr)
-        return 22;
+        return fail(22);
     if (late_events.size() != 2 || late_events[1].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE ||
         late_events[1].registration != second_registration || late_events[1].api != nullptr)
-        return 23;
+        return fail(23);
     if (!registry.unobserve_service(&first_consumer_owner, first_subscription) ||
         !registry.unobserve_service(&second_consumer_owner, second_subscription) ||
         !registry.unobserve_service(&first_consumer_owner, late_subscription))
-        return 20;
+        return fail(20);
     if (registry.unobserve_service(&first_consumer_owner, first_subscription))
-        return 21;
+        return fail(21);
 
     return 0;
 }
