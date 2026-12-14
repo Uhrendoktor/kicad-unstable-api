@@ -1,0 +1,151 @@
+#include "extension_services.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace
+{
+
+struct Event
+{
+    uint32_t kind{};
+    uint64_t registration{};
+    uint32_t version{};
+    const void* api{};
+    uint32_t api_size{};
+};
+
+void record_event(uint32_t kind, uint64_t registration, uint32_t version, const void* api, uint32_t api_size,
+                  void* user_data)
+{
+    auto* events = static_cast<std::vector<Event>*>(user_data);
+    events->push_back({kind, registration, version, api, api_size});
+}
+
+struct ReentrantObserver
+{
+    kua::proxy_internal::ExtensionServiceRegistry* registry{};
+    const void* owner{};
+    uint64_t subscription{};
+    std::vector<Event>* events{};
+};
+
+void unobserve_on_available(uint32_t kind, uint64_t registration, uint32_t version, const void* api,
+                            uint32_t api_size, void* user_data)
+{
+    auto* state = static_cast<ReentrantObserver*>(user_data);
+    state->events->push_back({kind, registration, version, api, api_size});
+    if (kind == KUA_EXTENSION_SERVICE_AVAILABLE)
+        state->registry->unobserve_service(state->owner, state->subscription);
+}
+
+} // namespace
+
+int main()
+{
+    using kua::proxy_internal::ExtensionServiceLookup;
+    using kua::proxy_internal::ExtensionServiceRegistry;
+
+    int provider_owner = 0;
+    int first_consumer_owner = 0;
+    int second_consumer_owner = 0;
+    int wrong_owner = 0;
+    const uint32_t hotkey_api_v1 = 1;
+    const uint32_t hotkey_api_v2 = 2;
+
+    ExtensionServiceRegistry registry;
+
+    std::vector<Event> first_events;
+    std::vector<Event> second_events;
+    const uint64_t first_subscription =
+        registry.observe_service(&first_consumer_owner, "org.example.hotkeys", 1, 1, &record_event,
+                                 &first_events);
+    const uint64_t second_subscription =
+        registry.observe_service(&second_consumer_owner, "org.example.hotkeys", 1, 2, &record_event,
+                                 &second_events);
+    if (!first_subscription || !second_subscription || !first_events.empty() || !second_events.empty())
+        return 1;
+
+    const uint64_t registration =
+        registry.register_service(&provider_owner, "org.example.hotkeys", 1, &hotkey_api_v1,
+                                  sizeof(hotkey_api_v1));
+    if (!registration || first_events.size() != 1 || second_events.size() != 1)
+        return 2;
+    if (first_events[0].kind != KUA_EXTENSION_SERVICE_AVAILABLE ||
+        first_events[0].registration != registration || first_events[0].version != 1 ||
+        first_events[0].api != &hotkey_api_v1 || first_events[0].api_size != sizeof(hotkey_api_v1))
+        return 3;
+
+    ExtensionServiceLookup lookup{};
+    if (!registry.find_service("org.example.hotkeys", 1, 1, &lookup) ||
+        lookup.registration != registration || lookup.version != 1 || lookup.api != &hotkey_api_v1 ||
+        lookup.api_size != sizeof(hotkey_api_v1))
+        return 4;
+    if (registry.find_service("org.example.hotkeys", 2, 2, &lookup) || lookup.api != nullptr)
+        return 5;
+    if (registry.register_service(&wrong_owner, "org.example.hotkeys", 1, &hotkey_api_v1,
+                                  sizeof(hotkey_api_v1)) != 0)
+        return 6;
+    if (registry.unregister_service(&wrong_owner, registration))
+        return 7;
+    if (!registry.find_service("org.example.hotkeys", 1, 1, &lookup))
+        return 8;
+
+    if (!registry.unregister_service(&provider_owner, registration) || first_events.size() != 2 ||
+        second_events.size() != 2)
+        return 9;
+    if (first_events[1].kind != KUA_EXTENSION_SERVICE_UNAVAILABLE ||
+        first_events[1].registration != registration || first_events[1].api != nullptr ||
+        first_events[1].api_size != 0)
+        return 10;
+    if (registry.find_service("org.example.hotkeys", 1, 2, &lookup) || lookup.registration != 0)
+        return 11;
+    if (registry.unregister_service(&provider_owner, registration))
+        return 12;
+
+    // An observer registered after a provider must use service_find to acquire
+    // the already-published service; it only receives subsequent transitions.
+    const uint64_t second_registration =
+        registry.register_service(&provider_owner, "org.example.hotkeys", 2, &hotkey_api_v2,
+                                  sizeof(hotkey_api_v2));
+    if (!second_registration || first_events.size() != 2 || second_events.size() != 2)
+        return 13;
+    std::vector<Event> late_events;
+    const uint64_t late_subscription =
+        registry.observe_service(&first_consumer_owner, "org.example.hotkeys", 2, 2, &record_event, &late_events);
+    if (!late_subscription || !late_events.empty())
+        return 14;
+    if (!registry.find_service("org.example.hotkeys", 2, 2, &lookup) ||
+        lookup.registration != second_registration || lookup.api != &hotkey_api_v2)
+        return 15;
+
+    // A reentrant unsubscription must prevent any later queued callback.
+    std::vector<Event> reentrant_events;
+    ReentrantObserver reentrant{&registry, &second_consumer_owner, 0, &reentrant_events};
+    reentrant.subscription =
+        registry.observe_service(&second_consumer_owner, "org.example.reentrant", 1, 1,
+                                 &unobserve_on_available, &reentrant);
+    if (!reentrant.subscription)
+        return 16;
+    const uint64_t reentrant_registration =
+        registry.register_service(&provider_owner, "org.example.reentrant", 1, &hotkey_api_v1,
+                                  sizeof(hotkey_api_v1));
+    if (!reentrant_registration || reentrant_events.size() != 1 ||
+        reentrant_events[0].kind != KUA_EXTENSION_SERVICE_AVAILABLE)
+        return 17;
+    if (!registry.unregister_service(&provider_owner, reentrant_registration) || reentrant_events.size() != 1)
+        return 18;
+
+    registry.unregister_owner_services(&provider_owner);
+    ExtensionServiceLookup absent{};
+    if (registry.find_service("org.example.hotkeys", 1, 2, &absent))
+        return 19;
+    if (!registry.unobserve_service(&first_consumer_owner, first_subscription) ||
+        !registry.unobserve_service(&second_consumer_owner, second_subscription) ||
+        !registry.unobserve_service(&first_consumer_owner, late_subscription))
+        return 20;
+    if (registry.unobserve_service(&first_consumer_owner, first_subscription))
+        return 21;
+
+    return 0;
+}
