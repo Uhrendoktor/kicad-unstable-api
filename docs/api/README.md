@@ -228,7 +228,7 @@ static const ExampleMetricsServiceV1 g_metrics_api = {
 
 static int32_t initialize(const KUA_HostApi* host)
 {
-    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 ||
+    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 || host->user_data == NULL ||
         !KUA_HAS_HOST_FIELD(host, service_register) ||
         !KUA_HAS_HOST_FIELD(host, service_unregister) ||
         host->service_register == NULL || host->service_unregister == NULL)
@@ -332,7 +332,7 @@ static void on_metrics_availability(uint32_t event_kind, uint64_t registration,
 
 static int32_t initialize(const KUA_HostApi* host)
 {
-    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 ||
+    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 || host->user_data == NULL ||
         !KUA_HAS_HOST_FIELD(host, service_observe) ||
         !KUA_HAS_HOST_FIELD(host, service_unobserve) ||
         !KUA_HAS_HOST_FIELD(host, service_find) ||
@@ -377,7 +377,7 @@ static int64_t read_total_once(const KUA_HostApi* host)
     int32_t found;
     const ExampleMetricsServiceV1* api;
 
-    if (host == NULL || host->service_find == NULL)
+    if (host == NULL || !KUA_HAS_HOST_FIELD(host, service_find) || host->service_find == NULL)
         return -1;
 
     found = host->service_find(host->user_data, EXAMPLE_METRICS_SERVICE_ID,
