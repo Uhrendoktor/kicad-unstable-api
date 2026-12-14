@@ -197,6 +197,9 @@ struct CanvasInputSmokeResult
     bool right_click_generated{};
     bool key_generated{};
     bool right_down_seen{};
+    bool right_down_passthrough_seen{};
+    bool right_up_passthrough_seen{};
+    bool right_click_passthrough_reached_native{};
     bool popup_timer_started{};
     bool popup_timer_fired{};
     int32_t popup_result{-2};
@@ -205,6 +208,7 @@ struct CanvasInputSmokeResult
     bool key_down_consumed{};
     bool unsubscribe_ok{};
     int32_t stale_unsubscribe_result{-2};
+    bool motion_after_unsubscribe_reached_native{};
     bool callbacks_stopped{};
     bool input_ops_ok{};
 };
@@ -301,7 +305,6 @@ bool wait_for_selection_observer_counts(const SelectionObserverStats&, const Sel
 void pump_selection_events_for(int milliseconds);
 #endif
 void on_menu_command(void* user_data);
-
 bool run_canvas_item_candidate_smoke(SmokeRuntime&, const KUA_EditorContext*, uint64_t editor_frame,
                                      const char* document_uuid, const char* expected_sheet_path, bool prerequisites_ok);
 
