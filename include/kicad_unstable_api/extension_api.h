@@ -3033,8 +3033,9 @@ typedef struct KUA_HostApi
      * pointers. The returned order is the order supplied by KIFACE::GetActions(); indexes are for immediate snapshot
      * enumeration and must not be persisted as action identifiers.
      * @param editor_frame Live primary Eeschema/PCB editor-frame handle belonging to this KIFACE.
-     * @return Number of registered actions (zero is valid), or -1 for an invalid/stale/non-primary frame, a
-     * calling-thread violation, or an unavailable native KIFACE.
+     * @return Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is
+     * valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the
+     * GUI thread.
      */
     int32_t (*ui_action_get_count)(uint64_t editor_frame);
     /**
@@ -3051,9 +3052,10 @@ typedef struct KUA_HostApi
      * @param action_name_capacity Capacity of action_name in bytes, including NUL.
      * @param action_group Buffer receiving the UTF-8 action-group name or an empty string when no group is set.
      * @param action_group_capacity Capacity of action_group in bytes, including NUL.
-     * @return Returns 1 after copying a descriptor, 0 when index is outside the current action list, and -1 for an
-     * invalid descriptor/buffer/handle, insufficient capacity, overlapping output ranges, or a calling-thread
-     * violation.
+     * @return Returns 1 after copying one descriptor and both UTF-8 strings, 0 when the index is outside the
+     * current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs,
+     * insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on
+     * failure.
      */
     int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
                                         char* action_name, uint32_t action_name_capacity, char* action_group,
