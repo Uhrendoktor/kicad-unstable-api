@@ -54,7 +54,8 @@ extern "C" fn initialize(host: *const KuaHostApi) -> i32 {
     // SAFETY: KUA calls this entrypoint with a live host table. The first two
     // fixed-width fields are the stable version/size prefix of KUA_HostApi.
     let host = unsafe { &*host };
-    if host.abi_version != KUA_EXTENSION_ABI_V1 || host.struct_size < size_of::<KuaHostApi>() as u32 {
+    if host.abi_version != KUA_EXTENSION_ABI_V1 || host.struct_size < size_of::<KuaHostApi>() as u32
+    {
         return 0;
     }
 
