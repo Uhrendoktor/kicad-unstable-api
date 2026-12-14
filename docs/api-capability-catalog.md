@@ -6,8 +6,8 @@
 
 The current prototype exposes existing KiCad and wxWidgets behavior through `KUA_HostApi`, an
 in-process C ABI consumed by native extension modules loaded into KiCad. The target architecture keeps
-KiCad C++ integration for volatile/internal functionality stays inside the per-build KUA host adapter:
-extension modules use KUA capabilities by default. Direct dependencies are exceptional and limited to
+KiCad C++ integration for volatile/internal functionality inside the per-build KUA host adapter.
+Extension modules use KUA capabilities by default. Direct dependencies are exceptional and limited to
 documented, exported, low-churn public APIs with deliberate exact-build coupling. C++ extensions may use wxWidgets directly for
 plugin-owned UI, using a borrowed editor `wxWindow*` and the matching wxWidgets binary configuration.
 They do not receive KiCad C++ object pointers or a KUA copy of wxWidgets. This catalogue describes the
