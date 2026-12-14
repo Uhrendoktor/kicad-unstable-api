@@ -73,12 +73,17 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         proxy_sources = [
             ROOT / "src" / "kiface_proxy.cpp",
             ROOT / "src" / "kiface_adapter.cpp",
+            ROOT / "src" / "extension_runtime.cpp",
+            ROOT / "src" / "extension_services.cpp",
+            ROOT / "src" / "module_loader.cpp",
             ROOT / "src" / "editor_api.cpp",
             ROOT / "src" / "property_grid_api.cpp",
+            ROOT / "src" / "property_grid_event_api.cpp",
             ROOT / "src" / "aui_api.cpp",
             ROOT / "src" / "menu_api.cpp",
             ROOT / "src" / "window_api.cpp",
             ROOT / "src" / "sizer_api.cpp",
+            ROOT / "src" / "selection_observer_api.cpp",
             ROOT / "src" / "overlay_api.cpp",
         ]
         output = self.root / "_pcbnew.kiface"
