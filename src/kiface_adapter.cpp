@@ -15,6 +15,7 @@
 #include <cstring>
 #include <limits>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 #if defined(_WIN32)
@@ -171,6 +172,24 @@ bool copy_utf8_exact(const std::string& value, char* output, uint32_t capacity)
     output[value.size()] = '\0';
     return true;
 }
+
+bool collect_unique_kiface_actions(std::vector<const TOOL_ACTION*>& actions)
+{
+    if (!g_proxy)
+        return false;
+
+    std::vector<TOOL_ACTION*> native_actions;
+    g_proxy->GetActions(native_actions);
+
+    std::unordered_set<const TOOL_ACTION*> seen;
+    actions.reserve(native_actions.size());
+    for (const TOOL_ACTION* action : native_actions) {
+        if (action && seen.insert(action).second)
+            actions.push_back(action);
+    }
+
+    return true;
+}
 } // namespace
 
 namespace kua::proxy_internal
@@ -178,11 +197,9 @@ namespace kua::proxy_internal
 int32_t get_kiface_action_count()
 {
     try {
-        if (!g_proxy)
-            return -1;
-        std::vector<TOOL_ACTION*> actions;
-        g_proxy->GetActions(actions);
-        if (actions.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        std::vector<const TOOL_ACTION*> actions;
+        if (!collect_unique_kiface_actions(actions) ||
+            actions.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
             return -1;
         return static_cast<int32_t>(actions.size());
     } catch (...) {
@@ -205,11 +222,9 @@ int32_t get_kiface_action_descriptor(uint32_t index, KUA_UiActionDescriptor* des
         return -1;
 
     try {
-        if (!g_proxy)
+        std::vector<const TOOL_ACTION*> actions;
+        if (!collect_unique_kiface_actions(actions))
             return -1;
-
-        std::vector<TOOL_ACTION*> actions;
-        g_proxy->GetActions(actions);
         if (index >= actions.size())
             return 0;
 
