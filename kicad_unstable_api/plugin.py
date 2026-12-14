@@ -659,6 +659,11 @@ def schedule_plugin_uninstall(
         ensure_no_other_extension_owners(extension_dir, bundle.extension_id)
 
     if close_kicad:
+        if confirm_restart is None:
+            raise PluginInstallError(
+                "close_kicad=True requires a confirmation callback; use "
+                "unregister_plugin(prompt_for_restart=True) for the built-in dialog."
+            )
         ensure_graceful_close_supported()
         if restart.command is None:
             restart = RestartOptions(discover_kicad_restart_command(install_path, hosts))
