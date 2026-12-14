@@ -565,7 +565,7 @@ def schedule_plugin_install(
                 "close_kicad=True requires a confirmation callback; use "
                 "register_plugin(prompt_for_restart=True) for the built-in dialog."
             )
-        ensure_graceful_close_supported()
+        ensure_graceful_close_supported(hosts)
         if restart.command is None:
             restart = RestartOptions(discover_kicad_restart_command(install_path, hosts))
     if confirm_restart is not None and not confirm_restart():
@@ -705,7 +705,7 @@ def schedule_plugin_uninstall(
                 "close_kicad=True requires a confirmation callback; use "
                 "unregister_plugin(prompt_for_restart=True) for the built-in dialog."
             )
-        ensure_graceful_close_supported()
+        ensure_graceful_close_supported(hosts)
         if restart.command is None:
             restart = RestartOptions(discover_kicad_restart_command(install_path, hosts))
     if confirm_restart is not None and not confirm_restart():
