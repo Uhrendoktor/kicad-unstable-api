@@ -753,7 +753,6 @@ int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* do
     return 1;
 }
 
-
 int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const char* document_uuid,
                                             const char* sheet_path, const char* item_uuid, uint32_t field_kind,
                                             int32_t* field_found, char* buffer, uint32_t capacity)

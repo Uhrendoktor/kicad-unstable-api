@@ -1047,7 +1047,7 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
                                               char* buffer, uint32_t capacity);
-/**
+    /**
      * @brief Read one common built-in field from a placed schematic symbol or PCB footprint.
      * @details Resolves item_uuid in the active document and sheet identified by document_uuid and sheet_path.
      * field_kind must be one of KUA_UiDocumentFieldKind. Values are copied from the raw stored EDA_TEXT value;

@@ -81,14 +81,14 @@ static int32_t test_canvas_query_unique_item_candidate(
 }
 
 static int32_t test_builtin_field_value(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
-                                                const char* item_uuid, uint32_t field_kind, int32_t* field_found,
-                                                char* buffer, uint32_t capacity)
+                                        const char* item_uuid, uint32_t field_kind, int32_t* field_found, char* buffer,
+                                        uint32_t capacity)
 {
     static const char value[] = "value";
     uint32_t index;
 
-    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL ||
-        field_found == NULL || (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
+    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL || field_found == NULL ||
+        (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
         return -1;
 
     if (buffer && capacity > 0u) {
