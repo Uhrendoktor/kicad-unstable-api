@@ -300,6 +300,8 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
     }
 
   private:
+    // This inline SCH_EDIT_FRAME accessor is visible to the extension; do not call the hidden
+    // Eeschema NAVIGATION_QUERY implementation from the separately loaded smoke module.
     bool schematic_net_is_highlighted(wxWindow* window) const
     {
         auto* frame = static_cast<SCH_EDIT_FRAME*>(window);
