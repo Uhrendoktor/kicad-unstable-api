@@ -161,7 +161,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn("share one screen", comment)
                 self.assertIn("beneath the active root", comment)
                 index_line = next(line for line in reference.splitlines() if f"host->editor->{field}" in line)
-                self.assertIn("need not be currently displayed", index_line)
+                self.assertTrue("non-displayed" in index_line or "not displayed" in index_line)
                 self.assertIn("shared-screen paths remain distinct", index_line)
 
         focus = next(
