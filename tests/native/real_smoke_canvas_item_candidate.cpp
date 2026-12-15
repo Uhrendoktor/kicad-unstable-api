@@ -47,6 +47,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     uint32_t expected_candidates = 0;
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<const EDA_ITEM*> model_items;
+    // Diagnostic counters distinguish view broad-phase misses from model hit-test misses.
     uint32_t view_query_count = 0;
     uint32_t view_candidate_count = 0;
     uint32_t tagged_view_candidate_count = 0;
