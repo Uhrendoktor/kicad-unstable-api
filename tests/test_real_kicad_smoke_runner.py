@@ -94,23 +94,22 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 self.assertEqual(smoke_real_kicad._locate_kicad_cli(editor), str(cli))
 
     def test_cross_probe_netlist_preflight_requires_two_pins_on_global_net(self) -> None:
-        netlist = (
-            '(export\\n'
-            '  (nets\\n'
-            '    (net\\n'
-            '      (code "1")\\n'
-            '      (name "KUA_XPROBE_NET")\\n'
-            '      (node\\n'
-            '        (ref "U1")\\n'
-            '        (pin "3")\\n'
-            '        (pintype "power_in"))\\n'
-            '      (node\\n'
-            '        (ref "U2")\\n'
-            '        (pin "3")\\n'
-            '        (pintype "power_in")))\\n'
-            '  )\\n'
-            ')\\n'
-        )
+        netlist = """(export
+  (nets
+    (net
+      (code "1")
+      (name "KUA_XPROBE_NET")
+      (node
+        (ref "U1")
+        (pin "3")
+        (pintype "power_in"))
+      (node
+        (ref "U2")
+        (pin "3")
+        (pintype "power_in")))
+  )
+)
+"""
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             schematic = root / "fixture.kicad_sch"
