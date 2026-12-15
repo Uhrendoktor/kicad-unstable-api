@@ -548,6 +548,41 @@ class DeferredSmokeTimer final : public wxTimer
         }
 
         if (progress_dialog_active) {
+            int window_index = 0;
+
+            for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node;
+                 node = node->GetNext(), ++window_index) {
+                wxWindow* window = node->GetData();
+                if (!window)
+                    continue;
+
+                const wxClassInfo* info = window->GetClassInfo();
+                const wxScopedCharBuffer class_utf8 = info ? info->GetClassName().utf8_str() : wxScopedCharBuffer();
+                const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
+                auto* dialog = wxDynamicCast(window, wxDialog);
+                char window_details[320]{};
+                std::snprintf(window_details, sizeof(window_details),
+                              "index=%d|class=%s|id=%d|name=%s|shown=%d|shown_on_screen=%d|enabled=%d|deleting=%d|modal=%d",
+                              window_index, class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
+                              name_utf8.data() ? name_utf8.data() : "", window->IsShown() ? 1 : 0,
+                              window->IsShownOnScreen() ? 1 : 0, window->IsEnabled() ? 1 : 0,
+                              window->IsBeingDeleted() ? 1 : 0, dialog && dialog->IsModal() ? 1 : 0);
+                record("native-ui-top-level-window", m_editor_kind, window_details);
+            }
+
+            wxWindow* focus = wxWindow::FindFocus();
+            if (focus) {
+                const wxClassInfo* info = focus->GetClassInfo();
+                const wxScopedCharBuffer class_utf8 = info ? info->GetClassName().utf8_str() : wxScopedCharBuffer();
+                const wxScopedCharBuffer name_utf8 = focus->GetName().utf8_str();
+                char focus_details[256]{};
+                std::snprintf(focus_details, sizeof(focus_details), "class=%s|id=%d|name=%s|shown=%d|enabled=%d",
+                              class_utf8.data() ? class_utf8.data() : "unknown", focus->GetId(),
+                              name_utf8.data() ? name_utf8.data() : "", focus->IsShown() ? 1 : 0,
+                              focus->IsEnabled() ? 1 : 0);
+                record("native-ui-focus-window", m_editor_kind, focus_details);
+            }
+
             m_pending = false;
             m_finished = true;
             record("native-ui-failed", m_editor_kind, "load-progress-dialog-remained-visible-at-startup-deadline");
