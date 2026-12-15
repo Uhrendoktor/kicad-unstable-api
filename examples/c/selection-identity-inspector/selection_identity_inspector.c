@@ -25,8 +25,8 @@ static SelectionWatch g_watches[KUA_WATCH_LIMIT];
 
 static void log_message(int32_t level, const char* message)
 {
-    if (g_host && g_host->log && message)
-        g_host->log(level, message);
+    if (g_host && g_host->core->log && message)
+        g_host->core->log(level, message);
 }
 
 static void clear_watch(SelectionWatch* watch)
@@ -52,27 +52,25 @@ static void stop_watch(SelectionWatch* watch)
     if (!watch)
         return;
 
-    if (g_host && watch->selection_observer != 0 && g_host->ui_selection_unobserve)
-        (void)g_host->ui_selection_unobserve(watch->selection_observer);
+    if (g_host && watch->selection_observer != 0 && g_host->editor->ui_selection_unobserve)
+        (void)g_host->editor->ui_selection_unobserve(watch->selection_observer);
 
-    if (g_host && watch->window_observer != 0 && g_host->ui_window_unobserve)
-        (void)g_host->ui_window_unobserve(watch->window_observer);
+    if (g_host && watch->window_observer != 0 && g_host->windows->ui_window_unobserve)
+        (void)g_host->windows->ui_window_unobserve(watch->window_observer);
 
     clear_watch(watch);
 }
 
 static int initialize(const KUA_HostApi* host)
 {
-    const size_t required_api_end =
-        offsetof(KUA_HostApi, ui_selection_get_item_bounds) + sizeof(((KUA_HostApi*)0)->ui_selection_get_item_bounds);
-
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < required_api_end)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1)
         return 0;
 
-    if (!host->log || !host->ui_window_get_handle || !host->ui_window_observe || !host->ui_window_unobserve ||
-        !host->ui_selection_observe || !host->ui_selection_unobserve || !host->ui_selection_get_count ||
-        !host->ui_selection_get_item_identity || !host->ui_selection_get_item_bounds ||
-        !host->ui_document_get_identity) {
+    if (!host->core || !host->core->log || !host->windows || !host->windows->ui_window_observe ||
+        !host->windows->ui_window_unobserve || !host->editor || !host->editor->ui_document_get_identity ||
+        !host->editor->ui_selection_get_count || !host->editor->ui_selection_get_item_identity ||
+        !host->editor->ui_selection_get_item_bounds || !host->editor->ui_document_get_item_bounds ||
+        !host->editor->ui_selection_observe || !host->editor->ui_selection_unobserve) {
         return 0;
     }
 
@@ -105,8 +103,8 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
     int32_t report_count;
     int32_t index;
 
-    identity_length =
-        g_host->ui_document_get_identity(watch->editor_frame, root_document_uuid, (uint32_t)sizeof(root_document_uuid));
+    identity_length = g_host->editor->ui_document_get_identity(watch->editor_frame, root_document_uuid,
+                                                               (uint32_t)sizeof(root_document_uuid));
     if (identity_length < 0 || (uint32_t)identity_length >= sizeof(root_document_uuid)) {
         (void)snprintf(message, sizeof(message),
                        "selection-snapshot: editor=%u cannot read root document UUID result=%d",
@@ -115,7 +113,7 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
         return;
     }
 
-    live_count = g_host->ui_selection_get_count(watch->editor_frame);
+    live_count = g_host->editor->ui_selection_get_count(watch->editor_frame);
     if (live_count < 0) {
         (void)snprintf(message, sizeof(message), "selection-snapshot: editor=%u cannot read selection count",
                        (unsigned int)watch->editor_kind);
@@ -158,7 +156,7 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
         int32_t identity_result;
         int32_t bounds_result;
 
-        identity_result = g_host->ui_selection_get_item_identity(
+        identity_result = g_host->editor->ui_selection_get_item_identity(
             watch->editor_frame, (uint32_t)index, item_uuid, (uint32_t)sizeof(item_uuid), item_class,
             (uint32_t)sizeof(item_class), item_document_uuid, (uint32_t)sizeof(item_document_uuid), sheet_path,
             (uint32_t)sizeof(sheet_path));
@@ -178,8 +176,13 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
             continue;
         }
 
-        bounds_result = g_host->ui_selection_get_item_bounds(watch->editor_frame, (uint32_t)index, &has_bounds, &left,
-                                                             &top, &right, &bottom);
+        bounds_result = g_host->editor->ui_selection_get_item_bounds(watch->editor_frame, (uint32_t)index, &has_bounds,
+                                                                     &left, &top, &right, &bottom);
+        int32_t document_has_bounds = 0;
+        double document_left = 0.0, document_top = 0.0, document_right = 0.0, document_bottom = 0.0;
+        int32_t document_bounds_result = g_host->editor->ui_document_get_item_bounds(
+            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, &document_has_bounds, &document_left,
+            &document_top, &document_right, &document_bottom);
 
         if (bounds_result != 1) {
             (void)snprintf(message, sizeof(message),
@@ -204,6 +207,15 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
         }
 
         log_message(1, message);
+        if (document_bounds_result == 1) {
+            (void)snprintf(message, sizeof(message),
+                           "document-bounds: editor=%u item=%s has_bounds=%d bounds=[%.3f,%.3f,%.3f,%.3f] IU",
+                           (unsigned int)watch->editor_kind, item_uuid, (int)document_has_bounds, document_left,
+                           document_top, document_right, document_bottom);
+            log_message(1, message);
+        } else {
+            log_message(2, "document-bounds: UUID-resolved bounds were unavailable for a selected item");
+        }
     }
 }
 
@@ -221,17 +233,16 @@ static void on_selection_changed(uint64_t editor_frame, uint32_t event_kind, int
 
 static void on_editor_window_created(const KUA_EditorContext* context)
 {
-    const size_t frame_field_end = offsetof(KUA_EditorContext, frame) + sizeof(((KUA_EditorContext*)0)->frame);
     SelectionWatch* watch;
     uint64_t frame_handle;
     char message[192];
 
-    if (!g_host || !context || context->struct_size < frame_field_end || !context->frame ||
+    if (!g_host || !context || !context->editor_window ||
         (context->editor_kind != KUA_EDITOR_SCHEMATIC && context->editor_kind != KUA_EDITOR_PCB)) {
         return;
     }
 
-    frame_handle = g_host->ui_window_get_handle(context->frame);
+    frame_handle = context->editor_window;
     if (frame_handle == 0)
         return;
 
@@ -254,15 +265,15 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     watch->editor_kind = context->editor_kind;
     watch->editor_frame = frame_handle;
 
-    watch->window_observer = g_host->ui_window_observe(frame_handle, on_window_event, watch);
+    watch->window_observer = g_host->windows->ui_window_observe(frame_handle, on_window_event, watch);
     if (watch->window_observer == 0) {
         clear_watch(watch);
         return;
     }
 
-    watch->selection_observer = g_host->ui_selection_observe(frame_handle, on_selection_changed, watch);
+    watch->selection_observer = g_host->editor->ui_selection_observe(frame_handle, on_selection_changed, watch);
     if (watch->selection_observer == 0) {
-        (void)g_host->ui_window_unobserve(watch->window_observer);
+        (void)g_host->windows->ui_window_unobserve(watch->window_observer);
         clear_watch(watch);
         return;
     }

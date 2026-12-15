@@ -16,9 +16,12 @@ import subprocess
 import sys
 import tempfile
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TypeAlias
+
+import portalocker
 
 from . import modloader
 from ._plugin_installation import install_plugin_now, uninstall_plugin
@@ -36,6 +39,26 @@ from ._plugin_types import (
 
 _EXTENSION_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 _DEFAULT_LOG = Path.home() / ".kicad-unstable-api-plugin-installer.log"
+
+
+@contextmanager
+def _installation_lock(install_dir: Path):
+    """Refuse overlapping workers targeting the same KiCad installation."""
+    if not install_dir.is_dir():
+        raise PluginInstallError(f"KiCad installation directory does not exist: {install_dir}")
+    lock_path = install_dir / ".kicad-unstable-api-plugin.lock"
+    if lock_path.is_symlink():
+        raise PluginInstallError(f"Refusing a symlinked installer lock: {lock_path}")
+    try:
+        with portalocker.Lock(str(lock_path), mode="a", timeout=0):
+            if lock_path.is_symlink():
+                raise PluginInstallError(f"Refusing a symlinked installer lock: {lock_path}")
+            yield
+    except portalocker.exceptions.LockException as exc:
+        raise PluginInstallError(
+            "Another KUA install or uninstall is already running for "
+            f"{install_dir}. Retry after it finishes."
+        ) from exc
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +117,7 @@ class InstallRequest:
 
     def to_payload(self) -> dict[str, object]:
         return {
-            "schema": 1,
+            "schema": 2,
             "action": "install",
             "staging_root": str(self.staging_root),
             "install_dir": str(self.install_dir),
@@ -123,7 +146,7 @@ class UninstallRequest:
 
     def to_payload(self) -> dict[str, object]:
         return {
-            "schema": 1,
+            "schema": 2,
             "action": "uninstall",
             "staging_root": str(self.staging_root),
             "install_dir": str(self.install_dir),
@@ -146,7 +169,7 @@ def _read_request(path: Path) -> dict:
     if not isinstance(payload, dict):
         raise PluginInstallError("Deferred install request must be a JSON object.")
     schema_version = payload.get("schema")
-    if type(schema_version) is not int or schema_version != 1:
+    if type(schema_version) is not int or schema_version != 2:
         raise PluginInstallError("Unsupported deferred install request schema.")
     return payload
 
@@ -458,30 +481,31 @@ def apply_request(request_path: Path) -> dict[str, object]:
     try:
         payload = _read_request(request_file)
         request = decode_request(payload, request_file)
-        if request.close_kicad:
-            # Let the IPC action return before closing its parent KiCad process.
-            time.sleep(1.0)
-            request_kicad_close(request.hosts)
-        wait_for_hosts(request.hosts)
+        with _installation_lock(request.install_dir):
+            if request.close_kicad:
+                # Let the IPC action return before closing its parent KiCad process.
+                time.sleep(1.0)
+                request_kicad_close(request.hosts)
+            wait_for_hosts(request.hosts)
 
-        if isinstance(request, InstallRequest):
-            result = install_plugin_now(
-                install_dir=request.install_dir,
-                proxy_dir=request.proxy_dir,
-                kua_version=request.kua_version,
-                plugin_manifest=request.plugin_manifest,
-                modules=request.modules,
-                suffix=request.suffix,
-            )
-        else:
-            result = uninstall_plugin(
-                request.install_dir,
-                request.extension_id,
-                uninstall_kua=request.uninstall_kua,
-            )
+            if isinstance(request, InstallRequest):
+                result = install_plugin_now(
+                    install_dir=request.install_dir,
+                    proxy_dir=request.proxy_dir,
+                    kua_version=request.kua_version,
+                    plugin_manifest=request.plugin_manifest,
+                    modules=request.modules,
+                    suffix=request.suffix,
+                )
+            else:
+                result = uninstall_plugin(
+                    request.install_dir,
+                    request.extension_id,
+                    uninstall_kua=request.uninstall_kua,
+                )
 
-        result["restart_started"] = _start_kicad(request.restart)
-        return result
+            result["restart_started"] = _start_kicad(request.restart)
+            return result
     finally:
         # Only remove a staging directory after its request has been validated.
         # A malformed or unrelated request path must never trigger directory

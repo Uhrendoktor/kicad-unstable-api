@@ -210,8 +210,7 @@ int32_t get_kiface_action_count()
 int32_t get_kiface_action_descriptor(uint32_t index, KUA_UiActionDescriptor* descriptor, char* action_name,
                                      uint32_t action_name_capacity, char* action_group, uint32_t action_group_capacity)
 {
-    if (!descriptor || descriptor->struct_size < sizeof(KUA_UiActionDescriptor) || !action_name ||
-        action_name_capacity == 0 || !action_group || action_group_capacity == 0)
+    if (!descriptor || !action_name || action_name_capacity == 0 || !action_group || action_group_capacity == 0)
         return -1;
 
     const void* outputs[] = {descriptor, action_name, action_group};
@@ -245,7 +244,6 @@ int32_t get_kiface_action_descriptor(uint32_t index, KUA_UiActionDescriptor* des
             return -1;
 
         KUA_UiActionDescriptor snapshot{};
-        snapshot.struct_size = sizeof(KUA_UiActionDescriptor);
         snapshot.scope = static_cast<uint32_t>(action->GetScope());
         if (action->IsActivation())
             snapshot.flags |= KUA_UI_ACTION_FLAG_ACTIVATION;

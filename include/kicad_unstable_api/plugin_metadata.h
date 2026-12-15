@@ -25,7 +25,6 @@
  */
 #define KUA_DEFINE_PLUGIN_WITH_INIT(INITIALIZE, EDITOR_WINDOW_CREATED, EDITOR_RESET, SHUTDOWN)                         \
     static const KUA_ExtensionApi kua_plugin_extension_api = {KUA_EXTENSION_ABI_V1,                                    \
-                                                              (uint32_t)sizeof(KUA_ExtensionApi),                      \
                                                               KUA_PLUGIN_EXTENSION_ID,                                 \
                                                               (INITIALIZE),                                            \
                                                               (EDITOR_WINDOW_CREATED),                                 \

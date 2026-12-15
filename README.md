@@ -23,6 +23,7 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 ## Documentation
 
 - [Native extension developer guide](docs/api/README.md)
+- [Native C11 and C++/wxWidgets examples](examples/README.md)
 - [Complete host API reference](docs/api/reference.md)
 - [C11 capability ABI and native C++ extension architecture (ADR 0001)](docs/adr/0001-c11-capability-abi-native-cpp-sdk.md)
 - [Python IPC plugin bootstrap](docs/api/python-plugin-bootstrap.md)

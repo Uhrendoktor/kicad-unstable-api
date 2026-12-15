@@ -76,7 +76,7 @@ The in-process native extension ABI exposes these groups using versioned structs
 - Eeschema and PCB need separate layer/display-only verification.
 
 ### 3a. Implemented GAL overlay slice
-- The C ABI appends opaque overlay create/destroy/clear/style/line/circle/rectangle functions; consumers check `struct_size` before accessing appended fields.
+- The C ABI exposes overlay operations through the fixed Graphics capability table; ABI v1 selects its complete layout and callers check the table/function pointers before use.
 - Geometry uses KiCad world coordinates (internal units), not pixels. Unit conversion helpers are a future capability.
 - All overlay operations are GUI-thread-only; extensions marshal calls through `post_to_gui`.
 - The host owns `VIEW_OVERLAY` shared pointers, calls `VIEW::Remove` before releasing them, and refreshes the canvas after mutations.

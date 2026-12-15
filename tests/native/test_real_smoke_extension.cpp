@@ -168,31 +168,40 @@ int initialize(const KUA_HostApi* host)
 {
     auto& state = runtime();
     record("initialize-entered", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN));
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < sizeof(KUA_HostApi) ||
-        !host->overlay_create || !host->overlay_destroy || !host->overlay_set_style || !host->overlay_line ||
-        !host->ui_window_get_handle || !host->ui_window_get_class_name || !host->overlay_circle ||
-        !host->overlay_rectangle || !host->ui_window_get_top_level_windows || !host->ui_window_observe ||
-        !host->ui_window_unobserve || !host->ui_menu_append_submenu || !host->ui_menu_insert_submenu ||
-        !host->ui_menu_bar_replace || !host->ui_view_get_scale || !host->ui_aui_pane_get_details ||
-        !host->ui_aui_pane_get_caption || !host->ui_aui_pane_set_caption || !host->ui_aui_pane_set_sizes ||
-        !host->ui_aui_pane_set_floating_geometry || !host->ui_aui_pane_set_flags || !host->ui_aui_save_pane_info ||
-        !host->ui_aui_load_pane_info || !host->ui_aui_maximize_pane || !host->ui_aui_restore_pane ||
-        !host->ui_aui_restore_maximized_pane || !host->ui_aui_pane_apply_preset || !host->ui_aui_pane_set_icon ||
-        !host->ui_aui_pane_clear_icon || !host->ui_view_get_center || !host->ui_view_get_screen_pixel_size ||
-        !host->ui_view_get_viewport || !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
-        !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
-        !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
-        !host->ui_document_get_identity || !host->ui_document_get_item_class || !host->ui_document_get_item_bounds ||
-        !host->ui_document_is_modified || !host->ui_selection_set_item_selected || !host->ui_selection_clear ||
-        !host->ui_view_set_scale || !host->ui_view_set_center || !host->ui_canvas_input_subscribe ||
-        !host->ui_canvas_input_unsubscribe || !host->ui_action_get_count || !host->ui_action_get_descriptor ||
-        !host->ui_property_grid_bind_changing_event || !host->ui_symbol_editor_open) {
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->dispatch || !host->editor ||
+        !host->windows || !host->menus || !host->docking || !host->properties || !host->graphics ||
+        !host->graphics->overlay_create || !host->graphics->overlay_destroy || !host->graphics->overlay_set_style ||
+        !host->graphics->overlay_line || !host->windows->ui_window_get_handle ||
+        !host->windows->ui_window_get_class_name || !host->graphics->overlay_circle ||
+        !host->graphics->overlay_rectangle || !host->windows->ui_window_get_top_level_windows ||
+        !host->windows->ui_window_observe || !host->windows->ui_window_unobserve ||
+        !host->menus->ui_menu_append_submenu || !host->menus->ui_menu_insert_submenu ||
+        !host->menus->ui_menu_bar_replace || !host->graphics->ui_view_get_scale ||
+        !host->docking->ui_aui_pane_get_details || !host->docking->ui_aui_pane_get_caption ||
+        !host->docking->ui_aui_pane_set_caption || !host->docking->ui_aui_pane_set_sizes ||
+        !host->docking->ui_aui_pane_set_floating_geometry || !host->docking->ui_aui_pane_set_flags ||
+        !host->docking->ui_aui_save_pane_info || !host->docking->ui_aui_load_pane_info ||
+        !host->docking->ui_aui_maximize_pane || !host->docking->ui_aui_restore_pane ||
+        !host->docking->ui_aui_restore_maximized_pane || !host->docking->ui_aui_pane_apply_preset ||
+        !host->docking->ui_aui_pane_set_icon || !host->docking->ui_aui_pane_clear_icon ||
+        !host->graphics->ui_view_get_center || !host->graphics->ui_view_get_screen_pixel_size ||
+        !host->graphics->ui_view_get_viewport || !host->graphics->ui_view_refresh || !host->graphics->overlay_segment ||
+        !host->graphics->overlay_arc || !host->graphics->overlay_polygon || !host->graphics->overlay_polyline ||
+        !host->graphics->overlay_bitmap_text || !host->graphics->ui_view_set_layer_visible ||
+        !host->graphics->ui_view_set_layer_display_only || !host->editor->ui_document_get_path ||
+        !host->editor->ui_document_get_identity || !host->editor->ui_document_get_item_class ||
+        !host->editor->ui_document_is_modified || !host->editor->ui_selection_set_item_selected ||
+        !host->editor->ui_selection_clear || !host->graphics->ui_view_set_scale ||
+        !host->graphics->ui_view_set_center || !host->graphics->ui_canvas_input_subscribe ||
+        !host->graphics->ui_canvas_input_unsubscribe || !host->editor->ui_action_get_count ||
+        !host->editor->ui_action_get_descriptor || !host->properties->ui_property_grid_bind_changing_event ||
+        !host->editor->ui_symbol_editor_open) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
     }
 
-    if (host->ui_property_grid_bind_changing_event(0, nullptr, nullptr) != 0)
+    if (host->properties->ui_property_grid_bind_changing_event(0, nullptr, nullptr) != 0)
         return 0;
 
     state.host = host;
@@ -206,7 +215,7 @@ int initialize(const KUA_HostApi* host)
 
 void run_window_smoke_now(const KUA_EditorContext* context)
 {
-    if (!context || context->struct_size < sizeof(KUA_EditorContext))
+    if (!context || !context->editor_window)
         return;
 
     auto& state = runtime();
@@ -231,12 +240,12 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     // selection, modal, menu or canvas-input smoke sequencing.
     char candidate_document_uuid[128]{};
     char candidate_sheet_path[512]{};
-    const int32_t candidate_document_length = state.host->ui_document_get_identity(
+    const int32_t candidate_document_length = state.host->editor->ui_document_get_identity(
         document_view.frame_window, candidate_document_uuid, sizeof(candidate_document_uuid));
     const int32_t candidate_sheet_length =
         context->editor_kind == KUA_EDITOR_SCHEMATIC
-            ? state.host->ui_schematic_get_current_sheet_path(document_view.frame_window, candidate_sheet_path,
-                                                              sizeof(candidate_sheet_path))
+            ? state.host->editor->ui_schematic_get_current_sheet_path(document_view.frame_window, candidate_sheet_path,
+                                                                      sizeof(candidate_sheet_path))
             : -1;
     const bool candidate_identity_ok =
         document_view.frame_window != 0 && candidate_document_length > 0 &&
@@ -399,21 +408,21 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
     if (ui_ok && context->editor_kind == KUA_EDITOR_SCHEMATIC && graceful_exit &&
         std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
-        const uint64_t first_handle = state.host && state.host->ui_symbol_editor_open
-                                          ? state.host->ui_symbol_editor_open(document_view.frame_window)
+        const uint64_t first_handle = state.host && state.host->editor->ui_symbol_editor_open
+                                          ? state.host->editor->ui_symbol_editor_open(document_view.frame_window)
                                           : 0;
-        const uint64_t second_handle = first_handle && state.host->ui_symbol_editor_open
-                                           ? state.host->ui_symbol_editor_open(document_view.frame_window)
+        const uint64_t second_handle = first_handle && state.host->editor->ui_symbol_editor_open
+                                           ? state.host->editor->ui_symbol_editor_open(document_view.frame_window)
                                            : 0;
         char symbol_class[128]{};
         const int32_t class_read =
-            first_handle && state.host->ui_window_get_class_name
-                ? state.host->ui_window_get_class_name(first_handle, symbol_class, sizeof(symbol_class))
+            first_handle && state.host->windows->ui_window_get_class_name
+                ? state.host->windows->ui_window_get_class_name(first_handle, symbol_class, sizeof(symbol_class))
                 : -1;
         // KiCad's editor-kind callback is authoritative; wx runtime class names may be base classes.
         const bool class_name_available = class_read > 0 && symbol_class[0] != '\0';
-        const bool invalid_handle_rejected =
-            state.host && state.host->ui_symbol_editor_open && state.host->ui_symbol_editor_open(UINT64_MAX) == 0;
+        const bool invalid_handle_rejected = state.host && state.host->editor->ui_symbol_editor_open &&
+                                             state.host->editor->ui_symbol_editor_open(UINT64_MAX) == 0;
         const bool player_created = first_handle != 0;
         const bool player_reused = player_created && first_handle == second_handle;
         state.symbol_editor_open_handle = first_handle;
@@ -431,7 +440,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 
     if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
         const uint32_t editor_kind = context->editor_kind;
-        wxWeakRef<wxWindow> weak_frame(static_cast<wxWindow*>(context->frame));
+        wxWeakRef<wxWindow> weak_frame(context_window(state.host, context));
         schedule_graceful_exit(editor_kind, weak_frame);
     }
 #endif
@@ -443,17 +452,14 @@ class DeferredSmokeTimer final : public wxTimer
   public:
     void Schedule(const KUA_EditorContext& context)
     {
-        if (m_pending || m_finished || !context.frame)
+        if (m_pending || m_finished || !context.editor_window)
             return;
 
-        // KUA_EditorContext contains borrowed native pointers. Keep scalar
-        // metadata and a wx weak reference only; reacquire native pointers
-        // after the deferred timer fires.
-        m_struct_size = context.struct_size;
+        // Keep only the KUA root-window handle and a weak wxWidgets reference.
+        // KiCad-native objects are reacquired by this test fixture when needed.
+        m_editor_window = context.editor_window;
         m_editor_kind = context.editor_kind;
-        m_class_id = context.class_id;
-        m_kiway = context.kiway;
-        m_frame = wxWeakRef<wxWindow>(static_cast<wxWindow*>(context.frame));
+        m_frame = wxWeakRef<wxWindow>(context_window(runtime().host, &context));
         m_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
         m_attempts = 0;
         m_progress_wait_attempts = 0;
@@ -512,16 +518,8 @@ class DeferredSmokeTimer final : public wxTimer
         }
 
         KUA_EditorContext live_context{};
-        live_context.struct_size = m_struct_size;
         live_context.editor_kind = m_editor_kind;
-        live_context.class_id = m_class_id;
-        live_context.kiway = m_kiway;
-        live_context.frame = frame;
-
-        auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(frame);
-        auto* canvas = draw_frame->GetCanvas();
-        live_context.canvas = canvas;
-        live_context.view = canvas ? canvas->GetView() : nullptr;
+        live_context.editor_window = m_editor_window;
 
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
@@ -613,7 +611,7 @@ class DeferredSmokeTimer final : public wxTimer
     bool fixture_item_available(const KUA_EditorContext& context) const
     {
         if (context.editor_kind == KUA_EDITOR_SCHEMATIC) {
-            auto* frame = static_cast<SCH_EDIT_FRAME*>(context.frame);
+            auto* frame = static_cast<SCH_EDIT_FRAME*>(context_window(runtime().host, &context));
             SCH_SCREEN* screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
             if (!screen)
                 return false;
@@ -623,7 +621,7 @@ class DeferredSmokeTimer final : public wxTimer
                     return true;
             }
         } else if (context.editor_kind == KUA_EDITOR_PCB) {
-            auto* frame = static_cast<PCB_BASE_FRAME*>(context.frame);
+            auto* frame = static_cast<PCB_BASE_FRAME*>(context_window(runtime().host, &context));
             BOARD* board = frame ? frame->GetBoard() : nullptr;
             return board && !board->Footprints().empty();
         }
@@ -631,10 +629,8 @@ class DeferredSmokeTimer final : public wxTimer
         return false;
     }
 
-    uint32_t m_struct_size{};
+    uint64_t m_editor_window{};
     uint32_t m_editor_kind{KUA_EDITOR_UNKNOWN};
-    int32_t m_class_id{};
-    void* m_kiway{};
     wxWeakRef<wxWindow> m_frame;
     std::chrono::steady_clock::time_point m_deadline{};
     int m_attempts{};
@@ -649,7 +645,7 @@ DeferredSmokeTimer g_deferred_smoke_timer;
 
 void on_window(const KUA_EditorContext* context)
 {
-    if (!context || context->struct_size < sizeof(KUA_EditorContext))
+    if (!context || !context->editor_window)
         return;
 
     auto& state = runtime();
@@ -657,36 +653,39 @@ void on_window(const KUA_EditorContext* context)
 #if defined(KUA_SMOKE_WITH_WX)
     if (context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR) {
         char class_name[128]{};
-        const uint64_t root =
-            state.host && state.host->ui_window_get_handle ? state.host->ui_window_get_handle(context->frame) : 0;
-        const int32_t class_read = root && state.host->ui_window_get_class_name
-                                       ? state.host->ui_window_get_class_name(root, class_name, sizeof(class_name))
-                                       : -1;
+        const uint64_t root = context->editor_window;
+        const int32_t class_read =
+            root && state.host->windows->ui_window_get_class_name
+                ? state.host->windows->ui_window_get_class_name(root, class_name, sizeof(class_name))
+                : -1;
         uint64_t top_level_handles[32]{};
-        const int32_t top_level_count = root && state.host->ui_window_get_top_level_windows
-                                            ? state.host->ui_window_get_top_level_windows(root, top_level_handles, 32)
-                                            : -1;
+        const int32_t top_level_count =
+            root && state.host->windows->ui_window_get_top_level_windows
+                ? state.host->windows->ui_window_get_top_level_windows(root, top_level_handles, 32)
+                : -1;
         bool root_is_top_level = false;
         for (int32_t index = 0; index < top_level_count && index < 32; ++index)
             root_is_top_level = root_is_top_level || top_level_handles[index] == root;
 
         state.symbol_editor_root_handle = root;
         state.symbol_editor_window_observer =
-            root && state.host->ui_window_observe
-                ? state.host->ui_window_observe(root, &on_native_symbol_editor_window_event, nullptr)
+            root && state.host->windows->ui_window_observe
+                ? state.host->windows->ui_window_observe(root, &on_native_symbol_editor_window_event, nullptr)
                 : 0;
 
         const bool open_handle_matches = root != 0 && root == state.symbol_editor_open_handle;
-        const bool ready = context->class_id == FRAME_SCH_SYMBOL_EDITOR && open_handle_matches && class_read > 0 &&
+        const bool ready = context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR && open_handle_matches && class_read > 0 &&
                            class_name[0] != '\0' && root_is_top_level && state.symbol_editor_window_observer != 0 &&
-                           context->canvas == nullptr && context->view == nullptr;
+                           context_canvas(state.host, context) == nullptr &&
+                           context_view(state.host, context) == nullptr;
         char details[352]{};
         std::snprintf(details, sizeof(details),
                       "class_id=%d|handle=%d|open_handle_match=%d|class_name_present=%d|top_level=%d|"
                       "observer=%d|canvas=%d|view=%d",
-                      context->class_id == FRAME_SCH_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0, open_handle_matches ? 1 : 0,
-                      class_read > 0 && class_name[0] != '\0' ? 1 : 0, root_is_top_level ? 1 : 0,
-                      state.symbol_editor_window_observer ? 1 : 0, context->canvas ? 1 : 0, context->view ? 1 : 0);
+                      context->editor_kind == KUA_EDITOR_SYMBOL_EDITOR ? 1 : 0, root ? 1 : 0,
+                      open_handle_matches ? 1 : 0, class_read > 0 && class_name[0] != '\0' ? 1 : 0,
+                      root_is_top_level ? 1 : 0, state.symbol_editor_window_observer ? 1 : 0,
+                      context_canvas(state.host, context) ? 1 : 0, context_view(state.host, context) ? 1 : 0);
         record(ready ? "symbol-editor-ready" : "symbol-editor-failed", KUA_EDITOR_SYMBOL_EDITOR, details);
         return;
     }
@@ -719,28 +718,31 @@ void shutdown()
 #endif
     auto& state = runtime();
     if (state.selection_observer_cleanup_result == -2 && state.selection_observer_cleanup_token && state.host &&
-        state.host->ui_selection_unobserve) {
+        state.host->editor->ui_selection_unobserve) {
         state.selection_observer_cleanup_result =
-            state.host->ui_selection_unobserve(state.selection_observer_cleanup_token);
+            state.host->editor->ui_selection_unobserve(state.selection_observer_cleanup_token);
     }
     // KIFACE shutdown clears native PropertyGrid bindings before calling this
     // extension callback. If the panel destroy observer did not run first,
     // verify the binding token has nevertheless already become stale.
     if (state.property_grid_event_owner_cleanup_result != -1 && state.property_grid_event_owner_cleanup_binding &&
-        state.host && state.host->ui_property_grid_unbind_event) {
+        state.host && state.host->properties->ui_property_grid_unbind_event) {
         state.property_grid_event_owner_cleanup_result =
-            state.host->ui_property_grid_unbind_event(state.property_grid_event_owner_cleanup_binding);
+            state.host->properties->ui_property_grid_unbind_event(state.property_grid_event_owner_cleanup_binding);
     }
 
-    const int32_t attached_stale = state.host && state.host->ui_menu_get_item_count && state.shutdown_attached_menu
-                                       ? state.host->ui_menu_get_item_count(state.shutdown_attached_menu)
-                                       : -999;
-    const int32_t detached_stale = state.host && state.host->ui_menu_get_item_count && state.shutdown_detached_menu
-                                       ? state.host->ui_menu_get_item_count(state.shutdown_detached_menu)
-                                       : -999;
-    const int32_t submenu_stale = state.host && state.host->ui_menu_get_item_count && state.shutdown_attached_submenu
-                                      ? state.host->ui_menu_get_item_count(state.shutdown_attached_submenu)
-                                      : -999;
+    const int32_t attached_stale =
+        state.host && state.host->menus->ui_menu_get_item_count && state.shutdown_attached_menu
+            ? state.host->menus->ui_menu_get_item_count(state.shutdown_attached_menu)
+            : -999;
+    const int32_t detached_stale =
+        state.host && state.host->menus->ui_menu_get_item_count && state.shutdown_detached_menu
+            ? state.host->menus->ui_menu_get_item_count(state.shutdown_detached_menu)
+            : -999;
+    const int32_t submenu_stale =
+        state.host && state.host->menus->ui_menu_get_item_count && state.shutdown_attached_submenu
+            ? state.host->menus->ui_menu_get_item_count(state.shutdown_attached_submenu)
+            : -999;
     char details[320]{};
     std::snprintf(details, sizeof(details),
                   "attached_stale=%d|detached_stale=%d|submenu_stale=%d|property_grid_event_owner_cleanup=%d|"
@@ -752,7 +754,6 @@ void shutdown()
 }
 
 const KUA_ExtensionApi api{KUA_EXTENSION_ABI_V1,
-                           sizeof(KUA_ExtensionApi),
                            "kicad-unstable-api.real-smoke",
                            &initialize,
                            &on_window,

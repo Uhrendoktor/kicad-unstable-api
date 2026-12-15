@@ -88,8 +88,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_restart, "os", fake_os),
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart, "sys") as system,
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(
                 _plugin_restart.shutil,
                 "which",
@@ -145,8 +145,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_restart, "os", fake_os),
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "darwin"),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(_plugin_restart.subprocess, "run", return_value=completed) as run,
         ):
@@ -222,8 +222,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(
                 _plugin_restart.shutil,
                 "which",
@@ -248,8 +248,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(
                 _plugin_restart.shutil,
                 "which",
@@ -295,8 +295,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart.shutil,
@@ -338,8 +338,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart.shutil,
@@ -373,8 +373,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart.shutil,
@@ -408,8 +408,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart.shutil,
@@ -455,8 +455,8 @@ class PluginRestartTests(unittest.TestCase):
         with (
             mock.patch.object(_plugin_restart, "os", fake_os),
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart.subprocess, "run", return_value=completed),
         ):
             result = _plugin_restart._linux_sway_windows_by_pid(
@@ -489,8 +489,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart.shutil,
@@ -529,8 +529,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart.shutil,
@@ -572,8 +572,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart.shutil,
@@ -601,8 +601,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
             mock.patch.object(_plugin_restart, "_is_wayland_session", return_value=True),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart.shutil,
@@ -638,8 +638,8 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_restart, "os", fake_os),
             mock.patch.object(_plugin_linux_window_control, "os", fake_os),
             mock.patch.object(_plugin_restart.sys, "platform", "linux"),
-            mock.patch.object(_plugin_restart, "_pid_is_alive", return_value=True),
-            mock.patch.object(_plugin_linux_window_control, "_pid_is_alive", return_value=True),
+            mock.patch.object(_plugin_restart, "_host_is_alive", return_value=True),
+            mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart, "verify_kicad_process"),
             mock.patch.object(
                 _plugin_restart,

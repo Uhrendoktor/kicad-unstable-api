@@ -12,11 +12,10 @@ int main(void)
     KUA_HostApi host = {0};
 
     host.abi_version = KUA_EXTENSION_ABI_V1;
-    host.struct_size = (uint32_t)sizeof(host);
 
     if (api == 0 || strcmp(api->extension_id, "org.example.test-plugin") != 0)
         return 1;
-    if (api->struct_size != sizeof(KUA_ExtensionApi) || api->initialize == 0)
+    if (api->initialize == 0)
         return 2;
     if (api->initialize(&host) == 0 || api->on_editor_window_created == 0)
         return 3;

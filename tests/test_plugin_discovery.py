@@ -8,10 +8,13 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import psutil
+
+from kicad_unstable_api import _plugin_process
 from kicad_unstable_api._plugin_process import (
-    _linux_kicad_pids,
-    _macos_kicad_pids,
-    _windows_kicad_pids,
+    HostProcessSet,
+    _enumerate_kicad_pids,
+    _host_is_alive,
     discover_kicad_host,
 )
 from kicad_unstable_api._plugin_types import PluginInstallError
@@ -34,25 +37,22 @@ class KiCadHostDiscoveryTests(unittest.TestCase):
 
     def test_discovers_launching_install_and_other_processes_from_same_install(self) -> None:
         suffix = ".dll" if os.name == "nt" else ".kiface"
-        if os.name == "nt":
-            executable_dir = self.root / "KiCad" / "bin"
-            other_executable_dir = self.root / "OtherKiCad" / "bin"
-            names = ("pcbnew.exe", "eeschema.exe", "pcbnew.exe")
-        elif sys.platform == "darwin":
+        if sys.platform == "darwin":
             executable_dir = self.root / "KiCad.app" / "Contents" / "MacOS"
             other_executable_dir = self.root / "OtherKiCad.app" / "Contents" / "MacOS"
+            install_dir = executable_dir.parent / "PlugIns"
+            other_install_dir = other_executable_dir.parent / "PlugIns"
             names = ("pcbnew", "eeschema", "pcbnew")
         else:
             executable_dir = self.root / "KiCad" / "bin"
             other_executable_dir = self.root / "OtherKiCad" / "bin"
-            names = ("pcbnew", "eeschema", "pcbnew")
-
-        if sys.platform == "darwin":
-            install_dir = executable_dir.parent / "PlugIns"
-            other_install_dir = other_executable_dir.parent / "PlugIns"
-        else:
             install_dir = executable_dir
             other_install_dir = other_executable_dir
+            names = (
+                ("pcbnew.exe", "eeschema.exe", "pcbnew.exe")
+                if os.name == "nt"
+                else ("pcbnew", "eeschema", "pcbnew")
+            )
 
         install_dir.mkdir(parents=True)
         other_install_dir.mkdir(parents=True)
@@ -65,21 +65,15 @@ class KiCadHostDiscoveryTests(unittest.TestCase):
             101: executable_dir / names[1],
             200: other_executable_dir / names[2],
         }
-        from kicad_unstable_api import _plugin_process
+
+        def snapshot(pid: int):
+            return SimpleNamespace(), executable_paths[pid], float(pid)
 
         with (
             mock.patch.dict(os.environ, {"KICAD_API_SOCKET": "api.sock"}),
             mock.patch.object(os, "getppid", return_value=100),
-            mock.patch.object(
-                _plugin_process,
-                "_enumerate_kicad_pids",
-                return_value=(100, 101, 200),
-            ),
-            mock.patch.object(
-                _plugin_process,
-                "_process_executable",
-                side_effect=lambda pid: executable_paths[pid],
-            ),
+            mock.patch.object(_plugin_process, "_enumerate_kicad_pids", return_value=(100, 101, 200)),
+            mock.patch.object(_plugin_process, "_process_snapshot", side_effect=snapshot),
         ):
             found_dir, hosts = discover_kicad_host()
 
@@ -87,43 +81,31 @@ class KiCadHostDiscoveryTests(unittest.TestCase):
         self.assertEqual(hosts.pids, (100, 101))
         self.assertEqual(hosts.expected_by_pid[100], executable_paths[100].resolve())
         self.assertEqual(hosts.expected_by_pid[101], executable_paths[101].resolve())
+        self.assertEqual(hosts.start_times_by_pid, {100: 100.0, 101: 101.0})
 
-    def test_linux_process_parser_filters_unrelated_processes(self) -> None:
-        proc_root = self.root / "proc"
-        for pid, name in (
-            (100, "kicad"),
-            (101, "python"),
-            (200, "pcbnew"),
-            (300, "eeschema-nightl"),
-        ):
-            entry = proc_root / str(pid)
-            entry.mkdir(parents=True)
-            (entry / "comm").write_text(name, encoding="utf-8")
-        self.assertEqual(_linux_kicad_pids(proc_root), (100, 200, 300))
+    def test_psutil_inventory_filters_kicad_and_truncated_linux_names(self) -> None:
+        processes = [
+            SimpleNamespace(info={"pid": 100, "name": "kicad"}),
+            SimpleNamespace(info={"pid": 101, "name": "python"}),
+            SimpleNamespace(info={"pid": 200, "name": "pcbnew"}),
+            SimpleNamespace(info={"pid": 300, "name": "eeschema-nightl"}),
+        ]
+        with mock.patch.object(psutil, "process_iter", return_value=processes):
+            self.assertEqual(_enumerate_kicad_pids(), (100, 200, 300))
 
-    def test_macos_process_parser_filters_unrelated_processes(self) -> None:
-        output = (
-            " 100 /Applications/KiCad.app/Contents/MacOS/pcbnew\n"
-            " 101 Python\n"
-            " 200 eeschema\n"
-        )
-        with mock.patch(
-            "kicad_unstable_api._plugin_process.subprocess.run",
-            return_value=SimpleNamespace(returncode=0, stdout=output),
-        ):
-            self.assertEqual(_macos_kicad_pids(), (100, 200))
+    def test_recorded_process_start_time_rejects_a_reused_pid(self) -> None:
+        hosts = HostProcessSet((123,), process_start_times=((123, 10.0),))
+        process = SimpleNamespace(create_time=lambda: 11.0)
+        with mock.patch.object(psutil, "Process", return_value=process):
+            self.assertFalse(_host_is_alive(hosts, 123))
 
-    def test_windows_process_parser_filters_unrelated_processes(self) -> None:
-        output = (
-            '"kicad.exe","100","Console","1","1 K"\n'
-            '"python.exe","101","Console","1","2 K"\n'
-            '"pcbnew.exe","200","Console","1","3 K"\n'
-        )
-        with mock.patch(
-            "kicad_unstable_api._plugin_process.subprocess.run",
-            return_value=SimpleNamespace(returncode=0, stdout=output),
-        ):
-            self.assertEqual(_windows_kicad_pids(), (100, 200))
+    def test_worker_payload_requires_a_start_time_for_every_host(self) -> None:
+        with self.assertRaisesRegex(PluginInstallError, "start time"):
+            HostProcessSet.from_payload({
+                "host_pids": [123],
+                "expected_executables": {},
+                "process_start_times": {},
+            })
 
 
 if __name__ == "__main__":

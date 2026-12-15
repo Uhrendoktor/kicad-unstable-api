@@ -1,6 +1,7 @@
 #pragma once
 
 #include "kicad_unstable_api/extension_api.h"
+#include "kicad_unstable_api/kua.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -22,6 +23,7 @@
 #include <wx/propgrid/propgrid.h>
 #include <wx/string.h>
 #include <eda_draw_frame.h>
+#include <class_draw_panel_gal.h>
 #include <eda_item.h>
 #include <pcb_base_frame.h>
 #include <board.h>
@@ -33,6 +35,39 @@
 
 namespace kua::smoke
 {
+
+#if defined(KUA_SMOKE_WITH_WX)
+inline wxWindow* context_window(const KUA_HostApi* host, const KUA_EditorContext* context)
+{
+    if (!host || !context)
+        return nullptr;
+
+    return ::kua::editor_window(host, context).get();
+}
+
+inline EDA_DRAW_FRAME* context_draw_frame(const KUA_HostApi* host, const KUA_EditorContext* context)
+{
+    if (!context || (context->editor_kind != KUA_EDITOR_SCHEMATIC && context->editor_kind != KUA_EDITOR_PCB))
+        return nullptr;
+
+    // The host's editor-kind discriminator guarantees that primary editor roots
+    // are EDA_DRAW_FRAME instances. Avoid dynamic_cast: KiCad intentionally hides
+    // EDA_DRAW_FRAME RTTI, so importing its typeinfo prevents extension loading.
+    return static_cast<EDA_DRAW_FRAME*>(context_window(host, context));
+}
+
+inline EDA_DRAW_PANEL_GAL* context_canvas(const KUA_HostApi* host, const KUA_EditorContext* context)
+{
+    EDA_DRAW_FRAME* frame = context_draw_frame(host, context);
+    return frame ? frame->GetCanvas() : nullptr;
+}
+
+inline auto* context_view(const KUA_HostApi* host, const KUA_EditorContext* context)
+{
+    EDA_DRAW_PANEL_GAL* canvas = context_canvas(host, context);
+    return canvas ? canvas->GetView() : nullptr;
+}
+#endif
 
 struct SelectionObserverStats
 {

@@ -294,14 +294,12 @@ int main()
           "native KIFACE action count did not filter null and duplicate pointers");
 
     KUA_UiActionDescriptor action_descriptor{};
-    action_descriptor.struct_size = sizeof(action_descriptor);
     char action_name[128] = "unchanged";
     char action_group[64] = "unchanged";
     check(kua::proxy_internal::get_kiface_action_descriptor(0, &action_descriptor, action_name, sizeof(action_name),
                                                             action_group, sizeof(action_group)) == 1,
           "first native action descriptor was not copied");
     check(std::string(action_name) == "eeschema.SelectionTool.select" && std::string(action_group) == "Selection" &&
-              action_descriptor.struct_size == sizeof(KUA_UiActionDescriptor) &&
               action_descriptor.scope == KUA_UI_ACTION_SCOPE_ACTIVE &&
               action_descriptor.flags == KUA_UI_ACTION_FLAG_ACTIVATION &&
               action_descriptor.toolbar_state == KUA_UI_ACTION_TOOLBAR_TOGGLE && action_descriptor.icon_id == 7 &&
@@ -312,7 +310,6 @@ int main()
           "native action descriptor scalar/string values were not copied correctly");
 
     KUA_UiActionDescriptor second_descriptor{};
-    second_descriptor.struct_size = sizeof(second_descriptor);
     char second_name[128]{};
     char second_group[64] = "not-empty";
     check(kua::proxy_internal::get_kiface_action_descriptor(1, &second_descriptor, second_name, sizeof(second_name),
@@ -325,7 +322,6 @@ int main()
           "action descriptor without an action group was not copied correctly after null/duplicate filtering");
 
     KUA_UiActionDescriptor unchanged_descriptor{};
-    unchanged_descriptor.struct_size = sizeof(unchanged_descriptor);
     unchanged_descriptor.action_id = 777;
     char unchanged_name[32] = "unchanged-name";
     char unchanged_group[32] = "unchanged-group";
@@ -337,7 +333,6 @@ int main()
           "out-of-range action descriptor modified outputs");
 
     KUA_UiActionDescriptor small_buffer_descriptor{};
-    small_buffer_descriptor.struct_size = sizeof(small_buffer_descriptor);
     small_buffer_descriptor.action_id = 888;
     char small_name[2] = {'x', '\0'};
     char small_group[32] = "unchanged-group";
@@ -347,16 +342,14 @@ int main()
               std::string(small_group) == "unchanged-group",
           "insufficient action-name buffer partially modified outputs");
 
-    KUA_UiActionDescriptor bad_size_descriptor{};
-    bad_size_descriptor.action_id = 999;
-    char bad_size_name[32] = "unchanged-name";
-    char bad_size_group[32] = "unchanged-group";
-    check(kua::proxy_internal::get_kiface_action_descriptor(0, &bad_size_descriptor, bad_size_name,
-                                                            sizeof(bad_size_name), bad_size_group,
-                                                            sizeof(bad_size_group)) == -1 &&
-              bad_size_descriptor.action_id == 999 && std::string(bad_size_name) == "unchanged-name" &&
-              std::string(bad_size_group) == "unchanged-group",
-          "invalid action descriptor size partially modified outputs");
+    char null_descriptor_name[32] = "unchanged-name";
+    char null_descriptor_group[32] = "unchanged-group";
+    check(kua::proxy_internal::get_kiface_action_descriptor(0, nullptr, null_descriptor_name,
+                                                            sizeof(null_descriptor_name), null_descriptor_group,
+                                                            sizeof(null_descriptor_group)) == -1 &&
+              std::string(null_descriptor_name) == "unchanged-name" &&
+              std::string(null_descriptor_group) == "unchanged-group",
+          "null action descriptor must be rejected without modifying string outputs");
 
     check(g.calls[Actions] == 6, "action descriptor snapshots did not reuse the forwarded KIFACE::GetActions() hook");
     check(iface->HandleJob(&job, &reporter, &progress) == 73 && g.calls[Job] == 1 && g.job == &job &&

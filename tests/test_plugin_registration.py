@@ -213,7 +213,11 @@ class PluginRegistrationTests(unittest.TestCase):
         self.assertEqual(install.call_args.kwargs["host_pids"], self.host.host_pids)
 
     def test_scheduled_install_and_uninstall_complete_through_detached_worker_protocol(self) -> None:
-        hosts = HostProcessSet((4567, 8910), ((4567, Path("/opt/kicad/bin/eeschema")),))
+        hosts = HostProcessSet(
+            (4567, 8910),
+            ((4567, Path("/opt/kicad/bin/eeschema")),),
+            ((4567, 123.0), (8910, 124.0)),
+        )
         staged_requests: list[Path] = []
 
         def capture_worker(request_path: Path, _log_path: Path | None = None) -> int:

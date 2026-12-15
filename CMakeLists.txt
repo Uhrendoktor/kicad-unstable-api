@@ -36,6 +36,13 @@ if(KUA_SMOKE_WITH_WX)
     find_package(wxWidgets REQUIRED COMPONENTS core base aui)
     include(${wxWidgets_USE_FILE})
 
+    # Test the C++ SDK without requiring a live KiCad process. The fake resolver
+    # verifies lazy wxWindow lookup and stale-handle invalidation.
+    add_executable(kua_cpp_sdk_test tests/native/test_kua_cpp_sdk.cpp)
+    target_include_directories(kua_cpp_sdk_test PRIVATE include ${wxWidgets_INCLUDE_DIRS})
+    target_link_libraries(kua_cpp_sdk_test PRIVATE ${wxWidgets_LIBRARIES})
+    add_test(NAME cpp_sdk_borrowed_window COMMAND kua_cpp_sdk_test)
+
     # The live smoke fixture inspects document-owned KiCad items and drives the
     # native canvas input path. The exact-source workflow passes the source
     # translation-unit include paths from KiCad's compile_commands.json.
@@ -109,6 +116,14 @@ else()
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+
+# Compile the public C11 example in the normal build. The C++/wxWidgets
+# example is compiled when the matching wxWidgets smoke configuration exists.
+add_subdirectory(examples/c)
+if(KUA_SMOKE_WITH_WX)
+    add_subdirectory(examples/cpp)
 endif()
 
 add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)

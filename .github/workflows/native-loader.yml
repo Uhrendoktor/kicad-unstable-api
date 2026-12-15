@@ -49,7 +49,7 @@ jobs:
           git push origin "HEAD:$GITHUB_REF_NAME"
 
   native-loader:
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
+    if: github.event_name != 'push' || github.ref == 'refs/heads/main' || startsWith(github.event.head_commit.message, '[full-editor-validation]')
     name: ${{ matrix.os }} KIFACE adapter and ABI tests
     timeout-minutes: 5
     strategy:
@@ -87,24 +87,10 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Build
         run: cmake --build build --config Release --parallel
-      - name: Build the C11 canvas-candidate example
-        run: |
-          cmake -S examples/c/canvas-candidate-inspector -B build/canvas-candidate-inspector -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/canvas-candidate-inspector --config Release --parallel
-      - name: Build the C11 selection-identity example
-        run: |
-          cmake -S examples/c/selection-identity-inspector -B build/selection-identity-inspector -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/selection-identity-inspector --config Release --parallel
-      - name: Build the C11 selection-framing example
-        run: |
-          cmake -S examples/c/selection-framing -B build/selection-framing -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/selection-framing --config Release --parallel
-      - name: Build the C11 action-inventory example
-        run: |
-          cmake -S examples/c/action-inventory -B build/action-inventory -DCMAKE_BUILD_TYPE=Release
-          cmake --build build/action-inventory --config Release --parallel
       - name: Test KIFACE adapter forwarding and extension ABI
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Install Python package dependencies
+        run: python -m pip install .
       - name: Test installer transaction
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
@@ -327,18 +313,25 @@ jobs:
           )"
           echo "KUA_KICAD_INCLUDE_DIRS=${KUA_KICAD_INCLUDE_DIRS}" >> "$GITHUB_ENV"
           cmake -S . -B build/smoke-extension \
-            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
             -DKUA_SMOKE_WITH_WX=ON \
             -DKUA_KICAD_INCLUDE_DIRS="${KUA_KICAD_INCLUDE_DIRS}"
-          cmake --build build/smoke-extension --target kua_real_smoke_extension --parallel
-          echo "Smoke extension compilation seconds: $(($(date +%s) - start))"
+          cmake --build build/smoke-extension --target \
+            kua_real_smoke_extension kua_c_capability_example kua_cpp_wxwidgets_example \
+            kua_cpp_sdk_test kua_extension_api_c_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test \
+            kua_callback_guard_test kua_kiface_adapter_test kua_module_loader_test --parallel
+          ctest --test-dir build/smoke-extension -C Release --output-on-failure
+          python3 -m venv "$RUNNER_TEMP/kua-venv"
+          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install .
+          "$RUNNER_TEMP/kua-venv/bin/python" -m unittest discover -s tests -p "test_*.py" -v
+          echo "Smoke extension and ABI test compilation seconds: $(($(date +%s) - start))"
 
       # Exercise native APIs and graceful KIFACE teardown in both real editors.
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
         env:
           KUA_SMOKE_LD_DEBUG: "1"
         run: |
-          xvfb-run -a -s "-screen 0 1920x1080x24" python3 tools/smoke_real_kicad.py \
+          xvfb-run -a -s "-screen 0 1920x1080x24" "$RUNNER_TEMP/kua-venv/bin/python" tools/smoke_real_kicad.py \
             --eeschema-install-dir "$KUA_EESCHEMA_INSTALL_DIR" \
             --pcbnew-install-dir "$KUA_PCBNEW_INSTALL_DIR" \
             --proxy-dir build/real-kicad \
@@ -353,7 +346,7 @@ jobs:
             --shutdown-timeout 45
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
-        run: python3 tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
+        run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
       - name: Report versions and compile timings
         if: always()
         run: |
@@ -383,6 +376,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends sway python3-gi gir1.2-gtk-3.0
+      - name: Install package dependencies for the system GTK runtime
+        run: |
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/kua-venv"
+          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install .
+      - name: Run plugin unit tests
+        run: |
+          "$RUNNER_TEMP/kua-venv/bin/python" -m unittest discover -s tests -p "test_plugin_*.py" -v
       - name: Start an isolated headless Sway compositor and test graceful close
         shell: bash
         run: |
@@ -427,7 +427,7 @@ jobs:
             exit 1
           fi
 
-          /usr/bin/python3 tests/wayland_sway_smoke.py
+          "$RUNNER_TEMP/kua-venv/bin/python" tests/wayland_sway_smoke.py
 
   prune-merged-branches:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

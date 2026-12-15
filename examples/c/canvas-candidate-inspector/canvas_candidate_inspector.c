@@ -30,8 +30,8 @@ static CanvasWatch g_watches[KUA_WATCH_LIMIT];
 
 static void log_message(int32_t level, const char* message)
 {
-    if (g_host && g_host->log && message)
-        g_host->log(level, message);
+    if (g_host && g_host->core->log && message)
+        g_host->core->log(level, message);
 }
 
 static void clear_watch(CanvasWatch* watch)
@@ -57,26 +57,23 @@ static void stop_watch(CanvasWatch* watch)
     if (!watch)
         return;
 
-    if (g_host && watch->input_subscription != 0 && g_host->ui_canvas_input_unsubscribe)
-        (void)g_host->ui_canvas_input_unsubscribe(watch->input_subscription);
+    if (g_host && watch->input_subscription != 0 && g_host->graphics->ui_canvas_input_unsubscribe)
+        (void)g_host->graphics->ui_canvas_input_unsubscribe(watch->input_subscription);
 
-    if (g_host && watch->window_observer != 0 && g_host->ui_window_unobserve)
-        (void)g_host->ui_window_unobserve(watch->window_observer);
+    if (g_host && watch->window_observer != 0 && g_host->windows->ui_window_unobserve)
+        (void)g_host->windows->ui_window_unobserve(watch->window_observer);
 
     clear_watch(watch);
 }
 
 static int initialize(const KUA_HostApi* host)
 {
-    const size_t candidate_api_end = offsetof(KUA_HostApi, ui_canvas_query_unique_item_candidate) +
-                                     sizeof(((KUA_HostApi*)0)->ui_canvas_query_unique_item_candidate);
-
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < candidate_api_end)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1)
         return 0;
 
-    if (!host->log || !host->ui_window_get_handle || !host->ui_window_observe || !host->ui_window_unobserve ||
-        !host->ui_canvas_input_subscribe || !host->ui_canvas_input_unsubscribe ||
-        !host->ui_canvas_query_unique_item_candidate) {
+    if (!host->core || !host->core->log || !host->windows || !host->windows->ui_window_observe ||
+        !host->windows->ui_window_unobserve || !host->graphics || !host->graphics->ui_canvas_input_subscribe ||
+        !host->graphics->ui_canvas_input_unsubscribe || !host->graphics->ui_canvas_query_unique_item_candidate) {
         return 0;
     }
 
@@ -190,11 +187,11 @@ static int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEve
     int32_t result;
 
     if (!watch || !watch->active || !g_host || editor_frame != watch->editor_frame || !event ||
-        event->struct_size < sizeof(*event) || event->event_kind != KUA_UI_CANVAS_POINTER_MOVE) {
+        event->event_kind != KUA_UI_CANVAS_POINTER_MOVE) {
         return 0;
     }
 
-    result = g_host->ui_canvas_query_unique_item_candidate(
+    result = g_host->graphics->ui_canvas_query_unique_item_candidate(
         editor_frame, event->world_x, event->world_y, 0, item_uuid, (uint32_t)sizeof(item_uuid), item_class,
         (uint32_t)sizeof(item_class), document_uuid, (uint32_t)sizeof(document_uuid), sheet_path,
         (uint32_t)sizeof(sheet_path), &view_layer, &has_bounds, &left, &top, &right, &bottom, &candidate_count);
@@ -219,17 +216,16 @@ static int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEve
 
 static void on_editor_window_created(const KUA_EditorContext* context)
 {
-    const size_t frame_field_end = offsetof(KUA_EditorContext, frame) + sizeof(((KUA_EditorContext*)0)->frame);
     CanvasWatch* watch;
     uint64_t frame_handle;
     char message[192];
 
-    if (!g_host || !context || context->struct_size < frame_field_end || !context->frame ||
+    if (!g_host || !context || !context->editor_window ||
         (context->editor_kind != KUA_EDITOR_SCHEMATIC && context->editor_kind != KUA_EDITOR_PCB)) {
         return;
     }
 
-    frame_handle = g_host->ui_window_get_handle(context->frame);
+    frame_handle = context->editor_window;
     if (frame_handle == 0)
         return;
 
@@ -253,15 +249,15 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     watch->editor_frame = frame_handle;
     watch->last_result = -99;
 
-    watch->window_observer = g_host->ui_window_observe(frame_handle, on_window_event, watch);
+    watch->window_observer = g_host->windows->ui_window_observe(frame_handle, on_window_event, watch);
     if (watch->window_observer == 0) {
         clear_watch(watch);
         return;
     }
 
-    watch->input_subscription = g_host->ui_canvas_input_subscribe(frame_handle, on_canvas_input, watch);
+    watch->input_subscription = g_host->graphics->ui_canvas_input_subscribe(frame_handle, on_canvas_input, watch);
     if (watch->input_subscription == 0) {
-        (void)g_host->ui_window_unobserve(watch->window_observer);
+        (void)g_host->windows->ui_window_unobserve(watch->window_observer);
         clear_watch(watch);
         return;
     }

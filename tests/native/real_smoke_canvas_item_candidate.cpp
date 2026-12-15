@@ -75,7 +75,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     std::string last_actual_sheet;
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<const EDA_ITEM*> model_items;
-    KIGFX::VIEW* native_view = context ? static_cast<KIGFX::VIEW*>(context->view) : nullptr;
+    KIGFX::VIEW* native_view = context_view(state.host, context);
     auto add_item = [&model_items](const EDA_ITEM* item) {
         if (!item)
             return;
@@ -86,16 +86,17 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             model_items.push_back(item);
     };
 
-    if (prerequisites_ok && context && context->frame && native_view && document_uuid && expected_sheet_path &&
-        state.host && state.host->ui_canvas_query_unique_item_candidate) {
+    if (prerequisites_ok && context && context_draw_frame(state.host, context) && native_view && document_uuid &&
+        expected_sheet_path && state.host && state.host->graphics && state.host->editor &&
+        state.host->graphics->ui_canvas_query_unique_item_candidate) {
         // Snapshot the owning frame's active document and sheet at query time;
         // SCH_SCREEN sheet-instance enumeration may be ordered independently.
         char fresh_document_uuid[128]{};
         char fresh_sheet_path[512]{};
-        const int32_t fresh_document_read =
-            state.host->ui_document_get_identity(editor_frame, fresh_document_uuid, sizeof(fresh_document_uuid));
+        const int32_t fresh_document_read = state.host->editor->ui_document_get_identity(
+            editor_frame, fresh_document_uuid, sizeof(fresh_document_uuid));
         const int32_t fresh_sheet_read = context->editor_kind == KUA_EDITOR_SCHEMATIC
-                                             ? state.host->ui_schematic_get_current_sheet_path(
+                                             ? state.host->editor->ui_schematic_get_current_sheet_path(
                                                    editor_frame, fresh_sheet_path, sizeof(fresh_sheet_path))
                                              : -1;
         expected_document_snapshot = fresh_document_read > 0 ? fresh_document_uuid : "";
@@ -106,13 +107,13 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             (context->editor_kind == KUA_EDITOR_SCHEMATIC ? fresh_sheet_read >= 0 : fresh_sheet_read == -1);
         prior_document_matches_fresh = document_uuid && expected_document_snapshot == document_uuid;
         prior_sheet_matches_fresh = expected_sheet_path && expected_sheet_snapshot == expected_sheet_path;
-        const int32_t selection_before = state.host->ui_selection_get_count(editor_frame);
-        const int32_t modified_before = state.host->ui_document_is_modified(editor_frame);
+        const int32_t selection_before = state.host->editor->ui_selection_get_count(editor_frame);
+        const int32_t modified_before = state.host->editor->ui_document_is_modified(editor_frame);
         double scale_before = 0.0, center_x_before = 0.0, center_y_before = 0.0;
-        const int32_t scale_before_read = state.host->ui_view_get_scale(editor_frame, &scale_before);
+        const int32_t scale_before_read = state.host->graphics->ui_view_get_scale(editor_frame, &scale_before);
         const int32_t center_before_read =
-            state.host->ui_view_get_center(editor_frame, &center_x_before, &center_y_before);
-        auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
+            state.host->graphics->ui_view_get_center(editor_frame, &center_x_before, &center_y_before);
+        auto* draw_frame = context_draw_frame(state.host, context);
         if (context->editor_kind == KUA_EDITOR_PCB) {
             BOARD* board = static_cast<PCB_BASE_FRAME*>(draw_frame)->GetBoard();
             if (board) {
@@ -215,7 +216,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                     int32_t has_bounds = -72;
                     double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
                     uint32_t count = 0xabcdefu;
-                    const int32_t query_result = state.host->ui_canvas_query_unique_item_candidate(
+                    const int32_t query_result = state.host->graphics->ui_canvas_query_unique_item_candidate(
                         editor_frame, point.x, point.y, 2, uuid, sizeof(uuid), class_name, sizeof(class_name),
                         root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top,
                         &box_right, &box_bottom, &count);
@@ -282,7 +283,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             int32_t layer = -71, has_bounds = -72;
             double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
             uint32_t count = 0xabcdefu;
-            const int32_t no_hit = state.host->ui_canvas_query_unique_item_candidate(
+            const int32_t no_hit = state.host->graphics->ui_canvas_query_unique_item_candidate(
                 editor_frame, point.x, point.y, 0, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid,
                 sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
                 &box_bottom, &count);
@@ -302,7 +303,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             int32_t layer = -71, has_bounds = -72;
             double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
             uint32_t count = 0xabcdefu;
-            const int32_t nan_result = state.host->ui_canvas_query_unique_item_candidate(
+            const int32_t nan_result = state.host->graphics->ui_canvas_query_unique_item_candidate(
                 editor_frame, std::numeric_limits<double>::quiet_NaN(), 0.0, 2, uuid, sizeof(uuid), class_name,
                 sizeof(class_name), root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left,
                 &box_top, &box_right, &box_bottom, &count);
@@ -313,17 +314,17 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                 box_top == -74.0 && box_right == -75.0 && box_bottom == -76.0 && count == 0xabcdefu;
 
             char overlap[128] = "overlap-sentinel";
-            const int32_t overlap_result = state.host->ui_canvas_query_unique_item_candidate(
+            const int32_t overlap_result = state.host->graphics->ui_canvas_query_unique_item_candidate(
                 editor_frame, 0.0, 0.0, 0, overlap, sizeof(overlap), overlap, sizeof(overlap), root_uuid,
                 sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
                 &box_bottom, &count);
             const bool overlap_no_write =
                 overlap_result == -1 && std::string(overlap) == "overlap-sentinel" && count == 0xabcdefu;
-            const int32_t invalid_handle = state.host->ui_canvas_query_unique_item_candidate(
+            const int32_t invalid_handle = state.host->graphics->ui_canvas_query_unique_item_candidate(
                 0, 0.0, 0.0, 0, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid, sizeof(root_uuid), sheet,
                 sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right, &box_bottom, &count);
             const bool invalid_handle_no_write = invalid_handle == -1 && count == 0xabcdefu;
-            const int32_t invalid_accuracy = state.host->ui_canvas_query_unique_item_candidate(
+            const int32_t invalid_accuracy = state.host->graphics->ui_canvas_query_unique_item_candidate(
                 editor_frame, 0.0, 0.0, -1, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid,
                 sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
                 &box_bottom, &count);
@@ -332,12 +333,12 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                 nan_no_write && overlap_no_write && invalid_handle_no_write && invalid_accuracy_no_write;
         }
 
-        const int32_t selection_after = state.host->ui_selection_get_count(editor_frame);
-        const int32_t modified_after = state.host->ui_document_is_modified(editor_frame);
+        const int32_t selection_after = state.host->editor->ui_selection_get_count(editor_frame);
+        const int32_t modified_after = state.host->editor->ui_document_is_modified(editor_frame);
         double scale_after = 0.0, center_x_after = 0.0, center_y_after = 0.0;
-        const int32_t scale_after_read = state.host->ui_view_get_scale(editor_frame, &scale_after);
+        const int32_t scale_after_read = state.host->graphics->ui_view_get_scale(editor_frame, &scale_after);
         const int32_t center_after_read =
-            state.host->ui_view_get_center(editor_frame, &center_x_after, &center_y_after);
+            state.host->graphics->ui_view_get_center(editor_frame, &center_x_after, &center_y_after);
         const bool view_unchanged =
             scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 && center_after_read > 0 &&
             std::abs(scale_after - scale_before) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&

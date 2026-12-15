@@ -13,8 +13,8 @@ static const KUA_HostApi* g_host;
 
 static void log_message(int32_t level, const char* message)
 {
-    if (g_host && g_host->log && message)
-        g_host->log(level, message);
+    if (g_host && g_host->core && g_host->core->log && message)
+        g_host->core->log(level, message);
 }
 
 static const char* scope_name(uint32_t scope)
@@ -33,7 +33,7 @@ static const char* scope_name(uint32_t scope)
 
 static void inspect_actions(uint64_t editor_frame, uint32_t editor_kind)
 {
-    int32_t count = g_host->ui_action_get_count(editor_frame);
+    int32_t count = g_host->editor->ui_action_get_count(editor_frame);
     int32_t descriptor_errors = 0;
     int32_t described = 0;
     int32_t index;
@@ -61,13 +61,13 @@ static void inspect_actions(uint64_t editor_frame, uint32_t editor_kind)
         int32_t result;
 
         memset(&descriptor, 0, sizeof(descriptor));
-        descriptor.struct_size = (uint32_t)sizeof(descriptor);
 
         action_name[0] = '\0';
         action_group[0] = '\0';
 
-        result = g_host->ui_action_get_descriptor(editor_frame, (uint32_t)index, &descriptor, action_name,
-                                                  KUA_ACTION_NAME_CAPACITY, action_group, KUA_ACTION_GROUP_CAPACITY);
+        result =
+            g_host->editor->ui_action_get_descriptor(editor_frame, (uint32_t)index, &descriptor, action_name,
+                                                     KUA_ACTION_NAME_CAPACITY, action_group, KUA_ACTION_GROUP_CAPACITY);
 
         if (result != 1) {
             ++descriptor_errors;
@@ -104,13 +104,8 @@ static void inspect_actions(uint64_t editor_frame, uint32_t editor_kind)
 
 static int initialize(const KUA_HostApi* host)
 {
-    const size_t required_size =
-        offsetof(KUA_HostApi, ui_action_get_descriptor) + sizeof(((KUA_HostApi*)0)->ui_action_get_descriptor);
-
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < required_size)
-        return 0;
-
-    if (!host->log || !host->ui_window_get_handle || !host->ui_action_get_count || !host->ui_action_get_descriptor) {
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->editor ||
+        !host->editor->ui_action_get_count || !host->editor->ui_action_get_descriptor) {
         return 0;
     }
 
@@ -120,20 +115,14 @@ static int initialize(const KUA_HostApi* host)
 
 static void on_editor_window_created(const KUA_EditorContext* context)
 {
-    const size_t frame_end = offsetof(KUA_EditorContext, frame) + sizeof(((KUA_EditorContext*)0)->frame);
     uint64_t frame_handle;
 
-    if (!g_host || !context || context->struct_size < frame_end || !context->frame ||
+    if (!g_host || !context || context->editor_window == 0 ||
         (context->editor_kind != KUA_EDITOR_SCHEMATIC && context->editor_kind != KUA_EDITOR_PCB)) {
         return;
     }
 
-    frame_handle = g_host->ui_window_get_handle(context->frame);
-    if (frame_handle == 0) {
-        log_message(3, "action-inventory: could not acquire the primary editor frame handle");
-        return;
-    }
-
+    frame_handle = context->editor_window;
     inspect_actions(frame_handle, context->editor_kind);
 }
 

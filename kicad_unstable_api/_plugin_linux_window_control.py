@@ -11,7 +11,7 @@ import os
 import shutil
 import subprocess
 
-from ._plugin_process import HostProcessSet, _pid_is_alive
+from ._plugin_process import HostProcessSet, _host_is_alive
 from ._plugin_types import PluginInstallError
 
 
@@ -71,7 +71,7 @@ def _linux_windows_by_pid(hosts: HostProcessSet) -> tuple[str, dict[int, list[st
     """Collect X11 window IDs, including minimized windows, by recorded KiCad PID."""
     xdotool = shutil.which("xdotool")
     wmctrl = shutil.which("wmctrl")
-    live_pids = [pid for pid in hosts.pids if _pid_is_alive(pid)]
+    live_pids = [pid for pid in hosts.pids if _host_is_alive(hosts, pid)]
     windows = {pid: [] for pid in live_pids}
 
     if xdotool:
@@ -154,7 +154,7 @@ def _run_wayland_command(
 
 def _live_wayland_pids(hosts: HostProcessSet) -> list[int]:
     """Return recorded host PIDs that are still running."""
-    return [pid for pid in hosts.pids if _pid_is_alive(pid)]
+    return [pid for pid in hosts.pids if _host_is_alive(hosts, pid)]
 
 
 def _validate_wayland_window_counts(
@@ -458,5 +458,5 @@ def _request_linux_wayland_close(
             try:
                 _run_wayland_command(command, action=action)
             except PluginInstallError:
-                if _pid_is_alive(pid):
+                if _host_is_alive(hosts, pid):
                     raise

@@ -619,7 +619,7 @@ bool dispatch_canvas_input_event(wxWindow* source_window, wxEvent& event)
             continue;
 
         KUA_UiCanvasInputEvent payload{};
-        payload.struct_size = sizeof(payload);
+
         payload.event_kind = event_kind;
         payload.screen_x = screen_position.x;
         payload.screen_y = screen_position.y;
@@ -899,6 +899,18 @@ uint64_t ui_window_get_handle(void* borrowed_window)
     }
 
     return 0;
+}
+
+void* ui_window_get_native_window(uint64_t window_handle)
+{
+    if (!on_gui_thread())
+        return nullptr;
+
+    wxWindow* window = find_ui_window(window_handle);
+    if (!window || window->IsBeingDeleted())
+        return nullptr;
+
+    return window;
 }
 
 uint64_t ui_symbol_editor_open(uint64_t eeschema_frame_handle)
@@ -2077,23 +2089,31 @@ int post_to_gui(KUA_GuiCallback callback, void* user_data)
     return 1;
 }
 
-uint64_t overlay_create(void* frame, void* canvas, void* view)
+uint64_t overlay_create(uint64_t editor_window_handle)
 {
-    if (!on_gui_thread() || !frame || !canvas || !view)
+    if (!on_gui_thread())
         return 0;
+
+    wxWindow* frame = find_ui_window(editor_window_handle);
+    if (!frame)
+        return 0;
+
     const auto frame_it = g_editor_frames.find(frame);
-    if (frame_it == g_editor_frames.end() || frame_it->second.canvas != canvas || frame_it->second.view != view)
+    if (frame_it == g_editor_frames.end() || !frame_it->second.canvas || !frame_it->second.view)
         return 0;
+
     auto state = std::make_unique<OverlayState>();
     state->frame = frame;
-    state->canvas = static_cast<EDA_DRAW_PANEL_GAL*>(canvas);
-    state->view = static_cast<KIGFX::VIEW*>(view);
+    state->canvas = frame_it->second.canvas;
+    state->view = frame_it->second.view;
     state->overlay = state->view->MakeOverlay();
     if (!state->overlay)
         return 0;
-    uint64_t handle = g_next_overlay_handle++;
+
+    const uint64_t handle = g_next_overlay_handle++;
     if (handle == 0)
-        handle = g_next_overlay_handle++;
+        return 0;
+
     g_overlays.emplace(handle, std::move(state));
     return handle;
 }
@@ -2143,200 +2163,251 @@ int32_t ui_action_get_descriptor(uint64_t editor_frame_handle, uint32_t index, K
 
 KUA_HostApi make_host_api_internal()
 {
+#if defined(KUA_KICAD_ABI_TAG)
+    constexpr const char* kHostBuildTag = KUA_KICAD_ABI_TAG;
+#else
+    constexpr const char* kHostBuildTag = "kicad-unstable-api/synthetic-test-build";
+#endif
+
+    static const KUA_CoreApi core_api = [] {
+        KUA_CoreApi api{};
+        api.log = &log_message;
+        return api;
+    }();
+
+    static const KUA_DispatchApi dispatch_api = [] {
+        KUA_DispatchApi api{};
+        api.post_to_gui = &post_to_gui;
+        return api;
+    }();
+
+    static const KUA_EditorApi editor_api = [] {
+        KUA_EditorApi api{};
+        api.ui_document_get_path = &kua::proxy_internal::ui_document_get_path;
+        api.ui_document_is_modified = &kua::proxy_internal::ui_document_is_modified;
+        api.ui_schematic_get_current_sheet_path = &kua::proxy_internal::ui_schematic_get_current_sheet_path;
+        api.ui_board_get_item_counts = &kua::proxy_internal::ui_board_get_item_counts;
+        api.ui_selection_get_count = &kua::proxy_internal::ui_selection_get_count;
+        api.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
+        api.ui_selection_observe = &ui_selection_observe;
+        api.ui_selection_unobserve = &ui_selection_unobserve;
+        api.ui_document_get_identity = &kua::proxy_internal::ui_document_get_identity;
+        api.ui_selection_get_item_bounds = &kua::proxy_internal::ui_selection_get_item_bounds;
+        api.ui_selection_set_item_selected = &kua::proxy_internal::ui_selection_set_item_selected;
+        api.ui_selection_clear = &kua::proxy_internal::ui_selection_clear;
+        api.ui_symbol_editor_open = &ui_symbol_editor_open;
+        api.ui_document_focus_item = &kua::proxy_internal::ui_document_focus_item;
+        api.ui_document_focus_items = &kua::proxy_internal::ui_document_focus_items;
+        api.ui_document_get_item_class = &kua::proxy_internal::ui_document_get_item_class;
+        api.ui_action_get_count = &ui_action_get_count;
+        api.ui_action_get_descriptor = &ui_action_get_descriptor;
+        api.ui_document_get_item_bounds = &kua::proxy_internal::ui_document_get_item_bounds;
+        return api;
+    }();
+
+    static const KUA_WindowsApi windows_api = [] {
+        KUA_WindowsApi api{};
+        api.ui_window_get_native_window = &ui_window_get_native_window;
+        api.ui_window_get_handle = &ui_window_get_handle;
+        api.ui_window_create = &ui_window_create;
+        api.ui_window_destroy = &ui_window_destroy;
+        api.ui_window_show = &kua::proxy_internal::ui_window_show;
+        api.ui_window_get_children = &ui_window_get_children;
+        api.ui_window_get_top_level_windows = &ui_window_get_top_level_windows;
+        api.ui_window_observe = &ui_window_observe;
+        api.ui_window_unobserve = &ui_window_unobserve;
+        api.ui_text_ctrl_set_value = &kua::proxy_internal::ui_text_ctrl_set_value;
+        api.ui_text_ctrl_get_value = &kua::proxy_internal::ui_text_ctrl_get_value;
+        api.ui_check_box_set_value = &kua::proxy_internal::ui_check_box_set_value;
+        api.ui_check_box_get_value = &kua::proxy_internal::ui_check_box_get_value;
+        api.ui_choice_append = &kua::proxy_internal::ui_choice_append;
+        api.ui_choice_clear = &kua::proxy_internal::ui_choice_clear;
+        api.ui_choice_get_count = &kua::proxy_internal::ui_choice_get_count;
+        api.ui_choice_set_selection = &kua::proxy_internal::ui_choice_set_selection;
+        api.ui_choice_get_selection = &kua::proxy_internal::ui_choice_get_selection;
+        api.ui_choice_get_string_selection = &kua::proxy_internal::ui_choice_get_string_selection;
+        api.ui_window_enable = &kua::proxy_internal::ui_window_enable;
+        api.ui_window_raise = &kua::proxy_internal::ui_window_raise;
+        api.ui_window_set_focus = &kua::proxy_internal::ui_window_set_focus;
+        api.ui_window_set_size = &kua::proxy_internal::ui_window_set_size;
+        api.ui_window_get_size = &kua::proxy_internal::ui_window_get_size;
+        api.ui_window_set_position = &kua::proxy_internal::ui_window_set_position;
+        api.ui_window_get_position = &kua::proxy_internal::ui_window_get_position;
+        api.ui_window_get_class_name = &kua::proxy_internal::ui_window_get_class_name;
+        api.ui_window_set_text = &kua::proxy_internal::ui_window_set_text;
+        api.ui_sizer_create = &ui_sizer_create;
+        api.ui_sizer_add = &kua::proxy_internal::ui_sizer_add;
+        api.ui_window_set_sizer = &kua::proxy_internal::ui_window_set_sizer;
+        api.ui_window_layout = &kua::proxy_internal::ui_window_layout;
+        api.ui_notebook_add_page = &ui_notebook_add_page;
+        api.ui_notebook_insert_page = &ui_notebook_insert_page;
+        api.ui_notebook_remove_page = &ui_notebook_remove_page;
+        api.ui_notebook_get_page_count = &kua::proxy_internal::ui_notebook_get_page_count;
+        api.ui_notebook_set_selection = &kua::proxy_internal::ui_notebook_set_selection;
+        api.ui_notebook_get_page_text = &kua::proxy_internal::ui_notebook_get_page_text;
+        api.ui_notebook_get_page = &ui_notebook_get_page;
+        api.ui_notebook_get_selection = &kua::proxy_internal::ui_notebook_get_selection;
+        api.ui_notebook_set_page_text = &kua::proxy_internal::ui_notebook_set_page_text;
+        api.ui_notebook_delete_page = &ui_notebook_delete_page;
+        return api;
+    }();
+
+    static const KUA_MenusApi menus_api = [] {
+        KUA_MenusApi api{};
+        api.ui_menu_bar_get = &ui_menu_bar_get;
+        api.ui_menu_create = &ui_menu_create;
+        api.ui_menu_destroy = &ui_menu_destroy;
+        api.ui_menu_append = &kua::proxy_internal::ui_menu_append;
+        api.ui_menu_delete = &ui_menu_delete;
+        api.ui_menu_bar_append = &ui_menu_bar_append;
+        api.ui_menu_bar_remove = &ui_menu_bar_remove;
+        api.ui_menu_bar_get_menu_count = &kua::proxy_internal::ui_menu_bar_get_menu_count;
+        api.ui_menu_bar_get_menu = &ui_menu_bar_get_menu;
+        api.ui_menu_bar_insert = &ui_menu_bar_insert;
+        api.ui_menu_bar_replace = &ui_menu_bar_replace;
+        api.ui_menu_bar_set_label = &kua::proxy_internal::ui_menu_bar_set_label;
+        api.ui_menu_bar_get_label = &kua::proxy_internal::ui_menu_bar_get_label;
+        api.ui_menu_get_item_count = &kua::proxy_internal::ui_menu_get_item_count;
+        api.ui_menu_insert = &kua::proxy_internal::ui_menu_insert;
+        api.ui_menu_append_separator = &kua::proxy_internal::ui_menu_append_separator;
+        api.ui_menu_insert_separator = &kua::proxy_internal::ui_menu_insert_separator;
+        api.ui_menu_enable = &kua::proxy_internal::ui_menu_enable;
+        api.ui_menu_check = &kua::proxy_internal::ui_menu_check;
+        api.ui_menu_is_enabled = &kua::proxy_internal::ui_menu_is_enabled;
+        api.ui_menu_is_checked = &kua::proxy_internal::ui_menu_is_checked;
+        api.ui_menu_set_label = &kua::proxy_internal::ui_menu_set_label;
+        api.ui_menu_get_label = &kua::proxy_internal::ui_menu_get_label;
+        api.ui_menu_get_item_details = &kua::proxy_internal::ui_menu_get_item_details;
+        api.ui_menu_bind = &ui_menu_bind;
+        api.ui_menu_unbind = &ui_menu_unbind;
+        api.ui_menu_append_submenu = &ui_menu_append_submenu;
+        api.ui_menu_insert_submenu = &ui_menu_insert_submenu;
+        api.ui_menu_popup = &ui_menu_popup;
+        return api;
+    }();
+
+    static const KUA_DockingApi docking_api = [] {
+        KUA_DockingApi api{};
+        api.ui_aui_get_manager = &ui_aui_get_manager;
+        api.ui_aui_add_pane = &kua::proxy_internal::ui_aui_add_pane;
+        api.ui_aui_detach_pane = &kua::proxy_internal::ui_aui_detach_pane;
+        api.ui_aui_update = &kua::proxy_internal::ui_aui_update;
+        api.ui_aui_get_pane_state = &kua::proxy_internal::ui_aui_get_pane_state;
+        api.ui_aui_insert_pane = &kua::proxy_internal::ui_aui_insert_pane;
+        api.ui_aui_pane_show = &kua::proxy_internal::ui_aui_pane_show;
+        api.ui_aui_save_perspective = &kua::proxy_internal::ui_aui_save_perspective;
+        api.ui_aui_load_perspective = &kua::proxy_internal::ui_aui_load_perspective;
+        api.ui_aui_get_pane_count = &kua::proxy_internal::ui_aui_get_pane_count;
+        api.ui_aui_get_pane_window = &ui_aui_get_pane_window;
+        api.ui_aui_pane_get_details = &kua::proxy_internal::ui_aui_pane_get_details;
+        api.ui_aui_pane_get_caption = &kua::proxy_internal::ui_aui_pane_get_caption;
+        api.ui_aui_pane_set_caption = &kua::proxy_internal::ui_aui_pane_set_caption;
+        api.ui_aui_pane_set_sizes = &kua::proxy_internal::ui_aui_pane_set_sizes;
+        api.ui_aui_pane_set_floating_geometry = &kua::proxy_internal::ui_aui_pane_set_floating_geometry;
+        api.ui_aui_pane_set_flags = &kua::proxy_internal::ui_aui_pane_set_flags;
+        api.ui_aui_pane_apply_preset = &kua::proxy_internal::ui_aui_pane_apply_preset;
+        api.ui_aui_pane_set_icon = &kua::proxy_internal::ui_aui_pane_set_icon;
+        api.ui_aui_pane_clear_icon = &kua::proxy_internal::ui_aui_pane_clear_icon;
+        api.ui_aui_save_pane_info = &kua::proxy_internal::ui_aui_save_pane_info;
+        api.ui_aui_load_pane_info = &kua::proxy_internal::ui_aui_load_pane_info;
+        api.ui_aui_maximize_pane = &kua::proxy_internal::ui_aui_maximize_pane;
+        api.ui_aui_restore_pane = &kua::proxy_internal::ui_aui_restore_pane;
+        api.ui_aui_restore_maximized_pane = &kua::proxy_internal::ui_aui_restore_maximized_pane;
+        api.ui_aui_pane_set_dock_location = &kua::proxy_internal::ui_aui_pane_set_dock_location;
+        return api;
+    }();
+
+    static const KUA_PropertiesApi properties_api = [] {
+        KUA_PropertiesApi api{};
+        api.ui_properties_get_panel = &ui_properties_get_panel;
+        api.ui_properties_get_grid = &ui_properties_get_grid;
+        api.ui_property_grid_append_string = &kua::proxy_internal::ui_property_grid_append_string;
+        api.ui_property_grid_append_bool = &kua::proxy_internal::ui_property_grid_append_bool;
+        api.ui_property_grid_append_int = &kua::proxy_internal::ui_property_grid_append_int;
+        api.ui_property_grid_append_float = &kua::proxy_internal::ui_property_grid_append_float;
+        api.ui_property_grid_set_string = &kua::proxy_internal::ui_property_grid_set_string;
+        api.ui_property_grid_get_string = &kua::proxy_internal::ui_property_grid_get_string;
+        api.ui_property_grid_delete = &kua::proxy_internal::ui_property_grid_delete;
+        api.ui_property_grid_set_bool = &kua::proxy_internal::ui_property_grid_set_bool;
+        api.ui_property_grid_get_bool = &kua::proxy_internal::ui_property_grid_get_bool;
+        api.ui_property_grid_set_int = &kua::proxy_internal::ui_property_grid_set_int;
+        api.ui_property_grid_get_int = &kua::proxy_internal::ui_property_grid_get_int;
+        api.ui_property_grid_set_float = &kua::proxy_internal::ui_property_grid_set_float;
+        api.ui_property_grid_get_float = &kua::proxy_internal::ui_property_grid_get_float;
+        api.ui_property_grid_set_label = &kua::proxy_internal::ui_property_grid_set_label;
+        api.ui_property_grid_get_label = &kua::proxy_internal::ui_property_grid_get_label;
+        api.ui_property_grid_set_help = &kua::proxy_internal::ui_property_grid_set_help;
+        api.ui_property_grid_get_help = &kua::proxy_internal::ui_property_grid_get_help;
+        api.ui_property_grid_set_attribute_string = &kua::proxy_internal::ui_property_grid_set_attribute_string;
+        api.ui_property_grid_get_attribute_string = &kua::proxy_internal::ui_property_grid_get_attribute_string;
+        api.ui_property_grid_set_attribute_bool = &kua::proxy_internal::ui_property_grid_set_attribute_bool;
+        api.ui_property_grid_get_attribute_bool = &kua::proxy_internal::ui_property_grid_get_attribute_bool;
+        api.ui_property_grid_set_attribute_int = &kua::proxy_internal::ui_property_grid_set_attribute_int;
+        api.ui_property_grid_get_attribute_int = &kua::proxy_internal::ui_property_grid_get_attribute_int;
+        api.ui_property_grid_set_attribute_float = &kua::proxy_internal::ui_property_grid_set_attribute_float;
+        api.ui_property_grid_get_attribute_float = &kua::proxy_internal::ui_property_grid_get_attribute_float;
+        api.ui_property_grid_clear_attribute = &kua::proxy_internal::ui_property_grid_clear_attribute;
+        api.ui_property_grid_append_category = &kua::proxy_internal::ui_property_grid_append_category;
+        api.ui_property_grid_append_string_in_category =
+            &kua::proxy_internal::ui_property_grid_append_string_in_category;
+        api.ui_property_grid_append_bool_in_category = &kua::proxy_internal::ui_property_grid_append_bool_in_category;
+        api.ui_property_grid_append_int_in_category = &kua::proxy_internal::ui_property_grid_append_int_in_category;
+        api.ui_property_grid_append_float_in_category = &kua::proxy_internal::ui_property_grid_append_float_in_category;
+        api.ui_property_grid_insert_string_before = &kua::proxy_internal::ui_property_grid_insert_string_before;
+        api.ui_property_grid_insert_bool_before = &kua::proxy_internal::ui_property_grid_insert_bool_before;
+        api.ui_property_grid_insert_int_before = &kua::proxy_internal::ui_property_grid_insert_int_before;
+        api.ui_property_grid_insert_float_before = &kua::proxy_internal::ui_property_grid_insert_float_before;
+        api.ui_property_grid_get_property_index = &kua::proxy_internal::ui_property_grid_get_property_index;
+        api.ui_property_grid_bind_event = &ui_property_grid_bind_event;
+        api.ui_property_grid_unbind_event = &ui_property_grid_unbind_event;
+        api.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
+        return api;
+    }();
+
+    static const KUA_GraphicsApi graphics_api = [] {
+        KUA_GraphicsApi api{};
+        api.overlay_create = &overlay_create;
+        api.overlay_destroy = &overlay_destroy;
+        api.overlay_clear = &kua::proxy_internal::overlay_clear;
+        api.overlay_set_style = &kua::proxy_internal::overlay_set_style;
+        api.overlay_line = &kua::proxy_internal::overlay_line;
+        api.overlay_circle = &kua::proxy_internal::overlay_circle;
+        api.overlay_rectangle = &kua::proxy_internal::overlay_rectangle;
+        api.ui_view_to_world = &kua::proxy_internal::ui_view_to_world;
+        api.ui_view_to_screen = &kua::proxy_internal::ui_view_to_screen;
+        api.ui_view_get_scale = &kua::proxy_internal::ui_view_get_scale;
+        api.ui_view_get_center = &kua::proxy_internal::ui_view_get_center;
+        api.ui_view_get_screen_pixel_size = &kua::proxy_internal::ui_view_get_screen_pixel_size;
+        api.ui_view_get_viewport = &kua::proxy_internal::ui_view_get_viewport;
+        api.ui_view_refresh = &kua::proxy_internal::ui_view_refresh;
+        api.overlay_segment = &kua::proxy_internal::overlay_segment;
+        api.overlay_arc = &kua::proxy_internal::overlay_arc;
+        api.overlay_polygon = &kua::proxy_internal::overlay_polygon;
+        api.overlay_polyline = &kua::proxy_internal::overlay_polyline;
+        api.overlay_bitmap_text = &kua::proxy_internal::overlay_bitmap_text;
+        api.ui_view_set_layer_visible = &kua::proxy_internal::ui_view_set_layer_visible;
+        api.ui_view_set_layer_display_only = &kua::proxy_internal::ui_view_set_layer_display_only;
+        api.ui_view_set_scale = &kua::proxy_internal::ui_view_set_scale;
+        api.ui_view_set_center = &kua::proxy_internal::ui_view_set_center;
+        api.ui_view_fit_bounds = &kua::proxy_internal::ui_view_fit_bounds;
+        api.ui_canvas_input_subscribe = &ui_canvas_input_subscribe;
+        api.ui_canvas_input_unsubscribe = &ui_canvas_input_unsubscribe;
+        api.ui_canvas_query_unique_item_candidate = &kua::proxy_internal::ui_canvas_query_unique_item_candidate;
+        return api;
+    }();
+
     KUA_HostApi host{};
     host.abi_version = KUA_EXTENSION_ABI_V1;
-    host.struct_size = sizeof(KUA_HostApi);
-#if defined(KUA_KICAD_ABI_TAG)
-    host.host_build_tag = KUA_KICAD_ABI_TAG;
-#else
-    host.host_build_tag = "kicad-unstable-api/synthetic-test-build";
-#endif
+    host.host_build_tag = kHostBuildTag;
     host.editor_kind = kEditorKind;
-    host.log = &log_message;
-    host.post_to_gui = &post_to_gui;
-    host.overlay_create = &overlay_create;
-    host.overlay_destroy = &overlay_destroy;
-    host.overlay_clear = &kua::proxy_internal::overlay_clear;
-    host.overlay_set_style = &kua::proxy_internal::overlay_set_style;
-    host.overlay_line = &kua::proxy_internal::overlay_line;
-    host.overlay_circle = &kua::proxy_internal::overlay_circle;
-    host.overlay_rectangle = &kua::proxy_internal::overlay_rectangle;
-    host.ui_window_get_handle = &ui_window_get_handle;
-    host.ui_window_create = &ui_window_create;
-    host.ui_window_destroy = &ui_window_destroy;
-    host.ui_window_show = &kua::proxy_internal::ui_window_show;
-    host.ui_window_get_children = &ui_window_get_children;
-    host.ui_window_get_top_level_windows = &ui_window_get_top_level_windows;
-    host.ui_window_observe = &ui_window_observe;
-    host.ui_window_unobserve = &ui_window_unobserve;
-    host.ui_text_ctrl_set_value = &kua::proxy_internal::ui_text_ctrl_set_value;
-    host.ui_text_ctrl_get_value = &kua::proxy_internal::ui_text_ctrl_get_value;
-    host.ui_check_box_set_value = &kua::proxy_internal::ui_check_box_set_value;
-    host.ui_check_box_get_value = &kua::proxy_internal::ui_check_box_get_value;
-    host.ui_choice_append = &kua::proxy_internal::ui_choice_append;
-    host.ui_choice_clear = &kua::proxy_internal::ui_choice_clear;
-    host.ui_choice_get_count = &kua::proxy_internal::ui_choice_get_count;
-    host.ui_choice_set_selection = &kua::proxy_internal::ui_choice_set_selection;
-    host.ui_choice_get_selection = &kua::proxy_internal::ui_choice_get_selection;
-    host.ui_choice_get_string_selection = &kua::proxy_internal::ui_choice_get_string_selection;
-    host.ui_window_enable = &kua::proxy_internal::ui_window_enable;
-    host.ui_window_raise = &kua::proxy_internal::ui_window_raise;
-    host.ui_window_set_focus = &kua::proxy_internal::ui_window_set_focus;
-    host.ui_window_set_size = &kua::proxy_internal::ui_window_set_size;
-    host.ui_window_get_size = &kua::proxy_internal::ui_window_get_size;
-    host.ui_window_set_position = &kua::proxy_internal::ui_window_set_position;
-    host.ui_window_get_position = &kua::proxy_internal::ui_window_get_position;
-    host.ui_window_get_class_name = &kua::proxy_internal::ui_window_get_class_name;
-    host.ui_window_set_text = &kua::proxy_internal::ui_window_set_text;
-    host.ui_sizer_create = &ui_sizer_create;
-    host.ui_sizer_add = &kua::proxy_internal::ui_sizer_add;
-    host.ui_window_set_sizer = &kua::proxy_internal::ui_window_set_sizer;
-    host.ui_window_layout = &kua::proxy_internal::ui_window_layout;
-    host.ui_notebook_add_page = &ui_notebook_add_page;
-    host.ui_notebook_insert_page = &ui_notebook_insert_page;
-    host.ui_notebook_remove_page = &ui_notebook_remove_page;
-    host.ui_notebook_get_page_count = &kua::proxy_internal::ui_notebook_get_page_count;
-    host.ui_notebook_set_selection = &kua::proxy_internal::ui_notebook_set_selection;
-    host.ui_notebook_get_page_text = &kua::proxy_internal::ui_notebook_get_page_text;
-    host.ui_menu_bar_get = &ui_menu_bar_get;
-    host.ui_menu_create = &ui_menu_create;
-    host.ui_menu_destroy = &ui_menu_destroy;
-    host.ui_menu_append = &kua::proxy_internal::ui_menu_append;
-    host.ui_menu_delete = &ui_menu_delete;
-    host.ui_menu_bar_append = &ui_menu_bar_append;
-    host.ui_menu_bar_remove = &ui_menu_bar_remove;
-    host.ui_menu_bar_get_menu_count = &kua::proxy_internal::ui_menu_bar_get_menu_count;
-    host.ui_menu_bar_get_menu = &ui_menu_bar_get_menu;
-    host.ui_menu_bar_insert = &ui_menu_bar_insert;
-    host.ui_menu_bar_replace = &ui_menu_bar_replace;
-    host.ui_menu_bar_set_label = &kua::proxy_internal::ui_menu_bar_set_label;
-    host.ui_menu_bar_get_label = &kua::proxy_internal::ui_menu_bar_get_label;
-    host.ui_menu_get_item_count = &kua::proxy_internal::ui_menu_get_item_count;
-    host.ui_menu_insert = &kua::proxy_internal::ui_menu_insert;
-    host.ui_menu_append_separator = &kua::proxy_internal::ui_menu_append_separator;
-    host.ui_menu_insert_separator = &kua::proxy_internal::ui_menu_insert_separator;
-    host.ui_menu_enable = &kua::proxy_internal::ui_menu_enable;
-    host.ui_menu_check = &kua::proxy_internal::ui_menu_check;
-    host.ui_menu_is_enabled = &kua::proxy_internal::ui_menu_is_enabled;
-    host.ui_menu_is_checked = &kua::proxy_internal::ui_menu_is_checked;
-    host.ui_menu_set_label = &kua::proxy_internal::ui_menu_set_label;
-    host.ui_menu_get_label = &kua::proxy_internal::ui_menu_get_label;
-    host.ui_menu_get_item_details = &kua::proxy_internal::ui_menu_get_item_details;
-    host.ui_menu_bind = &ui_menu_bind;
-    host.ui_menu_unbind = &ui_menu_unbind;
-    host.ui_aui_get_manager = &ui_aui_get_manager;
-    host.ui_aui_add_pane = &kua::proxy_internal::ui_aui_add_pane;
-    host.ui_aui_detach_pane = &kua::proxy_internal::ui_aui_detach_pane;
-    host.ui_aui_update = &kua::proxy_internal::ui_aui_update;
-    host.ui_aui_get_pane_state = &kua::proxy_internal::ui_aui_get_pane_state;
-    host.ui_aui_insert_pane = &kua::proxy_internal::ui_aui_insert_pane;
-    host.ui_aui_pane_show = &kua::proxy_internal::ui_aui_pane_show;
-    host.ui_aui_save_perspective = &kua::proxy_internal::ui_aui_save_perspective;
-    host.ui_aui_load_perspective = &kua::proxy_internal::ui_aui_load_perspective;
-    host.ui_aui_get_pane_count = &kua::proxy_internal::ui_aui_get_pane_count;
-    host.ui_aui_get_pane_window = &ui_aui_get_pane_window;
-    host.ui_properties_get_panel = &ui_properties_get_panel;
-    host.ui_properties_get_grid = &ui_properties_get_grid;
-    host.ui_property_grid_append_string = &kua::proxy_internal::ui_property_grid_append_string;
-    host.ui_property_grid_append_bool = &kua::proxy_internal::ui_property_grid_append_bool;
-    host.ui_property_grid_append_int = &kua::proxy_internal::ui_property_grid_append_int;
-    host.ui_property_grid_append_float = &kua::proxy_internal::ui_property_grid_append_float;
-    host.ui_property_grid_set_string = &kua::proxy_internal::ui_property_grid_set_string;
-    host.ui_property_grid_get_string = &kua::proxy_internal::ui_property_grid_get_string;
-    host.ui_property_grid_delete = &kua::proxy_internal::ui_property_grid_delete;
-    host.ui_property_grid_set_bool = &kua::proxy_internal::ui_property_grid_set_bool;
-    host.ui_property_grid_get_bool = &kua::proxy_internal::ui_property_grid_get_bool;
-    host.ui_property_grid_set_int = &kua::proxy_internal::ui_property_grid_set_int;
-    host.ui_property_grid_get_int = &kua::proxy_internal::ui_property_grid_get_int;
-    host.ui_property_grid_set_float = &kua::proxy_internal::ui_property_grid_set_float;
-    host.ui_property_grid_get_float = &kua::proxy_internal::ui_property_grid_get_float;
-    host.ui_property_grid_set_label = &kua::proxy_internal::ui_property_grid_set_label;
-    host.ui_property_grid_get_label = &kua::proxy_internal::ui_property_grid_get_label;
-    host.ui_property_grid_set_help = &kua::proxy_internal::ui_property_grid_set_help;
-    host.ui_property_grid_get_help = &kua::proxy_internal::ui_property_grid_get_help;
-    host.ui_property_grid_set_attribute_string = &kua::proxy_internal::ui_property_grid_set_attribute_string;
-    host.ui_property_grid_get_attribute_string = &kua::proxy_internal::ui_property_grid_get_attribute_string;
-    host.ui_property_grid_set_attribute_bool = &kua::proxy_internal::ui_property_grid_set_attribute_bool;
-    host.ui_property_grid_get_attribute_bool = &kua::proxy_internal::ui_property_grid_get_attribute_bool;
-    host.ui_property_grid_set_attribute_int = &kua::proxy_internal::ui_property_grid_set_attribute_int;
-    host.ui_property_grid_get_attribute_int = &kua::proxy_internal::ui_property_grid_get_attribute_int;
-    host.ui_property_grid_set_attribute_float = &kua::proxy_internal::ui_property_grid_set_attribute_float;
-    host.ui_property_grid_get_attribute_float = &kua::proxy_internal::ui_property_grid_get_attribute_float;
-    host.ui_property_grid_clear_attribute = &kua::proxy_internal::ui_property_grid_clear_attribute;
-    host.ui_property_grid_append_category = &kua::proxy_internal::ui_property_grid_append_category;
-    host.ui_property_grid_append_string_in_category = &kua::proxy_internal::ui_property_grid_append_string_in_category;
-    host.ui_property_grid_append_bool_in_category = &kua::proxy_internal::ui_property_grid_append_bool_in_category;
-    host.ui_property_grid_append_int_in_category = &kua::proxy_internal::ui_property_grid_append_int_in_category;
-    host.ui_property_grid_append_float_in_category = &kua::proxy_internal::ui_property_grid_append_float_in_category;
-    host.ui_property_grid_insert_string_before = &kua::proxy_internal::ui_property_grid_insert_string_before;
-    host.ui_property_grid_insert_bool_before = &kua::proxy_internal::ui_property_grid_insert_bool_before;
-    host.ui_property_grid_insert_int_before = &kua::proxy_internal::ui_property_grid_insert_int_before;
-    host.ui_property_grid_insert_float_before = &kua::proxy_internal::ui_property_grid_insert_float_before;
-    host.ui_property_grid_get_property_index = &kua::proxy_internal::ui_property_grid_get_property_index;
-    host.ui_property_grid_bind_event = &ui_property_grid_bind_event;
-    host.ui_property_grid_unbind_event = &ui_property_grid_unbind_event;
-    host.ui_notebook_get_page = &ui_notebook_get_page;
-    host.ui_notebook_get_selection = &kua::proxy_internal::ui_notebook_get_selection;
-    host.ui_notebook_set_page_text = &kua::proxy_internal::ui_notebook_set_page_text;
-    host.ui_notebook_delete_page = &ui_notebook_delete_page;
-    host.ui_view_to_world = &kua::proxy_internal::ui_view_to_world;
-    host.ui_view_to_screen = &kua::proxy_internal::ui_view_to_screen;
-    host.ui_view_get_scale = &kua::proxy_internal::ui_view_get_scale;
-    host.ui_view_get_center = &kua::proxy_internal::ui_view_get_center;
-    host.ui_view_get_screen_pixel_size = &kua::proxy_internal::ui_view_get_screen_pixel_size;
-    host.ui_view_get_viewport = &kua::proxy_internal::ui_view_get_viewport;
-    host.ui_view_refresh = &kua::proxy_internal::ui_view_refresh;
-    host.overlay_segment = &kua::proxy_internal::overlay_segment;
-    host.overlay_arc = &kua::proxy_internal::overlay_arc;
-    host.overlay_polygon = &kua::proxy_internal::overlay_polygon;
-    host.overlay_polyline = &kua::proxy_internal::overlay_polyline;
-    host.overlay_bitmap_text = &kua::proxy_internal::overlay_bitmap_text;
-    host.ui_view_set_layer_visible = &kua::proxy_internal::ui_view_set_layer_visible;
-    host.ui_view_set_layer_display_only = &kua::proxy_internal::ui_view_set_layer_display_only;
-    host.ui_aui_pane_get_details = &kua::proxy_internal::ui_aui_pane_get_details;
-    host.ui_aui_pane_get_caption = &kua::proxy_internal::ui_aui_pane_get_caption;
-    host.ui_aui_pane_set_caption = &kua::proxy_internal::ui_aui_pane_set_caption;
-    host.ui_aui_pane_set_sizes = &kua::proxy_internal::ui_aui_pane_set_sizes;
-    host.ui_aui_pane_set_floating_geometry = &kua::proxy_internal::ui_aui_pane_set_floating_geometry;
-    host.ui_aui_pane_set_flags = &kua::proxy_internal::ui_aui_pane_set_flags;
-    host.ui_aui_pane_apply_preset = &kua::proxy_internal::ui_aui_pane_apply_preset;
-    host.ui_aui_pane_set_icon = &kua::proxy_internal::ui_aui_pane_set_icon;
-    host.ui_aui_pane_clear_icon = &kua::proxy_internal::ui_aui_pane_clear_icon;
-    host.ui_aui_save_pane_info = &kua::proxy_internal::ui_aui_save_pane_info;
-    host.ui_aui_load_pane_info = &kua::proxy_internal::ui_aui_load_pane_info;
-    host.ui_aui_maximize_pane = &kua::proxy_internal::ui_aui_maximize_pane;
-    host.ui_aui_restore_pane = &kua::proxy_internal::ui_aui_restore_pane;
-    host.ui_aui_restore_maximized_pane = &kua::proxy_internal::ui_aui_restore_maximized_pane;
-    host.ui_menu_append_submenu = &ui_menu_append_submenu;
-    host.ui_menu_insert_submenu = &ui_menu_insert_submenu;
-    host.ui_document_get_path = &kua::proxy_internal::ui_document_get_path;
-    host.ui_document_is_modified = &kua::proxy_internal::ui_document_is_modified;
-    host.ui_schematic_get_current_sheet_path = &kua::proxy_internal::ui_schematic_get_current_sheet_path;
-    host.ui_board_get_item_counts = &kua::proxy_internal::ui_board_get_item_counts;
-    host.ui_selection_get_count = &kua::proxy_internal::ui_selection_get_count;
-    host.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
-    host.ui_selection_observe = &ui_selection_observe;
-    host.ui_selection_unobserve = &ui_selection_unobserve;
-    host.ui_aui_pane_set_dock_location = &kua::proxy_internal::ui_aui_pane_set_dock_location;
-    host.ui_view_set_scale = &kua::proxy_internal::ui_view_set_scale;
-    host.ui_view_set_center = &kua::proxy_internal::ui_view_set_center;
-    host.ui_property_grid_bind_changing_event = &ui_property_grid_bind_changing_event;
-    host.ui_document_get_identity = &kua::proxy_internal::ui_document_get_identity;
-    host.ui_selection_get_item_bounds = &kua::proxy_internal::ui_selection_get_item_bounds;
-    host.ui_view_fit_bounds = &kua::proxy_internal::ui_view_fit_bounds;
-    host.ui_menu_popup = &ui_menu_popup;
-    host.ui_canvas_input_subscribe = &ui_canvas_input_subscribe;
-    host.ui_canvas_input_unsubscribe = &ui_canvas_input_unsubscribe;
-    host.ui_selection_set_item_selected = &kua::proxy_internal::ui_selection_set_item_selected;
-    host.ui_selection_clear = &kua::proxy_internal::ui_selection_clear;
-    host.ui_symbol_editor_open = &ui_symbol_editor_open;
-    host.ui_document_focus_item = &kua::proxy_internal::ui_document_focus_item;
-    host.ui_document_focus_items = &kua::proxy_internal::ui_document_focus_items;
-    host.ui_document_get_item_class = &kua::proxy_internal::ui_document_get_item_class;
-    host.ui_action_get_count = &ui_action_get_count;
-    host.ui_action_get_descriptor = &ui_action_get_descriptor;
-    host.ui_canvas_query_unique_item_candidate = &kua::proxy_internal::ui_canvas_query_unique_item_candidate;
-    host.ui_document_get_item_bounds = &kua::proxy_internal::ui_document_get_item_bounds;
+    host.core = &core_api;
+    host.dispatch = &dispatch_api;
+    host.editor = &editor_api;
+    host.windows = &windows_api;
+    host.menus = &menus_api;
+    host.docking = &docking_api;
+    host.properties = &properties_api;
+    host.graphics = &graphics_api;
     return host;
 }
 
@@ -2386,20 +2457,18 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
             event.Skip();
         });
         KUA_EditorContext context{};
-        context.struct_size = sizeof(KUA_EditorContext);
+
         context.editor_kind = kEditorKind;
-        context.class_id = class_id;
-        context.frame = window;
-        context.program = program;
-        context.kiway = kiway;
+
         // The class ID filter above guarantees this is an EDA_DRAW_FRAME.
         // These accessors are inline/virtual in the exact KiCad headers.
         auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(window);
         auto* canvas = draw_frame->GetCanvas();
-        context.canvas = canvas;
-        context.view = canvas ? canvas->GetView() : nullptr;
-        g_editor_frames[window] = {canvas, static_cast<KIGFX::VIEW*>(context.view), program, kiway};
-        register_ui_window(window, window);
+
+        g_editor_frames[window] = {canvas, canvas ? canvas->GetView() : nullptr, program, kiway};
+        context.editor_window = register_ui_window(window, window);
+        if (context.editor_window == 0)
+            return;
         // EDA_BASE_FRAME creates its initial menu bar with CallAfter().
         // Queue extensions after that setup, while guarding the borrowed frame
         // against destruction before the callback runs.
@@ -2414,11 +2483,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
             if (frame_state == g_editor_frames.end())
                 return;
 
-            KUA_EditorContext live_context = context;
-            live_context.frame = live_window;
-            live_context.canvas = frame_state->second.canvas;
-            live_context.view = frame_state->second.view;
-            notify_extensions_window_created(live_context);
+            notify_extensions_window_created(context);
         });
         return;
     }
@@ -2440,12 +2505,8 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
         g_symbol_editor_root_handles[window] = root_handle;
 
         KUA_EditorContext context{};
-        context.struct_size = sizeof(KUA_EditorContext);
         context.editor_kind = KUA_EDITOR_SYMBOL_EDITOR;
-        context.class_id = class_id;
-        context.frame = window;
-        context.program = program;
-        context.kiway = kiway;
+        context.editor_window = root_handle;
 
         wxWeakRef<wxWindow> weak_window(window);
         window->CallAfter([weak_window, context]() {
@@ -2456,11 +2517,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
                 g_symbol_editor_root_handles.find(live_window) == g_symbol_editor_root_handles.end())
                 return;
 
-            KUA_EditorContext live_context = context;
-            live_context.frame = live_window;
-            live_context.canvas = nullptr;
-            live_context.view = nullptr;
-            notify_extensions_window_created(live_context);
+            notify_extensions_window_created(context);
         });
     }
 #endif
