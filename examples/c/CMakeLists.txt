@@ -28,3 +28,5 @@ add_subdirectory(canvas-candidate-inspector)
 add_subdirectory(selection-framing)
 
 add_subdirectory(selection-identity-inspector)
+
+add_subdirectory(action-inventory)
