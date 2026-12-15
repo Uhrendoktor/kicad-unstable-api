@@ -112,7 +112,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = api_function_declarations()
-        self.assertEqual(len(declarations), 188)
+        self.assertEqual(len(declarations), 189)
 
         for type_name in CAPABILITY_TABLES:
             body = typedef_struct_body(source, type_name)
@@ -149,6 +149,9 @@ class ApiDocumentationTests(unittest.TestCase):
         source = HEADER.read_text(encoding="utf-8")
         examples = {
             ("KUA_EditorApi", "ui_document_get_item_bounds"): (
+                "examples/c/selection-identity-inspector/selection_identity_inspector.c",
+            ),
+            ("KUA_EditorApi", "ui_document_get_builtin_field_value"): (
                 "examples/c/selection-identity-inspector/selection_identity_inspector.c",
             ),
             ("KUA_GraphicsApi", "ui_canvas_query_unique_item_candidate"): (
@@ -203,6 +206,31 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("ui_schematic_get_sheet_path_at", source)
                     self.assertIn("ui_document_get_identity", source)
                     self.assertNotIn("SCHEMATIC*", source)
+
+    def test_builtin_document_field_kind_values_are_stable(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        enum_body = re.search(
+            r"typedef enum KUA_UiDocumentFieldKind\\s*\\{([\\s\\S]*?)\\}\\s*KUA_UiDocumentFieldKind\\s*;",
+            source,
+        )
+        self.assertIsNotNone(enum_body)
+        self.assertEqual(
+            re.findall(r"(KUA_UI_DOCUMENT_FIELD_[A-Z]+)\\s*=\\s*(\\d+)", enum_body.group(1)),
+            [
+                ("KUA_UI_DOCUMENT_FIELD_REFERENCE", "1"),
+                ("KUA_UI_DOCUMENT_FIELD_VALUE", "2"),
+                ("KUA_UI_DOCUMENT_FIELD_FOOTPRINT", "3"),
+                ("KUA_UI_DOCUMENT_FIELD_DATASHEET", "4"),
+                ("KUA_UI_DOCUMENT_FIELD_DESCRIPTION", "5"),
+            ],
+        )
+
+    def test_builtin_footprint_field_kind_is_schematic_only(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        reference = REFERENCE.read_text(encoding="utf-8")
+        self.assertIn("Built-in footprint field (schematic symbols only)", source)
+        self.assertIn("separate metadata, not a PCB_FIELD", source)
+        self.assertIn("Footprint field kind is available only on SCH_SYMBOL", reference)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
