@@ -2,7 +2,7 @@
 
 This reference describes the fixed-layout `KUA_HostApi` root descriptor and its capability tables in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and field order. `abi_version` selects the complete fixed v1 layout; a NULL capability pointer means that capability is unavailable. Fixed v1 structures do not use blanket `struct_size` checks. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 186 capability operations in `KUA_EXTENSION_ABI_V1`, grouped into Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables. The ABI version selects the complete v1 layout; optional capabilities are represented by NULL table pointers. Do not reinterpret a different ABI version as v1.
+**Current surface:** 187 capability operations in `KUA_EXTENSION_ABI_V1`, grouped into Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables. The ABI version selects the complete v1 layout; optional capabilities are represented by NULL table pointers. Do not reinterpret a different ABI version as v1.
 
 ## Common contract
 
@@ -134,6 +134,13 @@ This section is normative for the integer result returned by each listed host-ta
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->editor->ui_document_get_item_bounds` | Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing `has_bounds` and all four world-space IU coordinates; a missing/uninitialized `BOX2I` is represented by `has_bounds=0` and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs. Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping output storage, or a calling-thread violation; no output is modified on error. |
+
+### Built-in document field snapshots returning a UTF-8 byte length, 0 or -1
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->editor->ui_document_get_builtin_field_value` | Returns the required raw UTF-8 byte length when `field_found=1`, including zero for an empty stored field; a NULL buffer with zero capacity is a valid length query and a supplied buffer is NUL-terminated/truncated to capacity minus one. Returns 0 with `field_found=0` when the item, supported item type, or requested built-in field is missing, without modifying the buffer. Returns -1 for invalid arguments/kind/UUID, foreign document/sheet, invalid frame, overlapping output storage, or a wrong-thread call; errors leave outputs unchanged. |
+
 
 
 The [C11 selection-framing example](../../examples/c/selection-framing/README.md) demonstrates `ui_document_focus_items` with a native menu command and checks that the current selection remains unchanged.
@@ -502,6 +509,7 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->editor->ui_document_focus_items` | Fit the union of 1–256 UUID-resolved native item bounding boxes in the current GAL viewport. All items must belong to the matching document and active Eeschema sheet path (or PCB document); resolution is all-or-nothing, duplicates are ignored, the input array is consumed synchronously on the GUI thread, and no native handles are returned or retained. Selection/document-modified state remain unchanged. |
 | `host->editor->ui_document_get_item_class` | Copy the native runtime class name for one UUID-resolved item in the matching document and active sheet, using a bounded UTF-8 output buffer or length query; no item pointer is returned. |
 | `host->editor->ui_document_get_item_bounds` | Copy the native bounding box of one UUID-resolved item in the matching document and active sheet, independent of selection. Returns 1 with `has_bounds` and world-space IU coordinates, 0 when the UUID is not found, and -1 for invalid arguments, handles, scope, overlapping outputs or wrong-thread calls. |
+| `host->editor->ui_document_get_builtin_field_value` | Read a raw stored Reference, Value, Footprint, Datasheet or Description field from a placed `SCH_SYMBOL` or PCB `FOOTPRINT`, returning copied UTF-8 bytes and a separate found flag. This does not resolve sheet-instance/variant substitutions or expose custom field names. |
 | `host->editor->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
 | `host->editor->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 
@@ -563,6 +571,7 @@ The public header also defines:
 - `KUA_AuiPaneDetails`: fixed-layout ABI v1 output snapshot. The getter writes every field, including `is_toolbar` and `has_icon`.
 - `KUA_HostApi`: host-populated root descriptor containing the ABI version, host/editor metadata and named capability-table pointers. `abi_version` selects the complete fixed layout. A NULL capability pointer means unavailable; a non-NULL table contains every member defined by ABI v1. `KUA_ExtensionApi` is a fixed-layout extension-populated descriptor.
 - `KUA_UiActionDescriptor`: fixed-layout ABI v1 output snapshot. Name and optional group name are returned separately in UTF-8 buffers. Reserved fields are zero.
+- `KUA_UiDocumentFieldKind`: stable KUA identifiers for the built-in Reference, Value, Footprint, Datasheet and Description fields supported by `ui_document_get_builtin_field_value`; these are not KiCad `FIELD_T` ordinals.
 - `KUA_UiActionScope`, `KUA_UiActionFlags`, and `KUA_UiActionToolbarState`: copied native action metadata enumerations/bit masks. Icon IDs are KiCad build-specific numeric identifiers, not image data.
 - `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
