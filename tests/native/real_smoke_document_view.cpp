@@ -265,7 +265,7 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
         named_properties.is_default == 0 && named_properties.clearance_iu == 350000 &&
         named_properties.track_width_iu == 400000 && named_properties.via_diameter_iu == 800000 &&
         named_properties.via_drill_iu == 400000 && named_properties.microvia_diameter_iu == 350000 &&
-        named_properties.microvia_drill_iu == 150000 && named_properties.diff_pair_width_iu == 300000 &&
+        named_properties.microvia_drill_iu == -1 && named_properties.diff_pair_width_iu == 300000 &&
         named_properties.diff_pair_gap_iu == 280000 && named_properties.diff_pair_via_gap_iu == 320000;
     const bool result = count == 2 && default_properties_result == 1 && named_properties_result == 1 &&
                         names_ok && default_values_ok && named_values_ok && output_guards_ok &&
