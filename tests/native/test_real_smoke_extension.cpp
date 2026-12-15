@@ -248,6 +248,7 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
 
     std::vector<std::string> paths;
     std::vector<uint32_t> depth_counts(4, 0);
+    // KiCad issue10926 fixture: root, two shared-child instances, and four nested paths.
     constexpr const char* expected_paths[] = {
         "/30037e9f-fb8a-4b65-9af4-98689a2fae61",
         "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/efd6cf1d-46e4-43a3-833d-ac2e75973904",
