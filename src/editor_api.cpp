@@ -34,7 +34,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstdlib>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -434,24 +433,6 @@ bool collect_schematic_sheet_path_entries(SCH_SHEET* parent_sheet, SCH_SCREEN* p
             continue;
 
         const wxString page_number = get_schematic_sheet_page_number(child_sheet, parent_path);
-        if (std::getenv("KUA_SMOKE_SHEET_PATH_ONLY")) {
-            const wxScopedCharBuffer sheet_uuid = child_sheet->m_Uuid.AsString().utf8_str();
-            const wxScopedCharBuffer parent_utf8 = parent_path.AsString().utf8_str();
-            const wxScopedCharBuffer page_utf8 = page_number.utf8_str();
-            std::fprintf(stderr,
-                         "KUA_SHEET_PATH_DEBUG|sheet=%s|parent=%s|page=%s|instances=%zu\n",
-                         sheet_uuid.data() ? sheet_uuid.data() : "", parent_utf8.data() ? parent_utf8.data() : "",
-                         page_utf8.data() ? page_utf8.data() : "", child_sheet->GetInstances().size());
-            for (const SCH_SHEET_INSTANCE& instance : child_sheet->GetInstances()) {
-                const wxScopedCharBuffer stored_path = instance.m_Path.AsString().utf8_str();
-                const wxScopedCharBuffer stored_page = instance.m_PageNumber.utf8_str();
-                std::fprintf(stderr,
-                             "KUA_SHEET_PATH_INSTANCE|sheet=%s|stored=%s|page=%s|matched=%d\n",
-                             sheet_uuid.data() ? sheet_uuid.data() : "",
-                             stored_path.data() ? stored_path.data() : "",
-                             stored_page.data() ? stored_page.data() : "", instance.m_Path == parent_path ? 1 : 0);
-            }
-        }
         entries->push_back({full_path, page_number, (*traversal_order)++});
 
         if (!collect_schematic_sheet_path_entries(child_sheet, child_sheet->GetScreen(), full_path, document_uuid,
