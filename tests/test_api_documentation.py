@@ -194,7 +194,9 @@ class ApiDocumentationTests(unittest.TestCase):
             with self.subTest(member=signature):
                 position = source.find(signature)
                 self.assertGreaterEqual(position, 0)
-                comment = preceding_doxygen_comment(source, position)
+                comment_start = source.rfind("/**", 0, position)
+                comment_end = source.find("*/", comment_start)
+                comment = source[comment_start:comment_end + 2] if comment_start >= 0 and comment_end >= 0 else ""
                 self.assertIn(f"@example {example_path}", comment)
         self.assertIn("kua::borrowed_wx_window", example_source)
         self.assertIn(".get()", example_source)
