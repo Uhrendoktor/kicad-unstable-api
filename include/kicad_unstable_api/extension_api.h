@@ -664,6 +664,25 @@ typedef struct KUA_DispatchApi
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
  */
+/**
+ * @brief Stable KUA keys for common built-in schematic-symbol and PCB-footprint fields.
+ * @details These values are KUA-owned identifiers; they are not KiCad FIELD_T enum ordinals.
+ * Custom user fields and instance/variant-resolved values are not part of this initial snapshot API.
+ */
+typedef enum KUA_UiDocumentFieldKind
+{
+    /** @brief Built-in reference field. */
+    KUA_UI_DOCUMENT_FIELD_REFERENCE = 1,
+    /** @brief Built-in value field. */
+    KUA_UI_DOCUMENT_FIELD_VALUE = 2,
+    /** @brief Built-in footprint field (schematic symbols only). */
+    KUA_UI_DOCUMENT_FIELD_FOOTPRINT = 3,
+    /** @brief Built-in datasheet field. */
+    KUA_UI_DOCUMENT_FIELD_DATASHEET = 4,
+    /** @brief Built-in description field. */
+    KUA_UI_DOCUMENT_FIELD_DESCRIPTION = 5
+} KUA_UiDocumentFieldKind;
+
 typedef struct KUA_EditorApi
 {
     /**
@@ -991,6 +1010,37 @@ typedef struct KUA_EditorApi
     int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                            const char* item_uuid, int32_t* has_bounds, double* left, double* top,
                                            double* right, double* bottom);
+    /**
+     * @brief Read one common built-in field from a placed schematic symbol or PCB footprint.
+     * @details Resolves item_uuid in the active document and sheet identified by document_uuid and sheet_path.
+     * field_kind must be one of KUA_UiDocumentFieldKind. Values are copied from the raw stored EDA_TEXT value;
+     * Eeschema sheet-instance/reference/variant substitutions are not resolved. Only the five listed built-in
+     * fields are supported. Custom user fields and non-symbol/non-footprint items are not exposed by this initial
+     * API. A supported field returns its required UTF-8 byte length excluding NUL and sets field_found=1; a
+     * missing item, unsupported item type, or absent built-in field returns 0 with field_found=0 and leaves buffer
+     * untouched. An empty field returns 0 with field_found=1. A supplied buffer is NUL-terminated and truncated
+     * to capacity-1; a NULL buffer with zero capacity is a valid length query. All errors return -1 without
+     * modifying outputs. field_found and the buffer range must not overlap. Calls are synchronous on the owning
+     * editor GUI thread; the function does not change document, selection, view or undo state.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic or board UUID for the document being queried.
+     * @param sheet_path Full active Eeschema sheet-instance path, or an empty string for PCB Editor.
+     * @param item_uuid Native SCH_SYMBOL or FOOTPRINT UUID to resolve in the active document/sheet.
+     * @param field_kind One of KUA_UiDocumentFieldKind.
+     * @param field_found Receives 1 when the requested built-in field exists, otherwise 0.
+     * @param buffer Caller-owned UTF-8 output buffer, or NULL for a length query.
+     * @param capacity Buffer capacity in bytes, including the terminating NUL.
+     * @return Returns the required raw UTF-8 byte length when field_found=1, including zero for an empty stored
+     * field; a NULL buffer with zero capacity is a valid length query and a supplied buffer is NUL-terminated/truncated
+     * to capacity minus one. Returns 0 with field_found=0 when the item or requested built-in field is missing or the
+     * item is not a supported symbol/footprint. Returns -1 for invalid arguments/kind/UUID, foreign document/sheet,
+     * invalid frame, overlapping outputs, or wrong thread; errors leave outputs unchanged.
+     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     */
+    int32_t (*ui_document_get_builtin_field_value)(uint64_t editor_frame, const char* document_uuid,
+                                                   const char* sheet_path, const char* item_uuid, uint32_t field_kind,
+                                                   int32_t* field_found, char* buffer, uint32_t capacity);
+
 } KUA_EditorApi;
 
 /**
