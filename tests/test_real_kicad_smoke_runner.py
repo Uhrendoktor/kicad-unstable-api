@@ -94,8 +94,8 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
 
             def start_process(*args, **kwargs):
                 Path(kwargs["env"]["KUA_SMOKE_LOG"]).write_text(
-                    "initialize|editor=1|\\n"
-                    "sheet-path-control-ready|editor=1|path_count=7|shared_child_paths=2|nested_child_paths=4\\n",
+                    "initialize|editor=1|\n"
+                    "sheet-path-control-ready|editor=1|path_count=7|shared_child_paths=2|nested_child_paths=4\n",
                     encoding="utf-8",
                 )
                 return fake_process
