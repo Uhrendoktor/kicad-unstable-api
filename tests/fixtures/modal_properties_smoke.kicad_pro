@@ -46,7 +46,6 @@
         "diff_pair_width": 0.3,
         "line_style": 0,
         "microvia_diameter": 0.35,
-        "microvia_drill": 0.15,
         "name": "KUA_Test",
         "pcb_color": "rgba(0, 0, 0, 0.000)",
         "priority": 10,
