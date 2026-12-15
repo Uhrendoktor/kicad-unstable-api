@@ -380,6 +380,8 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 
 ### Native action descriptors
 
+The [C11 action-inventory example](../../examples/c/action-inventory/README.md) demonstrates bounded read-only enumeration in both primary editors. It prints copied names/groups and scalar metadata, and caps log output without caching action indices.
+
 The action list is obtained from the owning editor KIFACE through its existing virtual `GetActions()`
 forwarder, not from ACTION_MANAGER registry methods. Enumerate with `ui_action_get_count`, then copy
 each entry immediately with `ui_action_get_descriptor`. Null entries are skipped and duplicate native pointers
