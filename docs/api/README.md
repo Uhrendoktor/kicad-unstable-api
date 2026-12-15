@@ -36,6 +36,12 @@ callbacks is available in the
 It deliberately reports geometric candidates only; it does not claim exact
 visible/topmost hover identity.
 
+A read-only example for coalesced selected-item identity and bounds snapshots is
+available in the
+[C11 selection identity inspector](../../examples/c/selection-identity-inspector/README.md).
+It reports copied UUID/class/document/sheet values and does not expose native item
+pointers or individual TOOL_MANAGER selection events.
+
 ```cmake
 include(/path/to/kicad-unstable-api/cmake/KuaExtension.cmake)
 kua_add_extension(example_kua_extension SOURCES example_kua_extension.c)
