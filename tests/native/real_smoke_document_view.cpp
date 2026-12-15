@@ -972,13 +972,12 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uin
     const int32_t small_buffer = state.host->editor->ui_action_get_descriptor(
         editor_frame, 0, &small_buffer_descriptor, small_name, sizeof(small_name), small_group, sizeof(small_group));
 
-    KUA_UiActionDescriptor bad_size_descriptor{};
-    bad_size_descriptor.action_id = 999;
-    char bad_size_name[32] = "unchanged-name";
-    char bad_size_group[32] = "unchanged-group";
-    const int32_t bad_descriptor_size =
-        state.host->editor->ui_action_get_descriptor(editor_frame, 0, &bad_size_descriptor, bad_size_name,
-                                             sizeof(bad_size_name), bad_size_group, sizeof(bad_size_group));
+    char null_descriptor_name[32] = "unchanged-name";
+    char null_descriptor_group[32] = "unchanged-group";
+    const int32_t null_descriptor =
+        state.host->editor->ui_action_get_descriptor(editor_frame, 0, nullptr, null_descriptor_name,
+                                             sizeof(null_descriptor_name), null_descriptor_group,
+                                             sizeof(null_descriptor_group));
 
     KUA_UiActionDescriptor overlap_descriptor{};
     char overlapping_buffers[512] = "unchanged";
@@ -997,8 +996,8 @@ ActionDescriptorSmokeResult run_action_descriptor_smoke(SmokeRuntime& state, uin
         out_of_range == 0 && unchanged_descriptor.action_id == 777 && std::string(unchanged_name) == "unchanged-name" &&
         std::string(unchanged_group) == "unchanged-group" && small_buffer == -1 && small_name[0] == 'x' &&
         small_buffer_descriptor.action_id == 888 && std::string(small_group) == "unchanged-group" &&
-        bad_descriptor_size == -1 && bad_size_descriptor.action_id == 999 &&
-        std::string(bad_size_name) == "unchanged-name" && std::string(bad_size_group) == "unchanged-group" &&
+        null_descriptor == -1 && std::string(null_descriptor_name) == "unchanged-name" &&
+        std::string(null_descriptor_group) == "unchanged-group" &&
         overlapping_outputs == -1 && std::string(overlapping_buffers) == "unchanged" && invalid_count_handle == -1 &&
         invalid_descriptor_handle == -1 && std::string(invalid_name) == "unchanged-name" &&
         std::string(invalid_group) == "unchanged-group";
