@@ -103,9 +103,6 @@ This section is normative for the integer result returned by each listed host-ta
 | --- | --- |
 | `host->editor->ui_schematic_get_sheet_path_count` | Returns `1` and writes the full active-root schematic path count; returns `-1` for a null count pointer, invalid/stale editor frame, mismatched root document UUID, PCB Editor, or a call off the GUI thread. The count output is untouched on `-1`. |
 | `host->editor->ui_schematic_get_sheet_path_at` | Returns the required UTF-8 byte length excluding NUL, `0` for an out-of-range index without modifying the buffer, or `-1` for invalid arguments/handles, a mismatched root document UUID, PCB Editor, or a call off the GUI thread. A NULL buffer is valid only with zero capacity; a non-NULL buffer is NUL-terminated and truncated to capacity minus one. |
-| `host->editor->ui_project_get_net_class_count` | Return the count of explicit project net classes, including the default class; zero when no project settings are loaded. |
-| `host->editor->ui_project_get_net_class_name` | Copy the class name by zero-based index (default first, then native lexical order) using required-length and bounded UTF-8 buffer semantics. |
-| `host->editor->ui_project_get_net_class_properties` | Copy the class's explicit clearance, track/via/microvia and differential-pair dimensions as IU values; -1 means the property is not explicitly set. |
 
 
 ### Project net-class snapshots returning a count/byte length or `1`, `0`, `-1`
@@ -513,6 +510,9 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->editor->ui_schematic_get_current_sheet_path` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query. Returns `-1` for invalid buffers/handles, non-schematic editors, missing or ambiguous sheet-instance paths, or a wrong-thread call. |
 | `host->editor->ui_schematic_get_sheet_path_count` | Return the count of full Eeschema sheet-instance paths beneath the active root schematic; this is a fresh read-only snapshot and does not switch sheets. |
 | `host->editor->ui_schematic_get_sheet_path_at` | Copy one full KIID path by zero-based snapshot index; supports a required-length query and bounded UTF-8 copy, returns 0 without writes for an out-of-range index, and -1 for invalid scope/inputs/thread. |
+| `host->editor->ui_project_get_net_class_count` | Return the count of explicit project net classes, including the default class; zero when no project settings are loaded. |
+| `host->editor->ui_project_get_net_class_name` | Copy the class name by zero-based index (default first, then native lexical order) using required-length and bounded UTF-8 buffer semantics. |
+| `host->editor->ui_project_get_net_class_properties` | Copy the class's explicit clearance, track/via/microvia and differential-pair dimensions as IU values; -1 means the property is not explicitly set. |
 | `host->editor->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
 | `host->editor->ui_selection_get_count` | Return the active native selection count. |
 | `host->editor->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
