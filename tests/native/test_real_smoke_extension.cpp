@@ -234,8 +234,7 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
 {
     auto& state = runtime();
     if (!state.host || !state.host->editor || !state.host->editor->ui_document_get_identity ||
-        !state.host->editor->ui_schematic_get_sheet_path_count ||
-        !state.host->editor->ui_schematic_get_sheet_path_at) {
+        !state.host->editor->ui_schematic_get_sheet_path_count || !state.host->editor->ui_schematic_get_sheet_path_at) {
         record("native-ui-failed", context->editor_kind, "sheet-path-control-api-unavailable");
         return;
     }
