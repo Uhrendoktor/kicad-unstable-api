@@ -22,3 +22,9 @@ kua_add_extension(kua_c_capability_example
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"
     SOURCES capability_extension.c
 )
+
+add_subdirectory(canvas-candidate-inspector)
+
+add_subdirectory(selection-framing)
+
+add_subdirectory(selection-identity-inspector)
