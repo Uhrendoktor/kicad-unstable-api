@@ -176,6 +176,40 @@
     (pin "9" (uuid d65d010c-7651-488e-b233-acda7fe66349))
   )
 
+  (sheet (at 45.72 35.56) (size 25.4 12.7) (fields_autoplaced)
+    (stroke (width 0.1524) (type solid))
+    (fill (color 0 0 0 0.0000))
+    (uuid "a1b2c3d4-e5f6-47a8-91b2-c3d4e5f6a701")
+    (property "Sheetname" "Shared child A" (at 45.72 34.848400000000005 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom))
+    )
+    (property "Sheetfile" "sheet_paths_shared_child.kicad_sch" (at 45.72 48.8446 0)
+      (effects (font (size 1.27 1.27)) (justify left top))
+    )
+    (instances
+      (project "modal_properties_smoke"
+        (path "/776ab682-a66a-485f-8b01-1127e87612ac" (page "2"))
+      )
+    )
+  )
+
+  (sheet (at 45.72 76.2) (size 25.4 12.7) (fields_autoplaced)
+    (stroke (width 0.1524) (type solid))
+    (fill (color 0 0 0 0.0000))
+    (uuid "a1b2c3d4-e5f6-47a8-91b2-c3d4e5f6a702")
+    (property "Sheetname" "Shared child B" (at 45.72 75.4884 0)
+      (effects (font (size 1.27 1.27)) (justify left bottom))
+    )
+    (property "Sheetfile" "sheet_paths_shared_child.kicad_sch" (at 45.72 89.4846 0)
+      (effects (font (size 1.27 1.27)) (justify left top))
+    )
+    (instances
+      (project "modal_properties_smoke"
+        (path "/776ab682-a66a-485f-8b01-1127e87612ac" (page "4"))
+      )
+    )
+  )
+
   (sheet_instances
     (path "/" (page "1"))
   )

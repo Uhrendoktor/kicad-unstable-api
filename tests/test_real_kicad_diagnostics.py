@@ -42,6 +42,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "board_counts=1" if editor == "pcbnew" else "board_counts=-1",
         "item_class=1",
         "sheet_paths=1" if editor == "eeschema" else "sheet_paths=-1",
+        "sheet_path_fixture=1" if editor == "eeschema" else "sheet_path_fixture=-1",
         "item_bounds=1",
         "invalids=1",
     )
@@ -127,6 +128,18 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+
+    def test_rejects_missing_shared_sheet_hierarchy_fixture_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|sheet_path_fixture=1", "|sheet_path_fixture=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "sheet_path_fixture=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
