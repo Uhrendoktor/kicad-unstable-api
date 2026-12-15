@@ -195,9 +195,8 @@ void PanelState::on_parent_destroy(wxWindowDestroyEvent& event)
     std::snprintf(details, sizeof(details),
                   "borrowed_parent_stale=%d|parent_handler_revoked=%d|panel_handler_revoked=%d|"
                   "button_handler_revoked=%d|panel_destroy_seen=%d|state_removed=1",
-                  borrowed_parent_stale ? 1 : 0, parent_handler_revoked ? 1 : 0,
-                  panel_handler_revoked ? 1 : 0, button_handler_revoked ? 1 : 0,
-                  panel_destroy_seen ? 1 : 0);
+                  borrowed_parent_stale ? 1 : 0, parent_handler_revoked ? 1 : 0, panel_handler_revoked ? 1 : 0,
+                  button_handler_revoked ? 1 : 0, panel_destroy_seen ? 1 : 0);
     write_record("cpp-wx-parent-destroyed", editor_kind, details);
 
     const auto found = g_panels.find(parent_identity);
