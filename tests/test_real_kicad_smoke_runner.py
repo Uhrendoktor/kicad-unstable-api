@@ -136,6 +136,17 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertNotEqual(config_homes[0], config_homes[1])
         self.assertTrue(all(not home.exists() for home in config_homes))
 
+    def test_exact_source_workflow_runs_paired_cross_probe_smoke(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "native-loader.yml").read_text(encoding="utf-8")
+        smoke_step = workflow.split(
+            "name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown", 1
+        )[1].split(
+            "name: Validate native editor diagnostics and graceful KIFACE shutdown", 1
+        )[0]
+        self.assertIn("--paired-cross-probe", smoke_step)
+        self.assertIn("--graceful-exit", smoke_step)
+
+
     def test_native_ui_failure_record_stops_editor_wait_immediately(self) -> None:
         class FakeProcess:
             pid = 12345
