@@ -15,7 +15,10 @@ exported across the KIFACE boundary. The result is a current snapshot, not a
 durable set of indexes; query again after hierarchy edits.
 
 The example copies every path into its own local buffer. It retains no KiCad
-object pointers, sheet objects, or snapshot indexes after the callback.
+object pointers, sheet objects, or snapshot indexes after the callback. It runs
+from the editor-window-created callback, so queries happen on the owning editor
+GUI thread; PCB Editor emits an availability message and does not call the
+Eeschema-only functions.
 
 ## Build
 
