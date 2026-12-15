@@ -102,34 +102,41 @@ def _validate_cross_probe_schematic_netlist(
     netlist = netlist_path.read_text(encoding="utf-8", errors="replace")
     net_name = "KUA_XPROBE_NET"
     lines = netlist.splitlines()
-    start = next(
-        (
-            index
-            for index, line in enumerate(lines)
-            if line.lstrip().startswith("(net ")
-            and f'(name "{net_name}")' in line
-        ),
-        None,
-    )
-    if start is None:
-        discovered_names = re.findall(r'\(net \(code "[^"]+"\) \(name "([^"]+)"\)', netlist)
+    matching_block: str | None = None
+
+    # KiCad's kicadsexpr exporter writes net names and node fields on separate
+    # lines. Parse each balanced (net ...) block instead of assuming one-line
+    # formatting, which is not part of the exporter contract.
+    for index, line in enumerate(lines):
+        if not line.lstrip().startswith("(net"):
+            continue
+
+        depth = 0
+        block_lines: list[str] = []
+        for block_index in range(index, len(lines)):
+            block_line = lines[block_index]
+            block_lines.append(block_line)
+            depth += block_line.count("(") - block_line.count(")")
+            if depth == 0:
+                break
+
+        block = "\\n".join(block_lines)
+        name_match = re.search(r'\\(name\\s+"([^"]+)"\\)', block)
+        if name_match and name_match.group(1) == net_name:
+            matching_block = block
+            break
+
+    if matching_block is None:
+        discovered_names = re.findall(r'\\(name\\s+"([^"]+)"\\)', netlist)
         raise RuntimeError(
             f"Cross-probe schematic net {net_name!r} is absent from the native KiCad netlist; "
             f"exported names: {discovered_names}"
         )
 
-    depth = 0
-    end = None
-    for index in range(start, len(lines)):
-        depth += lines[index].count("(") - lines[index].count(")")
-        if depth == 0:
-            end = index
-            break
-    if end is None:
-        raise RuntimeError(f"Native KiCad netlist has an unterminated {net_name!r} net block.")
-
-    block = "\n".join(lines[start : end + 1])
-    nodes = re.findall(r'\(node \(ref "([^"]+)"\) \(pin "([^"]+)"', block)
+    nodes = re.findall(
+        r'\\(node\\s+\\(ref\\s+"([^"]+)"\\)\\s+\\(pin\\s+"([^"]+)"',
+        matching_block,
+    )
     references = sorted({reference for reference, _ in nodes})
     if len(nodes) < 2:
         raise RuntimeError(
