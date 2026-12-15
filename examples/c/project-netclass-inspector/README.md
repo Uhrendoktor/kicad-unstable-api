@@ -8,6 +8,8 @@ This example reads the explicit project net-class snapshot from the current prim
 
 Index zero is the default class; named classes follow the native map's lexical name order. Dimension value -1 means the property is not explicitly set.
 
+Query these operations synchronously on the editor GUI thread; each call resolves the live frame's owning project and returns copied values, so the example does not retain settings pointers.
+
 This is a read-only settings snapshot, not an effective-rule resolver. It does not return net-to-class assignments, pattern/composite classes, inherited or board-resolved values, setters, or a persistent NETCLASS handle. Values are copied during the GUI-thread call and may change after the project settings are edited or reloaded; query them again when needed.
 
 Build with:
