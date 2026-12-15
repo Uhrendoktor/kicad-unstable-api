@@ -561,6 +561,7 @@ The public header also defines:
 - `KUA_HostApi`: host-populated function table; `struct_size` bounds which appended entries the extension may read. `KUA_ExtensionApi` is extension-populated input; set its `struct_size` to `sizeof(KUA_ExtensionApi)` before returning the descriptor.
 - `KUA_UiActionDescriptor`: caller-sized output snapshot. Set `struct_size = sizeof(KUA_UiActionDescriptor)`; name and optional group name are returned separately in UTF-8 buffers. Reserved fields are zero.
 - `KUA_UiActionScope`, `KUA_UiActionFlags`, and `KUA_UiActionToolbarState`: copied native action metadata enumerations/bit masks. Icon IDs are KiCad build-specific numeric identifiers, not image data.
+- `KUA_UiDocumentFieldKind`: stable KUA identifiers for the built-in Reference, Value, Footprint, Datasheet and Description fields supported by `ui_document_get_builtin_field_value`; these are not KiCad `FIELD_T` ordinals.
 - `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
 ## Known limits
