@@ -238,12 +238,11 @@ def compiler_metadata(arguments: Sequence[str], directory: Path) -> dict[str, An
         target = os.environ.get("VSCMD_ARG_TGT_ARCH", platform.machine())
     else:
         for option in ("-dumpmachine", "-print-target-triple"):
-            result = subprocess.run(
-                [compiler, option], cwd=str(directory), check=False,
-                capture_output=True, text=True, encoding="utf-8", errors="replace"
-            )
-            if result.returncode == 0 and result.stdout.strip():
-                target = result.stdout.strip()
+            try:
+                target = run_output([compiler, option], directory)
+            except ConfigError:
+                continue
+            if target:
                 break
     if not target:
         target = platform.machine()
