@@ -27,6 +27,7 @@ void print_error(const std::string& socket, const std::string& stage, const std:
 
 bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_document)
 {
+    // GetSchematicNetlist may rebuild connectivity; run outside KiCad and record that caveat.
     const std::string socket_url = "ipc://" + socket.string();
     KICAD_API_CLIENT client(10000, true);
 
