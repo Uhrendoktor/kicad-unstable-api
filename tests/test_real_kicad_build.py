@@ -134,6 +134,16 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         proxy_undefined = "                 U _ZTI8wxWindow\n"
         self.assertEqual(build_proxy.unresolved_hidden_kicad_rtti(proxy_undefined), [])
 
+    def test_rejects_non_exported_schematic_field_method_imports(self) -> None:
+        proxy_undefined = (
+            "                 U _ZNK9SCH_SHEET8GetFieldE7FIELD_T\n"
+            "                 U _ZNK9SCH_SCREEN8GetFileNameEv\n"
+        )
+        self.assertEqual(
+            build_proxy.unresolved_hidden_kicad_methods(proxy_undefined),
+            ["_ZNK9SCH_SHEET8GetFieldE7FIELD_T"],
+        )
+
     def test_resolves_one_compile_command_for_source_file(self) -> None:
         entry = {"file": str(self.source_file), "directory": str(self.build_dir)}
         result = build_proxy.resolve_entry([entry], "eeschema/eeschema.cpp")
