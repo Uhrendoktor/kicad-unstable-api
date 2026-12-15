@@ -543,8 +543,8 @@ class DeferredSmokeTimer final : public wxTimer
                 now - m_last_progress_sample >= std::chrono::seconds(1)) {
                 char sample_details[768]{};
                 std::snprintf(sample_details, sizeof(sample_details),
-                              "attempts=%d|item_ready=%d|progress_wait_attempts=%d|%s", m_attempts,
-                              item_ready ? 1 : 0, m_progress_wait_attempts, progress_details);
+                              "attempts=%d|item_ready=%d|progress_wait_attempts=%d|%s", m_attempts, item_ready ? 1 : 0,
+                              m_progress_wait_attempts, progress_details);
                 record("native-ui-progress-sample", m_editor_kind, sample_details);
                 m_last_progress_sample = now;
             }
@@ -601,8 +601,8 @@ class DeferredSmokeTimer final : public wxTimer
 
             char failure_details[768]{};
             std::snprintf(failure_details, sizeof(failure_details),
-                          "attempts=%d|item_ready=%d|progress_wait_attempts=%d|%s", m_attempts,
-                          item_ready ? 1 : 0, m_progress_wait_attempts, progress_details);
+                          "attempts=%d|item_ready=%d|progress_wait_attempts=%d|%s", m_attempts, item_ready ? 1 : 0,
+                          m_progress_wait_attempts, progress_details);
             m_pending = false;
             m_finished = true;
             record("native-ui-failed", m_editor_kind, failure_details);
@@ -677,8 +677,7 @@ class DeferredSmokeTimer final : public wxTimer
             const wxScopedCharBuffer title_utf8 = title.utf8_str();
             const wxScopedCharBuffer message_utf8 = message.utf8_str();
             if (details && capacity > 0) {
-                std::snprintf(details, capacity,
-                              "class=%s|id=%d|name=%s|title=%s|message=%s|value=%d|range=%d|shown=1",
+                std::snprintf(details, capacity, "class=%s|id=%d|name=%s|title=%s|message=%s|value=%d|range=%d|shown=1",
                               class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
                               name_utf8.data() ? name_utf8.data() : "", title_utf8.data() ? title_utf8.data() : "",
                               message_utf8.data() ? message_utf8.data() : "", progress_value, progress_range);
