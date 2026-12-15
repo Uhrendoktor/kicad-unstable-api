@@ -947,40 +947,40 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const bool document_summary_ok = frame_window && sheet_path_ok && sheet_paths_ok && board_counts_ok &&
                                      document_summary_invalids_ok && item_class_lookup_ok && item_bounds_lookup_ok;
     char document_summary_details[3072]{};
-    std::snprintf(document_summary_details, sizeof(document_summary_details),
-                  "sheet_path=%d|sheet_paths=%d|sheet_path_fixture=%d|sheet_path_count_result=%d|sheet_path_count=%u|"
-                  "first_length=%d|first_read=%d|first_truncated=%d|first_path=%s|first_path_bytes=%zu|"
-                  "first_short=%02x,%02x|native_path_count=%zu|native_first_path=%s|native_paths_match=%d|"
-                  "sheet_paths_invalids=%d|board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
-                  "length=%d|read=%d|truncated=%d|missing=%d|malformed=%d|wrong_document=%d|wrong_sheet=%d|"
-                  "invalid_handle=%d|invalid_buffer=%d|invalids=%d|item_bounds=%d|bounds_has=%d|bounds_left=%.0f|"
-                  "bounds_top=%.0f|bounds_right=%.0f|bounds_bottom=%.0f|bounds_missing=%d|bounds_malformed=%d|"
-                  "bounds_wrong_document=%d|bounds_wrong_sheet=%d|bounds_bad_handle=%d|bounds_bad_output=%d|"
-                  "bounds_overlap=%d|bounds_invalids=%d",
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_paths_ok ? 1 : 0) : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (native_sheet_scope_fixture_ok ? 1 : 0) : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? sheet_path_count_result : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? sheet_path_count : 0,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_length : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_read : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_truncated : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path : "",
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? std::strlen(first_sheet_path) : 0,
-                  static_cast<unsigned int>(static_cast<unsigned char>(short_first_sheet_path[0])),
-                  static_cast<unsigned int>(static_cast<unsigned char>(short_first_sheet_path[1])),
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? native_sheet_path_count : 0,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? native_first_sheet_path : "",
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (native_sheet_paths_match ? 1 : 0) : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_invalids_ok ? 1 : 0) : -1,
-                  state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, item_class_lookup_ok ? 1 : 0,
-                  document_item_uuid.c_str(), document_item_class.c_str(), native_item_class, item_class_length,
-                  item_class_read, item_class_truncated, missing_item_class, malformed_item_uuid, wrong_document,
-                  wrong_sheet, invalid_handle, invalid_buffer, document_summary_invalids_ok ? 1 : 0,
-                  item_bounds_lookup_ok ? 1 : 0, item_bounds_has, item_bounds_left, item_bounds_top, item_bounds_right,
-                  item_bounds_bottom, item_bounds_missing, item_bounds_malformed, item_bounds_wrong_document,
-                  item_bounds_wrong_sheet, item_bounds_invalid_handle, item_bounds_invalid_output, item_bounds_overlap,
-                  item_bounds_invalids_ok ? 1 : 0);
+    std::snprintf(
+        document_summary_details, sizeof(document_summary_details),
+        "sheet_path=%d|sheet_paths=%d|sheet_path_fixture=%d|sheet_path_count_result=%d|sheet_path_count=%u|"
+        "first_length=%d|first_read=%d|first_truncated=%d|first_path=%s|first_path_bytes=%zu|"
+        "first_short=%02x,%02x|native_path_count=%zu|native_first_path=%s|native_paths_match=%d|"
+        "sheet_paths_invalids=%d|board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
+        "length=%d|read=%d|truncated=%d|missing=%d|malformed=%d|wrong_document=%d|wrong_sheet=%d|"
+        "invalid_handle=%d|invalid_buffer=%d|invalids=%d|item_bounds=%d|bounds_has=%d|bounds_left=%.0f|"
+        "bounds_top=%.0f|bounds_right=%.0f|bounds_bottom=%.0f|bounds_missing=%d|bounds_malformed=%d|"
+        "bounds_wrong_document=%d|bounds_wrong_sheet=%d|bounds_bad_handle=%d|bounds_bad_output=%d|"
+        "bounds_overlap=%d|bounds_invalids=%d",
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_paths_ok ? 1 : 0) : -1,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? (native_sheet_scope_fixture_ok ? 1 : 0) : -1,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? sheet_path_count_result : -1,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? sheet_path_count : 0,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_length : -1,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_read : -1,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_truncated : -1,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path : "",
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? std::strlen(first_sheet_path) : 0,
+        static_cast<unsigned int>(static_cast<unsigned char>(short_first_sheet_path[0])),
+        static_cast<unsigned int>(static_cast<unsigned char>(short_first_sheet_path[1])),
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? native_sheet_path_count : 0,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? native_first_sheet_path : "",
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? (native_sheet_paths_match ? 1 : 0) : -1,
+        state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_invalids_ok ? 1 : 0) : -1,
+        state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, item_class_lookup_ok ? 1 : 0,
+        document_item_uuid.c_str(), document_item_class.c_str(), native_item_class, item_class_length, item_class_read,
+        item_class_truncated, missing_item_class, malformed_item_uuid, wrong_document, wrong_sheet, invalid_handle,
+        invalid_buffer, document_summary_invalids_ok ? 1 : 0, item_bounds_lookup_ok ? 1 : 0, item_bounds_has,
+        item_bounds_left, item_bounds_top, item_bounds_right, item_bounds_bottom, item_bounds_missing,
+        item_bounds_malformed, item_bounds_wrong_document, item_bounds_wrong_sheet, item_bounds_invalid_handle,
+        item_bounds_invalid_output, item_bounds_overlap, item_bounds_invalids_ok ? 1 : 0);
     record(document_summary_ok ? "document-summary-ready" : "document-summary-failed", context->editor_kind,
            document_summary_details);
 
