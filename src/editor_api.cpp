@@ -387,12 +387,29 @@ bool collect_schematic_sheet_path_entries(SCH_SHEET* parent_sheet, SCH_SCREEN* p
     if (!active_screens->insert(parent_screen).second)
         return false;
 
-    // This is the same item-index traversal used by SCH_SCREEN::GetSheets().
-    // Preserve its order: it defines SCH_SHEET_PATH virtual page numbers.
+    // Match SCH_SCREEN::GetSheets(): collect sheet symbols, then order them
+    // left-to-right, top-to-bottom, with UUID as the deterministic tie-breaker.
+    // SCH_SHEET_LIST::BuildSheetList() uses this order for virtual page numbers.
+    std::vector<SCH_SHEET*> child_sheets;
     for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
-        auto* child_sheet = item ? static_cast<SCH_SHEET*>(item) : nullptr;
-        if (!child_sheet)
-            continue;
+        if (item)
+            child_sheets.push_back(static_cast<SCH_SHEET*>(item));
+    }
+
+    std::sort(child_sheets.begin(), child_sheets.end(), [](const SCH_SHEET* left, const SCH_SHEET* right) {
+        const VECTOR2I left_position = left->GetPosition();
+        const VECTOR2I right_position = right->GetPosition();
+
+        if (left_position.x != right_position.x)
+            return left_position.x < right_position.x;
+
+        if (left_position.y != right_position.y)
+            return left_position.y < right_position.y;
+
+        return left->m_Uuid < right->m_Uuid;
+    });
+
+    for (SCH_SHEET* child_sheet : child_sheets) {
 
         // Match SCH_SHEET_LIST::BuildSheetList()'s direct self-recursion guard.
         // SCH_SHEET::GetFileName() calls its non-exported GetField(FIELD_T);

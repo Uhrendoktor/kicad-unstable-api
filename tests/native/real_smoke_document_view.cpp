@@ -92,12 +92,28 @@ bool collect_native_schematic_paths(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_
     if (!active_screens->insert(parent_screen).second)
         return false;
 
-    // Keep KiCad's SCH_SCREEN::GetSheets() item-index order; this is the order
-    // SCH_SHEET_LIST::BuildSheetList() uses to assign virtual page numbers.
+    // Independently mirror SCH_SCREEN::GetSheets(): order sheet symbols
+    // left-to-right, top-to-bottom, with UUID as the deterministic tie-breaker.
+    std::vector<SCH_SHEET*> child_sheets;
     for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
-        auto* child_sheet = item ? static_cast<SCH_SHEET*>(item) : nullptr;
-        if (!child_sheet)
-            continue;
+        if (item)
+            child_sheets.push_back(static_cast<SCH_SHEET*>(item));
+    }
+
+    std::sort(child_sheets.begin(), child_sheets.end(), [](const SCH_SHEET* left, const SCH_SHEET* right) {
+        const VECTOR2I left_position = left->GetPosition();
+        const VECTOR2I right_position = right->GetPosition();
+
+        if (left_position.x != right_position.x)
+            return left_position.x < right_position.x;
+
+        if (left_position.y != right_position.y)
+            return left_position.y < right_position.y;
+
+        return left->m_Uuid < right->m_Uuid;
+    });
+
+    for (SCH_SHEET* child_sheet : child_sheets) {
 
         const SCH_FIELD* child_file_field = FindField(child_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
         const SCH_FIELD* parent_file_field = FindField(parent_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
