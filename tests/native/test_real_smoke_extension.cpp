@@ -561,12 +561,13 @@ class DeferredSmokeTimer final : public wxTimer
                 const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
                 auto* dialog = wxDynamicCast(window, wxDialog);
                 char window_details[320]{};
-                std::snprintf(window_details, sizeof(window_details),
-                              "index=%d|class=%s|id=%d|name=%s|shown=%d|shown_on_screen=%d|enabled=%d|deleting=%d|modal=%d",
-                              window_index, class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
-                              name_utf8.data() ? name_utf8.data() : "", window->IsShown() ? 1 : 0,
-                              window->IsShownOnScreen() ? 1 : 0, window->IsEnabled() ? 1 : 0,
-                              window->IsBeingDeleted() ? 1 : 0, dialog && dialog->IsModal() ? 1 : 0);
+                std::snprintf(
+                    window_details, sizeof(window_details),
+                    "index=%d|class=%s|id=%d|name=%s|shown=%d|shown_on_screen=%d|enabled=%d|deleting=%d|modal=%d",
+                    window_index, class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
+                    name_utf8.data() ? name_utf8.data() : "", window->IsShown() ? 1 : 0,
+                    window->IsShownOnScreen() ? 1 : 0, window->IsEnabled() ? 1 : 0, window->IsBeingDeleted() ? 1 : 0,
+                    dialog && dialog->IsModal() ? 1 : 0);
                 record("native-ui-top-level-window", m_editor_kind, window_details);
             }
 
