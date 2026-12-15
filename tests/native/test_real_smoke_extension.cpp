@@ -10,6 +10,8 @@
 #if defined(KUA_SMOKE_WITH_WX)
 #include <frame_type.h>
 #include <kiway.h>
+#include <pcb_base_frame.h>
+#include <sch_edit_frame.h>
 #include <kiway_player.h>
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
@@ -162,6 +164,224 @@ void schedule_graceful_exit(uint32_t editor_kind, wxWeakRef<wxWindow> weak_frame
     record("graceful-exit-deferred", editor_kind, details);
     g_graceful_exit_timer.Arm(editor_kind, weak_frame, delay_ms);
 }
+
+constexpr const char* kCrossProbeSmokeNet = "KUA_XPROBE_NET";
+
+class KuaSmokeCrossProbeTimer final : public wxTimer
+{
+  public:
+    void Arm(uint32_t editor_kind, const wxWeakRef<wxWindow>& weak_frame)
+    {
+        editor_kind_ = editor_kind;
+        weak_frame_ = weak_frame;
+        attempts_ = 0;
+        phase_ = 0;
+        selection_before_ = -1;
+        modified_before_ = -1;
+        StartOnce(250);
+    }
+
+    void Notify() override
+    {
+        if (!wxTheApp)
+            return;
+
+        wxWindow* window = weak_frame_.get();
+        auto& state = runtime();
+        if (!window || window->IsBeingDeleted() || !state.host || !state.host->ui_window_get_handle ||
+            !state.host->ui_cross_probe_highlight_net || !state.host->ui_selection_get_count ||
+            !state.host->ui_document_is_modified) {
+            fail("editor-or-host-unavailable");
+            return;
+        }
+
+        const uint64_t frame_handle = state.host->ui_window_get_handle(window);
+        if (!frame_handle) {
+            retry("frame-handle-unavailable");
+            return;
+        }
+
+        if (phase_ == 0) {
+            selection_before_ = state.host->ui_selection_get_count(frame_handle);
+            modified_before_ = state.host->ui_document_is_modified(frame_handle);
+            if (selection_before_ < 0 || modified_before_ < 0) {
+                fail("could-not-snapshot-selection-or-document-state");
+                return;
+            }
+
+            if (editor_kind_ == KUA_EDITOR_SCHEMATIC) {
+                const int32_t dispatched = state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                if (dispatched == 1) {
+                    record("cross-probe-forward-highlight-dispatched", editor_kind_, "result=1");
+                    phase_ = 1;
+                    attempts_ = 0;
+                } else {
+                    retry("forward-highlight-not-dispatched");
+                    return;
+                }
+            } else {
+                if (!pcb_net_is_highlighted(window)) {
+                    retry("waiting-for-schematic-highlight");
+                    return;
+                }
+
+                record("cross-probe-forward-highlight-observed", editor_kind_, "net=KUA_XPROBE_NET");
+                const int32_t dispatched = state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                if (dispatched == 1) {
+                    record("cross-probe-reverse-highlight-dispatched", editor_kind_, "result=1");
+                    phase_ = 1;
+                    attempts_ = 0;
+                } else {
+                    retry("reverse-highlight-not-dispatched");
+                    return;
+                }
+            }
+        } else if (editor_kind_ == KUA_EDITOR_SCHEMATIC && phase_ == 1) {
+            if (!schematic_net_is_highlighted(window)) {
+                // A standalone peer can register its IPC endpoint before its document
+                // finishes loading. Re-send while waiting so the first accepted request
+                // cannot be lost against an editor that has not loaded this board yet.
+                if (attempts_ != 0 && attempts_ % 4 == 0) {
+                    const int32_t redispatched =
+                        state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                    char details[64]{};
+                    std::snprintf(details, sizeof(details), "result=%d|attempt=%d", redispatched, attempts_);
+                    record("cross-probe-forward-highlight-retry", editor_kind_, details);
+                }
+                retry("waiting-for-board-to-highlight-schematic");
+                return;
+            }
+
+            record("cross-probe-reverse-highlight-observed", editor_kind_, "net=KUA_XPROBE_NET");
+            const int32_t cleared = state.host->ui_cross_probe_highlight_net(frame_handle, "");
+            if (cleared != 1) {
+                retry("clear-dispatch-to-board-failed");
+                return;
+            }
+
+            record("cross-probe-forward-clear-dispatched", editor_kind_, "result=1");
+            phase_ = 2;
+            attempts_ = 0;
+        } else if (editor_kind_ == KUA_EDITOR_PCB && phase_ == 1) {
+            if (pcb_net_is_highlighted(window)) {
+                retry("waiting-for-schematic-to-clear-board");
+                return;
+            }
+
+            record("cross-probe-forward-clear-observed", editor_kind_, "cleared=1");
+            const int32_t cleared = state.host->ui_cross_probe_highlight_net(frame_handle, "");
+            if (cleared != 1) {
+                retry("clear-dispatch-to-schematic-failed");
+                return;
+            }
+
+            record("cross-probe-reverse-clear-dispatched", editor_kind_, "result=1");
+            phase_ = 2;
+            attempts_ = 0;
+        } else if (editor_kind_ == KUA_EDITOR_SCHEMATIC && phase_ == 2) {
+            if (schematic_net_is_highlighted(window)) {
+                retry("waiting-for-board-to-clear-schematic");
+                return;
+            }
+
+            finish(window, frame_handle);
+            return;
+        } else if (editor_kind_ == KUA_EDITOR_PCB && phase_ == 2) {
+            if (pcb_net_is_highlighted(window)) {
+                retry("board-highlight-remained-after-clear");
+                return;
+            }
+
+            finish(window, frame_handle);
+            return;
+        }
+
+        StartOnce(250);
+    }
+
+  private:
+    // This inline SCH_EDIT_FRAME accessor is visible to the extension; do not call the hidden
+    // Eeschema NAVIGATION_QUERY implementation from the separately loaded smoke module.
+    bool schematic_net_is_highlighted(wxWindow* window) const
+    {
+        auto* frame = static_cast<SCH_EDIT_FRAME*>(window);
+        return frame->GetHighlightedConnection() == wxString::FromUTF8(kCrossProbeSmokeNet);
+    }
+
+    bool pcb_net_is_highlighted(wxWindow* window) const
+    {
+        auto* frame = static_cast<PCB_BASE_FRAME*>(window);
+        BOARD* board = frame->GetBoard();
+        if (!board || !board->IsHighLightNetON())
+            return false;
+
+        // BOARD::FindNet(wxString) is implemented inside the separately loaded
+        // PCB KIFACE and is not exported to extension modules. Use only inline
+        // accessors on the board's name map and NETINFO_ITEM identity here.
+        const auto& nets = board->GetNetInfo().NetsByName();
+        const auto net = nets.find(wxString::FromUTF8(kCrossProbeSmokeNet));
+        return net != nets.end() && net->second &&
+               board->GetHighLightNetCodes().find(net->second->GetNetCode()) != board->GetHighLightNetCodes().end();
+    }
+
+    void retry(const char* reason)
+    {
+        if (++attempts_ >= 240) {
+            fail(reason);
+            return;
+        }
+
+        StartOnce(250);
+    }
+
+    void fail(const char* reason)
+    {
+        char details[192]{};
+        std::snprintf(details, sizeof(details), "phase=%d|attempts=%d|reason=%s", phase_, attempts_, reason);
+        record("cross-probe-failed", editor_kind_, details);
+        Stop();
+        wxWeakRef<wxWindow> weak_frame = weak_frame_;
+        schedule_graceful_exit(editor_kind_, weak_frame, 1000);
+    }
+
+    void finish(wxWindow* window, uint64_t frame_handle)
+    {
+        const auto& state = runtime();
+        const int32_t selection_after = state.host->ui_selection_get_count(frame_handle);
+        const int32_t modified_after = state.host->ui_document_is_modified(frame_handle);
+        const bool no_document_or_selection_side_effects =
+            selection_after == selection_before_ && modified_after == modified_before_;
+        char details[192]{};
+        std::snprintf(
+            details, sizeof(details),
+            "phase=%d|selection_before=%d|selection_after=%d|modified_before=%d|modified_after=%d|side_effects=%d",
+            phase_, selection_before_, selection_after, modified_before_, modified_after,
+            no_document_or_selection_side_effects ? 1 : 0);
+        if (!no_document_or_selection_side_effects) {
+            fail("selection-or-document-state-changed");
+            return;
+        }
+
+        record("cross-probe-ready", editor_kind_, details);
+        Stop();
+        wxWeakRef<wxWindow> weak_frame(window);
+        schedule_graceful_exit(editor_kind_, weak_frame, 1000);
+    }
+
+    uint32_t editor_kind_{KUA_EDITOR_UNKNOWN};
+    wxWeakRef<wxWindow> weak_frame_;
+    int phase_{};
+    int attempts_{};
+    int32_t selection_before_{-1};
+    int32_t modified_before_{-1};
+};
+
+KuaSmokeCrossProbeTimer g_cross_probe_smoke_timer;
+
+void schedule_cross_probe_smoke(uint32_t editor_kind, const wxWeakRef<wxWindow>& weak_frame)
+{
+    g_cross_probe_smoke_timer.Arm(editor_kind, weak_frame);
+}
 #endif
 
 int initialize(const KUA_HostApi* host)
@@ -182,7 +402,7 @@ int initialize(const KUA_HostApi* host)
         !host->ui_view_get_viewport || !host->ui_view_refresh || !host->overlay_segment || !host->overlay_arc ||
         !host->overlay_polygon || !host->overlay_polyline || !host->overlay_bitmap_text ||
         !host->ui_view_set_layer_visible || !host->ui_view_set_layer_display_only || !host->ui_document_get_path ||
-        !host->ui_document_get_identity || !host->ui_document_get_item_class || !host->ui_document_get_item_bounds ||
+        !host->ui_document_get_identity || !host->ui_document_get_item_class || !host->ui_document_get_item_bounds || !host->ui_cross_probe_highlight_net ||
         !host->ui_document_is_modified || !host->ui_selection_set_item_selected || !host->ui_selection_clear ||
         !host->ui_view_set_scale || !host->ui_view_set_center || !host->ui_canvas_input_subscribe ||
         !host->ui_canvas_input_unsubscribe || !host->ui_action_get_count || !host->ui_action_get_descriptor ||
@@ -212,10 +432,21 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     auto& state = runtime();
     DocumentViewResult document_view = run_document_view_smoke(state, context);
     const ActionDescriptorSmokeResult actions = run_action_descriptor_smoke(state, document_view.frame_window);
-    // Exercise the real quasi-modal Properties dialogs before other smoke
-    // domains; all acceptance evidence comes from native editor behavior.
-    // domains create, float, or destroy AUI panes and auxiliary windows.
-    const ModalPropertiesSmokeResult modal = run_modal_properties_smoke(state, context, document_view.frame_window);
+    const char* paired_cross_probe = std::getenv("KUA_SMOKE_PAIRED_CROSS_PROBE");
+    const bool paired_cross_probe_mode = paired_cross_probe && std::strcmp(paired_cross_probe, "1") == 0;
+    const bool skip_pcb_modal_properties = paired_cross_probe_mode && context->editor_kind == KUA_EDITOR_PCB;
+    ModalPropertiesSmokeResult modal{};
+    if (skip_pcb_modal_properties) {
+        // Keep the paired-process test focused on IPC. The real modal Properties
+        // smoke is covered by the single-editor run; a second application window
+        // can steal platform double-click focus from PCB Editor under Xvfb.
+        record("modal-properties-skipped", context->editor_kind, "reason=paired-cross-probe-pcb-foreground-conflict");
+    } else {
+        // Exercise the real quasi-modal Properties dialogs before other smoke
+        // domains; all acceptance evidence comes from native editor behavior.
+        // domains create, float, or destroy AUI panes and auxiliary windows.
+        modal = run_modal_properties_smoke(state, context, document_view.frame_window);
+    }
     const WindowSmokeResult window_result = run_window_controls_smoke(state, document_view.frame_window);
     const AuiSmokeResult aui = run_aui_smoke(state, context, document_view.frame_window, window_result);
     const MenuSmokeResult menus = run_menu_smoke(state, context, document_view.frame_window);
@@ -253,6 +484,22 @@ void run_window_smoke_now(const KUA_EditorContext* context)
 
     char ui_details[5120]{};
     const bool frame_window_valid = document_view.frame_window != 0;
+    const bool modal_ok =
+        skip_pcb_modal_properties ||
+        (modal.item_found && modal.observer_registered && modal.first_click_selection_count == 1 &&
+         modal.first_click_contains_target && modal.first_click_target_selected && modal.second_click_timer_started &&
+         modal.second_click_callback_entered && modal.second_click_canvas_available &&
+         modal.second_click_mouse_click_sent && modal.second_click_event_filter_seen &&
+         modal.second_click_event_object_is_gl_child && modal.second_click_event_position_matched &&
+         modal.second_click_parent_monitor_registered && modal.second_click_parent_event_seen &&
+         modal.second_click_parent_event_is_gl_child && modal.second_click_parent_event_position_matched &&
+         modal.second_click_parent_monitor_removed && modal.dialog_seen && modal.dialog_class_matched &&
+         modal.top_level_dialog_found && modal.notebook_found && modal.notebook_identity_matched &&
+         modal.close_timer_started && modal.close_quasi_modal_observed && modal.close_end_dialog_shim_called &&
+         modal.page_added > 0 && modal.page_count_after == modal.page_count_before + 1 &&
+         modal.page_selection == modal.page_count_before && modal.page_label_matched && modal.restored_selection > 0 &&
+         modal.dialog_destroyed && !modal.watchdog_fired && modal.dialog_stale == -1 && modal.notebook_stale == -1 &&
+         modal.page_stale == -1 && modal.observer_removed > 0 && modal.fixture_selection_preserved);
     const bool ui_ok =
         frame_window_valid && actions.ok && document_view.document_ops_ok && document_view.document_identity_ok &&
         document_view.selection_mutation_ok && document_view.document_focus_ok &&
@@ -273,21 +520,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
         aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
         menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
-        canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0) &&
-        modal.item_found && modal.observer_registered && modal.first_click_selection_count == 1 &&
-        modal.first_click_contains_target && modal.first_click_target_selected && modal.second_click_timer_started &&
-        modal.second_click_callback_entered && modal.second_click_canvas_available &&
-        modal.second_click_mouse_click_sent && modal.second_click_event_filter_seen &&
-        modal.second_click_event_object_is_gl_child && modal.second_click_event_position_matched &&
-        modal.second_click_parent_monitor_registered && modal.second_click_parent_event_seen &&
-        modal.second_click_parent_event_is_gl_child && modal.second_click_parent_event_position_matched &&
-        modal.second_click_parent_monitor_removed && modal.dialog_seen && modal.dialog_class_matched &&
-        modal.top_level_dialog_found && modal.notebook_found && modal.notebook_identity_matched &&
-        modal.close_timer_started && modal.close_quasi_modal_observed && modal.close_end_dialog_shim_called &&
-        modal.page_added > 0 && modal.page_count_after == modal.page_count_before + 1 &&
-        modal.page_selection == modal.page_count_before && modal.page_label_matched && modal.restored_selection > 0 &&
-        modal.dialog_destroyed && !modal.watchdog_fired && modal.dialog_stale == -1 && modal.notebook_stale == -1 &&
-        modal.page_stale == -1 && modal.observer_removed > 0 && modal.fixture_selection_preserved;
+        canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0) && modal_ok;
 
     std::snprintf(
         ui_details, sizeof(ui_details),
@@ -432,7 +665,11 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     if (ui_ok && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
         const uint32_t editor_kind = context->editor_kind;
         wxWeakRef<wxWindow> weak_frame(static_cast<wxWindow*>(context->frame));
-        schedule_graceful_exit(editor_kind, weak_frame);
+        const char* paired_cross_probe = std::getenv("KUA_SMOKE_PAIRED_CROSS_PROBE");
+        if (paired_cross_probe && std::strcmp(paired_cross_probe, "1") == 0)
+            schedule_cross_probe_smoke(editor_kind, weak_frame);
+        else
+            schedule_graceful_exit(editor_kind, weak_frame);
     }
 #endif
 }

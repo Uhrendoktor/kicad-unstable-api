@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 185 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 186 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -145,6 +145,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->ui_document_focus_item` | Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
 | `host->ui_document_focus_items` | Returns 1 after fitting the union of all requested item bounds and refreshing the view; returns 0 when any well-formed item UUID is not found or any item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
 | `host->ui_canvas_query_unique_item_candidate` | Returns 1 and copies identity/layer/bounds when exactly one geometric candidate matches; returns 0 when no candidate matches; returns 2 and writes only candidate_count when multiple candidates match; returns -1 for invalid/non-finite/out-of-range inputs, negative accuracy, invalid handle/thread, output overlap, or insufficient output buffers. On -1, no output is modified. |
+| `host->ui_cross_probe_highlight_net` | Returns 1 for remote CPS_OK in standalone mode or successful KIWAY dispatch in project mode; returns -1 for a null/overlong/malformed name, invalid/stale/non-primary frame, unavailable peer/transport, failed serialization, or a call off the GUI thread. This function does not use 0. |
 | `host->ui_action_get_count` | Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the GUI thread. |
 | `host->ui_action_get_descriptor` | Returns 1 after copying one descriptor and both UTF-8 strings, 0 when the index is outside the current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs, insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on failure. |
 
@@ -546,6 +547,7 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 | `host->ui_canvas_input_subscribe` | Subscribe to synchronous pointer and keyboard events targeted at the editor's GAL canvas subtree; callbacks receive copied screen, canvas-client and world-space coordinates, and return exactly 1 to consume or another value to pass through. |
 | `host->ui_canvas_input_unsubscribe` | Remove a canvas input subscription token; editor/canvas destruction and frame close also remove subscriptions. |
 | `host->ui_canvas_query_unique_item_candidate` | Query one world-space point with native GAL spatial candidates and EDA_ITEM geometry tests; return copied identity only for one unique geometric candidate, report overlap counts without choosing an unverified topmost object. This is not guaranteed visible/topmost picking because private per-item hidden state and same-layer draw ordering are not exposed by KiCad's public VIEW API. |
+| `host->ui_cross_probe_highlight_net` | Request native single-net highlight or clear in the counterpart editor using KiCad's typed `HighlightNets` route. An empty UTF-8 name clears highlight. Standalone success confirms a remote `CPS_OK`; project-manager success confirms dispatch only, not remote application. The destination editor's own auto-highlight preference remains authoritative. |
 
 ## Structs and enums
 
