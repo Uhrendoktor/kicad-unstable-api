@@ -137,6 +137,7 @@ int main(void)
     core.log = test_log;
     dispatch.post_to_gui = NULL;
     editor_api.ui_document_get_item_bounds = test_document_get_item_bounds;
+    editor_api.ui_document_get_builtin_field_value = test_builtin_field_value;
     graphics_api.ui_canvas_query_unique_item_candidate = test_canvas_query_unique_item_candidate;
 
     host.abi_version = KUA_EXTENSION_ABI_V1;
