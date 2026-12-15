@@ -1064,6 +1064,7 @@ typedef struct KUA_EditorApi
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
      * @return Number of available project net classes, zero when no project net settings
      * are loaded, or -1 for an invalid frame, unavailable KIWAY, or calling-thread violation.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
      */
     int32_t (*ui_project_get_net_class_count)(uint64_t editor_frame);
     /**
@@ -1093,6 +1094,7 @@ typedef struct KUA_EditorApi
      * @param properties Required output structure receiving copied scalar values.
      * @return 1 on success, 0 for an out-of-range index or unavailable project settings,
      * or -1 for a null output, invalid frame/KIWAY, or calling-thread violation.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
      */
     int32_t (*ui_project_get_net_class_properties)(uint64_t editor_frame, uint32_t index,
                                                    KUA_NetClassProperties* properties);
