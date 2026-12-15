@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 #include <chrono>
+#include <algorithm>
+#include <climits>
 #if defined(__linux__)
 #include <execinfo.h>
 #endif
@@ -498,6 +500,7 @@ class DeferredSmokeTimer final : public wxTimer
 
         wxWindow* frame = m_frame.get();
         if (!frame || frame->IsBeingDeleted()) {
+            clear_progress_dialog_observer();
             m_pending = false;
             m_finished = true;
             record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-before-document-ready");
@@ -528,6 +531,7 @@ class DeferredSmokeTimer final : public wxTimer
         // before borrowing any KiCad frame, canvas or screen pointers.
         frame = m_frame.get();
         if (!frame || frame->IsBeingDeleted()) {
+            clear_progress_dialog_observer();
             m_pending = false;
             m_finished = true;
             record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-during-startup-idle");
@@ -589,9 +593,8 @@ class DeferredSmokeTimer final : public wxTimer
             if (remaining.count() > 0) {
                 char paused_details[256]{};
                 std::snprintf(paused_details, sizeof(paused_details),
-                              "timer_paused=1|deadline_watchdog_ms=%lld|dialog=%s",
-                              static_cast<long long>(remaining.count()),
-                              progress_dialog ? progress_dialog->GetClassInfo()->GetClassName() : "unavailable");
+                              "timer_paused=1|deadline_watchdog_ms=%lld|dialog_found=%d",
+                              static_cast<long long>(remaining.count()), progress_dialog ? 1 : 0);
                 record("native-ui-progress-poll-paused", m_editor_kind, paused_details);
                 StartOnce(static_cast<int>(std::min<int64_t>(remaining.count(), INT_MAX)));
                 return;
