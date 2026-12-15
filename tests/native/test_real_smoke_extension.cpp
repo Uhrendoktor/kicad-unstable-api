@@ -6,6 +6,9 @@
 #include <string>
 #include <vector>
 #include <chrono>
+#if defined(__linux__)
+#include <execinfo.h>
+#endif
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <frame_type.h>
@@ -541,7 +544,14 @@ class DeferredSmokeTimer final : public wxTimer
             const auto now = std::chrono::steady_clock::now();
             if (m_last_progress_sample.time_since_epoch().count() == 0 ||
                 now - m_last_progress_sample >= std::chrono::seconds(1)) {
-                char sample_details[1024]{};
+                if (!m_stack_sampled) {
+                    char stack_details[1536]{};
+                    capture_progress_stack(stack_details, sizeof(stack_details));
+                    record("native-ui-progress-stack", m_editor_kind, stack_details);
+                    m_stack_sampled = true;
+                }
+
+                char sample_details[2048]{};
                 std::snprintf(sample_details, sizeof(sample_details),
                               "attempts=%d|item_ready=%d|hierarchy_ready=%d|progress_wait_attempts=%d|%s|%s",
                               m_attempts, item_ready ? 1 : 0, hierarchy_ready ? 1 : 0, m_progress_wait_attempts,
@@ -623,6 +633,43 @@ class DeferredSmokeTimer final : public wxTimer
     }
 
   private:
+    void capture_progress_stack(char* details, size_t capacity) const
+    {
+        if (!details || capacity == 0)
+            return;
+
+#if defined(__linux__)
+        void* frames[20]{};
+        const int frame_count = backtrace(frames, static_cast<int>(std::size(frames)));
+        char** symbols = frame_count > 0 ? backtrace_symbols(frames, frame_count) : nullptr;
+        size_t used = 0;
+
+        for (int index = 0; index < frame_count && used < capacity; ++index) {
+            char frame[192]{};
+            const char* symbol = symbols && symbols[index] ? symbols[index] : "unresolved";
+            std::snprintf(frame, sizeof(frame), "%s%d:%s", index == 0 ? "" : ";", index, symbol);
+
+            for (char* character = frame; *character; ++character) {
+                if (*character == '|')
+                    *character = '/';
+                else if (*character == '\\n' || *character == '\\r')
+                    *character = ' ';
+            }
+
+            const size_t remaining = capacity - used;
+            const size_t frame_length = std::strlen(frame);
+            const size_t copy_length = std::min(frame_length, remaining - 1);
+            std::memcpy(details + used, frame, copy_length);
+            used += copy_length;
+            details[used] = '\\0';
+        }
+
+        std::free(symbols);
+#else
+        std::snprintf(details, capacity, "native stack capture unavailable on this platform");
+#endif
+    }
+
     bool visible_load_progress_dialog(char* details, size_t capacity) const
     {
         for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
@@ -782,6 +829,7 @@ class DeferredSmokeTimer final : public wxTimer
     int m_progress_wait_attempts{};
     bool m_progress_wait_announced{};
     std::chrono::steady_clock::time_point m_last_progress_sample{};
+    bool m_stack_sampled{};
     bool m_pending{};
     bool m_finished{};
 };
