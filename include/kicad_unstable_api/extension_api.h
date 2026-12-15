@@ -700,41 +700,6 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     /**
-     * @brief Count the full Eeschema sheet-instance paths beneath the active root schematic.
-     * @details Reconstructs the flattened path snapshot from native SCH_SCREEN/SCH_SHEET instance records. It visits
-     * child sheet symbols in KiCad's SCH_SCREEN::GetSheets() X/Y/UUID order and sorts by native page-number ordering,
-     * preserving distinct paths when several sheet instances share one SCH_SCREEN. Internal SCHEMATIC::Hierarchy()
-     * and SCH_SHEET_LIST methods are not exported across the KIFACE boundary and are not called. This is a read-only
-     * snapshot: it does not switch the active sheet or modify document, view or selection state. The root document
-     * UUID must match the active schematic. Eeschema only; PCB Editor returns -1.
-     * @param editor_frame Live primary Eeschema frame handle.
-     * @param document_uuid Root schematic UUID returned by ui_document_get_identity.
-     * @param count Required output pointer receiving the number of full sheet-instance paths; untouched on error.
-     * @return Returns 1 and writes count on success, or -1 for null/invalid arguments, a mismatched document,
-     * unavailable frame, PCB Editor, or a calling-thread violation; on -1, count is untouched.
-     * @example examples/c/schematic-sheet-paths/sheet_paths.c
-     */
-    int32_t (*ui_schematic_get_sheet_path_count)(uint64_t editor_frame, const char* document_uuid, uint32_t* count);
-    /**
-     * @brief Copy one Eeschema sheet-instance path by its zero-based snapshot index.
-     * @details Uses the same source-backed reconstruction and ordering as ui_schematic_get_sheet_path_count. A NULL
-     * buffer with zero capacity is a valid required-length query. A supplied buffer is UTF-8, NUL-terminated and
-     * truncated to capacity minus one. The index is scoped to the current hierarchy snapshot and is not durable across
-     * hierarchy edits. This is read-only and does not switch the active sheet or modify document, view or selection.
-     * Internal SCHEMATIC::Hierarchy() and SCH_SHEET_LIST methods are not exported across the KIFACE boundary.
-     * @param editor_frame Live primary Eeschema frame handle.
-     * @param document_uuid Root schematic UUID returned by ui_document_get_identity.
-     * @param index Zero-based index in the current reconstructed path snapshot.
-     * @param buffer Receives the full KIID path as UTF-8; may be NULL only when capacity is zero.
-     * @param capacity Size of buffer in bytes, including the terminating NUL.
-     * @return Returns the required UTF-8 byte length excluding NUL, 0 for an out-of-range index without modifying
-     * the buffer, or -1 for null/invalid arguments, a mismatched document, unavailable frame, PCB Editor, or a
-     * calling-thread violation.
-     * @example examples/c/schematic-sheet-paths/sheet_paths.c
-     */
-    int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
-                                              char* buffer, uint32_t capacity);
-    /**
      * @brief Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -1026,6 +991,41 @@ typedef struct KUA_EditorApi
     int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                            const char* item_uuid, int32_t* has_bounds, double* left, double* top,
                                            double* right, double* bottom);
+    /**
+     * @brief Count the full Eeschema sheet-instance paths beneath the active root schematic.
+     * @details Reconstructs the flattened path snapshot from native SCH_SCREEN/SCH_SHEET instance records. It visits
+     * child sheet symbols in KiCad's SCH_SCREEN::GetSheets() X/Y/UUID order and sorts by native page-number ordering,
+     * preserving distinct paths when several sheet instances share one SCH_SCREEN. Internal SCHEMATIC::Hierarchy()
+     * and SCH_SHEET_LIST methods are not exported across the KIFACE boundary and are not called. This is a read-only
+     * snapshot: it does not switch the active sheet or modify document, view or selection state. The root document
+     * UUID must match the active schematic. Eeschema only; PCB Editor returns -1.
+     * @param editor_frame Live primary Eeschema frame handle.
+     * @param document_uuid Root schematic UUID returned by ui_document_get_identity.
+     * @param count Required output pointer receiving the number of full sheet-instance paths; untouched on error.
+     * @return Returns 1 and writes count on success, or -1 for null/invalid arguments, a mismatched document,
+     * unavailable frame, PCB Editor, or a calling-thread violation; on -1, count is untouched.
+     * @example examples/c/schematic-sheet-paths/sheet_paths.c
+     */
+    int32_t (*ui_schematic_get_sheet_path_count)(uint64_t editor_frame, const char* document_uuid, uint32_t* count);
+    /**
+     * @brief Copy one Eeschema sheet-instance path by its zero-based snapshot index.
+     * @details Uses the same source-backed reconstruction and ordering as ui_schematic_get_sheet_path_count. A NULL
+     * buffer with zero capacity is a valid required-length query. A supplied buffer is UTF-8, NUL-terminated and
+     * truncated to capacity minus one. The index is scoped to the current hierarchy snapshot and is not durable across
+     * hierarchy edits. This is read-only and does not switch the active sheet or modify document, view or selection.
+     * Internal SCHEMATIC::Hierarchy() and SCH_SHEET_LIST methods are not exported across the KIFACE boundary.
+     * @param editor_frame Live primary Eeschema frame handle.
+     * @param document_uuid Root schematic UUID returned by ui_document_get_identity.
+     * @param index Zero-based index in the current reconstructed path snapshot.
+     * @param buffer Receives the full KIID path as UTF-8; may be NULL only when capacity is zero.
+     * @param capacity Size of buffer in bytes, including the terminating NUL.
+     * @return Returns the required UTF-8 byte length excluding NUL, 0 for an out-of-range index without modifying
+     * the buffer, or -1 for null/invalid arguments, a mismatched document, unavailable frame, PCB Editor, or a
+     * calling-thread violation.
+     * @example examples/c/schematic-sheet-paths/sheet_paths.c
+     */
+    int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
+                                              char* buffer, uint32_t capacity);
 } KUA_EditorApi;
 
 /**
