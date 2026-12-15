@@ -71,6 +71,7 @@ struct State
     int notified_id{};
     PGM_BASE* notified_program{};
     KIWAY* notified_kiway{};
+    bool notified_standalone{};
 };
 State g;
 TOOL_ACTION g_action_one;
@@ -208,13 +209,14 @@ void initialize_extensions(PGM_BASE* p, KIWAY* k)
 }
 void shutdown_extensions() { ++g.shutdown_count; }
 void notify_extensions_reset() { ++g.reset_count; }
-void notify_editor_window_created(wxWindow* w, int id, PGM_BASE* p, KIWAY* k)
+void notify_editor_window_created(wxWindow* w, int id, PGM_BASE* p, KIWAY* k, bool standalone)
 {
     ++g.window_count;
     g.notified_window = w;
     g.notified_id = id;
     g.notified_program = p;
     g.notified_kiway = k;
+    g.notified_standalone = standalone;
 }
 } // namespace kua::proxy_internal
 int main()
@@ -270,7 +272,7 @@ int main()
     check(g.create_parent == &parent && g.create_id == 123 && g.create_kiway == &kiway && g.create_bits == 5,
           "window arguments mismatch");
     check(g.window_count == 1 && g.notified_window == &frame && g.notified_id == 123 &&
-              g.notified_program == &program && g.notified_kiway == &kiway,
+              g.notified_program == &program && g.notified_kiway == &kiway && g.notified_standalone,
           "window notification mismatch");
     g.window_result = nullptr;
     check(iface->CreateKiWindow(&parent, 124, &kiway, 6) == nullptr && g.window_count == 1,

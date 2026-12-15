@@ -1026,6 +1026,24 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
                                               char* buffer, uint32_t capacity);
+    /**
+     * @brief Highlight one native net in the counterpart primary editor, or clear its highlight.
+     * @details Uses KiCad's native HighlightNets cross-probe command. In standalone mode the request is sent through
+     * KiCad's configured IPC cross-probe client; in project-manager mode it is dispatched through the owning KIWAY.
+     * A non-empty UTF-8 net name requests highlight and an empty string requests clear. The operation does not
+     * change selection, document contents, modified state, active tool or undo history. This API is frame-scoped:
+     * it targets the counterpart primary Eeschema/PCB Editor belonging to the same KiCad instance. It does not
+     * perform cross-probe object selection or report whether the receiving editor actually applied the highlight.
+     * In standalone mode, 1 means the native IPC client accepted/sent the request. In project-manager mode, 1
+     * means KIWAY mail was dispatched to an existing counterpart player; KIWAY mail is fire-and-forget. It is not
+     * remote application acknowledgement.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param net_name NUL-terminated UTF-8 native net name; empty requests clear-highlight. Maximum 4096 bytes.
+     * @return Returns 1 when the native request is accepted/dispatched, or -1 for invalid UTF-8/length, an invalid
+     * frame/thread, no live counterpart player, unavailable standalone IPC, packing failure or dispatch exception.
+     * @example examples/c/cross-probe-highlight/cross_probe_highlight.c
+     */
+    int32_t (*ui_cross_probe_highlight_net)(uint64_t editor_frame, const char* net_name);
 } KUA_EditorApi;
 
 /**

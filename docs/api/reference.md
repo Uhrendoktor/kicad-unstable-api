@@ -2,7 +2,7 @@
 
 This reference describes the fixed-layout `KUA_HostApi` root descriptor and its capability tables in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and field order. `abi_version` selects the complete fixed v1 layout; a NULL capability pointer means that capability is unavailable. Fixed v1 structures do not use blanket `struct_size` checks. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 188 capability operations in `KUA_EXTENSION_ABI_V1`, grouped into Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables. The ABI version selects the complete v1 layout; optional capabilities are represented by NULL table pointers. Do not reinterpret a different ABI version as v1.
+**Current surface:** 189 capability operations in `KUA_EXTENSION_ABI_V1`, grouped into Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables. The ABI version selects the complete v1 layout; optional capabilities are represented by NULL table pointers. Do not reinterpret a different ABI version as v1.
 
 ## Common contract
 
@@ -103,6 +103,7 @@ This section is normative for the integer result returned by each listed host-ta
 | --- | --- |
 | `host->editor->ui_schematic_get_sheet_path_count` | Returns `1` and writes the full active-root schematic path count; returns `-1` for a null count pointer, invalid/stale editor frame, mismatched root document UUID, PCB Editor, or a call off the GUI thread. The count output is untouched on `-1`. |
 | `host->editor->ui_schematic_get_sheet_path_at` | Returns the required UTF-8 byte length excluding NUL, `0` for an out-of-range index without modifying the buffer, or `-1` for invalid arguments/handles, a mismatched root document UUID, PCB Editor, or a call off the GUI thread. A NULL buffer is valid only with zero capacity; a non-NULL buffer is NUL-terminated and truncated to capacity minus one. |
+| `host->editor->ui_cross_probe_highlight_net` | Returns `1` when the native HighlightNets request is accepted by the standalone IPC client or dispatched through the owning KIWAY; this is not remote application acknowledgement. Returns `-1` for a null/invalid UTF-8/overlong net name, invalid frame/thread, no live counterpart player, unavailable IPC, message packing failure or dispatch exception. An empty UTF-8 string requests clear-highlight. |
 
 ### Bounded UTF-8 output returning `1` or `-1`
 
@@ -501,6 +502,7 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->editor->ui_schematic_get_current_sheet_path` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query. Returns `-1` for invalid buffers/handles, non-schematic editors, missing or ambiguous sheet-instance paths, or a wrong-thread call. |
 | `host->editor->ui_schematic_get_sheet_path_count` | Return the count of full Eeschema sheet-instance paths beneath the active root schematic; this is a fresh read-only snapshot and does not switch sheets. |
 | `host->editor->ui_schematic_get_sheet_path_at` | Copy one full KIID path by zero-based snapshot index; supports a required-length query and bounded UTF-8 copy, returns 0 without writes for an out-of-range index, and -1 for invalid scope/inputs/thread. |
+| `host->editor->ui_cross_probe_highlight_net` | Ask the counterpart primary editor to highlight one native net, or clear its highlight with an empty string. Uses KiCad's native HighlightNets transport, does not alter selection/document/undo state, and reports request acceptance/dispatch rather than remote application. |
 | `host->editor->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
 | `host->editor->ui_selection_get_count` | Return the active native selection count. |
 | `host->editor->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
