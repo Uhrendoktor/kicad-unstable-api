@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
@@ -190,34 +191,54 @@ int main(void)
     extension.extension_id = "org.example.c-abi-test";
     extension.initialize = test_initialize;
 
-    if (extension.initialize(&host) != 1)
+    if (extension.initialize(&host) != 1) {
+        (void)fprintf(stderr, "c_extension_api_header: extension initialize failed\\n");
         return 1;
+    }
 
     host.core->log(3, "C11 capability-table test");
-    if (!g_log_called)
+    if (!g_log_called) {
+        (void)fprintf(stderr, "c_extension_api_header: core log callback was not invoked\\n");
         return 2;
+    }
 
-    if (editor.editor_kind != KUA_EDITOR_SCHEMATIC || editor.editor_window != UINT64_C(0x1020304050607080))
+    if (editor.editor_kind != KUA_EDITOR_SCHEMATIC || editor.editor_window != UINT64_C(0x1020304050607080)) {
+        (void)fprintf(stderr, "c_extension_api_header: editor context fields mismatch\\n");
         return 3;
+    }
 
     if (host.editor != &editor_api || host.editor->ui_document_get_item_bounds == NULL ||
         host.editor->ui_project_get_net_class_count == NULL || host.editor->ui_project_get_net_class_name == NULL ||
         host.editor->ui_project_get_net_class_properties == NULL ||
-        host.graphics != &graphics_api || host.graphics->ui_canvas_query_unique_item_candidate == NULL)
+        host.graphics != &graphics_api || host.graphics->ui_canvas_query_unique_item_candidate == NULL) {
+        (void)fprintf(stderr, "c_extension_api_header: capability table pointer missing\\n");
         return 4;
+    }
     {
         KUA_NetClassProperties default_class = {0};
         KUA_NetClassProperties named_class = {0};
         char name[32] = {0};
-        if (host.editor->ui_project_get_net_class_count(editor.editor_window) != 2 ||
-            host.editor->ui_project_get_net_class_name(editor.editor_window, 0, name, sizeof(name)) != 7 ||
-            strcmp(name, "Default") != 0 ||
-            host.editor->ui_project_get_net_class_name(editor.editor_window, 1, NULL, 0) != 8 ||
-            host.editor->ui_project_get_net_class_properties(editor.editor_window, 0, &default_class) != 1 ||
-            host.editor->ui_project_get_net_class_properties(editor.editor_window, 1, &named_class) != 1 ||
+        const int32_t net_class_count = host.editor->ui_project_get_net_class_count(editor.editor_window);
+        const int32_t default_name_length =
+            host.editor->ui_project_get_net_class_name(editor.editor_window, 0, name, sizeof(name));
+        const int32_t named_name_length = host.editor->ui_project_get_net_class_name(editor.editor_window, 1, NULL, 0);
+        const int32_t default_properties_result =
+            host.editor->ui_project_get_net_class_properties(editor.editor_window, 0, &default_class);
+        const int32_t named_properties_result =
+            host.editor->ui_project_get_net_class_properties(editor.editor_window, 1, &named_class);
+
+        if (net_class_count != 2 || default_name_length != 7 || strcmp(name, "Default") != 0 ||
+            named_name_length != 8 || default_properties_result != 1 || named_properties_result != 1 ||
             default_class.is_default != 1 || named_class.is_default != 0 ||
-            default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000)
+            default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000) {
+            (void)fprintf(stderr,
+                          "c_extension_api_header: net-class snapshot mismatch count=%d default-name=%d named-name=%d "
+                          "default-props=%d named-props=%d is-default=%d/%d clearance=%d/%d\\n",
+                          net_class_count, default_name_length, named_name_length, default_properties_result,
+                          named_properties_result, default_class.is_default, named_class.is_default,
+                          default_class.clearance_iu, named_class.clearance_iu);
             return 7;
+        }
     }
 
     if (host.windows != NULL)
