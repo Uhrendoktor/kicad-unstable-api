@@ -466,12 +466,25 @@ bool build_schematic_sheet_path_snapshot(SCH_SHEET* root_sheet, const std::strin
     // The active sheet is the entry in SCHEMATIC::m_topLevelSheets that owns the
     // current sheet path. SCHEMATIC::Hierarchy() aggregates all top-level roots;
     // this API intentionally returns only the active root document's subtree.
-    // Modern (2022-11-10+) root (sheet_instances (path "/")) records are
-    // stored by SCH_SHEET_PATH::SetPageNumber() against the virtual nil-UUID
-    // root parent, not an empty parent path.
+    // For a real top-level sheet, SCH_SHEET_PATH::Path() contains the root
+    // UUID. SetPageNumber() removes that final component and stores the root
+    // page against an empty parent path (not a virtual nil-UUID component).
     KIID_PATH root_parent_path;
-    root_parent_path.push_back(niluuid);
-    const wxString root_page_number = get_schematic_sheet_page_number(root_sheet, root_parent_path);
+    wxString root_page_number = get_schematic_sheet_page_number(root_sheet, root_parent_path);
+
+    // Depending on parser load/append state, the root sheet_instances record
+    // can remain on the SCH_SCREEN instead of being copied to the root sheet.
+    if (root_page_number.empty()) {
+        if (SCH_SCREEN* root_screen = root_sheet->GetScreen()) {
+            for (const SCH_SHEET_INSTANCE& instance : root_screen->GetSheetInstances()) {
+                if (instance.m_Path.empty() || instance.m_Path == root_path) {
+                    root_page_number = instance.m_PageNumber;
+                    break;
+                }
+            }
+        }
+    }
+
     emitted_paths.insert(root_path.AsString().ToStdString());
     entries.push_back({root_path, root_page_number, traversal_order++});
 
