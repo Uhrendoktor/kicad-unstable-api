@@ -88,6 +88,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 
     if (prerequisites_ok && context && context->frame && native_view && document_uuid && expected_sheet_path &&
         state.host && state.host->ui_canvas_query_unique_item_candidate) {
+        // Snapshot the owning frame's active document and sheet at query time;
+        // SCH_SCREEN sheet-instance enumeration may be ordered independently.
         char fresh_document_uuid[128]{};
         char fresh_sheet_path[512]{};
         const int32_t fresh_document_read =
