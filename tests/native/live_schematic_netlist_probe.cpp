@@ -1,3 +1,4 @@
+#include <import_export.h>
 #include <api/api_client.h>
 #include <api/common/commands/editor_commands.pb.h>
 #include <api/common/envelope.pb.h>
