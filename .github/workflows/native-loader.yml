@@ -238,6 +238,14 @@ jobs:
           printf 'PCB Editor runtime: %s\n' "$pcbnew_bin"
           printf 'Pinned GAL library: %s\n' "$gal_lib"
 
+      - name: Preserve original Eeschema KIFACE for stack symbolication
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/kua-symbols"
+          cp "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" \
+            "$RUNNER_TEMP/kua-symbols/_eeschema.original.kiface"
+          ls -lh "$RUNNER_TEMP/kua-symbols/_eeschema.original.kiface"
+
       - name: Compile both production KIFACE proxies against pinned headers and packaged GAL
         run: |
           start="$(date +%s)"
@@ -351,13 +359,15 @@ jobs:
       - name: Symbolicate Eeschema load-progress stack
         if: always()
         run: |
-          python3 - <<'PY'
+          mkdir -p build/real-kicad-diagnostics
+          python3 - <<'PY' | tee build/real-kicad-diagnostics/eeschema-stack-symbolicated.txt
+          import os
           import re
           import subprocess
           from pathlib import Path
 
           log = Path("build/real-kicad-diagnostics/eeschema-extension.log")
-          module = Path("/usr/lib/kicad-nightly/bin/_eeschema.original.kiface")
+          module = Path(os.environ["RUNNER_TEMP"]) / "kua-symbols" / "_eeschema.original.kiface"
           if not log.is_file() or not module.is_file():
               print("No Eeschema extension log or restored original KIFACE module to symbolicate.")
               raise SystemExit(0)
