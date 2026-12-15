@@ -28,7 +28,7 @@ void print_error(const std::string& socket, const std::string& stage, const std:
 bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_document)
 {
     const std::string socket_url = "ipc://" + socket.string();
-    KICAD_API_CLIENT client(3000, true);
+    KICAD_API_CLIENT client(10000, true);
 
     if (!client.Connect(wxString::FromUTF8(socket_url.c_str())))
         return false;
@@ -146,6 +146,8 @@ int main(int argc, char** argv)
     }
 
     std::sort(sockets.begin(), sockets.end(), [](const auto& left, const auto& right) {
+        if (left.filename() == right.filename())
+            return false;
         if (left.filename() == "api.sock")
             return true;
         if (right.filename() == "api.sock")
