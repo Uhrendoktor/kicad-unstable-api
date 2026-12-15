@@ -1012,8 +1012,8 @@ typedef struct KUA_EditorApi
      * @brief Copy one full Eeschema sheet-instance path by its zero-based hierarchy index.
      * @details Uses the same page-number ordering as ui_schematic_get_sheet_path_count. A null buffer with zero
      * capacity is a valid required-length query. A supplied buffer is UTF-8, NUL-terminated and truncated to
-     * capacity minus one. The function is read-only and does not switch the active sheet or modify document,
-     * view or selection state.
+     * capacity minus one. This is Eeschema-only and read-only; it does not switch the active sheet or modify
+     * document, view or selection state.
      * @param editor_frame Live primary Eeschema frame handle.
      * @param document_uuid Root schematic UUID returned by ui_document_get_identity.
      * @param index Zero-based index in the current native hierarchy snapshot.
