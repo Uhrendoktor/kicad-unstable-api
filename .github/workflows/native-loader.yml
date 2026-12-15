@@ -358,6 +358,7 @@ jobs:
             --pcbnew-install-dir "$KUA_PCBNEW_INSTALL_DIR" \
             --proxy-dir build/real-kicad \
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
+            --cpp-wx-example-extension build/smoke-extension/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
             --sheet-path-control-fixture "$GITHUB_WORKSPACE/.cache/kicad-source/qa/data/eeschema/issue10926_1.kicad_sch" \
@@ -369,7 +370,7 @@ jobs:
             --shutdown-timeout 45
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
-        run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
+        run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics --require-cpp-wx-lifecycle
 
       - name: Symbolicate Eeschema load-progress stack
         if: always()
