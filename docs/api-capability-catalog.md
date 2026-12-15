@@ -456,7 +456,7 @@ Implemented read-only baseline:
   removes one subscription; the timer stops after the last observer is removed and on frame/shutdown cleanup.
 
   - These are read-only snapshots, not stable document or object handles. Project/document generation identity,
-    complete schematic hierarchy enumeration, field/property access and mutable item operations remain open.
+    complete schematic hierarchy enumeration, arbitrary custom field/property access and mutable item operations remain open. The five common built-in field snapshots described below are read-only and do not resolve instance/variant substitutions.
 
 Remaining editor/document work:
 - `ui_document_get_item_class(frame, document_uuid, sheet_path, item_uuid, buffer, capacity)` resolves one native
