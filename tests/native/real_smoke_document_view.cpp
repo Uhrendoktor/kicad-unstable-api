@@ -78,9 +78,8 @@ wxString get_native_schematic_sheet_page_number(const SCH_SHEET* sheet, const KI
     return wxString();
 }
 
-bool collect_native_schematic_paths(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_screen,
-                                    const KIID_PATH& parent_path, const std::string& document_uuid,
-                                    std::vector<NativeSchematicPathEntry>* entries,
+bool collect_native_schematic_paths(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_screen, const KIID_PATH& parent_path,
+                                    const std::string& document_uuid, std::vector<NativeSchematicPathEntry>* entries,
                                     std::unordered_set<SCH_SCREEN*>* active_screens,
                                     std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
 {
@@ -119,7 +118,7 @@ bool collect_native_schematic_paths(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_
         entries->push_back({full_path, page_number, (*traversal_order)++, child_sheet->GetScreen()});
 
         if (!collect_native_schematic_paths(child_sheet, child_sheet->GetScreen(), full_path, document_uuid, entries,
-                                             active_screens, emitted_paths, traversal_order)) {
+                                            active_screens, emitted_paths, traversal_order)) {
             active_screens->erase(parent_screen);
             return false;
         }
@@ -160,18 +159,18 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
     entries->push_back({root_path, root_page_number, traversal_order++, root_sheet->GetScreen()});
 
     if (!collect_native_schematic_paths(root_sheet, root_sheet->GetScreen(), root_path, document_uuid, entries,
-                                         &active_screens, &emitted_paths, &traversal_order))
+                                        &active_screens, &emitted_paths, &traversal_order))
         return false;
 
-    std::sort(entries->begin(), entries->end(), [](const NativeSchematicPathEntry& left,
-                                                   const NativeSchematicPathEntry& right) {
-        const int page_order = compare_native_schematic_page_numbers(left.page_number, right.page_number);
+    std::sort(entries->begin(), entries->end(),
+              [](const NativeSchematicPathEntry& left, const NativeSchematicPathEntry& right) {
+                  const int page_order = compare_native_schematic_page_numbers(left.page_number, right.page_number);
 
-        if (page_order != 0)
-            return page_order < 0;
+                  if (page_order != 0)
+                      return page_order < 0;
 
-        return left.traversal_order < right.traversal_order;
-    });
+                  return left.traversal_order < right.traversal_order;
+              });
 
     return !entries->empty();
 }

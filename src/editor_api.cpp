@@ -416,7 +416,7 @@ bool collect_schematic_sheet_path_entries(SCH_SHEET* parent_sheet, SCH_SCREEN* p
         entries->push_back({full_path, page_number, (*traversal_order)++});
 
         if (!collect_schematic_sheet_path_entries(child_sheet, child_sheet->GetScreen(), full_path, document_uuid,
-                                                   entries, active_screens, emitted_paths, traversal_order)) {
+                                                  entries, active_screens, emitted_paths, traversal_order)) {
             active_screens->erase(parent_screen);
             return false;
         }
@@ -452,21 +452,21 @@ bool build_schematic_sheet_path_snapshot(SCH_SHEET* root_sheet, const std::strin
     entries.push_back({root_path, root_page_number, traversal_order++});
 
     if (!collect_schematic_sheet_path_entries(root_sheet, root_sheet->GetScreen(), root_path, document_uuid, &entries,
-                                               &active_screens, &emitted_paths, &traversal_order))
+                                              &active_screens, &emitted_paths, &traversal_order))
         return false;
 
     // SCHEMATIC::BuildSheetListSortedByPageNumbers() builds depth-first paths,
     // assigns virtual page numbers in traversal order, then SortByPageNumbers():
     // user page number first, virtual page number second, path hash last.
-    std::sort(entries.begin(), entries.end(), [](const SchematicSheetPathEntry& left,
-                                                 const SchematicSheetPathEntry& right) {
-        const int page_order = compare_schematic_page_numbers(left.page_number, right.page_number);
+    std::sort(entries.begin(), entries.end(),
+              [](const SchematicSheetPathEntry& left, const SchematicSheetPathEntry& right) {
+                  const int page_order = compare_schematic_page_numbers(left.page_number, right.page_number);
 
-        if (page_order != 0)
-            return page_order < 0;
+                  if (page_order != 0)
+                      return page_order < 0;
 
-        return left.traversal_order < right.traversal_order;
-    });
+                  return left.traversal_order < right.traversal_order;
+              });
 
     sheet_paths->clear();
     sheet_paths->reserve(entries.size());
