@@ -71,8 +71,8 @@ std::shared_ptr<PanelState> retain_state(PanelState* raw_state);
 struct PanelState
 {
     const uint32_t editor_kind;
-    wxWindow* const parent_identity;
-    wxPanel* panel_identity{};
+    wxWindow* const parent_identity; // Identity-only comparison key; never dereferenced.
+    wxPanel* panel_identity{};       // Identity-only comparison key; never dereferenced.
     kua::borrowed_wx_window borrowed_parent;
     wxWeakRef<wxWindow> parent;
     wxWeakRef<wxPanel> panel;
