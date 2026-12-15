@@ -367,7 +367,7 @@ jobs:
           from pathlib import Path
 
           log = Path("build/real-kicad-diagnostics/eeschema-extension.log")
-          module = Path(os.environ["RUNNER_TEMP"]) / "kua-symbols" / "_eeschema.original.kiface"
+          module = Path(os.environ["KUA_EESCHEMA_INSTALL_DIR"]) / "_eeschema.kiface"
           if not log.is_file() or not module.is_file():
               print("No Eeschema extension log or restored original KIFACE module to symbolicate.")
               raise SystemExit(0)
