@@ -232,11 +232,11 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     // selection, modal, menu or canvas-input smoke sequencing.
     char candidate_document_uuid[128]{};
     char candidate_sheet_path[512]{};
-    const int32_t candidate_document_length = state.host->ui_document_get_identity(
+    const int32_t candidate_document_length = state.host->editor->ui_document_get_identity(
         document_view.frame_window, candidate_document_uuid, sizeof(candidate_document_uuid));
     const int32_t candidate_sheet_length =
         context->editor_kind == KUA_EDITOR_SCHEMATIC
-            ? state.host->ui_schematic_get_current_sheet_path(document_view.frame_window, candidate_sheet_path,
+            ? state.host->editor->ui_schematic_get_current_sheet_path(document_view.frame_window, candidate_sheet_path,
                                                               sizeof(candidate_sheet_path))
             : -1;
     const bool candidate_identity_ok =
