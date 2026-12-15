@@ -23,6 +23,7 @@ NATIVE_FIELDS = (
     "document_focus_items=1",
     "document_builtin_field_value=1",
     "footprint_scope=1",
+    "footprint_scope=1",
     "canvas_item_candidate=1",
     "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1",
     "property_grid_attributes=1", "property_grid_categories=1",
@@ -217,6 +218,13 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         )
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "document_builtin_field_value=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_footprint_field_scope_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|footprint_scope=1|", "|footprint_scope=0|")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "footprint_scope=1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_document_item_class_evidence(self) -> None:
