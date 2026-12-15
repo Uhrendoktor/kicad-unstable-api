@@ -95,7 +95,7 @@ static int32_t test_builtin_field_value(uint64_t editor_frame, const char* docum
         const uint32_t copied = 5u < capacity - 1u ? 5u : capacity - 1u;
         for (index = 0; index < copied; ++index)
             buffer[index] = value[index];
-        buffer[copied] = '\\0';
+        buffer[copied] = '\0';
     }
 
     *field_found = 1;
@@ -186,13 +186,13 @@ int main(void)
         if (host.editor->ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
                                                              sizeof(field_value)) != 5 ||
-            field_found != 1 || field_value[0] != 'v' || field_value[4] != 'e' || field_value[5] != '\\0')
+            field_found != 1 || field_value[0] != 'v' || field_value[4] != 'e' || field_value[5] != '\0')
             return 8;
         field_found = 77;
         if (host.editor->ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, short_value,
                                                              sizeof(short_value)) != 5 ||
-            field_found != 1 || short_value[0] != 'v' || short_value[1] != '\\0')
+            field_found != 1 || short_value[0] != 'v' || short_value[1] != '\0')
             return 9;
         field_found = 77;
         if (host.editor->ui_document_get_builtin_field_value(0u, "document", "sheet", "item",
