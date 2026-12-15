@@ -434,6 +434,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install Sway and GTK Wayland fixture dependencies
         run: |
+          # GitHub's Ubuntu images may include an optional Microsoft feed that can
+          # return 403. It is not required by this job; remove only sources pointing
+          # to that feed before updating the Ubuntu package indexes.
+          while IFS= read -r source; do
+            sudo rm -f "$source"
+          done < <(grep -rl 'packages.microsoft.com' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true)
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends sway python3-gi gir1.2-gtk-3.0
       - name: Install package dependencies for the system GTK runtime
