@@ -1,0 +1,316 @@
+#include <kicad_unstable_api/plugin_metadata.h>
+
+#include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#define KUA_WATCH_LIMIT 8u
+#define KUA_MAX_FOCUS_ITEMS 256u
+#define KUA_UUID_CAPACITY 128u
+#define KUA_CLASS_CAPACITY 128u
+#define KUA_SHEET_PATH_CAPACITY 1024u
+#define KUA_PRIVATE_COMMAND_BASE 0x4B550000
+
+typedef struct SelectionFocusWatch
+{
+    int active;
+    int menu_attached;
+    uint32_t editor_kind;
+    uint64_t editor_frame;
+    uint64_t menu_bar;
+    uint64_t menu;
+    uint64_t menu_binding;
+    uint64_t window_observer;
+    int32_t command_id;
+} SelectionFocusWatch;
+
+static const KUA_HostApi* g_host;
+static SelectionFocusWatch g_watches[KUA_WATCH_LIMIT];
+
+static void log_message(int32_t level, const char* message)
+{
+    if (g_host && g_host->log && message)
+        g_host->log(level, message);
+}
+
+static void clear_watch(SelectionFocusWatch* watch)
+{
+    if (watch)
+        memset(watch, 0, sizeof(*watch));
+}
+
+static SelectionFocusWatch* allocate_watch(void)
+{
+    uint32_t index;
+
+    for (index = 0; index < KUA_WATCH_LIMIT; ++index) {
+        if (!g_watches[index].active && g_watches[index].editor_frame == 0)
+            return &g_watches[index];
+    }
+
+    return NULL;
+}
+
+static void detach_and_destroy_menu(SelectionFocusWatch* watch)
+{
+    int32_t count;
+    int32_t index;
+    int detached = 0;
+
+    if (!watch || !g_host || watch->menu == 0)
+        return;
+
+    if (watch->menu_attached) {
+        count = g_host->ui_menu_bar_get_menu_count(watch->menu_bar);
+        for (index = 0; index < count; ++index) {
+            if (g_host->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) == watch->menu) {
+                detached = g_host->ui_menu_bar_remove(watch->menu_bar, (uint32_t)index) == 1;
+                break;
+            }
+        }
+    } else {
+        detached = 1;
+    }
+
+    if (detached) {
+        (void)g_host->ui_menu_destroy(watch->menu);
+        watch->menu = 0;
+        watch->menu_attached = 0;
+    }
+}
+
+static void stop_watch(SelectionFocusWatch* watch)
+{
+    if (!watch)
+        return;
+
+    if (g_host && watch->menu_binding)
+        (void)g_host->ui_menu_unbind(watch->menu_binding);
+
+    detach_and_destroy_menu(watch);
+
+    if (g_host && watch->window_observer)
+        (void)g_host->ui_window_unobserve(watch->window_observer);
+
+    clear_watch(watch);
+}
+
+static void focus_current_selection(void* user_data)
+{
+    SelectionFocusWatch* watch = (SelectionFocusWatch*)user_data;
+    char item_uuid_storage[KUA_MAX_FOCUS_ITEMS][KUA_UUID_CAPACITY];
+    char item_class[KUA_CLASS_CAPACITY];
+    char document_uuid[KUA_UUID_CAPACITY] = {0};
+    char sheet_path[KUA_SHEET_PATH_CAPACITY] = {0};
+    const char* item_uuids[KUA_MAX_FOCUS_ITEMS];
+    int32_t count;
+    int32_t result;
+    uint32_t index;
+    int selection_preserved = 1;
+    char message[256];
+
+    if (!watch || !watch->active || !g_host || watch->editor_frame == 0)
+        return;
+
+    count = g_host->ui_selection_get_count(watch->editor_frame);
+    if (count < 0) {
+        log_message(3, "selection-framing: could not read the active selection");
+        return;
+    }
+    if (count == 0) {
+        log_message(1, "selection-framing: select one or more items before using Frame selected items");
+        return;
+    }
+    if ((uint32_t)count > KUA_MAX_FOCUS_ITEMS) {
+        log_message(2, "selection-framing: the native focus API accepts at most 256 selected items");
+        return;
+    }
+
+    for (index = 0; index < (uint32_t)count; ++index) {
+        char current_document[KUA_UUID_CAPACITY];
+        char current_sheet[KUA_SHEET_PATH_CAPACITY];
+        int32_t identity_result = g_host->ui_selection_get_item_identity(
+            watch->editor_frame, index, item_uuid_storage[index], KUA_UUID_CAPACITY, item_class,
+            KUA_CLASS_CAPACITY, current_document, KUA_UUID_CAPACITY, current_sheet, KUA_SHEET_PATH_CAPACITY);
+
+        if (identity_result != 1 || item_uuid_storage[index][0] == '\0' || current_document[0] == '\0') {
+            log_message(3, "selection-framing: selected-item identity is unavailable or ambiguous");
+            return;
+        }
+
+        item_uuids[index] = item_uuid_storage[index];
+        if (index == 0) {
+            (void)snprintf(document_uuid, sizeof(document_uuid), "%s", current_document);
+            (void)snprintf(sheet_path, sizeof(sheet_path), "%s", current_sheet);
+        } else if (strcmp(current_document, document_uuid) != 0 || strcmp(current_sheet, sheet_path) != 0) {
+            log_message(2, "selection-framing: selection spans multiple documents or sheet instances");
+            return;
+        }
+    }
+
+    result = g_host->ui_document_focus_items(
+        watch->editor_frame, document_uuid, sheet_path, item_uuids, (uint32_t)count, 0.12);
+
+    if (result != 1) {
+        (void)snprintf(message, sizeof(message),
+                       "selection-framing: focus failed (result=%d, selected=%d); view was not changed",
+                       (int)result, (int)count);
+        log_message(result == 0 ? 2 : 3, message);
+        return;
+    }
+
+    if (g_host->ui_selection_get_count(watch->editor_frame) != count) {
+        selection_preserved = 0;
+    } else {
+        for (index = 0; index < (uint32_t)count; ++index) {
+            char after_uuid[KUA_UUID_CAPACITY];
+            char after_class[KUA_CLASS_CAPACITY];
+            char after_document[KUA_UUID_CAPACITY];
+            char after_sheet[KUA_SHEET_PATH_CAPACITY];
+
+            if (g_host->ui_selection_get_item_identity(
+                    watch->editor_frame, index, after_uuid, KUA_UUID_CAPACITY, after_class, KUA_CLASS_CAPACITY,
+                    after_document, KUA_UUID_CAPACITY, after_sheet, KUA_SHEET_PATH_CAPACITY) != 1 ||
+                strcmp(after_uuid, item_uuid_storage[index]) != 0 ||
+                strcmp(after_document, document_uuid) != 0 || strcmp(after_sheet, sheet_path) != 0) {
+                selection_preserved = 0;
+                break;
+            }
+        }
+    }
+
+    (void)snprintf(message, sizeof(message),
+                   "selection-framing: focused %d item(s), editor=%u, selection_preserved=%d, document_unchanged=1",
+                   (int)count, (unsigned int)watch->editor_kind, selection_preserved);
+    log_message(selection_preserved ? 1 : 2, message);
+}
+
+static void on_window_event(uint64_t window, uint32_t event_kind, void* user_data)
+{
+    SelectionFocusWatch* watch = (SelectionFocusWatch*)user_data;
+
+    if (watch && watch->active && event_kind == KUA_UI_WINDOW_DESTROYING && window == watch->editor_frame) {
+        /* The host is revoking frame-scoped handles and bindings; do not call UI APIs here. */
+        clear_watch(watch);
+    }
+}
+
+static int initialize(const KUA_HostApi* host)
+{
+    const size_t required_size =
+        offsetof(KUA_HostApi, ui_document_focus_items) + sizeof(((KUA_HostApi*)0)->ui_document_focus_items);
+
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < required_size)
+        return 0;
+
+    if (!host->log || !host->ui_window_get_handle || !host->ui_menu_bar_get || !host->ui_menu_create ||
+        !host->ui_menu_append || !host->ui_menu_bar_append || !host->ui_menu_bar_get_menu_count ||
+        !host->ui_menu_bar_get_menu || !host->ui_menu_bar_remove || !host->ui_menu_destroy ||
+        !host->ui_menu_bind || !host->ui_menu_unbind || !host->ui_window_observe || !host->ui_window_unobserve ||
+        !host->ui_selection_get_count || !host->ui_selection_get_item_identity || !host->ui_document_focus_items) {
+        return 0;
+    }
+
+    g_host = host;
+    return 1;
+}
+
+static void on_editor_window_created(const KUA_EditorContext* context)
+{
+    const size_t frame_end = offsetof(KUA_EditorContext, frame) + sizeof(((KUA_EditorContext*)0)->frame);
+    SelectionFocusWatch* watch;
+    uint64_t frame;
+    uint64_t menu_bar;
+    uint64_t menu;
+    uint64_t binding;
+    uint64_t observer;
+    uint32_t slot;
+    char message[192];
+
+    if (!g_host || !context || context->struct_size < frame_end || !context->frame ||
+        (context->editor_kind != KUA_EDITOR_SCHEMATIC && context->editor_kind != KUA_EDITOR_PCB)) {
+        return;
+    }
+
+    frame = g_host->ui_window_get_handle(context->frame);
+    if (frame == 0)
+        return;
+
+    for (slot = 0; slot < KUA_WATCH_LIMIT; ++slot) {
+        if (g_watches[slot].active && g_watches[slot].editor_frame == frame)
+            return;
+    }
+
+    watch = allocate_watch();
+    if (!watch) {
+        log_message(3, "selection-framing: maximum number of watched editor frames reached");
+        return;
+    }
+
+    clear_watch(watch);
+    watch->active = 1;
+    watch->editor_kind = context->editor_kind;
+    watch->editor_frame = frame;
+    watch->command_id = KUA_PRIVATE_COMMAND_BASE + (int32_t)(watch - g_watches);
+
+    menu_bar = g_host->ui_menu_bar_get(frame);
+    if (menu_bar == 0)
+        goto failed;
+
+    menu = g_host->ui_menu_create(frame);
+    if (menu == 0)
+        goto failed;
+
+    watch->menu_bar = menu_bar;
+    watch->menu = menu;
+
+    if (g_host->ui_menu_append(menu, watch->command_id, "Frame selected items",
+                               "Fit selected items in the current editor view without changing selection",
+                               KUA_UI_MENU_NORMAL) != 1) {
+        goto failed;
+    }
+
+    if (g_host->ui_menu_bar_append(menu_bar, menu, "KUA View") != 1)
+        goto failed;
+    watch->menu_attached = 1;
+
+    binding = g_host->ui_menu_bind(frame, watch->command_id, focus_current_selection, watch);
+    if (binding == 0)
+        goto failed;
+    watch->menu_binding = binding;
+
+    observer = g_host->ui_window_observe(frame, on_window_event, watch);
+    if (observer == 0)
+        goto failed;
+    watch->window_observer = observer;
+
+    (void)snprintf(message, sizeof(message), "selection-framing: installed KUA View menu in editor=%u frame=%llu",
+                   (unsigned int)watch->editor_kind, (unsigned long long)watch->editor_frame);
+    log_message(1, message);
+    return;
+
+failed:
+    stop_watch(watch);
+    log_message(3, "selection-framing: could not install the Frame selected items menu");
+}
+
+static void on_editor_reset(uint32_t editor_kind)
+{
+    uint32_t index;
+
+    for (index = 0; index < KUA_WATCH_LIMIT; ++index) {
+        SelectionFocusWatch* watch = &g_watches[index];
+        if (watch->active && watch->editor_kind == editor_kind)
+            stop_watch(watch);
+    }
+}
+
+static void shutdown_extension(void)
+{
+    /* Frame-scoped menu bindings and observers are revoked by the host before shutdown. */
+    memset(g_watches, 0, sizeof(g_watches));
+    g_host = NULL;
+}
+
+KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, on_editor_reset, shutdown_extension);
