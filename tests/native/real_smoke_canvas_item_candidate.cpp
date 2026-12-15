@@ -53,6 +53,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     uint32_t view_candidate_count = 0;
     uint32_t tagged_view_candidate_count = 0;
     uint32_t native_hit_test_count = 0;
+    // These counters identify which stage rejected a positive geometry point.
     uint32_t sampled_point_count = 0;
     KIGFX::VIEW* native_view = context ? static_cast<KIGFX::VIEW*>(context->view) : nullptr;
     auto add_item = [&model_items](const EDA_ITEM* item) {
