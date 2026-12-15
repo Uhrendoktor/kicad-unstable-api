@@ -445,7 +445,7 @@ Remaining editor/document work:
   through `has_bounds=0` and zero coordinates. **Native KIAPI read operations already exist**: Eeschema and PCB
   handlers implement type-filtered `GetItems` and identity-based `GetItemsById`; Eeschema also returns a typed
   `GetSchematicHierarchy` response. KUA still lacks broad C DTO wrappers for those responses, and KIAPI's
-  `google.protobuf.Any` item values do not constitute a generic field/property API. Field access, KUA item enumeration
+  `ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid, field_kind, field_found, buffer, capacity)` reads the raw stored `EDA_TEXT` value for one of five KUA-owned built-in field kinds (Reference, Value, Footprint, Datasheet, Description) on a placed `SCH_SYMBOL` or PCB `FOOTPRINT`. It returns copied UTF-8 bytes and a separate found flag; empty text remains distinguishable from a missing field. It deliberately does not call KIFACE-private field-name or sheet/variant-resolved accessors. Custom user fields and instance-resolved substitutions, setters/commit semantics, and arbitrary item property enumeration remain open. `google.protobuf.Any` item values do not constitute a generic field/property API. Field access, KUA item enumeration
   and hierarchy snapshots remain open.
 
 - `Editor.GetContext/GetActiveDocument/GetActiveTool/Activate()`
