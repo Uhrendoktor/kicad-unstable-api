@@ -909,8 +909,8 @@ typedef struct KUA_EditorApi
      * @brief Copy the native runtime class name for a UUID-resolved document item.
      * @details Resolves the item in the live board or in the native SCH_SCREEN reached by the supplied full
      * Eeschema sheet-instance path beneath the active root schematic. The requested sheet need not be the currently
-     * displayed sheet; distinct paths remain independently addressable when they share one screen (SCH_SCREEN). PCB Editor
-     * requires an empty sheet_path. The function does not switch sheets or change selection, view or document-modified
+     * displayed sheet; distinct paths remain independently addressable when they share one screen
+     * (SCH_SCREEN). PCB Editor requires an empty sheet_path. The function does not switch sheets or change selection, view or document-modified
      * state. A null buffer with zero capacity is a valid length query; a supplied buffer is NUL-terminated and
      * truncated to capacity minus one. No native item pointer or class object crosses the C ABI.
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.

@@ -23,7 +23,6 @@
 #include <sch_sheet.h>
 #include <sch_symbol.h>
 #include <schematic.h>
-#include <sch_sheet.h>
 #include <wx/gauge.h>
 #include <wx/stattext.h>
 #include <wx/wizard.h>
