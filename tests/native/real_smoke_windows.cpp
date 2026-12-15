@@ -13,8 +13,9 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
         frame_window ? state.host->windows->ui_window_get_top_level_windows(frame_window, nullptr, 0) : -1;
     const uint64_t window_observer =
         frame_window ? state.host->windows->ui_window_observe(frame_window, &on_native_window_event, nullptr) : 0;
-    const uint64_t dialog =
-        frame_window ? state.host->windows->ui_window_create(frame_window, KUA_UI_WINDOW_DIALOG, -1, "KUA dialog smoke", 0) : 0;
+    const uint64_t dialog = frame_window ? state.host->windows->ui_window_create(frame_window, KUA_UI_WINDOW_DIALOG, -1,
+                                                                                 "KUA dialog smoke", 0)
+                                         : 0;
     const int32_t dialog_shown = dialog ? state.host->windows->ui_window_show(dialog, 1) : -1;
     const int32_t dialog_hidden = dialog ? state.host->windows->ui_window_show(dialog, 0) : -1;
     uint64_t top_level_windows[128]{};
@@ -30,25 +31,30 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     // Child windows are destroyed synchronously by wxWindow::Destroy(), so
     // this probe verifies delivery of the native wxEVT_DESTROY notification.
     const uint64_t destroy_probe =
-        frame_window ? state.host->windows->ui_window_create(frame_window, KUA_UI_WINDOW_PANEL, -1, "KUA destroy probe", 0) : 0;
+        frame_window
+            ? state.host->windows->ui_window_create(frame_window, KUA_UI_WINDOW_PANEL, -1, "KUA destroy probe", 0)
+            : 0;
     const int32_t destroy_probe_result = destroy_probe ? state.host->windows->ui_window_destroy(destroy_probe) : -1;
     char destroyed_probe_class[64]{};
     const int32_t stale_destroy_probe =
-        destroy_probe
-            ? state.host->windows->ui_window_get_class_name(destroy_probe, destroyed_probe_class, sizeof(destroyed_probe_class))
-            : 0;
+        destroy_probe ? state.host->windows->ui_window_get_class_name(destroy_probe, destroyed_probe_class,
+                                                                      sizeof(destroyed_probe_class))
+                      : 0;
     char expired_destroy_event_class[64]{};
     const int32_t expired_destroy_event_handle =
         state.last_destroy_event_handle
-            ? state.host->windows->ui_window_get_class_name(state.last_destroy_event_handle, expired_destroy_event_class,
-                                                   sizeof(expired_destroy_event_class))
+            ? state.host->windows->ui_window_get_class_name(
+                  state.last_destroy_event_handle, expired_destroy_event_class, sizeof(expired_destroy_event_class))
             : 0;
     const uint64_t panel =
-        frame_window ? state.host->windows->ui_window_create(frame_window, KUA_UI_WINDOW_PANEL, -1, "KUA UI smoke", 0) : 0;
+        frame_window ? state.host->windows->ui_window_create(frame_window, KUA_UI_WINDOW_PANEL, -1, "KUA UI smoke", 0)
+                     : 0;
     const uint64_t unsupported_window_kind =
         panel ? state.host->windows->ui_window_create(panel, 0xFFFFFFFFu, -1, "unsupported", 0) : 0;
-    const uint64_t notebook = panel ? state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_NOTEBOOK, -1, "", 0) : 0;
-    const uint64_t page = notebook ? state.host->windows->ui_window_create(notebook, KUA_UI_WINDOW_PANEL, -1, "", 0) : 0;
+    const uint64_t notebook =
+        panel ? state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_NOTEBOOK, -1, "", 0) : 0;
+    const uint64_t page =
+        notebook ? state.host->windows->ui_window_create(notebook, KUA_UI_WINDOW_PANEL, -1, "", 0) : 0;
     const int32_t page_added =
         notebook && page ? state.host->windows->ui_notebook_add_page(notebook, page, "Native binding", 1) : -1;
     const uint64_t wrong_parent_page =
@@ -70,30 +76,36 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     const uint64_t retrieved_page = notebook ? state.host->windows->ui_notebook_get_page(notebook, 0) : 0;
     char initial_page_text[96]{};
     const int32_t initial_page_text_read =
-        notebook ? state.host->windows->ui_notebook_get_page_text(notebook, 0, initial_page_text, sizeof(initial_page_text))
-                 : -1;
+        notebook
+            ? state.host->windows->ui_notebook_get_page_text(notebook, 0, initial_page_text, sizeof(initial_page_text))
+            : -1;
     const int32_t page_text_set =
         notebook ? state.host->windows->ui_notebook_set_page_text(notebook, 0, "Native page renamed") : -1;
     char updated_page_text[96]{};
     const int32_t updated_page_text_read =
-        notebook ? state.host->windows->ui_notebook_get_page_text(notebook, 0, updated_page_text, sizeof(updated_page_text))
-                 : -1;
+        notebook
+            ? state.host->windows->ui_notebook_get_page_text(notebook, 0, updated_page_text, sizeof(updated_page_text))
+            : -1;
 
     const uint64_t second_page =
         notebook ? state.host->windows->ui_window_create(notebook, KUA_UI_WINDOW_PANEL, -1, "second page", 0) : 0;
     const int32_t second_page_inserted =
-        notebook && second_page ? state.host->windows->ui_notebook_insert_page(notebook, 0, second_page, "Second", 1) : -1;
-    const uint64_t retrieved_second_page = second_page_inserted > 0 ? state.host->windows->ui_notebook_get_page(notebook, 0) : 0;
+        notebook && second_page ? state.host->windows->ui_notebook_insert_page(notebook, 0, second_page, "Second", 1)
+                                : -1;
+    const uint64_t retrieved_second_page =
+        second_page_inserted > 0 ? state.host->windows->ui_notebook_get_page(notebook, 0) : 0;
     const int32_t second_page_selection = notebook ? state.host->windows->ui_notebook_get_selection(notebook) : -2;
     const int32_t second_page_removed =
         second_page_inserted > 0 ? state.host->windows->ui_notebook_remove_page(notebook, 0) : -1;
     char removed_page_class[64]{};
     const int32_t removed_page_still_live =
-        second_page ? state.host->windows->ui_window_get_class_name(second_page, removed_page_class, sizeof(removed_page_class))
-                    : -1;
+        second_page
+            ? state.host->windows->ui_window_get_class_name(second_page, removed_page_class, sizeof(removed_page_class))
+            : -1;
     const int32_t second_page_reinserted =
-        second_page_removed > 0 ? state.host->windows->ui_notebook_insert_page(notebook, 0, second_page, "Second restored", 1)
-                                : -1;
+        second_page_removed > 0
+            ? state.host->windows->ui_notebook_insert_page(notebook, 0, second_page, "Second restored", 1)
+            : -1;
     const int32_t second_page_deleted =
         second_page_reinserted > 0 ? state.host->windows->ui_notebook_delete_page(notebook, 0) : -1;
 #if defined(KUA_SMOKE_WITH_WX)
@@ -102,8 +114,9 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
 #endif
     char deleted_page_class[64]{};
     const int32_t deleted_page_stale =
-        second_page ? state.host->windows->ui_window_get_class_name(second_page, deleted_page_class, sizeof(deleted_page_class))
-                    : -1;
+        second_page
+            ? state.host->windows->ui_window_get_class_name(second_page, deleted_page_class, sizeof(deleted_page_class))
+            : -1;
     const int32_t page_count_after_delete = notebook ? state.host->windows->ui_notebook_get_page_count(notebook) : -1;
     const int notebook_ops_ok =
         page_added > 0 && reject_non_child_page == -1 && reject_insert_past_end == -1 && reject_remove_past_end == -1 &&
@@ -166,17 +179,20 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     const int32_t set_window_size = panel ? state.host->windows->ui_window_set_size(panel, 321, 213) : -1;
     int32_t window_width = -1;
     int32_t window_height = -1;
-    const int32_t get_window_size = panel ? state.host->windows->ui_window_get_size(panel, &window_width, &window_height) : -1;
+    const int32_t get_window_size =
+        panel ? state.host->windows->ui_window_get_size(panel, &window_width, &window_height) : -1;
     const int32_t reject_negative_width = panel ? state.host->windows->ui_window_set_size(panel, -7, 213) : -1;
     const int32_t reject_negative_height = panel ? state.host->windows->ui_window_set_size(panel, 321, -9) : -1;
     int32_t width_after_invalid_sizes = -1;
     int32_t height_after_invalid_sizes = -1;
     const int32_t get_size_after_invalid =
-        panel ? state.host->windows->ui_window_get_size(panel, &width_after_invalid_sizes, &height_after_invalid_sizes) : -1;
+        panel ? state.host->windows->ui_window_get_size(panel, &width_after_invalid_sizes, &height_after_invalid_sizes)
+              : -1;
     const int32_t set_window_position = panel ? state.host->windows->ui_window_set_position(panel, 37, 41) : -1;
     int32_t window_x = -1;
     int32_t window_y = -1;
-    const int32_t get_window_position = panel ? state.host->windows->ui_window_get_position(panel, &window_x, &window_y) : -1;
+    const int32_t get_window_position =
+        panel ? state.host->windows->ui_window_get_position(panel, &window_x, &window_y) : -1;
     common_window_ops_ok = disable_window > 0 && enable_window > 0 && raise_window > 0 && focus_text > 0 &&
                            set_window_size > 0 && get_window_size > 0 && window_width == 321 && window_height == 213 &&
                            reject_negative_width == -1 && reject_negative_height == -1 && get_size_after_invalid > 0 &&
@@ -192,51 +208,67 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     const uint64_t old_root_sizer = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
     const uint64_t old_nested_sizer = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
     const uint64_t old_deep_sizer = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
-    const int32_t old_deep_added = old_nested_sizer && old_deep_sizer
-                                       ? state.host->windows->ui_sizer_add(old_nested_sizer, old_deep_sizer, 1, wxEXPAND, 0)
-                                       : -1;
-    const int32_t old_nested_added = old_root_sizer && old_nested_sizer
-                                         ? state.host->windows->ui_sizer_add(old_root_sizer, old_nested_sizer, 1, wxEXPAND, 0)
-                                         : -1;
-    const int32_t old_sizer_attached = old_root_sizer ? state.host->windows->ui_window_set_sizer(panel, old_root_sizer) : -1;
+    const int32_t old_deep_added =
+        old_nested_sizer && old_deep_sizer
+            ? state.host->windows->ui_sizer_add(old_nested_sizer, old_deep_sizer, 1, wxEXPAND, 0)
+            : -1;
+    const int32_t old_nested_added =
+        old_root_sizer && old_nested_sizer
+            ? state.host->windows->ui_sizer_add(old_root_sizer, old_nested_sizer, 1, wxEXPAND, 0)
+            : -1;
+    const int32_t old_sizer_attached =
+        old_root_sizer ? state.host->windows->ui_window_set_sizer(panel, old_root_sizer) : -1;
 
     const uint64_t new_root_sizer = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
     const uint64_t new_nested_sizer = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
     const uint64_t new_deep_sizer = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
-    const int32_t new_deep_added = new_nested_sizer && new_deep_sizer
-                                       ? state.host->windows->ui_sizer_add(new_nested_sizer, new_deep_sizer, 1, wxEXPAND, 0)
-                                       : -1;
-    const int32_t new_nested_added = new_root_sizer && new_nested_sizer
-                                         ? state.host->windows->ui_sizer_add(new_root_sizer, new_nested_sizer, 1, wxEXPAND, 0)
-                                         : -1;
-    const int32_t new_sizer_attached = new_root_sizer ? state.host->windows->ui_window_set_sizer(panel, new_root_sizer) : -1;
+    const int32_t new_deep_added =
+        new_nested_sizer && new_deep_sizer
+            ? state.host->windows->ui_sizer_add(new_nested_sizer, new_deep_sizer, 1, wxEXPAND, 0)
+            : -1;
+    const int32_t new_nested_added =
+        new_root_sizer && new_nested_sizer
+            ? state.host->windows->ui_sizer_add(new_root_sizer, new_nested_sizer, 1, wxEXPAND, 0)
+            : -1;
+    const int32_t new_sizer_attached =
+        new_root_sizer ? state.host->windows->ui_window_set_sizer(panel, new_root_sizer) : -1;
     const uint64_t late_sizer = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
-    const int32_t late_sizer_added =
-        new_deep_sizer && late_sizer ? state.host->windows->ui_sizer_add(new_deep_sizer, late_sizer, 1, wxEXPAND, 0) : -1;
-    const int32_t old_root_stale = old_root_sizer ? state.host->windows->ui_sizer_add(old_root_sizer, frame_window, 0, 0, 0) : 0;
+    const int32_t late_sizer_added = new_deep_sizer && late_sizer
+                                         ? state.host->windows->ui_sizer_add(new_deep_sizer, late_sizer, 1, wxEXPAND, 0)
+                                         : -1;
+    const int32_t old_root_stale =
+        old_root_sizer ? state.host->windows->ui_sizer_add(old_root_sizer, frame_window, 0, 0, 0) : 0;
     const int32_t old_nested_stale =
         old_nested_sizer ? state.host->windows->ui_sizer_add(old_nested_sizer, frame_window, 0, 0, 0) : 0;
-    const int32_t old_deep_stale = old_deep_sizer ? state.host->windows->ui_sizer_add(old_deep_sizer, frame_window, 0, 0, 0) : 0;
+    const int32_t old_deep_stale =
+        old_deep_sizer ? state.host->windows->ui_sizer_add(old_deep_sizer, frame_window, 0, 0, 0) : 0;
     sizer_replacement_ok = old_deep_added > 0 && old_nested_added > 0 && old_sizer_attached > 0 && new_deep_added > 0 &&
                            new_nested_added > 0 && new_sizer_attached > 0 && late_sizer_added > 0 &&
                            old_root_stale == -1 && old_nested_stale == -1 && old_deep_stale == -1;
 
-    const uint64_t sizer_owner_a = state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "KUA sizer owner A", 0);
-    const uint64_t sizer_owner_b = state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "KUA sizer owner B", 0);
-    const uint64_t sizer_owner_c = state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "KUA sizer owner C", 0);
-    const uint64_t sizer_owner_d = state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "KUA sizer owner D", 0);
+    const uint64_t sizer_owner_a =
+        state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "KUA sizer owner A", 0);
+    const uint64_t sizer_owner_b =
+        state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "KUA sizer owner B", 0);
+    const uint64_t sizer_owner_c =
+        state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "KUA sizer owner C", 0);
+    const uint64_t sizer_owner_d =
+        state.host->windows->ui_window_create(panel, KUA_UI_WINDOW_PANEL, -1, "KUA sizer owner D", 0);
     const uint64_t sizer_foreign_window =
-        sizer_owner_b ? state.host->windows->ui_window_create(sizer_owner_b, KUA_UI_WINDOW_BUTTON, -1, "foreign", 0) : 0;
+        sizer_owner_b ? state.host->windows->ui_window_create(sizer_owner_b, KUA_UI_WINDOW_BUTTON, -1, "foreign", 0)
+                      : 0;
     const uint64_t sizer_owned_window =
         sizer_owner_a ? state.host->windows->ui_window_create(sizer_owner_a, KUA_UI_WINDOW_BUTTON, -1, "owned", 0) : 0;
     const uint64_t window_sizer_a = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
     const uint64_t window_sizer_b = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
-    const int32_t first_window_membership = window_sizer_a && sizer_owned_window
-                                                ? state.host->windows->ui_sizer_add(window_sizer_a, sizer_owned_window, 0, 0, 0)
-                                                : -1;
+    const int32_t first_window_membership =
+        window_sizer_a && sizer_owned_window
+            ? state.host->windows->ui_sizer_add(window_sizer_a, sizer_owned_window, 0, 0, 0)
+            : -1;
     const int32_t duplicate_window_membership =
-        window_sizer_b && sizer_owned_window ? state.host->windows->ui_sizer_add(window_sizer_b, sizer_owned_window, 0, 0, 0)
-                                             : -1;
+        window_sizer_b && sizer_owned_window
+            ? state.host->windows->ui_sizer_add(window_sizer_b, sizer_owned_window, 0, 0, 0)
+            : -1;
     const int32_t window_sizer_a_attached =
         sizer_owner_a && window_sizer_a ? state.host->windows->ui_window_set_sizer(sizer_owner_a, window_sizer_a) : -1;
     const int32_t window_sizer_b_attached =
@@ -246,8 +278,9 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     const int32_t window_sizer_second_owner =
         sizer_owner_b && window_sizer_a ? state.host->windows->ui_window_set_sizer(sizer_owner_b, window_sizer_a) : 0;
     const int32_t foreign_window_membership =
-        window_sizer_a && sizer_foreign_window ? state.host->windows->ui_sizer_add(window_sizer_a, sizer_foreign_window, 0, 0, 0)
-                                               : -1;
+        window_sizer_a && sizer_foreign_window
+            ? state.host->windows->ui_sizer_add(window_sizer_a, sizer_foreign_window, 0, 0, 0)
+            : -1;
 
     const uint64_t nested_sizer_a = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
     const uint64_t nested_sizer_b = state.host->windows->ui_sizer_create(KUA_UI_SIZER_BOX, wxVERTICAL, 0, 0, 0, 0);
@@ -261,7 +294,9 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
             ? state.host->windows->ui_sizer_add(nested_sizer_b, nested_child_sizer, 1, wxEXPAND, 0)
             : -1;
     const int32_t nested_direct_window_root =
-        sizer_owner_c && nested_child_sizer ? state.host->windows->ui_window_set_sizer(sizer_owner_c, nested_child_sizer) : -1;
+        sizer_owner_c && nested_child_sizer
+            ? state.host->windows->ui_window_set_sizer(sizer_owner_c, nested_child_sizer)
+            : -1;
     const int32_t nested_root_a_attached =
         sizer_owner_c && nested_sizer_a ? state.host->windows->ui_window_set_sizer(sizer_owner_c, nested_sizer_a) : -1;
     const int32_t nested_root_b_attached =
@@ -273,9 +308,13 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
             ? state.host->windows->ui_sizer_add(foreign_window_root, sizer_foreign_window, 0, 0, 0)
             : -1;
     const int32_t foreign_window_wrong_root =
-        sizer_owner_a && foreign_window_root ? state.host->windows->ui_window_set_sizer(sizer_owner_a, foreign_window_root) : -1;
+        sizer_owner_a && foreign_window_root
+            ? state.host->windows->ui_window_set_sizer(sizer_owner_a, foreign_window_root)
+            : -1;
     const int32_t foreign_window_right_root =
-        sizer_owner_b && foreign_window_root ? state.host->windows->ui_window_set_sizer(sizer_owner_b, foreign_window_root) : -1;
+        sizer_owner_b && foreign_window_root
+            ? state.host->windows->ui_window_set_sizer(sizer_owner_b, foreign_window_root)
+            : -1;
 
     sizer_ownership_ok = first_window_membership > 0 && duplicate_window_membership == -1 &&
                          window_sizer_a_attached > 0 && window_sizer_b_attached > 0 && window_sizer_same_owner > 0 &&
@@ -332,11 +371,14 @@ void finish_window_smoke(SmokeRuntime& state, uint64_t frame_window, WindowSmoke
     int sizer_owner_destroyed_ok = windows.sizer_owner_destroyed_ok;
     const int32_t panel_destroyed = panel ? state.host->windows->ui_window_destroy(panel) : -1;
 #if defined(KUA_SMOKE_WITH_WX)
-    const int32_t new_root_stale = new_root_sizer ? state.host->windows->ui_sizer_add(new_root_sizer, frame_window, 0, 0, 0) : 0;
+    const int32_t new_root_stale =
+        new_root_sizer ? state.host->windows->ui_sizer_add(new_root_sizer, frame_window, 0, 0, 0) : 0;
     const int32_t new_nested_stale =
         new_nested_sizer ? state.host->windows->ui_sizer_add(new_nested_sizer, frame_window, 0, 0, 0) : 0;
-    const int32_t new_deep_stale = new_deep_sizer ? state.host->windows->ui_sizer_add(new_deep_sizer, frame_window, 0, 0, 0) : 0;
-    const int32_t late_sizer_stale = late_sizer ? state.host->windows->ui_sizer_add(late_sizer, frame_window, 0, 0, 0) : 0;
+    const int32_t new_deep_stale =
+        new_deep_sizer ? state.host->windows->ui_sizer_add(new_deep_sizer, frame_window, 0, 0, 0) : 0;
+    const int32_t late_sizer_stale =
+        late_sizer ? state.host->windows->ui_sizer_add(late_sizer, frame_window, 0, 0, 0) : 0;
     sizer_owner_destroyed_ok = panel_destroyed > 0 && new_root_stale == -1 && new_nested_stale == -1 &&
                                new_deep_stale == -1 && late_sizer_stale == -1;
 #endif

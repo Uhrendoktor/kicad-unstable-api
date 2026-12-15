@@ -4,53 +4,66 @@
 #include <stdint.h>
 
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
-_Static_assert(sizeof(((KUA_HostApi*) 0)->abi_version) == sizeof(uint32_t),
-               "ABI version must be fixed-width");
-_Static_assert(offsetof(KUA_HostApi, abi_version) == 0,
-               "Root descriptor must begin with abi_version");
+_Static_assert(sizeof(((KUA_HostApi*)0)->abi_version) == sizeof(uint32_t), "ABI version must be fixed-width");
+_Static_assert(offsetof(KUA_HostApi, abi_version) == 0, "Root descriptor must begin with abi_version");
 _Static_assert(offsetof(KUA_HostApi, core) > offsetof(KUA_HostApi, editor_kind),
                "Capability pointers must follow root metadata");
 _Static_assert(offsetof(KUA_EditorContext, editor_window) > offsetof(KUA_EditorContext, editor_kind),
                "Editor context must expose the kind before the KUA handle");
-_Static_assert(sizeof(((KUA_EditorContext*) 0)->editor_window) == sizeof(uint64_t),
+_Static_assert(sizeof(((KUA_EditorContext*)0)->editor_window) == sizeof(uint64_t),
                "Editor context must use an opaque KUA handle");
 _Static_assert(sizeof(KUA_CoreApi) >= sizeof(void (*)(int32_t, const char*)),
                "Core capability must contain its logging callback");
 _Static_assert(sizeof(KUA_GraphicsApi) >= sizeof(void*),
                "Graphics capability must have a fixed C function-table layout");
-_Static_assert(sizeof(KUA_WindowsApi) >= sizeof(void*),
-               "Windows capability must have a fixed C function-table layout");
-_Static_assert(offsetof(KUA_EditorApi, ui_document_get_item_bounds) >
-                   offsetof(KUA_EditorApi, ui_action_get_descriptor),
+_Static_assert(sizeof(KUA_WindowsApi) >= sizeof(void*), "Windows capability must have a fixed C function-table layout");
+_Static_assert(offsetof(KUA_EditorApi, ui_document_get_item_bounds) > offsetof(KUA_EditorApi, ui_action_get_descriptor),
                "Document bounds must be appended to the editor capability");
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
 
-
-static int32_t test_document_get_item_bounds(uint64_t editor_frame, const char* document_uuid,
-                                                  const char* sheet_path, const char* item_uuid,
-                                                  int32_t* has_bounds, double* left, double* top,
-                                                  double* right, double* bottom)
+static int32_t test_document_get_item_bounds(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                             const char* item_uuid, int32_t* has_bounds, double* left, double* top,
+                                             double* right, double* bottom)
 {
-    (void)editor_frame; (void)document_uuid; (void)sheet_path; (void)item_uuid;
-    (void)has_bounds; (void)left; (void)top; (void)right; (void)bottom;
+    (void)editor_frame;
+    (void)document_uuid;
+    (void)sheet_path;
+    (void)item_uuid;
+    (void)has_bounds;
+    (void)left;
+    (void)top;
+    (void)right;
+    (void)bottom;
     return 1;
 }
 
-static int32_t test_canvas_query_unique_item_candidate(uint64_t editor_frame, double world_x, double world_y,
-                                                       int32_t accuracy_iu, char* item_uuid,
-                                                       uint32_t item_uuid_capacity, char* item_class,
-                                                       uint32_t item_class_capacity, char* document_uuid,
-                                                       uint32_t document_uuid_capacity, char* sheet_path,
-                                                       uint32_t sheet_path_capacity, int32_t* view_layer,
-                                                       int32_t* has_bounds, double* left, double* top,
-                                                       double* right, double* bottom, uint32_t* candidate_count)
+static int32_t test_canvas_query_unique_item_candidate(
+    uint64_t editor_frame, double world_x, double world_y, int32_t accuracy_iu, char* item_uuid,
+    uint32_t item_uuid_capacity, char* item_class, uint32_t item_class_capacity, char* document_uuid,
+    uint32_t document_uuid_capacity, char* sheet_path, uint32_t sheet_path_capacity, int32_t* view_layer,
+    int32_t* has_bounds, double* left, double* top, double* right, double* bottom, uint32_t* candidate_count)
 {
-    (void)editor_frame; (void)world_x; (void)world_y; (void)accuracy_iu; (void)item_uuid;
-    (void)item_uuid_capacity; (void)item_class; (void)item_class_capacity; (void)document_uuid;
-    (void)document_uuid_capacity; (void)sheet_path; (void)sheet_path_capacity; (void)view_layer;
-    (void)has_bounds; (void)left; (void)top; (void)right; (void)bottom; (void)candidate_count;
+    (void)editor_frame;
+    (void)world_x;
+    (void)world_y;
+    (void)accuracy_iu;
+    (void)item_uuid;
+    (void)item_uuid_capacity;
+    (void)item_class;
+    (void)item_class_capacity;
+    (void)document_uuid;
+    (void)document_uuid_capacity;
+    (void)sheet_path;
+    (void)sheet_path_capacity;
+    (void)view_layer;
+    (void)has_bounds;
+    (void)left;
+    (void)top;
+    (void)right;
+    (void)bottom;
+    (void)candidate_count;
     return 1;
 }
 
@@ -71,8 +84,7 @@ static void test_gui_callback(void* user_data)
 
 static int32_t test_initialize(const KUA_HostApi* host)
 {
-    return host != NULL && host->abi_version == KUA_EXTENSION_ABI_V1 &&
-                   host->core != NULL && host->core->log != NULL
+    return host != NULL && host->abi_version == KUA_EXTENSION_ABI_V1 && host->core != NULL && host->core->log != NULL
                ? 1
                : 0;
 }
@@ -114,8 +126,7 @@ int main(void)
     if (!g_log_called)
         return 2;
 
-    if (editor.editor_kind != KUA_EDITOR_SCHEMATIC ||
-        editor.editor_window != UINT64_C(0x1020304050607080))
+    if (editor.editor_kind != KUA_EDITOR_SCHEMATIC || editor.editor_window != UINT64_C(0x1020304050607080))
         return 3;
 
     if (host.editor != &editor_api || host.editor->ui_document_get_item_bounds == NULL ||
@@ -124,8 +135,7 @@ int main(void)
     if (host.windows != NULL)
         return 5; /* NULL means the optional capability is unavailable. */
 
-    if (host.abi_version != KUA_EXTENSION_ABI_V1 ||
-        extension.abi_version != KUA_EXTENSION_ABI_V1)
+    if (host.abi_version != KUA_EXTENSION_ABI_V1 || extension.abi_version != KUA_EXTENSION_ABI_V1)
         return 6;
 
     (void)test_gui_callback;

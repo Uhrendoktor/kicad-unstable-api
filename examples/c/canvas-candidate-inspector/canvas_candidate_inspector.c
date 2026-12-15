@@ -72,9 +72,8 @@ static int initialize(const KUA_HostApi* host)
         return 0;
 
     if (!host->core || !host->core->log || !host->windows || !host->windows->ui_window_observe ||
-        !host->windows->ui_window_unobserve || !host->graphics ||
-        !host->graphics->ui_canvas_input_subscribe || !host->graphics->ui_canvas_input_unsubscribe ||
-        !host->graphics->ui_canvas_query_unique_item_candidate) {
+        !host->windows->ui_window_unobserve || !host->graphics || !host->graphics->ui_canvas_input_subscribe ||
+        !host->graphics->ui_canvas_input_unsubscribe || !host->graphics->ui_canvas_query_unique_item_candidate) {
         return 0;
     }
 

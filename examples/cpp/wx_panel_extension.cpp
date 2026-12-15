@@ -52,8 +52,8 @@ void on_button(wxCommandEvent& event)
  */
 int32_t initialize(const KUA_HostApi* host)
 {
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 ||
-        !host->windows || !host->windows->ui_window_get_native_window)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->windows ||
+        !host->windows->ui_window_get_native_window)
         return 0;
 
     g_host = host;
@@ -83,18 +83,14 @@ void on_editor_window_created(const KUA_EditorContext* context)
 
     // wxWidgets owns this dialog through its native parent relationship.
     // KUA and the wrapper do not own or extend the parent window's lifetime.
-    auto* dialog = new wxDialog(
-        native_parent, wxID_ANY, "KUA wxWidgets example",
-        wxDefaultPosition, wxSize(320, 150));
+    auto* dialog = new wxDialog(native_parent, wxID_ANY, "KUA wxWidgets example", wxDefaultPosition, wxSize(320, 150));
 
     auto* layout = new wxBoxSizer(wxVERTICAL);
     auto* panel = new wxPanel(dialog, wxID_ANY);
     auto* panel_layout = new wxBoxSizer(wxVERTICAL);
 
-    panel_layout->Add(new wxStaticText(
-                          panel, wxID_ANY,
-                          "This panel and its controls use wxWidgets directly."),
-                      0, wxALL, 12);
+    panel_layout->Add(new wxStaticText(panel, wxID_ANY, "This panel and its controls use wxWidgets directly."), 0,
+                      wxALL, 12);
 
     auto* button = new wxButton(panel, wxID_ANY, "Click");
     panel_layout->Add(button, 0, wxLEFT | wxRIGHT | wxBOTTOM, 12);

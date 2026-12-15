@@ -265,14 +265,15 @@ void on_modal_window(uint64_t window, uint32_t kind, void* data)
     if (s->notebook) {
         s->before = s->host->windows->ui_notebook_get_page_count(s->notebook);
         const int32_t old_selection = s->host->windows->ui_notebook_get_selection(s->notebook);
-        s->page = s->host->windows->ui_window_create(s->notebook, KUA_UI_WINDOW_PANEL, -1, "KUA Modal Properties Smoke", 0);
+        s->page =
+            s->host->windows->ui_window_create(s->notebook, KUA_UI_WINDOW_PANEL, -1, "KUA Modal Properties Smoke", 0);
         s->add = s->page ? s->host->windows->ui_notebook_add_page(s->notebook, s->page, "KUA Extension", 1) : -1;
         s->after = s->host->windows->ui_notebook_get_page_count(s->notebook);
         s->page_selection = s->host->windows->ui_notebook_get_selection(s->notebook);
         if (s->add > 0 && s->after == s->before + 1) {
             char label[128]{};
             s->label = s->host->windows->ui_notebook_get_page_text(s->notebook, static_cast<uint32_t>(s->before), label,
-                                                          sizeof(label)) > 0 &&
+                                                                   sizeof(label)) > 0 &&
                        std::strcmp(label, "KUA Extension") == 0;
         }
         if (old_selection >= 0) {
@@ -963,15 +964,18 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 {
     ModalPropertiesSmokeResult result{};
 #if defined(KUA_SMOKE_WITH_WX)
-    if (!runtime_state.host || !context || !context->editor_window || !context_window(runtime_state.host, context) || !context_canvas(runtime_state.host, context) || !frame_window || !wxTheApp)
+    if (!runtime_state.host || !context || !context->editor_window || !context_window(runtime_state.host, context) ||
+        !context_canvas(runtime_state.host, context) || !frame_window || !wxTheApp)
         return result;
 
     EDA_DRAW_FRAME* frame = context_draw_frame(runtime_state.host, context);
     EDA_ITEM* target = nullptr;
-    SCH_EDIT_FRAME* schematic_frame =
-        context->editor_kind == KUA_EDITOR_SCHEMATIC ? static_cast<SCH_EDIT_FRAME*>(context_window(runtime_state.host, context)) : nullptr;
-    PCB_BASE_FRAME* pcb_frame =
-        context->editor_kind == KUA_EDITOR_PCB ? static_cast<PCB_BASE_FRAME*>(context_window(runtime_state.host, context)) : nullptr;
+    SCH_EDIT_FRAME* schematic_frame = context->editor_kind == KUA_EDITOR_SCHEMATIC
+                                          ? static_cast<SCH_EDIT_FRAME*>(context_window(runtime_state.host, context))
+                                          : nullptr;
+    PCB_BASE_FRAME* pcb_frame = context->editor_kind == KUA_EDITOR_PCB
+                                    ? static_cast<PCB_BASE_FRAME*>(context_window(runtime_state.host, context))
+                                    : nullptr;
 
     // The orchestrator calls this after its non-blocking timer has observed
     // a document-owned item. Keep this function single-pass so it cannot block
@@ -1113,9 +1117,12 @@ ModalPropertiesSmokeResult run_modal_properties_smoke(SmokeRuntime& runtime_stat
 
         char class_name[128]{};
         result.dialog_stale =
-            state.dialog ? state.host->windows->ui_window_get_class_name(state.dialog, class_name, sizeof(class_name)) : 0;
+            state.dialog ? state.host->windows->ui_window_get_class_name(state.dialog, class_name, sizeof(class_name))
+                         : 0;
         result.notebook_stale =
-            state.notebook ? state.host->windows->ui_window_get_class_name(state.notebook, class_name, sizeof(class_name)) : 0;
+            state.notebook
+                ? state.host->windows->ui_window_get_class_name(state.notebook, class_name, sizeof(class_name))
+                : 0;
         result.page_stale =
             state.page ? state.host->windows->ui_window_get_class_name(state.page, class_name, sizeof(class_name)) : 0;
         result.observer_removed = state.host->windows->ui_window_unobserve(observer);

@@ -160,8 +160,9 @@ void on_native_symbol_editor_window_event(uint64_t window, uint32_t event_kind, 
                 current.host && current.host->windows->ui_window_get_class_name
                     ? current.host->windows->ui_window_get_class_name(root, class_name, sizeof(class_name))
                     : -2;
-            current.symbol_editor_observer_stale =
-                current.host && current.host->windows->ui_window_unobserve ? current.host->windows->ui_window_unobserve(observer) : -2;
+            current.symbol_editor_observer_stale = current.host && current.host->windows->ui_window_unobserve
+                                                       ? current.host->windows->ui_window_unobserve(observer)
+                                                       : -2;
 
             char details[160]{};
             std::snprintf(details, sizeof(details), "destroy_events=%d|root_stale=%d|observer_stale=%d",
@@ -193,8 +194,9 @@ void on_native_selection_event(uint64_t editor_frame, uint32_t event_kind, int32
         const uint64_t token = stats.reentrant_unobserve_token;
         stats.reentrant_unobserve_token = 0;
         const auto& state = runtime();
-        stats.reentrant_unobserve_result =
-            state.host && state.host->editor->ui_selection_unobserve ? state.host->editor->ui_selection_unobserve(token) : -1;
+        stats.reentrant_unobserve_result = state.host && state.host->editor->ui_selection_unobserve
+                                               ? state.host->editor->ui_selection_unobserve(token)
+                                               : -1;
     }
 }
 

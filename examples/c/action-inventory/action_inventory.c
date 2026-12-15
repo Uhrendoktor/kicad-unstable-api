@@ -65,8 +65,9 @@ static void inspect_actions(uint64_t editor_frame, uint32_t editor_kind)
         action_name[0] = '\0';
         action_group[0] = '\0';
 
-        result = g_host->editor->ui_action_get_descriptor(editor_frame, (uint32_t)index, &descriptor, action_name,
-                                                  KUA_ACTION_NAME_CAPACITY, action_group, KUA_ACTION_GROUP_CAPACITY);
+        result =
+            g_host->editor->ui_action_get_descriptor(editor_frame, (uint32_t)index, &descriptor, action_name,
+                                                     KUA_ACTION_NAME_CAPACITY, action_group, KUA_ACTION_GROUP_CAPACITY);
 
         if (result != 1) {
             ++descriptor_errors;
@@ -103,8 +104,8 @@ static void inspect_actions(uint64_t editor_frame, uint32_t editor_kind)
 
 static int initialize(const KUA_HostApi* host)
 {
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log ||
-        !host->editor || !host->editor->ui_action_get_count || !host->editor->ui_action_get_descriptor) {
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->editor ||
+        !host->editor->ui_action_get_count || !host->editor->ui_action_get_descriptor) {
         return 0;
     }
 

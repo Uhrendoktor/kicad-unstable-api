@@ -25,7 +25,8 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
 {
     PropertyGridSmokeResult result{};
     const uint64_t properties_panel = frame_window ? state.host->properties->ui_properties_get_panel(frame_window) : 0;
-    const uint64_t property_grid = properties_panel ? state.host->properties->ui_properties_get_grid(properties_panel) : 0;
+    const uint64_t property_grid =
+        properties_panel ? state.host->properties->ui_properties_get_grid(properties_panel) : 0;
     int32_t property_result = 0;
     int32_t property_typed_result = 0;
     int32_t property_attributes_result = 0;
@@ -50,35 +51,38 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
         constexpr const char* bool_name = "KUA_UI_Binding_Bool";
         constexpr const char* int_name = "KUA_UI_Binding_Int";
         constexpr const char* float_name = "KUA_UI_Binding_Float";
-        const int32_t append_string =
-            state.host->properties->ui_property_grid_append_string(property_grid, "KUA UI binding smoke", string_name, "created");
+        const int32_t append_string = state.host->properties->ui_property_grid_append_string(
+            property_grid, "KUA UI binding smoke", string_name, "created");
         const int32_t append_bool =
             state.host->properties->ui_property_grid_append_bool(property_grid, "KUA UI binding bool", bool_name, 1);
         const int32_t append_int =
             state.host->properties->ui_property_grid_append_int(property_grid, "KUA UI binding integer", int_name, 41);
-        const int32_t append_float =
-            state.host->properties->ui_property_grid_append_float(property_grid, "KUA UI binding float", float_name, 1.25);
+        const int32_t append_float = state.host->properties->ui_property_grid_append_float(
+            property_grid, "KUA UI binding float", float_name, 1.25);
 
         char string_value[64]{};
         char property_label[96]{};
         char property_help[128]{};
-        const int32_t string_set = state.host->properties->ui_property_grid_set_string(property_grid, string_name, "updated");
-        const int32_t string_get =
-            state.host->properties->ui_property_grid_get_string(property_grid, string_name, string_value, sizeof(string_value));
+        const int32_t string_set =
+            state.host->properties->ui_property_grid_set_string(property_grid, string_name, "updated");
+        const int32_t string_get = state.host->properties->ui_property_grid_get_string(
+            property_grid, string_name, string_value, sizeof(string_value));
         const int32_t label_set =
             state.host->properties->ui_property_grid_set_label(property_grid, string_name, "KUA UI binding label");
-        const int32_t label_get =
-            state.host->properties->ui_property_grid_get_label(property_grid, string_name, property_label, sizeof(property_label));
-        const int32_t help_set =
-            state.host->properties->ui_property_grid_set_help(property_grid, string_name, "Typed Properties-grid API smoke");
-        const int32_t help_get =
-            state.host->properties->ui_property_grid_get_help(property_grid, string_name, property_help, sizeof(property_help));
+        const int32_t label_get = state.host->properties->ui_property_grid_get_label(
+            property_grid, string_name, property_label, sizeof(property_label));
+        const int32_t help_set = state.host->properties->ui_property_grid_set_help(property_grid, string_name,
+                                                                                   "Typed Properties-grid API smoke");
+        const int32_t help_get = state.host->properties->ui_property_grid_get_help(
+            property_grid, string_name, property_help, sizeof(property_help));
 
         int32_t bool_value = -1;
-        const int32_t bool_get_initial = state.host->properties->ui_property_grid_get_bool(property_grid, bool_name, &bool_value);
+        const int32_t bool_get_initial =
+            state.host->properties->ui_property_grid_get_bool(property_grid, bool_name, &bool_value);
         const int32_t initial_bool_value = bool_value;
         const int32_t bool_set = state.host->properties->ui_property_grid_set_bool(property_grid, bool_name, 0);
-        const int32_t bool_get = state.host->properties->ui_property_grid_get_bool(property_grid, bool_name, &bool_value);
+        const int32_t bool_get =
+            state.host->properties->ui_property_grid_get_bool(property_grid, bool_name, &bool_value);
 
         int64_t int_value = 0;
         const int32_t int_set = state.host->properties->ui_property_grid_set_int(property_grid, int_name, 73);
@@ -86,14 +90,18 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
 
         double float_value = 0.0;
         const int32_t float_set = state.host->properties->ui_property_grid_set_float(property_grid, float_name, 2.5);
-        const int32_t float_get = state.host->properties->ui_property_grid_get_float(property_grid, float_name, &float_value);
+        const int32_t float_get =
+            state.host->properties->ui_property_grid_get_float(property_grid, float_name, &float_value);
 
         // A type mismatch is distinct from an invalid handle/name.
-        const int32_t wrong_bool_type = state.host->properties->ui_property_grid_set_bool(property_grid, string_name, 1);
-        const int32_t wrong_int_type = state.host->properties->ui_property_grid_get_int(property_grid, bool_name, &int_value);
+        const int32_t wrong_bool_type =
+            state.host->properties->ui_property_grid_set_bool(property_grid, string_name, 1);
+        const int32_t wrong_int_type =
+            state.host->properties->ui_property_grid_get_int(property_grid, bool_name, &int_value);
         const int32_t missing_property =
             state.host->properties->ui_property_grid_get_bool(property_grid, "KUA_UI_Binding_Missing", &bool_value);
-        const int32_t invalid_output = state.host->properties->ui_property_grid_get_float(property_grid, float_name, nullptr);
+        const int32_t invalid_output =
+            state.host->properties->ui_property_grid_get_float(property_grid, float_name, nullptr);
 
         const bool typed_values_ok =
             append_string > 0 && append_bool > 0 && append_int > 0 && append_float > 0 && string_set > 0 &&
@@ -119,20 +127,20 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
         const int32_t set_attr_bool =
             state.host->properties->ui_property_grid_set_attribute_bool(property_grid, string_name, attr_bool, 1);
         int32_t attr_bool_value = 0;
-        const int32_t get_attr_bool =
-            state.host->properties->ui_property_grid_get_attribute_bool(property_grid, string_name, attr_bool, &attr_bool_value);
+        const int32_t get_attr_bool = state.host->properties->ui_property_grid_get_attribute_bool(
+            property_grid, string_name, attr_bool, &attr_bool_value);
 
         const int32_t set_attr_int =
             state.host->properties->ui_property_grid_set_attribute_int(property_grid, string_name, attr_int, 29);
         int64_t attr_int_value = 0;
-        const int32_t get_attr_int =
-            state.host->properties->ui_property_grid_get_attribute_int(property_grid, string_name, attr_int, &attr_int_value);
+        const int32_t get_attr_int = state.host->properties->ui_property_grid_get_attribute_int(
+            property_grid, string_name, attr_int, &attr_int_value);
 
         const int32_t set_attr_float =
             state.host->properties->ui_property_grid_set_attribute_float(property_grid, string_name, attr_float, 0.75);
         double attr_float_value = 0.0;
-        const int32_t get_attr_float =
-            state.host->properties->ui_property_grid_get_attribute_float(property_grid, string_name, attr_float, &attr_float_value);
+        const int32_t get_attr_float = state.host->properties->ui_property_grid_get_attribute_float(
+            property_grid, string_name, attr_float, &attr_float_value);
 
         int32_t wrong_attr_type_value = 0;
         const int32_t wrong_attr_type = state.host->properties->ui_property_grid_get_attribute_bool(
@@ -162,10 +170,10 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
         property_attributes_result = attributes_ok ? 1 : -1;
 
         constexpr const char* category_name = "KUA_UI_Binding_Category";
-        const int32_t category_added =
-            state.host->properties->ui_property_grid_append_category(property_grid, "KUA UI binding category", category_name);
-        const int32_t category_duplicate =
-            state.host->properties->ui_property_grid_append_category(property_grid, "KUA duplicate category", category_name);
+        const int32_t category_added = state.host->properties->ui_property_grid_append_category(
+            property_grid, "KUA UI binding category", category_name);
+        const int32_t category_duplicate = state.host->properties->ui_property_grid_append_category(
+            property_grid, "KUA duplicate category", category_name);
         const int32_t category_string = state.host->properties->ui_property_grid_append_string_in_category(
             property_grid, category_name, "KUA category string", "KUA_Category_String", "nested");
         const int32_t category_bool = state.host->properties->ui_property_grid_append_bool_in_category(
@@ -193,8 +201,8 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
             state.host->properties->ui_property_grid_get_bool(property_grid, "KUA_Category_Bool", &category_bool_value);
         const int32_t category_int_get =
             state.host->properties->ui_property_grid_get_int(property_grid, "KUA_Category_Int", &category_int_value);
-        const int32_t category_float_get =
-            state.host->properties->ui_property_grid_get_float(property_grid, "KUA_Category_Float", &category_float_value);
+        const int32_t category_float_get = state.host->properties->ui_property_grid_get_float(
+            property_grid, "KUA_Category_Float", &category_float_value);
         const int32_t category_inserted_removed =
             state.host->properties->ui_property_grid_delete(property_grid, "KUA_Category_Inserted");
         const int32_t category_inserted_stale =
@@ -218,8 +226,8 @@ PropertyGridSmokeResult run_property_grid_smoke(SmokeRuntime& state, const KUA_E
             property_grid, KUA_UI_PROPERTY_GRID_CHANGED, &on_native_property_grid_event, nullptr);
         const uint64_t changing_event_binding = state.host->properties->ui_property_grid_bind_changing_event(
             property_grid, &on_native_property_grid_changing_event, nullptr);
-        const uint64_t invalid_event_binding =
-            state.host->properties->ui_property_grid_bind_event(property_grid, UINT32_MAX, &on_native_property_grid_event, nullptr);
+        const uint64_t invalid_event_binding = state.host->properties->ui_property_grid_bind_event(
+            property_grid, UINT32_MAX, &on_native_property_grid_event, nullptr);
         property_grid_event_bind_valid = changed_event_binding != 0 ? 1 : 0;
         const int initial_event_calls = state.property_grid_event_calls;
         int32_t event_dispatch_ok = 0;

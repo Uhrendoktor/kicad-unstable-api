@@ -2348,7 +2348,8 @@ KUA_HostApi make_host_api_internal()
         api.ui_property_grid_get_attribute_float = &kua::proxy_internal::ui_property_grid_get_attribute_float;
         api.ui_property_grid_clear_attribute = &kua::proxy_internal::ui_property_grid_clear_attribute;
         api.ui_property_grid_append_category = &kua::proxy_internal::ui_property_grid_append_category;
-        api.ui_property_grid_append_string_in_category = &kua::proxy_internal::ui_property_grid_append_string_in_category;
+        api.ui_property_grid_append_string_in_category =
+            &kua::proxy_internal::ui_property_grid_append_string_in_category;
         api.ui_property_grid_append_bool_in_category = &kua::proxy_internal::ui_property_grid_append_bool_in_category;
         api.ui_property_grid_append_int_in_category = &kua::proxy_internal::ui_property_grid_append_int_in_category;
         api.ui_property_grid_append_float_in_category = &kua::proxy_internal::ui_property_grid_append_float_in_category;

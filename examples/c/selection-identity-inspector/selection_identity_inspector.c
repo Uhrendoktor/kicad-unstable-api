@@ -103,8 +103,8 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
     int32_t report_count;
     int32_t index;
 
-    identity_length =
-        g_host->editor->ui_document_get_identity(watch->editor_frame, root_document_uuid, (uint32_t)sizeof(root_document_uuid));
+    identity_length = g_host->editor->ui_document_get_identity(watch->editor_frame, root_document_uuid,
+                                                               (uint32_t)sizeof(root_document_uuid));
     if (identity_length < 0 || (uint32_t)identity_length >= sizeof(root_document_uuid)) {
         (void)snprintf(message, sizeof(message),
                        "selection-snapshot: editor=%u cannot read root document UUID result=%d",
@@ -176,13 +176,13 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
             continue;
         }
 
-        bounds_result = g_host->editor->ui_selection_get_item_bounds(watch->editor_frame, (uint32_t)index, &has_bounds, &left,
-                                                             &top, &right, &bottom);
+        bounds_result = g_host->editor->ui_selection_get_item_bounds(watch->editor_frame, (uint32_t)index, &has_bounds,
+                                                                     &left, &top, &right, &bottom);
         int32_t document_has_bounds = 0;
         double document_left = 0.0, document_top = 0.0, document_right = 0.0, document_bottom = 0.0;
         int32_t document_bounds_result = g_host->editor->ui_document_get_item_bounds(
-            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, &document_has_bounds,
-            &document_left, &document_top, &document_right, &document_bottom);
+            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, &document_has_bounds, &document_left,
+            &document_top, &document_right, &document_bottom);
 
         if (bounds_result != 1) {
             (void)snprintf(message, sizeof(message),
@@ -210,8 +210,8 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
         if (document_bounds_result == 1) {
             (void)snprintf(message, sizeof(message),
                            "document-bounds: editor=%u item=%s has_bounds=%d bounds=[%.3f,%.3f,%.3f,%.3f] IU",
-                           (unsigned int)watch->editor_kind, item_uuid, (int)document_has_bounds,
-                           document_left, document_top, document_right, document_bottom);
+                           (unsigned int)watch->editor_kind, item_uuid, (int)document_has_bounds, document_left,
+                           document_top, document_right, document_bottom);
             log_message(1, message);
         } else {
             log_message(2, "document-bounds: UUID-resolved bounds were unavailable for a selected item");

@@ -150,7 +150,7 @@ static void focus_current_selection(void* user_data)
     }
 
     result = g_host->editor->ui_document_focus_items(watch->editor_frame, document_uuid, sheet_path, item_uuids,
-                                             (uint32_t)count, 0.12);
+                                                     (uint32_t)count, 0.12);
 
     if (result != 1) {
         (void)snprintf(message, sizeof(message),
@@ -169,9 +169,9 @@ static void focus_current_selection(void* user_data)
             char after_document[KUA_UUID_CAPACITY];
             char after_sheet[KUA_SHEET_PATH_CAPACITY];
 
-            if (g_host->editor->ui_selection_get_item_identity(watch->editor_frame, index, after_uuid, KUA_UUID_CAPACITY,
-                                                       after_class, KUA_CLASS_CAPACITY, after_document,
-                                                       KUA_UUID_CAPACITY, after_sheet, KUA_SHEET_PATH_CAPACITY) != 1 ||
+            if (g_host->editor->ui_selection_get_item_identity(
+                    watch->editor_frame, index, after_uuid, KUA_UUID_CAPACITY, after_class, KUA_CLASS_CAPACITY,
+                    after_document, KUA_UUID_CAPACITY, after_sheet, KUA_SHEET_PATH_CAPACITY) != 1 ||
                 strcmp(after_uuid, item_uuid_storage[index]) != 0 || strcmp(after_document, document_uuid) != 0 ||
                 strcmp(after_sheet, sheet_path) != 0) {
                 selection_preserved = 0;
@@ -264,8 +264,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     watch->menu = menu;
 
     if (g_host->menus->ui_menu_append(menu, watch->command_id, "Frame selected items",
-                               "Fit selected items in the current editor view without changing selection",
-                               KUA_UI_MENU_NORMAL) != 1) {
+                                      "Fit selected items in the current editor view without changing selection",
+                                      KUA_UI_MENU_NORMAL) != 1) {
         goto failed;
     }
 
