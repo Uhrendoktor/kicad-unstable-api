@@ -348,7 +348,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "canvas_input=%d|canvas_move=%d|canvas_coordinates=%d|canvas_right_down=%d|"
         "canvas_right_click_passthrough=%d|canvas_popup=%d|canvas_key_down=%d|canvas_unsubscribed=%d|canvas_callbacks_"
         "stopped=%d|"
-        "property_grid_event_callback_property=%s|actions=%d|action_count=%d|action_descriptor=%d|action_invalids=%d",
+        "property_grid_event_callback_property=%s|actions=%d|action_count=%d|action_descriptor=%d|action_invalids=%d|"
+        "document_summary=%s",
         frame_window_valid ? 1 : 0, document_view.document_ops_ok ? 1 : 0, document_view.document_identity_ok ? 1 : 0,
         document_view.document_path_length, document_view.document_modified,
         document_view.selection_mutation_ok ? 1 : 0, document_view.document_focus_ok ? 1 : 0,
@@ -404,7 +405,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         canvas_input.right_click_passthrough_reached_native ? 1 : 0, canvas_input.popup_result,
         canvas_input.key_down_seen ? 1 : 0, canvas_input.unsubscribe_ok ? 1 : 0, canvas_input.callbacks_stopped ? 1 : 0,
         state.property_grid_event_property, actions.ok ? 1 : 0, actions.count, actions.descriptor_result,
-        actions.invalids_ok ? 1 : 0);
+        actions.invalids_ok ? 1 : 0, document_view.document_summary_details);
     record(ui_ok ? "native-ui-ready" : "native-ui-failed", context->editor_kind, ui_details);
 #if defined(KUA_SMOKE_WITH_WX)
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
