@@ -47,6 +47,11 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     uint32_t expected_candidates = 0;
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<const EDA_ITEM*> model_items;
+    uint32_t view_query_count = 0;
+    uint32_t view_candidate_count = 0;
+    uint32_t tagged_view_candidate_count = 0;
+    uint32_t native_hit_test_count = 0;
+    uint32_t sampled_point_count = 0;
     KIGFX::VIEW* native_view = context ? static_cast<KIGFX::VIEW*>(context->view) : nullptr;
     auto add_item = [&model_items](const EDA_ITEM* item) {
         if (!item)
@@ -99,9 +104,10 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             }
         }
 
-        const auto collect_hits = [native_view](const VECTOR2I& point, int32_t accuracy,
-                                                std::vector<const EDA_ITEM*>* hit_items,
-                                                std::vector<int32_t>* hit_layers) {
+        const auto collect_hits = [&view_query_count, &view_candidate_count, &tagged_view_candidate_count,
+                                   &native_hit_test_count, native_view](
+                                      const VECTOR2I& point, int32_t accuracy,
+                                      std::vector<const EDA_ITEM*>* hit_items, std::vector<int32_t>* hit_layers) {
             if (!native_view || !hit_items || !hit_layers || accuracy < 0)
                 return false;
             const int64_t x = point.x;
@@ -117,14 +123,18 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                                  VECTOR2I(static_cast<int32_t>(x + radius), static_cast<int32_t>(y + radius)));
             std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> candidates;
             native_view->Query(query, candidates);
+            ++view_query_count;
+            view_candidate_count += static_cast<uint32_t>(candidates.size());
             for (const auto& candidate : candidates) {
                 // EDA_ITEM's constructor sets the public view-type tag; avoid importing hidden RTTI.
                 if (!candidate.first->IsSCH_ITEM() && !candidate.first->IsBOARD_ITEM())
                     continue;
+                ++tagged_view_candidate_count;
                 const auto* item = static_cast<const EDA_ITEM*>(candidate.first);
                 if (!item || std::find(hit_items->begin(), hit_items->end(), item) != hit_items->end())
                     continue;
                 if (item->HitTest(point, accuracy)) {
+                    ++native_hit_test_count;
                     hit_items->push_back(item);
                     hit_layers->push_back(candidate.second);
                 }
@@ -170,6 +180,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                         continue;
 
                     const VECTOR2I point(static_cast<int32_t>(sample_x), static_cast<int32_t>(sample_y));
+                    ++sampled_point_count;
                     std::vector<const EDA_ITEM*> expected_hits;
                     std::vector<int32_t> expected_layers;
                     if (!collect_hits(point, 2, &expected_hits, &expected_layers) || expected_hits.empty())
@@ -305,11 +316,14 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     }
 #endif
 
-    char diagnostic[512]{};
+    char diagnostic[768]{};
     std::snprintf(diagnostic, sizeof(diagnostic),
-                  "unique=%d|no_hit=%d|ambiguous_no_write=%d|ambiguous_required=%d|invalids=%d|candidate_count=%u",
+                  "unique=%d|no_hit=%d|ambiguous_no_write=%d|ambiguous_required=%d|invalids=%d|candidate_count=%u|"
+                  "model_items=%u|samples=%u|view_queries=%u|view_candidates=%u|tagged_candidates=%u|hit_tests=%u",
                   unique_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0, ambiguous_required ? 1 : 0,
-                  invalid_inputs_ok ? 1 : 0, expected_candidates);
+                  invalid_inputs_ok ? 1 : 0, expected_candidates, static_cast<uint32_t>(model_items.size()),
+                  sampled_point_count, view_query_count, view_candidate_count, tagged_view_candidate_count,
+                  native_hit_test_count);
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
     return result;
