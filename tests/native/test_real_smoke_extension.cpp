@@ -248,7 +248,17 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
 
     std::vector<std::string> paths;
     std::vector<uint32_t> depth_counts(4, 0);
-    bool paths_valid = document_length == 36 && count_result == 1 && path_count == 7;
+    constexpr const char* expected_paths[] = {
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/efd6cf1d-46e4-43a3-833d-ac2e75973904",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/0203a5e0-a22b-467e-bbd1-13728dd7050e",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133/efd6cf1d-46e4-43a3-833d-ac2e75973904",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133/0203a5e0-a22b-467e-bbd1-13728dd7050e",
+    };
+    bool paths_valid = document_length == 36 && count_result == 1 &&
+                       path_count == static_cast<uint32_t>(sizeof(expected_paths) / sizeof(expected_paths[0]));
 
     for (uint32_t index = 0; paths_valid && index < path_count; ++index) {
         char path_buffer[512]{};
@@ -284,16 +294,24 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
         }
     }
 
+    bool ordered_paths_match =
+        paths_valid && paths.size() == sizeof(expected_paths) / sizeof(expected_paths[0]);
+    for (size_t index = 0; ordered_paths_match && index < paths.size(); ++index)
+        ordered_paths_match = paths[index] == expected_paths[index];
+
+    // Expected order follows KiCad SCH_SHEET_LIST::BuildSheetList()/SortByPageNumbers():
+    // depth-first virtual page numbers break equal-page ties after ComparePageNum().
     const bool hierarchy_paths_valid =
-        paths_valid && paths.size() == 7 && depth_counts[1] == 1 && depth_counts[2] == 2 && depth_counts[3] == 4;
+        paths_valid && ordered_paths_match && paths.size() == 7 && depth_counts[1] == 1 &&
+        depth_counts[2] == 2 && depth_counts[3] == 4;
     wxWindow* frame_window = context_window(state.host, context);
     const bool frame_window_valid = frame_window && !frame_window->IsBeingDeleted();
     char details[384]{};
     std::snprintf(details, sizeof(details),
                   "frame=%d|document_identity=%d|count_result=%d|path_count=%u|unique_paths=%zu|"
-                  "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u",
+                  "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u|ordered_paths=%d",
                   frame_window_valid ? 1 : 0, document_length == 36 ? 1 : 0, count_result, path_count, paths.size(),
-                  depth_counts[1], depth_counts[2], depth_counts[3]);
+                  depth_counts[1], depth_counts[2], depth_counts[3], ordered_paths_match ? 1 : 0);
     const bool control_ready = hierarchy_paths_valid && frame_window_valid;
     record(frame_window_valid ? "window" : "native-ui-failed", context->editor_kind, details);
     record(control_ready ? "sheet-path-control-ready" : "sheet-path-control-failed", context->editor_kind, details);

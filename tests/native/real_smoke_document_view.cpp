@@ -692,49 +692,23 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                                                                           0, nullptr, 1)
                      : -1;
     bool native_sheet_paths_match = false;
-    bool shared_sheet_hierarchy_fixture_ok = false;
+    bool native_sheet_scope_fixture_ok = false;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
     std::vector<NativeSchematicPathEntry> native_sheet_paths;
     auto* native_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
     auto* native_schematic = native_screen ? static_cast<SCHEMATIC*>(native_screen->GetParent()) : nullptr;
     if (native_schematic &&
         build_native_schematic_paths(native_schematic, expected_document_uuid, &native_sheet_paths)) {
-        size_t root_path_count = 0;
-        size_t shared_child_path_count = 0;
-        size_t nested_child_path_count = 0;
-        SCH_SCREEN* shared_child_screen = nullptr;
-        bool shared_child_screen_matches = true;
-        SCH_SCREEN* nested_child_screen = nullptr;
-        bool nested_child_screen_matches = true;
+        const size_t root_path_count = static_cast<size_t>(std::count_if(
+            native_sheet_paths.begin(), native_sheet_paths.end(),
+            [](const NativeSchematicPathEntry& entry) { return entry.path.size() == 1; }));
 
-        for (const NativeSchematicPathEntry& native_path : native_sheet_paths) {
-            if (native_path.path.size() == 1) {
-                ++root_path_count;
-            } else if (native_path.path.size() == 2) {
-                ++shared_child_path_count;
-
-                if (!shared_child_screen)
-                    shared_child_screen = native_path.screen;
-                else if (native_path.screen != shared_child_screen)
-                    shared_child_screen_matches = false;
-            } else if (native_path.path.size() == 3) {
-                ++nested_child_path_count;
-
-                if (!nested_child_screen)
-                    nested_child_screen = native_path.screen;
-                else if (native_path.screen != nested_child_screen)
-                    nested_child_screen_matches = false;
-            }
-        }
-
-        // Two different sheet symbols load one child screen, which contains two nested
-        // sheet symbols that each resolve to the same nested screen under both parent paths.
-        shared_sheet_hierarchy_fixture_ok = native_sheet_paths.size() == 7 && root_path_count == 1 &&
-                                            shared_child_path_count == 2 && nested_child_path_count == 4 &&
-                                            shared_child_screen && shared_child_screen_matches && nested_child_screen &&
-                                            nested_child_screen_matches;
-
-        native_sheet_paths_match = sheet_path_count == native_sheet_paths.size() && shared_sheet_hierarchy_fixture_ok;
+        // The general document/view smoke uses the flat modal-properties root.
+        // Shared/nested hierarchy enumeration is exercised by the separate pinned
+        // KiCad upstream issue10926 control process.
+        native_sheet_scope_fixture_ok = native_sheet_paths.size() == 1 && root_path_count == 1;
+        native_sheet_paths_match =
+            sheet_path_count == native_sheet_paths.size() && native_sheet_scope_fixture_ok;
 
         for (size_t i = 0; native_sheet_paths_match && i < native_sheet_paths.size(); ++i) {
             char native_path[4096]{};
@@ -964,7 +938,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   "bounds_overlap=%d|bounds_invalids=%d",
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_paths_ok ? 1 : 0) : -1,
-                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (shared_sheet_hierarchy_fixture_ok ? 1 : 0) : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (native_sheet_scope_fixture_ok ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? sheet_path_count : 0,
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_invalids_ok ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, item_class_lookup_ok ? 1 : 0,
