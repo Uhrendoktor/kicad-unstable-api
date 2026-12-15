@@ -313,12 +313,6 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         return;
 
     auto& state = runtime();
-#if defined(KUA_SMOKE_WITH_WX)
-    if (context->editor_kind == KUA_EDITOR_SCHEMATIC && sheet_path_control_enabled()) {
-        run_sheet_path_control_smoke(context);
-        return;
-    }
-#endif
     DocumentViewResult document_view = run_document_view_smoke(state, context);
     const ActionDescriptorSmokeResult actions = run_action_descriptor_smoke(state, document_view.frame_window);
     // Exercise the real quasi-modal Properties dialogs before other smoke
@@ -567,6 +561,7 @@ class DeferredSmokeTimer final : public wxTimer
         m_initial_idle_processed = false;
         m_last_progress_sample = {};
         m_stack_sampled = false;
+        m_sheet_path_control_probed = false;
         m_progress_dialog = nullptr;
         m_progress_dialog_hidden_recorded = false;
         m_pending = true;
@@ -640,6 +635,16 @@ class DeferredSmokeTimer final : public wxTimer
         char hierarchy_details[320]{};
         const bool hierarchy_ready =
             fixture_hierarchy_available(live_context, hierarchy_details, sizeof(hierarchy_details));
+
+        // The upstream shared-screen control must probe the sheet-path ABI as soon
+        // as the hierarchy exists, even if KiCad remains inside its load reporter.
+        // This is a read-only test query; the runner closes the disposable process
+        // immediately after it captures the result.
+        if (m_editor_kind == KUA_EDITOR_SCHEMATIC && sheet_path_control_enabled() && item_ready &&
+            hierarchy_ready && !m_sheet_path_control_probed) {
+            m_sheet_path_control_probed = true;
+            run_sheet_path_control_smoke(&live_context);
+        }
 
         char progress_details[512]{};
         wxWindow* progress_dialog = nullptr;
@@ -1054,6 +1059,7 @@ class DeferredSmokeTimer final : public wxTimer
     bool m_progress_dialog_hidden_recorded{};
     std::chrono::steady_clock::time_point m_last_progress_sample{};
     bool m_stack_sampled{};
+    bool m_sheet_path_control_probed{};
     bool m_pending{};
     bool m_finished{};
 };
