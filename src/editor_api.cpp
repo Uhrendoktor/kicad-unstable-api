@@ -455,6 +455,70 @@ int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* doc
     return detail::write_utf8_with_length(item_class, buffer, capacity);
 }
 
+int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
+                                    const char* item_uuid, int32_t* has_bounds, double* left, double* top,
+                                    double* right, double* bottom)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid || !has_bounds || !left ||
+        !top || !right || !bottom)
+        return -1;
+
+    const void* outputs[] = {has_bounds, left, top, right, bottom};
+    const size_t output_sizes[] = {sizeof(*has_bounds), sizeof(*left), sizeof(*top), sizeof(*right), sizeof(*bottom)};
+
+    for (size_t i = 0; i < 5; ++i) {
+        for (size_t j = i + 1; j < 5; ++j) {
+            if (detail::output_ranges_overlap(outputs[i], output_sizes[i], outputs[j], output_sizes[j]))
+                return -1;
+        }
+    }
+
+    const wxString item_uuid_text = wxString::FromUTF8(item_uuid);
+    if (!KIID::SniffTest(item_uuid_text))
+        return -1;
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return -1;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (sheet_path[0] != '\0')
+        return -1;
+#else
+    if (sheet_path[0] == '\0')
+        return -1;
+
+    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
+    const KIID_PATH requested_path(sheet_path_text);
+    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
+        return -1;
+#endif
+
+    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
+    if (!item)
+        return 0;
+
+    const BOX2I native_bounds = item->GetBoundingBox();
+    const int32_t available = native_bounds.IsValid() ? 1 : 0;
+    const double native_left = available ? static_cast<double>(native_bounds.GetLeft()) : 0.0;
+    const double native_top = available ? static_cast<double>(native_bounds.GetTop()) : 0.0;
+    const double native_right = available ? static_cast<double>(native_bounds.GetRight()) : 0.0;
+    const double native_bottom = available ? static_cast<double>(native_bounds.GetBottom()) : 0.0;
+
+    *has_bounds = available;
+    *left = native_left;
+    *top = native_top;
+    *right = native_right;
+    *bottom = native_bottom;
+    return 1;
+}
+
 int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
 {
     if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))

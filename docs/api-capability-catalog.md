@@ -439,7 +439,10 @@ Remaining editor/document work:
 - `ui_document_get_item_class(frame, document_uuid, sheet_path, item_uuid, buffer, capacity)` resolves one native
   item UUID in the matching active board or schematic sheet and returns its runtime class name as copied UTF-8.
   The call supports a length query and bounded truncation, rejects foreign document/sheet scopes, and returns no
-  native pointer. This is a narrow identity lookup. **Native KIAPI read operations already exist**: Eeschema and PCB
+  native pointer. `ui_document_get_item_bounds(frame, document_uuid, sheet_path, item_uuid, has_bounds, left, top,
+  right, bottom)` independently copies the item's native `BOX2I` bounds in world-space IU; it does not require the
+  item to be selected and does not change selection, view or document state. Uninitialized geometry is reported
+  through `has_bounds=0` and zero coordinates. **Native KIAPI read operations already exist**: Eeschema and PCB
   handlers implement type-filtered `GetItems` and identity-based `GetItemsById`; Eeschema also returns a typed
   `GetSchematicHierarchy` response. KUA still lacks broad C DTO wrappers for those responses, and KIAPI's
   `google.protobuf.Any` item values do not constitute a generic field/property API. Field access, KUA item enumeration

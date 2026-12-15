@@ -3177,6 +3177,31 @@ typedef struct KUA_HostApi
         uint32_t item_uuid_capacity, char* item_class, uint32_t item_class_capacity, char* document_uuid,
         uint32_t document_uuid_capacity, char* sheet_path, uint32_t sheet_path_capacity, int32_t* view_layer,
         int32_t* has_bounds, double* left, double* top, double* right, double* bottom, uint32_t* candidate_count);
+    /**
+     * @brief Copy one native document item's bounding box by UUID, independent of selection.
+     * @details Resolves item_uuid within the active document and sheet identified by document_uuid and sheet_path.
+     * The function returns only scalar world-space IU values; it never exposes or retains a KiCad item pointer and
+     * does not change selection, viewport, document content or undo state. A found item returns 1 even when its
+     * native BOX2I is not initialized: has_bounds is then 0 and all four coordinates are written as zero. When
+     * geometry is available, has_bounds is 1 and the four coordinates are copied from GetBoundingBox(). A
+     * well-formed UUID not found in the active scope returns 0 without modifying any output. The output ranges must
+     * not overlap. All errors return -1 without modifying outputs. Calls are synchronous on the owning editor GUI thread.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic or board UUID for the document being queried.
+     * @param sheet_path Full active Eeschema sheet-instance path, or an empty string for PCB Editor.
+     * @param item_uuid Native item's KIID string to resolve within the active document/sheet.
+     * @param has_bounds Receives 1 when the item has an initialized native bounding box, otherwise 0.
+     * @param left Receives the native bounding-box left edge in world-space IU, or zero when has_bounds is 0.
+     * @param top Receives the native bounding-box top edge in world-space IU, or zero when has_bounds is 0.
+     * @param right Receives the native bounding-box right edge in world-space IU, or zero when has_bounds is 0.
+     * @param bottom Receives the native bounding-box bottom edge in world-space IU, or zero when has_bounds is 0.
+     * @return Returns 1 when the UUID resolves, 0 when a well-formed UUID is not found (no writes), or -1 for
+     * invalid/null arguments, malformed UUID, foreign document/sheet, invalid frame, output overlap, or wrong thread
+     * (no writes).
+     */
+    int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                          const char* item_uuid, int32_t* has_bounds, double* left, double* top,
+                                          double* right, double* bottom);
 } KUA_HostApi;
 
 /**

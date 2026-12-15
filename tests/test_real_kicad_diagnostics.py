@@ -41,6 +41,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "sheet_path=1" if editor == "eeschema" else "sheet_path=-1",
         "board_counts=1" if editor == "pcbnew" else "board_counts=-1",
         "item_class=1",
+        "item_bounds=1",
         "invalids=1",
     )
     records = [

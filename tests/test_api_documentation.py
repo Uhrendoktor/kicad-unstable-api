@@ -62,7 +62,7 @@ class ApiDocumentationTests(unittest.TestCase):
         function_index = reference.split("## Function index", 1)[1].split("## Structs and enums", 1)[0]
         documented = re.findall(r"`host->([A-Za-z_]\w*)`", function_index)
 
-        self.assertEqual(len(functions), 184)
+        self.assertEqual(len(functions), 185)
         self.assertEqual(len(documented), len(set(documented)))
         self.assertEqual(set(documented), set(functions))
         self.assertNotIn("${", reference, "Unresolved documentation template placeholder")
@@ -88,7 +88,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 block,
             )
         )
-        self.assertEqual(len(declarations), 184)
+        self.assertEqual(len(declarations), 185)
 
         for declaration in declarations:
             function_name = declaration.group(2)

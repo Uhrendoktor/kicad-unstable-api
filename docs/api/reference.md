@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 184 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 185 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -128,6 +128,12 @@ This section is normative for the integer result returned by each listed host-ta
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->ui_document_get_item_class` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns 0 when a well-formed UUID is not found in the active document/sheet, without modifying the buffer. Returns -1 for invalid arguments/UUID/buffer, a mismatched document or sheet, an unavailable frame, or a calling-thread violation. |
+
+### Document item bounds lookup returning 1, 0 or -1
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_document_get_item_bounds` | Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing `has_bounds` and all four world-space IU coordinates; a missing/uninitialized `BOX2I` is represented by `has_bounds=0` and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs. Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping output storage, or a calling-thread violation; no output is modified on error. |
 
 
 ### Selection mutation returning `1`, `0` or `-1`
@@ -490,6 +496,7 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_document_focus_item` | Focus a UUID-resolved native item's non-degenerate bounding box in the current GAL viewport. Requires the matching document and active Eeschema sheet path (or an empty PCB sheet path); it does not change selection or mark the document modified. |
 | `host->ui_document_focus_items` | Fit the union of 1–256 UUID-resolved native item bounding boxes in the current GAL viewport. All items must belong to the matching document and active Eeschema sheet path (or PCB document); resolution is all-or-nothing, duplicates are ignored, the input array is consumed synchronously on the GUI thread, and no native handles are returned or retained. Selection/document-modified state remain unchanged. |
 | `host->ui_document_get_item_class` | Copy the native runtime class name for one UUID-resolved item in the matching document and active sheet, using a bounded UTF-8 output buffer or length query; no item pointer is returned. |
+| `host->ui_document_get_item_bounds` | Copy one UUID-resolved item's native bounding box in world-space IU, independent of selection; return an explicit bounds-availability flag and never expose an item pointer. |
 | `host->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
 | `host->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 
