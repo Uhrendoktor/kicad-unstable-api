@@ -194,9 +194,10 @@ class PluginInstallerTests(unittest.TestCase):
 
     def test_schedule_reports_no_work_when_versions_and_hashes_match(self) -> None:
         self.install()
-        with mock.patch.object(
-            _plugin_process, "verify_kicad_process", return_value=Path("/usr/bin/pcbnew")
-        ):
+        hosts = HostProcessSet(
+            (os.getpid(),), process_start_times=((os.getpid(), 123.0),)
+        )
+        with mock.patch.object(HostProcessSet, "verify", return_value=hosts):
             result = schedule_plugin_install(
                 install_dir=self.install_dir,
                 proxy_dir=self.proxy_dir,
@@ -212,9 +213,10 @@ class PluginInstallerTests(unittest.TestCase):
     def test_confirmation_callback_is_not_called_when_installation_is_current(self) -> None:
         self.install()
         confirm = mock.Mock(return_value=False)
-        with mock.patch.object(
-            _plugin_process, "verify_kicad_process", return_value=Path("/usr/bin/pcbnew")
-        ):
+        hosts = HostProcessSet(
+            (os.getpid(),), process_start_times=((os.getpid(), 123.0),)
+        )
+        with mock.patch.object(HostProcessSet, "verify", return_value=hosts):
             result = schedule_plugin_install(
                 install_dir=self.install_dir,
                 proxy_dir=self.proxy_dir,
