@@ -372,6 +372,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends sway python3-gi gir1.2-gtk-3.0
+      - name: Install package dependencies for the system GTK runtime
+        run: |
+          python3 -m venv --system-site-packages "$RUNNER_TEMP/kua-venv"
+          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install .
       - name: Start an isolated headless Sway compositor and test graceful close
         shell: bash
         run: |
@@ -416,7 +420,7 @@ jobs:
             exit 1
           fi
 
-          /usr/bin/python3 tests/wayland_sway_smoke.py
+          "$RUNNER_TEMP/kua-venv/bin/python" tests/wayland_sway_smoke.py
 
   prune-merged-branches:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
