@@ -32,6 +32,34 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             check=False,
         )
 
+    def test_live_netlist_probe_runs_separately_and_persists_diagnostics(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            executable = root / "kua_live_schematic_netlist_probe"
+            executable.touch()
+            diagnostics = root / "diagnostics"
+            diagnostics.mkdir()
+            result = mock.Mock(
+                returncode=10,
+                stdout="live-api-netlist-probe|present=0|nets=24\\n",
+                stderr="",
+            )
+
+            with mock.patch.object(smoke_real_kicad.subprocess, "run", return_value=result) as run_probe:
+                probe = smoke_real_kicad._run_live_schematic_netlist_probe(executable, diagnostics)
+
+            self.assertEqual(probe["exit_code"], 10)
+            evidence = Path(probe["evidence_path"]).read_text(encoding="utf-8")
+            self.assertIn("exit_code=10", evidence)
+            self.assertIn("live-api-netlist-probe|present=0|nets=24", evidence)
+            run_probe.assert_called_once_with(
+                [str(executable), str(Path(tempfile.gettempdir()) / "kicad")],
+                capture_output=True,
+                text=True,
+                timeout=20,
+                check=False,
+            )
+
     def test_help_is_available_without_editor_installation(self) -> None:
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--help"],
