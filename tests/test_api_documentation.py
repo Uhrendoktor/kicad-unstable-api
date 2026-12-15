@@ -91,7 +91,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = api_function_declarations()
-        self.assertEqual(len(declarations), 186)
+        self.assertEqual(len(declarations), 187)
 
         for type_name in CAPABILITY_TABLES:
             body = typedef_struct_body(source, type_name)
@@ -170,6 +170,31 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("g_host->editor->ui_action_get_count", source)
                     self.assertIn("g_host->editor->ui_action_get_descriptor", source)
                     self.assertNotIn("descriptor.struct_size", source)
+
+    def test_builtin_document_field_kind_values_are_stable(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        match = re.search(
+            r"typedef enum KUA_UiDocumentFieldKind\\s*\\{([^}]*)\\}\\s*KUA_UiDocumentFieldKind;",
+            source,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(match)
+        values = {
+            name: int(value)
+            for name, value in re.findall(
+                r"(KUA_UI_DOCUMENT_FIELD_[A-Z]+)\\s*=\\s*(\\d+)", match.group(1)
+            )
+        }
+        self.assertEqual(
+            values,
+            {
+                "KUA_UI_DOCUMENT_FIELD_REFERENCE": 1,
+                "KUA_UI_DOCUMENT_FIELD_VALUE": 2,
+                "KUA_UI_DOCUMENT_FIELD_FOOTPRINT": 3,
+                "KUA_UI_DOCUMENT_FIELD_DATASHEET": 4,
+                "KUA_UI_DOCUMENT_FIELD_DESCRIPTION": 5,
+            },
+        )
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
