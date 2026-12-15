@@ -2188,6 +2188,9 @@ KUA_HostApi make_host_api_internal()
         api.ui_schematic_get_current_sheet_path = &kua::proxy_internal::ui_schematic_get_current_sheet_path;
         api.ui_schematic_get_sheet_path_count = &kua::proxy_internal::ui_schematic_get_sheet_path_count;
         api.ui_schematic_get_sheet_path_at = &kua::proxy_internal::ui_schematic_get_sheet_path_at;
+        api.ui_project_get_net_class_count = &kua::proxy_internal::ui_project_get_net_class_count;
+        api.ui_project_get_net_class_name = &kua::proxy_internal::ui_project_get_net_class_name;
+        api.ui_project_get_net_class_properties = &kua::proxy_internal::ui_project_get_net_class_properties;
         api.ui_board_get_item_counts = &kua::proxy_internal::ui_board_get_item_counts;
         api.ui_selection_get_count = &kua::proxy_internal::ui_selection_get_count;
         api.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
@@ -2768,7 +2771,7 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
 
     // Document and selection APIs need a live editor frame, but not a GAL
     // context. View APIs validate the borrowed canvas/view pair separately.
-    *access = {frame, frame_state->second.canvas, frame_state->second.view};
+    *access = {frame, frame_state->second.canvas, frame_state->second.view, frame_state->second.kiway};
     return true;
 }
 
