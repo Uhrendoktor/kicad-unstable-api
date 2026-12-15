@@ -210,7 +210,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         return;
 
     auto& state = runtime();
-    const DocumentViewResult document_view = run_document_view_smoke(state, context);
+    DocumentViewResult document_view = run_document_view_smoke(state, context);
     const ActionDescriptorSmokeResult actions = run_action_descriptor_smoke(state, document_view.frame_window);
     // Exercise the real quasi-modal Properties dialogs before other smoke
     // domains; all acceptance evidence comes from native editor behavior.
@@ -225,6 +225,29 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     // The canvas smoke opens a native popup menu; run it last so that its nested
     // menu loop cannot perturb the other editor-window lifecycle checks.
     const CanvasInputSmokeResult canvas_input = run_canvas_input_smoke(state, context, document_view.frame_window);
+
+    // Keep the GAL spatial query after every existing UI/input test. It is
+    // read-only, but this ordering prevents candidate discovery from affecting
+    // selection, modal, menu or canvas-input smoke sequencing.
+    char candidate_document_uuid[128]{};
+    char candidate_sheet_path[512]{};
+    const int32_t candidate_document_length = state.host->ui_document_get_identity(
+        document_view.frame_window, candidate_document_uuid, sizeof(candidate_document_uuid));
+    const int32_t candidate_sheet_length =
+        context->editor_kind == KUA_EDITOR_SCHEMATIC
+            ? state.host->ui_schematic_get_current_sheet_path(document_view.frame_window, candidate_sheet_path,
+                                                               sizeof(candidate_sheet_path))
+            : -1;
+    const bool candidate_identity_ok =
+        document_view.frame_window != 0 && candidate_document_length > 0 &&
+        candidate_document_length < static_cast<int32_t>(sizeof(candidate_document_uuid)) &&
+        (context->editor_kind == KUA_EDITOR_SCHEMATIC
+             ? candidate_sheet_length >= 0 &&
+                   candidate_sheet_length < static_cast<int32_t>(sizeof(candidate_sheet_path))
+             : candidate_sheet_length == -1);
+    document_view.canvas_item_candidate_ok =
+        run_canvas_item_candidate_smoke(state, context, document_view.frame_window, candidate_document_uuid,
+                                        candidate_sheet_path, candidate_identity_ok);
 
     char ui_details[5120]{};
     const bool frame_window_valid = document_view.frame_window != 0;
