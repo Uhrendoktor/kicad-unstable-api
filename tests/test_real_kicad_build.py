@@ -84,11 +84,13 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         ]
         output = self.root / "_pcbnew.kiface"
         generated_api_include = self.build_dir / "api" / "cpp"
+        kiapi_library = self.build_dir / "api" / "libkiapi.so"
         command = build_proxy.make_link_command(
             entry, proxy_sources, output, "pcbnew", "b7066f886375b186ca8fa469de3a6382f6bba400",
             self.root / "libkigal.so.9.0.0",
             self.root / "pcbnew",
             generated_api_include,
+            kiapi_library,
         )
 
         self.assertEqual(command[0], "/usr/bin/c++")
@@ -103,7 +105,9 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         for previous, following in zip(proxy_sources, proxy_sources[1:]):
             self.assertLess(command.index(str(previous)), command.index(str(following)))
         self.assertIn(str(self.root / "libkigal.so.9.0.0"), command)
+        self.assertIn(str(kiapi_library), command)
         self.assertIn("-Wl,-rpath,$ORIGIN/../common/gal", command)
+        self.assertIn("-Wl,-rpath,$ORIGIN/../api", command)
         self.assertIn("-ldl", command)
         self.assertEqual(command[-1], str(output))
 
