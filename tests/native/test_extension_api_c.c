@@ -26,9 +26,17 @@ _Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count) >
 _Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at) >
                    offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count),
                "Indexed sheet path lookup must follow the count operation");
+_Static_assert(offsetof(KUA_EditorApi, ui_cross_probe_highlight_net) >
+                   offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at),
+               "Cross-probe highlight must append after sheet path enumeration");
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
+
+static int32_t test_cross_probe_highlight_net(uint64_t editor_frame, const char* net_name)
+{
+    return editor_frame == UINT64_C(0x1020304050607080) && net_name != NULL ? 1 : -1;
+}
 
 static int32_t test_document_get_item_bounds(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                              const char* item_uuid, int32_t* has_bounds, double* left, double* top,
@@ -109,6 +117,7 @@ int main(void)
     core.log = test_log;
     dispatch.post_to_gui = NULL;
     editor_api.ui_document_get_item_bounds = test_document_get_item_bounds;
+    editor_api.ui_cross_probe_highlight_net = test_cross_probe_highlight_net;
     graphics_api.ui_canvas_query_unique_item_candidate = test_canvas_query_unique_item_candidate;
 
     host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -139,6 +148,9 @@ int main(void)
     if (host.editor != &editor_api || host.editor->ui_document_get_item_bounds == NULL ||
         host.graphics != &graphics_api || host.graphics->ui_canvas_query_unique_item_candidate == NULL)
         return 4;
+
+    if (host.editor->ui_cross_probe_highlight_net(editor.editor_window, "KUA_XPROBE_NET") != 1)
+        return 7;
     if (host.windows != NULL)
         return 5; /* NULL means the optional capability is unavailable. */
 
