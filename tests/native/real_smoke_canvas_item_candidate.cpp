@@ -75,7 +75,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     std::string last_actual_sheet;
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<const EDA_ITEM*> model_items;
-    KIGFX::VIEW* native_view = context ? static_cast<KIGFX::VIEW*>(context->view) : nullptr;
+    KIGFX::VIEW* native_view = context_view(state.host, context);
     auto add_item = [&model_items](const EDA_ITEM* item) {
         if (!item)
             return;
