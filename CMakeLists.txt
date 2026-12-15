@@ -60,6 +60,7 @@ if(KUA_SMOKE_WITH_WX)
         PATHS "${KUA_KICAD_LIBRARY_DIR}" NO_DEFAULT_PATH REQUIRED)
     find_library(KUA_KIAPI_LIBRARY NAMES kiapi
         PATHS "${KUA_KICAD_LIBRARY_DIR}" NO_DEFAULT_PATH REQUIRED)
+    find_package(Protobuf REQUIRED)
     add_executable(kua_live_schematic_netlist_probe EXCLUDE_FROM_ALL
         tests/native/live_schematic_netlist_probe.cpp)
     target_include_directories(kua_live_schematic_netlist_probe SYSTEM PRIVATE
@@ -67,7 +68,7 @@ if(KUA_SMOKE_WITH_WX)
     target_compile_features(kua_live_schematic_netlist_probe PRIVATE cxx_std_20)
     target_compile_definitions(kua_live_schematic_netlist_probe PRIVATE KIAPI_IMPORTEXPORT=APIIMPORT)
     target_link_libraries(kua_live_schematic_netlist_probe PRIVATE
-        "${KUA_KICOMMON_LIBRARY}" "${KUA_KIAPI_LIBRARY}" ${wxWidgets_LIBRARIES})
+        "${KUA_KICOMMON_LIBRARY}" "${KUA_KIAPI_LIBRARY}" protobuf::libprotobuf ${wxWidgets_LIBRARIES})
     set_target_properties(kua_live_schematic_netlist_probe PROPERTIES
         BUILD_RPATH "${KUA_KICAD_LIBRARY_DIR}")
 
