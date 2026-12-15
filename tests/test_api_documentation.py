@@ -112,7 +112,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = api_function_declarations()
-        self.assertEqual(len(declarations), 188)
+        self.assertEqual(len(declarations), 191)
 
         for type_name in CAPABILITY_TABLES:
             body = typedef_struct_body(source, type_name)
@@ -166,6 +166,15 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_EditorApi", "ui_schematic_get_sheet_path_at"): (
                 "examples/c/schematic-sheet-paths/sheet_paths.c",
             ),
+            ("KUA_EditorApi", "ui_project_get_net_class_count"): (
+                "examples/c/project-netclass-inspector/project_netclass_inspector.c",
+            ),
+            ("KUA_EditorApi", "ui_project_get_net_class_name"): (
+                "examples/c/project-netclass-inspector/project_netclass_inspector.c",
+            ),
+            ("KUA_EditorApi", "ui_project_get_net_class_properties"): (
+                "examples/c/project-netclass-inspector/project_netclass_inspector.c",
+            ),
         }
         for (table, field), (example_path,) in examples.items():
             body = typedef_struct_body(source, table)
@@ -186,6 +195,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "selection-identity-inspector",
             "action-inventory",
             "schematic-sheet-paths",
+            "project-netclass-inspector",
         ):
             source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
             with self.subTest(example=example):
@@ -198,6 +208,11 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("g_host->editor->ui_action_get_count", source)
                     self.assertIn("g_host->editor->ui_action_get_descriptor", source)
                     self.assertNotIn("descriptor.struct_size", source)
+                if example == "project-netclass-inspector":
+                    self.assertIn("ui_project_get_net_class_count", source)
+                    self.assertIn("ui_project_get_net_class_name", source)
+                    self.assertIn("ui_project_get_net_class_properties", source)
+                    self.assertNotIn("NETCLASS*", source)
                 if example == "schematic-sheet-paths":
                     self.assertIn("ui_schematic_get_sheet_path_count", source)
                     self.assertIn("ui_schematic_get_sheet_path_at", source)
