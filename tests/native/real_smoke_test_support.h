@@ -140,7 +140,7 @@ struct DocumentViewResult
     bool view_layer_ops_ok{};
     bool view_layer_invalids_ok{};
     char selection_details[1024]{};
-    char document_summary_details[768]{};
+    char document_summary_details[2048]{};
 };
 
 struct ActionDescriptorSmokeResult
