@@ -107,7 +107,8 @@ def make_editor_log(editor: str, kind: int) -> str:
             f"cpp-wx-panel-created|editor={lifecycle_kind}|parent=1|panel=1|button=1|button_clicks=1|handler_bound=1",
             f"cpp-wx-button-clicked|editor={lifecycle_kind}|clicks=1|label_updated=1",
             f"cpp-wx-parent-destroyed|editor={lifecycle_kind}|borrowed_parent_stale=1|"
-            "parent_handler_revoked=1|panel_handler_revoked=1|button_handler_revoked=1|state_removed=1",
+            "parent_handler_revoked=1|panel_handler_revoked=1|button_handler_revoked=1|"
+            "panel_destroy_seen=1|state_removed=1",
         ])
     records.append(
         "cpp-wx-shutdown|editor=0|active_panels=0|parent_handlers_revoked=0|"
@@ -150,6 +151,15 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         )
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "borrowed_parent_stale=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_parent_that_did_not_observe_panel_destruction(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "panel_destroy_seen=1", "panel_destroy_seen=0", 1
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "panel_destroy_seen=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_cpp_wx_parent_that_did_not_revoke_its_destroy_handler(self) -> None:
