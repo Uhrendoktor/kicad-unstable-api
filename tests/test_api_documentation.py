@@ -112,7 +112,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = api_function_declarations()
-        self.assertEqual(len(declarations), 188)
+        self.assertEqual(len(declarations), 189)
 
         for type_name in CAPABILITY_TABLES:
             body = typedef_struct_body(source, type_name)
@@ -165,6 +165,9 @@ class ApiDocumentationTests(unittest.TestCase):
             ),
             ("KUA_EditorApi", "ui_schematic_get_sheet_path_at"): (
                 "examples/c/schematic-sheet-paths/sheet_paths.c",
+            ),
+            ("KUA_EditorApi", "ui_cross_probe_highlight_net"): (
+                "examples/c/cross-probe-highlight/cross_probe_highlight.c",
             ),
         }
         for (table, field), (example_path,) in examples.items():

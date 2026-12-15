@@ -24,6 +24,6 @@ void notify_extensions_window_created(const KUA_EditorContext& context);
 void initialize_extensions(PGM_BASE* program, KIWAY* kiway);
 void shutdown_extensions();
 void notify_extensions_reset();
-void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway);
+void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway, bool standalone);
 
 } // namespace kua::proxy_internal
