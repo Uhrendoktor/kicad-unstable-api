@@ -105,9 +105,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         }
 
         const auto collect_hits = [&view_query_count, &view_candidate_count, &tagged_view_candidate_count,
-                                   &native_hit_test_count, native_view](
-                                      const VECTOR2I& point, int32_t accuracy,
-                                      std::vector<const EDA_ITEM*>* hit_items, std::vector<int32_t>* hit_layers) {
+                                   &native_hit_test_count, native_view](const VECTOR2I& point, int32_t accuracy,
+                                                                        std::vector<const EDA_ITEM*>* hit_items,
+                                                                        std::vector<int32_t>* hit_layers) {
             if (!native_view || !hit_items || !hit_layers || accuracy < 0)
                 return false;
             const int64_t x = point.x;
