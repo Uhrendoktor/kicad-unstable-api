@@ -30,8 +30,8 @@ static SelectionFocusWatch g_watches[KUA_WATCH_LIMIT];
 
 static void log_message(int32_t level, const char* message)
 {
-    if (g_host && g_host->log && message)
-        g_host->log(level, message);
+    if (g_host && g_host->core->log && message)
+        g_host->core->log(level, message);
 }
 
 static void clear_watch(SelectionFocusWatch* watch)
@@ -62,10 +62,10 @@ static void detach_and_destroy_menu(SelectionFocusWatch* watch)
         return;
 
     if (watch->menu_attached) {
-        count = g_host->ui_menu_bar_get_menu_count(watch->menu_bar);
+        count = g_host->menus->ui_menu_bar_get_menu_count(watch->menu_bar);
         for (index = 0; index < count; ++index) {
-            if (g_host->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) == watch->menu) {
-                detached = g_host->ui_menu_bar_remove(watch->menu_bar, (uint32_t)index) == 1;
+            if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) == watch->menu) {
+                detached = g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)index) == 1;
                 break;
             }
         }
@@ -74,7 +74,7 @@ static void detach_and_destroy_menu(SelectionFocusWatch* watch)
     }
 
     if (detached) {
-        (void)g_host->ui_menu_destroy(watch->menu);
+        (void)g_host->menus->ui_menu_destroy(watch->menu);
         watch->menu = 0;
         watch->menu_attached = 0;
     }
@@ -86,12 +86,12 @@ static void stop_watch(SelectionFocusWatch* watch)
         return;
 
     if (g_host && watch->menu_binding)
-        (void)g_host->ui_menu_unbind(watch->menu_binding);
+        (void)g_host->menus->ui_menu_unbind(watch->menu_binding);
 
     detach_and_destroy_menu(watch);
 
     if (g_host && watch->window_observer)
-        (void)g_host->ui_window_unobserve(watch->window_observer);
+        (void)g_host->windows->ui_window_unobserve(watch->window_observer);
 
     clear_watch(watch);
 }
@@ -113,7 +113,7 @@ static void focus_current_selection(void* user_data)
     if (!watch || !watch->active || !g_host || watch->editor_frame == 0)
         return;
 
-    count = g_host->ui_selection_get_count(watch->editor_frame);
+    count = g_host->editor->ui_selection_get_count(watch->editor_frame);
     if (count < 0) {
         log_message(3, "selection-framing: could not read the active selection");
         return;
@@ -130,7 +130,7 @@ static void focus_current_selection(void* user_data)
     for (index = 0; index < (uint32_t)count; ++index) {
         char current_document[KUA_UUID_CAPACITY];
         char current_sheet[KUA_SHEET_PATH_CAPACITY];
-        int32_t identity_result = g_host->ui_selection_get_item_identity(
+        int32_t identity_result = g_host->editor->ui_selection_get_item_identity(
             watch->editor_frame, index, item_uuid_storage[index], KUA_UUID_CAPACITY, item_class, KUA_CLASS_CAPACITY,
             current_document, KUA_UUID_CAPACITY, current_sheet, KUA_SHEET_PATH_CAPACITY);
 
@@ -149,7 +149,7 @@ static void focus_current_selection(void* user_data)
         }
     }
 
-    result = g_host->ui_document_focus_items(watch->editor_frame, document_uuid, sheet_path, item_uuids,
+    result = g_host->editor->ui_document_focus_items(watch->editor_frame, document_uuid, sheet_path, item_uuids,
                                              (uint32_t)count, 0.12);
 
     if (result != 1) {
@@ -160,7 +160,7 @@ static void focus_current_selection(void* user_data)
         return;
     }
 
-    if (g_host->ui_selection_get_count(watch->editor_frame) != count) {
+    if (g_host->editor->ui_selection_get_count(watch->editor_frame) != count) {
         selection_preserved = 0;
     } else {
         for (index = 0; index < (uint32_t)count; ++index) {
@@ -169,7 +169,7 @@ static void focus_current_selection(void* user_data)
             char after_document[KUA_UUID_CAPACITY];
             char after_sheet[KUA_SHEET_PATH_CAPACITY];
 
-            if (g_host->ui_selection_get_item_identity(watch->editor_frame, index, after_uuid, KUA_UUID_CAPACITY,
+            if (g_host->editor->ui_selection_get_item_identity(watch->editor_frame, index, after_uuid, KUA_UUID_CAPACITY,
                                                        after_class, KUA_CLASS_CAPACITY, after_document,
                                                        KUA_UUID_CAPACITY, after_sheet, KUA_SHEET_PATH_CAPACITY) != 1 ||
                 strcmp(after_uuid, item_uuid_storage[index]) != 0 || strcmp(after_document, document_uuid) != 0 ||
@@ -198,17 +198,16 @@ static void on_window_event(uint64_t window, uint32_t event_kind, void* user_dat
 
 static int initialize(const KUA_HostApi* host)
 {
-    const size_t required_size =
-        offsetof(KUA_HostApi, ui_document_focus_items) + sizeof(((KUA_HostApi*)0)->ui_document_focus_items);
-
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || host->struct_size < required_size)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1)
         return 0;
 
-    if (!host->log || !host->ui_window_get_handle || !host->ui_menu_bar_get || !host->ui_menu_create ||
-        !host->ui_menu_append || !host->ui_menu_bar_append || !host->ui_menu_bar_get_menu_count ||
-        !host->ui_menu_bar_get_menu || !host->ui_menu_bar_remove || !host->ui_menu_destroy || !host->ui_menu_bind ||
-        !host->ui_menu_unbind || !host->ui_window_observe || !host->ui_window_unobserve ||
-        !host->ui_selection_get_count || !host->ui_selection_get_item_identity || !host->ui_document_focus_items) {
+    if (!host->core || !host->core->log || !host->windows || !host->windows->ui_window_observe ||
+        !host->windows->ui_window_unobserve || !host->menus || !host->menus->ui_menu_bar_get ||
+        !host->menus->ui_menu_create || !host->menus->ui_menu_append || !host->menus->ui_menu_bar_append ||
+        !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
+        !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
+        !host->menus->ui_menu_unbind || !host->editor || !host->editor->ui_selection_get_count ||
+        !host->editor->ui_selection_get_item_identity || !host->editor->ui_document_focus_items) {
         return 0;
     }
 
@@ -218,7 +217,6 @@ static int initialize(const KUA_HostApi* host)
 
 static void on_editor_window_created(const KUA_EditorContext* context)
 {
-    const size_t frame_end = offsetof(KUA_EditorContext, frame) + sizeof(((KUA_EditorContext*)0)->frame);
     SelectionFocusWatch* watch;
     uint64_t frame;
     uint64_t menu_bar;
@@ -228,12 +226,12 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     uint32_t slot;
     char message[192];
 
-    if (!g_host || !context || context->struct_size < frame_end || !context->frame ||
+    if (!g_host || !context || !context->editor_window ||
         (context->editor_kind != KUA_EDITOR_SCHEMATIC && context->editor_kind != KUA_EDITOR_PCB)) {
         return;
     }
 
-    frame = g_host->ui_window_get_handle(context->frame);
+    frame = context->editor_window;
     if (frame == 0)
         return;
 
@@ -254,33 +252,33 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     watch->editor_frame = frame;
     watch->command_id = KUA_PRIVATE_COMMAND_BASE + (int32_t)(watch - g_watches);
 
-    menu_bar = g_host->ui_menu_bar_get(frame);
+    menu_bar = g_host->menus->ui_menu_bar_get(frame);
     if (menu_bar == 0)
         goto failed;
 
-    menu = g_host->ui_menu_create(frame);
+    menu = g_host->menus->ui_menu_create(frame);
     if (menu == 0)
         goto failed;
 
     watch->menu_bar = menu_bar;
     watch->menu = menu;
 
-    if (g_host->ui_menu_append(menu, watch->command_id, "Frame selected items",
+    if (g_host->menus->ui_menu_append(menu, watch->command_id, "Frame selected items",
                                "Fit selected items in the current editor view without changing selection",
                                KUA_UI_MENU_NORMAL) != 1) {
         goto failed;
     }
 
-    if (g_host->ui_menu_bar_append(menu_bar, menu, "KUA View") != 1)
+    if (g_host->menus->ui_menu_bar_append(menu_bar, menu, "KUA View") != 1)
         goto failed;
     watch->menu_attached = 1;
 
-    binding = g_host->ui_menu_bind(frame, watch->command_id, focus_current_selection, watch);
+    binding = g_host->menus->ui_menu_bind(frame, watch->command_id, focus_current_selection, watch);
     if (binding == 0)
         goto failed;
     watch->menu_binding = binding;
 
-    observer = g_host->ui_window_observe(frame, on_window_event, watch);
+    observer = g_host->windows->ui_window_observe(frame, on_window_event, watch);
     if (observer == 0)
         goto failed;
     watch->window_observer = observer;
