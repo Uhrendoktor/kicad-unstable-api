@@ -22,6 +22,7 @@ NATIVE_FIELDS = (
     "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "selection_mutation=1", "document_focus=1", "actions=1",
     "document_focus_items=1",
     "canvas_item_candidate=1",
+    "project_netclasses=1",
     "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1",
     "property_grid_attributes=1", "property_grid_categories=1",
     "property_grid_events=1", "property_grid_changing=1",
@@ -192,6 +193,15 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         )
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "canvas_item_candidate=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_project_netclass_snapshot_evidence(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|project_netclasses=1|", "|project_netclasses=0|"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "project_netclasses=1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_document_focus_evidence(self) -> None:
