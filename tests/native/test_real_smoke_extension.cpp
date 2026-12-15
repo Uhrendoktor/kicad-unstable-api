@@ -470,6 +470,7 @@ class DeferredSmokeTimer final : public wxTimer
         m_attempts = 0;
         m_progress_wait_attempts = 0;
         m_progress_wait_announced = false;
+        m_initial_idle_processed = false;
         m_pending = true;
 
         record("native-ui-deferred", m_editor_kind, "waiting-for-command-line-document");
@@ -509,9 +510,15 @@ class DeferredSmokeTimer final : public wxTimer
         }
 
         // KiCad attaches the command-line document through startup idle handlers.
-        // Yield alone drains queued events but does not guarantee that this idle
-        // attachment path has run. Process it before probing the active screen.
-        wxTheApp->ProcessIdle();
+        // Process idle work exactly once after the optional startup wizard. The
+        // native load progress reporter itself pumps a nested wx event loop; calling
+        // ProcessIdle again from timer callbacks inside that loop re-enters startup
+        // idle processing while the synchronous schematic load is still active.
+        // Mark before dispatch because ProcessIdle can itself dispatch nested events.
+        if (!m_initial_idle_processed) {
+            m_initial_idle_processed = true;
+            wxTheApp->ProcessIdle();
+        }
 
         // Idle processing may destroy the frame; reacquire the weak reference
         // before borrowing any KiCad frame, canvas or screen pointers.
@@ -828,6 +835,7 @@ class DeferredSmokeTimer final : public wxTimer
     int m_attempts{};
     int m_progress_wait_attempts{};
     bool m_progress_wait_announced{};
+    bool m_initial_idle_processed{};
     std::chrono::steady_clock::time_point m_last_progress_sample{};
     bool m_stack_sampled{};
     bool m_pending{};
