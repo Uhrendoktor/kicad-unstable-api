@@ -22,6 +22,7 @@ NATIVE_FIELDS = (
     "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "selection_mutation=1", "document_focus=1", "actions=1",
     "document_focus_items=1",
     "document_builtin_field_value=1",
+    "footprint_scope=1",
     "canvas_item_candidate=1",
     "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1",
     "property_grid_attributes=1", "property_grid_categories=1",
