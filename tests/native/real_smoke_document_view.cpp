@@ -653,6 +653,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const bool selection_mutation_ok = run_selection_mutation_smoke(
         state, context, frame_window, document_uuid, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
         document_identity_ok, &document_focus_ok, &document_focus_items_ok, &document_item_uuid, &document_item_class);
+    char builtin_field_diagnostic[512]{};
+    const bool document_builtin_field_value_ok = run_builtin_field_value_smoke(
+        state, context, frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+        builtin_field_diagnostic, sizeof(builtin_field_diagnostic));
 
     const size_t expected_document_bytes = document_path_length < 0
                                                ? 0
@@ -1147,6 +1151,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.selection_ok = selection_ok;
     result.document_ops_ok = document_ops_ok;
     result.document_summary_ok = document_summary_ok;
+    result.document_builtin_field_value_ok = document_builtin_field_value_ok;
     result.view_coordinates_ok = view_coordinates_ok;
     result.view_invalids_ok = view_invalids_ok;
     result.view_state_ok = view_state_ok;
@@ -1156,8 +1161,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.view_layer_ops_ok = view_layer_ops_ok;
     result.view_layer_invalids_ok = view_layer_invalids_ok;
     std::snprintf(result.selection_details, sizeof(result.selection_details), "%s", selection_details);
-    std::snprintf(result.document_summary_details, sizeof(result.document_summary_details), "%s",
-                  document_summary_details);
+    std::snprintf(result.document_summary_details, sizeof(result.document_summary_details),
+                  "%s|document_builtin_field_value=%d|%s", document_summary_details,
+                  document_builtin_field_value_ok ? 1 : 0, builtin_field_diagnostic);
     return result;
 }
 
