@@ -24,12 +24,12 @@ class SchematicSheetPathFixtureTests(unittest.TestCase):
         hierarchical = (ROOT / "modal_properties_smoke.kicad_sch").read_text(encoding="utf-8")
         flat = (ROOT / "modal_properties_flat_smoke.kicad_sch").read_text(encoding="utf-8")
 
-        self.assertIn(f'(uuid "{ROOT_UUID}")', flat)
+        self.assertIn(f"(uuid {ROOT_UUID})", flat)
         self.assertIn('(sheet_instances', flat)
         self.assertIn('(path "/" (page "1"))', flat)
         self.assertNotIn("sheet_path_shared.kicad_sch", flat)
         self.assertNotIn("sheet_path_nested.kicad_sch", flat)
-        self.assertNotIn("\\n  (sheet\\n", flat)
+        self.assertNotIn("\n  (sheet\n", flat)
         self.assertEqual(flat.count("(symbol (lib_id"), 3)
         for symbol_uuid in (
             "98cdeafb-9fec-4cb2-b0e0-dd01c8d9a0e6",
