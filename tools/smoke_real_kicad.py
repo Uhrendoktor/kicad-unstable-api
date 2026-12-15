@@ -547,6 +547,7 @@ def run_editor_pair(
                 )
                 _wait_for_paired_editor_events(entry, startup_events, timeout_seconds, "document/UI startup")
 
+                # One isolated diagnostic probe belongs between Eeschema readiness and peer startup.
                 # Establish Eeschema live connectivity before the peer can send its
                 # first reverse HighlightNets request. GetSchematicNetlist may rebuild
                 # connectivity; this experiment tests whether doing so before
