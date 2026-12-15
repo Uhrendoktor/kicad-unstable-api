@@ -95,12 +95,14 @@ bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_docum
             for (const auto& sheet : net.sheets())
                 item_count += sheet.items_size();
 
+            // The native handler may call RebuildConnectivity() when the new engine is enabled.
             std::cout << "live-api-netlist-probe|socket=" << socket.string()
                       << "|project=" << document.project().name()
                       << "|project_path=" << document.project().path()
                       << "|net=" << net.name()
                       << "|present=1|sheets=" << net.sheets_size()
-                      << "|items=" << item_count << '\n';
+                      << "|items=" << item_count
+                      << "|query_may_rebuild_connectivity=1" << '\n';
             return true;
         }
 
@@ -108,7 +110,8 @@ bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_docum
                   << "|project=" << document.project().name()
                   << "|project_path=" << document.project().path()
                   << "|net=" << kTargetNetName
-                  << "|present=0|nets=" << netlist.nets_size() << '\n';
+                  << "|present=0|nets=" << netlist.nets_size()
+                  << "|query_may_rebuild_connectivity=1" << '\n';
         return false;
     }
 
