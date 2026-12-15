@@ -32,10 +32,14 @@ class SchematicSheetPathFixtureTests(unittest.TestCase):
         self.assertIn(f'(path "/{ROOT_UUID}/{CHILD_A_UUID}" (page "3"))', shared)
         self.assertIn(f'(path "/{ROOT_UUID}/{CHILD_B_UUID}" (page "5"))', shared)
 
-        nested_a = f'(path "/{ROOT_UUID}/{CHILD_A_UUID}/{NESTED_UUID}" (page "3"))'
-        nested_b = f'(path "/{ROOT_UUID}/{CHILD_B_UUID}/{NESTED_UUID}" (page "5"))'
-        self.assertIn(nested_a, nested)
-        self.assertIn(nested_b, nested)
+        # KiCad stores the sheet_instances block only for root-instance screens.
+        # The child files are format 20220904, whose parser prepends the root UUID
+        # to any child-level sheet_instances paths; those paths are kept instead
+        # in the parent's (instances) sections above.
+        self.assertIn('(sheet_instances', root)
+        self.assertNotIn('(sheet_instances', shared)
+        self.assertNotIn('(sheet_instances', nested)
+        self.assertIn(f'(uuid "55555555-5555-4555-8555-555555555555")', nested)
 
 
 if __name__ == "__main__":
