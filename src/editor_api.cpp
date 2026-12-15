@@ -9,6 +9,7 @@
 #include <board.h>
 #include <board_item.h>
 #include <footprint.h>
+#include <pcb_field.h>
 #include <pcb_group.h>
 #include <pcb_track.h>
 #include <pcb_base_frame.h>
