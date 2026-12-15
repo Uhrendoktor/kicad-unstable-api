@@ -640,6 +640,7 @@ class DeferredSmokeTimer final : public wxTimer
             if (auto* dialog = wxDynamicCast(window, wxDialog))
                 title = dialog->GetTitle();
 
+            // -1 records that this platform's progress dialog did not expose a wxGauge child.
             wxString message;
             int progress_value = -1;
             int progress_range = -1;
