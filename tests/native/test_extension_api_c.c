@@ -108,7 +108,7 @@ static int32_t test_project_get_net_class_name(uint64_t editor_frame, uint32_t i
     if (buffer != NULL && capacity != 0) {
         const size_t copied = length < capacity - 1 ? length : capacity - 1;
         memcpy(buffer, name, copied);
-        buffer[copied] = '\\0';
+        buffer[copied] = '\0';
     }
     return (int32_t)length;
 }
