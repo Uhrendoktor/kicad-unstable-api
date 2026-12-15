@@ -23,6 +23,7 @@
 #include <kiid.h>
 #endif
 #include <view/view.h>
+#include <view/view_item.h>
 #include <tool/selection.h>
 #include <eda_item.h>
 #include <eda_item_flags.h>
