@@ -577,5 +577,17 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn("docs/api/reference.md", readme)
 
 
+    def test_library_browser_docs_distinguish_native_kapi_extension_services_and_provider_ui(self) -> None:
+        provider_doc = (ROOT / "docs" / "library-browser-provider-proposal.md").read_text(encoding="utf-8")
+        catalogue = (ROOT / "docs" / "api-capability-catalog.md").read_text(encoding="utf-8")
+        for phrase in (
+            "A generic extension-service registry is not the native browser-provider API",
+            "extension-to-extension API discovery",
+            "does not connect a provider to KiCad's native library browser",
+            "The required provider registry and UI lifecycle must remain KiCad-owned",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, provider_doc + catalogue)
+
 if __name__ == "__main__":
     unittest.main()
