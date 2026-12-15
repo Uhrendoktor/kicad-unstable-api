@@ -507,7 +507,6 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     bool native_sheet_paths_match = false;
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
     std::vector<KIID_PATH> native_sheet_paths;
-    auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     auto* native_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
     auto* native_schematic = native_screen ? static_cast<SCHEMATIC*>(native_screen->GetParent()) : nullptr;
     if (native_schematic) {
