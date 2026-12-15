@@ -78,6 +78,19 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             self.assertIn("launch_error=FileNotFoundError", evidence)
             self.assertIn("probe executable missing", evidence)
 
+    def test_cross_probe_profile_enables_native_api_logging_in_its_private_profile(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config_home = Path(temporary) / "eeschema"
+            common_file, editor_file = smoke_real_kicad._write_cross_probe_api_profile(
+                config_home, "10.99", "eeschema"
+            )
+            settings_dir = config_home / "10.99"
+            advanced_file = settings_dir / "kicad_advanced"
+
+            self.assertTrue(json.loads(common_file.read_text(encoding="utf-8"))["api"]["enable_server"])
+            self.assertTrue(json.loads(editor_file.read_text(encoding="utf-8"))["cross_probing"]["auto_highlight"])
+            self.assertEqual(advanced_file.read_text(encoding="utf-8"), "EnableAPILogging=1\\n")
+
     def test_help_is_available_without_editor_installation(self) -> None:
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--help"],
@@ -231,10 +244,14 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             editor = executable.name
             log_file = Path(kwargs["env"]["KUA_SMOKE_LOG"])
             config_home = Path(kwargs["env"]["KICAD_CONFIG_HOME"])
+            self.assertEqual(Path(kwargs["env"]["KICAD_DOCUMENTS_HOME"]), config_home / "documents")
             settings_dir = config_home / "10.99"
             common_settings = json.loads((settings_dir / "kicad_common.json").read_text(encoding="utf-8"))
             self.assertTrue(common_settings["api"]["enable_server"])
             self.assertEqual(common_settings["meta"]["version"], 7)
+            self.assertEqual(
+                (settings_dir / "kicad_advanced").read_text(encoding="utf-8"), "EnableAPILogging=1\\n"
+            )
 
             editor_settings_file = settings_dir / f"{config_home.name}.json"
             editor_settings = json.loads(editor_settings_file.read_text(encoding="utf-8"))
