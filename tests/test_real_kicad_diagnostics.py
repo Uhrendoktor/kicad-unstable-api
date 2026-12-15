@@ -23,7 +23,6 @@ NATIVE_FIELDS = (
     "document_focus_items=1",
     "document_builtin_field_value=1",
     "footprint_scope=1",
-    "footprint_scope=1",
     "canvas_item_candidate=1",
     "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1",
     "property_grid_attributes=1", "property_grid_categories=1",
