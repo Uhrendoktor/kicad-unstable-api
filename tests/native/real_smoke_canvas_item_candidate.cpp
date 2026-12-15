@@ -94,17 +94,16 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         char fresh_sheet_path[512]{};
         const int32_t fresh_document_read =
             state.host->ui_document_get_identity(editor_frame, fresh_document_uuid, sizeof(fresh_document_uuid));
-        const int32_t fresh_sheet_read =
-            context->editor_kind == KUA_EDITOR_SCHEMATIC
-                ? state.host->ui_schematic_get_current_sheet_path(editor_frame, fresh_sheet_path,
-                                                                   sizeof(fresh_sheet_path))
-                : -1;
+        const int32_t fresh_sheet_read = context->editor_kind == KUA_EDITOR_SCHEMATIC
+                                             ? state.host->ui_schematic_get_current_sheet_path(
+                                                   editor_frame, fresh_sheet_path, sizeof(fresh_sheet_path))
+                                             : -1;
         expected_document_snapshot = fresh_document_read > 0 ? fresh_document_uuid : "";
         expected_sheet_snapshot =
             context->editor_kind == KUA_EDITOR_SCHEMATIC && fresh_sheet_read >= 0 ? fresh_sheet_path : "";
-        fresh_identity_ok = fresh_document_read > 0 &&
-                            (context->editor_kind == KUA_EDITOR_SCHEMATIC ? fresh_sheet_read >= 0
-                                                                          : fresh_sheet_read == -1);
+        fresh_identity_ok =
+            fresh_document_read > 0 &&
+            (context->editor_kind == KUA_EDITOR_SCHEMATIC ? fresh_sheet_read >= 0 : fresh_sheet_read == -1);
         prior_document_matches_fresh = document_uuid && expected_document_snapshot == document_uuid;
         prior_sheet_matches_fresh = expected_sheet_path && expected_sheet_snapshot == expected_sheet_path;
         const int32_t selection_before = state.host->ui_selection_get_count(editor_frame);
@@ -360,9 +359,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         expected_candidates, model_item_count, attempted_points, last_expected_count, last_query_result, last_api_count,
         last_uuid_match ? 1 : 0, last_class_match ? 1 : 0, last_document_match ? 1 : 0, last_sheet_match ? 1 : 0,
         last_layer_match ? 1 : 0, last_bounds_match ? 1 : 0, fresh_identity_ok ? 1 : 0,
-        prior_document_matches_fresh ? 1 : 0, prior_sheet_matches_fresh ? 1 : 0,
-        expected_document_snapshot.c_str(), last_actual_document.c_str(),
-        expected_sheet_snapshot.c_str(), last_actual_sheet.c_str());
+        prior_document_matches_fresh ? 1 : 0, prior_sheet_matches_fresh ? 1 : 0, expected_document_snapshot.c_str(),
+        last_actual_document.c_str(), expected_sheet_snapshot.c_str(), last_actual_sheet.c_str());
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
     return result;
