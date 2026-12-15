@@ -49,6 +49,7 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
 
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<EDA_ITEM*> native_focus_items;
+    std::vector<EDA_ITEM*> native_document_items;
     EDA_ITEM* native_probe_item = nullptr;
     auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
     BOARD* native_board = nullptr;
@@ -58,9 +59,17 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         const BOX2I bounds = item->GetBoundingBox();
         return bounds.IsValid() && bounds.GetLeft() < bounds.GetRight() && bounds.GetTop() < bounds.GetBottom();
     };
+    const auto add_document_item = [&native_document_items](EDA_ITEM* candidate) {
+        if (candidate &&
+            std::find(native_document_items.begin(), native_document_items.end(), candidate) == native_document_items.end())
+            native_document_items.push_back(candidate);
+    };
     const auto add_focus_item = [&native_focus_items, &native_probe_item, &native_item_found, &item_uuid,
-                                 &has_usable_focus_bounds](EDA_ITEM* candidate) {
-        if (!candidate || !has_usable_focus_bounds(candidate))
+                                 &has_usable_focus_bounds, &add_document_item](EDA_ITEM* candidate) {
+        if (!candidate)
+            return;
+        add_document_item(candidate);
+        if (!has_usable_focus_bounds(candidate))
             return;
         if (std::find(native_focus_items.begin(), native_focus_items.end(), candidate) == native_focus_items.end())
             native_focus_items.push_back(candidate);
@@ -77,9 +86,16 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         if (native_board) {
             // Use existing fixture items with native geometric bounds. Constructing
             // a PCB_SHAPE here would import a hidden KIFACE constructor.
-            const auto collect_items = [&add_focus_item](const auto& items) {
-                for (auto* candidate : items)
+            const auto collect_items = [&add_focus_item, &add_document_item](const auto& items) {
+                for (auto* candidate : items) {
+                    if (!candidate)
+                        continue;
+
                     add_focus_item(candidate);
+                    candidate->RunOnChildren(
+                        [&add_document_item](BOARD_ITEM* child) { add_document_item(child); },
+                        RECURSE_MODE::RECURSE);
+                }
                 return true;
             };
 
@@ -105,8 +121,15 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
         auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
         auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
         if (schematic_screen) {
-            for (SCH_ITEM* candidate : schematic_screen->Items().OfType(SCH_LOCATE_ANY_T))
+            for (SCH_ITEM* candidate : schematic_screen->Items().OfType(SCH_LOCATE_ANY_T)) {
+                if (!candidate)
+                    continue;
+
                 add_focus_item(candidate);
+                candidate->RunOnChildren(
+                    [&add_document_item](SCH_ITEM* child) { add_document_item(child); },
+                    RECURSE_MODE::RECURSE);
+            }
         }
 
         // A newly-created root schematic may have no child SCH_ITEM yet.
@@ -459,9 +482,10 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
 #if defined(KUA_SMOKE_WITH_WX)
     if (context && context->view && state.host && state.host->ui_canvas_query_unique_item_candidate) {
         auto* native_view = static_cast<KIGFX::VIEW*>(context->view);
-        const auto collect_native_hits = [native_view](const VECTOR2I& point, int32_t accuracy,
-                                                       std::vector<const EDA_ITEM*>* hit_items,
-                                                       std::vector<int32_t>* hit_layers) {
+        const auto collect_native_hits = [native_view, &native_document_items](
+                                              const VECTOR2I& point, int32_t accuracy,
+                                              std::vector<const EDA_ITEM*>* hit_items,
+                                              std::vector<int32_t>* hit_layers) {
             if (!native_view || !hit_items || !hit_layers || accuracy < 0)
                 return false;
 
@@ -479,8 +503,16 @@ bool run_selection_mutation_smoke(SmokeRuntime& state, const KUA_EditorContext* 
             std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> native_candidates;
             native_view->Query(query_bounds, native_candidates);
             for (const KIGFX::VIEW::LAYER_ITEM_PAIR& native_candidate : native_candidates) {
-                const EDA_ITEM* item = dynamic_cast<const EDA_ITEM*>(native_candidate.first);
-                if (!item || std::find(hit_items->begin(), hit_items->end(), item) != hit_items->end())
+                const auto model_item = std::find_if(
+                    native_document_items.begin(), native_document_items.end(),
+                    [&native_candidate](const EDA_ITEM* item) {
+                        return static_cast<const KIGFX::VIEW_ITEM*>(item) == native_candidate.first;
+                    });
+                if (model_item == native_document_items.end())
+                    continue;
+
+                const EDA_ITEM* item = *model_item;
+                if (std::find(hit_items->begin(), hit_items->end(), item) != hit_items->end())
                     continue;
 
                 if (item->HitTest(point, accuracy)) {
