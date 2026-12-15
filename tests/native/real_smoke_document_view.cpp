@@ -731,7 +731,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             const int32_t native_path_length = state.host->editor->ui_schematic_get_sheet_path_at(
                 frame_window, expected_document_uuid.c_str(), static_cast<uint32_t>(i), native_path,
                 sizeof(native_path));
-            const wxScopedCharBuffer expected_utf8 = native_sheet_paths[i].path.AsString().utf8_str();
+            const wxString expected_wx_path = native_sheet_paths[i].path.AsString();
+            const wxScopedCharBuffer expected_utf8 = expected_wx_path.utf8_str();
             const std::string expected_path = expected_utf8.data() ? expected_utf8.data() : "";
             if (i == 0)
                 std::snprintf(native_first_sheet_path, sizeof(native_first_sheet_path), "%s", expected_path.c_str());
