@@ -171,7 +171,21 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
     size_t traversal_order = 0;
 
     const KIID_PATH empty_parent_path;
-    const wxString root_page_number = get_native_schematic_sheet_page_number(root_sheet, empty_parent_path);
+    wxString root_page_number = get_native_schematic_sheet_page_number(root_sheet, empty_parent_path);
+
+    // KiCad's parser may leave the root sheet_instances record on the root screen
+    // instead of copying it into the root sheet's per-instance map.
+    if (root_page_number.empty()) {
+        if (SCH_SCREEN* root_screen = root_sheet->GetScreen()) {
+            for (const SCH_SHEET_INSTANCE& instance : root_screen->GetSheetInstances()) {
+                if (instance.m_Path.empty() || instance.m_Path == root_path) {
+                    root_page_number = instance.m_PageNumber;
+                    break;
+                }
+            }
+        }
+    }
+
     emitted_paths.insert(root_path.AsString().ToStdString());
     entries->push_back({root_path, root_page_number, traversal_order++, root_sheet->GetScreen()});
 
