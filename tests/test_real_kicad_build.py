@@ -82,7 +82,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
             ROOT / "src" / "sizer_api.cpp",
             ROOT / "src" / "overlay_api.cpp",
         ]
-        output = self.root / "_pcbnew.kiface"
+        output = self.build_dir / "real-kicad" / "_pcbnew.kiface"
         generated_api_include = self.build_dir / "api" / "cpp"
         kiapi_library = self.build_dir / "api" / "libkiapi.so"
         command = build_proxy.make_link_command(
