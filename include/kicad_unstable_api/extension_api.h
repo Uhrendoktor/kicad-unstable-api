@@ -2914,7 +2914,7 @@ typedef struct KUA_HostApi
      * Editor returns the active BOARD UUID. Pair this value with the supplied editor-frame handle to distinguish the
      * same document opened in multiple editor frames. The UUID is a copied value, not a document handle. UTF-8
      * length/copy semantics match ui_document_get_path(): a null buffer with zero capacity is a valid length query, and
-     * a supplied buffer is NUL-terminated and truncated to capacity minus one.
+     * a supplied buffer is NUL-terminated/truncated to capacity minus one.
      * @param editor_frame Live primary editor-frame handle for the document to identify.
      * @param document_uuid Optional UTF-8 output buffer for the root document UUID; NULL is allowed only with capacity
      * 0.
