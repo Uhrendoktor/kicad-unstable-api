@@ -7,6 +7,9 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <string_utils.h>
+#include <unordered_set>
+#include <vector>
 
 #if defined(KUA_SMOKE_WITH_WX)
 #if defined(KUA_BUILD_EDITOR_PCB)
