@@ -236,7 +236,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     const int32_t candidate_sheet_length =
         context->editor_kind == KUA_EDITOR_SCHEMATIC
             ? state.host->ui_schematic_get_current_sheet_path(document_view.frame_window, candidate_sheet_path,
-                                                               sizeof(candidate_sheet_path))
+                                                              sizeof(candidate_sheet_path))
             : -1;
     const bool candidate_identity_ok =
         document_view.frame_window != 0 && candidate_document_length > 0 &&
