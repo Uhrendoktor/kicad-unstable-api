@@ -41,7 +41,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             diagnostics.mkdir()
             result = mock.Mock(
                 returncode=10,
-                stdout="live-api-netlist-probe|present=0|nets=24\\n",
+                stdout="live-api-netlist-probe|present=0|nets=24\n",
                 stderr="",
             )
 
