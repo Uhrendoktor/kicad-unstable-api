@@ -8,6 +8,8 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+include(cmake/KuaExtension.cmake)
+
 # Probe module used by tools/smoke_real_kicad.py. The exact-source KiCad job
 # loads it in real editors to exercise the production API implementation.
 # The live-editor fixture is split into domain translation units; keep
@@ -32,15 +34,17 @@ set_target_properties(kua_real_smoke_extension PROPERTIES
     PREFIX "" OUTPUT_NAME "kua_real_smoke_extension")
 
 option(KUA_SMOKE_WITH_WX "Build the real-editor smoke extension against wxWidgets" OFF)
+set(KUA_WX_BUILD_CONFIG "" CACHE FILEPATH "Machine-local wxWidgets build metadata exported from the matching KiCad build")
 if(KUA_SMOKE_WITH_WX)
-    find_package(wxWidgets REQUIRED COMPONENTS core base aui)
-    include(${wxWidgets_USE_FILE})
+    if(NOT KUA_WX_BUILD_CONFIG OR NOT EXISTS "${KUA_WX_BUILD_CONFIG}")
+        message(FATAL_ERROR "KUA_SMOKE_WITH_WX requires -DKUA_WX_BUILD_CONFIG=<matching KiCad wx metadata JSON>")
+    endif()
 
     # Test the C++ SDK without requiring a live KiCad process. The fake resolver
     # verifies lazy wxWindow lookup and stale-handle invalidation.
     add_executable(kua_cpp_sdk_test tests/native/test_kua_cpp_sdk.cpp)
-    target_include_directories(kua_cpp_sdk_test PRIVATE include ${wxWidgets_INCLUDE_DIRS})
-    target_link_libraries(kua_cpp_sdk_test PRIVATE ${wxWidgets_LIBRARIES})
+    target_include_directories(kua_cpp_sdk_test PRIVATE include)
+    kua_apply_wx_build_config(kua_cpp_sdk_test "${KUA_WX_BUILD_CONFIG}")
     add_test(NAME cpp_sdk_borrowed_window COMMAND kua_cpp_sdk_test)
 
     # The live smoke fixture inspects document-owned KiCad items and drives the
@@ -57,7 +61,7 @@ if(KUA_SMOKE_WITH_WX)
     # EDA_DRAW_FRAME uses std::ranges and std::set::contains).
     target_compile_features(kua_real_smoke_extension PRIVATE cxx_std_20)
     target_compile_definitions(kua_real_smoke_extension PRIVATE KUA_SMOKE_WITH_WX=1)
-    target_link_libraries(kua_real_smoke_extension PRIVATE ${wxWidgets_LIBRARIES})
+    kua_apply_wx_build_config(kua_real_smoke_extension "${KUA_WX_BUILD_CONFIG}")
 
     # The Linux-only raw GDK event probe needs GTK's public include and link
     # flags; the KiCad compile database does not include gtk/gtk.h directly.

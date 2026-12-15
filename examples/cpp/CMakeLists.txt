@@ -3,11 +3,7 @@ project(kua_cpp_wxwidgets_example LANGUAGES CXX)
 
 include(../../cmake/KuaExtension.cmake)
 
-# The caller must point FindwxWidgets at the same wxWidgets build/runtime that
-# the target KiCad process already loads. Do not use a system wxWidgets copy
-# merely because it is discoverable.
-find_package(wxWidgets REQUIRED COMPONENTS core base)
-include(${wxWidgets_USE_FILE})
+# KUA_WX_BUILD_CONFIG points at metadata exported from the exact KiCad build.
 
 if(WIN32)
     set(KUA_MODULE_SUFFIX ".dll")
@@ -29,5 +25,4 @@ kua_add_extension(kua_cpp_wxwidgets_example
     SOURCES wx_panel_extension.cpp
 )
 
-target_include_directories(kua_cpp_wxwidgets_example PRIVATE ${wxWidgets_INCLUDE_DIRS})
-target_link_libraries(kua_cpp_wxwidgets_example PRIVATE ${wxWidgets_LIBRARIES})
+kua_apply_wx_build_config(kua_cpp_wxwidgets_example "${KUA_WX_BUILD_CONFIG}")

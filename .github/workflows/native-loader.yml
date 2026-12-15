@@ -211,6 +211,15 @@ jobs:
             -DKICAD_BUILD_QA_TESTS=OFF \
             -DKICAD_BUILD_I18N=OFF
 
+      
+      - name: Export matching wxWidgets build metadata
+        run: |
+          python3 tools/export_wx_build_config.py \
+            --wx-config "$(command -v wx-config)" \
+            --cmake-cache .cache/kicad-build/CMakeCache.txt \
+            --compile-commands .cache/kicad-build/compile_commands.json \
+            --output .cache/kicad-build/kua-wx-build-config.json
+
       - name: Locate exact nightly editor binaries, original KIFACE modules and GAL library
         run: |
           set -eu
@@ -323,6 +332,7 @@ jobs:
           cmake -S . -B build/smoke-extension \
             -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
             -DKUA_SMOKE_WITH_WX=ON \
+            -DKUA_WX_BUILD_CONFIG="$GITHUB_WORKSPACE/.cache/kicad-build/kua-wx-build-config.json" \
             -DKUA_KICAD_INCLUDE_DIRS="${KUA_KICAD_INCLUDE_DIRS}"
           cmake --build build/smoke-extension --target \
             kua_real_smoke_extension kua_c_capability_example kua_cpp_wxwidgets_example \

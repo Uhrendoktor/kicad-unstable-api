@@ -43,6 +43,34 @@ must use the wxWidgets version, port/toolkit, build options and compiler/runtime
 ABI already loaded by KiCad; do not bundle a second runtime. The C++ example
 and its CMake project are in examples/cpp.
 
+Export a machine-readable configuration from the matching KiCad build before
+configuring the C++ example:
+
+```sh
+python tools/export_wx_build_config.py \
+  --wx-config "$(command -v wx-config)" \
+  --cmake-cache /path/to/kicad-build/CMakeCache.txt \
+  --compile-commands /path/to/kicad-build/compile_commands.json \
+  --output build/kua-wx-build-config.json
+
+cmake -S . -B build/wx-extension \
+  -DKUA_SMOKE_WITH_WX=ON \
+  -DKUA_WX_BUILD_CONFIG="$PWD/build/kua-wx-build-config.json"
+cmake --build build/wx-extension --target kua_cpp_wxwidgets_example
+```
+
+The exporter records wxWidgets version, selected port/toolkit configuration,
+Unicode/debug/shared mode, include directories, compile definitions/options,
+libraries and link options, plus the exact compiler path, identity/version/target,
+build mode and ABI-affecting flags extracted from KiCad's Eeschema compile command. It rejects
+a different wxWidgets include tree or C++ compiler. The CMake helper applies
+those recorded inputs to each C++ target and rejects platform, compiler,
+architecture, version or static-runtime mismatches before compiling the example.
+The generated JSON is machine-local build metadata; do not commit it. The
+wx-config executable must come from the same wxWidgets installation used by
+the target KiCad build.
+
+
 ## Python IPC plugin bootstrap
 
 The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version and safely deploy native modules after host exit. The normal Python path uses `register_plugin` and `unregister_plugin`; they discover the manifest, standard KIFACE directory, and visible same-install KiCad processes. The default behavior is non-interactive and requires the add-on to ask the user to close KiCad manually. Set `prompt_for_restart=True` to show a built-in confirmation dialog, request a graceful platform-native close, wait for the captured KiCad processes, perform the transaction, and relaunch the project manager. Automatic close supports Windows, macOS, and Linux X11. On Linux Wayland, KUA supports PID-targeted Sway and Hyprland IPC; other compositors can use `wdotool` only when its active backend advertises PID matching and window-close support. Every Wayland backend requires exactly one verifiable toplevel per recorded process and refuses ambiguous multi-window processes before sending any close request. When native Wayland handling is unavailable, a verified XWayland/X11 fallback may be used; otherwise the user must close KiCad manually. This is not universal Wayland coverage, and the per-compositor runtime matrix remains an explicit validation requirement. A custom launcher can be supplied with `restart_command`.
