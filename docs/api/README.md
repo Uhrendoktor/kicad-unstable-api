@@ -8,7 +8,7 @@ The target architecture for the low-level C boundary, C++ SDK and direct wxWidge
 
 The public header is the IDE/Doxygen-facing contract. The fixed v1 capability tables expose 184 operations. Each operation has a Doxygen block and the documentation inventory tests all operation parameters and return contracts. The target requirements are stricter: every public C and C++ declaration must document purpose, every argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
-The documentation inventory is checked by the Python unit suite, not a registered CTest target. The documentation inventory covers 184 capability operations, checks each operation's Doxygen parameters and return documentation, and verifies exact coverage in the function index. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
+The documentation inventory is checked by the Python unit suite, not a registered CTest target. The documentation inventory covers 186 capability operations, checks each operation's Doxygen parameters and return documentation, and verifies exact coverage in the function index. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
 
 ## What this API is — and is not
 
