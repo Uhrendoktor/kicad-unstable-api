@@ -753,20 +753,6 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     uint64_t drawing_count = kCountSentinel;
     uint64_t zone_count = kCountSentinel;
     const int32_t board_counts_result =
-        frame_window ? state.host->ui_board_get_item_counts(frame_window, &footprint_count, &track_item_count,
-                                                            &drawing_count, &zone_count)
-                     : -1;
-    const bool board_values_written = footprint_count != kCountSentinel && track_item_count != kCountSentinel &&
-                                      drawing_count != kCountSentinel && zone_count != kCountSentinel;
-    const bool board_values_untouched = footprint_count == kCountSentinel && track_item_count == kCountSentinel &&
-                                        drawing_count == kCountSentinel && zone_count == kCountSentinel;
-
-    constexpr uint64_t kCountSentinel = std::numeric_limits<uint64_t>::max();
-    uint64_t footprint_count = kCountSentinel;
-    uint64_t track_item_count = kCountSentinel;
-    uint64_t drawing_count = kCountSentinel;
-    uint64_t zone_count = kCountSentinel;
-    const int32_t board_counts_result =
         frame_window ? state.host->editor->ui_board_get_item_counts(frame_window, &footprint_count, &track_item_count,
                                                             &drawing_count, &zone_count)
                      : -1;
