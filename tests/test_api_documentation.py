@@ -162,7 +162,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn("beneath the active root", comment)
                 index_line = next(line for line in reference.splitlines() if f"host->editor->{field}" in line)
                 self.assertTrue("non-displayed" in index_line or "not displayed" in index_line)
-                self.assertIn("shared-screen paths remain distinct", index_line)
+                self.assertTrue("share a screen" in index_line or "share one screen" in index_line)
 
         focus = next(
             match for match in FUNCTION_RE.finditer(editor) if match.group(1) == "ui_document_focus_item"
