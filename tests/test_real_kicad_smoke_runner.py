@@ -54,6 +54,20 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 ["fixture-0", "fixture-1", "fixture-2"],
             )
 
+    def test_upstream_sheet_path_control_fixture_rejects_missing_nested_sibling(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            destination = root / "control"
+            source.mkdir()
+            (source / "issue10926_1.kicad_sch").write_text("root", encoding="utf-8")
+            (source / "issue10926_1_subsheet_1.kicad_sch").write_text("child", encoding="utf-8")
+
+            with self.assertRaisesRegex(RuntimeError, "Missing sibling file.*issue10926_1_subsheet_1_1"):
+                smoke_real_kicad.stage_sheet_path_control_fixture(
+                    source / "issue10926_1.kicad_sch", destination
+                )
+
     def test_native_ui_failure_record_stops_editor_wait_immediately(self) -> None:
         class FakeProcess:
             pid = 12345
