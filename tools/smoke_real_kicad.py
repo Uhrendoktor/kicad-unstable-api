@@ -574,7 +574,7 @@ def run_editor_pair(
             probe_executable = os.environ.get("KUA_LIVE_NETLIST_PROBE")
             if not probe_executable:
                 (diagnostics_dir / "live-schematic-netlist-probe.log").write_text(
-                    "live-schematic-netlist-probe|skipped=KUA_LIVE_NETLIST_PROBE_not_set\\n",
+                    "live-schematic-netlist-probe|skipped=KUA_LIVE_NETLIST_PROBE_not_set\n",
                     encoding="utf-8",
                 )
                 return
