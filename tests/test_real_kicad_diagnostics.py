@@ -42,6 +42,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "board_counts=1" if editor == "pcbnew" else "board_counts=-1",
         "item_class=1",
         "item_bounds=1",
+        "document_builtin_field_value=1",
         "invalids=1",
     )
     records = [
@@ -126,6 +127,17 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+    def test_rejects_missing_builtin_document_field_snapshot_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|document_builtin_field_value=1", "|document_builtin_field_value=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(
+            DiagnosticsValidationError, "document_builtin_field_value=1"
+        ):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
