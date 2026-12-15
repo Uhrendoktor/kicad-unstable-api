@@ -317,6 +317,39 @@ bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame, std::string* do
     return !document_uuid->empty();
 }
 
+bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* document_uuid,
+                               std::vector<KIID_PATH>* sheet_paths)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_paths)
+        return false;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    (void)editor_frame_handle;
+    return false;
+#else
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return false;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return false;
+
+    auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
+    if (!schematic)
+        return false;
+
+    if (!schematic->HasHierarchy())
+        schematic->RefreshHierarchy();
+
+    *sheet_paths = schematic->Hierarchy().GetPaths();
+    return true;
+#endif
+}
+
 const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& item_id)
 {
     if (!draw_frame)
@@ -555,6 +588,40 @@ int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* 
 
     return detail::write_utf8_with_length(unique_path.AsString(), buffer, capacity);
 #endif
+}
+
+int32_t ui_schematic_get_sheet_path_count(uint64_t editor_frame_handle, const char* document_uuid, uint32_t* count)
+{
+    if (!count)
+        return -1;
+
+    std::vector<KIID_PATH> sheet_paths;
+    if (!get_schematic_sheet_paths(editor_frame_handle, document_uuid, &sheet_paths) ||
+        sheet_paths.size() > static_cast<size_t>(std::numeric_limits<uint32_t>::max()))
+        return -1;
+
+    *count = static_cast<uint32_t>(sheet_paths.size());
+    return 1;
+}
+
+int32_t ui_schematic_get_sheet_path_at(uint64_t editor_frame_handle, const char* document_uuid, uint32_t index,
+                                       char* buffer, uint32_t capacity)
+{
+    if (!buffer && capacity != 0)
+        return -1;
+
+    std::vector<KIID_PATH> sheet_paths;
+    if (!get_schematic_sheet_paths(editor_frame_handle, document_uuid, &sheet_paths))
+        return -1;
+
+    if (index >= sheet_paths.size())
+        return 0;
+
+    const wxString path = sheet_paths[index].AsString();
+    if (path.empty())
+        return -1;
+
+    return detail::write_utf8_with_length(path, buffer, capacity);
 }
 
 int32_t ui_board_get_item_counts(uint64_t editor_frame_handle, uint64_t* footprint_count, uint64_t* track_item_count,

@@ -14,6 +14,7 @@
 #else
 #include <sch_edit_frame.h>
 #include <sch_sheet_path.h>
+#include <schematic.h>
 #endif
 #endif
 
@@ -460,6 +461,86 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                sheet_path_truncated == sheet_path_length && short_sheet_path[sheet_path_length > 0 ? 1 : 0] == '\0')
             : (sheet_path_length == -1 && sheet_path_read == -1 && sheet_path_truncated == -1);
 
+    uint32_t sheet_path_count = std::numeric_limits<uint32_t>::max();
+    const int32_t sheet_path_count_result =
+        frame_window ? state.host->ui_schematic_get_sheet_path_count(frame_window, expected_document_uuid.c_str(),
+                                                                      &sheet_path_count)
+                     : -1;
+    char first_sheet_path[4096]{};
+    const int32_t first_sheet_path_length =
+        frame_window && sheet_path_count_result == 1 && sheet_path_count > 0
+            ? state.host->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), 0, nullptr, 0)
+            : -1;
+    const int32_t first_sheet_path_read =
+        frame_window && sheet_path_count_result == 1 && sheet_path_count > 0
+            ? state.host->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), 0,
+                                                          first_sheet_path, sizeof(first_sheet_path))
+            : -1;
+    char short_first_sheet_path[2] = {'x', 'x'};
+    const int32_t first_sheet_path_truncated =
+        frame_window && sheet_path_count_result == 1 && sheet_path_count > 0
+            ? state.host->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), 0,
+                                                          short_first_sheet_path, sizeof(short_first_sheet_path))
+            : -1;
+    constexpr uint32_t kSheetPathCountSentinel = 0xA1B2C3D4;
+    uint32_t untouched_sheet_path_count = kSheetPathCountSentinel;
+    const int32_t sheet_path_wrong_document =
+        frame_window ? state.host->ui_schematic_get_sheet_path_count(frame_window, "wrong-document",
+                                                                       &untouched_sheet_path_count)
+                     : -1;
+    const int32_t sheet_path_bad_handle =
+        state.host->ui_schematic_get_sheet_path_count(0, expected_document_uuid.c_str(), &untouched_sheet_path_count);
+    const int32_t sheet_path_bad_count_output =
+        frame_window ? state.host->ui_schematic_get_sheet_path_count(frame_window, expected_document_uuid.c_str(),
+                                                                       nullptr)
+                     : -1;
+    char untouched_sheet_path[64] = "sheet-path-sentinel";
+    const int32_t sheet_path_out_of_range =
+        frame_window && sheet_path_count_result == 1
+            ? state.host->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), sheet_path_count,
+                                                          untouched_sheet_path, sizeof(untouched_sheet_path))
+            : -1;
+    const int32_t sheet_path_bad_buffer =
+        frame_window ? state.host->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), 0,
+                                                                    nullptr, 1)
+                     : -1;
+    bool native_sheet_paths_match = false;
+#if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
+    std::vector<KIID_PATH> native_sheet_paths;
+    auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(context->frame);
+    auto* native_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    auto* native_schematic = native_screen ? static_cast<SCHEMATIC*>(native_screen->GetParent()) : nullptr;
+    if (native_schematic) {
+        if (!native_schematic->HasHierarchy())
+            native_schematic->RefreshHierarchy();
+        native_sheet_paths = native_schematic->Hierarchy().GetPaths();
+        native_sheet_paths_match = sheet_path_count == native_sheet_paths.size();
+        for (size_t i = 0; native_sheet_paths_match && i < native_sheet_paths.size(); ++i) {
+            char native_path[4096]{};
+            const int32_t native_path_length =
+                state.host->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(),
+                                                             static_cast<uint32_t>(i), native_path, sizeof(native_path));
+            const wxScopedCharBuffer expected_utf8 = native_sheet_paths[i].AsString().utf8_str();
+            const std::string expected_path = expected_utf8.data() ? expected_utf8.data() : "";
+            native_sheet_paths_match = native_path_length == static_cast<int32_t>(expected_path.size()) &&
+                                       std::string(native_path) == expected_path;
+        }
+    }
+#endif
+    const bool sheet_paths_ok =
+        state.editor_kind == KUA_EDITOR_SCHEMATIC
+            ? (sheet_path_count_result == 1 && sheet_path_count > 0 && first_sheet_path_length > 0 &&
+               first_sheet_path_read == first_sheet_path_length &&
+               std::strlen(first_sheet_path) == static_cast<size_t>(first_sheet_path_length) &&
+               first_sheet_path_truncated == first_sheet_path_length &&
+               short_first_sheet_path[0] == first_sheet_path[0] && short_first_sheet_path[1] == '\0' &&
+               sheet_path_wrong_document == -1 && sheet_path_bad_handle == -1 && sheet_path_bad_count_output == -1 &&
+               untouched_sheet_path_count == kSheetPathCountSentinel && sheet_path_out_of_range == 0 &&
+               std::string(untouched_sheet_path) == "sheet-path-sentinel" && sheet_path_bad_buffer == -1 &&
+               native_sheet_paths_match)
+            : (sheet_path_count_result == -1 && sheet_path_count == std::numeric_limits<uint32_t>::max() &&
+               sheet_path_out_of_range == -1 && sheet_path_bad_buffer == -1);
+
     constexpr uint64_t kCountSentinel = std::numeric_limits<uint64_t>::max();
     uint64_t footprint_count = kCountSentinel;
     uint64_t track_item_count = kCountSentinel;
@@ -643,17 +724,29 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                             modified_before_bounds >= 0 && modified_after_bounds == modified_before_bounds;
 #endif
 
-    const bool document_summary_ok = frame_window && sheet_path_ok && board_counts_ok && document_summary_invalids_ok &&
-                                     item_class_lookup_ok && item_bounds_lookup_ok;
-    char document_summary_details[1024]{};
+    const bool document_summary_ok = frame_window && sheet_path_ok && sheet_paths_ok && board_counts_ok &&
+                                     document_summary_invalids_ok && item_class_lookup_ok && item_bounds_lookup_ok;
+    char document_summary_details[1152]{};
     std::snprintf(document_summary_details, sizeof(document_summary_details),
-                  "sheet_path=%d|board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
+                  "sheet_path=%d|sheet_paths=%d|sheet_path_count=%u|sheet_path_length=%d|sheet_path_entries=%d|"
+                  "sheet_path_invalids=%d|board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
                   "length=%d|read=%d|truncated=%d|missing=%d|malformed=%d|wrong_document=%d|wrong_sheet=%d|"
                   "invalid_handle=%d|invalid_buffer=%d|invalids=%d|item_bounds=%d|bounds_has=%d|bounds_left=%.0f|"
                   "bounds_top=%.0f|bounds_right=%.0f|bounds_bottom=%.0f|bounds_missing=%d|bounds_malformed=%d|"
                   "bounds_wrong_document=%d|bounds_wrong_sheet=%d|bounds_bad_handle=%d|bounds_bad_output=%d|"
                   "bounds_overlap=%d|bounds_invalids=%d",
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_paths_ok ? 1 : 0) : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? sheet_path_count : 0,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_length : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (native_sheet_paths_match ? 1 : 0) : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC
+                      ? ((sheet_path_wrong_document == -1 && sheet_path_bad_handle == -1 &&
+                          sheet_path_bad_count_output == -1 && untouched_sheet_path_count == kSheetPathCountSentinel &&
+                          sheet_path_out_of_range == 0 && sheet_path_bad_buffer == -1)
+                             ? 1
+                             : 0)
+                      : -1,
                   state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, item_class_lookup_ok ? 1 : 0,
                   document_item_uuid.c_str(), document_item_class.c_str(), native_item_class, item_class_length,
                   item_class_read, item_class_truncated, missing_item_class, malformed_item_uuid, wrong_document,

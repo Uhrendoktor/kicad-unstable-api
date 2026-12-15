@@ -457,6 +457,18 @@ _Static_assert(offsetof(KUA_HostApi, ui_canvas_query_unique_item_candidate) >
 _Static_assert(offsetof(KUA_HostApi, ui_document_get_item_bounds) >
                    offsetof(KUA_HostApi, ui_canvas_query_unique_item_candidate),
                "Document item bounds lookup must append after the existing host API");
+_Static_assert(offsetof(KUA_HostApi, ui_schematic_get_sheet_path_count) >
+                   offsetof(KUA_HostApi, ui_document_get_item_bounds),
+               "Schematic sheet-path count must append after document item bounds");
+_Static_assert(offsetof(KUA_HostApi, ui_schematic_get_sheet_path_at) >
+                   offsetof(KUA_HostApi, ui_schematic_get_sheet_path_count),
+               "Schematic sheet-path lookup must follow sheet-path count");
+_Static_assert(offsetof(KUA_HostApi, ui_schematic_get_sheet_path_count) >
+                   offsetof(KUA_HostApi, ui_document_get_item_bounds),
+               "Schematic sheet-path count must append after document item bounds");
+_Static_assert(offsetof(KUA_HostApi, ui_schematic_get_sheet_path_at) >
+                   offsetof(KUA_HostApi, ui_schematic_get_sheet_path_count),
+               "Schematic sheet-path lookup must follow sheet-path count");
 _Static_assert(offsetof(KUA_UiActionDescriptor, struct_size) == 0,
                "Action descriptor must begin with caller-visible size");
 _Static_assert(KUA_UI_ACTION_SCOPE_CONTEXT == 1 && KUA_UI_ACTION_SCOPE_ACTIVE == 2 && KUA_UI_ACTION_SCOPE_GLOBAL == 3,

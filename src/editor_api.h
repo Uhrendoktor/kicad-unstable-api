@@ -25,6 +25,9 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
 int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
 int32_t ui_document_is_modified(uint64_t editor_frame_handle);
 int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
+int32_t ui_schematic_get_sheet_path_count(uint64_t editor_frame_handle, const char* document_uuid, uint32_t* count);
+int32_t ui_schematic_get_sheet_path_at(uint64_t editor_frame_handle, const char* document_uuid, uint32_t index,
+                                       char* buffer, uint32_t capacity);
 int32_t ui_board_get_item_counts(uint64_t editor_frame_handle, uint64_t* footprint_count, uint64_t* track_item_count,
                                  uint64_t* drawing_count, uint64_t* zone_count);
 int32_t ui_selection_get_count(uint64_t editor_frame_handle);

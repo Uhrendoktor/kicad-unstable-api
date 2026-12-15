@@ -2,7 +2,7 @@
 
 This reference describes the current `KUA_HostApi` function table in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and ABI field order. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 185 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
+**Current surface:** 187 function pointers in `KUA_EXTENSION_ABI_V1`. The table is append-only: do not reorder, remove, or change the signature of an existing member. Additions must be appended and guarded by `struct_size` when a caller may run against an older host.
 
 ## Common contract
 
@@ -487,6 +487,8 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_document_get_identity` | Copy the active root schematic/board UUID even when the editor selection is empty; pair it with the editor-frame handle to distinguish open document contexts. |
 | `host->ui_document_is_modified` | Return 1 when the active document is modified and 0 when it is clean. |
 | `host->ui_schematic_get_current_sheet_path` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query. Returns `-1` for invalid buffers/handles, non-schematic editors, missing or ambiguous sheet-instance paths, or a wrong-thread call. |
+| `host->ui_schematic_get_sheet_path_count` | Returns 1 and writes the number of full native sheet-instance paths in the matching active schematic. Returns -1 for null/invalid arguments, a mismatched document, unavailable frame, PCB Editor or wrong thread; the count is untouched on error. |
+| `host->ui_schematic_get_sheet_path_at` | Returns the required UTF-8 byte length excluding NUL and copies a truncated NUL-terminated path when a buffer is supplied; null/zero is a valid length query. Returns 0 for an out-of-range index without modifying the buffer, or -1 for invalid arguments, mismatched document, unavailable frame, PCB Editor or wrong thread. |
 | `host->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
 | `host->ui_selection_get_count` | Return the active native selection count. |
 | `host->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
@@ -497,6 +499,8 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_document_focus_items` | Fit the union of 1–256 UUID-resolved native item bounding boxes in the current GAL viewport. All items must belong to the matching document and active Eeschema sheet path (or PCB document); resolution is all-or-nothing, duplicates are ignored, the input array is consumed synchronously on the GUI thread, and no native handles are returned or retained. Selection/document-modified state remain unchanged. |
 | `host->ui_document_get_item_class` | Copy the native runtime class name for one UUID-resolved item in the matching document and active sheet, using a bounded UTF-8 output buffer or length query; no item pointer is returned. |
 | `host->ui_document_get_item_bounds` | Copy one UUID-resolved item's native bounding box in world-space IU, independent of selection; return an explicit bounds-availability flag and never expose an item pointer. |
+| `host->ui_schematic_get_sheet_path_count` | Count full Eeschema sheet-instance paths using the native flattened hierarchy, preserving repeated instances that share a screen. |
+| `host->ui_schematic_get_sheet_path_at` | Copy one full Eeschema sheet-instance KIID path by its zero-based native hierarchy index. |
 | `host->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
 | `host->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 
