@@ -70,7 +70,8 @@ static int initialize(const KUA_HostApi* host)
         !host->windows->ui_window_unobserve || !host->editor || !host->editor->ui_document_get_identity ||
         !host->editor->ui_selection_get_count || !host->editor->ui_selection_get_item_identity ||
         !host->editor->ui_selection_get_item_bounds || !host->editor->ui_document_get_item_bounds ||
-        !host->editor->ui_selection_observe || !host->editor->ui_selection_unobserve) {
+        !host->editor->ui_document_get_builtin_field_value || !host->editor->ui_selection_observe ||
+        !host->editor->ui_selection_unobserve) {
         return 0;
     }
 
