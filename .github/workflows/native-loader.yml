@@ -349,6 +349,7 @@ jobs:
             --pcbnew-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_pcb" \
             --diagnostics-dir build/real-kicad-diagnostics \
             --timeout 180 \
+            --paired-cross-probe \
             --graceful-exit \
             --shutdown-timeout 45
 

@@ -103,6 +103,7 @@ struct EditorFrameState
     KIGFX::VIEW* view{};
     PGM_BASE* program{};
     KIWAY* kiway{};
+    bool standalone{};
 };
 std::unordered_map<void*, EditorFrameState> g_editor_frames;
 // Symbol Editor roots are KIWAY_PLAYER windows, not EDA_DRAW_FRAME instances.
@@ -2337,6 +2338,7 @@ KUA_HostApi make_host_api_internal()
     host.ui_action_get_descriptor = &ui_action_get_descriptor;
     host.ui_canvas_query_unique_item_candidate = &kua::proxy_internal::ui_canvas_query_unique_item_candidate;
     host.ui_document_get_item_bounds = &kua::proxy_internal::ui_document_get_item_bounds;
+    host.ui_cross_probe_highlight_net = &kua::proxy_internal::ui_cross_probe_highlight_net;
     return host;
 }
 
@@ -2373,7 +2375,7 @@ bool smoke_logging_enabled() { return std::getenv("KUA_SMOKE_LOG") != nullptr; }
 
 void log_runtime_message(int level, const char* message) { log_message(level, message); }
 
-void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway)
+void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway, bool standalone)
 {
     if (window && is_primary_editor_frame(class_id)) {
         window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
@@ -2398,7 +2400,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
         auto* canvas = draw_frame->GetCanvas();
         context.canvas = canvas;
         context.view = canvas ? canvas->GetView() : nullptr;
-        g_editor_frames[window] = {canvas, static_cast<KIGFX::VIEW*>(context.view), program, kiway};
+        g_editor_frames[window] = {canvas, static_cast<KIGFX::VIEW*>(context.view), program, kiway, standalone};
         register_ui_window(window, window);
         // EDA_BASE_FRAME creates its initial menu bar with CallAfter().
         // Queue extensions after that setup, while guarding the borrowed frame
@@ -2710,6 +2712,24 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
     // Document and selection APIs need a live editor frame, but not a GAL
     // context. View APIs validate the borrowed canvas/view pair separately.
     *access = {frame, frame_state->second.canvas, frame_state->second.view};
+    return true;
+}
+
+bool resolve_cross_probe_frame_access(uint64_t editor_frame_handle, CrossProbeFrameAccess* access)
+{
+    if (!access || !on_gui_thread())
+        return false;
+
+    UiHandleEntry* entry = find_ui_handle(editor_frame_handle, UiHandleKind::Window);
+    auto* frame = entry ? static_cast<wxWindow*>(entry->pointer) : nullptr;
+    if (!frame || entry->frame != frame || entry->owner_window != frame)
+        return false;
+
+    const auto frame_state = g_editor_frames.find(frame);
+    if (frame_state == g_editor_frames.end())
+        return false;
+
+    *access = {frame, frame_state->second.kiway, frame_state->second.standalone};
     return true;
 }
 

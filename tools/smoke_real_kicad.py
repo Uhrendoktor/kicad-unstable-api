@@ -10,7 +10,9 @@ Use only on a disposable KiCad installation or integration runner.
 from __future__ import annotations
 
 import argparse
+import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -25,6 +27,177 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from kicad_unstable_api import modloader
+
+
+def _locate_kicad_cli(editor_executable: Path | None = None) -> str:
+    """Find kicad-cli from the matching editor installation before falling back to PATH."""
+    explicit_cli = os.environ.get("KUA_KICAD_CLI")
+    if explicit_cli and Path(explicit_cli).is_file():
+        return explicit_cli
+
+    if editor_executable is not None:
+        sibling_cli = editor_executable.parent / "kicad-cli"
+        if sibling_cli.is_file():
+            return str(sibling_cli)
+
+    path_cli = shutil.which("kicad-cli")
+    if path_cli:
+        return path_cli
+
+    raise RuntimeError("Could not locate kicad-cli beside the editor executable or on PATH.")
+
+
+def _kicad_settings_version(executable: Path) -> str:
+    """Return the matching KiCad major.minor settings directory from kicad-cli."""
+    cli_executable = _locate_kicad_cli(executable)
+
+    result = subprocess.run(
+        [cli_executable, "version"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+    version_output = f"{result.stdout}\n{result.stderr}"
+    match = re.search(r"\b(\d+)\.(\d+)(?:\.\d+)?\b", version_output)
+    if result.returncode != 0 or not match:
+        raise RuntimeError(
+            f"Could not determine KiCad settings version using {cli_executable} version "
+            f"(exit={result.returncode}): {version_output.strip()}"
+        )
+    return f"{match.group(1)}.{match.group(2)}"
+
+
+def _validate_cross_probe_schematic_netlist(
+    schematic_path: Path, netlist_path: Path, editor_executable: Path | None = None
+) -> dict[str, object]:
+    """Require the smoke net to exist in the matching KiCad schematic connectivity graph."""
+    cli_executable = _locate_kicad_cli(editor_executable)
+
+    netlist_path.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        cli_executable,
+        "sch",
+        "export",
+        "netlist",
+        "--format",
+        "kicadsexpr",
+        "--output",
+        str(netlist_path),
+        str(schematic_path),
+    ]
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    if result.returncode != 0 or not netlist_path.is_file():
+        raise RuntimeError(
+            "Could not export the cross-probe schematic netlist "
+            f"(exit={result.returncode}): {(result.stdout + chr(10) + result.stderr).strip()}"
+        )
+
+    netlist = netlist_path.read_text(encoding="utf-8", errors="replace")
+    net_name = "KUA_XPROBE_NET"
+    lines = netlist.splitlines()
+    matching_block: str | None = None
+
+    # KiCad's kicadsexpr exporter writes net names and node fields on separate
+    # lines. Parse each balanced (net ...) block instead of assuming one-line
+    # formatting, which is not part of the exporter contract.
+    for index, line in enumerate(lines):
+        if not line.lstrip().startswith("(net"):
+            continue
+
+        depth = 0
+        block_lines: list[str] = []
+        for block_index in range(index, len(lines)):
+            block_line = lines[block_index]
+            block_lines.append(block_line)
+            depth += block_line.count("(") - block_line.count(")")
+            if depth == 0:
+                break
+
+        block = "\n".join(block_lines)
+        name_match = re.search(r'\(name\s+"([^"]+)"\)', block)
+        if name_match and name_match.group(1) == net_name:
+            matching_block = block
+            break
+
+    if matching_block is None:
+        discovered_names = re.findall(r'\(name\s+"([^"]+)"\)', netlist)
+        raise RuntimeError(
+            f"Cross-probe schematic net {net_name!r} is absent from the native KiCad netlist; "
+            f"exported names: {discovered_names}"
+        )
+
+    nodes = re.findall(
+        r'\(node\s+\(ref\s+"([^"]+)"\)\s+\(pin\s+"([^"]+)"',
+        matching_block,
+    )
+    references = sorted({reference for reference, _ in nodes})
+    if len(nodes) < 2:
+        raise RuntimeError(
+            f"Cross-probe schematic net {net_name!r} must connect at least two symbol pins; "
+            f"native netlist nodes: {nodes}"
+        )
+
+    summary = {
+        "net_name": net_name,
+        "node_count": len(nodes),
+        "references": references,
+        "nodes": nodes,
+        "netlist_path": str(netlist_path),
+    }
+    evidence_path = netlist_path.with_name("cross-probe-netlist-preflight.log")
+    evidence_path.write_text(
+        f"cross-probe-schematic-net-ready|net={net_name}|nodes={len(nodes)}|"
+        f"references={','.join(references)}\n",
+        encoding="utf-8",
+    )
+    print(
+        f"PASS: native KiCad schematic netlist contains {net_name} on "
+        f"{len(nodes)} pins ({', '.join(references)})."
+    )
+    return summary
+
+
+def _write_cross_probe_api_profile(
+    config_home: Path, settings_version: str, editor_name: str
+) -> tuple[Path, Path]:
+    """Enable standalone IPC and net highlight in an isolated editor-specific profile."""
+    editor_settings = {
+        "eeschema": ("eeschema.json", 4),
+        "pcbnew": ("pcbnew.json", 5),
+    }
+    try:
+        settings_filename, schema_version = editor_settings[editor_name]
+    except KeyError as error:
+        raise ValueError(f"Unsupported cross-probe editor profile: {editor_name}") from error
+
+    settings_dir = config_home / settings_version
+    settings_dir.mkdir(parents=True, exist_ok=True)
+    common_file = settings_dir / "kicad_common.json"
+    common_file.write_text(
+        json.dumps({"api": {"enable_server": True}, "meta": {"version": 7}}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
+    editor_file = settings_dir / settings_filename
+    editor_file.write_text(
+        json.dumps(
+            {
+                "cross_probing": {"auto_highlight": True},
+                "meta": {"version": schema_version},
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return common_file, editor_file
 
 
 def stop_process(process: subprocess.Popen, grace_seconds: float = 10.0) -> None:
@@ -194,6 +367,209 @@ def run_editor(
     )
 
 
+def _wait_for_paired_editor_events(
+    entry: dict[str, object],
+    required_events: tuple[str, ...],
+    timeout_seconds: float,
+    phase: str,
+) -> None:
+    """Wait for one editor's log events while surfacing native failures immediately."""
+    deadline = time.monotonic() + timeout_seconds
+    log_file = entry["log_file"]
+    editor_kind = entry["editor_kind"]
+
+    while time.monotonic() < deadline:
+        log_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
+        for failure_prefix in (
+            f"native-ui-failed|editor={editor_kind}|",
+            f"cross-probe-failed|editor={editor_kind}|",
+        ):
+            failure_lines = [line for line in log_text.splitlines() if line.startswith(failure_prefix)]
+            if failure_lines:
+                raise RuntimeError(f"{entry['name']} reported {failure_lines[-1]}")
+
+        missing = [event for event in required_events if event not in log_text]
+        if not missing:
+            return
+
+        process = entry["process"]
+        if process.poll() is not None:
+            raise RuntimeError(
+                f"{entry['name']} exited with code {process.returncode} before {phase} events {missing}. "
+                f"Extension log: {log_text}"
+            )
+        time.sleep(0.25)
+
+    log_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
+    missing = [event for event in required_events if event not in log_text]
+    raise RuntimeError(
+        f"timed out waiting for {entry['name']} {phase} events {missing}. Extension log: {log_text}"
+    )
+
+
+def run_editor_pair(
+    install_specs: list[tuple[str, Path, Path, int, list[str], str]],
+    diagnostics_dir: Path,
+    timeout_seconds: float,
+    shutdown_timeout_seconds: float,
+) -> None:
+    """Run both editors together, staging startup before the standalone cross-probe IPC smoke."""
+    entries: list[dict[str, object]] = []
+    config_root = Path(tempfile.mkdtemp(prefix="kua-cross-probe-config-"))
+    try:
+        eeschema_arguments = install_specs[0][4]
+        if not eeschema_arguments:
+            raise RuntimeError("Paired cross-probe smoke requires an Eeschema schematic fixture.")
+        _validate_cross_probe_schematic_netlist(
+            Path(eeschema_arguments[0]),
+            diagnostics_dir / "cross-probe-schematic.net",
+            install_specs[0][2],
+        )
+        settings_version = _kicad_settings_version(install_specs[0][2])
+        for index, (_, _, executable, editor_kind, arguments, label) in enumerate(install_specs):
+            log_file = diagnostics_dir / f"{label}-extension.log"
+            output_log = diagnostics_dir / f"{label}-process.log"
+            environment = os.environ.copy()
+            environment["KUA_SMOKE_LOG"] = str(log_file)
+            environment["KICAD_ENABLE_WXTRACE"] = "1"
+            environment["KUA_SMOKE_GRACEFUL_EXIT"] = "1"
+            environment["KUA_SMOKE_PAIRED_CROSS_PROBE"] = "1"
+            # CROSS_PROBE_CLIENT only works when KiCad's standalone IPC server
+            # is enabled. Give each editor a private profile to avoid racing
+            # over shared settings or changing the runner user's preferences.
+            config_home = config_root / label
+            _write_cross_probe_api_profile(config_home, settings_version, label)
+            environment["KICAD_CONFIG_HOME"] = str(config_home)
+            if os.environ.get("KUA_SMOKE_LD_DEBUG"):
+                environment["LD_DEBUG"] = "libs,files"
+                environment["LD_DEBUG_OUTPUT"] = str(output_log.with_suffix(".ld-debug"))
+
+            command = [str(executable), *arguments]
+            if os.environ.get("KUA_SMOKE_GDB") == "1":
+                debugger = shutil.which("gdb")
+                if not debugger:
+                    raise RuntimeError("KUA_SMOKE_GDB=1 but gdb is not installed.")
+                command = [
+                    debugger, "--batch", "--quiet",
+                    "-ex", "set pagination off",
+                    "-ex", "run",
+                    "-ex", "thread apply all bt full",
+                    "--args", *command,
+                ]
+
+            trace_log = output_log.with_suffix(".strace")
+            strace = shutil.which("strace")
+            if strace:
+                command = [
+                    strace, "-f", "-s", "256",
+                    "-e", "trace=openat,open,statx",
+                    "-o", str(trace_log),
+                    "--", *command,
+                ]
+
+            output = output_log.open("w", encoding="utf-8")
+            output.write(f"Executable: {executable}\\nArguments: {arguments}\\n")
+            output.write(f"Command: {command}\\n")
+            output.flush()
+            try:
+                process = subprocess.Popen(
+                    command,
+                    cwd=executable.parent,
+                    env=environment,
+                    stdout=output,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                )
+            except Exception:
+                output.close()
+                raise
+
+            entry: dict[str, object] = {
+                "name": label,
+                "editor_kind": editor_kind,
+                "process": process,
+                "output": output,
+                "log_file": log_file,
+                "output_log": output_log,
+                "trace_log": trace_log,
+            }
+            entries.append(entry)
+
+            # KiCad's first-run settings/project initialization and positional
+            # OpenProjectFiles() dispatch are not safe to race across both
+            # standalone editor processes. Finish the first editor's document
+            # and native UI startup before launching its counterpart. Its
+            # cross-probe timer keeps retrying while the peer is brought up.
+            if index == 0:
+                startup_events = (
+                    f"initialize|editor={editor_kind}|",
+                    f"window|editor={editor_kind}|",
+                    f"overlay-ready|editor={editor_kind}|",
+                    f"native-ui-ready|editor={editor_kind}|",
+                )
+                _wait_for_paired_editor_events(entry, startup_events, timeout_seconds, "document/UI startup")
+
+        # Both processes are now alive and have opened their fixtures. The first
+        # editor's timer is retrying until the second standalone IPC peer appears.
+        ready_events = {
+            entry["name"]: (
+                f"initialize|editor={entry['editor_kind']}|",
+                f"window|editor={entry['editor_kind']}|",
+                f"overlay-ready|editor={entry['editor_kind']}|",
+                f"native-ui-ready|editor={entry['editor_kind']}|",
+                f"cross-probe-ready|editor={entry['editor_kind']}|",
+            )
+            for entry in entries
+        }
+        for entry in entries:
+            _wait_for_paired_editor_events(
+                entry, ready_events[entry["name"]], timeout_seconds, "paired cross-probe"
+            )
+
+        # The extension schedules graceful close only after each editor has
+        # observed the complete forward/reverse highlight and clear sequence.
+        shutdown_deadline = time.monotonic() + shutdown_timeout_seconds
+        while time.monotonic() < shutdown_deadline:
+            if all(entry["process"].poll() is not None for entry in entries):
+                break
+            time.sleep(0.25)
+        else:
+            still_running = [
+                entry["name"] for entry in entries if entry["process"].poll() is None
+            ]
+            raise RuntimeError(
+                f"paired editors did not finish their normal KIFACE shutdown within "
+                f"{shutdown_timeout_seconds:.1f}s: {still_running}"
+            )
+
+        for entry in entries:
+            process = entry["process"]
+            log_text = entry["log_file"].read_text(encoding="utf-8", errors="replace")
+            editor_kind = entry["editor_kind"]
+            shutdown_prefix = f"shutdown|editor={editor_kind}|"
+            shutdown_lines = [line for line in log_text.splitlines() if line.startswith(shutdown_prefix)]
+            close_record = f"graceful-windows-close-requested|editor={editor_kind}|"
+            if process.returncode != 0 or close_record not in log_text or not shutdown_lines or not all(
+                token in shutdown_lines[-1] for token in ("attached_stale=-1", "detached_stale=-1")
+            ):
+                raise RuntimeError(
+                    f"{entry['name']} graceful shutdown failed: exit_code={process.returncode}; "
+                    f"windows_close_record={close_record in log_text}; "
+                    f"shutdown_record={shutdown_lines[-1] if shutdown_lines else '<missing>'}. "
+                    f"Extension log: {log_text}"
+                )
+
+            print(
+                f"PASS: {entry['name']} completed paired native highlight/clear and normal KiCad KIFACE shutdown."
+            )
+    finally:
+        for entry in reversed(entries):
+            process = entry["process"]
+            stop_process(process)
+            entry["output"].close()
+        shutil.rmtree(config_root, ignore_errors=True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -221,6 +597,11 @@ def main() -> int:
         help="Request wx main-loop exit after the native smoke and require the KIFACE shutdown callback.",
     )
     parser.add_argument("--shutdown-timeout", type=float, default=45.0)
+    parser.add_argument(
+        "--paired-cross-probe",
+        action="store_true",
+        help="Launch both editors together and verify bidirectional native net highlight/clear IPC.",
+    )
     parser.add_argument(
         "--diagnostics-dir", type=Path,
         help="Directory in which to retain process logs and KIFACE file traces.",
@@ -322,15 +703,20 @@ def main() -> int:
             if result.get("state") == "installed":
                 installed_dirs.append(install_root)
 
-        for module, _, executable, editor_kind, arguments, label in install_specs:
-            run_editor(
-                label, editor_kind, executable, arguments,
-                temp_root / f"{label}-extension.log",
-                temp_root / f"{label}-process.log",
-                args.timeout,
-                args.graceful_exit,
-                args.shutdown_timeout,
-            )
+        if args.paired_cross_probe:
+            if not args.graceful_exit:
+                parser.error("--paired-cross-probe requires --graceful-exit.")
+            run_editor_pair(install_specs, temp_root, args.timeout, args.shutdown_timeout)
+        else:
+            for module, _, executable, editor_kind, arguments, label in install_specs:
+                run_editor(
+                    label, editor_kind, executable, arguments,
+                    temp_root / f"{label}-extension.log",
+                    temp_root / f"{label}-process.log",
+                    args.timeout,
+                    args.graceful_exit,
+                    args.shutdown_timeout,
+                )
 
         succeeded = True
     except (OSError, RuntimeError, TimeoutError, subprocess.SubprocessError, modloader.ModloaderError) as error:

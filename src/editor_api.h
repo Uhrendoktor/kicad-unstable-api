@@ -14,12 +14,23 @@ struct EditorFrameAccess
     void* view{};
 };
 
+// Cross-probe dispatch needs the editor's owning KIWAY and mode, but does not
+// depend on the canvas/view snapshot used by document and viewport operations.
+// These pointers are borrowed and valid only for the synchronous GUI-thread call.
+struct CrossProbeFrameAccess
+{
+    void* frame{};
+    void* kiway{};
+    bool standalone{};
+};
+
 // The proxy runtime remains the owner of the handle registry and shutdown gate.
 // Other internal translation units may only obtain a validated, borrowed frame
 // snapshot through this accessor. The snapshot is valid only on the GUI thread;
 // callers must not retain its native pointers beyond the synchronous API call.
 bool gui_thread_callbacks_enabled();
 bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess* access);
+bool resolve_cross_probe_frame_access(uint64_t editor_frame_handle, CrossProbeFrameAccess* access);
 
 int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
 int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
@@ -46,6 +57,7 @@ int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* doc
 int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
                                     const char* item_uuid, int32_t* has_bounds, double* left, double* top,
                                     double* right, double* bottom);
+int32_t ui_cross_probe_highlight_net(uint64_t editor_frame_handle, const char* net_name);
 // Candidate lookup reports overlaps as ambiguous; it never guesses visible/topmost draw order.
 int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
                                               int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,

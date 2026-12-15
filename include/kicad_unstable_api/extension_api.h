@@ -3205,6 +3205,26 @@ typedef struct KUA_HostApi
     int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                            const char* item_uuid, int32_t* has_bounds, double* left, double* top,
                                            double* right, double* bottom);
+
+    /**
+     * @brief Request native single-net highlighting in the other primary editor.
+     * @details Sends one UTF-8 net name to the counterpart Eeschema/PCB Editor using KiCad's existing typed
+     * HighlightNets cross-probe route. An empty string requests native clear-highlight. The destination's own
+     * cross-probing preferences remain authoritative; this function never changes local selection, document
+     * contents, modified/save state, or undo history. Names are limited to 4096 UTF-8 bytes.
+     *
+     * In standalone mode, returns success only when the remote API handler replies with CPS_OK. In project-manager
+     * mode, returns success when the owning KIWAY has a live counterpart player and the request is serialized and
+     * dispatched; KIWAY mail has no response path, so this does not confirm that the peer accepted or applied it.
+     * This function is GUI-thread-only and intentionally supports one net per request because the pinned Eeschema
+     * receiver currently consumes only the first entry in HighlightNets.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param net_name NUL-terminated UTF-8 net name; pass an empty string to clear the counterpart highlight.
+     * @return Returns 1 for remote CPS_OK in standalone mode or successful KIWAY dispatch in project mode; returns
+     * -1 for a null/overlong/malformed name, invalid/stale/non-primary frame, unavailable peer/transport, failed
+     * serialization, or a call off the GUI thread. This function does not use 0.
+     */
+    int32_t (*ui_cross_probe_highlight_net)(uint64_t editor_frame, const char* net_name);
 } KUA_HostApi;
 
 /**
