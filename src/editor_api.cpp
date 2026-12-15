@@ -27,6 +27,12 @@
 #include <tool/selection.h>
 #include <eda_item.h>
 #include <eda_item_flags.h>
+#include <api/api_utils.h>
+#include <api/common/commands/cross_probe_commands.pb.h>
+#include <api/cross_probe_client.h>
+#include <frame_type.h>
+#include <kiway.h>
+#include <mail_type.h>
 #include <wx/string.h>
 
 #include <algorithm>
@@ -777,6 +783,59 @@ int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uu
 
     draw_frame->Refresh();
     return 1;
+}
+
+int32_t ui_cross_probe_highlight_net(uint64_t editor_frame_handle, const char* net_name)
+{
+    if (!gui_thread_callbacks_enabled() || !net_name)
+        return -1;
+
+    constexpr size_t kMaximumNetNameBytes = 4096;
+    size_t net_name_length = 0;
+    while (net_name_length <= kMaximumNetNameBytes && net_name[net_name_length] != '\0')
+        ++net_name_length;
+    if (net_name_length > kMaximumNetNameBytes)
+        return -1;
+
+    const std::string supplied_name(net_name, net_name_length);
+    const wxString native_name = wxString::FromUTF8(net_name);
+    if (net_name_length != 0) {
+        const wxScopedCharBuffer round_trip = native_name.utf8_str();
+        if (!round_trip.data() || supplied_name != round_trip.data())
+            return -1;
+    }
+
+    EditorFrameAccess access{};
+    if (!resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
+        return -1;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    constexpr FRAME_T target_frame = FRAME_SCH;
+#else
+    constexpr FRAME_T target_frame = FRAME_PCB_EDITOR;
+#endif
+
+    kiapi::common::commands::HighlightNets message;
+    message.add_net_name(supplied_name);
+
+    try {
+        if (access.standalone)
+            return CROSS_PROBE_CLIENT::SendToFrame(target_frame, message) ? 1 : -1;
+
+        auto* kiway = static_cast<KIWAY*>(access.kiway);
+        if (!kiway || !kiway->Player(target_frame, false))
+            return -1;
+
+        std::string payload;
+        if (!kiapi::common::PackKiwayApiMessage(message, payload))
+            return -1;
+
+        kiway->ExpressMail(target_frame, MAIL_CROSS_PROBE, payload, static_cast<wxWindow*>(access.frame));
+        // KIWAY mail is fire-and-forget; 1 confirms dispatch, not remote application.
+        return 1;
+    } catch (...) {
+        return -1;
+    }
 }
 
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,

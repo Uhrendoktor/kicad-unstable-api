@@ -43,6 +43,7 @@ int32_t ui_document_focus_items(uint64_t editor_frame_handle, const char* docume
                                 const char* const* item_uuids, uint32_t item_count, double margin_fraction);
 int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
                                    const char* item_uuid, char* buffer, uint32_t capacity);
+int32_t ui_cross_probe_highlight_net(uint64_t editor_frame_handle, const char* net_name);
 // Candidate lookup reports overlaps as ambiguous; it never guesses visible/topmost draw order.
 int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
                                               int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,
