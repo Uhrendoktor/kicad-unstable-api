@@ -383,13 +383,13 @@ def _run_live_schematic_netlist_probe(executable: Path, diagnostics_dir: Path) -
         output = result.stdout + result.stderr
         evidence_path.write_text(
             f"live-schematic-netlist-probe|exit_code={result.returncode}|"
-            f"socket_directory={socket_directory}\\n{output}",
+            f"socket_directory={socket_directory}\n{output}",
             encoding="utf-8",
         )
-        print(f"LIVE KIAPI NETLIST PROBE (exit={result.returncode}):\\n{output}")
+        print(f"LIVE KIAPI NETLIST PROBE (exit={result.returncode}):\n{output}")
         return {"exit_code": result.returncode, "evidence_path": evidence_path, "output": output}
     except Exception as error:
-        output = f"live-schematic-netlist-probe|launch_error={type(error).__name__}|message={error}\\n"
+        output = f"live-schematic-netlist-probe|launch_error={type(error).__name__}|message={error}\n"
         evidence_path.write_text(output, encoding="utf-8")
         print(output, file=sys.stderr)
         return {"exit_code": -1, "evidence_path": evidence_path, "output": output}
