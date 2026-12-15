@@ -304,6 +304,10 @@ Typed action execution, toolbar discovery/mutation and native command
 handoff remain deferred until a KiCad-owned dispatch bridge is available. Do not call hidden
 ACTION_MANAGER methods or implement a competing KUA action/hotkey framework.
 
+A buildable C11 example is available at [action-inventory](../examples/c/action-inventory/README.md).
+It logs a bounded sample of copied descriptors in each primary editor and deliberately does not
+execute actions, mutate toolbars or retain native action pointers.
+
 ## 6. AUI docking
 
 Expose wxAuiManager and wxAuiPaneInfo directly:
