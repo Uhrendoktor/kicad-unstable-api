@@ -29,15 +29,27 @@ if str(ROOT) not in sys.path:
 from kicad_unstable_api import modloader
 
 
+def _locate_kicad_cli(editor_executable: Path | None = None) -> str:
+    """Find kicad-cli from the matching editor installation before falling back to PATH."""
+    explicit_cli = os.environ.get("KUA_KICAD_CLI")
+    if explicit_cli and Path(explicit_cli).is_file():
+        return explicit_cli
+
+    if editor_executable is not None:
+        sibling_cli = editor_executable.parent / "kicad-cli"
+        if sibling_cli.is_file():
+            return str(sibling_cli)
+
+    path_cli = shutil.which("kicad-cli")
+    if path_cli:
+        return path_cli
+
+    raise RuntimeError("Could not locate kicad-cli beside the editor executable or on PATH.")
+
+
 def _kicad_settings_version(executable: Path) -> str:
     """Return the matching KiCad major.minor settings directory from kicad-cli."""
-    cli_executable = shutil.which("kicad-cli")
-    if not cli_executable:
-        sibling_cli = executable.parent / "kicad-cli"
-        if sibling_cli.is_file():
-            cli_executable = str(sibling_cli)
-    if not cli_executable:
-        raise RuntimeError("Could not locate kicad-cli to determine the KiCad settings version.")
+    cli_executable = _locate_kicad_cli(executable)
 
     result = subprocess.run(
         [cli_executable, "version"],
@@ -56,11 +68,11 @@ def _kicad_settings_version(executable: Path) -> str:
     return f"{match.group(1)}.{match.group(2)}"
 
 
-def _validate_cross_probe_schematic_netlist(schematic_path: Path, netlist_path: Path) -> dict[str, object]:
-    """Require the smoke net to exist in KiCad's exported schematic connectivity graph."""
-    cli_executable = shutil.which("kicad-cli")
-    if not cli_executable:
-        raise RuntimeError("Could not locate kicad-cli to validate the cross-probe schematic net.")
+def _validate_cross_probe_schematic_netlist(
+    schematic_path: Path, netlist_path: Path, editor_executable: Path | None = None
+) -> dict[str, object]:
+    """Require the smoke net to exist in the matching KiCad schematic connectivity graph."""
+    cli_executable = _locate_kicad_cli(editor_executable)
 
     netlist_path.parent.mkdir(parents=True, exist_ok=True)
     command = [
@@ -404,6 +416,7 @@ def run_editor_pair(
         _validate_cross_probe_schematic_netlist(
             Path(eeschema_arguments[0]),
             diagnostics_dir / "cross-probe-schematic.net",
+            install_specs[0][2],
         )
         settings_version = _kicad_settings_version(install_specs[0][2])
         for index, (_, _, executable, editor_kind, arguments, label) in enumerate(install_specs):
