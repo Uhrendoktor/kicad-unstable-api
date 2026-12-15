@@ -944,17 +944,20 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                             modified_before_bounds >= 0 && modified_after_bounds == modified_before_bounds;
 #endif
 
-    const bool document_summary_ok = frame_window && sheet_path_ok && board_counts_ok && document_summary_invalids_ok &&
-                                     item_class_lookup_ok && item_bounds_lookup_ok;
+    const bool document_summary_ok = frame_window && sheet_path_ok && sheet_paths_ok && board_counts_ok &&
+                                     document_summary_invalids_ok && item_class_lookup_ok && item_bounds_lookup_ok;
     char document_summary_details[1024]{};
     std::snprintf(document_summary_details, sizeof(document_summary_details),
-                  "sheet_path=%d|board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
+                  "sheet_path=%d|sheet_paths=%d|sheet_path_count=%u|native_paths=%d|shared_hierarchy=%d|"
+                  "board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
                   "length=%d|read=%d|truncated=%d|missing=%d|malformed=%d|wrong_document=%d|wrong_sheet=%d|"
                   "invalid_handle=%d|invalid_buffer=%d|invalids=%d|item_bounds=%d|bounds_has=%d|bounds_left=%.0f|"
                   "bounds_top=%.0f|bounds_right=%.0f|bounds_bottom=%.0f|bounds_missing=%d|bounds_malformed=%d|"
                   "bounds_wrong_document=%d|bounds_wrong_sheet=%d|bounds_bad_handle=%d|bounds_bad_output=%d|"
                   "bounds_overlap=%d|bounds_invalids=%d",
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_paths_ok ? 1 : 0) : -1, sheet_path_count,
+                  native_sheet_paths_match ? 1 : 0, shared_sheet_hierarchy_fixture_ok ? 1 : 0,
                   state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, item_class_lookup_ok ? 1 : 0,
                   document_item_uuid.c_str(), document_item_class.c_str(), native_item_class, item_class_length,
                   item_class_read, item_class_truncated, missing_item_class, malformed_item_uuid, wrong_document,
