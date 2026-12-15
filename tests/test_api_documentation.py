@@ -91,7 +91,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = api_function_declarations()
-        self.assertEqual(len(declarations), 184)
+        self.assertEqual(len(declarations), 186)
 
         for type_name in CAPABILITY_TABLES:
             body = typedef_struct_body(source, type_name)
@@ -123,6 +123,41 @@ class ApiDocumentationTests(unittest.TestCase):
         guide = GUIDE.read_text(encoding="utf-8")
         self.assertIn(f"**Current surface:** {count} capability operations", reference)
         self.assertIn(f"documentation inventory covers {count} capability operations", guide.lower())
+
+    def test_new_document_and_canvas_operations_link_buildable_examples(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        examples = {
+            ("KUA_EditorApi", "ui_document_get_item_bounds"): (
+                "examples/c/selection-identity-inspector/selection_identity_inspector.c",
+            ),
+            ("KUA_GraphicsApi", "ui_canvas_query_unique_item_candidate"): (
+                "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
+            ),
+        }
+        for (table, field), (example_path,) in examples.items():
+            body = typedef_struct_body(source, table)
+            declaration = next((match for match in FUNCTION_RE.finditer(body) if match.group(1) == field), None)
+            self.assertIsNotNone(declaration, f"Missing {table}.{field}")
+            comment = preceding_doxygen_comment(body, declaration.start())
+            example = ROOT / example_path
+            with self.subTest(operation=field):
+                self.assertIn(f"@example {example_path}", comment)
+                self.assertTrue(example.is_file())
+                self.assertIn(field, example.read_text(encoding="utf-8"))
+
+    def test_c_examples_use_fixed_capability_context_and_are_built(self) -> None:
+        cmake = (ROOT / "examples" / "c" / "CMakeLists.txt").read_text(encoding="utf-8")
+        for example in (
+            "canvas-candidate-inspector",
+            "selection-framing",
+            "selection-identity-inspector",
+        ):
+            source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
+            with self.subTest(example=example):
+                self.assertIn(f"add_subdirectory({example})", cmake)
+                self.assertNotIn("host->struct_size", source)
+                self.assertNotIn("context->frame", source)
+                self.assertNotIn("offsetof(KUA_EditorContext", source)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
