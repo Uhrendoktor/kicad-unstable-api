@@ -665,11 +665,11 @@ class DeferredSmokeTimer final : public wxTimer
             }
 
             title.Replace(wxS("|"), wxS("/"));
-            title.Replace(wxS("\\r"), wxS(" "));
-            title.Replace(wxS("\\n"), wxS(" "));
+            title.Replace(wxS("\r"), wxS(" "));
+            title.Replace(wxS("\n"), wxS(" "));
             message.Replace(wxS("|"), wxS("/"));
-            message.Replace(wxS("\\r"), wxS(" "));
-            message.Replace(wxS("\\n"), wxS(" "));
+            message.Replace(wxS("\r"), wxS(" "));
+            message.Replace(wxS("\n"), wxS(" "));
 
             const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
             const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
