@@ -959,6 +959,7 @@ typedef struct KUA_EditorApi
      * current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs,
      * insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on
      * failure.
+      * @example examples/c/action-inventory/action_inventory.c
      */
     int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
                                         char* action_name, uint32_t action_name_capacity, char* action_group,
