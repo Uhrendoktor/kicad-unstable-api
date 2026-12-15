@@ -412,6 +412,57 @@ def _validate_symbol_editor(lines: list[str]) -> list[str]:
     ]
 
 
+def _validate_cross_probe(editor: str, editor_kind: int, lines: list[str]) -> list[str]:
+    """Require bidirectional native net highlight/clear with no selection/document side effects."""
+    events = (
+        (
+            "cross-probe-forward-highlight-dispatched",
+            "cross-probe-reverse-highlight-observed",
+            "cross-probe-forward-clear-dispatched",
+        )
+        if editor == "eeschema"
+        else (
+            "cross-probe-forward-highlight-observed",
+            "cross-probe-reverse-highlight-dispatched",
+            "cross-probe-forward-clear-observed",
+            "cross-probe-reverse-clear-dispatched",
+        )
+    )
+
+    for event in events:
+        _require_record(
+            editor, lines, f"{event}|editor={editor_kind}|",
+            f"paired cross-probe stage {event}",
+        )
+
+    ready_lines = _require_record(
+        editor, lines, f"cross-probe-ready|editor={editor_kind}|",
+        "paired net highlight/clear completion",
+    )
+    values = _key_values(ready_lines[-1])
+    try:
+        selection_before = int(values["selection_before"])
+        selection_after = int(values["selection_after"])
+        modified_before = int(values["modified_before"])
+        modified_after = int(values["modified_after"])
+    except (KeyError, ValueError) as error:
+        raise DiagnosticsValidationError(
+            f"{editor} cross-probe completion record contains invalid selection/document state"
+        ) from error
+
+    if values.get("side_effects") != "1":
+        raise DiagnosticsValidationError(
+            f"{editor} cross-probe changed selection or document state: {ready_lines[-1]}"
+        )
+    if selection_before != selection_after or modified_before != modified_after:
+        raise DiagnosticsValidationError(
+            f"{editor} cross-probe changed selection/document-modified state: {ready_lines[-1]}"
+        )
+
+    return [f"PASS {editor} bidirectional native net highlight/clear: {ready_lines[-1]}"]
+
+
+
 def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
     """Validate both primary editor logs and Eeschema's Symbol Editor player."""
     results: list[str] = []
@@ -421,6 +472,7 @@ def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
             raise DiagnosticsValidationError(f"Missing editor diagnostics: {path}")
         lines = path.read_text(errors="replace").splitlines()
         results.extend(_validate_editor(editor, editor_kind, lines))
+        results.extend(_validate_cross_probe(editor, editor_kind, lines))
         if editor == "eeschema":
             results.extend(_validate_symbol_editor(lines))
     return results
