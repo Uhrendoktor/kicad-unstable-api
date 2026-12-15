@@ -129,6 +129,7 @@ def make_link_command(
     abi_tag: str,
     gal_library: Path,
     pcbnew_include_dir: Path,
+    generated_api_include_dir: Path | None = None,
 ) -> list[str]:
     compiler, flags = compiler_and_flags(entry)
     project_include = Path(__file__).resolve().parents[1] / "include"
@@ -137,6 +138,11 @@ def make_link_command(
     # Some transitive native headers referenced by common KiCad types live
     # under pcbnew/ even for the Eeschema build.
     flags.extend(["-I", str(pcbnew_include_dir)])
+    # KiCad generates api/common/*.pb.h under <build>/api/cpp/api.
+    # Its headers include paths such as <api/common/envelope.pb.h>, so the
+    # parent <build>/api/cpp must also be on the proxy include path.
+    if generated_api_include_dir is not None:
+        flags.extend(["-I", str(generated_api_include_dir)])
     if not any(flag.startswith("-std=") for flag in flags):
         flags.append("-std=c++20")
     if "-fPIC" not in flags:
@@ -246,7 +252,8 @@ def main() -> int:
             if not pcbnew_include_dir.is_dir():
                 raise ValueError(f"KiCad PCB source include directory is missing: {pcbnew_include_dir}")
             command = make_link_command(
-                entry, proxy_sources, output, editor, head, gal_library, pcbnew_include_dir
+                entry, proxy_sources, output, editor, head, gal_library, pcbnew_include_dir,
+                build_root / "api" / "cpp",
             )
             print(f"[{editor}] compiler command from {relative_source}")
             if args.dry_run:

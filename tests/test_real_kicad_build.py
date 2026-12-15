@@ -83,15 +83,18 @@ class RealKiCadBuildToolTests(unittest.TestCase):
             ROOT / "src" / "overlay_api.cpp",
         ]
         output = self.root / "_pcbnew.kiface"
+        generated_api_include = self.build_dir / "api" / "cpp"
         command = build_proxy.make_link_command(
             entry, proxy_sources, output, "pcbnew", "b7066f886375b186ca8fa469de3a6382f6bba400",
             self.root / "libkigal.so.9.0.0",
             self.root / "pcbnew",
+            generated_api_include,
         )
 
         self.assertEqual(command[0], "/usr/bin/c++")
         self.assertIn("-std=c++20", command)
         self.assertIn("-fPIC", command)
+        self.assertIn(str(generated_api_include), command)
         self.assertIn('-DKUA_KICAD_ABI_TAG="b7066f886375b186ca8fa469de3a6382f6bba400"', command)
         self.assertIn("-DKUA_BUILD_EDITOR_PCB", command)
         self.assertIn("-shared", command)

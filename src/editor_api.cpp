@@ -805,8 +805,8 @@ int32_t ui_cross_probe_highlight_net(uint64_t editor_frame_handle, const char* n
             return -1;
     }
 
-    EditorFrameAccess access{};
-    if (!resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame)
+    CrossProbeFrameAccess access{};
+    if (!resolve_cross_probe_frame_access(editor_frame_handle, &access) || !access.frame)
         return -1;
 
 #if defined(KUA_BUILD_EDITOR_PCB)
