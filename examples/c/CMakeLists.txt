@@ -32,3 +32,5 @@ add_subdirectory(selection-identity-inspector)
 add_subdirectory(action-inventory)
 
 add_subdirectory(schematic-sheet-paths)
+
+add_subdirectory(cross-probe-highlight)
