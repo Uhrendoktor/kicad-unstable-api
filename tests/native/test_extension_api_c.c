@@ -19,6 +19,9 @@ _Static_assert(sizeof(KUA_GraphicsApi) >= sizeof(void*),
 _Static_assert(sizeof(KUA_WindowsApi) >= sizeof(void*), "Windows capability must have a fixed C function-table layout");
 _Static_assert(offsetof(KUA_EditorApi, ui_document_get_item_bounds) > offsetof(KUA_EditorApi, ui_action_get_descriptor),
                "Document bounds must be appended to the editor capability");
+_Static_assert(offsetof(KUA_EditorApi, ui_document_get_builtin_field_value) >
+                   offsetof(KUA_EditorApi, ui_document_get_item_bounds),
+               "Built-in field value lookup must append to the editor capability");
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
@@ -67,6 +70,16 @@ static int32_t test_canvas_query_unique_item_candidate(
     return 1;
 }
 
+static int32_t test_document_get_builtin_field_value(uint64_t editor_frame, const char* document_uuid,
+                                                              const char* sheet_path, const char* item_uuid,
+                                                              uint32_t field_kind, int32_t* field_found, char* buffer,
+                                                              uint32_t capacity)
+{
+    (void)editor_frame; (void)document_uuid; (void)sheet_path; (void)item_uuid;
+    (void)field_kind; (void)field_found; (void)buffer; (void)capacity;
+    return 0;
+}
+
 static int g_log_called;
 static int g_post_called;
 
@@ -102,6 +115,7 @@ int main(void)
     core.log = test_log;
     dispatch.post_to_gui = NULL;
     editor_api.ui_document_get_item_bounds = test_document_get_item_bounds;
+    editor_api.ui_document_get_builtin_field_value = test_document_get_builtin_field_value;
     graphics_api.ui_canvas_query_unique_item_candidate = test_canvas_query_unique_item_candidate;
 
     host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -130,7 +144,8 @@ int main(void)
         return 3;
 
     if (host.editor != &editor_api || host.editor->ui_document_get_item_bounds == NULL ||
-        host.graphics != &graphics_api || host.graphics->ui_canvas_query_unique_item_candidate == NULL)
+        host.editor->ui_document_get_builtin_field_value == NULL || host.graphics != &graphics_api ||
+        host.graphics->ui_canvas_query_unique_item_candidate == NULL)
         return 4;
     if (host.windows != NULL)
         return 5; /* NULL means the optional capability is unavailable. */
