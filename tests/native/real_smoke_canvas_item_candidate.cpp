@@ -45,6 +45,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     bool invalid_inputs_ok = false;
     const bool ambiguous_required = context && context->editor_kind == KUA_EDITOR_PCB;
     uint32_t expected_candidates = 0;
+    constexpr int32_t candidate_accuracy = 100000; // 0.1 mm in KiCad IU.
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<const EDA_ITEM*> model_items;
     // Diagnostic counters distinguish view broad-phase misses from model hit-test misses.
@@ -187,12 +188,12 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                     const VECTOR2I point(static_cast<int32_t>(sample_x), static_cast<int32_t>(sample_y));
                     ++sampled_point_count;
                     for (const EDA_ITEM* model_item : model_items) {
-                        if (model_item && model_item->HitTest(point, 2))
+                        if (model_item && model_item->HitTest(point, candidate_accuracy))
                             ++direct_model_hit_count;
                     }
                     std::vector<const EDA_ITEM*> expected_hits;
                     std::vector<int32_t> expected_layers;
-                    if (!collect_hits(point, 2, &expected_hits, &expected_layers) || expected_hits.empty())
+                    if (!collect_hits(point, candidate_accuracy, &expected_hits, &expected_layers) || expected_hits.empty())
                         continue;
 
                     char uuid[128] = "uuid-sentinel";
@@ -204,7 +205,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                     double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
                     uint32_t count = 0xabcdefu;
                     const int32_t query_result = state.host->ui_canvas_query_unique_item_candidate(
-                        editor_frame, point.x, point.y, 2, uuid, sizeof(uuid), class_name, sizeof(class_name),
+                        editor_frame, point.x, point.y, candidate_accuracy, uuid, sizeof(uuid), class_name, sizeof(class_name),
                         root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top,
                         &box_right, &box_bottom, &count);
 
@@ -271,7 +272,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                 break;
         }
 
-        if (unique_query_ok && ambiguous_no_write_ok) {
+        if (unique_query_ok && (!ambiguous_required || ambiguous_no_write_ok)) {
             char uuid[128] = "uuid-sentinel";
             char class_name[128] = "class-sentinel";
             char root_uuid[128] = "document-sentinel";
