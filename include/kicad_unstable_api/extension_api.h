@@ -963,6 +963,35 @@ typedef struct KUA_EditorApi
     int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
                                         char* action_name, uint32_t action_name_capacity, char* action_group,
                                         uint32_t action_group_capacity);
+/**
+     * @brief Copy one native document item's bounding box by UUID, independent of selection.
+     * @details Resolves item_uuid within the active document and sheet identified by document_uuid and sheet_path.
+     * The function returns only scalar world-space IU values; it never exposes or retains a KiCad item pointer and
+     * does not change selection, viewport, document content or undo state. A found item returns 1 even when its
+     * native BOX2I is not initialized: has_bounds is then 0 and all four coordinates are written as zero. When
+     * geometry is available, has_bounds is 1 and the four coordinates are copied from GetBoundingBox(). A
+     * well-formed UUID not found in the active scope returns 0 without modifying any output. The output ranges must
+     * not overlap. All errors return -1 without modifying outputs. Calls are synchronous on the owning editor GUI
+     * thread.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic or board UUID for the document being queried.
+     * @param sheet_path Full active Eeschema sheet-instance path, or an empty string for PCB Editor.
+     * @param item_uuid Native item's KIID string to resolve within the active document/sheet.
+     * @param has_bounds Receives 1 when the item has an initialized native bounding box, otherwise 0.
+     * @param left Receives the native bounding-box left edge in world-space IU, or zero when has_bounds is 0.
+     * @param top Receives the native bounding-box top edge in world-space IU, or zero when has_bounds is 0.
+     * @param right Receives the native bounding-box right edge in world-space IU, or zero when has_bounds is 0.
+     * @param bottom Receives the native bounding-box bottom edge in world-space IU, or zero when has_bounds is 0.
+     * @return Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing
+     * has_bounds and all four world-space IU coordinates; a missing/uninitialized BOX2I is represented by
+     * has_bounds=0 and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs.
+     * Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping
+     * output storage, or a calling-thread violation; no output is modified on error.
+     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     */
+    int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                           const char* item_uuid, int32_t* has_bounds, double* left, double* top,
+                                           double* right, double* bottom);
 } KUA_EditorApi;
 
 /**
@@ -3068,6 +3097,48 @@ typedef struct KUA_GraphicsApi
      * GUI thread. This member does not use 0.
      */
     int32_t (*ui_canvas_input_unsubscribe)(uint64_t subscription);
+/**
+     * @brief Query whether one unique native model item geometrically matches a GAL-world point.
+     * @details Uses the current primary editor's native VIEW::Query() broad phase and EDA_ITEM::HitTest() geometry
+     * test, deduplicating items rendered on multiple layers. This is deliberately a candidate query, not a guaranteed
+     * pixel-visible/topmost hit test: the pinned public VIEW API does not expose per-item HIDDEN state, and
+     * same-layer R-tree candidate order is not guaranteed to match draw priority. A returned unique candidate may
+     * therefore be hidden by KiCad's private per-item view state. Do not treat this function as authoritative hover,
+     * selection or action dispatch. It never returns native pointers and does not change the view, selection,
+     * document, active tool or undo history. PCB sheet_path output is empty; Eeschema returns the active sheet path.
+     * The function runs synchronously on the owning editor GUI thread.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param world_x Finite KiCad world-space X coordinate in internal units (IU), rounded to the nearest native IU.
+     * @param world_y Finite KiCad world-space Y coordinate in internal units (IU), rounded to the nearest native IU.
+     * @param accuracy_iu Non-negative native IU tolerance passed to EDA_ITEM::HitTest(); query bounds are expanded
+     * by this amount with overflow checks.
+     * @param item_uuid Caller-owned buffer for the unique candidate's KIID string; required only when exactly one
+     * candidate is found.
+     * @param item_uuid_capacity Capacity of item_uuid in bytes, including the terminating NUL.
+     * @param item_class Caller-owned buffer for the unique candidate's native runtime class name.
+     * @param item_class_capacity Capacity of item_class in bytes, including the terminating NUL.
+     * @param document_uuid Caller-owned buffer for the active root schematic/board UUID.
+     * @param document_uuid_capacity Capacity of document_uuid in bytes, including the terminating NUL.
+     * @param sheet_path Caller-owned buffer for the active Eeschema sheet-instance path; empty for PCB Editor.
+     * @param sheet_path_capacity Capacity of sheet_path in bytes, including the terminating NUL.
+     * @param view_layer Receives the first native VIEW layer associated with the unique candidate.
+     * @param has_bounds Receives 1 when the item has a valid native bounding box, otherwise 0.
+     * @param left Receives the native bounding-box left edge in world-space IU, or zero when has_bounds is 0.
+     * @param top Receives the native bounding-box top edge in world-space IU, or zero when has_bounds is 0.
+     * @param right Receives the native bounding-box right edge in world-space IU, or zero when has_bounds is 0.
+     * @param bottom Receives the native bounding-box bottom edge in world-space IU, or zero when has_bounds is 0.
+     * @param candidate_count Receives the number of unique native EDA_ITEM geometries that matched the point.
+     * @return Returns 1 and copies identity/layer/bounds when exactly one geometric candidate matches; returns 0 when
+     * no candidate matches; returns 2 and writes only candidate_count when multiple candidates match; returns -1 for
+     * invalid/non-finite/out-of-range inputs, negative accuracy, invalid handle/thread, output overlap, or insufficient
+     * output buffers. On -1, no output is modified.
+     * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+     */
+    int32_t (*ui_canvas_query_unique_item_candidate)(
+        uint64_t editor_frame, double world_x, double world_y, int32_t accuracy_iu, char* item_uuid,
+        uint32_t item_uuid_capacity, char* item_class, uint32_t item_class_capacity, char* document_uuid,
+        uint32_t document_uuid_capacity, char* sheet_path, uint32_t sheet_path_capacity, int32_t* view_layer,
+        int32_t* has_bounds, double* left, double* top, double* right, double* bottom, uint32_t* candidate_count);
 } KUA_GraphicsApi;
 
 /**
