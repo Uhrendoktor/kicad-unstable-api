@@ -946,9 +946,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     const bool document_summary_ok = frame_window && sheet_path_ok && sheet_paths_ok && board_counts_ok &&
                                      document_summary_invalids_ok && item_class_lookup_ok && item_bounds_lookup_ok;
-    char document_summary_details[1024]{};
+    char document_summary_details[1280]{};
     std::snprintf(document_summary_details, sizeof(document_summary_details),
-                  "sheet_path=%d|sheet_paths=%d|sheet_path_count=%u|native_paths=%d|shared_hierarchy=%d|"
+                  "sheet_path=%d|sheet_paths=%d|sheet_path_count=%u|native_paths=%d|sheet_path_fixture=%d|"
                   "board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
                   "length=%d|read=%d|truncated=%d|missing=%d|malformed=%d|wrong_document=%d|wrong_sheet=%d|"
                   "invalid_handle=%d|invalid_buffer=%d|invalids=%d|item_bounds=%d|bounds_has=%d|bounds_left=%.0f|"
@@ -957,7 +957,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   "bounds_overlap=%d|bounds_invalids=%d",
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_paths_ok ? 1 : 0) : -1, sheet_path_count,
-                  native_sheet_paths_match ? 1 : 0, shared_sheet_hierarchy_fixture_ok ? 1 : 0,
+                  native_sheet_paths_match ? 1 : 0,\n                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (shared_sheet_hierarchy_fixture_ok ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, item_class_lookup_ok ? 1 : 0,
                   document_item_uuid.c_str(), document_item_class.c_str(), native_item_class, item_class_length,
                   item_class_read, item_class_truncated, missing_item_class, malformed_item_uuid, wrong_document,
