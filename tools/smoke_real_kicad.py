@@ -391,6 +391,11 @@ def run_editor_pair(
                 if probe_executable:
                     print("CROSS-PROBE CONNECTIVITY PRE-PROBE: before PCB launch")
                     probe_result = _run_live_schematic_netlist_probe(Path(probe_executable), diagnostics_dir)
+                    if probe_result["exit_code"] != 0 or "|present=1|" not in probe_result["output"]:
+                        raise RuntimeError(
+                            "The pre-peer live Eeschema netlist probe did not find KUA_XPROBE_NET: "
+                            f"{probe_result['output']}"
+                        )
                     probe_order_log.write_text(
                         "stage=after-eeschema-native-ui-ready-before-pcb-launch|"
                         f"exit_code={probe_result['exit_code']}\\n{probe_result['output']}",
