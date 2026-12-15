@@ -578,16 +578,16 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     double bounds_sentinel_top = 43.0;
     double bounds_sentinel_right = 44.0;
     double bounds_sentinel_bottom = 45.0;
-    const int32_t selection_count_before_bounds = frame_window ? state.host->ui_selection_get_count(frame_window) : -1;
-    const int32_t modified_before_bounds = frame_window ? state.host->ui_document_is_modified(frame_window) : -1;
+    const int32_t selection_count_before_bounds = frame_window ? state.host->editor->ui_selection_get_count(frame_window) : -1;
+    const int32_t modified_before_bounds = frame_window ? state.host->editor->ui_document_is_modified(frame_window) : -1;
     item_bounds_result =
         frame_window && document_item_uuid.size() == 36
-            ? state.host->ui_document_get_item_bounds(
+            ? state.host->editor->ui_document_get_item_bounds(
                   frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(), document_item_uuid.c_str(),
                   &item_bounds_has, &item_bounds_left, &item_bounds_top, &item_bounds_right, &item_bounds_bottom)
             : -1;
-    const int32_t selection_count_after_bounds = frame_window ? state.host->ui_selection_get_count(frame_window) : -1;
-    const int32_t modified_after_bounds = frame_window ? state.host->ui_document_is_modified(frame_window) : -1;
+    const int32_t selection_count_after_bounds = frame_window ? state.host->editor->ui_selection_get_count(frame_window) : -1;
+    const int32_t modified_after_bounds = frame_window ? state.host->editor->ui_document_is_modified(frame_window) : -1;
     const bool bounds_values_ok =
         item_bounds_result == 1 &&
         ((item_bounds_has == 0 && item_bounds_left == 0.0 && item_bounds_top == 0.0 && item_bounds_right == 0.0 &&
@@ -595,42 +595,42 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
          (item_bounds_has == 1 && item_bounds_left <= item_bounds_right && item_bounds_top <= item_bounds_bottom));
 
     item_bounds_missing =
-        frame_window ? state.host->ui_document_get_item_bounds(
+        frame_window ? state.host->editor->ui_document_get_item_bounds(
                            frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
                            "00000000-0000-0000-0000-000000000000", &bounds_sentinel_flag, &bounds_sentinel_left,
                            &bounds_sentinel_top, &bounds_sentinel_right, &bounds_sentinel_bottom)
                      : -1;
     item_bounds_malformed = frame_window
-                                ? state.host->ui_document_get_item_bounds(
+                                ? state.host->editor->ui_document_get_item_bounds(
                                       frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
                                       "not-a-uuid", &bounds_sentinel_flag, &bounds_sentinel_left, &bounds_sentinel_top,
                                       &bounds_sentinel_right, &bounds_sentinel_bottom)
                                 : -1;
     item_bounds_wrong_document = frame_window
-                                     ? state.host->ui_document_get_item_bounds(
+                                     ? state.host->editor->ui_document_get_item_bounds(
                                            frame_window, "wrong-document", expected_sheet_path.c_str(),
                                            document_item_uuid.c_str(), &bounds_sentinel_flag, &bounds_sentinel_left,
                                            &bounds_sentinel_top, &bounds_sentinel_right, &bounds_sentinel_bottom)
                                      : -1;
     item_bounds_wrong_sheet = frame_window
-                                  ? state.host->ui_document_get_item_bounds(
+                                  ? state.host->editor->ui_document_get_item_bounds(
                                         frame_window, expected_document_uuid.c_str(), "wrong-sheet-path",
                                         document_item_uuid.c_str(), &bounds_sentinel_flag, &bounds_sentinel_left,
                                         &bounds_sentinel_top, &bounds_sentinel_right, &bounds_sentinel_bottom)
                                   : -1;
-    item_bounds_invalid_handle = state.host->ui_document_get_item_bounds(
+    item_bounds_invalid_handle = state.host->editor->ui_document_get_item_bounds(
         0, expected_document_uuid.c_str(), expected_sheet_path.c_str(), document_item_uuid.c_str(),
         &bounds_sentinel_flag, &bounds_sentinel_left, &bounds_sentinel_top, &bounds_sentinel_right,
         &bounds_sentinel_bottom);
     item_bounds_invalid_output =
-        frame_window ? state.host->ui_document_get_item_bounds(frame_window, expected_document_uuid.c_str(),
+        frame_window ? state.host->editor->ui_document_get_item_bounds(frame_window, expected_document_uuid.c_str(),
                                                                expected_sheet_path.c_str(), document_item_uuid.c_str(),
                                                                &bounds_sentinel_flag, nullptr, &bounds_sentinel_top,
                                                                &bounds_sentinel_right, &bounds_sentinel_bottom)
                      : -1;
     double bounds_overlap_sentinel = 46.0;
     item_bounds_overlap = frame_window
-                              ? state.host->ui_document_get_item_bounds(
+                              ? state.host->editor->ui_document_get_item_bounds(
                                     frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
                                     document_item_uuid.c_str(), &bounds_sentinel_flag, &bounds_overlap_sentinel,
                                     &bounds_overlap_sentinel, &bounds_sentinel_right, &bounds_sentinel_bottom)
