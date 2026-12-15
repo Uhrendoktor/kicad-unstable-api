@@ -173,7 +173,6 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
     return !entries->empty();
 }
 } // namespace
-#endif} // namespace
 #endif
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
