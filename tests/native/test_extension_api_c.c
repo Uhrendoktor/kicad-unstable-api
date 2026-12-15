@@ -197,6 +197,8 @@ int main(void)
         return 3;
 
     if (host.editor != &editor_api || host.editor->ui_document_get_item_bounds == NULL ||
+        host.editor->ui_project_get_net_class_count == NULL || host.editor->ui_project_get_net_class_name == NULL ||
+        host.editor->ui_project_get_net_class_properties == NULL ||
         host.graphics != &graphics_api || host.graphics->ui_canvas_query_unique_item_candidate == NULL)
         return 4;
     {
