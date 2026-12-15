@@ -3178,7 +3178,7 @@ typedef struct KUA_HostApi
         uint32_t document_uuid_capacity, char* sheet_path, uint32_t sheet_path_capacity, int32_t* view_layer,
         int32_t* has_bounds, double* left, double* top, double* right, double* bottom, uint32_t* candidate_count);
 
-/**
+    /**
      * @brief Request native single-net highlighting in the other primary editor.
      * @details Sends one UTF-8 net name to the counterpart Eeschema/PCB Editor using KiCad's existing typed
      * HighlightNets cross-probe route. An empty string requests native clear-highlight. The destination's own
