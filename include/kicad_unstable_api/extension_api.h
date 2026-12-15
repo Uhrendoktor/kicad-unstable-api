@@ -3249,9 +3249,8 @@ typedef struct KUA_HostApi
      *         storage, or a calling-thread violation. No outputs are modified on error.
      */
     int32_t (*ui_document_get_builtin_field_value)(uint64_t editor_frame, const char* document_uuid,
-                                                   const char* sheet_path, const char* item_uuid,
-                                                   uint32_t field_kind, int32_t* field_found, char* buffer,
-                                                   uint32_t capacity);
+                                                   const char* sheet_path, const char* item_uuid, uint32_t field_kind,
+                                                   int32_t* field_found, char* buffer, uint32_t capacity);
 } KUA_HostApi;
 
 /**

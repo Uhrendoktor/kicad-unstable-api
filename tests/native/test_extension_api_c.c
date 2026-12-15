@@ -426,24 +426,24 @@ static int32_t focus_items(uint64_t editor_frame, const char* document_uuid, con
 }
 
 static int32_t get_builtin_field_value(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
-                                          const char* item_uuid, uint32_t field_kind, int32_t* field_found,
-                                          char* buffer, uint32_t capacity)
+                                       const char* item_uuid, uint32_t field_kind, int32_t* field_found, char* buffer,
+                                       uint32_t capacity)
 {
     static const char value[] = "value";
     const size_t value_length = sizeof(value) - 1u;
 
-    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL ||
-        field_found == NULL || (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
+    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL || field_found == NULL ||
+        (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
         return -1;
 
     if (buffer && capacity > 0u) {
-        const size_t copied = value_length < (size_t) capacity - 1u ? value_length : (size_t) capacity - 1u;
+        const size_t copied = value_length < (size_t)capacity - 1u ? value_length : (size_t)capacity - 1u;
         memcpy(buffer, value, copied);
         buffer[copied] = '\0';
     }
 
     *field_found = 1;
-    return (int32_t) value_length;
+    return (int32_t)value_length;
 }
 
 static void extension_shutdown(void)

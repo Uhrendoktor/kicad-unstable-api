@@ -31,8 +31,8 @@ namespace kua::smoke
 {
 
 bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t frame,
-                                      const char* document_uuid, const char* sheet_path, char* diagnostic,
-                                      size_t diagnostic_capacity)
+                                   const char* document_uuid, const char* sheet_path, char* diagnostic,
+                                   size_t diagnostic_capacity)
 {
     bool native_item_found = false;
     bool native_datasheet_found = false;
@@ -114,12 +114,11 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                                                               KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, nullptr, 0)
             : -1;
     field_found = -1;
-    const int32_t read_length =
-        native_item_found
-            ? state.host->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
-                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, output,
-                                                              sizeof(output))
-            : -1;
+    const int32_t read_length = native_item_found
+                                    ? state.host->ui_document_get_builtin_field_value(
+                                          frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                          KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, output, sizeof(output))
+                                    : -1;
     const bool native_match = native_item_found && field_found == 1 &&
                               length_query == static_cast<int32_t>(expected_value.size()) &&
                               read_length == length_query && std::string(output) == expected_value;
@@ -132,10 +131,9 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                                                               KUA_UI_DOCUMENT_FIELD_VALUE, &short_found, short_output,
                                                               sizeof(short_output))
             : -1;
-    const bool truncation_ok = native_match && short_found == 1 && short_length == length_query &&
-                               short_output[1] == '\0' &&
-                               (expected_value.empty() ? short_output[0] == '\0'
-                                                       : short_output[0] == expected_value[0]);
+    const bool truncation_ok =
+        native_match && short_found == 1 && short_length == length_query && short_output[1] == '\0' &&
+        (expected_value.empty() ? short_output[0] == '\0' : short_output[0] == expected_value[0]);
 
     int32_t datasheet_found = -1;
     char datasheet_output[4096]{};
@@ -153,15 +151,15 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     int32_t missing_found = 77;
     char missing_buffer[8] = {'m', 'i', 's', 's', 'i', 'n', 'g', '\0'};
     const int32_t missing_result = state.host->ui_document_get_builtin_field_value(
-        frame, document_uuid, sheet_path, missing_uuid, KUA_UI_DOCUMENT_FIELD_VALUE, &missing_found,
-        missing_buffer, sizeof(missing_buffer));
+        frame, document_uuid, sheet_path, missing_uuid, KUA_UI_DOCUMENT_FIELD_VALUE, &missing_found, missing_buffer,
+        sizeof(missing_buffer));
     const bool missing_item_ok = missing_result == 0 && missing_found == 0 && missing_buffer[0] == 'm';
 
     int32_t invalid_found = 77;
     char invalid_buffer[8] = {'i', 'n', 'v', 'a', 'l', 'i', 'd', '\0'};
-    const int32_t invalid_kind = state.host->ui_document_get_builtin_field_value(
-        frame, document_uuid, sheet_path, item_uuid.c_str(), UINT32_MAX, &invalid_found, invalid_buffer,
-        sizeof(invalid_buffer));
+    const int32_t invalid_kind =
+        state.host->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(), UINT32_MAX,
+                                                        &invalid_found, invalid_buffer, sizeof(invalid_buffer));
     const bool invalid_kind_ok = invalid_kind == -1 && invalid_found == 77 && invalid_buffer[0] == 'i';
 
     int32_t wrong_scope_found = 77;
@@ -175,15 +173,15 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     int32_t wrong_document_found = 77;
     char wrong_document_buffer[8] = {'d', 'o', 'c', 'u', 'm', 'e', 'n', '\0'};
     const int32_t wrong_document = state.host->ui_document_get_builtin_field_value(
-        frame, "ffffffff-ffff-ffff-ffff-ffffffffffff", sheet_path, item_uuid.c_str(),
-        KUA_UI_DOCUMENT_FIELD_VALUE, &wrong_document_found, wrong_document_buffer, sizeof(wrong_document_buffer));
+        frame, "ffffffff-ffff-ffff-ffff-ffffffffffff", sheet_path, item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_VALUE,
+        &wrong_document_found, wrong_document_buffer, sizeof(wrong_document_buffer));
     const bool wrong_document_ok =
         wrong_document == -1 && wrong_document_found == 77 && wrong_document_buffer[0] == 'd';
 
     int32_t null_buffer_found = 77;
-    const int32_t null_buffer = state.host->ui_document_get_builtin_field_value(
-        frame, document_uuid, sheet_path, item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_VALUE, &null_buffer_found, nullptr,
-        1);
+    const int32_t null_buffer =
+        state.host->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                                        KUA_UI_DOCUMENT_FIELD_VALUE, &null_buffer_found, nullptr, 1);
     const bool null_buffer_ok = null_buffer == -1 && null_buffer_found == 77;
 
     alignas(int32_t) char overlap[16] = {'o', 'v', 'e', 'r', 'l', 'a', 'p', '\0'};
@@ -200,25 +198,23 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
 
     int32_t final_found = -1;
     char final_output[4096]{};
-    const int32_t final_read =
-        native_item_found
-            ? state.host->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
-                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &final_found, final_output,
-                                                              sizeof(final_output))
-            : -1;
+    const int32_t final_read = native_item_found
+                                   ? state.host->ui_document_get_builtin_field_value(
+                                         frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                         KUA_UI_DOCUMENT_FIELD_VALUE, &final_found, final_output, sizeof(final_output))
+                                   : -1;
 
     const int32_t selection_after = state.host->ui_selection_get_count(frame);
     const int32_t modified_after = state.host->ui_document_is_modified(frame);
     double scale_after = 0.0, center_x_after = 0.0, center_y_after = 0.0;
     const int32_t scale_after_read = state.host->ui_view_get_scale(frame, &scale_after);
     const int32_t center_after_read = state.host->ui_view_get_center(frame, &center_x_after, &center_y_after);
-    const bool no_side_effects = selection_before >= 0 && selection_before == selection_after &&
-                                 modified_before >= 0 && modified_before == modified_after && scale_before_read > 0 &&
-                                 center_before_read > 0 && scale_after_read > 0 && center_after_read > 0 &&
-                                 std::abs(scale_before - scale_after) <=
-                                     std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
-                                 std::abs(center_x_before - center_x_after) <= 1.0 &&
-                                 std::abs(center_y_before - center_y_after) <= 1.0;
+    const bool no_side_effects =
+        selection_before >= 0 && selection_before == selection_after && modified_before >= 0 &&
+        modified_before == modified_after && scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 &&
+        center_after_read > 0 &&
+        std::abs(scale_before - scale_after) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
+        std::abs(center_x_before - center_x_after) <= 1.0 && std::abs(center_y_before - center_y_after) <= 1.0;
 
     const bool result = native_match && truncation_ok && datasheet_match && missing_item_ok && invalids_ok &&
                         no_side_effects && final_read == length_query && final_found == 1 &&
@@ -228,14 +224,13 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
         std::snprintf(diagnostic, diagnostic_capacity,
                       "native_match=%d|truncation=%d|datasheet=%d|missing_item=%d|invalids=%d|"
                       "wrong_scope=%d|wrong_document=%d|overlap=%d|no_side_effects=%d",
-                      native_match ? 1 : 0, truncation_ok ? 1 : 0, datasheet_match ? 1 : 0,
-                      missing_item_ok ? 1 : 0, invalids_ok ? 1 : 0, wrong_scope_ok ? 1 : 0,
-                      wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0, no_side_effects ? 1 : 0);
+                      native_match ? 1 : 0, truncation_ok ? 1 : 0, datasheet_match ? 1 : 0, missing_item_ok ? 1 : 0,
+                      invalids_ok ? 1 : 0, wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0,
+                      no_side_effects ? 1 : 0);
     }
 
     record(result ? "document-builtin-field-ready" : "document-builtin-field-failed",
-           context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
-           diagnostic ? diagnostic : "");
+           context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic ? diagnostic : "");
     return result;
 }
 
@@ -648,10 +643,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         state, context, frame_window, document_uuid, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
         document_identity_ok, &document_focus_ok, &document_focus_items_ok, &document_item_uuid, &document_item_class);
     char builtin_field_diagnostic[512]{};
-    const bool document_builtin_field_value_ok =
-        run_builtin_field_value_smoke(state, context, frame_window, expected_document_uuid.c_str(),
-                                      expected_sheet_path.c_str(), builtin_field_diagnostic,
-                                      sizeof(builtin_field_diagnostic));
+    const bool document_builtin_field_value_ok = run_builtin_field_value_smoke(
+        state, context, frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+        builtin_field_diagnostic, sizeof(builtin_field_diagnostic));
 
     const size_t expected_document_bytes = document_path_length < 0
                                                ? 0
