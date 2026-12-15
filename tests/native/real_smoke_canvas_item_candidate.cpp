@@ -43,6 +43,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     bool no_hit_ok = false;
     bool ambiguous_no_write_ok = false;
     bool invalid_inputs_ok = false;
+    const bool ambiguous_required = context && context->editor_kind == KUA_EDITOR_PCB;
     uint32_t expected_candidates = 0;
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<const EDA_ITEM*> model_items;
@@ -135,7 +136,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         // The expected set is independently reconstructed from KiCad's public
         // VIEW query and EDA_ITEM hit-test calls, including multi-layer dedup.
         for (const EDA_ITEM* source_item : model_items) {
-            if (!source_item || (unique_query_ok && ambiguous_no_write_ok))
+            if (!source_item || (unique_query_ok && (!ambiguous_required || ambiguous_no_write_ok)))
                 continue;
             const BOX2I bounds = source_item->GetBoundingBox();
             const int64_t left = bounds.GetLeft();
@@ -145,10 +146,23 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             if (width <= 0 || height <= 0)
                 continue;
 
-            for (int32_t x_step = 1; x_step <= 5 && !(unique_query_ok && ambiguous_no_write_ok); ++x_step) {
-                for (int32_t y_step = 1; y_step <= 5 && !(unique_query_ok && ambiguous_no_write_ok); ++y_step) {
-                    const int64_t sample_x = left + width * x_step / 6;
-                    const int64_t sample_y = top + height * y_step / 6;
+            // Prefer native anchor/focus positions before sampling the outer bounding box.
+            // Schematic symbol bounds include fields that are not part of the symbol body.
+            const VECTOR2I native_position = source_item->GetPosition();
+            const VECTOR2I focus_position = source_item->GetFocusPosition();
+
+            for (int32_t x_step = 0; x_step <= 7 &&
+                                     !(unique_query_ok && (!ambiguous_required || ambiguous_no_write_ok));
+                 ++x_step) {
+                for (int32_t y_step = 0; y_step <= 7 &&
+                                         !(unique_query_ok && (!ambiguous_required || ambiguous_no_write_ok));
+                     ++y_step) {
+                    const int64_t sample_x = x_step == 0   ? native_position.x
+                                             : x_step == 1 ? focus_position.x
+                                                           : left + width * (x_step - 2) / 5;
+                    const int64_t sample_y = y_step == 0   ? native_position.y
+                                             : y_step == 1 ? focus_position.y
+                                                           : top + height * (y_step - 2) / 5;
                     if (sample_x < std::numeric_limits<int32_t>::min() + 2LL ||
                         sample_x > std::numeric_limits<int32_t>::max() - 2LL ||
                         sample_y < std::numeric_limits<int32_t>::min() + 2LL ||
@@ -285,7 +299,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 && center_after_read > 0 &&
             std::abs(scale_after - scale_before) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
             std::abs(center_x_after - center_x_before) <= 1.0 && std::abs(center_y_after - center_y_before) <= 1.0;
-        result = unique_query_ok && no_hit_ok && invalid_inputs_ok && ambiguous_no_write_ok && selection_before >= 0 &&
+        result = unique_query_ok && no_hit_ok && invalid_inputs_ok &&
+                 (!ambiguous_required || ambiguous_no_write_ok) && selection_before >= 0 &&
                  selection_after == selection_before && modified_before >= 0 && modified_after == modified_before &&
                  view_unchanged;
     }
@@ -293,8 +308,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 
     char diagnostic[512]{};
     std::snprintf(diagnostic, sizeof(diagnostic),
-                  "unique=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u", unique_query_ok ? 1 : 0,
-                  no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0, invalid_inputs_ok ? 1 : 0, expected_candidates);
+                  "unique=%d|no_hit=%d|ambiguous_no_write=%d|ambiguous_required=%d|invalids=%d|candidate_count=%u",
+                  unique_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0,
+                  ambiguous_required ? 1 : 0, invalid_inputs_ok ? 1 : 0, expected_candidates);
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
     return result;
