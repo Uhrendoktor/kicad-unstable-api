@@ -251,12 +251,16 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
     // KiCad issue10926 fixture: root, two shared-child instances, and four nested paths.
     constexpr const char* expected_paths[] = {
         "/30037e9f-fb8a-4b65-9af4-98689a2fae61",
-        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/efd6cf1d-46e4-43a3-833d-ac2e75973904",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/"
+        "efd6cf1d-46e4-43a3-833d-ac2e75973904",
         "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990",
-        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/0203a5e0-a22b-467e-bbd1-13728dd7050e",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/"
+        "0203a5e0-a22b-467e-bbd1-13728dd7050e",
         "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133",
-        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133/efd6cf1d-46e4-43a3-833d-ac2e75973904",
-        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133/0203a5e0-a22b-467e-bbd1-13728dd7050e",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133/"
+        "efd6cf1d-46e4-43a3-833d-ac2e75973904",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133/"
+        "0203a5e0-a22b-467e-bbd1-13728dd7050e",
     };
     bool paths_valid = document_length == 36 && count_result == 1 &&
                        path_count == static_cast<uint32_t>(sizeof(expected_paths) / sizeof(expected_paths[0]));
@@ -301,16 +305,14 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
         record("sheet-path-control-item", context->editor_kind, path_details);
     }
 
-    bool ordered_paths_match =
-        paths_valid && paths.size() == sizeof(expected_paths) / sizeof(expected_paths[0]);
+    bool ordered_paths_match = paths_valid && paths.size() == sizeof(expected_paths) / sizeof(expected_paths[0]);
     for (size_t index = 0; ordered_paths_match && index < paths.size(); ++index)
         ordered_paths_match = paths[index] == expected_paths[index];
 
     // Expected order follows KiCad SCH_SHEET_LIST::BuildSheetList()/SortByPageNumbers():
     // depth-first virtual page numbers break equal-page ties after ComparePageNum().
-    const bool hierarchy_paths_valid =
-        paths_valid && ordered_paths_match && paths.size() == 7 && depth_counts[1] == 1 &&
-        depth_counts[2] == 2 && depth_counts[3] == 4;
+    const bool hierarchy_paths_valid = paths_valid && ordered_paths_match && paths.size() == 7 &&
+                                       depth_counts[1] == 1 && depth_counts[2] == 2 && depth_counts[3] == 4;
     wxWindow* frame_window = context_window(state.host, context);
     const bool frame_window_valid = frame_window && !frame_window->IsBeingDeleted();
     char details[384]{};

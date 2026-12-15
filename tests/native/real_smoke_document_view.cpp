@@ -699,16 +699,15 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     auto* native_schematic = native_screen ? static_cast<SCHEMATIC*>(native_screen->GetParent()) : nullptr;
     if (native_schematic &&
         build_native_schematic_paths(native_schematic, expected_document_uuid, &native_sheet_paths)) {
-        const size_t root_path_count = static_cast<size_t>(std::count_if(
-            native_sheet_paths.begin(), native_sheet_paths.end(),
-            [](const NativeSchematicPathEntry& entry) { return entry.path.size() == 1; }));
+        const size_t root_path_count = static_cast<size_t>(
+            std::count_if(native_sheet_paths.begin(), native_sheet_paths.end(),
+                          [](const NativeSchematicPathEntry& entry) { return entry.path.size() == 1; }));
 
         // The general document/view smoke uses the flat modal-properties root.
         // Shared/nested hierarchy enumeration is exercised by the separate pinned
         // KiCad upstream issue10926 control process.
         native_sheet_scope_fixture_ok = native_sheet_paths.size() == 1 && root_path_count == 1;
-        native_sheet_paths_match =
-            sheet_path_count == native_sheet_paths.size() && native_sheet_scope_fixture_ok;
+        native_sheet_paths_match = sheet_path_count == native_sheet_paths.size() && native_sheet_scope_fixture_ok;
 
         for (size_t i = 0; native_sheet_paths_match && i < native_sheet_paths.size(); ++i) {
             char native_path[4096]{};
