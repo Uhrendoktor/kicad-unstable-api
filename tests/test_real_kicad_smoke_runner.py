@@ -68,6 +68,60 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                     source / "issue10926_1.kicad_sch", destination
                 )
 
+    def test_sheet_path_control_returns_after_required_hierarchy_evidence(self) -> None:
+        class FakeProcess:
+            pid = 12345
+
+            def __init__(self) -> None:
+                self.returncode: int | None = None
+                self.wait_called = False
+
+            def poll(self) -> int | None:
+                return self.returncode
+
+            def wait(self, timeout: float | None = None) -> int:
+                self.wait_called = True
+                self.returncode = -15
+                return self.returncode
+
+        fake_process = FakeProcess()
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            log_file = root / "extension.log"
+            output_log = root / "process.log"
+            executable = root / "eeschema"
+
+            def start_process(*args, **kwargs):
+                Path(kwargs["env"]["KUA_SMOKE_LOG"]).write_text(
+                    "initialize|editor=1|\\n"
+                    "sheet-path-control-ready|editor=1|path_count=7|shared_child_paths=2|nested_child_paths=4\\n",
+                    encoding="utf-8",
+                )
+                return fake_process
+
+            with (
+                mock.patch.object(smoke_real_kicad.subprocess, "Popen", side_effect=start_process),
+                mock.patch.object(smoke_real_kicad.shutil, "which", return_value=None),
+                mock.patch.object(smoke_real_kicad.os, "killpg", create=True),
+            ):
+                smoke_real_kicad.run_editor(
+                    "Eeschema sheet path control",
+                    1,
+                    executable,
+                    ["/workspace/issue10926_1.kicad_sch"],
+                    log_file,
+                    output_log,
+                    timeout_seconds=120,
+                    required_events=(
+                        "initialize|editor=1|",
+                        "sheet-path-control-ready|editor=1|",
+                    ),
+                )
+
+            self.assertTrue(fake_process.wait_called)
+            self.assertEqual(fake_process.returncode, -15)
+
     def test_native_ui_failure_record_stops_editor_wait_immediately(self) -> None:
         class FakeProcess:
             pid = 12345
