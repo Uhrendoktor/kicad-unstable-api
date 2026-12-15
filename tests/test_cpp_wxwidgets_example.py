@@ -42,6 +42,8 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
 
         self.assertRegex(cmake, example_suffix_map)
         self.assertRegex(helper, helper_suffix_map)
+        self.assertIn('set(_kua_suffix ".so")', helper)
+        self.assertIn('SUFFIX "${_kua_suffix}"', helper)
         self.assertIn('OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"', cmake)
         self.assertIn('extension-modules = ["native/extensions/kua_cpp_wxwidgets_example@KUA_MODULE_SUFFIX@"]', manifest)
         self.assertEqual(manifest.count("@KUA_MODULE_SUFFIX@"), 1)
