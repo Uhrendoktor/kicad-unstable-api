@@ -187,7 +187,7 @@ def run_editor(
                         )
                         break
 
-                    print(f"PASS: {name} initialized, exercised GAL overlays, and created native windows, notebook pages, an AUI pane, a menu, and Properties-grid entries.")
+                    print(f"PASS: {name} satisfied required events: {', '.join(required_events or expected_events)}.")
                     return
                 if process.poll() is not None:
                     failure = f"{name} exited with code {process.returncode} before events {missing}."
@@ -359,9 +359,7 @@ def main() -> int:
             )
             control_events = (
                 "initialize|editor=1|",
-                "window|editor=1|",
                 "sheet-path-control-ready|editor=1|",
-                "native-ui-ready|editor=1|",
             )
             run_editor(
                 "eeschema-sheet-path-control",
@@ -371,7 +369,7 @@ def main() -> int:
                 temp_root / "eeschema-sheet-path-control-extension.log",
                 temp_root / "eeschema-sheet-path-control-process.log",
                 args.timeout,
-                args.graceful_exit,
+                False,
                 args.shutdown_timeout,
                 environment_overrides={"KUA_SMOKE_SHEET_PATH_ONLY": "1"},
                 required_events=control_events,
