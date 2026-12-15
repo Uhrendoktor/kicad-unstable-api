@@ -197,6 +197,11 @@ def _write_cross_probe_api_profile(
         + "\n",
         encoding="utf-8",
     )
+
+    # Enable the pinned KIAPI server's request/response log. Redirect the
+    # documents tree so api.log stays inside this disposable profile.
+    advanced_file = settings_dir / "kicad_advanced"
+    advanced_file.write_text("EnableAPILogging=1\n", encoding="utf-8")
     return common_file, editor_file
 
 
@@ -471,6 +476,7 @@ def run_editor_pair(
             config_home = config_root / label
             _write_cross_probe_api_profile(config_home, settings_version, label)
             environment["KICAD_CONFIG_HOME"] = str(config_home)
+            environment["KICAD_DOCUMENTS_HOME"] = str(config_home / "documents")
             if os.environ.get("KUA_SMOKE_LD_DEBUG"):
                 environment["LD_DEBUG"] = "libs,files"
                 environment["LD_DEBUG_OUTPUT"] = str(output_log.with_suffix(".ld-debug"))
@@ -523,6 +529,7 @@ def run_editor_pair(
                 "log_file": log_file,
                 "output_log": output_log,
                 "trace_log": trace_log,
+                "config_home": config_home,
             }
             entries.append(entry)
 
@@ -624,6 +631,22 @@ def run_editor_pair(
                 f"PASS: {entry['name']} completed paired native highlight/clear and normal KiCad KIFACE shutdown."
             )
     finally:
+        for entry in entries:
+            config_home = entry.get("config_home")
+            if not isinstance(config_home, Path):
+                continue
+
+            api_log = config_home / "documents" / "kicad" / settings_version / "logs" / "api.log"
+            evidence = diagnostics_dir / f"{entry['name']}-api.log"
+            if api_log.is_file():
+                shutil.copy2(api_log, evidence)
+                print(f"Captured {entry['name']} KIAPI request log: {evidence}")
+            else:
+                evidence.write_text(
+                    f"api-log-missing|expected_path={api_log}\n",
+                    encoding="utf-8",
+                )
+
         for entry in reversed(entries):
             process = entry["process"]
             stop_process(process)
