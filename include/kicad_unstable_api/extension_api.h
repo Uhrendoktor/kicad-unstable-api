@@ -1587,8 +1587,7 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the native operation succeeds, `0` when wxMenuBar::Insert() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
      */
-    int32_t (*ui_menu_bar_insert)(uint64_t menu_bar, uint32_t index,
-                                  uint64_t menu, const char* title);
+    int32_t (*ui_menu_bar_insert)(uint64_t menu_bar, uint32_t index, uint64_t menu, const char* title);
     /**
      * @brief Change a menu title by index.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
