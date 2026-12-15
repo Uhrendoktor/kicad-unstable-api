@@ -41,7 +41,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             diagnostics.mkdir()
             result = mock.Mock(
                 returncode=10,
-                stdout="live-api-netlist-probe|present=0|nets=24\n",
+                stdout="live-api-netlist-probe|present=0|nets=24|query_may_rebuild_connectivity=1\n",
                 stderr="",
             )
 
@@ -52,6 +52,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             evidence = Path(probe["evidence_path"]).read_text(encoding="utf-8")
             self.assertIn("exit_code=10", evidence)
             self.assertIn("live-api-netlist-probe|present=0|nets=24", evidence)
+            self.assertIn("query_may_rebuild_connectivity=1", evidence)
             run_probe.assert_called_once_with(
                 [str(executable), str(Path(tempfile.gettempdir()) / "kicad")],
                 capture_output=True,
