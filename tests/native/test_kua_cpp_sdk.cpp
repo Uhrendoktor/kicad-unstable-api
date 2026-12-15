@@ -68,7 +68,7 @@ int main()
 
     KUA_HostApi host_without_windows{};
     const kua::borrowed_wx_window no_host_window_api(&host_without_windows, kWindowHandle);
-    if (!no_host_window_api || no_host_window_api.get() != nullptr)
+    if (no_host_window_api || no_host_window_api.get() != nullptr)
         return 10;
 
     return 0;
