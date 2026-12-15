@@ -644,6 +644,16 @@ class DeferredSmokeTimer final : public wxTimer
             !m_sheet_path_control_probed) {
             m_sheet_path_control_probed = true;
             run_sheet_path_control_smoke(&live_context);
+
+            // The upstream fixture is a control-only process. Once its explicit
+            // hierarchy result is recorded, stop observing it so the still-visible
+            // synchronous KiCad load reporter cannot turn a passing control into a
+            // watchdog failure. The runner terminates this disposable process.
+            clear_progress_dialog_observer();
+            Stop();
+            m_pending = false;
+            m_finished = true;
+            return;
         }
 
         char progress_details[512]{};
