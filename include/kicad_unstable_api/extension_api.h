@@ -3196,9 +3196,11 @@ typedef struct KUA_HostApi
      * @param top Receives the native bounding-box top edge in world-space IU, or zero when has_bounds is 0.
      * @param right Receives the native bounding-box right edge in world-space IU, or zero when has_bounds is 0.
      * @param bottom Receives the native bounding-box bottom edge in world-space IU, or zero when has_bounds is 0.
-     * @return Returns 1 when the UUID resolves, 0 when a well-formed UUID is not found (no writes), or -1 for
-     * invalid/null arguments, malformed UUID, foreign document/sheet, invalid frame, output overlap, or wrong thread
-     * (no writes).
+     * @return Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing
+     * has_bounds and all four world-space IU coordinates; a missing/uninitialized BOX2I is represented by
+     * has_bounds=0 and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs.
+     * Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping
+     * output storage, or a calling-thread violation; no output is modified on error.
      */
     int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                            const char* item_uuid, int32_t* has_bounds, double* left, double* top,
