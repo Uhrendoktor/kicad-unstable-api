@@ -48,8 +48,8 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
 
     for (index = 0; index < count; ++index) {
         char path[KUA_SHEET_PATH_CAPACITY];
-        int32_t path_length = g_host->editor->ui_schematic_get_sheet_path_at(
-            editor_frame, document_uuid, index, path, sizeof(path));
+        int32_t path_length =
+            g_host->editor->ui_schematic_get_sheet_path_at(editor_frame, document_uuid, index, path, sizeof(path));
 
         if (path_length < 0 || (size_t)path_length >= sizeof(path)) {
             (void)snprintf(message, sizeof(message), "sheet-paths: index=%u query failed (result=%d)",

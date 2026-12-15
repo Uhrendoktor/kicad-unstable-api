@@ -533,7 +533,6 @@ bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* documen
 #endif
 }
 
-
 const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& item_id)
 {
     if (!draw_frame)
@@ -774,8 +773,7 @@ int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* 
 #endif
 }
 
-int32_t ui_schematic_get_sheet_path_count(uint64_t editor_frame_handle, const char* document_uuid,
-                                                uint32_t* count)
+int32_t ui_schematic_get_sheet_path_count(uint64_t editor_frame_handle, const char* document_uuid, uint32_t* count)
 {
     if (!count)
         return -1;
