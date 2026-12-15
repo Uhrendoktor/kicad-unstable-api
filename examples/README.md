@@ -31,3 +31,5 @@ installation while testing.
 
 
 CI compiles the C11 example in the native test configuration and compiles the C++ example in the exact KiCad wxWidgets configuration before running the live-editor smoke.
+
+- [C11 sheet paths](c/schematic-sheet-paths/README.md): enumerate native Eeschema sheet-instance path snapshots.
