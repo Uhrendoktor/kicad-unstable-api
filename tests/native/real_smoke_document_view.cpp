@@ -10,15 +10,226 @@
 
 #if defined(KUA_SMOKE_WITH_WX)
 #if defined(KUA_BUILD_EDITOR_PCB)
+#include <board.h>
+#include <footprint.h>
+#include <pcb_base_frame.h>
+#include <pcb_field.h>
 #include <pcb_shape.h>
 #else
 #include <sch_edit_frame.h>
+#include <sch_field.h>
 #include <sch_sheet_path.h>
+#include <sch_symbol.h>
 #endif
+#include <template_fieldnames.h>
 #endif
 
 namespace kua::smoke
 {
+
+bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t frame,
+                                   const char* document_uuid, const char* sheet_path, char* diagnostic,
+                                   size_t diagnostic_capacity)
+{
+    bool native_item_found = false;
+    bool native_datasheet_found = false;
+    std::string item_uuid;
+    std::string expected_value;
+    std::string expected_datasheet;
+
+#if defined(KUA_SMOKE_WITH_WX)
+    if (context && context->editor_kind == KUA_EDITOR_PCB) {
+        auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(context_draw_frame(state.host, context));
+        BOARD* board = pcb_frame ? pcb_frame->GetBoard() : nullptr;
+
+        if (board) {
+            for (FOOTPRINT* footprint : board->Footprints()) {
+                if (!footprint)
+                    continue;
+
+                for (PCB_FIELD* field : footprint->GetFields()) {
+                    if (!field)
+                        continue;
+
+                    if (field->GetId() == FIELD_T::VALUE) {
+                        const wxScopedCharBuffer utf8 = field->EDA_TEXT::GetText().utf8_str();
+                        expected_value = utf8.data() ? utf8.data() : "";
+                        item_uuid = footprint->m_Uuid.AsStdString();
+                        native_item_found = true;
+                    } else if (field->GetId() == FIELD_T::DATASHEET) {
+                        const wxScopedCharBuffer utf8 = field->EDA_TEXT::GetText().utf8_str();
+                        expected_datasheet = utf8.data() ? utf8.data() : "";
+                        native_datasheet_found = true;
+                    }
+                }
+
+                if (native_item_found && native_datasheet_found)
+                    break;
+            }
+        }
+    } else if (context && context->editor_kind == KUA_EDITOR_SCHEMATIC) {
+        auto* draw_frame = context_draw_frame(state.host, context);
+        auto* screen = draw_frame ? static_cast<SCH_SCREEN*>(draw_frame->GetScreen()) : nullptr;
+
+        if (screen) {
+            for (SCH_ITEM* item : screen->Items().OfType(SCH_SYMBOL_T)) {
+                if (!item || item->Type() != SCH_SYMBOL_T)
+                    continue;
+
+                const auto* symbol = static_cast<const SCH_SYMBOL*>(item);
+                for (const SCH_FIELD& field : symbol->GetFields()) {
+                    if (field.GetId() == FIELD_T::VALUE) {
+                        const wxScopedCharBuffer utf8 = field.EDA_TEXT::GetText().utf8_str();
+                        expected_value = utf8.data() ? utf8.data() : "";
+                        item_uuid = symbol->m_Uuid.AsStdString();
+                        native_item_found = true;
+                    } else if (field.GetId() == FIELD_T::DATASHEET) {
+                        const wxScopedCharBuffer utf8 = field.EDA_TEXT::GetText().utf8_str();
+                        expected_datasheet = utf8.data() ? utf8.data() : "";
+                        native_datasheet_found = true;
+                    }
+                }
+
+                if (native_item_found && native_datasheet_found)
+                    break;
+            }
+        }
+    }
+#endif
+
+    const int32_t selection_before = state.host->editor->ui_selection_get_count(frame);
+    const int32_t modified_before = state.host->editor->ui_document_is_modified(frame);
+    double scale_before = 0.0, center_x_before = 0.0, center_y_before = 0.0;
+    const int32_t scale_before_read = state.host->graphics->ui_view_get_scale(frame, &scale_before);
+    const int32_t center_before_read = state.host->graphics->ui_view_get_center(frame, &center_x_before, &center_y_before);
+
+    int32_t field_found = -1;
+    char output[4096]{};
+    const int32_t length_query =
+        native_item_found
+            ? state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, nullptr, 0)
+            : -1;
+    field_found = -1;
+    const int32_t read_length = native_item_found
+                                    ? state.host->editor->ui_document_get_builtin_field_value(
+                                          frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                          KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, output, sizeof(output))
+                                    : -1;
+    const bool native_match = native_item_found && field_found == 1 &&
+                              length_query == static_cast<int32_t>(expected_value.size()) &&
+                              read_length == length_query && std::string(output) == expected_value;
+
+    char short_output[2] = {'x', 'x'};
+    int32_t short_found = -1;
+    const int32_t short_length =
+        native_item_found
+            ? state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &short_found, short_output,
+                                                              sizeof(short_output))
+            : -1;
+    const bool truncation_ok =
+        native_match && short_found == 1 && short_length == length_query && short_output[1] == '\0' &&
+        (expected_value.empty() ? short_output[0] == '\0' : short_output[0] == expected_value[0]);
+
+    int32_t datasheet_found = -1;
+    char datasheet_output[4096]{};
+    const int32_t datasheet_length =
+        native_item_found
+            ? state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                                              KUA_UI_DOCUMENT_FIELD_DATASHEET, &datasheet_found,
+                                                              datasheet_output, sizeof(datasheet_output))
+            : -1;
+    const bool datasheet_match = native_datasheet_found && datasheet_found == 1 &&
+                                 datasheet_length == static_cast<int32_t>(expected_datasheet.size()) &&
+                                 std::string(datasheet_output) == expected_datasheet;
+
+    const char* missing_uuid = "00000000-0000-0000-0000-000000000001";
+    int32_t missing_found = 77;
+    char missing_buffer[8] = {'m', 'i', 's', 's', 'i', 'n', 'g', '\0'};
+    const int32_t missing_result = state.host->editor->ui_document_get_builtin_field_value(
+        frame, document_uuid, sheet_path, missing_uuid, KUA_UI_DOCUMENT_FIELD_VALUE, &missing_found, missing_buffer,
+        sizeof(missing_buffer));
+    const bool missing_item_ok = missing_result == 0 && missing_found == 0 && missing_buffer[0] == 'm';
+
+    int32_t invalid_found = 77;
+    char invalid_buffer[8] = {'i', 'n', 'v', 'a', 'l', 'i', 'd', '\0'};
+    const int32_t invalid_kind =
+        state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(), UINT32_MAX,
+                                                        &invalid_found, invalid_buffer, sizeof(invalid_buffer));
+    const bool invalid_kind_ok = invalid_kind == -1 && invalid_found == 77 && invalid_buffer[0] == 'i';
+
+    int32_t wrong_scope_found = 77;
+    char wrong_scope_buffer[8] = {'s', 'c', 'o', 'p', 'e', '\0', '\0', '\0'};
+    const char* wrong_sheet = context && context->editor_kind == KUA_EDITOR_PCB ? "not-empty" : "wrong-sheet-path";
+    const int32_t wrong_scope = state.host->editor->ui_document_get_builtin_field_value(
+        frame, document_uuid, wrong_sheet, item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_VALUE, &wrong_scope_found,
+        wrong_scope_buffer, sizeof(wrong_scope_buffer));
+    const bool wrong_scope_ok = wrong_scope == -1 && wrong_scope_found == 77 && wrong_scope_buffer[0] == 's';
+
+    int32_t wrong_document_found = 77;
+    char wrong_document_buffer[8] = {'d', 'o', 'c', 'u', 'm', 'e', 'n', '\0'};
+    const int32_t wrong_document = state.host->editor->ui_document_get_builtin_field_value(
+        frame, "ffffffff-ffff-ffff-ffff-ffffffffffff", sheet_path, item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_VALUE,
+        &wrong_document_found, wrong_document_buffer, sizeof(wrong_document_buffer));
+    const bool wrong_document_ok =
+        wrong_document == -1 && wrong_document_found == 77 && wrong_document_buffer[0] == 'd';
+
+    int32_t null_buffer_found = 77;
+    const int32_t null_buffer =
+        state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                                        KUA_UI_DOCUMENT_FIELD_VALUE, &null_buffer_found, nullptr, 1);
+    const bool null_buffer_ok = null_buffer == -1 && null_buffer_found == 77;
+
+    alignas(int32_t) char overlap[16] = {'o', 'v', 'e', 'r', 'l', 'a', 'p', '\0'};
+    const int32_t overlap_sentinel = 0x12345678;
+    std::memcpy(overlap, &overlap_sentinel, sizeof(overlap_sentinel));
+    const int32_t overlap_result = state.host->editor->ui_document_get_builtin_field_value(
+        frame, document_uuid, sheet_path, item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_VALUE,
+        reinterpret_cast<int32_t*>(overlap), overlap, sizeof(overlap));
+    int32_t overlap_after = 0;
+    std::memcpy(&overlap_after, overlap, sizeof(overlap_after));
+    const bool overlap_ok = overlap_result == -1 && overlap_after == overlap_sentinel;
+
+    const int32_t invalids_ok = invalid_kind_ok && wrong_scope_ok && wrong_document_ok && null_buffer_ok && overlap_ok;
+
+    int32_t final_found = -1;
+    char final_output[4096]{};
+    const int32_t final_read = native_item_found
+                                   ? state.host->editor->ui_document_get_builtin_field_value(
+                                         frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                         KUA_UI_DOCUMENT_FIELD_VALUE, &final_found, final_output, sizeof(final_output))
+                                   : -1;
+
+    const int32_t selection_after = state.host->editor->ui_selection_get_count(frame);
+    const int32_t modified_after = state.host->editor->ui_document_is_modified(frame);
+    double scale_after = 0.0, center_x_after = 0.0, center_y_after = 0.0;
+    const int32_t scale_after_read = state.host->graphics->ui_view_get_scale(frame, &scale_after);
+    const int32_t center_after_read = state.host->graphics->ui_view_get_center(frame, &center_x_after, &center_y_after);
+    const bool no_side_effects =
+        selection_before >= 0 && selection_before == selection_after && modified_before >= 0 &&
+        modified_before == modified_after && scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 &&
+        center_after_read > 0 &&
+        std::abs(scale_before - scale_after) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
+        std::abs(center_x_before - center_x_after) <= 1.0 && std::abs(center_y_before - center_y_after) <= 1.0;
+
+    const bool result = native_match && truncation_ok && datasheet_match && missing_item_ok && invalids_ok &&
+                        no_side_effects && final_read == length_query && final_found == 1 &&
+                        std::string(final_output) == expected_value;
+
+    if (diagnostic && diagnostic_capacity > 0) {
+        std::snprintf(diagnostic, diagnostic_capacity,
+                      "native_match=%d|truncation=%d|datasheet=%d|missing_item=%d|invalids=%d|"
+                      "wrong_scope=%d|wrong_document=%d|overlap=%d|no_side_effects=%d",
+                      native_match ? 1 : 0, truncation_ok ? 1 : 0, datasheet_match ? 1 : 0, missing_item_ok ? 1 : 0,
+                      invalids_ok ? 1 : 0, wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0,
+                      no_side_effects ? 1 : 0);
+    }
+
+    record(result ? "document-builtin-field-ready" : "document-builtin-field-failed",
+           context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic ? diagnostic : "");
+    return result;
+}
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
 {
