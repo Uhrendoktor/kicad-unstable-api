@@ -17,7 +17,7 @@
 #include <wx/weakref.h>
 #include <wx/version.h>
 
-#if wxMAJOR_VERSION != KUA_EXPECTED_WX_MAJOR || wxMINOR_VERSION != KUA_EXPECTED_WX_MINOR || \
+#if wxMAJOR_VERSION != KUA_EXPECTED_WX_MAJOR || wxMINOR_VERSION != KUA_EXPECTED_WX_MINOR ||                            \
     wxRELEASE_NUMBER != KUA_EXPECTED_WX_RELEASE
 #error "C++ extension headers do not match the wxWidgets runtime configuration used by KiCad"
 #endif
