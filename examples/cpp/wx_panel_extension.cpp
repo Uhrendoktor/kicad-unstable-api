@@ -1,20 +1,23 @@
 /**
  * @file wx_panel_extension.cpp
- * @brief Minimal C++17 extension using wxWidgets directly with a borrowed KUA parent.
+ * @brief Lifecycle-safe C++ extension using wxWidgets directly.
  *
- * Build this example with examples/cpp/CMakeLists.txt and wxWidgets configured
- * to use the exact binary runtime loaded by the target KiCad installation.
+ * The example creates one extension-owned panel per editor window. Parent
+ * windows own their child panels; KUA supplies only a borrowed parent handle.
+ * The lifecycle smoke can be enabled with KUA_WX_LIFECYCLE_SMOKE=1.
  */
 
 #include <kicad_unstable_api/plugin_metadata.h>
 #include <kicad_unstable_api/kua.hpp>
 
 #include <wx/button.h>
-#include <wx/dialog.h>
+#include <wx/event.h>
 #include <wx/panel.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
+#include <wx/string.h>
 #include <wx/weakref.h>
+#include <wx/window.h>
 #include <wx/version.h>
 
 #if wxMAJOR_VERSION != KUA_EXPECTED_WX_MAJOR || wxMINOR_VERSION != KUA_EXPECTED_WX_MINOR ||                            \
@@ -34,40 +37,175 @@
 #error "wxWidgets Unicode configuration mismatch"
 #endif
 
+#include <cstdio>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
 namespace
 {
 
 const KUA_HostApi* g_host{};
-wxWeakRef<wxDialog> g_dialog;
-wxWeakRef<wxButton> g_button;
+bool g_lifecycle_smoke_enabled{};
 
-/**
- * @brief Handle the example dialog's button click.
- *
- * @param event Native wxWidgets button event. The event is forwarded after
- * updating the dialog title.
- *
- * @return No value.
- *
- * @example examples/cpp/wx_panel_extension.cpp
- */
-void on_button(wxCommandEvent& event)
+struct PanelState;
+std::unordered_map<wxWindow*, std::shared_ptr<PanelState>> g_panels;
+
+void write_record(const char* name, uint32_t editor_kind, const char* details = "")
 {
-    if (wxDialog* dialog = g_dialog.get())
-        dialog->SetTitle("KUA wxWidgets example - clicked");
+    const char* path = std::getenv("KUA_SMOKE_LOG");
+    if (!path || !*path)
+        return;
+
+    if (FILE* file = std::fopen(path, "a")) {
+        std::fprintf(file, "%s|editor=%u|%s\n", name, editor_kind, details ? details : "");
+        std::fflush(file);
+        std::fclose(file);
+    }
+}
+
+std::shared_ptr<PanelState> retain_state(PanelState* raw_state);
+
+struct PanelState
+{
+    const uint32_t editor_kind;
+    wxWindow* const parent_identity; // Borrowed identity key only; never dereferenced.
+    wxPanel* panel_identity{};       // Borrowed identity key only; never dereferenced.
+    kua::borrowed_wx_window borrowed_parent;
+    wxWeakRef<wxWindow> parent;
+    wxWeakRef<wxPanel> panel;
+    wxWeakRef<wxButton> button;
+    wxWeakRef<wxStaticText> status;
+    int button_clicks{};
+    bool panel_destroy_seen{};
+    bool button_handler_revoked{};
+    bool panel_handler_revoked{};
+    bool parent_handler_revoked{};
+
+    PanelState(const KUA_HostApi* host, const KUA_EditorContext* context, wxWindow* native_parent)
+        : editor_kind(context->editor_kind), parent_identity(native_parent),
+          borrowed_parent(host, context->editor_window), parent(native_parent)
+    {}
+
+    void on_button(wxCommandEvent& event);
+    void on_panel_destroy(wxWindowDestroyEvent& event);
+    void on_parent_destroy(wxWindowDestroyEvent& event);
+
+    bool revoke_button_handler()
+    {
+        if (button_handler_revoked)
+            return true;
+        wxButton* native_button = button.get();
+        button_handler_revoked = !native_button || native_button->Unbind(wxEVT_BUTTON, &PanelState::on_button, this);
+        return button_handler_revoked;
+    }
+
+    bool revoke_panel_destroy_handler()
+    {
+        if (panel_handler_revoked)
+            return true;
+        wxPanel* native_panel = panel.get();
+        panel_handler_revoked =
+            !native_panel || native_panel->Unbind(wxEVT_DESTROY, &PanelState::on_panel_destroy, this);
+        return panel_handler_revoked;
+    }
+
+    bool revoke_parent_destroy_handler()
+    {
+        if (parent_handler_revoked)
+            return true;
+        wxWindow* native_parent = parent.get();
+        parent_handler_revoked =
+            !native_parent || native_parent->Unbind(wxEVT_DESTROY, &PanelState::on_parent_destroy, this);
+        return parent_handler_revoked;
+    }
+};
+
+std::shared_ptr<PanelState> retain_state(PanelState* raw_state)
+{
+    for (const auto& entry : g_panels) {
+        if (entry.second.get() == raw_state)
+            return entry.second;
+    }
+    return {};
+}
+
+void PanelState::on_button(wxCommandEvent& event)
+{
+    const std::shared_ptr<PanelState> keep_alive = retain_state(this);
+    if (!keep_alive)
+        return;
+
+    ++button_clicks;
+    if (wxStaticText* native_status = status.get())
+        native_status->SetLabel(wxString::Format("Button clicked %d time(s).", button_clicks));
+
+    char details[96]{};
+    std::snprintf(details, sizeof(details), "clicks=%d|label_updated=%d", button_clicks, status.get() ? 1 : 0);
+    write_record("cpp-wx-button-clicked", editor_kind, details);
+    event.Skip();
+}
+
+void PanelState::on_panel_destroy(wxWindowDestroyEvent& event)
+{
+    const std::shared_ptr<PanelState> keep_alive = retain_state(this);
+    if (!keep_alive)
+        return;
+
+    if (event.GetWindow() != panel_identity) {
+        event.Skip();
+        return;
+    }
+
+    panel_destroy_seen = true;
+    const bool panel_handler_revoked = revoke_panel_destroy_handler();
+    const bool button_handler_revoked = revoke_button_handler();
+    char details[160]{};
+    std::snprintf(details, sizeof(details), "panel_handler_revoked=%d|button_handler_revoked=%d",
+                  panel_handler_revoked ? 1 : 0, button_handler_revoked ? 1 : 0);
+    write_record("cpp-wx-panel-destroyed", editor_kind, details);
+
+    // Keep the state and parent destroy observer until the parent itself dies.
+    // The parent callback must be able to verify that its borrowed KUA handle
+    // has already become stale.
+    event.Skip();
+}
+
+void PanelState::on_parent_destroy(wxWindowDestroyEvent& event)
+{
+    const std::shared_ptr<PanelState> keep_alive = retain_state(this);
+    if (!keep_alive)
+        return;
+
+    // wxEVT_DESTROY bubbles from children. Do not mistake a child teardown
+    // event for destruction of the borrowed editor parent.
+    if (event.GetWindow() != parent_identity) {
+        event.Skip();
+        return;
+    }
+
+    const bool borrowed_parent_stale = borrowed_parent.get() == nullptr;
+    const bool parent_handler_revoked = revoke_parent_destroy_handler();
+    const bool panel_handler_revoked = revoke_panel_destroy_handler();
+    const bool button_handler_revoked = revoke_button_handler();
+
+    char details[224]{};
+    std::snprintf(details, sizeof(details),
+                  "borrowed_parent_stale=%d|parent_handler_revoked=%d|panel_handler_revoked=%d|"
+                  "button_handler_revoked=%d|panel_destroy_seen=%d|state_removed=1",
+                  borrowed_parent_stale ? 1 : 0, parent_handler_revoked ? 1 : 0, panel_handler_revoked ? 1 : 0,
+                  button_handler_revoked ? 1 : 0, panel_destroy_seen ? 1 : 0);
+    write_record("cpp-wx-parent-destroyed", editor_kind, details);
+
+    const auto found = g_panels.find(parent_identity);
+    if (found != g_panels.end() && found->second.get() == this)
+        g_panels.erase(found);
 
     event.Skip();
 }
 
-/**
- * @brief Validate the KUA capabilities needed by this example.
- *
- * @param host Process-lifetime KUA host descriptor supplied by the loader.
- *
- * @return Nonzero to accept the extension; zero to reject it.
- *
- * @example examples/cpp/wx_panel_extension.cpp
- */
 int32_t initialize(const KUA_HostApi* host)
 {
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->windows ||
@@ -75,74 +213,107 @@ int32_t initialize(const KUA_HostApi* host)
         return 0;
 
     g_host = host;
+    const char* smoke_value = std::getenv("KUA_WX_LIFECYCLE_SMOKE");
+    g_lifecycle_smoke_enabled = smoke_value && std::string(smoke_value) == "1";
+
+    write_record("cpp-wx-initialize", KUA_EDITOR_UNKNOWN,
+                 g_lifecycle_smoke_enabled ? "lifecycle_smoke=1" : "lifecycle_smoke=0");
     return 1;
 }
 
-/**
- * @brief Create a native wxWidgets dialog owned by the current editor window.
- *
- * @param context Callback-scoped editor identity. The callback does not retain
- * this pointer; it copies the KUA window handle into a borrowed wrapper.
- *
- * @return No value. The callback is GUI-thread-only.
- *
- * @example examples/cpp/wx_panel_extension.cpp
- */
 void on_editor_window_created(const KUA_EditorContext* context)
 {
-    if (!g_host || !context || g_dialog.get())
+    if (!g_host || !context || !context->editor_window || !g_lifecycle_smoke_enabled)
         return;
 
-    const kua::borrowed_wx_window parent = kua::editor_window(g_host, context);
-    wxWindow* native_parent = parent.get();
-
-    if (!native_parent)
+    const kua::borrowed_wx_window borrowed_parent = kua::editor_window(g_host, context);
+    wxWindow* native_parent = borrowed_parent.get();
+    if (!native_parent || native_parent->IsBeingDeleted() || g_panels.find(native_parent) != g_panels.end())
         return;
 
-    // wxWidgets owns this dialog through its native parent relationship.
-    // KUA and the wrapper do not own or extend the parent window's lifetime.
-    auto* dialog = new wxDialog(native_parent, wxID_ANY, "KUA wxWidgets example", wxDefaultPosition, wxSize(320, 150));
+    // The editor frame owns this panel and all controls beneath it. Neither the
+    // wrapper nor this extension deletes or reparents the borrowed parent.
+    auto state = std::make_shared<PanelState>(g_host, context, native_parent);
+    auto* panel = new wxPanel(native_parent, wxID_ANY, wxPoint(12, 72), wxSize(320, 92));
+    state->panel_identity = panel;
+    state->panel = panel;
 
     auto* layout = new wxBoxSizer(wxVERTICAL);
-    auto* panel = new wxPanel(dialog, wxID_ANY);
-    auto* panel_layout = new wxBoxSizer(wxVERTICAL);
-
-    panel_layout->Add(new wxStaticText(panel, wxID_ANY, "This panel and its controls use wxWidgets directly."), 0,
-                      wxALL, 12);
-
+    auto* status = new wxStaticText(panel, wxID_ANY, "KUA wxWidgets lifecycle example");
     auto* button = new wxButton(panel, wxID_ANY, "Click");
-    panel_layout->Add(button, 0, wxLEFT | wxRIGHT | wxBOTTOM, 12);
-    panel->SetSizer(panel_layout);
+    layout->Add(status, 0, wxALL, 8);
+    layout->Add(button, 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
+    panel->SetSizer(layout);
 
-    layout->Add(panel, 1, wxEXPAND | wxALL, 8);
-    dialog->SetSizerAndFit(layout);
+    state->status = status;
+    state->button = button;
+    g_panels.emplace(native_parent, state);
 
-    button->Bind(wxEVT_BUTTON, &on_button);
-    g_button = button;
-    g_dialog = dialog;
+    native_parent->Bind(wxEVT_DESTROY, &PanelState::on_parent_destroy, state.get());
+    panel->Bind(wxEVT_DESTROY, &PanelState::on_panel_destroy, state.get());
+    button->Bind(wxEVT_BUTTON, &PanelState::on_button, state.get());
+    panel->Show();
+    panel->Layout();
 
-    dialog->Show();
+    // Exercise the same native event handler used by an interactive click. The
+    // live-editor diagnostic requires proof that the callback ran, not merely
+    // that the extension compiled or successfully bound the event.
+    wxCommandEvent click_event(wxEVT_BUTTON, button->GetId());
+    click_event.SetEventObject(button);
+    button->GetEventHandler()->ProcessEvent(click_event);
+
+    char details[160]{};
+    std::snprintf(details, sizeof(details), "parent=1|panel=1|button=1|button_clicks=%d|handler_bound=1",
+                  state->button_clicks);
+    write_record(state->button_clicks == 1 ? "cpp-wx-panel-created" : "cpp-wx-panel-create-failed",
+                 context->editor_kind, details);
 }
 
-/**
- * @brief Release extension-owned event bindings and dialog state.
- *
- * @return No value. Native module code remains mapped after this callback;
- * the extension must still revoke callbacks and clear state.
- *
- * @example examples/cpp/wx_panel_extension.cpp
- */
 void shutdown()
 {
-    if (wxButton* button = g_button.get())
-        button->Unbind(wxEVT_BUTTON, &on_button);
+    int32_t parent_handlers_revoked = 0;
+    int32_t panel_handlers_revoked = 0;
+    int32_t button_handlers_revoked = 0;
+    int32_t panels_destroy_requested = 0;
 
-    if (wxDialog* dialog = g_dialog.get())
-        dialog->Destroy();
+    std::vector<std::shared_ptr<PanelState>> remaining;
+    remaining.reserve(g_panels.size());
+    for (const auto& entry : g_panels)
+        remaining.push_back(entry.second);
 
-    g_button = nullptr;
-    g_dialog = nullptr;
+    // Shutdown is a fallback for hosts that stop a KIFACE before all parents
+    // close. Remove every extension callback before releasing its user data.
+    for (const auto& state : remaining) {
+        if (state->revoke_parent_destroy_handler())
+            ++parent_handlers_revoked;
+        if (state->revoke_panel_destroy_handler())
+            ++panel_handlers_revoked;
+        if (state->revoke_button_handler())
+            ++button_handlers_revoked;
+
+        wxWindow* native_parent = state->parent.get();
+        if (wxPanel* native_panel = state->panel.get()) {
+            // The parent owns the panel. Let its in-flight destruction finish
+            // rather than queueing a second Destroy() from KIFACE shutdown.
+            const bool parent_is_destroying = !native_parent || native_parent->IsBeingDeleted();
+            if (!parent_is_destroying && !native_panel->IsBeingDeleted()) {
+                native_panel->Destroy();
+                ++panels_destroy_requested;
+            }
+        }
+    }
+
+    g_panels.clear();
+    g_lifecycle_smoke_enabled = false;
     g_host = nullptr;
+
+    char details[192]{};
+    std::snprintf(details, sizeof(details),
+                  "active_panels=%zu|parent_handlers_revoked=%d|panel_handlers_revoked=%d|"
+                  "button_handlers_revoked=%d|panels_destroy_requested=%d",
+                  g_panels.size(), parent_handlers_revoked, panel_handlers_revoked, button_handlers_revoked,
+                  panels_destroy_requested);
+    write_record("cpp-wx-shutdown", KUA_EDITOR_UNKNOWN, details);
 }
 
 } // namespace

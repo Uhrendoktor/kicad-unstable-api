@@ -55,6 +55,27 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
                 self.assertIn(f'extension-modules = ["{expected_module_prefix}{suffix}"]', rendered_manifest)
                 self.assertNotIn("@KUA_MODULE_SUFFIX@", rendered_manifest)
 
+    def test_cpp_example_tracks_each_parent_and_revokes_destroy_handlers(self) -> None:
+        source = (EXAMPLE_DIR / "wx_panel_extension.cpp").read_text(encoding="utf-8")
+        runner = (ROOT / "tools" / "smoke_real_kicad.py").read_text(encoding="utf-8")
+        workflow = NATIVE_WORKFLOW.read_text(encoding="utf-8")
+
+        self.assertIn("std::unordered_map<wxWindow*, std::shared_ptr<PanelState>>", source)
+        self.assertIn("wxWeakRef<wxWindow> parent", source)
+        self.assertIn("wxWeakRef<wxPanel> panel", source)
+        self.assertIn("borrowed_parent.get() == nullptr", source)
+        self.assertIn("wxEVT_DESTROY, &PanelState::on_parent_destroy", source)
+        self.assertIn("wxEVT_DESTROY, &PanelState::on_panel_destroy", source)
+        self.assertIn("wxEVT_BUTTON, &PanelState::on_button", source)
+        self.assertIn("revoke_parent_destroy_handler", source)
+        self.assertIn("revoke_panel_destroy_handler", source)
+        self.assertIn("revoke_button_handler", source)
+        self.assertNotIn("wxDialog", source)
+        self.assertIn("--cpp-wx-example-extension", runner)
+        self.assertIn("KUA_WX_LIFECYCLE_SMOKE", runner)
+        self.assertIn("--cpp-wx-example-extension", workflow)
+        self.assertIn("--require-cpp-wx-lifecycle", workflow)
+
     def test_pinned_wx_build_compiles_the_example_target(self) -> None:
         root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         workflow = NATIVE_WORKFLOW.read_text(encoding="utf-8")
