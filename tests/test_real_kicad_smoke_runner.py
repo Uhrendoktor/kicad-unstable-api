@@ -89,7 +89,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
 
             self.assertTrue(json.loads(common_file.read_text(encoding="utf-8"))["api"]["enable_server"])
             self.assertTrue(json.loads(editor_file.read_text(encoding="utf-8"))["cross_probing"]["auto_highlight"])
-            self.assertEqual(advanced_file.read_text(encoding="utf-8"), "EnableAPILogging=1\\n")
+            self.assertEqual(advanced_file.read_text(encoding="utf-8"), "EnableAPILogging=1\n")
 
     def test_help_is_available_without_editor_installation(self) -> None:
         result = subprocess.run(
@@ -250,7 +250,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             self.assertTrue(common_settings["api"]["enable_server"])
             self.assertEqual(common_settings["meta"]["version"], 7)
             self.assertEqual(
-                (settings_dir / "kicad_advanced").read_text(encoding="utf-8"), "EnableAPILogging=1\\n"
+                (settings_dir / "kicad_advanced").read_text(encoding="utf-8"), "EnableAPILogging=1\n"
             )
 
             editor_settings_file = settings_dir / f"{config_home.name}.json"
