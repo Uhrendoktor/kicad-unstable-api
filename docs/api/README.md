@@ -17,6 +17,8 @@ The current documentation inventory is checked by the Python unit suite, not by 
 - Not a stable KiCad C++ ABI. KIFACE, wxWidgets and KiCad internals can change between builds.
 - Intended to expose narrow calls into native KiCad/wxWidgets behavior. Plugins retain their own models, workflows and business logic.
 
+A small C11 example of multi-item view framing is available at [selection-framing](../../examples/c/selection-framing/README.md). It adds a native menu command that frames the current selection through `ui_document_focus_items`, without changing the selection or document.
+
 The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
 
 ## Python IPC plugin bootstrap
