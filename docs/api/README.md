@@ -61,8 +61,8 @@ cmake --build build/wx-extension --target kua_cpp_wxwidgets_example
 
 The exporter records wxWidgets version, selected port/toolkit configuration,
 Unicode/debug/shared mode, include directories, compile definitions/options,
-libraries and link options, plus the compiler identity/version/target and
-ABI-affecting flags extracted from KiCad's Eeschema compile command. It rejects
+libraries and link options, plus the exact compiler path, identity/version/target,
+build mode and ABI-affecting flags extracted from KiCad's Eeschema compile command. It rejects
 a different wxWidgets include tree or C++ compiler. The CMake helper applies
 those recorded inputs to each C++ target and rejects platform, compiler,
 architecture, version or static-runtime mismatches before compiling the example.

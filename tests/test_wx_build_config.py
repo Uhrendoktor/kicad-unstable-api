@@ -46,7 +46,14 @@ class WxBuildConfigExporterTests(unittest.TestCase):
 
             compiler = Path(exporter.sys.executable).resolve()
             cache = root / "CMakeCache.txt"
-            cache.write_text(f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\n", encoding="utf-8")
+            cache.write_text(
+                f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\n"
+                "CMAKE_CXX_COMPILER_ID:STRING=GNU\n"
+                "CMAKE_CXX_COMPILER_VERSION:STRING=13.3.0\n"
+                "CMAKE_BUILD_TYPE:STRING=Release\n"
+                f"wxWidgets_CONFIG_EXECUTABLE:FILEPATH={wx_config}\n",
+                encoding="utf-8",
+            )
             source = root / "source" / "eeschema" / "eeschema.cpp"
             source.parent.mkdir(parents=True)
             source.touch()
@@ -103,6 +110,7 @@ class WxBuildConfigExporterTests(unittest.TestCase):
             self.assertEqual(metadata["toolchain"]["compiler_version"], "13.3.0")
             self.assertEqual(metadata["toolchain"]["compiler_target"], "x86_64-linux-gnu")
             self.assertEqual(metadata["toolchain"]["cxx_standard"], "20")
+            self.assertEqual(metadata["toolchain"]["build_type"], "Release")
             self.assertEqual(metadata["toolchain"]["runtime_abi_definitions"], ["_GLIBCXX_USE_CXX11_ABI=1"])
             self.assertEqual(metadata["toolchain"]["runtime_abi_options"], ["-fno-rtti"])
 
@@ -119,7 +127,14 @@ class WxBuildConfigExporterTests(unittest.TestCase):
             wx_config.write_text("test executable placeholder", encoding="utf-8")
             compiler = Path(exporter.sys.executable).resolve()
             cache = root / "CMakeCache.txt"
-            cache.write_text(f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\n", encoding="utf-8")
+            cache.write_text(
+                f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\n"
+                "CMAKE_CXX_COMPILER_ID:STRING=GNU\n"
+                "CMAKE_CXX_COMPILER_VERSION:STRING=13.3.0\n"
+                "CMAKE_BUILD_TYPE:STRING=Release\n"
+                f"wxWidgets_CONFIG_EXECUTABLE:FILEPATH={wx_config}\n",
+                encoding="utf-8",
+            )
             source = root / "source" / "eeschema" / "eeschema.cpp"
             source.parent.mkdir(parents=True)
             source.touch()

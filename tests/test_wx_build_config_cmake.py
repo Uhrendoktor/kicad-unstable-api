@@ -18,6 +18,8 @@ class WxBuildConfigIntegrationTests(unittest.TestCase):
         self.assertIn("schema_version", helper)
         self.assertIn("compiler_id", helper)
         self.assertIn("compiler_version", helper)
+        self.assertIn("build_type", helper)
+        self.assertIn("toolchain compiler path mismatch", helper)
         self.assertIn("CMAKE_SYSTEM_PROCESSOR", helper)
         self.assertIn("runtime_abi_options", helper)
         self.assertIn("target_link_libraries", helper)

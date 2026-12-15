@@ -305,8 +305,33 @@ def export_config(
             "The Eeschema compile command and KiCad CMake cache use different compilers: "
             f"{compiler['compiler']} != {configured_compiler}"
         )
+    configured_compiler_id = cache.get("CMAKE_CXX_COMPILER_ID")
+    if configured_compiler_id and configured_compiler_id != compiler["compiler_id"]:
+        raise ConfigError(
+            "The Eeschema compiler identity disagrees with KiCad CMake cache: "
+            f"{compiler['compiler_id']} != {configured_compiler_id}"
+        )
+    configured_compiler_version = cache.get("CMAKE_CXX_COMPILER_VERSION")
+    if configured_compiler_version and configured_compiler_version != compiler["compiler_version"]:
+        raise ConfigError(
+            "The Eeschema compiler version disagrees with KiCad CMake cache: "
+            f"{compiler['compiler_version']} != {configured_compiler_version}"
+        )
+
+    build_type = cache.get("CMAKE_BUILD_TYPE", "")
+    if not build_type:
+        raise ConfigError("KiCad CMake cache has no CMAKE_BUILD_TYPE; export from a single-config exact build")
+    compiler["build_type"] = build_type
 
     wx_config = resolve_executable(wx_config_value)
+    configured_wx_config = cache.get("wxWidgets_CONFIG_EXECUTABLE")
+    if configured_wx_config:
+        configured_wx_config = resolve_executable(configured_wx_config, cmake_cache_path.parent)
+        if configured_wx_config != wx_config:
+            raise ConfigError(
+                "wx-config does not match the executable selected by KiCad CMake: "
+                f"{wx_config} != {configured_wx_config}"
+            )
     wx_version = run_output([wx_config, "--version"])
     if not re.fullmatch(r"\d+\.\d+(?:\.\d+)?", wx_version):
         raise ConfigError(f"Unrecognized wxWidgets version from {wx_config}: {wx_version}")
