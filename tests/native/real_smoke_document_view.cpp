@@ -633,6 +633,134 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                sheet_path_truncated == sheet_path_length && short_sheet_path[sheet_path_length > 0 ? 1 : 0] == '\0')
             : (sheet_path_length == -1 && sheet_path_read == -1 && sheet_path_truncated == -1);
 
+    uint32_t sheet_path_count = std::numeric_limits<uint32_t>::max();
+    const int32_t sheet_path_count_result =
+        frame_window ? state.host->editor->ui_schematic_get_sheet_path_count(frame_window, expected_document_uuid.c_str(),
+                                                                     &sheet_path_count)
+                     : -1;
+    char first_sheet_path[4096]{};
+    const int32_t first_sheet_path_length =
+        frame_window && sheet_path_count_result == 1 && sheet_path_count > 0
+            ? state.host->editor->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), 0, nullptr, 0)
+            : -1;
+    const int32_t first_sheet_path_read =
+        frame_window && sheet_path_count_result == 1 && sheet_path_count > 0
+            ? state.host->editor->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), 0,
+                                                         first_sheet_path, sizeof(first_sheet_path))
+            : -1;
+    char short_first_sheet_path[2] = {'x', 'x'};
+    const int32_t first_sheet_path_truncated =
+        frame_window && sheet_path_count_result == 1 && sheet_path_count > 0
+            ? state.host->editor->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), 0,
+                                                         short_first_sheet_path, sizeof(short_first_sheet_path))
+            : -1;
+    constexpr uint32_t kSheetPathCountSentinel = 0xA1B2C3D4;
+    uint32_t untouched_sheet_path_count = kSheetPathCountSentinel;
+    const int32_t sheet_path_wrong_document =
+        frame_window
+            ? state.host->editor->ui_schematic_get_sheet_path_count(frame_window, "wrong-document", &untouched_sheet_path_count)
+            : -1;
+    const int32_t sheet_path_bad_handle =
+        state.host->editor->ui_schematic_get_sheet_path_count(0, expected_document_uuid.c_str(), &untouched_sheet_path_count);
+    const int32_t sheet_path_bad_count_output =
+        frame_window
+            ? state.host->editor->ui_schematic_get_sheet_path_count(frame_window, expected_document_uuid.c_str(), nullptr)
+            : -1;
+    char untouched_sheet_path[64] = "sheet-path-sentinel";
+    const int32_t sheet_path_out_of_range =
+        frame_window && sheet_path_count_result == 1
+            ? state.host->editor->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), sheet_path_count,
+                                                         untouched_sheet_path, sizeof(untouched_sheet_path))
+            : -1;
+    const int32_t sheet_path_bad_buffer =
+        frame_window
+            ? state.host->editor->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(), 0, nullptr, 1)
+            : -1;
+    bool native_sheet_paths_match = false;
+    bool shared_sheet_hierarchy_fixture_ok = false;
+#if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
+    std::vector<NativeSchematicPathEntry> native_sheet_paths;
+    auto* native_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    auto* native_schematic = native_screen ? static_cast<SCHEMATIC*>(native_screen->GetParent()) : nullptr;
+    if (native_schematic &&
+        build_native_schematic_paths(native_schematic, expected_document_uuid, &native_sheet_paths)) {
+        size_t root_path_count = 0;
+        size_t shared_child_path_count = 0;
+        size_t nested_child_path_count = 0;
+        SCH_SCREEN* shared_child_screen = nullptr;
+        bool shared_child_screen_matches = true;
+        SCH_SCREEN* nested_child_screen = nullptr;
+        bool nested_child_screen_matches = true;
+
+        for (const NativeSchematicPathEntry& native_path : native_sheet_paths) {
+            if (native_path.path.size() == 1) {
+                ++root_path_count;
+            } else if (native_path.path.size() == 2) {
+                ++shared_child_path_count;
+
+                if (!shared_child_screen)
+                    shared_child_screen = native_path.screen;
+                else if (native_path.screen != shared_child_screen)
+                    shared_child_screen_matches = false;
+            } else if (native_path.path.size() == 3) {
+                ++nested_child_path_count;
+
+                if (!nested_child_screen)
+                    nested_child_screen = native_path.screen;
+                else if (native_path.screen != nested_child_screen)
+                    nested_child_screen_matches = false;
+            }
+        }
+
+        // Two different sheet symbols load one child screen, which contains one
+        // nested sheet symbol. Both full nested instances must remain distinct too.
+        shared_sheet_hierarchy_fixture_ok = native_sheet_paths.size() == 5 && root_path_count == 1 &&
+                                            shared_child_path_count == 2 && nested_child_path_count == 2 &&
+                                            shared_child_screen && shared_child_screen_matches && nested_child_screen &&
+                                            nested_child_screen_matches;
+
+        native_sheet_paths_match = sheet_path_count == native_sheet_paths.size() && shared_sheet_hierarchy_fixture_ok;
+
+        for (size_t i = 0; native_sheet_paths_match && i < native_sheet_paths.size(); ++i) {
+            char native_path[4096]{};
+            const int32_t native_path_length =
+                state.host->editor->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(),
+                                                           static_cast<uint32_t>(i), native_path, sizeof(native_path));
+            const wxScopedCharBuffer expected_utf8 = native_sheet_paths[i].path.AsString().utf8_str();
+            const std::string expected_path = expected_utf8.data() ? expected_utf8.data() : "";
+            native_sheet_paths_match = native_path_length == static_cast<int32_t>(expected_path.size()) &&
+                                       std::string(native_path) == expected_path;
+        }
+    }
+#endif
+    const bool sheet_paths_ok =
+        state.editor_kind == KUA_EDITOR_SCHEMATIC
+            ? (sheet_path_count_result == 1 && sheet_path_count > 0 && first_sheet_path_length > 0 &&
+               first_sheet_path_read == first_sheet_path_length &&
+               std::strlen(first_sheet_path) == static_cast<size_t>(first_sheet_path_length) &&
+               first_sheet_path_truncated == first_sheet_path_length &&
+               short_first_sheet_path[0] == first_sheet_path[0] && short_first_sheet_path[1] == '\0' &&
+               sheet_path_wrong_document == -1 && sheet_path_bad_handle == -1 && sheet_path_bad_count_output == -1 &&
+               untouched_sheet_path_count == kSheetPathCountSentinel && sheet_path_out_of_range == 0 &&
+               std::string(untouched_sheet_path) == "sheet-path-sentinel" && sheet_path_bad_buffer == -1 &&
+               native_sheet_paths_match)
+            : (sheet_path_count_result == -1 && sheet_path_count == std::numeric_limits<uint32_t>::max() &&
+               sheet_path_out_of_range == -1 && sheet_path_bad_buffer == -1);
+
+    constexpr uint64_t kCountSentinel = std::numeric_limits<uint64_t>::max();
+    uint64_t footprint_count = kCountSentinel;
+    uint64_t track_item_count = kCountSentinel;
+    uint64_t drawing_count = kCountSentinel;
+    uint64_t zone_count = kCountSentinel;
+    const int32_t board_counts_result =
+        frame_window ? state.host->ui_board_get_item_counts(frame_window, &footprint_count, &track_item_count,
+                                                            &drawing_count, &zone_count)
+                     : -1;
+    const bool board_values_written = footprint_count != kCountSentinel && track_item_count != kCountSentinel &&
+                                      drawing_count != kCountSentinel && zone_count != kCountSentinel;
+    const bool board_values_untouched = footprint_count == kCountSentinel && track_item_count == kCountSentinel &&
+                                        drawing_count == kCountSentinel && zone_count == kCountSentinel;
+
     constexpr uint64_t kCountSentinel = std::numeric_limits<uint64_t>::max();
     uint64_t footprint_count = kCountSentinel;
     uint64_t track_item_count = kCountSentinel;
