@@ -88,7 +88,10 @@ class ApiDocumentationTests(unittest.TestCase):
             declaration = next((match for match in FUNCTION_RE.finditer(editor) if match.group(1) == field), None)
             self.assertIsNotNone(declaration)
             comment = preceding_doxygen_comment(editor, declaration.start())
-            self.assertIn("SCH_SCREEN::GetSheets()", comment)
+            if field == "ui_schematic_get_sheet_path_count":
+                self.assertIn("SCH_SCREEN::GetSheets()", comment)
+            else:
+                self.assertIn("same source-backed reconstruction", comment)
             self.assertIn("not exported across the KIFACE boundary", comment)
             self.assertIn("examples/c/schematic-sheet-paths/sheet_paths.c", comment)
             self.assertIn(f"host->editor->{field}", reference)
