@@ -7,6 +7,7 @@
 
 #include <kicad_unstable_api/plugin_metadata.h>
 
+#include <stddef.h>
 #include <stdint.h>
 
 static const KUA_HostApi* g_host;

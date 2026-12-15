@@ -121,7 +121,7 @@ class ApiDocumentationTests(unittest.TestCase):
         count = len(api_function_declarations())
         reference = REFERENCE.read_text(encoding="utf-8")
         guide = GUIDE.read_text(encoding="utf-8")
-        self.assertIn(f"**Current surface:** {count} function pointers", reference)
+        self.assertIn(f"**Current surface:** {count} capability operations", reference)
         self.assertIn(f"documentation inventory covers {count} capability operations", guide.lower())
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
