@@ -664,6 +664,27 @@ typedef struct KUA_DispatchApi
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
  */
+/**
+ * @brief Stable KUA keys for raw built-in fields on placed schematic symbols and PCB footprints.
+ * @details These values are KUA-owned identifiers; they are not KiCad FIELD_T enum ordinals. Reference, Value,
+ * Datasheet and Description are available on both supported item types. Footprint is a stored SCH_SYMBOL field only;
+ * a PCB FOOTPRINT's library identifier is separate metadata, not a PCB_FIELD. Custom user fields and
+ * instance/variant-resolved values are not part of this initial snapshot API.
+ */
+typedef enum KUA_UiDocumentFieldKind
+{
+    /** @brief Built-in reference field. */
+    KUA_UI_DOCUMENT_FIELD_REFERENCE = 1,
+    /** @brief Built-in value field. */
+    KUA_UI_DOCUMENT_FIELD_VALUE = 2,
+    /** @brief Built-in footprint field (schematic symbols only). */
+    KUA_UI_DOCUMENT_FIELD_FOOTPRINT = 3,
+    /** @brief Built-in datasheet field. */
+    KUA_UI_DOCUMENT_FIELD_DATASHEET = 4,
+    /** @brief Built-in description field. */
+    KUA_UI_DOCUMENT_FIELD_DESCRIPTION = 5
+} KUA_UiDocumentFieldKind;
+
 typedef struct KUA_EditorApi
 {
     /**
