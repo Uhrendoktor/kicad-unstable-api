@@ -160,9 +160,11 @@ void PanelState::on_panel_destroy(wxWindowDestroyEvent& event)
     }
 
     panel_destroy_seen = true;
+    const bool panel_handler_revoked = revoke_panel_destroy_handler();
     const bool button_handler_revoked = revoke_button_handler();
-    char details[128]{};
-    std::snprintf(details, sizeof(details), "button_handler_revoked=%d", button_handler_revoked ? 1 : 0);
+    char details[160]{};
+    std::snprintf(details, sizeof(details), "panel_handler_revoked=%d|button_handler_revoked=%d",
+                  panel_handler_revoked ? 1 : 0, button_handler_revoked ? 1 : 0);
     write_record("cpp-wx-panel-destroyed", editor_kind, details);
 
     // Keep the state and parent destroy observer until the parent itself dies.
@@ -185,14 +187,16 @@ void PanelState::on_parent_destroy(wxWindowDestroyEvent& event)
     }
 
     const bool borrowed_parent_stale = borrowed_parent.get() == nullptr;
+    const bool parent_handler_revoked = revoke_parent_destroy_handler();
     const bool panel_handler_revoked = revoke_panel_destroy_handler();
     const bool button_handler_revoked = revoke_button_handler();
 
-    char details[192]{};
+    char details[224]{};
     std::snprintf(details, sizeof(details),
-                  "borrowed_parent_stale=%d|panel_handler_revoked=%d|button_handler_revoked=%d|"
-                  "panel_destroy_seen=%d|state_removed=1",
-                  borrowed_parent_stale ? 1 : 0, panel_handler_revoked ? 1 : 0, button_handler_revoked ? 1 : 0,
+                  "borrowed_parent_stale=%d|parent_handler_revoked=%d|panel_handler_revoked=%d|"
+                  "button_handler_revoked=%d|panel_destroy_seen=%d|state_removed=1",
+                  borrowed_parent_stale ? 1 : 0, parent_handler_revoked ? 1 : 0,
+                  panel_handler_revoked ? 1 : 0, button_handler_revoked ? 1 : 0,
                   panel_destroy_seen ? 1 : 0);
     write_record("cpp-wx-parent-destroyed", editor_kind, details);
 

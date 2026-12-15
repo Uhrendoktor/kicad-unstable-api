@@ -434,7 +434,8 @@ def _validate_cpp_wx_parent_lifecycle(editor: str, editor_kind: int, lines: list
     )
     _require_fields(
         editor, "C++ wxWidgets parent destruction", destroyed,
-        ("borrowed_parent_stale=1", "panel_handler_revoked=1", "button_handler_revoked=1", "state_removed=1"),
+        ("borrowed_parent_stale=1", "parent_handler_revoked=1", "panel_handler_revoked=1",
+         "button_handler_revoked=1", "state_removed=1"),
     )
     return [
         f"PASS {editor} C++ wxWidgets panel/button lifecycle: {created[-1]}",
