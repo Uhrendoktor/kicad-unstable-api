@@ -177,6 +177,28 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn("wxWindow*", windows)
         self.assertIn("uint64_t window_handle", windows)
 
+    def test_borrowed_wx_window_sdk_members_link_the_canonical_example(self) -> None:
+        source = (ROOT / "include" / "kicad_unstable_api" / "kua.hpp").read_text(encoding="utf-8")
+        example_path = "examples/cpp/wx_panel_extension.cpp"
+        example = ROOT / example_path
+        signatures = (
+            "borrowed_wx_window(const KUA_HostApi* host",
+            "wxWindow* get() const noexcept",
+            "std::uint64_t handle() const noexcept",
+            "explicit operator bool() const noexcept",
+            "inline borrowed_wx_window editor_window(",
+        )
+        self.assertTrue(example.is_file())
+        example_source = example.read_text(encoding="utf-8")
+        for signature in signatures:
+            with self.subTest(member=signature):
+                position = source.find(signature)
+                self.assertGreaterEqual(position, 0)
+                comment = preceding_doxygen_comment(source, position)
+                self.assertIn(f"@example {example_path}", comment)
+        self.assertIn("kua::borrowed_wx_window", example_source)
+        self.assertIn(".get()", example_source)
+
     def test_canvas_input_documents_coordinates_consumption_and_lifetime(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         graphics = typedef_struct_body(source, "KUA_GraphicsApi")
