@@ -63,6 +63,8 @@ if(KUA_SMOKE_WITH_WX)
     find_package(Protobuf REQUIRED)
     add_executable(kua_live_schematic_netlist_probe EXCLUDE_FROM_ALL
         tests/native/live_schematic_netlist_probe.cpp)
+    target_include_directories(kua_live_schematic_netlist_probe PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_include_directories(kua_live_schematic_netlist_probe SYSTEM PRIVATE
         ${KUA_KICAD_INCLUDE_DIRS})
     target_compile_features(kua_live_schematic_netlist_probe PRIVATE cxx_std_20)
