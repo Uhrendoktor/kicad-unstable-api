@@ -13,6 +13,9 @@
 #include <kiway_player.h>
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
+#include <sch_sheet.h>
+#include <wx/gauge.h>
+#include <wx/stattext.h>
 #include <wx/wizard.h>
 #endif
 
@@ -523,14 +526,28 @@ class DeferredSmokeTimer final : public wxTimer
 
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
+        char hierarchy_details[320]{};
+        const bool hierarchy_ready = fixture_hierarchy_available(live_context, hierarchy_details, sizeof(hierarchy_details));
 
-        char progress_details[192]{};
+        char progress_details[512]{};
         const bool progress_dialog_active = visible_load_progress_dialog(progress_details, sizeof(progress_details));
         if (progress_dialog_active) {
             ++m_progress_wait_attempts;
             if (!m_progress_wait_announced) {
                 record("native-ui-waiting-for-load-progress", m_editor_kind, progress_details);
                 m_progress_wait_announced = true;
+            }
+
+            const auto now = std::chrono::steady_clock::now();
+            if (m_last_progress_sample.time_since_epoch().count() == 0 ||
+                now - m_last_progress_sample >= std::chrono::seconds(1)) {
+                char sample_details[1024]{};
+                std::snprintf(sample_details, sizeof(sample_details),
+                              "attempts=%d|item_ready=%d|hierarchy_ready=%d|progress_wait_attempts=%d|%s|%s",
+                              m_attempts, item_ready ? 1 : 0, hierarchy_ready ? 1 : 0, m_progress_wait_attempts,
+                              progress_details, hierarchy_details);
+                record("native-ui-progress-sample", m_editor_kind, sample_details);
+                m_last_progress_sample = now;
             }
         }
 
@@ -545,9 +562,52 @@ class DeferredSmokeTimer final : public wxTimer
         }
 
         if (progress_dialog_active) {
+            int window_index = 0;
+
+            for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node;
+                 node = node->GetNext(), ++window_index) {
+                wxWindow* window = node->GetData();
+                if (!window)
+                    continue;
+
+                const wxClassInfo* info = window->GetClassInfo();
+                const wxString class_name = info ? wxString(info->GetClassName()) : wxString();
+                const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
+                const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
+                auto* dialog = wxDynamicCast(window, wxDialog);
+                char window_details[320]{};
+                std::snprintf(
+                    window_details, sizeof(window_details),
+                    "index=%d|class=%s|id=%d|name=%s|shown=%d|shown_on_screen=%d|enabled=%d|deleting=%d|modal=%d",
+                    window_index, class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
+                    name_utf8.data() ? name_utf8.data() : "", window->IsShown() ? 1 : 0,
+                    window->IsShownOnScreen() ? 1 : 0, window->IsEnabled() ? 1 : 0, window->IsBeingDeleted() ? 1 : 0,
+                    dialog && dialog->IsModal() ? 1 : 0);
+                record("native-ui-top-level-window", m_editor_kind, window_details);
+            }
+
+            wxWindow* focus = wxWindow::FindFocus();
+            if (focus) {
+                const wxClassInfo* info = focus->GetClassInfo();
+                const wxString class_name = info ? wxString(info->GetClassName()) : wxString();
+                const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
+                const wxScopedCharBuffer name_utf8 = focus->GetName().utf8_str();
+                char focus_details[256]{};
+                std::snprintf(focus_details, sizeof(focus_details), "class=%s|id=%d|name=%s|shown=%d|enabled=%d",
+                              class_utf8.data() ? class_utf8.data() : "unknown", focus->GetId(),
+                              name_utf8.data() ? name_utf8.data() : "", focus->IsShown() ? 1 : 0,
+                              focus->IsEnabled() ? 1 : 0);
+                record("native-ui-focus-window", m_editor_kind, focus_details);
+            }
+
+            char failure_details[1024]{};
+            std::snprintf(failure_details, sizeof(failure_details),
+                          "attempts=%d|item_ready=%d|hierarchy_ready=%d|progress_wait_attempts=%d|%s|%s", m_attempts,
+                          item_ready ? 1 : 0, hierarchy_ready ? 1 : 0, m_progress_wait_attempts, progress_details,
+                          hierarchy_details);
             m_pending = false;
             m_finished = true;
-            record("native-ui-failed", m_editor_kind, "load-progress-dialog-remained-visible-at-startup-deadline");
+            record("native-ui-failed", m_editor_kind, failure_details);
             return;
         }
 
@@ -578,12 +638,51 @@ class DeferredSmokeTimer final : public wxTimer
             if (class_name != wxT("wxProgressDialog") && class_name != wxT("wxGenericProgressDialog"))
                 continue;
 
+            wxString title;
+            if (auto* dialog = wxDynamicCast(window, wxDialog))
+                title = dialog->GetTitle();
+
+            wxString message;
+            int progress_value = -1;
+            int progress_range = -1;
+            for (wxWindowList::compatibility_iterator child_node = window->GetChildren().GetFirst(); child_node;
+                 child_node = child_node->GetNext()) {
+                wxWindow* child = child_node->GetData();
+                if (!child)
+                    continue;
+
+                if (auto* label = wxDynamicCast(child, wxStaticText)) {
+                    const wxString text = label->GetLabel();
+                    if (!text.empty()) {
+                        if (!message.empty())
+                            message += wxS(" / ");
+                        message += text;
+                    }
+                }
+
+                if (auto* gauge = wxDynamicCast(child, wxGauge)) {
+                    progress_value = gauge->GetValue();
+                    progress_range = gauge->GetRange();
+                }
+            }
+
+            title.Replace(wxS("|"), wxS("/"));
+            title.Replace(wxS("\r"), wxS(" "));
+            title.Replace(wxS("\n"), wxS(" "));
+            message.Replace(wxS("|"), wxS("/"));
+            message.Replace(wxS("\r"), wxS(" "));
+            message.Replace(wxS("\n"), wxS(" "));
+
             const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
             const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
+            const wxScopedCharBuffer title_utf8 = title.utf8_str();
+            const wxScopedCharBuffer message_utf8 = message.utf8_str();
             if (details && capacity > 0) {
-                std::snprintf(details, capacity, "class=%s|id=%d|name=%s|shown=1",
+                std::snprintf(details, capacity,
+                              "class=%s|id=%d|name=%s|title=%s|message=%s|value=%d|range=%d|shown=1",
                               class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
-                              name_utf8.data() ? name_utf8.data() : "");
+                              name_utf8.data() ? name_utf8.data() : "", title_utf8.data() ? title_utf8.data() : "",
+                              message_utf8.data() ? message_utf8.data() : "", progress_value, progress_range);
             }
             return true;
         }
@@ -629,6 +728,52 @@ class DeferredSmokeTimer final : public wxTimer
         return false;
     }
 
+    bool fixture_hierarchy_available(const KUA_EditorContext& context, char* details, size_t capacity) const
+    {
+        if (context.editor_kind != KUA_EDITOR_SCHEMATIC) {
+            if (details && capacity > 0)
+                std::snprintf(details, capacity, "root_sheets=-1|shared_screen=-1|nested_sheets=-1");
+            return false;
+        }
+
+        auto* frame = static_cast<SCH_EDIT_FRAME*>(context_window(runtime().host, &context));
+        SCH_SCREEN* root_screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
+        if (!root_screen) {
+            if (details && capacity > 0)
+                std::snprintf(details, capacity, "root_screen=0|root_sheets=0|shared_screen=0|nested_sheets=0");
+            return false;
+        }
+
+        std::vector<SCH_SHEET*> root_sheets;
+        for (SCH_ITEM* item : root_screen->Items().OfType(SCH_SHEET_T)) {
+            if (item)
+                root_sheets.push_back(static_cast<SCH_SHEET*>(item));
+        }
+
+        SCH_SCREEN* first_child_screen = root_sheets.size() > 0 ? root_sheets[0]->GetScreen() : nullptr;
+        SCH_SCREEN* second_child_screen = root_sheets.size() > 1 ? root_sheets[1]->GetScreen() : nullptr;
+        const bool shared_screen = first_child_screen && first_child_screen == second_child_screen;
+
+        std::vector<SCH_SHEET*> nested_sheets;
+        if (shared_screen) {
+            for (SCH_ITEM* item : first_child_screen->Items().OfType(SCH_SHEET_T)) {
+                if (item)
+                    nested_sheets.push_back(static_cast<SCH_SHEET*>(item));
+            }
+        }
+
+        const bool nested_screen_ready =
+            nested_sheets.size() == 1 && nested_sheets.front()->GetScreen() != nullptr;
+        if (details && capacity > 0) {
+            std::snprintf(details, capacity,
+                          "root_screen=1|root_sheets=%zu|shared_screen=%d|nested_sheets=%zu|nested_screen=%d",
+                          root_sheets.size(), shared_screen ? 1 : 0, nested_sheets.size(),
+                          nested_screen_ready ? 1 : 0);
+        }
+
+        return root_sheets.size() == 2 && shared_screen && nested_screen_ready;
+    }
+
     uint64_t m_editor_window{};
     uint32_t m_editor_kind{KUA_EDITOR_UNKNOWN};
     wxWeakRef<wxWindow> m_frame;
@@ -636,6 +781,7 @@ class DeferredSmokeTimer final : public wxTimer
     int m_attempts{};
     int m_progress_wait_attempts{};
     bool m_progress_wait_announced{};
+    std::chrono::steady_clock::time_point m_last_progress_sample{};
     bool m_pending{};
     bool m_finished{};
 };
