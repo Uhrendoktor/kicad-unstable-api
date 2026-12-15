@@ -91,7 +91,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = api_function_declarations()
-        self.assertEqual(len(declarations), 186)
+        self.assertEqual(len(declarations), 188)
 
         for type_name in CAPABILITY_TABLES:
             body = typedef_struct_body(source, type_name)
@@ -170,6 +170,21 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("g_host->editor->ui_action_get_count", source)
                     self.assertIn("g_host->editor->ui_action_get_descriptor", source)
                     self.assertNotIn("descriptor.struct_size", source)
+
+    def test_schematic_sheet_path_operations_are_editor_capabilities(self) -> None:
+        declarations = api_function_declarations()
+        self.assertIn("ui_schematic_get_sheet_path_count", declarations)
+        self.assertIn("ui_schematic_get_sheet_path_at", declarations)
+        for name in ("ui_schematic_get_sheet_path_count", "ui_schematic_get_sheet_path_at"):
+            table_name, body, prefix = declarations[name]
+            with self.subTest(operation=name):
+                self.assertEqual(table_name, "editor")
+                comment = preceding_doxygen_comment(body, len(prefix))
+                self.assertIn("Eeschema-only", comment)
+                self.assertIn("read-only", comment)
+        reference = REFERENCE.read_text(encoding="utf-8")
+        self.assertIn("host->editor->ui_schematic_get_sheet_path_count", reference)
+        self.assertIn("host->editor->ui_schematic_get_sheet_path_at", reference)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
