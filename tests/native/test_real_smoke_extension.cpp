@@ -553,7 +553,7 @@ class DeferredSmokeTimer final : public wxTimer
             if (m_last_progress_sample.time_since_epoch().count() == 0 ||
                 now - m_last_progress_sample >= std::chrono::seconds(1)) {
                 if (!m_stack_sampled) {
-                    char stack_details[1536]{};
+                    char stack_details[4096]{};
                     capture_progress_stack(stack_details, sizeof(stack_details));
                     record("native-ui-progress-stack", m_editor_kind, stack_details);
                     m_stack_sampled = true;
