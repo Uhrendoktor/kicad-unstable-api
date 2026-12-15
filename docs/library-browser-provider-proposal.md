@@ -52,6 +52,20 @@ These commands query and load entries from KiCad's existing library adapters. Th
 
 KUA can reuse these data requests after a KiCad-owned in-process handler dispatcher exists, translating the returned `Any` values into a bounded C DTO set. That is separate from the proposed provider service below, which requires unique provider/item identities, provider-owned search results, previews/actions and automatic cleanup when a provider or editor unloads.
 
+### A generic extension-service registry is not the native browser-provider API
+
+The generic extension-service registry proposed separately in [PR #103](https://github.com/Uhrendoktor/kicad-unstable-api/pull/103) solves extension-to-extension API discovery: a provider extension publishes a versioned callback table under a service ID, consumers find or observe availability, and the registry scopes registrations and borrowed API-table lifetime to extension owners. That mechanism can help two extensions discover one another's services, but it does not connect a provider to KiCad's native library browser.
+
+These are three different layers:
+
+| Mechanism | What it provides | What it does not provide |
+|---|---|---|
+| Existing native library KIAPI | Query/status/reload and serialized content for items in KiCad's configured library tables. | Arbitrary extension-owned records, provider registration or browser UI integration. |
+| Generic KUA extension-service registry (PR #103) | Versioned in-process callback-table discovery and availability notifications between loaded KUA extensions. | A KiCad-owned consumer in LIB_TREE, native chooser rows, common search presentation, native preview contexts or provider context actions. |
+| Required native library-browser provider service | KiCad-owned registration and lifecycle for provider records; search, result snapshots, native preview integration and context actions in the actual chooser/tree. | It should not define product-specific business policy or turn each extension into a native KiCad C++ object provider. |
+
+Even if the generic service registry is merged, it must not be used as evidence that the #31 native browser-provider bullet is implemented. A future design could use a generic service table as an internal transport between extension modules, but KiCad still needs an explicit, owned bridge from that table to the native browser's query/presentation/preview/action lifecycle. The native browser contract remains KiCad-owned; do not make LIB_TREE_MODEL_ADAPTER consume arbitrary service registrations directly or expose its model pointers.
+
 Pinned references: [common library handler registration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_libraries.cpp#L46-L65), [library names/status/reload/content queries](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/api/api_handler_libraries.cpp#L81-L525), [symbol adapter handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_sch_libraries.cpp), and [footprint adapter handler](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/api/api_handler_fp_libraries.cpp).
 
 ## 2. Proposed upstream provider API
