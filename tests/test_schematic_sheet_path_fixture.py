@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -54,6 +55,9 @@ class SchematicSheetPathFixtureTests(unittest.TestCase):
         ordered_block_start = smoke_extension.index("constexpr const char* expected_paths[]")
         ordered_block_end = smoke_extension.index("};", ordered_block_start)
         ordered_block = smoke_extension[ordered_block_start:ordered_block_end]
+        # C++ concatenates adjacent string literals; clang-format may split a long
+        # path across two source lines, so normalize those boundaries before checking.
+        ordered_block = re.sub(r'"\s*"', '', ordered_block)
         positions = [ordered_block.index(f'"{path}"') for path in expected_paths]
         self.assertEqual(positions, sorted(positions))
         # Pinned KiCad issue10926 page numbers are 1,2,3,4,4,5, then an empty
