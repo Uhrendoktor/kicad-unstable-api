@@ -29,8 +29,8 @@ class SchematicSheetPathFixtureTests(unittest.TestCase):
 
         nested_file = '(property "Sheetfile" "sheet_path_nested.kicad_sch"'
         self.assertEqual(shared.count(nested_file), 2)
-        self.assertIn(f'(uuid "{NESTED_A_UUID}")', shared)
-        self.assertIn(f'(uuid "{NESTED_B_UUID}")', shared)
+        self.assertIn(f"(uuid {NESTED_A_UUID})", shared)
+        self.assertIn(f"(uuid {NESTED_B_UUID})", shared)
 
         expected_nested_paths = (
             f'(path "/{ROOT_UUID}/{CHILD_A_UUID}/{NESTED_A_UUID}"',
