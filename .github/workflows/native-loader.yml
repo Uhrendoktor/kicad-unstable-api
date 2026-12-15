@@ -376,6 +376,9 @@ jobs:
         run: |
           python3 -m venv --system-site-packages "$RUNNER_TEMP/kua-venv"
           "$RUNNER_TEMP/kua-venv/bin/python" -m pip install .
+      - name: Run plugin unit tests
+        run: |
+          "$RUNNER_TEMP/kua-venv/bin/python" -m unittest discover -s tests -p "test_plugin_*.py" -v
       - name: Start an isolated headless Sway compositor and test graceful close
         shell: bash
         run: |
