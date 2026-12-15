@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "kicad_unstable_api/extension_api.h"
+
 class KIWAY;
 
 namespace kua::proxy_internal
