@@ -277,16 +277,16 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
         }
     }
 
-    const bool hierarchy_paths_valid = paths_valid && paths.size() == 7 && depth_counts[1] == 1 &&
-                                       depth_counts[2] == 2 && depth_counts[3] == 4;
+    const bool hierarchy_paths_valid =
+        paths_valid && paths.size() == 7 && depth_counts[1] == 1 && depth_counts[2] == 2 && depth_counts[3] == 4;
     char details[320]{};
     std::snprintf(details, sizeof(details),
                   "document_identity=%d|count_result=%d|path_count=%u|unique_paths=%zu|"
                   "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u",
-                  document_length == 36 ? 1 : 0, count_result, path_count, paths.size(),
-                  depth_counts[1], depth_counts[2], depth_counts[3]);
-    record(hierarchy_paths_valid ? "sheet-path-control-ready" : "sheet-path-control-failed",
-           context->editor_kind, details);
+                  document_length == 36 ? 1 : 0, count_result, path_count, paths.size(), depth_counts[1],
+                  depth_counts[2], depth_counts[3]);
+    record(hierarchy_paths_valid ? "sheet-path-control-ready" : "sheet-path-control-failed", context->editor_kind,
+           details);
     record(hierarchy_paths_valid ? "native-ui-ready" : "native-ui-failed", context->editor_kind, details);
 
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
