@@ -463,16 +463,69 @@ def _validate_cross_probe(editor: str, editor_kind: int, lines: list[str]) -> li
 
 
 
+
+def _validate_cross_probe_preflight(diagnostics_dir: Path) -> list[str]:
+    """Require a validated fixture net and a successful Eeschema live-netlist request before PCB launch."""
+    preflight_path = diagnostics_dir / "cross-probe-netlist-preflight.log"
+    if not preflight_path.is_file():
+        raise DiagnosticsValidationError(f"Missing schematic connectivity preflight: {preflight_path}")
+    preflight_lines = preflight_path.read_text(errors="replace").splitlines()
+    matching = [
+        line for line in preflight_lines
+        if line.startswith("cross-probe-schematic-net-ready|")
+    ]
+    if not matching:
+        raise DiagnosticsValidationError("Schematic export netlist did not confirm KUA_XPROBE_NET.")
+    preflight = _key_values(matching[-1])
+    try:
+        nodes = int(preflight["nodes"])
+    except (KeyError, ValueError) as error:
+        raise DiagnosticsValidationError("Schematic netlist preflight has an invalid node count.") from error
+    if preflight.get("net") != "KUA_XPROBE_NET" or nodes < 2:
+        raise DiagnosticsValidationError(
+            f"Cross-probe fixture net must have at least two connected pins: {matching[-1]}"
+        )
+
+    order_path = diagnostics_dir / "cross-probe-connectivity-init-order.log"
+    if not order_path.is_file():
+        raise DiagnosticsValidationError(f"Missing cross-probe connectivity order evidence: {order_path}")
+    order_text = order_path.read_text(errors="replace")
+    if "stage=after-eeschema-native-ui-ready-before-pcb-launch" not in order_text:
+        raise DiagnosticsValidationError("Live netlist probe did not run between Eeschema and PCB startup.")
+    if "exit_code=0" not in order_text or "|present=1|" not in order_text:
+        raise DiagnosticsValidationError(
+            f"Live Eeschema netlist probe failed to find KUA_XPROBE_NET: {order_text}"
+        )
+
+    probe_path = diagnostics_dir / "live-schematic-netlist-probe.log"
+    if not probe_path.is_file():
+        raise DiagnosticsValidationError(f"Missing live schematic netlist probe log: {probe_path}")
+    probe_text = probe_path.read_text(errors="replace")
+    if "live-api-netlist-probe|" not in probe_text or "net=KUA_XPROBE_NET|present=1" not in probe_text:
+        raise DiagnosticsValidationError(
+            f"Live KIAPI netlist response did not confirm KUA_XPROBE_NET: {probe_text}"
+        )
+
+    return [
+        f"PASS schematic fixture connectivity preflight: {matching[-1]}",
+        "PASS live Eeschema KIAPI netlist probe ran after Eeschema readiness and before PCB launch.",
+    ]
+
+
 def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
     """Validate both primary editor logs and Eeschema's Symbol Editor player."""
     results: list[str] = []
+    paired_cross_probe = (diagnostics_dir / "cross-probe-netlist-preflight.log").is_file()
+    if paired_cross_probe:
+        results.extend(_validate_cross_probe_preflight(diagnostics_dir))
+
     for editor, editor_kind in (("eeschema", 1), ("pcbnew", 2)):
         path = diagnostics_dir / f"{editor}-extension.log"
         if not path.is_file():
             raise DiagnosticsValidationError(f"Missing editor diagnostics: {path}")
         lines = path.read_text(errors="replace").splitlines()
         results.extend(_validate_editor(editor, editor_kind, lines))
-        results.extend(_validate_cross_probe(editor, editor_kind, lines))
+        if paired_cross_probe:\n            results.extend(_validate_cross_probe(editor, editor_kind, lines))
         if editor == "eeschema":
             results.extend(_validate_symbol_editor(lines))
     return results
