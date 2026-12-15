@@ -55,8 +55,8 @@ public:
      * initializer. It must remain valid while this wrapper is used.
      * @param window_handle Live KUA window handle representing a native
      * wxWindow owned by the current editor. Zero creates an empty wrapper.
-      * @example examples/cpp/wx_panel_extension.cpp
-    */
+     * @example examples/cpp/wx_panel_extension.cpp
+     */
     borrowed_wx_window(const KUA_HostApi* host, std::uint64_t window_handle) noexcept
         : m_windows(host ? host->windows : nullptr),
           m_window_handle(window_handle)
@@ -73,8 +73,8 @@ public:
      * @return Borrowed wxWindow pointer when the handle is live and the call
      * is made on the GUI thread; otherwise nullptr. The caller must not delete
      * or retain the pointer beyond the native window's lifetime.
-      * @example examples/cpp/wx_panel_extension.cpp
-    */
+     * @example examples/cpp/wx_panel_extension.cpp
+     */
     [[nodiscard]] wxWindow* get() const noexcept
     {
         if (!m_windows || !m_windows->ui_window_get_native_window || m_window_handle == 0)
@@ -88,8 +88,8 @@ public:
      *
      * @return The opaque editor-scoped KUA window token, or zero when empty.
      * This value does not expose a native pointer.
-      * @example examples/cpp/wx_panel_extension.cpp
-    */
+     * @example examples/cpp/wx_panel_extension.cpp
+     */
     [[nodiscard]] std::uint64_t handle() const noexcept
     {
         return m_window_handle;
@@ -100,8 +100,8 @@ public:
      *
      * @return True when a handle was supplied. This does not guarantee that
      * the native window is still alive; call get() to resolve and validate it.
-      * @example examples/cpp/wx_panel_extension.cpp
-    */
+     * @example examples/cpp/wx_panel_extension.cpp
+     */
     [[nodiscard]] explicit operator bool() const noexcept
     {
         return m_window_handle != 0 && m_windows != nullptr;
