@@ -547,8 +547,29 @@ def run_editor_pair(
                 )
                 _wait_for_paired_editor_events(entry, startup_events, timeout_seconds, "document/UI startup")
 
+                # Establish Eeschema live connectivity before the peer can send its
+                # first reverse HighlightNets request. GetSchematicNetlist may rebuild
+                # connectivity; this experiment tests whether doing so before
+                # HandleRemoteNetHighlight changes the result.
+                probe_executable = os.environ.get("KUA_LIVE_NETLIST_PROBE")
+                probe_order_log = diagnostics_dir / "cross-probe-connectivity-init-order.log"
+                if probe_executable:
+                    print("CROSS-PROBE CONNECTIVITY PRE-PROBE: before PCB launch")
+                    probe_result = _run_live_schematic_netlist_probe(Path(probe_executable), diagnostics_dir)
+                    probe_order_log.write_text(
+                        "stage=after-eeschema-native-ui-ready-before-pcb-launch|"
+                        f"exit_code={probe_result['exit_code']}\\n{probe_result['output']}",
+                        encoding="utf-8",
+                    )
+                else:
+                    probe_order_log.write_text(
+                        "stage=after-eeschema-native-ui-ready-before-pcb-launch|"
+                        "skipped=KUA_LIVE_NETLIST_PROBE_not_set\\n",
+                        encoding="utf-8",
+                    )
+
         # Both processes are now alive and have opened their fixtures. The first
-        # editor's timer is retrying until the second standalone IPC peer appears.
+        # editor timer is retrying until the second standalone IPC peer appears.
         ready_events = {
             entry["name"]: (
                 f"initialize|editor={entry['editor_kind']}|",
@@ -560,38 +581,9 @@ def run_editor_pair(
             for entry in entries
         }
 
-        # Capture receiver-side connectivity only after PCB has dispatched the
-        # reverse highlight request. The helper is a separate process and uses
-        # KIAPI's own GetOpenDocuments/GetSchematicNetlist commands; it never
-        # blocks Eeschema by calling its API synchronously from the GUI thread.
-        probe_state = {"attempted": False}
-        pcb_entry = next(entry for entry in entries if entry["name"] == "pcbnew")
-        reverse_dispatch = f"cross-probe-reverse-highlight-dispatched|editor={pcb_entry['editor_kind']}|"
-
-        def probe_live_netlist_once() -> None:
-            if probe_state["attempted"]:
-                return
-
-            pcb_log = pcb_entry["log_file"]
-            log_text = pcb_log.read_text(encoding="utf-8", errors="replace") if pcb_log.exists() else ""
-            if reverse_dispatch not in log_text:
-                return
-
-            probe_state["attempted"] = True
-            probe_executable = os.environ.get("KUA_LIVE_NETLIST_PROBE")
-            if not probe_executable:
-                (diagnostics_dir / "live-schematic-netlist-probe.log").write_text(
-                    "live-schematic-netlist-probe|skipped=KUA_LIVE_NETLIST_PROBE_not_set\n",
-                    encoding="utf-8",
-                )
-                return
-
-            _run_live_schematic_netlist_probe(Path(probe_executable), diagnostics_dir)
-
         for entry in entries:
             _wait_for_paired_editor_events(
-                entry, ready_events[entry["name"]], timeout_seconds, "paired cross-probe",
-                on_poll=probe_live_netlist_once,
+                entry, ready_events[entry["name"]], timeout_seconds, "paired cross-probe"
             )
 
         # The extension schedules graceful close only after each editor has
