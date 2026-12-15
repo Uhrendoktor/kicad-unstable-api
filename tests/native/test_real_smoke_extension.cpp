@@ -222,12 +222,93 @@ int initialize(const KUA_HostApi* host)
     return 1;
 }
 
+#if defined(KUA_SMOKE_WITH_WX)
+bool sheet_path_control_enabled()
+{
+    const char* value = std::getenv("KUA_SMOKE_SHEET_PATH_ONLY");
+    return value && std::strcmp(value, "1") == 0;
+}
+
+void run_sheet_path_control_smoke(const KUA_EditorContext* context)
+{
+    auto& state = runtime();
+    char document_uuid[64]{};
+    const int32_t document_length =
+        state.host->editor->ui_document_get_identity(context->editor_window, document_uuid, sizeof(document_uuid));
+    uint32_t path_count = std::numeric_limits<uint32_t>::max();
+    const int32_t count_result =
+        state.host->editor->ui_schematic_get_sheet_path_count(context->editor_window, document_uuid, &path_count);
+
+    std::vector<std::string> paths;
+    std::vector<uint32_t> depth_counts(4, 0);
+    bool paths_valid = document_length == 36 && count_result == 1 && path_count == 7;
+
+    for (uint32_t index = 0; paths_valid && index < path_count; ++index) {
+        char path_buffer[512]{};
+        const int32_t path_length = state.host->editor->ui_schematic_get_sheet_path_at(
+            context->editor_window, document_uuid, index, path_buffer, sizeof(path_buffer));
+        if (path_length <= 0 || path_length >= static_cast<int32_t>(sizeof(path_buffer)) ||
+            std::strlen(path_buffer) != static_cast<size_t>(path_length) || path_buffer[0] != '/') {
+            paths_valid = false;
+            break;
+        }
+
+        const std::string path(path_buffer);
+        const uint32_t depth = static_cast<uint32_t>(std::count(path.begin(), path.end(), '/'));
+        if (depth < 1 || depth > 3 || std::find(paths.begin(), paths.end(), path) != paths.end()) {
+            paths_valid = false;
+            break;
+        }
+
+        size_t segment_start = 1;
+        for (size_t position = 1; position <= path.size(); ++position) {
+            if (position == path.size() || path[position] == '/') {
+                if (position - segment_start != 36) {
+                    paths_valid = false;
+                    break;
+                }
+                segment_start = position + 1;
+            }
+        }
+
+        if (paths_valid) {
+            ++depth_counts[depth];
+            paths.push_back(path);
+        }
+    }
+
+    const bool hierarchy_paths_valid = paths_valid && paths.size() == 7 && depth_counts[1] == 1 &&
+                                       depth_counts[2] == 2 && depth_counts[3] == 4;
+    char details[320]{};
+    std::snprintf(details, sizeof(details),
+                  "document_identity=%d|count_result=%d|path_count=%u|unique_paths=%zu|"
+                  "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u",
+                  document_length == 36 ? 1 : 0, count_result, path_count, paths.size(),
+                  depth_counts[1], depth_counts[2], depth_counts[3]);
+    record(hierarchy_paths_valid ? "sheet-path-control-ready" : "sheet-path-control-failed",
+           context->editor_kind, details);
+    record(hierarchy_paths_valid ? "native-ui-ready" : "native-ui-failed", context->editor_kind, details);
+
+    const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
+    if (hierarchy_paths_valid && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
+        wxWeakRef<wxWindow> weak_frame(context_window(state.host, context));
+        schedule_graceful_exit(context->editor_kind, weak_frame);
+    }
+}
+#endif
+
 void run_window_smoke_now(const KUA_EditorContext* context)
 {
     if (!context || !context->editor_window)
         return;
 
     auto& state = runtime();
+#if defined(KUA_SMOKE_WITH_WX)
+    if (context->editor_kind == KUA_EDITOR_SCHEMATIC && sheet_path_control_enabled()) {
+        run_sheet_path_control_smoke(context);
+        return;
+    }
+#endif
     DocumentViewResult document_view = run_document_view_smoke(state, context);
     const ActionDescriptorSmokeResult actions = run_action_descriptor_smoke(state, document_view.frame_window);
     // Exercise the real quasi-modal Properties dialogs before other smoke
@@ -864,6 +945,22 @@ class DeferredSmokeTimer final : public wxTimer
                 if (item)
                     return true;
             }
+
+            if (sheet_path_control_enabled()) {
+                for (SCH_ITEM* item : screen->Items().OfType(SCH_SHEET_T)) {
+                    auto* sheet = item ? static_cast<SCH_SHEET*>(item) : nullptr;
+                    SCH_SCREEN* child_screen = sheet ? sheet->GetScreen() : nullptr;
+                    if (!child_screen)
+                        continue;
+
+                    for (SCH_ITEM* nested_item : child_screen->Items().OfType(SCH_SHEET_T)) {
+                        auto* nested_sheet = nested_item ? static_cast<SCH_SHEET*>(nested_item) : nullptr;
+                        SCH_SCREEN* nested_screen = nested_sheet ? nested_sheet->GetScreen() : nullptr;
+                        if (nested_screen && !nested_screen->Items().OfType(SCH_SYMBOL_T).empty())
+                            return true;
+                    }
+                }
+            }
         } else if (context.editor_kind == KUA_EDITOR_PCB) {
             auto* frame = static_cast<PCB_BASE_FRAME*>(context_window(runtime().host, &context));
             BOARD* board = frame ? frame->GetBoard() : nullptr;
@@ -907,7 +1004,21 @@ class DeferredSmokeTimer final : public wxTimer
             }
         }
 
-        const bool nested_screen_ready = nested_sheets.size() == 1 && nested_sheets.front()->GetScreen() != nullptr;
+        SCH_SCREEN* nested_child_screen = nullptr;
+        bool nested_screen_ready = nested_sheets.size() == 2;
+        for (SCH_SHEET* nested_sheet : nested_sheets) {
+            SCH_SCREEN* screen = nested_sheet ? nested_sheet->GetScreen() : nullptr;
+            if (!screen) {
+                nested_screen_ready = false;
+                continue;
+            }
+
+            if (!nested_child_screen)
+                nested_child_screen = screen;
+            else if (screen != nested_child_screen)
+                nested_screen_ready = false;
+        }
+
         if (details && capacity > 0) {
             std::snprintf(details, capacity,
                           "root_screen=1|root_sheets=%zu|shared_screen=%d|nested_sheets=%zu|nested_screen=%d",
