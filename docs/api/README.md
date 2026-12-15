@@ -30,6 +30,12 @@ The native extension ABI remains a C interface, but an IPC Python add-on can use
 The repository includes a CMake helper that builds the module, generates the
 identity header from `kua-plugin.toml`, and selects the platform-native suffix:
 
+A complete C11 example using the canvas input and geometric candidate-query
+callbacks is available in the
+[C11 canvas candidate inspector](../../examples/c/canvas-candidate-inspector/README.md).
+It deliberately reports geometric candidates only; it does not claim exact
+visible/topmost hover identity.
+
 ```cmake
 include(/path/to/kicad-unstable-api/cmake/KuaExtension.cmake)
 kua_add_extension(example_kua_extension SOURCES example_kua_extension.c)
