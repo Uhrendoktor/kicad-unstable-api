@@ -557,7 +557,8 @@ class DeferredSmokeTimer final : public wxTimer
                     continue;
 
                 const wxClassInfo* info = window->GetClassInfo();
-                const wxScopedCharBuffer class_utf8 = info ? info->GetClassName().utf8_str() : wxScopedCharBuffer();
+                const wxString class_name = info ? wxString(info->GetClassName()) : wxString();
+                const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
                 const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
                 auto* dialog = wxDynamicCast(window, wxDialog);
                 char window_details[320]{};
@@ -574,7 +575,8 @@ class DeferredSmokeTimer final : public wxTimer
             wxWindow* focus = wxWindow::FindFocus();
             if (focus) {
                 const wxClassInfo* info = focus->GetClassInfo();
-                const wxScopedCharBuffer class_utf8 = info ? info->GetClassName().utf8_str() : wxScopedCharBuffer();
+                const wxString class_name = info ? wxString(info->GetClassName()) : wxString();
+                const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
                 const wxScopedCharBuffer name_utf8 = focus->GetName().utf8_str();
                 char focus_details[256]{};
                 std::snprintf(focus_details, sizeof(focus_details), "class=%s|id=%d|name=%s|shown=%d|enabled=%d",
