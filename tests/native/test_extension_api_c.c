@@ -19,6 +19,12 @@ _Static_assert(sizeof(KUA_GraphicsApi) >= sizeof(void*),
 _Static_assert(sizeof(KUA_WindowsApi) >= sizeof(void*), "Windows capability must have a fixed C function-table layout");
 _Static_assert(offsetof(KUA_EditorApi, ui_document_get_item_bounds) > offsetof(KUA_EditorApi, ui_action_get_descriptor),
                "Document bounds must be appended to the editor capability");
+_Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at) >
+                   offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count),
+               "Indexed sheet path lookup must follow the count operation");
+_Static_assert(offsetof(KUA_EditorApi, ui_board_get_item_counts) >
+                   offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at),
+               "Sheet path snapshot operations must precede PCB item counts");
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
