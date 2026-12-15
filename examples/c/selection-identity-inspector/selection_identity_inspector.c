@@ -70,7 +70,8 @@ static int initialize(const KUA_HostApi* host)
         !host->windows->ui_window_unobserve || !host->editor || !host->editor->ui_document_get_identity ||
         !host->editor->ui_selection_get_count || !host->editor->ui_selection_get_item_identity ||
         !host->editor->ui_selection_get_item_bounds || !host->editor->ui_document_get_item_bounds ||
-        !host->editor->ui_selection_observe || !host->editor->ui_selection_unobserve) {
+        !host->editor->ui_document_get_builtin_field_value || !host->editor->ui_selection_observe ||
+        !host->editor->ui_selection_unobserve) {
         return 0;
     }
 
@@ -215,6 +216,19 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
             log_message(1, message);
         } else {
             log_message(2, "document-bounds: UUID-resolved bounds were unavailable for a selected item");
+        }
+
+        // Built-in field snapshots are available for placed schematic symbols and PCB footprints.
+        // Unsupported item kinds and absent fields return zero with found=0.
+        int32_t field_found = 0;
+        char field_value[256] = {0};
+        const int32_t field_length = g_host->editor->ui_document_get_builtin_field_value(
+            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, KUA_UI_DOCUMENT_FIELD_VALUE, &field_found,
+            field_value, (uint32_t)sizeof(field_value));
+        if (field_length >= 0 && field_found == 1) {
+            (void)snprintf(message, sizeof(message), "document-field-value: editor=%u item=%s raw_value=%s length=%d",
+                           (unsigned int)watch->editor_kind, item_uuid, field_value, (int)field_length);
+            log_message(1, message);
         }
     }
 }
