@@ -192,18 +192,18 @@ int main(void)
     extension.initialize = test_initialize;
 
     if (extension.initialize(&host) != 1) {
-        (void)fprintf(stderr, "c_extension_api_header: extension initialize failed\\n");
+        (void)fprintf(stderr, "c_extension_api_header: extension initialize failed\n");
         return 1;
     }
 
     host.core->log(3, "C11 capability-table test");
     if (!g_log_called) {
-        (void)fprintf(stderr, "c_extension_api_header: core log callback was not invoked\\n");
+        (void)fprintf(stderr, "c_extension_api_header: core log callback was not invoked\n");
         return 2;
     }
 
     if (editor.editor_kind != KUA_EDITOR_SCHEMATIC || editor.editor_window != UINT64_C(0x1020304050607080)) {
-        (void)fprintf(stderr, "c_extension_api_header: editor context fields mismatch\\n");
+        (void)fprintf(stderr, "c_extension_api_header: editor context fields mismatch\n");
         return 3;
     }
 
@@ -211,7 +211,7 @@ int main(void)
         host.editor->ui_project_get_net_class_count == NULL || host.editor->ui_project_get_net_class_name == NULL ||
         host.editor->ui_project_get_net_class_properties == NULL ||
         host.graphics != &graphics_api || host.graphics->ui_canvas_query_unique_item_candidate == NULL) {
-        (void)fprintf(stderr, "c_extension_api_header: capability table pointer missing\\n");
+        (void)fprintf(stderr, "c_extension_api_header: capability table pointer missing\n");
         return 4;
     }
     {
@@ -233,7 +233,7 @@ int main(void)
             default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000) {
             (void)fprintf(stderr,
                           "c_extension_api_header: net-class snapshot mismatch count=%d default-name=%d named-name=%d "
-                          "default-props=%d named-props=%d is-default=%d/%d clearance=%d/%d\\n",
+                          "default-props=%d named-props=%d is-default=%d/%d clearance=%d/%d\n",
                           net_class_count, default_name_length, named_name_length, default_properties_result,
                           named_properties_result, default_class.is_default, named_class.is_default,
                           default_class.clearance_iu, named_class.clearance_iu);
