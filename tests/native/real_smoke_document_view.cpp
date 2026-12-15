@@ -15,6 +15,7 @@
 #include <pcb_shape.h>
 #else
 #include <sch_edit_frame.h>
+#include <sch_field.h>
 #include <sch_screen.h>
 #include <sch_sheet.h>
 #include <sch_sheet_path.h>
@@ -99,7 +100,9 @@ bool collect_native_schematic_paths(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_
         if (!child_sheet)
             continue;
 
-        if (child_sheet->GetFileName() == parent_sheet->GetFileName())
+        const SCH_FIELD* child_file_field = FindField(child_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        const SCH_FIELD* parent_file_field = FindField(parent_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        if (child_file_field && parent_file_field && child_file_field->GetText() == parent_file_field->GetText())
             continue;
 
         KIID_PATH full_path = parent_path;

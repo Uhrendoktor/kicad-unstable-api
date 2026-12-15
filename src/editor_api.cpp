@@ -16,6 +16,7 @@
 #else
 #include <schematic.h>
 #include <sch_item.h>
+#include <sch_field.h>
 #include <sch_line.h>
 #include <sch_screen.h>
 #include <sch_sheet.h>
@@ -394,7 +395,11 @@ bool collect_schematic_sheet_path_entries(SCH_SHEET* parent_sheet, SCH_SCREEN* p
             continue;
 
         // Match SCH_SHEET_LIST::BuildSheetList()'s direct self-recursion guard.
-        if (child_sheet->GetFileName() == parent_sheet->GetFileName())
+        // SCH_SHEET::GetFileName() calls its non-exported GetField(FIELD_T);
+        // read the same mandatory field through the inline field-vector API.
+        const SCH_FIELD* child_file_field = FindField(child_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        const SCH_FIELD* parent_file_field = FindField(parent_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        if (child_file_field && parent_file_field && child_file_field->GetText() == parent_file_field->GetText())
             continue;
 
         KIID_PATH full_path = parent_path;
