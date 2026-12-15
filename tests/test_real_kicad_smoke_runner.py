@@ -60,6 +60,23 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 check=False,
             )
 
+    def test_live_netlist_probe_records_launch_failure_without_throwing(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            executable = root / "missing-probe"
+            diagnostics = root / "diagnostics"
+            diagnostics.mkdir()
+
+            with mock.patch.object(
+                smoke_real_kicad.subprocess, "run", side_effect=FileNotFoundError("probe executable missing")
+            ):
+                result = smoke_real_kicad._run_live_schematic_netlist_probe(executable, diagnostics)
+
+            self.assertEqual(result["exit_code"], -1)
+            evidence = Path(result["evidence_path"]).read_text(encoding="utf-8")
+            self.assertIn("launch_error=FileNotFoundError", evidence)
+            self.assertIn("probe executable missing", evidence)
+
     def test_help_is_available_without_editor_installation(self) -> None:
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--help"],
