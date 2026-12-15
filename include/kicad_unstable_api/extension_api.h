@@ -3235,7 +3235,7 @@ typedef struct KUA_HostApi
      * calling-thread violation.
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
-                                               char* buffer, uint32_t capacity);
+                                              char* buffer, uint32_t capacity);
 } KUA_HostApi;
 
 /**
