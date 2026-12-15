@@ -188,7 +188,7 @@ static int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEve
     int32_t result;
 
     if (!watch || !watch->active || !g_host || editor_frame != watch->editor_frame || !event ||
-        event->struct_size < sizeof(*event) || event->event_kind != KUA_UI_CANVAS_POINTER_MOVE) {
+        event->event_kind != KUA_UI_CANVAS_POINTER_MOVE) {
         return 0;
     }
 
