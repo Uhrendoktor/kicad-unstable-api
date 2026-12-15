@@ -89,6 +89,8 @@ jobs:
         run: cmake --build build --config Release --parallel
       - name: Test KIFACE adapter forwarding and extension ABI
         run: ctest --test-dir build -C Release --output-on-failure
+      - name: Install Python package dependencies
+        run: python -m pip install .
       - name: Test installer transaction
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
@@ -319,7 +321,9 @@ jobs:
             kua_extension_api_c_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test \
             kua_callback_guard_test kua_kiface_adapter_test kua_module_loader_test --parallel
           ctest --test-dir build/smoke-extension -C Release --output-on-failure
-          python3 -m unittest discover -s tests -p "test_*.py" -v
+          python3 -m venv "$RUNNER_TEMP/kua-venv"
+          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install .
+          "$RUNNER_TEMP/kua-venv/bin/python" -m unittest discover -s tests -p "test_*.py" -v
           echo "Smoke extension and ABI test compilation seconds: $(($(date +%s) - start))"
 
       # Exercise native APIs and graceful KIFACE teardown in both real editors.
@@ -327,7 +331,7 @@ jobs:
         env:
           KUA_SMOKE_LD_DEBUG: "1"
         run: |
-          xvfb-run -a -s "-screen 0 1920x1080x24" python3 tools/smoke_real_kicad.py \
+          xvfb-run -a -s "-screen 0 1920x1080x24" "$RUNNER_TEMP/kua-venv/bin/python" tools/smoke_real_kicad.py \
             --eeschema-install-dir "$KUA_EESCHEMA_INSTALL_DIR" \
             --pcbnew-install-dir "$KUA_PCBNEW_INSTALL_DIR" \
             --proxy-dir build/real-kicad \
@@ -342,7 +346,7 @@ jobs:
             --shutdown-timeout 45
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
-        run: python3 tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
+        run: "$RUNNER_TEMP/kua-venv/bin/python" tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
       - name: Report versions and compile timings
         if: always()
         run: |
