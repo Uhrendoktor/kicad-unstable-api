@@ -294,6 +294,12 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
         }
     }
 
+    for (size_t index = 0; index < paths.size(); ++index) {
+        char path_details[512]{};
+        std::snprintf(path_details, sizeof(path_details), "index=%zu|path=%s", index, paths[index].c_str());
+        record("sheet-path-control-item", context->editor_kind, path_details);
+    }
+
     bool ordered_paths_match =
         paths_valid && paths.size() == sizeof(expected_paths) / sizeof(expected_paths[0]);
     for (size_t index = 0; ordered_paths_match && index < paths.size(); ++index)

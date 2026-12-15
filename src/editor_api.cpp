@@ -466,8 +466,12 @@ bool build_schematic_sheet_path_snapshot(SCH_SHEET* root_sheet, const std::strin
     // The active sheet is the entry in SCHEMATIC::m_topLevelSheets that owns the
     // current sheet path. SCHEMATIC::Hierarchy() aggregates all top-level roots;
     // this API intentionally returns only the active root document's subtree.
-    const KIID_PATH empty_parent_path;
-    const wxString root_page_number = get_schematic_sheet_page_number(root_sheet, empty_parent_path);
+    // Modern (2022-11-10+) root (sheet_instances (path "/")) records are
+    // stored by SCH_SHEET_PATH::SetPageNumber() against the virtual nil-UUID
+    // root parent, not an empty parent path.
+    KIID_PATH root_parent_path;
+    root_parent_path.push_back(niluuid);
+    const wxString root_page_number = get_schematic_sheet_page_number(root_sheet, root_parent_path);
     emitted_paths.insert(root_path.AsString().ToStdString());
     entries.push_back({root_path, root_page_number, traversal_order++});
 
