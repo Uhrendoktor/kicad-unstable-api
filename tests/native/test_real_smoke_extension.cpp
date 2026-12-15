@@ -356,13 +356,12 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
             }
         }
 
-        const bool shared_screen_match = shared_screen_a && shared_screen_a == shared_screen_b &&
-                                         nested_screen && nested_sheet;
-        const wxScopedCharBuffer native_class_utf8 = native_symbol ? native_symbol->GetClass().utf8_str()
-                                                                    : wxScopedCharBuffer();
+        const bool shared_screen_match =
+            shared_screen_a && shared_screen_a == shared_screen_b && nested_screen && nested_sheet;
+        const wxScopedCharBuffer native_class_utf8 =
+            native_symbol ? native_symbol->GetClass().utf8_str() : wxScopedCharBuffer();
         const std::string native_class = native_class_utf8.data() ? native_class_utf8.data() : "";
-        const std::string native_item_uuid =
-            native_symbol ? native_symbol->m_Uuid.AsStdString() : std::string();
+        const std::string native_item_uuid = native_symbol ? native_symbol->m_Uuid.AsStdString() : std::string();
         const BOX2I native_bounds = native_symbol ? native_symbol->GetBoundingBox() : BOX2I();
         const int32_t native_has_bounds = native_symbol && native_bounds.IsValid() ? 1 : 0;
         const double native_left = native_has_bounds ? static_cast<double>(native_bounds.GetLeft()) : 0.0;
@@ -372,9 +371,8 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
 
         char active_path_before[512]{};
         char active_path_after[512]{};
-        const int32_t active_path_before_length =
-            state.host->editor->ui_schematic_get_current_sheet_path(context->editor_window, active_path_before,
-                                                                     sizeof(active_path_before));
+        const int32_t active_path_before_length = state.host->editor->ui_schematic_get_current_sheet_path(
+            context->editor_window, active_path_before, sizeof(active_path_before));
         const int32_t selection_before = state.host->editor->ui_selection_get_count(context->editor_window);
         const int32_t modified_before = state.host->editor->ui_document_is_modified(context->editor_window);
 
@@ -383,25 +381,23 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
         const int32_t class_a_length =
             native_item_uuid.empty()
                 ? -1
-                : state.host->editor->ui_document_get_item_class(context->editor_window, document_uuid,
-                                                                  paths[3].c_str(), native_item_uuid.c_str(), nullptr, 0);
-        const int32_t class_a_read =
-            native_item_uuid.empty()
-                ? -1
-                : state.host->editor->ui_document_get_item_class(context->editor_window, document_uuid,
-                                                                  paths[3].c_str(), native_item_uuid.c_str(),
-                                                                  class_a, sizeof(class_a));
+                : state.host->editor->ui_document_get_item_class(
+                      context->editor_window, document_uuid, paths[3].c_str(), native_item_uuid.c_str(), nullptr, 0);
+        const int32_t class_a_read = native_item_uuid.empty()
+                                         ? -1
+                                         : state.host->editor->ui_document_get_item_class(
+                                               context->editor_window, document_uuid, paths[3].c_str(),
+                                               native_item_uuid.c_str(), class_a, sizeof(class_a));
         const int32_t class_b_length =
             native_item_uuid.empty()
                 ? -1
-                : state.host->editor->ui_document_get_item_class(context->editor_window, document_uuid,
-                                                                  paths[6].c_str(), native_item_uuid.c_str(), nullptr, 0);
-        const int32_t class_b_read =
-            native_item_uuid.empty()
-                ? -1
-                : state.host->editor->ui_document_get_item_class(context->editor_window, document_uuid,
-                                                                  paths[6].c_str(), native_item_uuid.c_str(),
-                                                                  class_b, sizeof(class_b));
+                : state.host->editor->ui_document_get_item_class(
+                      context->editor_window, document_uuid, paths[6].c_str(), native_item_uuid.c_str(), nullptr, 0);
+        const int32_t class_b_read = native_item_uuid.empty()
+                                         ? -1
+                                         : state.host->editor->ui_document_get_item_class(
+                                               context->editor_window, document_uuid, paths[6].c_str(),
+                                               native_item_uuid.c_str(), class_b, sizeof(class_b));
         const bool class_matches =
             !native_class.empty() && class_a_length == static_cast<int32_t>(native_class.size()) &&
             class_a_read == class_a_length && std::string(class_a) == native_class &&
@@ -411,18 +407,16 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
         double bounds_left_a = -1.0, bounds_top_a = -1.0, bounds_right_a = -1.0, bounds_bottom_a = -1.0;
         int32_t bounds_has_b = -1;
         double bounds_left_b = -1.0, bounds_top_b = -1.0, bounds_right_b = -1.0, bounds_bottom_b = -1.0;
-        const int32_t bounds_a = native_item_uuid.empty()
-                                     ? -1
-                                     : state.host->editor->ui_document_get_item_bounds(
-                                           context->editor_window, document_uuid, paths[3].c_str(),
-                                           native_item_uuid.c_str(), &bounds_has_a, &bounds_left_a, &bounds_top_a,
-                                           &bounds_right_a, &bounds_bottom_a);
-        const int32_t bounds_b = native_item_uuid.empty()
-                                     ? -1
-                                     : state.host->editor->ui_document_get_item_bounds(
-                                           context->editor_window, document_uuid, paths[6].c_str(),
-                                           native_item_uuid.c_str(), &bounds_has_b, &bounds_left_b, &bounds_top_b,
-                                           &bounds_right_b, &bounds_bottom_b);
+        const int32_t bounds_a = native_item_uuid.empty() ? -1
+                                                          : state.host->editor->ui_document_get_item_bounds(
+                                                                context->editor_window, document_uuid, paths[3].c_str(),
+                                                                native_item_uuid.c_str(), &bounds_has_a, &bounds_left_a,
+                                                                &bounds_top_a, &bounds_right_a, &bounds_bottom_a);
+        const int32_t bounds_b = native_item_uuid.empty() ? -1
+                                                          : state.host->editor->ui_document_get_item_bounds(
+                                                                context->editor_window, document_uuid, paths[6].c_str(),
+                                                                native_item_uuid.c_str(), &bounds_has_b, &bounds_left_b,
+                                                                &bounds_top_b, &bounds_right_b, &bounds_bottom_b);
         const bool bounds_match =
             bounds_a == 1 && bounds_b == 1 && bounds_has_a == native_has_bounds && bounds_has_b == native_has_bounds &&
             bounds_left_a == native_left && bounds_top_a == native_top && bounds_right_a == native_right &&
@@ -431,12 +425,11 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
 
         // A valid but unrelated root-sheet path must report not-found, preserving every output.
         char untouched_class[128] = "sheet-item-query-sentinel";
-        const int32_t class_not_found =
-            native_item_uuid.empty()
-                ? -1
-                : state.host->editor->ui_document_get_item_class(context->editor_window, document_uuid,
-                                                                  paths[0].c_str(), native_item_uuid.c_str(),
-                                                                  untouched_class, sizeof(untouched_class));
+        const int32_t class_not_found = native_item_uuid.empty()
+                                            ? -1
+                                            : state.host->editor->ui_document_get_item_class(
+                                                  context->editor_window, document_uuid, paths[0].c_str(),
+                                                  native_item_uuid.c_str(), untouched_class, sizeof(untouched_class));
         int32_t missing_has_bounds = 61;
         double missing_left = 62.0, missing_top = 63.0, missing_right = 64.0, missing_bottom = 65.0;
         const int32_t bounds_not_found =
@@ -447,27 +440,24 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
                       &missing_has_bounds, &missing_left, &missing_top, &missing_right, &missing_bottom);
 
         char invalid_class[128] = "invalid-sheet-query-sentinel";
-        const int32_t invalid_sheet_class =
-            state.host->editor->ui_document_get_item_class(context->editor_window, document_uuid,
-                                                           "not-a-sheet-path", native_item_uuid.c_str(),
-                                                           invalid_class, sizeof(invalid_class));
+        const int32_t invalid_sheet_class = state.host->editor->ui_document_get_item_class(
+            context->editor_window, document_uuid, "not-a-sheet-path", native_item_uuid.c_str(), invalid_class,
+            sizeof(invalid_class));
         int32_t invalid_has_bounds = 71;
         double invalid_left = 72.0, invalid_top = 73.0, invalid_right = 74.0, invalid_bottom = 75.0;
-        const int32_t invalid_sheet_bounds =
-            state.host->editor->ui_document_get_item_bounds(
-                context->editor_window, document_uuid, "not-a-sheet-path", native_item_uuid.c_str(),
-                &invalid_has_bounds, &invalid_left, &invalid_top, &invalid_right, &invalid_bottom);
+        const int32_t invalid_sheet_bounds = state.host->editor->ui_document_get_item_bounds(
+            context->editor_window, document_uuid, "not-a-sheet-path", native_item_uuid.c_str(), &invalid_has_bounds,
+            &invalid_left, &invalid_top, &invalid_right, &invalid_bottom);
 
         const int32_t selection_after = state.host->editor->ui_selection_get_count(context->editor_window);
         const int32_t modified_after = state.host->editor->ui_document_is_modified(context->editor_window);
-        const int32_t active_path_after_length =
-            state.host->editor->ui_schematic_get_current_sheet_path(context->editor_window, active_path_after,
-                                                                     sizeof(active_path_after));
-        const bool read_only_unchanged =
-            selection_before >= 0 && selection_after == selection_before &&
-            modified_before >= 0 && modified_after == modified_before &&
-            active_path_before_length > 0 && active_path_after_length == active_path_before_length &&
-            std::string(active_path_before) == active_path_after;
+        const int32_t active_path_after_length = state.host->editor->ui_schematic_get_current_sheet_path(
+            context->editor_window, active_path_after, sizeof(active_path_after));
+        const bool read_only_unchanged = selection_before >= 0 && selection_after == selection_before &&
+                                         modified_before >= 0 && modified_after == modified_before &&
+                                         active_path_before_length > 0 &&
+                                         active_path_after_length == active_path_before_length &&
+                                         std::string(active_path_before) == active_path_after;
         const bool non_active_path_queried =
             active_path_before_length > 0 &&
             (std::string(active_path_before) != paths[3] && std::string(active_path_before) != paths[6]);
@@ -479,15 +469,15 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
             invalid_has_bounds == 71 && invalid_left == 72.0 && invalid_top == 73.0 && invalid_right == 74.0 &&
             invalid_bottom == 75.0;
 
-        sheet_item_queries_ok = shared_screen_match && native_symbol && non_active_path_queried &&
-                                class_matches && bounds_match && not_found_and_invalids && read_only_unchanged;
+        sheet_item_queries_ok = shared_screen_match && native_symbol && non_active_path_queried && class_matches &&
+                                bounds_match && not_found_and_invalids && read_only_unchanged;
         std::snprintf(sheet_item_query_details, sizeof(sheet_item_query_details),
                       "shared_screen=%d|symbol=%d|non_active_path=%d|class=%d|bounds=%d|not_found=%d|"
                       "invalid_path=%d|read_only=%d|item_uuid=%s|path_a=%s|path_b=%s",
                       shared_screen_match ? 1 : 0, native_symbol ? 1 : 0, non_active_path_queried ? 1 : 0,
                       class_matches ? 1 : 0, bounds_match ? 1 : 0, not_found_and_invalids ? 1 : 0,
-                      invalid_sheet_class == -1 && invalid_sheet_bounds == -1 ? 1 : 0,
-                      read_only_unchanged ? 1 : 0, native_item_uuid.c_str(), paths[3].c_str(), paths[6].c_str());
+                      invalid_sheet_class == -1 && invalid_sheet_bounds == -1 ? 1 : 0, read_only_unchanged ? 1 : 0,
+                      native_item_uuid.c_str(), paths[3].c_str(), paths[6].c_str());
     }
 
     char details[640]{};
