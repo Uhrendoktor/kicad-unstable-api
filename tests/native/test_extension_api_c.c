@@ -28,6 +28,13 @@ _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) 
                "Canvas candidate lookup must be appended to the graphics capability");
 
 
+_Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count) >
+                   offsetof(KUA_EditorApi, ui_document_get_item_bounds),
+               "Sheet path count must append to the editor capability");
+_Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at) >
+                   offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count),
+               "Sheet path lookup must follow sheet path count");
+
 static int32_t test_document_get_item_bounds(uint64_t editor_frame, const char* document_uuid,
                                                   const char* sheet_path, const char* item_uuid,
                                                   int32_t* has_bounds, double* left, double* top,
