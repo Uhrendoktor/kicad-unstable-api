@@ -515,49 +515,49 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         // Keep the smoke read-only and avoid a non-exported KIFACE method call.
         if (native_schematic->HasHierarchy()) {
             const SCH_SHEET_LIST native_hierarchy = native_schematic->Hierarchy();
-        native_sheet_paths = native_hierarchy.GetPaths();
+            native_sheet_paths = native_hierarchy.GetPaths();
 
-        size_t root_path_count = 0;
-        size_t shared_child_path_count = 0;
-        size_t nested_child_path_count = 0;
-        SCH_SCREEN* shared_child_screen = nullptr;
-        bool shared_child_screen_matches = true;
+            size_t root_path_count = 0;
+            size_t shared_child_path_count = 0;
+            size_t nested_child_path_count = 0;
+            SCH_SCREEN* shared_child_screen = nullptr;
+            bool shared_child_screen_matches = true;
 
-        for (const SCH_SHEET_PATH& native_path : native_hierarchy) {
-            if (native_path.size() == 1) {
-                ++root_path_count;
-            } else if (native_path.size() == 2) {
-                ++shared_child_path_count;
-                SCH_SCREEN* path_screen = native_path.LastScreen();
+            for (const SCH_SHEET_PATH& native_path : native_hierarchy) {
+                if (native_path.size() == 1) {
+                    ++root_path_count;
+                } else if (native_path.size() == 2) {
+                    ++shared_child_path_count;
+                    SCH_SCREEN* path_screen = native_path.LastScreen();
 
-                if (!shared_child_screen)
-                    shared_child_screen = path_screen;
-                else if (path_screen != shared_child_screen)
-                    shared_child_screen_matches = false;
-            } else if (native_path.size() == 3) {
-                ++nested_child_path_count;
+                    if (!shared_child_screen)
+                        shared_child_screen = path_screen;
+                    else if (path_screen != shared_child_screen)
+                        shared_child_screen_matches = false;
+                } else if (native_path.size() == 3) {
+                    ++nested_child_path_count;
+                }
             }
-        }
 
-        // Two different sheet symbols load the same child file, whose one nested
-        // sheet is consequently represented by two distinct full paths as well.
-        shared_sheet_hierarchy_fixture_ok =
-            native_sheet_paths.size() == 5 && root_path_count == 1 && shared_child_path_count == 2 &&
-            nested_child_path_count == 2 && shared_child_screen && shared_child_screen_matches;
+            // Two different sheet symbols load the same child file, whose one nested
+            // sheet is consequently represented by two distinct full paths as well.
+            shared_sheet_hierarchy_fixture_ok = native_sheet_paths.size() == 5 && root_path_count == 1 &&
+                                                shared_child_path_count == 2 && nested_child_path_count == 2 &&
+                                                shared_child_screen && shared_child_screen_matches;
 
-        native_sheet_paths_match =
-            sheet_path_count == native_sheet_paths.size() && shared_sheet_hierarchy_fixture_ok;
+            native_sheet_paths_match =
+                sheet_path_count == native_sheet_paths.size() && shared_sheet_hierarchy_fixture_ok;
 
-        for (size_t i = 0; native_sheet_paths_match && i < native_sheet_paths.size(); ++i) {
-            char native_path[4096]{};
-            const int32_t native_path_length =
-                state.host->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(),
-                                                           static_cast<uint32_t>(i), native_path, sizeof(native_path));
-            const wxScopedCharBuffer expected_utf8 = native_sheet_paths[i].AsString().utf8_str();
-            const std::string expected_path = expected_utf8.data() ? expected_utf8.data() : "";
-            native_sheet_paths_match = native_path_length == static_cast<int32_t>(expected_path.size()) &&
-                                       std::string(native_path) == expected_path;
-        }
+            for (size_t i = 0; native_sheet_paths_match && i < native_sheet_paths.size(); ++i) {
+                char native_path[4096]{};
+                const int32_t native_path_length = state.host->ui_schematic_get_sheet_path_at(
+                    frame_window, expected_document_uuid.c_str(), static_cast<uint32_t>(i), native_path,
+                    sizeof(native_path));
+                const wxScopedCharBuffer expected_utf8 = native_sheet_paths[i].AsString().utf8_str();
+                const std::string expected_path = expected_utf8.data() ? expected_utf8.data() : "";
+                native_sheet_paths_match = native_path_length == static_cast<int32_t>(expected_path.size()) &&
+                                           std::string(native_path) == expected_path;
+            }
         }
     }
 #endif
@@ -762,7 +762,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                                      document_summary_invalids_ok && item_class_lookup_ok && item_bounds_lookup_ok;
     char document_summary_details[1280]{};
     std::snprintf(document_summary_details, sizeof(document_summary_details),
-                  "sheet_path=%d|sheet_paths=%d|sheet_path_fixture=%d|sheet_path_count=%u|sheet_path_length=%d|sheet_path_entries=%d|"
+                  "sheet_path=%d|sheet_paths=%d|sheet_path_fixture=%d|sheet_path_count=%u|sheet_path_length=%d|sheet_"
+                  "path_entries=%d|"
                   "sheet_path_invalids=%d|board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
                   "length=%d|read=%d|truncated=%d|missing=%d|malformed=%d|wrong_document=%d|wrong_sheet=%d|"
                   "invalid_handle=%d|invalid_buffer=%d|invalids=%d|item_bounds=%d|bounds_has=%d|bounds_left=%.0f|"
