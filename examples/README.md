@@ -33,3 +33,5 @@ installation while testing.
 CI compiles the C11 example in the native test configuration and compiles the C++ example in the exact KiCad wxWidgets configuration before running the live-editor smoke.
 
 - [C11 sheet paths](c/schematic-sheet-paths/README.md): enumerate native Eeschema sheet-instance path snapshots.
+
+- [C11 project net-class inspector](c/project-netclass-inspector/README.md): read copied project net-class names and explicit IU dimensions without exposing native settings pointers or writing project state.
