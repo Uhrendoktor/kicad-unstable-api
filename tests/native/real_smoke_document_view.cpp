@@ -33,9 +33,11 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
 {
     bool native_item_found = false;
     bool native_datasheet_found = false;
+    bool native_footprint_field_found = false;
     std::string item_uuid;
     std::string expected_value;
     std::string expected_datasheet;
+    std::string expected_footprint_field;
 
 #if defined(KUA_SMOKE_WITH_WX)
     if (context && context->editor_kind == KUA_EDITOR_PCB) {
@@ -87,6 +89,11 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                         const wxScopedCharBuffer utf8 = field.EDA_TEXT::GetText().utf8_str();
                         expected_datasheet = utf8.data() ? utf8.data() : "";
                         native_datasheet_found = true;
+                    }
+                    else if (field.GetId() == FIELD_T::FOOTPRINT) {
+                        const wxScopedCharBuffer utf8 = field.EDA_TEXT::GetText().utf8_str();
+                        expected_footprint_field = utf8.data() ? utf8.data() : "";
+                        native_footprint_field_found = true;
                     }
                 }
 
@@ -143,6 +150,22 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     const bool datasheet_match = native_datasheet_found && datasheet_found == 1 &&
                                  datasheet_length == static_cast<int32_t>(expected_datasheet.size()) &&
                                  std::string(datasheet_output) == expected_datasheet;
+
+    // KiCad stores the library identifier separately on FOOTPRINT; it is not a PCB_FIELD.
+    // The corresponding FIELD_T::FOOTPRINT text field exists only on SCH_SYMBOL.
+    int32_t footprint_field_found = 77;
+    char footprint_field_output[4096] = "footprint-field-sentinel";
+    const int32_t footprint_field_length = state.host->editor->ui_document_get_builtin_field_value(
+        frame, document_uuid, sheet_path, item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_FOOTPRINT,
+        &footprint_field_found, footprint_field_output, sizeof(footprint_field_output));
+    const bool footprint_field_scope_ok =
+        context && context->editor_kind == KUA_EDITOR_SCHEMATIC
+            ? (native_footprint_field_found && footprint_field_found == 1 &&
+               footprint_field_length == static_cast<int32_t>(expected_footprint_field.size()) &&
+               std::string(footprint_field_output) == expected_footprint_field)
+            : (context && context->editor_kind == KUA_EDITOR_PCB && !native_footprint_field_found &&
+               footprint_field_length == 0 && footprint_field_found == 0 &&
+               std::string(footprint_field_output) == "footprint-field-sentinel");
 
     const char* missing_uuid = "00000000-0000-0000-0000-000000000001";
     int32_t missing_found = 77;
@@ -213,16 +236,17 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
         std::abs(scale_before - scale_after) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
         std::abs(center_x_before - center_x_after) <= 1.0 && std::abs(center_y_before - center_y_after) <= 1.0;
 
-    const bool result = native_match && truncation_ok && datasheet_match && missing_item_ok && invalids_ok &&
-                        no_side_effects && final_read == length_query && final_found == 1 &&
+    const bool result = native_match && truncation_ok && datasheet_match && footprint_field_scope_ok &&
+                        missing_item_ok && invalids_ok && no_side_effects && final_read == length_query && final_found == 1 &&
                         std::string(final_output) == expected_value;
 
     if (diagnostic && diagnostic_capacity > 0) {
         std::snprintf(diagnostic, diagnostic_capacity,
-                      "native_match=%d|truncation=%d|datasheet=%d|missing_item=%d|invalids=%d|"
+                      "native_match=%d|truncation=%d|datasheet=%d|footprint_scope=%d|missing_item=%d|invalids=%d|"
                       "wrong_scope=%d|wrong_document=%d|overlap=%d|no_side_effects=%d",
-                      native_match ? 1 : 0, truncation_ok ? 1 : 0, datasheet_match ? 1 : 0, missing_item_ok ? 1 : 0,
-                      invalids_ok ? 1 : 0, wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0,
+                      native_match ? 1 : 0, truncation_ok ? 1 : 0, datasheet_match ? 1 : 0,
+                      footprint_field_scope_ok ? 1 : 0, missing_item_ok ? 1 : 0, invalids_ok ? 1 : 0,
+                      wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0,
                       no_side_effects ? 1 : 0);
     }
 
