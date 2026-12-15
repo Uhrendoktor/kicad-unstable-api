@@ -82,6 +82,17 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
 
             self.assertEqual(result["node_count"], 2)
 
+    def test_kicad_cli_prefers_the_matching_editor_installation(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            bin_dir = Path(temporary) / "kicad-nightly" / "bin"
+            bin_dir.mkdir(parents=True)
+            editor = bin_dir / "eeschema"
+            editor.touch()
+            cli = bin_dir / "kicad-cli"
+            cli.touch()
+            with mock.patch.object(smoke_real_kicad.shutil, "which", return_value="/usr/bin/kicad-cli"):
+                self.assertEqual(smoke_real_kicad._locate_kicad_cli(editor), str(cli))
+
     def test_cross_probe_netlist_preflight_requires_two_pins_on_global_net(self) -> None:
         netlist = (
             '(export\n'
@@ -234,7 +245,9 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 )
                 run_command.assert_not_called()
                 validate_netlist.assert_called_once_with(
-                    Path("/workspace/fixture.kicad_sch"), root / "cross-probe-schematic.net"
+                    Path("/workspace/fixture.kicad_sch"),
+                    root / "cross-probe-schematic.net",
+                    root / "eeschema",
                 )
 
         self.assertEqual(launched, ["eeschema", "pcbnew"])
