@@ -129,6 +129,14 @@ This section is normative for the integer result returned by each listed host-ta
 | --- | --- |
 | `host->editor->ui_document_get_item_class` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns 0 when a well-formed UUID is not found in the active document/sheet, without modifying the buffer. Returns -1 for invalid arguments/UUID/buffer, a mismatched document or sheet, an unavailable frame, or a calling-thread violation. |
 
+### Document item bounds lookup returning 1, 0 or -1
+
+| Host-table member | Exact result semantics |
+| --- | --- |
+| `host->ui_document_get_item_bounds` | Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing `has_bounds` and all four world-space IU coordinates; a missing/uninitialized `BOX2I` is represented by `has_bounds=0` and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs. Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping output storage, or a calling-thread violation; no output is modified on error. |
+
+
+The [C11 selection-framing example](../../examples/c/selection-framing/README.md) demonstrates `ui_document_focus_items` with a native menu command and checks that the current selection remains unchanged.
 
 ### Selection mutation returning `1`, `0` or `-1`
 
@@ -506,6 +514,21 @@ canvas handler; returning exactly 1 consumes the event, while any other result p
 snapping, hotkeys and tool behavior. All matching subscriptions run in token order and the event is consumed if any
 callback returns 1. Subscriptions are removed explicitly or automatically when the frame/canvas is destroyed, the
 frame begins closing or host shutdown starts. Callbacks must return promptly.
+
+`ui_canvas_query_unique_item_candidate` is a read-only geometry-candidate query, not authoritative pixel-visible or
+topmost picking. It uses `VIEW::Query()` for spatial candidates, deduplicates items rendered on multiple layers, and
+calls each model item's native `EDA_ITEM::HitTest()` with the requested IU accuracy. It returns `0` for no match, `1`
+with copied UUID/class/document/sheet/layer/bounds for one unique geometric candidate, and `2` with only the distinct
+candidate count for overlapping candidates. Negative accuracy, non-finite/out-of-range coordinates, invalid handles,
+overlapping output ranges or insufficient buffers return `-1` without modifying outputs. For a unique match, the four
+string outputs must be distinct writable buffers large enough for each complete UTF-8 value plus its NUL terminator. The
+query never returns or retains native pointers and does not change view state, selection, document-modified state, active tools or undo
+history. It must not be used as an authoritative hover/selection action: public `VIEW::Query()` does not expose
+per-item `HIDDEN` state, and same-layer R-tree order is not guaranteed to match draw priority. A candidate may
+therefore be hidden or not be the pixel-visible topmost object. The copied UUID/class/document/sheet tuple is a
+moment-in-time snapshot, not a persistent item handle; re-query before acting on a later pointer event. A KiCad-owned
+helper is still required for the stronger visible/topmost contract; passive candidate lookup remains separate from
+TOOL_MANAGER dispatch.
 
 View handles are resolved through the active editor-frame registry. `to_world` and `to_screen` convert between screen pixels and IU; `absolute=1` transforms points including translation and `absolute=0` transforms direction vectors. Scale must be positive and finite. Camera setters refresh the native canvas.
 

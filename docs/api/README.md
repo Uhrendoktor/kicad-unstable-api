@@ -17,6 +17,8 @@ The documentation inventory is checked by the Python unit suite, not a registere
 - Not a stable KiCad C++ ABI. KIFACE, wxWidgets and KiCad internals can change between builds.
 - Intended to expose narrow calls into native KiCad/wxWidgets behavior. Plugins retain their own models, workflows and business logic.
 
+A small C11 example of multi-item view framing is available at [selection-framing](../../examples/c/selection-framing/README.md). It adds a native menu command that frames the current selection through `ui_document_focus_items`, without changing the selection or document.
+
 The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
 
 ## C++ and wxWidgets
@@ -44,6 +46,18 @@ The native extension ABI remains a C interface, but an IPC Python add-on can use
 
 The repository includes a CMake helper that builds the module, generates the
 identity header from `kua-plugin.toml`, and selects the platform-native suffix:
+
+A complete C11 example using the canvas input and geometric candidate-query
+callbacks is available in the
+[C11 canvas candidate inspector](../../examples/c/canvas-candidate-inspector/README.md).
+It deliberately reports geometric candidates only; it does not claim exact
+visible/topmost hover identity.
+
+A read-only example for coalesced selected-item identity and bounds snapshots is
+available in the
+[C11 selection identity inspector](../../examples/c/selection-identity-inspector/README.md).
+It reports copied UUID/class/document/sheet values and does not expose native item
+pointers or individual TOOL_MANAGER selection events.
 
 ```cmake
 include(/path/to/kicad-unstable-api/cmake/KuaExtension.cmake)
@@ -159,7 +173,7 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 - Menus, sizers, notebook pages and AUI managers have specific transfer/borrow semantics. Read their sections in the [reference](reference.md) before destroying or reparenting them. A popup menu must be a KUA-owned detached root menu; the host retains it across the nested popup loop and releases that guard when the call returns.
 - API strings are UTF-8. Input strings are consumed during the call. For output buffers, some operations return the required byte length and truncate/NUL-terminate the supplied buffer, while others return 1/-1 and only provide a truncated NUL-terminated value.
 - Selection/document functions return copied snapshots, not durable document or object handles.
-- `ui_document_get_item_class` resolves one UUID in the matching active document and sheet, returning only its copied runtime class name through a bounded UTF-8 buffer; it does not expose a native item pointer. `ui_document_focus_item` is a view-only navigation operation: it resolves an item UUID in the active document/sheet and fits its bounds without selecting it or marking the document modified.
+- `ui_document_get_item_class` resolves one UUID in the matching active document and sheet, returning only its copied runtime class name through a bounded UTF-8 buffer; it does not expose a native item pointer. `ui_document_get_item_bounds` independently copies one UUID-resolved item's native bounding box in world-space IU, even when the item is not selected; it reports whether a valid native box exists and does not mutate editor state. `ui_document_focus_item` is a view-only navigation operation: it resolves an item UUID in the active document/sheet and fits its bounds without selecting it or marking the document modified.
 - Canvas input subscription tokens are frame/canvas scoped; explicitly unsubscribe when finished. The host also revokes them when the canvas or editor frame is destroyed, when the frame begins closing, or when host shutdown starts.
 `ui_selection_observe` starts a frame-scoped wxTimer while at least one observer is active. Every 100 ms it samples the selected-item UUID/pointer set and KiCad's native last-added (primary) item. A changed snapshot emits a coalesced `KUA_UI_SELECTION_CHANGED` callback on the GUI thread; several changes in one interval may coalesce, and a change reverted before the next sample is not reported. It does not subscribe to TOOL_MANAGER message categories, classify point-selected/added/removed/cleared/property-modified events, intercept input or mutate selection. Query the existing selection count/identity functions inside the callback. The dispatcher snapshots and rechecks observer tokens so reentrant unsubscriptions take effect in the same pass. Polling stops after the last unsubscription and at the start of the editor frame's close request, before KiCad tears down document selection state. The close request revokes all frame-scoped observer tokens even if a later handler vetoes the close; extensions that keep the frame open must subscribe again. Frame destruction and KIFACE shutdown also stop the timer. Keep `user_data` alive until unobserve or close revocation and any callback already in progress has returned.
 

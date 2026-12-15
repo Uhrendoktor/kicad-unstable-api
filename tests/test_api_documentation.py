@@ -169,5 +169,57 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn(phrase, comment)
 
 
+    def test_library_browser_docs_distinguish_native_kapi_extension_services_and_provider_ui(self) -> None:
+        provider_doc = (ROOT / "docs" / "library-browser-provider-proposal.md").read_text(encoding="utf-8")
+        catalogue = (ROOT / "docs" / "api-capability-catalog.md").read_text(encoding="utf-8")
+        for phrase in (
+            "A generic extension-service registry is not the native browser-provider API",
+            "extension-to-extension API discovery",
+            "does not connect a provider to KiCad's native library browser",
+            "The required provider registry and UI lifecycle must remain KiCad-owned",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, provider_doc + catalogue)
+        self.assertEqual(
+            catalogue.count("**Existing native KIAPI coverage (not yet wrapped by KUA):**"), 1
+        )
+        self.assertEqual(catalogue.count("**Native library-browser provider gap:**"), 1)
+
+
+    def test_c_canvas_candidate_example_documents_api_limits_and_build_path(self) -> None:
+        example = ROOT / "examples" / "c" / "canvas-candidate-inspector"
+        readme = (example / "README.md").read_text(encoding="utf-8")
+        source = (example / "canvas_candidate_inspector.c").read_text(encoding="utf-8")
+        cmake = (example / "CMakeLists.txt").read_text(encoding="utf-8")
+        for phrase in (
+            "unique geometric candidate",
+            "does not promise pixel-visible or topmost draw order",
+            "ui_canvas_query_unique_item_candidate",
+            "ui_canvas_input_subscribe",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, readme + source)
+        self.assertIn("kua_add_extension", cmake)
+        self.assertIn("SOURCES canvas_candidate_inspector.c", cmake)
+
+    def test_c_selection_identity_example_documents_snapshot_and_ambiguity_contracts(self) -> None:
+        example = ROOT / "examples" / "c" / "selection-identity-inspector"
+        readme = (example / "README.md").read_text(encoding="utf-8")
+        source = (example / "selection_identity_inspector.c").read_text(encoding="utf-8")
+        cmake = (example / "CMakeLists.txt").read_text(encoding="utf-8")
+        for phrase in (
+            "100 ms",
+            "not a stream of",
+            "missing or ambiguous",
+            "ui_selection_observe",
+            "ui_selection_get_item_identity",
+            "ui_selection_get_item_bounds",
+            "root schematic/board document UUID",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, readme + source)
+        self.assertIn("kua_add_extension", cmake)
+        self.assertIn("SOURCES selection_identity_inspector.c", cmake)
+        self.assertNotIn("EDA_ITEM*", source)
 if __name__ == "__main__":
     unittest.main()

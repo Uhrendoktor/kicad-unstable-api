@@ -91,6 +91,7 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | `ui_board_get_item_counts` | Read native PCB `BOARD` collection sizes for footprints, tracks/vias, drawings and zones into distinct 64-bit outputs | Implemented; exact-source smoke checks PCB Editor output writes and rejects Eeschema/wrong handles |
 | `ui_selection_get_count/get_item_identity/get_item_bounds/set_item_selected/clear` | Copy selection snapshots and bounding boxes, or set/clear native selection by document-scoped UUID without returning KiCad pointers | Implemented and merged in [PR #78](https://github.com/Uhrendoktor/kicad-unstable-api/pull/78) as [`5093175`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/5093175c59b585c88e7f323d700ad540f217d92d). The current-main push workflow [49188911859](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/49188911859) passed. The smoke covers document/sheet scoping, idempotent select, unselect, re-add, clear, selected-flag and identity read-back, invalid handle/document/sheet rejection and unchanged document-modified state. Empty PCB boards accept the root BOARD UUID when no child item exists. Mutation updates native selection-group membership, selected flags and GAL highlight visibility; it does not dispatch internal TOOL_MANAGER item-selection/clear events, alter group-editing/reference state or hide the PCB local ratsnest. |
 | `ui_document_focus_item/ui_document_focus_items` | Resolve one item UUID or aggregate 1–256 item UUIDs in the active document and sheet, then fit the native bounds (or union) into the GAL viewport without changing selection or document-modified state | Single-item focus is implemented in [PR #99](https://github.com/Uhrendoktor/kicad-unstable-api/pull/99); multi-item focus is implemented in [PR #101](https://github.com/Uhrendoktor/kicad-unstable-api/pull/101) as [`86f9b2e`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/86f9b2e59c375e8e5dcda9783497b8e44e57d490). Exact-source Eeschema/PCB smoke passed in [run 49387293126](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/49387293126): union containment, duplicate handling, mixed-valid/missing atomicity, invalid document/sheet/UUID/count/margin rejection, selection preservation, camera restoration, unchanged document-modified state and graceful KIFACE shutdown. Ubuntu/Windows/macOS adapter/ABI checks and headless Sway integration passed in that PR run; post-merge main validation passed in [run 49388773585](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/49388773585). Explicit sheet switching remains open: [source audit and KiCad-owned bridge proposal](native-schematic-sheet-navigation-proposal.md) documents the full native navigation sequence and the Eeschema module boundary. The UUID array is consumed synchronously on the owning editor GUI thread; the host retains no input string or native item pointer. Cross-probe/highlight remains tracked separately. |
+| `ui_canvas_query_unique_item_candidate` | Query a GAL world-space point through `VIEW::Query()` and native `EDA_ITEM::HitTest()`, deduplicating candidates across layers and copying identity/bounds only for a unique match | The KUA-side candidate query is partial. It reports no match as `0`, one geometry candidate as `1`, and ambiguous overlaps as `2` with a count; errors return `-1` without writes. The isolated live smoke was moved after all existing document, selection, menu, modal and canvas-input tests; in exact-source run [49427579417](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/49427579417), both Eeschema and PCB Editor reported `native-ui-ready` with `canvas_item_candidate=1`, and graceful KIFACE shutdown passed. It returns no native pointers; the copied UUID/class/document/sheet/layer/bounds are a moment-in-time snapshot, not a persistent item handle, so re-query before acting after pointer movement or document/view changes. The production proxy classifies model `VIEW_ITEM`s using the public schematic/board-kind flags before a static `EDA_ITEM` downcast, avoiding hidden KiCad RTTI imports. This is not authoritative visible/topmost picking: public `VIEW::Query()` does not expose per-item `HIDDEN` state, and same-layer R-tree order is not guaranteed to match draw priority. A KiCad-owned view helper is still required before the API can promise visible topmost-item picking or drive reliable hover overlays. |
 | `ui_selection_observe/unobserve` | Subscribe to coalesced frame-scoped selection-snapshot changes; a GUI-thread wxTimer samples selected item UUID/pointer identities and the native primary (last-added) item every 100 ms; callbacks receive the current selection count and cannot mutate or consume editor input; close requests revoke observers before document teardown | Implemented and validated in [PR #66](https://github.com/Uhrendoktor/kicad-unstable-api/pull/66); exact-source Eeschema/PCB smoke, graceful close/KIFACE cleanup and Ubuntu/Windows/macOS adapter/ABI checks passed in [run 49108105507](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/49108105507). Changes within the sampling interval may coalesce, and a change reverted before the next sample is not reported; this is a snapshot observer, not per-message TOOL_MANAGER event categories. |
 | menu-bar insert/list/label | Query and insert top-level menus and read/change their titles | Implemented; live-editor smoke passed in both Eeschema and PCB Editor (run 45478187892). |
 | menu-bar replace | Replace a top-level menu, return the displaced detached menu as a KUA-owned handle, transfer the incoming menu to wxMenuBar ownership, and apply the requested title | Implemented and validated in [PR #37](https://github.com/Uhrendoktor/kicad-unstable-api/pull/37); Ubuntu/Windows/macOS matrix [48436581584](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48436581584) and exact-source Eeschema/PCB ownership-transfer smoke [48436458013](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48436458013) passed. Both editors verified displaced-menu ownership, invalid-input rejection and graceful KIFACE shutdown. |
@@ -108,6 +109,23 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 | Notebook page lifecycle | Retrieve page handles, query selection, update labels, remove pages without destroying them and explicitly delete pages | Implemented; exact-head Eeschema/PCB Editor smoke passed with `notebook_ops=1` in both editors (run 45484673610). |
 
 
+
+### Runnable C11 examples
+
+The repository includes standalone C11 extension examples built by the Ubuntu,
+Windows and macOS fast matrix. These samples demonstrate existing API usage;
+they do not imply that adjacent unimplemented capabilities are available.
+
+| Example | Demonstrated API path | Explicit non-goals |
+|---|---|---|
+| [selection-identity-inspector](../examples/c/selection-identity-inspector/README.md) | Coalesced selection snapshots; copied item UUID/class, root document UUID, active sheet-instance path and selected-item bounds | Not a stream of every TOOL_MANAGER selection message; no whole-document enumeration, selection mutation, sheet switching or native action dispatch |
+| [canvas-candidate-inspector](../examples/c/canvas-candidate-inspector/README.md) | Native canvas pointer-move subscription followed by unique geometric-candidate query | Not authoritative pixel-visible/topmost picking; does not consume input, change selection or dispatch native tools |
+| [selection-framing](../examples/c/selection-framing/README.md) | Native menu callback reads selected-item identity and calls `ui_document_focus_items` for 1–256 items in one document/sheet | Changes only the active view; no selection/document mutation, sheet switching or independent preview context |
+
+The selection-framing sample verifies selection identity/count after the focus
+operation. Its API contract promises no document-modified or undo-state change;
+the sample is a usage demonstration and is not a substitute for exact-source
+live-editor smoke of the underlying API.
 
 ## Historical validation evidence
 
@@ -392,7 +410,7 @@ Expose KiCad accessors through typed requests and opaque handles.
 
 **Partially implemented:** KUA emits `KUA_EDITOR_SYMBOL_EDITOR` for the native `FRAME_SCH_SYMBOL_EDITOR` KIWAY player, registers its top-level window as an independent opaque UI root, and permits generic window/class/top-level enumeration and lifecycle observation. The append-only `ui_symbol_editor_open(eeschema_frame)` host operation now opens or activates that project's native player, returns its stable root handle, and reuses the same handle on repeated calls. It is GUI-thread-only and rejects PCB, stale, child-window and foreign handles. The primary Eeschema/PCB document, selection and GAL accessors remain restricted to their actual primary `EDA_DRAW_FRAME` roots.
 
-Still open: exact `LIB_ID` loading, confirmation of the loaded library item identity, save/unsaved result semantics, document-changed/saved notifications and project-switch isolation tests. Generic window observers provide close/destroy events; no native Symbol Editor C++ object or `KIWAY*` is exposed across the C ABI. Do not call hidden `SYMBOL_EDIT_FRAME` methods.
+Still open: a KUA in-process route to the existing `API_HANDLER_SYMBOL` commands (`OpenLibraryItem`, `SaveDocument`, `SaveCopyOfDocument`, `RevertDocument`), confirmation of the current loaded `LIB_ID`, document-changed/saved notifications and project-switch isolation tests. KiCad already provides native command-level load/save results; the KUA gap is calling the frame-owned handlers without a preference-dependent socket or hidden C++ imports. Generic window observers provide close/destroy events; no native Symbol Editor C++ object or `KIWAY*` is exposed across the C ABI. Do not call hidden `SYMBOL_EDIT_FRAME` methods.
 
 The source-backed wrapper sequence and remaining save/unsaved limitations are documented in [`docs/symbol-editor-lifecycle-proposal.md`](symbol-editor-lifecycle-proposal.md). This completes only the initial frame-discovery/identity slice; the other #31 Symbol Editor requirements remain open.
 
@@ -438,8 +456,14 @@ Remaining editor/document work:
 - `ui_document_get_item_class(frame, document_uuid, sheet_path, item_uuid, buffer, capacity)` resolves one native
   item UUID in the matching active board or schematic sheet and returns its runtime class name as copied UTF-8.
   The call supports a length query and bounded truncation, rejects foreign document/sheet scopes, and returns no
-  native pointer. This is a narrow identity lookup; complete object enumeration, field access and hierarchy traversal
-  remain open.
+  native pointer. `ui_document_get_item_bounds(frame, document_uuid, sheet_path, item_uuid, has_bounds, left, top,
+  right, bottom)` independently copies the item's native `BOX2I` bounds in world-space IU; it does not require the
+  item to be selected and does not change selection, view or document state. Uninitialized geometry is reported
+  through `has_bounds=0` and zero coordinates. **Native KIAPI read operations already exist**: Eeschema and PCB
+  handlers implement type-filtered `GetItems` and identity-based `GetItemsById`; Eeschema also returns a typed
+  `GetSchematicHierarchy` response. KUA still lacks broad C DTO wrappers for those responses, and KIAPI's
+  `google.protobuf.Any` item values do not constitute a generic field/property API. Field access, KUA item enumeration
+  and hierarchy snapshots remain open.
 
 - `Editor.GetContext/GetActiveDocument/GetActiveTool/Activate()`
 - `Document.GetIdentity/GetPath/GetKind/GetProject/GetModifiedState(document)`
@@ -448,8 +472,12 @@ Remaining editor/document work:
 - `Document.GetItems(document, kind, filter)`
 - `Document.GetItemById(document, uuid, sheet_path)`
 
+  Native KIAPI already provides typed `GetItems` / `GetItemsById` handlers for schematic and board editors, including schematic sheet-path scoping, plus a `GetSchematicHierarchy` value response. KUA does not yet expose the broad typed DTO wrappers. The KIAPI responses use `google.protobuf.Any` and an explicit allowlist; this is not a generic field/property schema and must be mapped to copied, versioned C DTOs.
+
 ### Common objects
 - `Object.GetKind/GetUuid/GetParent/GetPosition/GetOrientation/GetBoundingBox/GetProperties(object)`
+
+  Native KIAPI already returns typed serialized values for its supported `GetItems` types and offers PCB item/board bounding-box requests. The common editor API has a per-item `HitTest` by KIID/position/tolerance. These do not provide a uniform generic object-field/property getter/setter, and there is no KUA DTO wrapper for the broader responses yet.
 - `Object.GetField/GetFields(object)`
 - `Object.SetField/SetFields(object, fields, commit)`
 - `Object.GetGeometry/GetRelatedObjects(object)`
@@ -489,7 +517,7 @@ call that lets a plugin hand an existing SCH_COMMIT and selection to that native
 tool remains responsible for cursor, snapping, confirm, Escape and undo. KUA does not implement a
 move mode.
 
-PCB already exposes `Board.interactive_move()` through IPC; bind it unchanged.
+KiCad already has a typed PCB KIAPI `InteractiveMoveItems` request: it validates board/item IDs, builds the native selection/reference point, and starts `PCB_ACTIONS::move` with the API client's active native commit. The native tool owns confirm/push and cancel/revert. This is not yet a KUA C ABI and requires in-process dispatch; there is no matching Eeschema KIAPI move request, so the schematic move/commit handoff remains a separate KiCad-owned service.
 
 Expose native commits:
 - `Schematic.BeginCommit`, `SCH_COMMIT.Stage/Push/Revert/RevertToCheckpoint`
@@ -539,7 +567,7 @@ never cross the C ABI. Overlays are view-owned transient drawing; plugins decide
 
 ### Native canvas item hit-testing
 
-**Investigated / not implemented:** the pinned [native GAL hit-test audit](native-gal-hit-test-proposal.md) confirms that KiCad has a spatial `VIEW::Query()` broad phase and model-level `EDA_ITEM::HitTest()` geometry test. The current public view accessors are not sufficient for a correct topmost-item contract: `VIEW::Query()` does not filter per-item `HIDDEN` state, the public visibility accessor tests a different flag, and same-layer R-tree results are not explicitly ordered by draw priority. The audit proposes a KiCad-owned hit-test helper that applies hidden-state and actual draw ordering, then a KUA C ABI wrapper that returns copied item UUID/class/document/sheet/layer/bounds values only. No native item hit-test or host-managed hover state is currently implemented. Passive item picking also remains separate from native TOOL_MANAGER dispatch.
+**Partial candidate query / authoritative hit-test not implemented:** [PR #87](https://github.com/Uhrendoktor/kicad-unstable-api/pull/87) contains the pinned-source audit; this slice adds `ui_canvas_query_unique_item_candidate` as a conservative KUA-side geometry-candidate query. It uses `VIEW::Query()` for broad-phase spatial candidates and `EDA_ITEM::HitTest()` for native model geometry, deduplicates items rendered on multiple layers, and returns copied UUID/class/document/sheet/layer/bounds values only when exactly one unique geometry candidate matches. Ambiguous overlaps return a count rather than choosing an unverified result. The API does **not** claim that a candidate is currently visible or topmost: the public `VIEW::Query()` does not filter per-item `HIDDEN` state, `VIEW::IsVisible()` checks a different flag, and same-layer R-tree results are not explicitly ordered by draw priority. A KiCad-owned view helper is still needed to apply private hidden-state and actual draw ordering before KUA can provide exact visible/topmost picking suitable for reliable hover overlays. The production KIFACE avoids hidden `_ZTI8EDA_ITEM` imports by using `VIEW_ITEM` model-kind flags for a guarded static downcast. Passive item picking remains separate from native TOOL_MANAGER dispatch. A separate typed KIAPI `HitTest` command tests one caller-specified KIID against a point/tolerance; it is not candidate enumeration, and KUA does not wrap it yet.
 
 
 ### Native preview-context boundary
@@ -555,9 +583,11 @@ Expose existing APIs as required:
 - `Schematic.RunERC/GetERCReport/ExportNetlist`
 - `Board.RunDRC/GetDRCReport`
 
-**Native library-browser provider gap:** the current `LIB_TREE`, adapters and concrete chooser/preview widgets are internal KiCad implementation classes, not a safe KUA extension surface. `LIB_TREE_ITEM` and one footprint-preview base interface are explicitly exported, but neither supplies generic provider registration or a version-independent provider ABI. The source audit and upstream provider proposal are documented in [`docs/library-browser-provider-proposal.md`](library-browser-provider-proposal.md). KUA should bind an upstream provider service only if KiCad exposes one; do not add a competing KUA-owned provider registry.
+**Existing native KIAPI coverage (not yet wrapped by KUA):** the common API handlers expose `GetNetClasses/SetNetClasses`, `GetNetClassAssignments/SetNetClassAssignments`, `GetTextVariables/SetTextVariables`, and mode-provided document open/create/close commands. Those mode-provided callbacks can return `AS_UNIMPLEMENTED` when the selected mode has no callback. Editor handlers also expose document modified-state, title-block and page-settings operations. The library API handler exposes `GetLibraryItems`, `GetLibraryStatuses`, `ReloadLibrary` and `GetItemsFromLibrary`; Symbol/Footprint handlers provide result-bearing open/save/save-copy/revert operations; Eeschema/PCB also have netlist, ERC/DRC task and document item query handlers. These are bounded native commands, not a generic object/property or all-fields settings schema. KUA still needs the in-process dispatch seam and copied C DTO mapping to expose them safely.
 
-Do not implement JLCPCB catalogue services, Clippy rules/diagnostics or Blocks library policy in KUA.
+**Native library-browser provider gap:** the existing library KIAPI queries configured KiCad libraries but does not insert extension-owned records into the native browser. The generic extension-service registry proposed separately in [PR #103](https://github.com/Uhrendoktor/kicad-unstable-api/pull/103) is an extension-to-extension callback-table discovery mechanism; it does not connect providers to the KiCad chooser/tree, common search, previews or native context actions. The required provider registry and UI lifecycle must remain KiCad-owned. See [the provider boundary audit](library-browser-provider-proposal.md) for the three-layer distinction and acceptance criteria.
+
+The common library handler does not establish a general library-table add/update/delete API. Do not implement JLCPCB catalogue services, Clippy rules/diagnostics or Blocks library policy in KUA.
 
 ## 12. Ownership: what remains in plugins
 

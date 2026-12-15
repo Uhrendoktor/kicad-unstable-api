@@ -21,11 +21,12 @@ NATIVE_FIELDS = (
     "document=1", "document_identity=1", "menu_ops=1", "menu_replace=1", "menu_replace_invalids=1",
     "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "selection_mutation=1", "document_focus=1", "actions=1",
     "document_focus_items=1",
+    "canvas_item_candidate=1",
     "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1",
     "property_grid_attributes=1", "property_grid_categories=1",
     "property_grid_events=1", "property_grid_changing=1",
     "property_grid_event_owner_cleanup_armed=1", "canvas_input=1", "canvas_move=1",
-    "canvas_coordinates=1", "canvas_right_down=1", "canvas_popup=1",
+    "canvas_coordinates=1", "canvas_right_down=1", "canvas_right_click_passthrough=1", "canvas_popup=1",
     "canvas_key_down=1", "canvas_unsubscribed=1", "canvas_callbacks_stopped=1",
     "view_coordinates=1",
     "view_invalids=1", "view_state=1", "view_state_invalids=1",
@@ -40,6 +41,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "sheet_path=1" if editor == "eeschema" else "sheet_path=-1",
         "board_counts=1" if editor == "pcbnew" else "board_counts=-1",
         "item_class=1",
+        "item_bounds=1",
         "invalids=1",
     )
     records = [
@@ -88,6 +90,14 @@ def make_editor_log(editor: str, kind: int) -> str:
         f"overlay-ready|editor={kind}|segment=1|arc=1|polygon=1|polyline=1|"
         "bitmap_text=1|overlay_invalids=1",
         f"document-summary-ready|editor={kind}|" + "|".join(summary),
+        f"canvas-input-smoke-ok|editor={kind}|subscribed=1|hit_test=1|move=1|coordinates=1|"
+        "pointer_enter=1|pointer_leave=1|enter_coordinates=1|leave_coordinates=1|enter_passed=1|"
+        "leave_passed=1|enter_event_result=0|leave_event_result=0|right_down=1|popup_timer=1|"
+        "popup_timer_fired=1|popup_result=1|right_consumed=1|right_pass_down=1|right_pass_up=1|"
+        "right_pass_native=1|native_right_down=1|native_right_up=1|"
+        "key_down=1|key_consumed=1|unsubscribed=1|stale_unsubscribe=-1|"
+        "motion_after_unsubscribe_native=1|callbacks_stopped=1|handler_removed=1|"
+        "menu_destroyed=1|stale_menu=-1|input_ok=1",
         f"graceful-windows-close-requested|editor={kind}|windows=1",
         f"shutdown|editor={kind}|attached_stale=-1|detached_stale=-1|"
         "property_grid_event_owner_cleanup=1|submenu_stale=-1|selection_observer_cleanup=1",
@@ -151,6 +161,37 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         content = path.read_text(encoding="utf-8").replace("|canvas_input=1", "")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "canvas_input=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_canvas_right_click_passthrough_evidence(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|canvas_right_click_passthrough=1", "")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "canvas_right_click_passthrough=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_canvas_right_click_not_forwarded_to_native_handlers(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|right_pass_native=1", "|right_pass_native=0")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "right_pass_native=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    # Delivery is asserted via the downstream wx sentinel, not the dispatch return value.
+    def test_rejects_missing_native_motion_after_unsubscribe(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|motion_after_unsubscribe_native=1", "")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "motion_after_unsubscribe_native=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_canvas_item_candidate_evidence(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|canvas_item_candidate=1|", "|canvas_item_candidate=0|"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "canvas_item_candidate=1"):
             validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_document_focus_evidence(self) -> None:
