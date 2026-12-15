@@ -165,6 +165,11 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertNotIn("host->struct_size", source)
                 self.assertNotIn("context->frame", source)
                 self.assertNotIn("offsetof(KUA_EditorContext", source)
+                if example == "action-inventory":
+                    self.assertIn("g_host->core->log", source)
+                    self.assertIn("g_host->editor->ui_action_get_count", source)
+                    self.assertIn("g_host->editor->ui_action_get_descriptor", source)
+                    self.assertNotIn("descriptor.struct_size", source)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
