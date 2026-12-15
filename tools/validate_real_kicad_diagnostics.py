@@ -525,7 +525,8 @@ def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
             raise DiagnosticsValidationError(f"Missing editor diagnostics: {path}")
         lines = path.read_text(errors="replace").splitlines()
         results.extend(_validate_editor(editor, editor_kind, lines))
-        if paired_cross_probe:\n            results.extend(_validate_cross_probe(editor, editor_kind, lines))
+        if paired_cross_probe:
+            results.extend(_validate_cross_probe(editor, editor_kind, lines))
         if editor == "eeschema":
             results.extend(_validate_symbol_editor(lines))
     return results
