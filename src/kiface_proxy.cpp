@@ -2186,6 +2186,8 @@ KUA_HostApi make_host_api_internal()
         api.ui_document_get_path = &kua::proxy_internal::ui_document_get_path;
         api.ui_document_is_modified = &kua::proxy_internal::ui_document_is_modified;
         api.ui_schematic_get_current_sheet_path = &kua::proxy_internal::ui_schematic_get_current_sheet_path;
+        api.ui_schematic_get_sheet_path_count = &kua::proxy_internal::ui_schematic_get_sheet_path_count;
+        api.ui_schematic_get_sheet_path_at = &kua::proxy_internal::ui_schematic_get_sheet_path_at;
         api.ui_board_get_item_counts = &kua::proxy_internal::ui_board_get_item_counts;
         api.ui_selection_get_count = &kua::proxy_internal::ui_selection_get_count;
         api.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
