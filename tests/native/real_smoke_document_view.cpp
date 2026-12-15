@@ -1237,6 +1237,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.selection_ok = selection_ok;
     result.document_ops_ok = document_ops_ok;
     result.document_summary_ok = document_summary_ok;
+    result.document_builtin_field_value_ok = document_builtin_field_value_ok;
     result.view_coordinates_ok = view_coordinates_ok;
     result.view_invalids_ok = view_invalids_ok;
     result.view_state_ok = view_state_ok;
