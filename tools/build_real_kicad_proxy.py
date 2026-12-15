@@ -105,6 +105,7 @@ HIDDEN_KICAD_RTTI_SYMBOLS = {
     # RTLD_NOW relocation and prevents KIFACE_1 from being entered.
     "_ZTI14EDA_DRAW_FRAME",
     "_ZTI16PROPERTIES_PANEL",
+    "_ZTI8EDA_ITEM",
 }
 
 
