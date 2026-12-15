@@ -346,7 +346,7 @@ jobs:
             --shutdown-timeout 45
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
-        run: "$RUNNER_TEMP/kua-venv/bin/python" tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
+        run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
       - name: Report versions and compile timings
         if: always()
         run: |
