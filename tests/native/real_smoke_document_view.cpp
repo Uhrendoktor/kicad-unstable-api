@@ -7,6 +7,9 @@
 #include <iterator>
 #include <memory>
 #include <string>
+#include <unordered_set>
+#include <string_utils.h>
+#include <iterator>
 
 #if defined(KUA_SMOKE_WITH_WX)
 #if defined(KUA_BUILD_EDITOR_PCB)
@@ -19,6 +22,173 @@
 
 namespace kua::smoke
 {
+
+#if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
+namespace
+{
+struct NativeSchematicPathEntry
+{
+    KIID_PATH path;
+    wxString page_number;
+    size_t traversal_order{};
+    SCH_SCREEN* screen{};
+};
+
+int compare_native_schematic_page_numbers(const wxString& left, const wxString& right)
+{
+    if (left == right)
+        return 0;
+
+    long left_numeric = 0;
+    long right_numeric = 0;
+    const bool left_is_numeric = left.ToLong(&left_numeric);
+    const bool right_is_numeric = right.ToLong(&right_numeric);
+
+    if (left_is_numeric && right_is_numeric)
+        return left_numeric < right_numeric ? -1 : 1;
+
+    if (left_is_numeric)
+        return -1;
+
+    if (right_is_numeric)
+        return 1;
+
+    const int natural_order = StrNumCmp(left, right);
+    return natural_order < 0 ? -1 : (natural_order > 0 ? 1 : 0);
+}
+
+bool native_schematic_path_belongs_to_document(const KIID_PATH& path, const std::string& document_uuid)
+{
+    return !path.empty() && path.front().AsStdString() == document_uuid;
+}
+
+wxString get_native_schematic_sheet_page_number(const SCH_SHEET* sheet, const KIID_PATH& parent_path)
+{
+    if (!sheet)
+        return wxString();
+
+    for (const SCH_SHEET_INSTANCE& instance : sheet->GetInstances()) {
+        if (instance.m_Path == parent_path)
+            return instance.m_PageNumber;
+    }
+
+    return wxString();
+}
+
+bool collect_native_schematic_paths(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_screen, const KIID_PATH& parent_path,
+                                    const std::string& document_uuid, std::vector<NativeSchematicPathEntry>* entries,
+                                    std::unordered_set<SCH_SCREEN*>* active_screens,
+                                    std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
+{
+    if (!parent_sheet || !entries || !active_screens || !emitted_paths || !traversal_order)
+        return false;
+
+    if (!parent_screen)
+        return true;
+
+    if (!active_screens->insert(parent_screen).second)
+        return false;
+
+    // Independently mirror SCH_SCREEN::GetSheets(): order sheet symbols
+    // left-to-right, top-to-bottom, with UUID as the deterministic tie-breaker.
+    std::vector<SCH_SHEET*> child_sheets;
+    for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
+        if (item)
+            child_sheets.push_back(static_cast<SCH_SHEET*>(item));
+    }
+
+    std::sort(child_sheets.begin(), child_sheets.end(), [](const SCH_SHEET* left, const SCH_SHEET* right) {
+        const VECTOR2I left_position = left->GetPosition();
+        const VECTOR2I right_position = right->GetPosition();
+
+        if (left_position.x != right_position.x)
+            return left_position.x < right_position.x;
+
+        if (left_position.y != right_position.y)
+            return left_position.y < right_position.y;
+
+        return left->m_Uuid < right->m_Uuid;
+    });
+
+    for (SCH_SHEET* child_sheet : child_sheets) {
+
+        const SCH_FIELD* child_file_field = FindField(child_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        const SCH_FIELD* parent_file_field = FindField(parent_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        if (child_file_field && parent_file_field && child_file_field->GetText() == parent_file_field->GetText())
+            continue;
+
+        KIID_PATH full_path = parent_path;
+        full_path.push_back(child_sheet->m_Uuid);
+
+        if (!native_schematic_path_belongs_to_document(full_path, document_uuid))
+            continue;
+
+        const std::string path_key = full_path.AsString().ToStdString();
+        if (!emitted_paths->insert(path_key).second)
+            continue;
+
+        const wxString page_number = get_native_schematic_sheet_page_number(child_sheet, parent_path);
+        entries->push_back({full_path, page_number, (*traversal_order)++, child_sheet->GetScreen()});
+
+        if (!collect_native_schematic_paths(child_sheet, child_sheet->GetScreen(), full_path, document_uuid, entries,
+                                            active_screens, emitted_paths, traversal_order)) {
+            active_screens->erase(parent_screen);
+            return false;
+        }
+    }
+
+    active_screens->erase(parent_screen);
+    return true;
+}
+
+bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& document_uuid,
+                                  std::vector<NativeSchematicPathEntry>* entries)
+{
+    if (!schematic || document_uuid.empty() || !entries)
+        return false;
+
+    const SCH_SHEET_PATH& current_sheet = schematic->CurrentSheet();
+    if (current_sheet.empty())
+        return false;
+
+    SCH_SHEET* root_sheet = current_sheet.at(0);
+    if (!root_sheet)
+        return false;
+
+    KIID_PATH root_path;
+    root_path.push_back(root_sheet->m_Uuid);
+
+    if (!native_schematic_path_belongs_to_document(root_path, document_uuid))
+        return false;
+
+    entries->clear();
+    std::unordered_set<SCH_SCREEN*> active_screens;
+    std::unordered_set<std::string> emitted_paths;
+    size_t traversal_order = 0;
+
+    const KIID_PATH empty_parent_path;
+    const wxString root_page_number = get_native_schematic_sheet_page_number(root_sheet, empty_parent_path);
+    emitted_paths.insert(root_path.AsString().ToStdString());
+    entries->push_back({root_path, root_page_number, traversal_order++, root_sheet->GetScreen()});
+
+    if (!collect_native_schematic_paths(root_sheet, root_sheet->GetScreen(), root_path, document_uuid, entries,
+                                        &active_screens, &emitted_paths, &traversal_order))
+        return false;
+
+    std::sort(entries->begin(), entries->end(),
+              [](const NativeSchematicPathEntry& left, const NativeSchematicPathEntry& right) {
+                  const int page_order = compare_native_schematic_page_numbers(left.page_number, right.page_number);
+
+                  if (page_order != 0)
+                      return page_order < 0;
+
+                  return left.traversal_order < right.traversal_order;
+              });
+
+    return !entries->empty();
+}
+} // namespace
+#endif
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
 {
