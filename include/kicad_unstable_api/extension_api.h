@@ -956,10 +956,10 @@ typedef struct KUA_EditorApi
      * @param action_group Buffer receiving the UTF-8 action-group name or an empty string when no group is set.
      * @param action_group_capacity Capacity of action_group in bytes, including NUL.
      * @return Returns 1 after copying one descriptor and both UTF-8 strings, 0 when the index is outside the
-     * current action list, or -1 for an invalid/undersized descriptor, null/zero-capacity/overlapping outputs,
+     * current action list, or -1 for a null descriptor, null/zero-capacity/overlapping string outputs,
      * insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on
      * failure.
-      * @example examples/c/action-inventory/action_inventory.c
+     * @example examples/c/action-inventory/action_inventory.c
      */
     int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
                                         char* action_name, uint32_t action_name_capacity, char* action_group,
