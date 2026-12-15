@@ -477,6 +477,7 @@ class DeferredSmokeTimer final : public wxTimer
         m_last_progress_sample = {};
         m_stack_sampled = false;
         m_progress_dialog = nullptr;
+        m_progress_dialog_hidden_recorded = false;
         m_pending = true;
 
         record("native-ui-deferred", m_editor_kind, "waiting-for-command-line-document");
@@ -688,6 +689,7 @@ class DeferredSmokeTimer final : public wxTimer
 
         clear_progress_dialog_observer();
         m_progress_dialog = wxWeakRef<wxWindow>(dialog);
+        m_progress_dialog_hidden_recorded = false;
         dialog->Bind(wxEVT_SHOW, &DeferredSmokeTimer::on_progress_dialog_show, this);
         dialog->Bind(wxEVT_DESTROY, &DeferredSmokeTimer::on_progress_dialog_destroy, this);
     }
@@ -699,9 +701,13 @@ class DeferredSmokeTimer final : public wxTimer
         if (!hidden || !m_pending)
             return;
 
-        record("native-ui-progress-dialog-hidden", m_editor_kind);
-        clear_progress_dialog_observer();
-        StartOnce(100);
+        // KiCad temporarily hides and re-shows this reporter around the bus-migration
+        // dialog and a second connectivity pass. Hidden is diagnostic only; wait for
+        // wxEVT_DESTROY before resuming the document smoke.
+        if (!m_progress_dialog_hidden_recorded) {
+            record("native-ui-progress-dialog-hidden-awaiting-destroy", m_editor_kind);
+            m_progress_dialog_hidden_recorded = true;
+        }
     }
 
     void on_progress_dialog_destroy(wxWindowDestroyEvent& event)
@@ -711,7 +717,11 @@ class DeferredSmokeTimer final : public wxTimer
             return;
 
         m_progress_dialog = nullptr;
+        m_progress_dialog_hidden_recorded = false;
         record("native-ui-progress-dialog-destroyed", m_editor_kind);
+        // Replace the one-shot deadline watchdog with a single readiness probe.
+        // Notify() still checks the original absolute m_deadline; no time is added.
+        Stop();
         StartOnce(100);
     }
 
@@ -916,6 +926,7 @@ class DeferredSmokeTimer final : public wxTimer
     bool m_progress_wait_announced{};
     bool m_initial_idle_processed{};
     wxWeakRef<wxWindow> m_progress_dialog;
+    bool m_progress_dialog_hidden_recorded{};
     std::chrono::steady_clock::time_point m_last_progress_sample{};
     bool m_stack_sampled{};
     bool m_pending{};
