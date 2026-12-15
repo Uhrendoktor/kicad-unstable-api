@@ -359,8 +359,11 @@ bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_
                                            std::unordered_set<SCH_SCREEN*>* active_screens,
                                            std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
 {
-    if (!parent_screen || !entries || !active_screens || !emitted_paths || !traversal_order)
-        return parent_screen != nullptr;
+    if (!entries || !active_screens || !emitted_paths || !traversal_order)
+        return false;
+
+    if (!parent_screen)
+        return true;
 
     // A reused screen is revisited once for each parent instance, but recursion
     // back into a screen already on this path would be a hierarchy cycle.

@@ -70,8 +70,11 @@ bool collect_native_schematic_paths(SCH_SCREEN* parent_screen, const KIID_PATH& 
                                     std::unordered_set<SCH_SCREEN*>* active_screens,
                                     std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
 {
-    if (!parent_screen || !entries || !active_screens || !emitted_paths || !traversal_order)
-        return parent_screen != nullptr;
+    if (!entries || !active_screens || !emitted_paths || !traversal_order)
+        return false;
+
+    if (!parent_screen)
+        return true;
 
     if (!active_screens->insert(parent_screen).second)
         return false;
