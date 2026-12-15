@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 #include <chrono>
@@ -232,6 +233,13 @@ bool sheet_path_control_enabled()
 void run_sheet_path_control_smoke(const KUA_EditorContext* context)
 {
     auto& state = runtime();
+    if (!state.host || !state.host->editor || !state.host->editor->ui_document_get_identity ||
+        !state.host->editor->ui_schematic_get_sheet_path_count ||
+        !state.host->editor->ui_schematic_get_sheet_path_at) {
+        record("native-ui-failed", context->editor_kind, "sheet-path-control-api-unavailable");
+        return;
+    }
+
     char document_uuid[64]{};
     const int32_t document_length =
         state.host->editor->ui_document_get_identity(context->editor_window, document_uuid, sizeof(document_uuid));
@@ -287,14 +295,13 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
                   "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u",
                   frame_window_valid ? 1 : 0, document_length == 36 ? 1 : 0, count_result, path_count, paths.size(),
                   depth_counts[1], depth_counts[2], depth_counts[3]);
+    const bool control_ready = hierarchy_paths_valid && frame_window_valid;
     record(frame_window_valid ? "window" : "native-ui-failed", context->editor_kind, details);
-    record(hierarchy_paths_valid ? "sheet-path-control-ready" : "sheet-path-control-failed", context->editor_kind,
-           details);
-    record(hierarchy_paths_valid && frame_window_valid ? "native-ui-ready" : "native-ui-failed", context->editor_kind,
-           details);
+    record(control_ready ? "sheet-path-control-ready" : "sheet-path-control-failed", context->editor_kind, details);
+    record(control_ready ? "native-ui-ready" : "native-ui-failed", context->editor_kind, details);
 
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
-    if (hierarchy_paths_valid && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
+    if (control_ready && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
         wxWeakRef<wxWindow> weak_frame(context_window(state.host, context));
         schedule_graceful_exit(context->editor_kind, weak_frame);
     }
