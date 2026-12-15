@@ -128,7 +128,7 @@ static int32_t test_project_get_net_class_properties(uint64_t editor_frame, uint
     snapshot.via_diameter_iu = index == 0 ? 600000 : 800000;
     snapshot.via_drill_iu = index == 0 ? 300000 : 400000;
     snapshot.microvia_diameter_iu = index == 0 ? 300000 : 350000;
-    snapshot.microvia_drill_iu = index == 0 ? 100000 : 150000;
+    snapshot.microvia_drill_iu = index == 0 ? 100000 : -1;
     snapshot.diff_pair_width_iu = index == 0 ? 200000 : 300000;
     snapshot.diff_pair_gap_iu = index == 0 ? 250000 : 280000;
     snapshot.diff_pair_via_gap_iu = index == 0 ? 250000 : 320000;
@@ -230,13 +230,15 @@ int main(void)
         if (net_class_count != 2 || default_name_length != 7 || strcmp(name, "Default") != 0 ||
             named_name_length != 8 || default_properties_result != 1 || named_properties_result != 1 ||
             default_class.is_default != 1 || named_class.is_default != 0 ||
-            default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000) {
+            default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000 ||
+            named_class.microvia_drill_iu != -1) {
             (void)fprintf(stderr,
-                          "c_extension_api_header: net-class snapshot mismatch count=%d default-name=%d named-name=%d "
-                          "default-props=%d named-props=%d is-default=%d/%d clearance=%d/%d\n",
-                          net_class_count, default_name_length, named_name_length, default_properties_result,
+                          "c_extension_api_header: net-class snapshot mismatch count=%d name='%s' "
+                          "default-name=%d named-name=%d default-props=%d named-props=%d "
+                          "is-default=%d/%d clearance=%d/%d microvia-drill=%d\n",
+                          net_class_count, name, default_name_length, named_name_length, default_properties_result,
                           named_properties_result, default_class.is_default, named_class.is_default,
-                          default_class.clearance_iu, named_class.clearance_iu);
+                          default_class.clearance_iu, named_class.clearance_iu, named_class.microvia_drill_iu);
             return 7;
         }
     }
