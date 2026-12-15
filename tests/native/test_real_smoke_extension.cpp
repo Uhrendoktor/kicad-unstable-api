@@ -19,8 +19,10 @@
 #include <kiway.h>
 #include <kiway_player.h>
 #include <sch_edit_frame.h>
-#include <sch_symbol.h>
+#include <sch_screen.h>
 #include <sch_sheet.h>
+#include <sch_symbol.h>
+#include <schematic.h>
 #include <wx/gauge.h>
 #include <wx/stattext.h>
 #include <wx/wizard.h>
@@ -315,14 +317,201 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
                                        depth_counts[1] == 1 && depth_counts[2] == 2 && depth_counts[3] == 4;
     wxWindow* frame_window = context_window(state.host, context);
     const bool frame_window_valid = frame_window && !frame_window->IsBeingDeleted();
-    char details[384]{};
+
+    bool sheet_item_queries_ok = false;
+    char sheet_item_query_details[1200]{};
+    if (hierarchy_paths_valid && frame_window_valid && paths.size() == 7) {
+        auto* editor_frame = static_cast<SCH_EDIT_FRAME*>(frame_window);
+        SCH_SCREEN* root_screen = editor_frame ? static_cast<SCH_SCREEN*>(editor_frame->GetScreen()) : nullptr;
+        auto last_path_component = [](const std::string& path) {
+            const size_t separator = path.find_last_of('/');
+            return separator == std::string::npos ? std::string() : path.substr(separator + 1);
+        };
+        auto find_sheet = [](SCH_SCREEN* parent_screen, const std::string& uuid) -> SCH_SHEET* {
+            if (!parent_screen)
+                return nullptr;
+            for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
+                auto* sheet = item ? static_cast<SCH_SHEET*>(item) : nullptr;
+                if (sheet && sheet->m_Uuid.AsStdString() == uuid)
+                    return sheet;
+            }
+            return nullptr;
+        };
+
+        // Paths [2] and [5] are two distinct instances of the same child screen.
+        // Paths [3] and [6] address the same nested sheet beneath those instances.
+        SCH_SHEET* shared_a = find_sheet(root_screen, last_path_component(paths[2]));
+        SCH_SHEET* shared_b = find_sheet(root_screen, last_path_component(paths[5]));
+        SCH_SCREEN* shared_screen_a = shared_a ? shared_a->GetScreen() : nullptr;
+        SCH_SCREEN* shared_screen_b = shared_b ? shared_b->GetScreen() : nullptr;
+        SCH_SHEET* nested_sheet = find_sheet(shared_screen_a, last_path_component(paths[3]));
+        SCH_SCREEN* nested_screen = nested_sheet ? nested_sheet->GetScreen() : nullptr;
+        SCH_SYMBOL* native_symbol = nullptr;
+        if (nested_screen) {
+            for (SCH_ITEM* item : nested_screen->Items().OfType(SCH_SYMBOL_T)) {
+                if (item) {
+                    native_symbol = static_cast<SCH_SYMBOL*>(item);
+                    break;
+                }
+            }
+        }
+
+        const bool shared_screen_match =
+            shared_screen_a && shared_screen_a == shared_screen_b && nested_screen && nested_sheet;
+        const wxScopedCharBuffer native_class_utf8 =
+            native_symbol ? native_symbol->GetClass().utf8_str() : wxScopedCharBuffer();
+        const std::string native_class = native_class_utf8.data() ? native_class_utf8.data() : "";
+        const std::string native_item_uuid = native_symbol ? native_symbol->m_Uuid.AsStdString() : std::string();
+        bool locate_any_contains_symbol = false;
+        bool all_items_contains_symbol = false;
+        if (nested_screen && native_symbol) {
+            for (SCH_ITEM* item : nested_screen->Items().OfType(SCH_LOCATE_ANY_T)) {
+                if (item && item->m_Uuid == native_symbol->m_Uuid) {
+                    locate_any_contains_symbol = true;
+                    break;
+                }
+            }
+            for (SCH_ITEM* item : nested_screen->Items()) {
+                if (item && item->m_Uuid == native_symbol->m_Uuid) {
+                    all_items_contains_symbol = true;
+                    break;
+                }
+            }
+        }
+        const BOX2I native_bounds = native_symbol ? native_symbol->GetBoundingBox() : BOX2I();
+        const int32_t native_has_bounds = native_symbol && native_bounds.IsValid() ? 1 : 0;
+        const double native_left = native_has_bounds ? static_cast<double>(native_bounds.GetLeft()) : 0.0;
+        const double native_top = native_has_bounds ? static_cast<double>(native_bounds.GetTop()) : 0.0;
+        const double native_right = native_has_bounds ? static_cast<double>(native_bounds.GetRight()) : 0.0;
+        const double native_bottom = native_has_bounds ? static_cast<double>(native_bounds.GetBottom()) : 0.0;
+
+        char active_path_before[512]{};
+        char active_path_after[512]{};
+        const int32_t active_path_before_length = state.host->editor->ui_schematic_get_current_sheet_path(
+            context->editor_window, active_path_before, sizeof(active_path_before));
+        const int32_t selection_before = state.host->editor->ui_selection_get_count(context->editor_window);
+        const int32_t modified_before = state.host->editor->ui_document_is_modified(context->editor_window);
+
+        char class_a[128]{};
+        char class_b[128]{};
+        const int32_t class_a_length =
+            native_item_uuid.empty()
+                ? -1
+                : state.host->editor->ui_document_get_item_class(
+                      context->editor_window, document_uuid, paths[3].c_str(), native_item_uuid.c_str(), nullptr, 0);
+        const int32_t class_a_read = native_item_uuid.empty()
+                                         ? -1
+                                         : state.host->editor->ui_document_get_item_class(
+                                               context->editor_window, document_uuid, paths[3].c_str(),
+                                               native_item_uuid.c_str(), class_a, sizeof(class_a));
+        const int32_t class_b_length =
+            native_item_uuid.empty()
+                ? -1
+                : state.host->editor->ui_document_get_item_class(
+                      context->editor_window, document_uuid, paths[6].c_str(), native_item_uuid.c_str(), nullptr, 0);
+        const int32_t class_b_read = native_item_uuid.empty()
+                                         ? -1
+                                         : state.host->editor->ui_document_get_item_class(
+                                               context->editor_window, document_uuid, paths[6].c_str(),
+                                               native_item_uuid.c_str(), class_b, sizeof(class_b));
+        const bool class_matches =
+            !native_class.empty() && class_a_length == static_cast<int32_t>(native_class.size()) &&
+            class_a_read == class_a_length && std::string(class_a) == native_class &&
+            class_b_length == class_a_length && class_b_read == class_b_length && std::string(class_b) == native_class;
+
+        int32_t bounds_has_a = -1;
+        double bounds_left_a = -1.0, bounds_top_a = -1.0, bounds_right_a = -1.0, bounds_bottom_a = -1.0;
+        int32_t bounds_has_b = -1;
+        double bounds_left_b = -1.0, bounds_top_b = -1.0, bounds_right_b = -1.0, bounds_bottom_b = -1.0;
+        const int32_t bounds_a = native_item_uuid.empty() ? -1
+                                                          : state.host->editor->ui_document_get_item_bounds(
+                                                                context->editor_window, document_uuid, paths[3].c_str(),
+                                                                native_item_uuid.c_str(), &bounds_has_a, &bounds_left_a,
+                                                                &bounds_top_a, &bounds_right_a, &bounds_bottom_a);
+        const int32_t bounds_b = native_item_uuid.empty() ? -1
+                                                          : state.host->editor->ui_document_get_item_bounds(
+                                                                context->editor_window, document_uuid, paths[6].c_str(),
+                                                                native_item_uuid.c_str(), &bounds_has_b, &bounds_left_b,
+                                                                &bounds_top_b, &bounds_right_b, &bounds_bottom_b);
+        const bool bounds_match =
+            bounds_a == 1 && bounds_b == 1 && bounds_has_a == native_has_bounds && bounds_has_b == native_has_bounds &&
+            bounds_left_a == native_left && bounds_top_a == native_top && bounds_right_a == native_right &&
+            bounds_bottom_a == native_bottom && bounds_left_b == native_left && bounds_top_b == native_top &&
+            bounds_right_b == native_right && bounds_bottom_b == native_bottom;
+
+        // A valid but unrelated root-sheet path must report not-found, preserving every output.
+        char untouched_class[128] = "sheet-item-query-sentinel";
+        const int32_t class_not_found = native_item_uuid.empty()
+                                            ? -1
+                                            : state.host->editor->ui_document_get_item_class(
+                                                  context->editor_window, document_uuid, paths[0].c_str(),
+                                                  native_item_uuid.c_str(), untouched_class, sizeof(untouched_class));
+        int32_t missing_has_bounds = 61;
+        double missing_left = 62.0, missing_top = 63.0, missing_right = 64.0, missing_bottom = 65.0;
+        const int32_t bounds_not_found =
+            native_item_uuid.empty()
+                ? -1
+                : state.host->editor->ui_document_get_item_bounds(
+                      context->editor_window, document_uuid, paths[0].c_str(), native_item_uuid.c_str(),
+                      &missing_has_bounds, &missing_left, &missing_top, &missing_right, &missing_bottom);
+
+        char invalid_class[128] = "invalid-sheet-query-sentinel";
+        const int32_t invalid_sheet_class = state.host->editor->ui_document_get_item_class(
+            context->editor_window, document_uuid, "not-a-sheet-path", native_item_uuid.c_str(), invalid_class,
+            sizeof(invalid_class));
+        int32_t invalid_has_bounds = 71;
+        double invalid_left = 72.0, invalid_top = 73.0, invalid_right = 74.0, invalid_bottom = 75.0;
+        const int32_t invalid_sheet_bounds = state.host->editor->ui_document_get_item_bounds(
+            context->editor_window, document_uuid, "not-a-sheet-path", native_item_uuid.c_str(), &invalid_has_bounds,
+            &invalid_left, &invalid_top, &invalid_right, &invalid_bottom);
+
+        const int32_t selection_after = state.host->editor->ui_selection_get_count(context->editor_window);
+        const int32_t modified_after = state.host->editor->ui_document_is_modified(context->editor_window);
+        const int32_t active_path_after_length = state.host->editor->ui_schematic_get_current_sheet_path(
+            context->editor_window, active_path_after, sizeof(active_path_after));
+        const bool read_only_unchanged = selection_before >= 0 && selection_after == selection_before &&
+                                         modified_before >= 0 && modified_after == modified_before &&
+                                         active_path_before_length > 0 &&
+                                         active_path_after_length == active_path_before_length &&
+                                         std::string(active_path_before) == active_path_after;
+        const bool non_active_path_queried =
+            active_path_before_length > 0 &&
+            (std::string(active_path_before) != paths[3] && std::string(active_path_before) != paths[6]);
+        const bool not_found_and_invalids =
+            class_not_found == 0 && std::string(untouched_class) == "sheet-item-query-sentinel" &&
+            bounds_not_found == 0 && missing_has_bounds == 61 && missing_left == 62.0 && missing_top == 63.0 &&
+            missing_right == 64.0 && missing_bottom == 65.0 && invalid_sheet_class == -1 &&
+            std::string(invalid_class) == "invalid-sheet-query-sentinel" && invalid_sheet_bounds == -1 &&
+            invalid_has_bounds == 71 && invalid_left == 72.0 && invalid_top == 73.0 && invalid_right == 74.0 &&
+            invalid_bottom == 75.0;
+
+        sheet_item_queries_ok = shared_screen_match && native_symbol && non_active_path_queried && class_matches &&
+                                bounds_match && not_found_and_invalids && read_only_unchanged;
+        std::snprintf(sheet_item_query_details, sizeof(sheet_item_query_details),
+                      "shared_screen=%d|symbol=%d|non_active_path=%d|class=%d|bounds=%d|not_found=%d|"
+                      "invalid_path=%d|read_only=%d|locate_any=%d|all_items=%d|native_class_bytes=%zu|"
+                      "class_a_len=%d|class_a_read=%d|class_b_len=%d|class_b_read=%d|bounds_a=%d|bounds_b=%d|"
+                      "item_uuid=%s|path_a=%s|path_b=%s",
+                      shared_screen_match ? 1 : 0, native_symbol ? 1 : 0, non_active_path_queried ? 1 : 0,
+                      class_matches ? 1 : 0, bounds_match ? 1 : 0, not_found_and_invalids ? 1 : 0,
+                      invalid_sheet_class == -1 && invalid_sheet_bounds == -1 ? 1 : 0, read_only_unchanged ? 1 : 0,
+                      locate_any_contains_symbol ? 1 : 0, all_items_contains_symbol ? 1 : 0, native_class.size(),
+                      class_a_length, class_a_read, class_b_length, class_b_read, bounds_a, bounds_b,
+                      native_item_uuid.c_str(), paths[3].c_str(), paths[6].c_str());
+    }
+
+    char details[640]{};
     std::snprintf(details, sizeof(details),
                   "frame=%d|document_identity=%d|count_result=%d|path_count=%u|unique_paths=%zu|"
-                  "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u|ordered_paths=%d",
+                  "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u|ordered_paths=%d|"
+                  "item_query=%d|%s",
                   frame_window_valid ? 1 : 0, document_length == 36 ? 1 : 0, count_result, path_count, paths.size(),
-                  depth_counts[1], depth_counts[2], depth_counts[3], ordered_paths_match ? 1 : 0);
-    const bool control_ready = hierarchy_paths_valid && frame_window_valid;
+                  depth_counts[1], depth_counts[2], depth_counts[3], ordered_paths_match ? 1 : 0,
+                  sheet_item_queries_ok ? 1 : 0, sheet_item_query_details);
+    const bool control_ready = hierarchy_paths_valid && frame_window_valid && sheet_item_queries_ok;
     record(frame_window_valid ? "window" : "native-ui-failed", context->editor_kind, details);
+    record(sheet_item_queries_ok ? "sheet-item-query-control-ready" : "sheet-item-query-control-failed",
+           context->editor_kind, sheet_item_query_details);
     record(control_ready ? "sheet-path-control-ready" : "sheet-path-control-failed", context->editor_kind, details);
     record(control_ready ? "native-ui-ready" : "native-ui-failed", context->editor_kind, details);
 
