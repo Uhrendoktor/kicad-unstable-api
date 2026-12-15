@@ -368,7 +368,6 @@ jobs:
 
 
   sway-wayland-smoke:
-    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, '[sync-main]')
     name: Headless Sway Wayland graceful-close integration
     runs-on: ubuntu-latest
     steps:
@@ -483,45 +482,3 @@ jobs:
                 throw error;
               }
             }
-
-  # Temporary PR #126 integration probe. Remove after the source branch is synchronized.
-  sync-main-for-pr126:
-    if: github.event_name == 'push' && startsWith(github.event.head_commit.message, '[sync-main]')
-    name: Merge current main into PR #126 source branch
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Merge main and push when conflict-free
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/sync-report"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git fetch origin main
-          if git merge --no-ff --no-commit -X ours origin/main; then
-            git checkout HEAD -- .github/workflows/native-loader.yml
-            git add .github/workflows/native-loader.yml
-            git commit -m "Merge main into PR #126 capability ABI branch"
-            git push origin "HEAD:$GITHUB_REF_NAME"
-            printf 'Merge succeeded.\nMain: %s\nIntegrated head: %s\n' "$(git rev-parse origin/main)" "$(git rev-parse HEAD)" > "$RUNNER_TEMP/sync-report/result.txt"
-          else
-            git status --short > "$RUNNER_TEMP/sync-report/status.txt"
-            git diff --name-only --diff-filter=U > "$RUNNER_TEMP/sync-report/conflicted-paths.txt"
-            git diff --cc > "$RUNNER_TEMP/sync-report/conflict-diff.txt"
-            printf 'Merge failed; no branch update was pushed.\n' > "$RUNNER_TEMP/sync-report/result.txt"
-            cat "$RUNNER_TEMP/sync-report/conflicted-paths.txt"
-            exit 1
-          fi
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: pr126-main-sync-report
-          path: ${{ runner.temp }}/sync-report/
-          if-no-files-found: warn
-          retention-days: 7
