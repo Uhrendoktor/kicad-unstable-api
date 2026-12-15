@@ -212,6 +212,10 @@ jobs:
             -DKICAD_BUILD_I18N=OFF
 
       
+      - name: Test wxWidgets build metadata exporter
+        run: |
+          python3 -m unittest discover -s tests -p 'test_wx_build_config*.py' -v
+
       - name: Export matching wxWidgets build metadata
         run: |
           python3 tools/export_wx_build_config.py \
