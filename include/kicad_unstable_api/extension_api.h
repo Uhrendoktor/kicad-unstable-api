@@ -1026,6 +1026,29 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
                                               char* buffer, uint32_t capacity);
+    /**
+     * @brief Dispatch native KiCad cross-probing for one net to the other editor.
+     * @details Sends the native HighlightNets command using KiCad's cross-probe
+     * transport. In standalone mode this uses the registered peer IPC endpoint;
+     * in project-manager mode it uses the owning KIWAY mail route. The empty
+     * UTF-8 string clears the remote editor's current net highlight. This is a
+     * one-shot command: KUA does not register a persistent subscription or
+     * mirror local selection. Call with an empty string to clear a highlight
+     * when the extension's workflow ends.
+     *
+     * A return value of 1 confirms that the command was dispatched/accepted by
+     * the selected transport. It does not guarantee that the remote editor
+     * applied a visible highlight (for example, the net may not exist in the
+     * remote document or auto-highlight may be disabled).
+     *
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param net_name UTF-8 net name, at most 4096 bytes; empty string clears the remote highlight.
+     * @return Returns 1 when the native command is dispatched, or -1 for a
+     * null/invalid name, invalid frame, missing peer/KIWAY route, unavailable
+     * API transport, or a calling-thread violation. A failed call does not
+     * modify the local document or selection.
+     */
+    int32_t (*ui_cross_probe_highlight_net)(uint64_t editor_frame, const char* net_name);
 } KUA_EditorApi;
 
 /**
