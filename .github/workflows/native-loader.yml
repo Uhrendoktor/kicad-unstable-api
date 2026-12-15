@@ -91,6 +91,10 @@ jobs:
         run: |
           cmake -S examples/c/canvas-candidate-inspector -B build/canvas-candidate-inspector -DCMAKE_BUILD_TYPE=Release
           cmake --build build/canvas-candidate-inspector --config Release --parallel
+      - name: Build the C11 selection-identity example
+        run: |
+          cmake -S examples/c/selection-identity-inspector -B build/selection-identity-inspector -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/selection-identity-inspector --config Release --parallel
       - name: Test KIFACE adapter forwarding and extension ABI
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Test installer transaction

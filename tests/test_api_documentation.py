@@ -609,5 +609,25 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn(phrase, readme + source)
         self.assertIn("kua_add_extension", cmake)
         self.assertIn("SOURCES canvas_candidate_inspector.c", cmake)
+
+    def test_c_selection_identity_example_documents_snapshot_and_ambiguity_contracts(self) -> None:
+        example = ROOT / "examples" / "c" / "selection-identity-inspector"
+        readme = (example / "README.md").read_text(encoding="utf-8")
+        source = (example / "selection_identity_inspector.c").read_text(encoding="utf-8")
+        cmake = (example / "CMakeLists.txt").read_text(encoding="utf-8")
+        for phrase in (
+            "100 ms",
+            "not a stream of",
+            "missing or ambiguous",
+            "ui_selection_observe",
+            "ui_selection_get_item_identity",
+            "ui_selection_get_item_bounds",
+            "root schematic/board document UUID",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, readme + source)
+        self.assertIn("kua_add_extension", cmake)
+        self.assertIn("SOURCES selection_identity_inspector.c", cmake)
+        self.assertNotIn("EDA_ITEM*", source)
 if __name__ == "__main__":
     unittest.main()
