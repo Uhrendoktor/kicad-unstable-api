@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
 _Static_assert(KUA_EDITOR_SCHEMATIC == 1 && KUA_EDITOR_PCB == 2 && KUA_EDITOR_SYMBOL_EDITOR == 3,
@@ -424,6 +425,27 @@ static int32_t focus_items(uint64_t editor_frame, const char* document_uuid, con
                : -1;
 }
 
+static int32_t get_builtin_field_value(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                          const char* item_uuid, uint32_t field_kind, int32_t* field_found,
+                                          char* buffer, uint32_t capacity)
+{
+    static const char value[] = "value";
+    const size_t value_length = sizeof(value) - 1u;
+
+    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL ||
+        field_found == NULL || (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
+        return -1;
+
+    if (buffer && capacity > 0u) {
+        const size_t copied = value_length < (size_t) capacity - 1u ? value_length : (size_t) capacity - 1u;
+        memcpy(buffer, value, copied);
+        buffer[copied] = '\0';
+    }
+
+    *field_found = 1;
+    return (int32_t) value_length;
+}
+
 static void extension_shutdown(void)
 {
 }
@@ -457,6 +479,13 @@ _Static_assert(offsetof(KUA_HostApi, ui_canvas_query_unique_item_candidate) >
 _Static_assert(offsetof(KUA_HostApi, ui_document_get_item_bounds) >
                    offsetof(KUA_HostApi, ui_canvas_query_unique_item_candidate),
                "Document item bounds lookup must append after the existing host API");
+_Static_assert(offsetof(KUA_HostApi, ui_document_get_builtin_field_value) >
+                   offsetof(KUA_HostApi, ui_document_get_item_bounds),
+               "Built-in document field reads must append after item bounds");
+_Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1 && KUA_UI_DOCUMENT_FIELD_VALUE == 2 &&
+                   KUA_UI_DOCUMENT_FIELD_FOOTPRINT == 3 && KUA_UI_DOCUMENT_FIELD_DATASHEET == 4 &&
+                   KUA_UI_DOCUMENT_FIELD_DESCRIPTION == 5,
+               "KUA built-in document field identifiers must remain stable");
 _Static_assert(offsetof(KUA_UiActionDescriptor, struct_size) == 0,
                "Action descriptor must begin with caller-visible size");
 _Static_assert(KUA_UI_ACTION_SCOPE_CONTEXT == 1 && KUA_UI_ACTION_SCOPE_ACTIVE == 2 && KUA_UI_ACTION_SCOPE_GLOBAL == 3,
@@ -476,6 +505,7 @@ int main(void)
     host.ui_symbol_editor_open = &open_symbol_editor;
     host.ui_document_focus_items = &focus_items;
     host.ui_canvas_query_unique_item_candidate = &query_unique_item_candidate;
+    host.ui_document_get_builtin_field_value = &get_builtin_field_value;
 
     editor.struct_size = (uint32_t) sizeof(editor);
     editor.editor_kind = KUA_EDITOR_SCHEMATIC;
@@ -506,6 +536,34 @@ int main(void)
                                                        NULL, NULL, NULL, NULL, NULL, &candidate_count) != 0 ||
             candidate_count != 0u)
             return 7;
+    }
+
+    {
+        int32_t field_found = 77;
+        char field_value[16] = {0};
+        char short_value[2] = {'x', 'x'};
+        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
+                                                      KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, NULL, 0u) != 5 ||
+            field_found != 1)
+            return 8;
+        field_found = 77;
+        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
+                                                      KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
+                                                      sizeof(field_value)) != 5 ||
+            field_found != 1 || strcmp(field_value, "value") != 0)
+            return 9;
+        field_found = 77;
+        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
+                                                      KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, short_value,
+                                                      sizeof(short_value)) != 5 ||
+            field_found != 1 || short_value[0] != 'v' || short_value[1] != '\0')
+            return 10;
+        field_found = 77;
+        if (host.ui_document_get_builtin_field_value(0u, "document", "sheet", "item",
+                                                      KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
+                                                      sizeof(field_value)) != -1 ||
+            field_found != 77)
+            return 11;
     }
 
     if (host.post_to_gui(&noop_callback, NULL) != 1)
