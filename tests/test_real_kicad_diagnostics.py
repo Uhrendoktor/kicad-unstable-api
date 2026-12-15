@@ -21,6 +21,8 @@ NATIVE_FIELDS = (
     "document=1", "document_identity=1", "menu_ops=1", "menu_replace=1", "menu_replace_invalids=1",
     "menu_owner_destroy=1", "menu_lifetime=1", "selection=1", "selection_mutation=1", "document_focus=1", "actions=1",
     "document_focus_items=1",
+    "document_builtin_field_value=1",
+    "footprint_scope=1",
     "canvas_item_candidate=1",
     "aui_enumeration=1", "aui_floating=1", "property_grid_typed=1",
     "property_grid_attributes=1", "property_grid_categories=1",
@@ -126,6 +128,22 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+    def test_rejects_missing_builtin_field_value_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "|document_builtin_field_value=1|", "|document_builtin_field_value=0|"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "document_builtin_field_value=1"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_missing_footprint_field_scope_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace("|footprint_scope=1|", "|footprint_scope=0|")
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "footprint_scope=1"):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
