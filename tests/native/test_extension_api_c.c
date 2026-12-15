@@ -22,6 +22,12 @@ _Static_assert(offsetof(KUA_EditorApi, ui_document_get_item_bounds) > offsetof(K
 _Static_assert(offsetof(KUA_EditorApi, ui_document_get_builtin_field_value) >
                    offsetof(KUA_EditorApi, ui_document_get_item_bounds),
                "Built-in field value lookup must append to the editor capability");
+_Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1, "Reference field kind must remain 1");
+_Static_assert(KUA_UI_DOCUMENT_FIELD_VALUE == 2, "Value field kind must remain 2");
+_Static_assert(KUA_UI_DOCUMENT_FIELD_FOOTPRINT == 3, "Footprint field kind must remain 3");
+_Static_assert(KUA_UI_DOCUMENT_FIELD_DATASHEET == 4, "Datasheet field kind must remain 4");
+_Static_assert(KUA_UI_DOCUMENT_FIELD_DESCRIPTION == 5, "Description field kind must remain 5");
+
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
