@@ -640,8 +640,10 @@ class DeferredSmokeTimer final : public wxTimer
             return;
 
 #if defined(__linux__)
+        // The timer runs inside wxProgressDialog's nested event loop; capture the
+        // main-thread caller stack to identify which synchronous load stage yielded.
         void* frames[20]{};
-        const int frame_count = backtrace(frames, static_cast<int>(std::size(frames)));
+        const int frame_count = backtrace(frames, 20);
         char** symbols = frame_count > 0 ? backtrace_symbols(frames, frame_count) : nullptr;
         size_t used = 0;
 
@@ -659,7 +661,7 @@ class DeferredSmokeTimer final : public wxTimer
 
             const size_t remaining = capacity - used;
             const size_t frame_length = std::strlen(frame);
-            const size_t copy_length = std::min(frame_length, remaining - 1);
+            const size_t copy_length = frame_length < remaining - 1 ? frame_length : remaining - 1;
             std::memcpy(details + used, frame, copy_length);
             used += copy_length;
             details[used] = '\\0';
