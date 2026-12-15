@@ -9,13 +9,13 @@
 #include <string>
 
 #if defined(KUA_SMOKE_WITH_WX)
+#include <footprint.h>
+#include <pcb_field.h>
 #include <template_fieldnames.h>
 #include <wx/string.h>
 #if defined(KUA_BUILD_EDITOR_PCB)
 #include <board.h>
-#include <footprint.h>
 #include <pcb_base_frame.h>
-#include <pcb_field.h>
 #include <pcb_shape.h>
 #else
 #include <eda_draw_frame.h>
