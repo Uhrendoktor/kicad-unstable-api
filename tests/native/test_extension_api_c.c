@@ -17,6 +17,7 @@ _Static_assert(sizeof(KUA_CoreApi) >= sizeof(void (*)(int32_t, const char*)),
 _Static_assert(sizeof(KUA_GraphicsApi) >= sizeof(void*),
                "Graphics capability must have a fixed C function-table layout");
 _Static_assert(sizeof(KUA_WindowsApi) >= sizeof(void*), "Windows capability must have a fixed C function-table layout");
+/* New Editor capability members must remain append-only to preserve all prior offsets. */
 _Static_assert(offsetof(KUA_EditorApi, ui_document_get_item_bounds) > offsetof(KUA_EditorApi, ui_action_get_descriptor),
                "Document bounds must be appended to the editor capability");
 _Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count) >
