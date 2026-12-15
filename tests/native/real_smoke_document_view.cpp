@@ -65,8 +65,7 @@ bool native_schematic_path_belongs_to_document(const KIID_PATH& path, const std:
 }
 
 bool collect_native_schematic_paths(SCH_SCREEN* parent_screen, const KIID_PATH& parent_path,
-                                    const std::string& document_uuid,
-                                    std::vector<NativeSchematicPathEntry>* entries,
+                                    const std::string& document_uuid, std::vector<NativeSchematicPathEntry>* entries,
                                     std::unordered_set<SCH_SCREEN*>* active_screens,
                                     std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
 {
@@ -80,33 +79,28 @@ bool collect_native_schematic_paths(SCH_SCREEN* parent_screen, const KIID_PATH& 
         return false;
 
     std::vector<SCH_SHEET*> child_sheets;
-    for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T))
-    {
+    for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
         if (item)
             child_sheets.push_back(static_cast<SCH_SHEET*>(item));
     }
 
-    std::sort(child_sheets.begin(), child_sheets.end(),
-              [](const SCH_SHEET* left, const SCH_SHEET* right)
-              {
-                  const VECTOR2I left_position = left->GetPosition();
-                  const VECTOR2I right_position = right->GetPosition();
+    std::sort(child_sheets.begin(), child_sheets.end(), [](const SCH_SHEET* left, const SCH_SHEET* right) {
+        const VECTOR2I left_position = left->GetPosition();
+        const VECTOR2I right_position = right->GetPosition();
 
-                  if (left_position.x != right_position.x)
-                      return left_position.x < right_position.x;
+        if (left_position.x != right_position.x)
+            return left_position.x < right_position.x;
 
-                  if (left_position.y != right_position.y)
-                      return left_position.y < right_position.y;
+        if (left_position.y != right_position.y)
+            return left_position.y < right_position.y;
 
-                  return left->m_Uuid < right->m_Uuid;
-              });
+        return left->m_Uuid < right->m_Uuid;
+    });
 
-    for (SCH_SHEET* child_sheet : child_sheets)
-    {
+    for (SCH_SHEET* child_sheet : child_sheets) {
         bool found_parent_instance = false;
 
-        for (const SCH_SHEET_INSTANCE& instance : child_sheet->GetInstances())
-        {
+        for (const SCH_SHEET_INSTANCE& instance : child_sheet->GetInstances()) {
             if (!(instance.m_Path == parent_path))
                 continue;
 
@@ -124,28 +118,23 @@ bool collect_native_schematic_paths(SCH_SCREEN* parent_screen, const KIID_PATH& 
             entries->push_back({full_path, instance.m_PageNumber, (*traversal_order)++, child_sheet->GetScreen()});
 
             if (!collect_native_schematic_paths(child_sheet->GetScreen(), full_path, document_uuid, entries,
-                                                active_screens, emitted_paths, traversal_order))
-            {
+                                                active_screens, emitted_paths, traversal_order)) {
                 active_screens->erase(parent_screen);
                 return false;
             }
         }
 
-        if (!found_parent_instance)
-        {
+        if (!found_parent_instance) {
             KIID_PATH full_path = parent_path;
             full_path.push_back(child_sheet->m_Uuid);
 
-            if (native_schematic_path_belongs_to_document(full_path, document_uuid))
-            {
+            if (native_schematic_path_belongs_to_document(full_path, document_uuid)) {
                 const std::string path_key = full_path.AsString().ToStdString();
-                if (emitted_paths->insert(path_key).second)
-                {
+                if (emitted_paths->insert(path_key).second) {
                     entries->push_back({full_path, wxString(), (*traversal_order)++, child_sheet->GetScreen()});
 
                     if (!collect_native_schematic_paths(child_sheet->GetScreen(), full_path, document_uuid, entries,
-                                                        active_screens, emitted_paths, traversal_order))
-                    {
+                                                        active_screens, emitted_paths, traversal_order)) {
                         active_screens->erase(parent_screen);
                         return false;
                     }
@@ -172,8 +161,7 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
     SCH_SHEET& root_sheet = schematic->Root();
     SCH_SCREEN* root_screen = root_sheet.GetScreen();
 
-    if (root_sheet.m_Uuid != niluuid)
-    {
+    if (root_sheet.m_Uuid != niluuid) {
         KIID_PATH root_path;
         root_path.push_back(root_sheet.m_Uuid);
 
@@ -181,10 +169,8 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
             return false;
 
         wxString root_page_number("1");
-        for (const SCH_SHEET_INSTANCE& instance : root_sheet.GetInstances())
-        {
-            if (instance.m_Path.empty())
-            {
+        for (const SCH_SHEET_INSTANCE& instance : root_sheet.GetInstances()) {
+            if (instance.m_Path.empty()) {
                 root_page_number = instance.m_PageNumber;
                 break;
             }
@@ -193,23 +179,18 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
         emitted_paths.insert(root_path.AsString().ToStdString());
         entries->push_back({root_path, root_page_number, traversal_order++, root_screen});
 
-        if (root_screen &&
-            !collect_native_schematic_paths(root_screen, root_path, document_uuid, entries, &active_screens,
-                                            &emitted_paths, &traversal_order))
+        if (root_screen && !collect_native_schematic_paths(root_screen, root_path, document_uuid, entries,
+                                                           &active_screens, &emitted_paths, &traversal_order))
             return false;
-    }
-    else
-    {
+    } else {
         const KIID_PATH empty_parent_path;
-        if (root_screen &&
-            !collect_native_schematic_paths(root_screen, empty_parent_path, document_uuid, entries, &active_screens,
-                                            &emitted_paths, &traversal_order))
+        if (root_screen && !collect_native_schematic_paths(root_screen, empty_parent_path, document_uuid, entries,
+                                                           &active_screens, &emitted_paths, &traversal_order))
             return false;
     }
 
     std::stable_sort(entries->begin(), entries->end(),
-                     [](const NativeSchematicPathEntry& left, const NativeSchematicPathEntry& right)
-                     {
+                     [](const NativeSchematicPathEntry& left, const NativeSchematicPathEntry& right) {
                          const int page_order =
                              compare_native_schematic_page_numbers(left.page_number, right.page_number);
 
@@ -745,19 +726,18 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
         // Two different sheet symbols load one child screen, which contains one
         // nested sheet symbol. Both full nested instances must remain distinct too.
-        shared_sheet_hierarchy_fixture_ok =
-            native_sheet_paths.size() == 5 && root_path_count == 1 && shared_child_path_count == 2 &&
-            nested_child_path_count == 2 && shared_child_screen && shared_child_screen_matches &&
-            nested_child_screen && nested_child_screen_matches;
+        shared_sheet_hierarchy_fixture_ok = native_sheet_paths.size() == 5 && root_path_count == 1 &&
+                                            shared_child_path_count == 2 && nested_child_path_count == 2 &&
+                                            shared_child_screen && shared_child_screen_matches && nested_child_screen &&
+                                            nested_child_screen_matches;
 
-        native_sheet_paths_match =
-            sheet_path_count == native_sheet_paths.size() && shared_sheet_hierarchy_fixture_ok;
+        native_sheet_paths_match = sheet_path_count == native_sheet_paths.size() && shared_sheet_hierarchy_fixture_ok;
 
         for (size_t i = 0; native_sheet_paths_match && i < native_sheet_paths.size(); ++i) {
             char native_path[4096]{};
-            const int32_t native_path_length = state.host->ui_schematic_get_sheet_path_at(
-                frame_window, expected_document_uuid.c_str(), static_cast<uint32_t>(i), native_path,
-                sizeof(native_path));
+            const int32_t native_path_length =
+                state.host->ui_schematic_get_sheet_path_at(frame_window, expected_document_uuid.c_str(),
+                                                           static_cast<uint32_t>(i), native_path, sizeof(native_path));
             const wxScopedCharBuffer expected_utf8 = native_sheet_paths[i].path.AsString().utf8_str();
             const std::string expected_path = expected_utf8.data() ? expected_utf8.data() : "";
             native_sheet_paths_match = native_path_length == static_cast<int32_t>(expected_path.size()) &&

@@ -354,10 +354,10 @@ bool schematic_path_belongs_to_document(const KIID_PATH& path, const std::string
 }
 
 bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_PATH& parent_path,
-                                           const std::string& document_uuid,
-                                           std::vector<SchematicSheetPathEntry>* entries,
-                                           std::unordered_set<SCH_SCREEN*>* active_screens,
-                                           std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
+                                          const std::string& document_uuid,
+                                          std::vector<SchematicSheetPathEntry>* entries,
+                                          std::unordered_set<SCH_SCREEN*>* active_screens,
+                                          std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
 {
     if (!entries || !active_screens || !emitted_paths || !traversal_order)
         return false;
@@ -371,8 +371,7 @@ bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_
         return false;
 
     std::vector<SCH_SHEET*> child_sheets;
-    for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T))
-    {
+    for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
         if (item)
             child_sheets.push_back(static_cast<SCH_SHEET*>(item));
     }
@@ -380,27 +379,23 @@ bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_
     // Match SCH_SCREEN::GetSheets(): left-to-right, then top-to-bottom, UUID as
     // the deterministic tie-breaker. This reproduces the native traversal order
     // used to assign SCH_SHEET_PATH virtual page numbers.
-    std::sort(child_sheets.begin(), child_sheets.end(),
-              [](const SCH_SHEET* left, const SCH_SHEET* right)
-              {
-                  const VECTOR2I left_position = left->GetPosition();
-                  const VECTOR2I right_position = right->GetPosition();
+    std::sort(child_sheets.begin(), child_sheets.end(), [](const SCH_SHEET* left, const SCH_SHEET* right) {
+        const VECTOR2I left_position = left->GetPosition();
+        const VECTOR2I right_position = right->GetPosition();
 
-                  if (left_position.x != right_position.x)
-                      return left_position.x < right_position.x;
+        if (left_position.x != right_position.x)
+            return left_position.x < right_position.x;
 
-                  if (left_position.y != right_position.y)
-                      return left_position.y < right_position.y;
+        if (left_position.y != right_position.y)
+            return left_position.y < right_position.y;
 
-                  return left->m_Uuid < right->m_Uuid;
-              });
+        return left->m_Uuid < right->m_Uuid;
+    });
 
-    for (SCH_SHEET* child_sheet : child_sheets)
-    {
+    for (SCH_SHEET* child_sheet : child_sheets) {
         bool found_parent_instance = false;
 
-        for (const SCH_SHEET_INSTANCE& instance : child_sheet->GetInstances())
-        {
+        for (const SCH_SHEET_INSTANCE& instance : child_sheet->GetInstances()) {
             if (!(instance.m_Path == parent_path))
                 continue;
 
@@ -418,8 +413,7 @@ bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_
             entries->push_back({full_path, instance.m_PageNumber, (*traversal_order)++});
 
             if (!collect_schematic_sheet_path_entries(child_sheet->GetScreen(), full_path, document_uuid, entries,
-                                                       active_screens, emitted_paths, traversal_order))
-            {
+                                                      active_screens, emitted_paths, traversal_order)) {
                 active_screens->erase(parent_screen);
                 return false;
             }
@@ -427,22 +421,18 @@ bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_
 
         // Legacy sheets may not carry explicit instance records. Their path is
         // still determined by the parent instance and the sheet symbol UUID.
-        if (!found_parent_instance)
-        {
+        if (!found_parent_instance) {
             KIID_PATH full_path = parent_path;
             full_path.push_back(child_sheet->m_Uuid);
 
-            if (schematic_path_belongs_to_document(full_path, document_uuid))
-            {
+            if (schematic_path_belongs_to_document(full_path, document_uuid)) {
                 const std::string path_key = full_path.AsString().ToStdString();
-                if (emitted_paths->insert(path_key).second)
-                {
+                if (emitted_paths->insert(path_key).second) {
                     entries->push_back({full_path, wxString(), (*traversal_order)++});
 
                     if (!collect_schematic_sheet_path_entries(child_sheet->GetScreen(), full_path, document_uuid,
-                                                               entries, active_screens, emitted_paths,
-                                                               traversal_order))
-                    {
+                                                              entries, active_screens, emitted_paths,
+                                                              traversal_order)) {
                         active_screens->erase(parent_screen);
                         return false;
                     }
@@ -469,8 +459,7 @@ bool build_schematic_sheet_path_snapshot(SCHEMATIC* schematic, const std::string
     SCH_SHEET& root_sheet = schematic->Root();
     SCH_SCREEN* root_screen = root_sheet.GetScreen();
 
-    if (root_sheet.m_Uuid != niluuid)
-    {
+    if (root_sheet.m_Uuid != niluuid) {
         KIID_PATH root_path;
         root_path.push_back(root_sheet.m_Uuid);
 
@@ -478,10 +467,8 @@ bool build_schematic_sheet_path_snapshot(SCHEMATIC* schematic, const std::string
             return false;
 
         wxString root_page_number("1");
-        for (const SCH_SHEET_INSTANCE& instance : root_sheet.GetInstances())
-        {
-            if (instance.m_Path.empty())
-            {
+        for (const SCH_SHEET_INSTANCE& instance : root_sheet.GetInstances()) {
+            if (instance.m_Path.empty()) {
                 root_page_number = instance.m_PageNumber;
                 break;
             }
@@ -491,27 +478,22 @@ bool build_schematic_sheet_path_snapshot(SCHEMATIC* schematic, const std::string
         emitted_paths.insert(root_key);
         entries.push_back({root_path, root_page_number, traversal_order++});
 
-        if (root_screen &&
-            !collect_schematic_sheet_path_entries(root_screen, root_path, document_uuid, &entries, &active_screens,
-                                                   &emitted_paths, &traversal_order))
+        if (root_screen && !collect_schematic_sheet_path_entries(root_screen, root_path, document_uuid, &entries,
+                                                                 &active_screens, &emitted_paths, &traversal_order))
             return false;
-    }
-    else
-    {
+    } else {
         // A virtual root is a project container, not a document path component.
         // Its child top-level sheet symbols supply the real document root paths.
         const KIID_PATH empty_parent_path;
         if (root_screen &&
             !collect_schematic_sheet_path_entries(root_screen, empty_parent_path, document_uuid, &entries,
-                                                   &active_screens, &emitted_paths, &traversal_order))
+                                                  &active_screens, &emitted_paths, &traversal_order))
             return false;
     }
 
     std::stable_sort(entries.begin(), entries.end(),
-                     [](const SchematicSheetPathEntry& left, const SchematicSheetPathEntry& right)
-                     {
-                         const int page_order =
-                             compare_schematic_page_numbers(left.page_number, right.page_number);
+                     [](const SchematicSheetPathEntry& left, const SchematicSheetPathEntry& right) {
+                         const int page_order = compare_schematic_page_numbers(left.page_number, right.page_number);
 
                          if (page_order != 0)
                              return page_order < 0;
