@@ -30,6 +30,7 @@ NATIVE_UI_FIELDS = (
     "document_focus=1",
     "document_focus_items=1",
     "document_builtin_field_value=1",
+    "footprint_scope=1",
     "canvas_item_candidate=1",
     "aui_enumeration=1",
     "aui_floating=1",
