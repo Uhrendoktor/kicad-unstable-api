@@ -257,9 +257,9 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         frame_window_valid && actions.ok && document_view.document_ops_ok && document_view.document_identity_ok &&
         document_view.selection_mutation_ok && document_view.document_focus_ok &&
         document_view.document_focus_items_ok && document_view.canvas_item_candidate_ok &&
-        document_view.document_builtin_field_value_ok &&
-        document_view.document_summary_ok && document_view.view_coordinates_ok && document_view.view_invalids_ok &&
-        document_view.view_state_ok && document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
+        document_view.document_builtin_field_value_ok && document_view.document_summary_ok &&
+        document_view.view_coordinates_ok && document_view.view_invalids_ok && document_view.view_state_ok &&
+        document_view.view_state_invalids_ok && document_view.view_navigation_ok &&
         document_view.view_navigation_invalids_ok && document_view.view_layer_ops_ok &&
         document_view.view_layer_invalids_ok && document_view.selection_ok && windows.top_level_initial > 0 &&
         windows.window_observer && windows.dialog && windows.dialog_shown > 0 && windows.dialog_hidden > 0 &&
@@ -344,9 +344,9 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         document_view.document_path_length, document_view.document_modified,
         document_view.selection_mutation_ok ? 1 : 0, document_view.document_focus_ok ? 1 : 0,
         document_view.document_focus_items_ok ? 1 : 0, document_view.canvas_item_candidate_ok ? 1 : 0,
-        document_view.document_builtin_field_value_ok ? 1 : 0,
-        document_view.view_coordinates_ok ? 1 : 0, document_view.view_invalids_ok ? 1 : 0,
-        document_view.view_state_ok ? 1 : 0, document_view.view_state_invalids_ok ? 1 : 0,
+        document_view.document_builtin_field_value_ok ? 1 : 0, document_view.view_coordinates_ok ? 1 : 0,
+        document_view.view_invalids_ok ? 1 : 0, document_view.view_state_ok ? 1 : 0,
+        document_view.view_state_invalids_ok ? 1 : 0,
         document_view.view_navigation_ok ? 1 : 0, document_view.view_navigation_invalids_ok ? 1 : 0,
         document_view.view_layer_ops_ok ? 1 : 0, document_view.view_layer_invalids_ok ? 1 : 0,
         document_view.selection_ok ? 1 : 0, windows.top_level_initial, windows.dialog ? 1 : 0, windows.dialog_shown,

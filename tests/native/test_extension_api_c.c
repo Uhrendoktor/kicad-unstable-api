@@ -542,26 +542,23 @@ int main(void)
         int32_t field_found = 77;
         char field_value[16] = {0};
         char short_value[2] = {'x', 'x'};
-        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
-                                                      KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, NULL, 0u) != 5 ||
+        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item", KUA_UI_DOCUMENT_FIELD_VALUE,
+                                                     &field_found, NULL, 0u) != 5 ||
             field_found != 1)
             return 8;
         field_found = 77;
-        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
-                                                      KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
-                                                      sizeof(field_value)) != 5 ||
+        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item", KUA_UI_DOCUMENT_FIELD_VALUE,
+                                                     &field_found, field_value, sizeof(field_value)) != 5 ||
             field_found != 1 || strcmp(field_value, "value") != 0)
             return 9;
         field_found = 77;
-        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
-                                                      KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, short_value,
-                                                      sizeof(short_value)) != 5 ||
+        if (host.ui_document_get_builtin_field_value(7u, "document", "sheet", "item", KUA_UI_DOCUMENT_FIELD_VALUE,
+                                                     &field_found, short_value, sizeof(short_value)) != 5 ||
             field_found != 1 || short_value[0] != 'v' || short_value[1] != '\0')
             return 10;
         field_found = 77;
-        if (host.ui_document_get_builtin_field_value(0u, "document", "sheet", "item",
-                                                      KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
-                                                      sizeof(field_value)) != -1 ||
+        if (host.ui_document_get_builtin_field_value(0u, "document", "sheet", "item", KUA_UI_DOCUMENT_FIELD_VALUE,
+                                                     &field_found, field_value, sizeof(field_value)) != -1 ||
             field_found != 77)
             return 11;
     }
