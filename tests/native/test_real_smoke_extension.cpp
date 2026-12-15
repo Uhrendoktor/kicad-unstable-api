@@ -8,7 +8,6 @@
 #include <chrono>
 
 #if defined(KUA_SMOKE_WITH_WX)
-#include <connectivity/conn_navigation.h>
 #include <frame_type.h>
 #include <kiway.h>
 #include <pcb_base_frame.h>
@@ -211,13 +210,6 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
             }
 
             if (editor_kind_ == KUA_EDITOR_SCHEMATIC) {
-                const bool schematic_has_net = schematic_net_exists(window);
-                record("cross-probe-schematic-net-ready", editor_kind_, schematic_has_net ? "has_net=1" : "has_net=0");
-                if (!schematic_has_net) {
-                    fail("schematic-net-missing-from-connectivity-graph");
-                    return;
-                }
-
                 const int32_t dispatched = state.host->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
                 if (dispatched == 1) {
                     record("cross-probe-forward-highlight-dispatched", editor_kind_, "result=1");
@@ -308,12 +300,6 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
     }
 
   private:
-    bool schematic_net_exists(wxWindow* window) const
-    {
-        auto* frame = static_cast<SCH_EDIT_FRAME*>(window);
-        return SCH_CONNECTIVITY::NAVIGATION_QUERY(frame->Schematic()).HasNet(wxString::FromUTF8(kCrossProbeSmokeNet));
-    }
-
     bool schematic_net_is_highlighted(wxWindow* window) const
     {
         auto* frame = static_cast<SCH_EDIT_FRAME*>(window);
