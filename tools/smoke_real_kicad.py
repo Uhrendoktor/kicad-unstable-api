@@ -367,11 +367,40 @@ def run_editor(
     )
 
 
+def _run_live_schematic_netlist_probe(executable: Path, diagnostics_dir: Path) -> dict[str, object]:
+    """Query Eeschema's live KIAPI netlist from a separate process and persist the result."""
+    socket_directory = Path(tempfile.gettempdir()) / "kicad"
+    evidence_path = diagnostics_dir / "live-schematic-netlist-probe.log"
+
+    try:
+        result = subprocess.run(
+            [str(executable), str(socket_directory)],
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=False,
+        )
+        output = result.stdout + result.stderr
+        evidence_path.write_text(
+            f"live-schematic-netlist-probe|exit_code={result.returncode}|"
+            f"socket_directory={socket_directory}\\n{output}",
+            encoding="utf-8",
+        )
+        print(f"LIVE KIAPI NETLIST PROBE (exit={result.returncode}):\\n{output}")
+        return {"exit_code": result.returncode, "evidence_path": evidence_path, "output": output}
+    except Exception as error:
+        output = f"live-schematic-netlist-probe|launch_error={type(error).__name__}|message={error}\\n"
+        evidence_path.write_text(output, encoding="utf-8")
+        print(output, file=sys.stderr)
+        return {"exit_code": -1, "evidence_path": evidence_path, "output": output}
+
+
 def _wait_for_paired_editor_events(
     entry: dict[str, object],
     required_events: tuple[str, ...],
     timeout_seconds: float,
     phase: str,
+    on_poll=None,
 ) -> None:
     """Wait for one editor's log events while surfacing native failures immediately."""
     deadline = time.monotonic() + timeout_seconds
@@ -379,6 +408,8 @@ def _wait_for_paired_editor_events(
     editor_kind = entry["editor_kind"]
 
     while time.monotonic() < deadline:
+        if on_poll is not None:
+            on_poll()
         log_text = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
         for failure_prefix in (
             f"native-ui-failed|editor={editor_kind}|",
@@ -521,9 +552,39 @@ def run_editor_pair(
             )
             for entry in entries
         }
+
+        # Capture receiver-side connectivity only after PCB has dispatched the
+        # reverse highlight request. The helper is a separate process and uses
+        # KIAPI's own GetOpenDocuments/GetSchematicNetlist commands; it never
+        # blocks Eeschema by calling its API synchronously from the GUI thread.
+        probe_state = {"attempted": False}
+        pcb_entry = next(entry for entry in entries if entry["name"] == "pcbnew")
+        reverse_dispatch = f"cross-probe-reverse-highlight-dispatched|editor={pcb_entry['editor_kind']}|"
+
+        def probe_live_netlist_once() -> None:
+            if probe_state["attempted"]:
+                return
+
+            pcb_log = pcb_entry["log_file"]
+            log_text = pcb_log.read_text(encoding="utf-8", errors="replace") if pcb_log.exists() else ""
+            if reverse_dispatch not in log_text:
+                return
+
+            probe_state["attempted"] = True
+            probe_executable = os.environ.get("KUA_LIVE_NETLIST_PROBE")
+            if not probe_executable:
+                (diagnostics_dir / "live-schematic-netlist-probe.log").write_text(
+                    "live-schematic-netlist-probe|skipped=KUA_LIVE_NETLIST_PROBE_not_set\\n",
+                    encoding="utf-8",
+                )
+                return
+
+            _run_live_schematic_netlist_probe(Path(probe_executable), diagnostics_dir)
+
         for entry in entries:
             _wait_for_paired_editor_events(
-                entry, ready_events[entry["name"]], timeout_seconds, "paired cross-probe"
+                entry, ready_events[entry["name"]], timeout_seconds, "paired cross-probe",
+                on_poll=probe_live_netlist_once,
             )
 
         # The extension schedules graceful close only after each editor has
