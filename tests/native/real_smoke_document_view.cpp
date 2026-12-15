@@ -103,15 +103,15 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     const int32_t modified_before = state.host->editor->ui_document_is_modified(frame);
     double scale_before = 0.0, center_x_before = 0.0, center_y_before = 0.0;
     const int32_t scale_before_read = state.host->graphics->ui_view_get_scale(frame, &scale_before);
-    const int32_t center_before_read = state.host->graphics->ui_view_get_center(frame, &center_x_before, &center_y_before);
+    const int32_t center_before_read =
+        state.host->graphics->ui_view_get_center(frame, &center_x_before, &center_y_before);
 
     int32_t field_found = -1;
     char output[4096]{};
-    const int32_t length_query =
-        native_item_found
-            ? state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
-                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, nullptr, 0)
-            : -1;
+    const int32_t length_query = native_item_found ? state.host->editor->ui_document_get_builtin_field_value(
+                                                         frame, document_uuid, sheet_path, item_uuid.c_str(),
+                                                         KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, nullptr, 0)
+                                                   : -1;
     field_found = -1;
     const int32_t read_length = native_item_found
                                     ? state.host->editor->ui_document_get_builtin_field_value(
@@ -126,9 +126,9 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     int32_t short_found = -1;
     const int32_t short_length =
         native_item_found
-            ? state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
-                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &short_found, short_output,
-                                                              sizeof(short_output))
+            ? state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path,
+                                                                      item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_VALUE,
+                                                                      &short_found, short_output, sizeof(short_output))
             : -1;
     const bool truncation_ok =
         native_match && short_found == 1 && short_length == length_query && short_output[1] == '\0' &&
@@ -137,11 +137,10 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     int32_t datasheet_found = -1;
     char datasheet_output[4096]{};
     const int32_t datasheet_length =
-        native_item_found
-            ? state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
-                                                              KUA_UI_DOCUMENT_FIELD_DATASHEET, &datasheet_found,
-                                                              datasheet_output, sizeof(datasheet_output))
-            : -1;
+        native_item_found ? state.host->editor->ui_document_get_builtin_field_value(
+                                frame, document_uuid, sheet_path, item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_DATASHEET,
+                                &datasheet_found, datasheet_output, sizeof(datasheet_output))
+                          : -1;
     const bool datasheet_match = native_datasheet_found && datasheet_found == 1 &&
                                  datasheet_length == static_cast<int32_t>(expected_datasheet.size()) &&
                                  std::string(datasheet_output) == expected_datasheet;
@@ -156,9 +155,9 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
 
     int32_t invalid_found = 77;
     char invalid_buffer[8] = {'i', 'n', 'v', 'a', 'l', 'i', 'd', '\0'};
-    const int32_t invalid_kind =
-        state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(), UINT32_MAX,
-                                                        &invalid_found, invalid_buffer, sizeof(invalid_buffer));
+    const int32_t invalid_kind = state.host->editor->ui_document_get_builtin_field_value(
+        frame, document_uuid, sheet_path, item_uuid.c_str(), UINT32_MAX, &invalid_found, invalid_buffer,
+        sizeof(invalid_buffer));
     const bool invalid_kind_ok = invalid_kind == -1 && invalid_found == 77 && invalid_buffer[0] == 'i';
 
     int32_t wrong_scope_found = 77;
@@ -178,9 +177,9 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
         wrong_document == -1 && wrong_document_found == 77 && wrong_document_buffer[0] == 'd';
 
     int32_t null_buffer_found = 77;
-    const int32_t null_buffer =
-        state.host->editor->ui_document_get_builtin_field_value(frame, document_uuid, sheet_path, item_uuid.c_str(),
-                                                        KUA_UI_DOCUMENT_FIELD_VALUE, &null_buffer_found, nullptr, 1);
+    const int32_t null_buffer = state.host->editor->ui_document_get_builtin_field_value(
+        frame, document_uuid, sheet_path, item_uuid.c_str(), KUA_UI_DOCUMENT_FIELD_VALUE, &null_buffer_found, nullptr,
+        1);
     const bool null_buffer_ok = null_buffer == -1 && null_buffer_found == 77;
 
     alignas(int32_t) char overlap[16] = {'o', 'v', 'e', 'r', 'l', 'a', 'p', '\0'};
@@ -232,7 +231,6 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic ? diagnostic : "");
     return result;
 }
-
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
 {
@@ -877,8 +875,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     char builtin_field_diagnostic[512]{};
     const bool document_builtin_field_value_ok = run_builtin_field_value_smoke(
-        state, context, frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(), builtin_field_diagnostic,
-        sizeof(builtin_field_diagnostic));
+        state, context, frame_window, expected_document_uuid.c_str(), expected_sheet_path.c_str(),
+        builtin_field_diagnostic, sizeof(builtin_field_diagnostic));
 
     const bool document_summary_ok = frame_window && sheet_path_ok && board_counts_ok && document_summary_invalids_ok &&
                                      item_class_lookup_ok && item_bounds_lookup_ok;

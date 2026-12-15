@@ -77,12 +77,17 @@ static int32_t test_canvas_query_unique_item_candidate(
 }
 
 static int32_t test_document_get_builtin_field_value(uint64_t editor_frame, const char* document_uuid,
-                                                              const char* sheet_path, const char* item_uuid,
-                                                              uint32_t field_kind, int32_t* field_found, char* buffer,
-                                                              uint32_t capacity)
+                                                     const char* sheet_path, const char* item_uuid, uint32_t field_kind,
+                                                     int32_t* field_found, char* buffer, uint32_t capacity)
 {
-    (void)editor_frame; (void)document_uuid; (void)sheet_path; (void)item_uuid;
-    (void)field_kind; (void)field_found; (void)buffer; (void)capacity;
+    (void)editor_frame;
+    (void)document_uuid;
+    (void)sheet_path;
+    (void)item_uuid;
+    (void)field_kind;
+    (void)field_found;
+    (void)buffer;
+    (void)capacity;
     return 0;
 }
 
