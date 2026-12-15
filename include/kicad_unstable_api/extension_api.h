@@ -665,9 +665,11 @@ typedef struct KUA_DispatchApi
  * when the capability is unavailable.
  */
 /**
- * @brief Stable KUA keys for common built-in schematic-symbol and PCB-footprint fields.
- * @details These values are KUA-owned identifiers; they are not KiCad FIELD_T enum ordinals.
- * Custom user fields and instance/variant-resolved values are not part of this initial snapshot API.
+ * @brief Stable KUA keys for raw built-in fields on placed schematic symbols and PCB footprints.
+ * @details These values are KUA-owned identifiers; they are not KiCad FIELD_T enum ordinals. Reference, Value,
+ * Datasheet and Description are available on both supported item types. Footprint is a stored SCH_SYMBOL field only;
+ * a PCB FOOTPRINT's library identifier is separate metadata, not a PCB_FIELD. Custom user fields and
+ * instance/variant-resolved values are not part of this initial snapshot API.
  */
 typedef enum KUA_UiDocumentFieldKind
 {
@@ -1014,9 +1016,11 @@ typedef struct KUA_EditorApi
      * @brief Read one common built-in field from a placed schematic symbol or PCB footprint.
      * @details Resolves item_uuid in the active document and sheet identified by document_uuid and sheet_path.
      * field_kind must be one of KUA_UiDocumentFieldKind. Values are copied from the raw stored EDA_TEXT value;
-     * Eeschema sheet-instance/reference/variant substitutions are not resolved. Only the five listed built-in
-     * fields are supported. Custom user fields and non-symbol/non-footprint items are not exposed by this initial
-     * API. A supported field returns its required UTF-8 byte length excluding NUL and sets field_found=1; a
+     * Eeschema sheet-instance/reference/variant substitutions are not resolved. Reference, Value, Datasheet and
+     * Description are supported on both item types. Footprint is supported only on SCH_SYMBOL: KiCad stores a PCB
+     * footprint's library identifier as separate footprint metadata, not as a PCB_FIELD, so that kind returns 0 with
+     * field_found=0 for PCB items. Custom user fields and non-symbol/non-footprint items are not exposed by this
+     * initial API. A supported field returns its required UTF-8 byte length excluding NUL and sets field_found=1; a
      * missing item, unsupported item type, or absent built-in field returns 0 with field_found=0 and leaves buffer
      * untouched. An empty field returns 0 with field_found=1. A supplied buffer is NUL-terminated and truncated
      * to capacity-1; a NULL buffer with zero capacity is a valid length query. All errors return -1 without
