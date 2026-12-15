@@ -454,6 +454,9 @@ _Static_assert(offsetof(KUA_HostApi, ui_action_get_descriptor) > offsetof(KUA_Ho
 _Static_assert(offsetof(KUA_HostApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_HostApi, ui_action_get_descriptor),
                "GAL item candidate query must append after action descriptor retrieval");
+_Static_assert(offsetof(KUA_HostApi, ui_document_get_item_bounds) >
+                   offsetof(KUA_HostApi, ui_canvas_query_unique_item_candidate),
+               "Document item bounds lookup must append after the existing host API");
 _Static_assert(offsetof(KUA_UiActionDescriptor, struct_size) == 0,
                "Action descriptor must begin with caller-visible size");
 _Static_assert(KUA_UI_ACTION_SCOPE_CONTEXT == 1 && KUA_UI_ACTION_SCOPE_ACTIVE == 2 && KUA_UI_ACTION_SCOPE_GLOBAL == 3,
