@@ -235,9 +235,9 @@ int main(void)
 
         if (net_class_count != 2 || default_name_length != 7 || strcmp(name, "Default") != 0 ||
             named_name_length != 8 || named_copy_length != 8 || strcmp(named_name, "KUA_Test") != 0 ||
-            truncated_copy_length != 8 || strcmp(truncated_name, "KUA") != 0 ||
-            default_properties_result != 1 || named_properties_result != 1 || default_class.is_default != 1 ||
-            named_class.is_default != 0 || default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000 ||
+            truncated_copy_length != 8 || strcmp(truncated_name, "KUA") != 0 || default_properties_result != 1 ||
+            named_properties_result != 1 || default_class.is_default != 1 || named_class.is_default != 0 ||
+            default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000 ||
             named_class.microvia_drill_iu != -1) {
             (void)fprintf(stderr,
                           "c_extension_api_header: net-class snapshot mismatch count=%d name='%s' "
