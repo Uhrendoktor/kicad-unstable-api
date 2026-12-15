@@ -693,6 +693,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                      : -1;
     bool native_sheet_paths_match = false;
     bool native_sheet_scope_fixture_ok = false;
+    size_t native_sheet_path_count = 0;
+    char native_first_sheet_path[4096]{};
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
     std::vector<NativeSchematicPathEntry> native_sheet_paths;
     auto* native_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
@@ -706,6 +708,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         // The general document/view smoke uses the flat modal-properties root.
         // Shared/nested hierarchy enumeration is exercised by the separate pinned
         // KiCad upstream issue10926 control process.
+        native_sheet_path_count = native_sheet_paths.size();
         native_sheet_scope_fixture_ok = native_sheet_paths.size() == 1 && root_path_count == 1;
         native_sheet_paths_match = sheet_path_count == native_sheet_paths.size() && native_sheet_scope_fixture_ok;
 
@@ -716,6 +719,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                 sizeof(native_path));
             const wxScopedCharBuffer expected_utf8 = native_sheet_paths[i].path.AsString().utf8_str();
             const std::string expected_path = expected_utf8.data() ? expected_utf8.data() : "";
+            if (i == 0)
+                std::snprintf(native_first_sheet_path, sizeof(native_first_sheet_path), "%s", expected_path.c_str());
             native_sheet_paths_match = native_path_length == static_cast<int32_t>(expected_path.size()) &&
                                        std::string(native_path) == expected_path;
         }
@@ -926,10 +931,12 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
 
     const bool document_summary_ok = frame_window && sheet_path_ok && sheet_paths_ok && board_counts_ok &&
                                      document_summary_invalids_ok && item_class_lookup_ok && item_bounds_lookup_ok;
-    char document_summary_details[1536]{};
+    char document_summary_details[3072]{};
     std::snprintf(document_summary_details, sizeof(document_summary_details),
-                  "sheet_path=%d|sheet_paths=%d|sheet_path_fixture=%d|sheet_path_count=%u|sheet_paths_invalids=%d|"
-                  "board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
+                  "sheet_path=%d|sheet_paths=%d|sheet_path_fixture=%d|sheet_path_count_result=%d|sheet_path_count=%u|"
+                  "first_length=%d|first_read=%d|first_truncated=%d|first_path=%s|first_path_bytes=%zu|"
+                  "first_short=%02x,%02x|native_path_count=%zu|native_first_path=%s|native_paths_match=%d|"
+                  "sheet_paths_invalids=%d|board_counts=%d|item_class=%d|item_uuid=%s|expected_class=%s|actual_class=%s|"
                   "length=%d|read=%d|truncated=%d|missing=%d|malformed=%d|wrong_document=%d|wrong_sheet=%d|"
                   "invalid_handle=%d|invalid_buffer=%d|invalids=%d|item_bounds=%d|bounds_has=%d|bounds_left=%.0f|"
                   "bounds_top=%.0f|bounds_right=%.0f|bounds_bottom=%.0f|bounds_missing=%d|bounds_malformed=%d|"
@@ -938,7 +945,18 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_ok ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_paths_ok ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (native_sheet_scope_fixture_ok ? 1 : 0) : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? sheet_path_count_result : -1,
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? sheet_path_count : 0,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_length : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_read : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path_truncated : -1,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? first_sheet_path : "",
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? std::strlen(first_sheet_path) : 0,
+                  static_cast<unsigned int>(static_cast<unsigned char>(short_first_sheet_path[0])),
+                  static_cast<unsigned int>(static_cast<unsigned char>(short_first_sheet_path[1])),
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? native_sheet_path_count : 0,
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? native_first_sheet_path : "",
+                  state.editor_kind == KUA_EDITOR_SCHEMATIC ? (native_sheet_paths_match ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_SCHEMATIC ? (sheet_path_invalids_ok ? 1 : 0) : -1,
                   state.editor_kind == KUA_EDITOR_PCB ? (board_counts_ok ? 1 : 0) : -1, item_class_lookup_ok ? 1 : 0,
                   document_item_uuid.c_str(), document_item_class.c_str(), native_item_class, item_class_length,
