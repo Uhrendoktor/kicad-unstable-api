@@ -133,6 +133,12 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_GraphicsApi", "ui_canvas_query_unique_item_candidate"): (
                 "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
             ),
+            ("KUA_EditorApi", "ui_action_get_count"): (
+                "examples/c/action-inventory/action_inventory.c",
+            ),
+            ("KUA_EditorApi", "ui_action_get_descriptor"): (
+                "examples/c/action-inventory/action_inventory.c",
+            ),
         }
         for (table, field), (example_path,) in examples.items():
             body = typedef_struct_body(source, table)
@@ -151,6 +157,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "canvas-candidate-inspector",
             "selection-framing",
             "selection-identity-inspector",
+            "action-inventory",
         ):
             source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
             with self.subTest(example=example):
