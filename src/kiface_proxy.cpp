@@ -104,6 +104,7 @@ struct EditorFrameState
     PGM_BASE* program{};
     KIWAY* kiway{};
     bool standalone{};
+    int class_id{};
 };
 std::unordered_map<void*, EditorFrameState> g_editor_frames;
 // Symbol Editor roots are KIWAY_PLAYER windows, not EDA_DRAW_FRAME instances.
@@ -2470,7 +2471,7 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
         auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(window);
         auto* canvas = draw_frame->GetCanvas();
 
-        g_editor_frames[window] = {canvas, canvas ? canvas->GetView() : nullptr, program, kiway, standalone};
+        g_editor_frames[window] = {canvas, canvas ? canvas->GetView() : nullptr, program, kiway, standalone, class_id};
         context.editor_window = register_ui_window(window, window);
         if (context.editor_window == 0)
             return;
@@ -2789,7 +2790,7 @@ bool resolve_cross_probe_frame_access(uint64_t editor_frame_handle, CrossProbeFr
     if (frame_state == g_editor_frames.end())
         return false;
 
-    *access = {frame, frame_state->second.kiway, frame_state->second.standalone};
+    *access = {frame, frame_state->second.kiway, frame_state->second.class_id, frame_state->second.standalone};
     return true;
 }
 
