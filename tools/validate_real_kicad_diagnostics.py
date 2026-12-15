@@ -11,6 +11,7 @@ from pathlib import Path
 NATIVE_UI_FIELDS = (
     "document=1",
     "document_identity=1",
+    "document_builtin_field_value=1",
     "canvas_input=1",
     "canvas_move=1",
     "canvas_coordinates=1",
