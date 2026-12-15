@@ -92,7 +92,7 @@ class ApiDocumentationTests(unittest.TestCase):
             self.assertIn("not exported across the KIFACE boundary", comment)
             self.assertIn("examples/c/schematic-sheet-paths/sheet_paths.c", comment)
             self.assertIn(f"host->editor->{field}", reference)
-        for phrase in ("source-backed reconstruction", "shared screen", "sheet-path"):
+        for phrase in ("reconstructs the active root schematic", "shared screen", "sheet-path"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase.lower(), (reference + guide + catalog).lower())
 
