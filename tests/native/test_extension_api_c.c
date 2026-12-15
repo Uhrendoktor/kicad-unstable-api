@@ -462,8 +462,7 @@ _Static_assert(offsetof(KUA_UiActionDescriptor, struct_size) == 0,
 _Static_assert(KUA_UI_ACTION_SCOPE_CONTEXT == 1 && KUA_UI_ACTION_SCOPE_ACTIVE == 2 && KUA_UI_ACTION_SCOPE_GLOBAL == 3,
                "Native action scope values must match the pinned KiCad enum");
 
-_Static_assert(offsetof(KUA_HostApi, ui_cross_probe_highlight_net) >
-                   offsetof(KUA_HostApi, ui_document_get_item_bounds),
+_Static_assert(offsetof(KUA_HostApi, ui_cross_probe_highlight_net) > offsetof(KUA_HostApi, ui_document_get_item_bounds),
                "Cross-probe net highlighting must append after document item bounds");
 
 int main(void)
