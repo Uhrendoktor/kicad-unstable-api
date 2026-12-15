@@ -33,6 +33,7 @@ namespace kua::smoke
 {
 
 // Live-editor cross-check of the copied C ABI result against native GAL/model candidates.
+// Require separate evidence for a unique match and an overlapping-candidate no-write result.
 // The fixture validates geometric candidates only; hidden-state and draw-order filtering are unavailable here.
 bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t editor_frame,
                                      const char* document_uuid, const char* expected_sheet_path, bool prerequisites_ok)
