@@ -230,7 +230,7 @@ class ApiDocumentationTests(unittest.TestCase):
         reference = REFERENCE.read_text(encoding="utf-8")
         self.assertIn("Built-in footprint field (schematic symbols only)", source)
         self.assertIn("separate metadata, not a PCB_FIELD", source)
-        self.assertIn("Footprint field kind is available only on SCH_SYMBOL", reference)
+        self.assertIn("Footprint field kind is schematic-only", reference)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
