@@ -21,6 +21,7 @@ struct CrossProbeFrameAccess
 {
     void* frame{};
     void* kiway{};
+    int class_id{};
     bool standalone{};
 };
 
