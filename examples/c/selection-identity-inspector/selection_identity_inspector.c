@@ -223,11 +223,10 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
         int32_t field_found = 0;
         char field_value[256] = {0};
         const int32_t field_length = g_host->editor->ui_document_get_builtin_field_value(
-            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, KUA_UI_DOCUMENT_FIELD_VALUE,
-            &field_found, field_value, (uint32_t)sizeof(field_value));
+            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, KUA_UI_DOCUMENT_FIELD_VALUE, &field_found,
+            field_value, (uint32_t)sizeof(field_value));
         if (field_length >= 0 && field_found == 1) {
-            (void)snprintf(message, sizeof(message),
-                           "document-field-value: editor=%u item=%s raw_value=%s length=%d",
+            (void)snprintf(message, sizeof(message), "document-field-value: editor=%u item=%s raw_value=%s length=%d",
                            (unsigned int)watch->editor_kind, item_uuid, field_value, (int)field_length);
             log_message(1, message);
         }

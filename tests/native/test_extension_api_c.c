@@ -73,15 +73,15 @@ static int32_t test_canvas_query_unique_item_candidate(
     return 1;
 }
 
-static int32_t test_builtin_field_value(uint64_t editor_frame, const char* document_uuid,
-                                              const char* sheet_path, const char* item_uuid, uint32_t field_kind,
-                                              int32_t* field_found, char* buffer, uint32_t capacity)
+static int32_t test_builtin_field_value(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                        const char* item_uuid, uint32_t field_kind, int32_t* field_found, char* buffer,
+                                        uint32_t capacity)
 {
     static const char value[] = "value";
     uint32_t index;
 
-    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL ||
-        field_found == NULL || (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
+    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL || field_found == NULL ||
+        (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
         return -1;
 
     if (buffer && capacity > 0u) {
@@ -172,9 +172,8 @@ int main(void)
         int32_t field_found = 77;
         char field_value[16] = {0};
         char short_value[2] = {'x', 'x'};
-        if (host.editor->ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
-                                                             KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, NULL,
-                                                             0u) != 5 ||
+        if (host.editor->ui_document_get_builtin_field_value(
+                7u, "document", "sheet", "item", KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, NULL, 0u) != 5 ||
             field_found != 1)
             return 7;
         field_found = 77;
