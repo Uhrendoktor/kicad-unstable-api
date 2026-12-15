@@ -59,6 +59,31 @@ if(KUA_SMOKE_WITH_WX)
     target_compile_definitions(kua_real_smoke_extension PRIVATE KUA_SMOKE_WITH_WX=1)
     target_link_libraries(kua_real_smoke_extension PRIVATE ${wxWidgets_LIBRARIES})
 
+    # Cross-probe transport uses generated KIAPI protobuf commands. Build this
+    # separate client only in the pinned exact-source workflow; it initializes
+    # Eeschema's live connectivity graph before the PCB peer is launched.
+    set(KUA_KICAD_LIBRARY_DIR "" CACHE PATH
+        "Directory containing the pinned KiCad kicommon and kiapi runtime libraries")
+    if(KUA_KICAD_LIBRARY_DIR)
+        find_library(KUA_KICOMMON_LIBRARY NAMES kicommon
+            PATHS "${KUA_KICAD_LIBRARY_DIR}" NO_DEFAULT_PATH REQUIRED)
+        find_library(KUA_KIAPI_LIBRARY NAMES kiapi
+            PATHS "${KUA_KICAD_LIBRARY_DIR}" NO_DEFAULT_PATH REQUIRED)
+        find_package(Protobuf REQUIRED)
+        add_executable(kua_live_schematic_netlist_probe EXCLUDE_FROM_ALL
+            tests/native/live_schematic_netlist_probe.cpp)
+        target_include_directories(kua_live_schematic_netlist_probe PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_include_directories(kua_live_schematic_netlist_probe SYSTEM PRIVATE
+            ${KUA_KICAD_INCLUDE_DIRS})
+        target_compile_features(kua_live_schematic_netlist_probe PRIVATE cxx_std_20)
+        target_compile_definitions(kua_live_schematic_netlist_probe PRIVATE KIAPI_IMPORTEXPORT=APIIMPORT)
+        target_link_libraries(kua_live_schematic_netlist_probe PRIVATE
+            "${KUA_KICOMMON_LIBRARY}" "${KUA_KIAPI_LIBRARY}" protobuf::libprotobuf ${wxWidgets_LIBRARIES})
+        set_target_properties(kua_live_schematic_netlist_probe PROPERTIES
+            BUILD_RPATH "${KUA_KICAD_LIBRARY_DIR}")
+    endif()
+
     # The Linux-only raw GDK event probe needs GTK's public include and link
     # flags; the KiCad compile database does not include gtk/gtk.h directly.
     if(UNIX AND NOT APPLE)
