@@ -20,7 +20,7 @@
 #include <wx/window.h>
 #include <wx/version.h>
 
-#if wxMAJOR_VERSION != KUA_EXPECTED_WX_MAJOR || wxMINOR_VERSION != KUA_EXPECTED_WX_MINOR ||                      \
+#if wxMAJOR_VERSION != KUA_EXPECTED_WX_MAJOR || wxMINOR_VERSION != KUA_EXPECTED_WX_MINOR ||                            \
     wxRELEASE_NUMBER != KUA_EXPECTED_WX_RELEASE
 #error "C++ extension headers do not match the wxWidgets runtime configuration used by KiCad"
 #endif
@@ -85,10 +85,8 @@ struct PanelState
     bool parent_handler_revoked{};
 
     PanelState(const KUA_HostApi* host, const KUA_EditorContext* context, wxWindow* native_parent)
-        : editor_kind(context->editor_kind),
-          parent_identity(native_parent),
-          borrowed_parent(host, context->editor_window),
-          parent(native_parent)
+        : editor_kind(context->editor_kind), parent_identity(native_parent),
+          borrowed_parent(host, context->editor_window), parent(native_parent)
     {}
 
     void on_button(wxCommandEvent& event);
@@ -100,8 +98,7 @@ struct PanelState
         if (button_handler_revoked)
             return true;
         wxButton* native_button = button.get();
-        button_handler_revoked =
-            !native_button || native_button->Unbind(wxEVT_BUTTON, &PanelState::on_button, this);
+        button_handler_revoked = !native_button || native_button->Unbind(wxEVT_BUTTON, &PanelState::on_button, this);
         return button_handler_revoked;
     }
 
@@ -146,8 +143,7 @@ void PanelState::on_button(wxCommandEvent& event)
         native_status->SetLabel(wxString::Format("Button clicked %d time(s).", button_clicks));
 
     char details[96]{};
-    std::snprintf(details, sizeof(details), "clicks=%d|label_updated=%d", button_clicks,
-                  status.get() ? 1 : 0);
+    std::snprintf(details, sizeof(details), "clicks=%d|label_updated=%d", button_clicks, status.get() ? 1 : 0);
     write_record("cpp-wx-button-clicked", editor_kind, details);
     event.Skip();
 }
@@ -196,8 +192,8 @@ void PanelState::on_parent_destroy(wxWindowDestroyEvent& event)
     std::snprintf(details, sizeof(details),
                   "borrowed_parent_stale=%d|panel_handler_revoked=%d|button_handler_revoked=%d|"
                   "panel_destroy_seen=%d|state_removed=1",
-                  borrowed_parent_stale ? 1 : 0, panel_handler_revoked ? 1 : 0,
-                  button_handler_revoked ? 1 : 0, panel_destroy_seen ? 1 : 0);
+                  borrowed_parent_stale ? 1 : 0, panel_handler_revoked ? 1 : 0, button_handler_revoked ? 1 : 0,
+                  panel_destroy_seen ? 1 : 0);
     write_record("cpp-wx-parent-destroyed", editor_kind, details);
 
     const auto found = g_panels.find(parent_identity);
@@ -312,8 +308,8 @@ void shutdown()
     std::snprintf(details, sizeof(details),
                   "active_panels=%zu|parent_handlers_revoked=%d|panel_handlers_revoked=%d|"
                   "button_handlers_revoked=%d|panels_destroy_requested=%d",
-                  g_panels.size(), parent_handlers_revoked, panel_handlers_revoked,
-                  button_handlers_revoked, panels_destroy_requested);
+                  g_panels.size(), parent_handlers_revoked, panel_handlers_revoked, button_handlers_revoked,
+                  panels_destroy_requested);
     write_record("cpp-wx-shutdown", KUA_EDITOR_UNKNOWN, details);
 }
 
