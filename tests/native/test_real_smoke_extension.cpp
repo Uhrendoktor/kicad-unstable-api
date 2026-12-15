@@ -640,8 +640,8 @@ class DeferredSmokeTimer final : public wxTimer
         // as the hierarchy exists, even if KiCad remains inside its load reporter.
         // This is a read-only test query; the runner closes the disposable process
         // immediately after it captures the result.
-        if(m_editor_kind == KUA_EDITOR_SCHEMATIC && sheet_path_control_enabled() && item_ready && hierarchy_ready &&
-           !m_sheet_path_control_probed) {
+        if (m_editor_kind == KUA_EDITOR_SCHEMATIC && sheet_path_control_enabled() && item_ready && hierarchy_ready &&
+            !m_sheet_path_control_probed) {
             m_sheet_path_control_probed = true;
             run_sheet_path_control_smoke(&live_context);
         }
