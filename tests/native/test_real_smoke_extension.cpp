@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 #include <chrono>
+#include <cstdint>
 #include <algorithm>
 #include <climits>
 #if defined(__linux__)
@@ -588,8 +589,8 @@ class DeferredSmokeTimer final : public wxTimer
         if (progress_dialog_active) {
             observe_progress_dialog(progress_dialog);
             Stop();
-            const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
-                m_deadline - std::chrono::steady_clock::now());
+            const auto remaining =
+                std::chrono::duration_cast<std::chrono::milliseconds>(m_deadline - std::chrono::steady_clock::now());
             if (remaining.count() > 0) {
                 char paused_details[256]{};
                 std::snprintf(paused_details, sizeof(paused_details),
