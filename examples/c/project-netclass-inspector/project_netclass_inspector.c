@@ -38,8 +38,7 @@ static void inspect_project_net_classes(uint64_t editor_frame)
 
         required = g_host->editor->ui_project_get_net_class_name(editor_frame, index, NULL, 0);
         if (required < 0 || (uint32_t)required >= sizeof(name)) {
-            (void)snprintf(message, sizeof(message),
-                           "project-netclasses: index=%u name query failed (result=%d)",
+            (void)snprintf(message, sizeof(message), "project-netclasses: index=%u name query failed (result=%d)",
                            (unsigned int)index, (int)required);
             log_message(2, message);
             continue;
@@ -48,8 +47,7 @@ static void inspect_project_net_classes(uint64_t editor_frame)
         memset(name, 0, sizeof(name));
         copied = g_host->editor->ui_project_get_net_class_name(editor_frame, index, name, (uint32_t)sizeof(name));
         if (copied != required) {
-            (void)snprintf(message, sizeof(message),
-                           "project-netclasses: index=%u name copy failed (result=%d)",
+            (void)snprintf(message, sizeof(message), "project-netclasses: index=%u name copy failed (result=%d)",
                            (unsigned int)index, (int)copied);
             log_message(2, message);
             continue;
@@ -58,32 +56,28 @@ static void inspect_project_net_classes(uint64_t editor_frame)
         memset(&properties, 0, sizeof(properties));
         result = g_host->editor->ui_project_get_net_class_properties(editor_frame, index, &properties);
         if (result != 1) {
-            (void)snprintf(message, sizeof(message),
-                           "project-netclasses: index=%u properties failed (result=%d)",
+            (void)snprintf(message, sizeof(message), "project-netclasses: index=%u properties failed (result=%d)",
                            (unsigned int)index, (int)result);
             log_message(2, message);
             continue;
         }
 
-        (void)snprintf(
-            message, sizeof(message),
-            "project-netclasses: index=%u name=%s default=%d clearance=%dIU track=%dIU "
-            "via=%d/%dIU microvia=%d/%dIU diffpair=%d/%d/%dIU",
-            (unsigned int)index, name, (int)properties.is_default,
-            (int)properties.clearance_iu, (int)properties.track_width_iu,
-            (int)properties.via_diameter_iu, (int)properties.via_drill_iu,
-            (int)properties.microvia_diameter_iu, (int)properties.microvia_drill_iu,
-            (int)properties.diff_pair_width_iu, (int)properties.diff_pair_gap_iu,
-            (int)properties.diff_pair_via_gap_iu);
+        (void)snprintf(message, sizeof(message),
+                       "project-netclasses: index=%u name=%s default=%d clearance=%dIU track=%dIU "
+                       "via=%d/%dIU microvia=%d/%dIU diffpair=%d/%d/%dIU",
+                       (unsigned int)index, name, (int)properties.is_default, (int)properties.clearance_iu,
+                       (int)properties.track_width_iu, (int)properties.via_diameter_iu, (int)properties.via_drill_iu,
+                       (int)properties.microvia_diameter_iu, (int)properties.microvia_drill_iu,
+                       (int)properties.diff_pair_width_iu, (int)properties.diff_pair_gap_iu,
+                       (int)properties.diff_pair_via_gap_iu);
         log_message(1, message);
     }
 }
 
 static int initialize(const KUA_HostApi* host)
 {
-    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 ||
-        host->core == NULL || host->core->log == NULL || host->editor == NULL ||
-        host->editor->ui_project_get_net_class_count == NULL ||
+    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 || host->core == NULL || host->core->log == NULL ||
+        host->editor == NULL || host->editor->ui_project_get_net_class_count == NULL ||
         host->editor->ui_project_get_net_class_name == NULL ||
         host->editor->ui_project_get_net_class_properties == NULL)
         return 0;
@@ -100,9 +94,6 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     inspect_project_net_classes(context->editor_window);
 }
 
-static void shutdown_extension(void)
-{
-    g_host = NULL;
-}
+static void shutdown_extension(void) { g_host = NULL; }
 
 KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, shutdown_extension);

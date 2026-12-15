@@ -1618,7 +1618,6 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     return 1;
 }
 
-
 namespace
 {
 

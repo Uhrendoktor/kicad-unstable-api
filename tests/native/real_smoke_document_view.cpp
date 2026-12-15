@@ -216,8 +216,8 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
     const int32_t named_name_length = editor->ui_project_get_net_class_name(editor_frame, 1, nullptr, 0);
     const int32_t named_name_read =
         editor->ui_project_get_net_class_name(editor_frame, 1, named_name, sizeof(named_name));
-    const int32_t short_name_length = editor->ui_project_get_net_class_name(editor_frame, 1, short_name,
-                                                                              sizeof(short_name));
+    const int32_t short_name_length =
+        editor->ui_project_get_net_class_name(editor_frame, 1, short_name, sizeof(short_name));
 
     KUA_NetClassProperties default_properties{};
     KUA_NetClassProperties named_properties{};
@@ -229,8 +229,8 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
     KUA_NetClassProperties out_of_range_properties{};
     std::memset(&out_of_range_properties, 0x5A, sizeof(out_of_range_properties));
     const KUA_NetClassProperties out_of_range_before = out_of_range_properties;
-    const int32_t out_of_range_name = editor->ui_project_get_net_class_name(editor_frame, 2, short_name,
-                                                                               sizeof(short_name));
+    const int32_t out_of_range_name =
+        editor->ui_project_get_net_class_name(editor_frame, 2, short_name, sizeof(short_name));
     const int32_t out_of_range_result =
         editor->ui_project_get_net_class_properties(editor_frame, 2, &out_of_range_properties);
 
@@ -249,12 +249,10 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
         invalid_count == -1 && invalid_name == -1 && invalid_properties_result == -1 &&
         std::memcmp(&invalid_properties, &invalid_before, sizeof(invalid_properties)) == 0 &&
         null_properties_result == -1;
-    const bool names_ok =
-        default_name_length == 7 && default_name_read == default_name_length &&
-        std::strcmp(default_name, "Default") == 0 &&
-        named_name_length == 8 && named_name_read == named_name_length &&
-        std::strcmp(named_name, "KUA_Test") == 0 &&
-        short_name_length == named_name_length && short_name[0] == 'K' && short_name[1] == '\\0';
+    const bool names_ok = default_name_length == 7 && default_name_read == default_name_length &&
+                          std::strcmp(default_name, "Default") == 0 && named_name_length == 8 &&
+                          named_name_read == named_name_length && std::strcmp(named_name, "KUA_Test") == 0 &&
+                          short_name_length == named_name_length && short_name[0] == 'K' && short_name[1] == '\\0';
     const bool default_values_ok =
         default_properties.is_default == 1 && default_properties.clearance_iu == 200000 &&
         default_properties.track_width_iu == 200000 && default_properties.via_diameter_iu == 600000 &&
@@ -267,16 +265,16 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
         named_properties.via_drill_iu == 400000 && named_properties.microvia_diameter_iu == 350000 &&
         named_properties.microvia_drill_iu == -1 && named_properties.diff_pair_width_iu == 300000 &&
         named_properties.diff_pair_gap_iu == 280000 && named_properties.diff_pair_via_gap_iu == 320000;
-    const bool result = count == 2 && default_properties_result == 1 && named_properties_result == 1 &&
-                        names_ok && default_values_ok && named_values_ok && output_guards_ok &&
-                        modified_before >= 0 && modified_after == modified_before;
+    const bool result = count == 2 && default_properties_result == 1 && named_properties_result == 1 && names_ok &&
+                        default_values_ok && named_values_ok && output_guards_ok && modified_before >= 0 &&
+                        modified_after == modified_before;
 
     char details[768]{};
     std::snprintf(details, sizeof(details),
                   "count=%d|default_name=%d|named_name=%d|default_values=%d|named_values=%d|"
                   "output_guards=%d|modified_before=%d|modified_after=%d",
-                  count, names_ok ? 1 : 0, named_name_read, default_values_ok ? 1 : 0,
-                  named_values_ok ? 1 : 0, output_guards_ok ? 1 : 0, modified_before, modified_after);
+                  count, names_ok ? 1 : 0, named_name_read, default_values_ok ? 1 : 0, named_values_ok ? 1 : 0,
+                  output_guards_ok ? 1 : 0, modified_before, modified_after);
     record(result ? "project-netclass-ready" : "project-netclass-failed", context->editor_kind, details);
     return result;
 }

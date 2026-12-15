@@ -1078,10 +1078,9 @@ typedef struct KUA_EditorApi
      * @param capacity Buffer size in bytes including NUL.
      * @return Required UTF-8 byte length excluding NUL, zero for an out-of-range
      * index or unavailable project settings, or -1 for invalid arguments/frame/thread.
-      * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
-    */
-    int32_t (*ui_project_get_net_class_name)(uint64_t editor_frame, uint32_t index, char* buffer,
-                                             uint32_t capacity);
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_name)(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity);
     /**
      * @brief Copy explicit electrical values from one project net class.
      * @details Values are raw internal units (IU). Each -1 dimension means that the
@@ -1104,8 +1103,8 @@ typedef struct KUA_EditorApi
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
-  * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
-    */
+ * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+ */
 typedef struct KUA_WindowsApi
 {
     /**

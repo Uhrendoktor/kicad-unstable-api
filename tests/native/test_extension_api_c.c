@@ -114,7 +114,7 @@ static int32_t test_project_get_net_class_name(uint64_t editor_frame, uint32_t i
 }
 
 static int32_t test_project_get_net_class_properties(uint64_t editor_frame, uint32_t index,
-                                                      KUA_NetClassProperties* properties)
+                                                     KUA_NetClassProperties* properties)
 {
     if (editor_frame != UINT64_C(0x1020304050607080) || properties == NULL)
         return -1;
@@ -209,8 +209,8 @@ int main(void)
 
     if (host.editor != &editor_api || host.editor->ui_document_get_item_bounds == NULL ||
         host.editor->ui_project_get_net_class_count == NULL || host.editor->ui_project_get_net_class_name == NULL ||
-        host.editor->ui_project_get_net_class_properties == NULL ||
-        host.graphics != &graphics_api || host.graphics->ui_canvas_query_unique_item_candidate == NULL) {
+        host.editor->ui_project_get_net_class_properties == NULL || host.graphics != &graphics_api ||
+        host.graphics->ui_canvas_query_unique_item_candidate == NULL) {
         (void)fprintf(stderr, "c_extension_api_header: capability table pointer missing\n");
         return 4;
     }
@@ -229,9 +229,8 @@ int main(void)
 
         if (net_class_count != 2 || default_name_length != 7 || strcmp(name, "Default") != 0 ||
             named_name_length != 8 || default_properties_result != 1 || named_properties_result != 1 ||
-            default_class.is_default != 1 || named_class.is_default != 0 ||
-            default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000 ||
-            named_class.microvia_drill_iu != -1) {
+            default_class.is_default != 1 || named_class.is_default != 0 || default_class.clearance_iu != 200000 ||
+            named_class.clearance_iu != 350000 || named_class.microvia_drill_iu != -1) {
             (void)fprintf(stderr,
                           "c_extension_api_header: net-class snapshot mismatch count=%d name='%s' "
                           "default-name=%d named-name=%d default-props=%d named-props=%d "
