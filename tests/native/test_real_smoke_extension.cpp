@@ -245,6 +245,8 @@ void run_window_smoke_now(const KUA_EditorContext* context)
              ? candidate_sheet_length >= 0 &&
                    candidate_sheet_length < static_cast<int32_t>(sizeof(candidate_sheet_path))
              : candidate_sheet_length == -1);
+    // The candidate query is deliberately last: the existing UI smoke must
+    // complete before the additional GAL view traversal runs.
     document_view.canvas_item_candidate_ok =
         run_canvas_item_candidate_smoke(state, context, document_view.frame_window, candidate_document_uuid,
                                         candidate_sheet_path, candidate_identity_ok);
