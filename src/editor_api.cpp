@@ -1222,7 +1222,11 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     unique_hit_layers.reserve(native_candidates.size());
 
     for (const KIGFX::VIEW::LAYER_ITEM_PAIR& native_candidate : native_candidates) {
-        const EDA_ITEM* item = dynamic_cast<const EDA_ITEM*>(native_candidate.first);
+        // EDA_ITEM's constructor sets the public view-type tag; use it instead of
+        // RTTI because KiCad intentionally hides EDA_ITEM typeinfo from modules.
+        if (!native_candidate.first->IsSCH_ITEM() && !native_candidate.first->IsBOARD_ITEM())
+            continue;
+        const EDA_ITEM* item = static_cast<const EDA_ITEM*>(native_candidate.first);
         if (!item || std::find(unique_hits.begin(), unique_hits.end(), item) != unique_hits.end())
             continue;
 
