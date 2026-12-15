@@ -38,8 +38,7 @@ bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_docum
     open_request.set_type(kiapi::common::types::DOCTYPE_SCHEMATIC);
 
     kiapi::common::ApiResponse open_response;
-    if (!client.Send(open_request, open_response, "kua-live-netlist-probe"))
-    {
+    if (!client.Send(open_request, open_response, "kua-live-netlist-probe")) {
         print_error(socket.string(), "get-open-documents", client.GetLastError().ToStdString());
         return false;
     }
@@ -48,14 +47,12 @@ bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_docum
         return false;
 
     kiapi::common::commands::GetOpenDocumentsResponse open_documents;
-    if (!open_response.message().UnpackTo(&open_documents))
-    {
+    if (!open_response.message().UnpackTo(&open_documents)) {
         print_error(socket.string(), "unpack-open-documents", "response type was not GetOpenDocumentsResponse");
         return false;
     }
 
-    for (const auto& document : open_documents.documents())
-    {
+    for (const auto& document : open_documents.documents()) {
         if (document.type() != kiapi::common::types::DOCTYPE_SCHEMATIC)
             continue;
 
@@ -65,30 +62,25 @@ bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_docum
         netlist_request.mutable_document()->CopyFrom(document);
 
         kiapi::common::ApiResponse netlist_response;
-        if (!client.Send(netlist_request, netlist_response, "kua-live-netlist-probe"))
-        {
+        if (!client.Send(netlist_request, netlist_response, "kua-live-netlist-probe")) {
             print_error(socket.string(), "get-schematic-netlist", client.GetLastError().ToStdString());
             return false;
         }
 
-        if (netlist_response.status().status() != kiapi::common::AS_OK)
-        {
+        if (netlist_response.status().status() != kiapi::common::AS_OK) {
             print_error(socket.string(), "get-schematic-netlist",
                         "status=" + std::to_string(static_cast<int>(netlist_response.status().status())) +
-                        "|message=" + netlist_response.status().error_message());
+                            "|message=" + netlist_response.status().error_message());
             return false;
         }
 
         kiapi::schematic::commands::SchematicNetlistResponse netlist;
-        if (!netlist_response.message().UnpackTo(&netlist))
-        {
-            print_error(socket.string(), "unpack-schematic-netlist",
-                        "response type was not SchematicNetlistResponse");
+        if (!netlist_response.message().UnpackTo(&netlist)) {
+            print_error(socket.string(), "unpack-schematic-netlist", "response type was not SchematicNetlistResponse");
             return false;
         }
 
-        for (const auto& net : netlist.nets())
-        {
+        for (const auto& net : netlist.nets()) {
             if (net.name() != kTargetNetName)
                 continue;
 
@@ -97,22 +89,16 @@ bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_docum
                 item_count += sheet.items_size();
 
             // The native handler may call RebuildConnectivity() when the new engine is enabled.
-            std::cout << "live-api-netlist-probe|socket=" << socket.string()
-                      << "|project=" << document.project().name()
-                      << "|project_path=" << document.project().path()
-                      << "|net=" << net.name()
-                      << "|present=1|sheets=" << net.sheets_size()
-                      << "|items=" << item_count
+            std::cout << "live-api-netlist-probe|socket=" << socket.string() << "|project=" << document.project().name()
+                      << "|project_path=" << document.project().path() << "|net=" << net.name()
+                      << "|present=1|sheets=" << net.sheets_size() << "|items=" << item_count
                       << "|query_may_rebuild_connectivity=1" << '\n';
             return true;
         }
 
-        std::cout << "live-api-netlist-probe|socket=" << socket.string()
-                  << "|project=" << document.project().name()
-                  << "|project_path=" << document.project().path()
-                  << "|net=" << kTargetNetName
-                  << "|present=0|nets=" << netlist.nets_size()
-                  << "|query_may_rebuild_connectivity=1" << '\n';
+        std::cout << "live-api-netlist-probe|socket=" << socket.string() << "|project=" << document.project().name()
+                  << "|project_path=" << document.project().path() << "|net=" << kTargetNetName
+                  << "|present=0|nets=" << netlist.nets_size() << "|query_may_rebuild_connectivity=1" << '\n';
         return false;
     }
 
@@ -122,29 +108,25 @@ bool probe_socket(const std::filesystem::path& socket, bool* saw_schematic_docum
 
 int main(int argc, char** argv)
 {
-    if (argc != 2)
-    {
+    if (argc != 2) {
         std::cerr << "usage: kua_live_schematic_netlist_probe <socket-directory>\n";
         return 64;
     }
 
     wxInitializer initializer;
-    if (!initializer)
-    {
+    if (!initializer) {
         std::cerr << "wxWidgets initialization failed\n";
         return 65;
     }
 
     const std::filesystem::path socket_directory(argv[1]);
-    if (!std::filesystem::is_directory(socket_directory))
-    {
+    if (!std::filesystem::is_directory(socket_directory)) {
         std::cerr << "API socket directory does not exist: " << socket_directory << '\n';
         return 66;
     }
 
     std::vector<std::filesystem::path> sockets;
-    for (const auto& entry : std::filesystem::directory_iterator(socket_directory))
-    {
+    for (const auto& entry : std::filesystem::directory_iterator(socket_directory)) {
         if (is_api_socket(entry.path()))
             sockets.push_back(entry.path());
     }
@@ -160,8 +142,7 @@ int main(int argc, char** argv)
     });
 
     bool saw_schematic_document = false;
-    for (const auto& socket : sockets)
-    {
+    for (const auto& socket : sockets) {
         if (probe_socket(socket, &saw_schematic_document))
             return 0;
     }
