@@ -131,8 +131,8 @@ static void focus_current_selection(void* user_data)
         char current_document[KUA_UUID_CAPACITY];
         char current_sheet[KUA_SHEET_PATH_CAPACITY];
         int32_t identity_result = g_host->ui_selection_get_item_identity(
-            watch->editor_frame, index, item_uuid_storage[index], KUA_UUID_CAPACITY, item_class,
-            KUA_CLASS_CAPACITY, current_document, KUA_UUID_CAPACITY, current_sheet, KUA_SHEET_PATH_CAPACITY);
+            watch->editor_frame, index, item_uuid_storage[index], KUA_UUID_CAPACITY, item_class, KUA_CLASS_CAPACITY,
+            current_document, KUA_UUID_CAPACITY, current_sheet, KUA_SHEET_PATH_CAPACITY);
 
         if (identity_result != 1 || item_uuid_storage[index][0] == '\0' || current_document[0] == '\0') {
             log_message(3, "selection-framing: selected-item identity is unavailable or ambiguous");
@@ -149,13 +149,13 @@ static void focus_current_selection(void* user_data)
         }
     }
 
-    result = g_host->ui_document_focus_items(
-        watch->editor_frame, document_uuid, sheet_path, item_uuids, (uint32_t)count, 0.12);
+    result = g_host->ui_document_focus_items(watch->editor_frame, document_uuid, sheet_path, item_uuids,
+                                             (uint32_t)count, 0.12);
 
     if (result != 1) {
         (void)snprintf(message, sizeof(message),
-                       "selection-framing: focus failed (result=%d, selected=%d); view was not changed",
-                       (int)result, (int)count);
+                       "selection-framing: focus failed (result=%d, selected=%d); view was not changed", (int)result,
+                       (int)count);
         log_message(result == 0 ? 2 : 3, message);
         return;
     }
@@ -169,11 +169,11 @@ static void focus_current_selection(void* user_data)
             char after_document[KUA_UUID_CAPACITY];
             char after_sheet[KUA_SHEET_PATH_CAPACITY];
 
-            if (g_host->ui_selection_get_item_identity(
-                    watch->editor_frame, index, after_uuid, KUA_UUID_CAPACITY, after_class, KUA_CLASS_CAPACITY,
-                    after_document, KUA_UUID_CAPACITY, after_sheet, KUA_SHEET_PATH_CAPACITY) != 1 ||
-                strcmp(after_uuid, item_uuid_storage[index]) != 0 ||
-                strcmp(after_document, document_uuid) != 0 || strcmp(after_sheet, sheet_path) != 0) {
+            if (g_host->ui_selection_get_item_identity(watch->editor_frame, index, after_uuid, KUA_UUID_CAPACITY,
+                                                       after_class, KUA_CLASS_CAPACITY, after_document,
+                                                       KUA_UUID_CAPACITY, after_sheet, KUA_SHEET_PATH_CAPACITY) != 1 ||
+                strcmp(after_uuid, item_uuid_storage[index]) != 0 || strcmp(after_document, document_uuid) != 0 ||
+                strcmp(after_sheet, sheet_path) != 0) {
                 selection_preserved = 0;
                 break;
             }
@@ -206,8 +206,8 @@ static int initialize(const KUA_HostApi* host)
 
     if (!host->log || !host->ui_window_get_handle || !host->ui_menu_bar_get || !host->ui_menu_create ||
         !host->ui_menu_append || !host->ui_menu_bar_append || !host->ui_menu_bar_get_menu_count ||
-        !host->ui_menu_bar_get_menu || !host->ui_menu_bar_remove || !host->ui_menu_destroy ||
-        !host->ui_menu_bind || !host->ui_menu_unbind || !host->ui_window_observe || !host->ui_window_unobserve ||
+        !host->ui_menu_bar_get_menu || !host->ui_menu_bar_remove || !host->ui_menu_destroy || !host->ui_menu_bind ||
+        !host->ui_menu_unbind || !host->ui_window_observe || !host->ui_window_unobserve ||
         !host->ui_selection_get_count || !host->ui_selection_get_item_identity || !host->ui_document_focus_items) {
         return 0;
     }
