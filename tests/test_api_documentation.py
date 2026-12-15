@@ -593,5 +593,21 @@ class ApiDocumentationTests(unittest.TestCase):
         )
         self.assertEqual(catalogue.count("**Native library-browser provider gap:**"), 1)
 
+
+    def test_c_canvas_candidate_example_documents_api_limits_and_build_path(self) -> None:
+        example = ROOT / "examples" / "c" / "canvas-candidate-inspector"
+        readme = (example / "README.md").read_text(encoding="utf-8")
+        source = (example / "canvas_candidate_inspector.c").read_text(encoding="utf-8")
+        cmake = (example / "CMakeLists.txt").read_text(encoding="utf-8")
+        for phrase in (
+            "unique geometric candidate",
+            "does not promise pixel-visible or topmost draw order",
+            "ui_canvas_query_unique_item_candidate",
+            "ui_canvas_input_subscribe",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, readme + source)
+        self.assertIn("kua_add_extension", cmake)
+        self.assertIn("SOURCES canvas_candidate_inspector.c", cmake)
 if __name__ == "__main__":
     unittest.main()
