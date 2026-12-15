@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
 _Static_assert(sizeof(((KUA_HostApi*)0)->abi_version) == sizeof(uint32_t), "ABI version must be fixed-width");
