@@ -47,6 +47,73 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertIn("--diagnostics-dir", result.stdout)
         self.assertIn("--paired-cross-probe", result.stdout)
 
+    def test_cross_probe_netlist_preflight_requires_two_pins_on_global_net(self) -> None:
+        netlist = (
+            '(export\n'
+            '  (nets\n'
+            '    (net (code "1") (name "KUA_XPROBE_NET")\n'
+            '      (node (ref "U1") (pin "3") (pintype "power_in"))\n'
+            '      (node (ref "U2") (pin "3") (pintype "power_in")))\n'
+            '  )\n'
+            ')\n'
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            schematic = root / "fixture.kicad_sch"
+            schematic.write_text("(kicad_sch)", encoding="utf-8")
+            output = root / "cross-probe.net"
+
+            def export_netlist(command, **kwargs):
+                self.assertEqual(command[1:5], ["sch", "export", "netlist", "--format"])
+                self.assertIn("kicadsexpr", command)
+                self.assertIn(str(schematic), command)
+                output.write_text(netlist, encoding="utf-8")
+                return mock.Mock(returncode=0, stdout="", stderr="")
+
+            with (
+                mock.patch.object(smoke_real_kicad.shutil, "which", return_value="/usr/bin/kicad-cli"),
+                mock.patch.object(smoke_real_kicad.subprocess, "run", side_effect=export_netlist),
+            ):
+                result = smoke_real_kicad._validate_cross_probe_schematic_netlist(schematic, output)
+
+            self.assertEqual(result["net_name"], "KUA_XPROBE_NET")
+            self.assertEqual(result["node_count"], 2)
+            self.assertEqual(result["references"], ["U1", "U2"])
+            self.assertTrue((root / "cross-probe-netlist-preflight.log").is_file())
+
+    def test_cross_probe_netlist_preflight_rejects_root_local_label_name(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            schematic = root / "fixture.kicad_sch"
+            schematic.write_text("(kicad_sch)", encoding="utf-8")
+            output = root / "cross-probe.net"
+
+            def export_netlist(command, **kwargs):
+                output.write_text(
+                    '(export\n  (nets\n'
+                    '    (net (code "1") (name "/KUA_XPROBE_NET")\n'
+                    '      (node (ref "U1") (pin "3") (pintype "power_in")))\n'
+                    '  )\n)\n',
+                    encoding="utf-8",
+                )
+                return mock.Mock(returncode=0, stdout="", stderr="")
+
+            with (
+                mock.patch.object(smoke_real_kicad.shutil, "which", return_value="/usr/bin/kicad-cli"),
+                mock.patch.object(smoke_real_kicad.subprocess, "run", side_effect=export_netlist),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "is absent from the native KiCad netlist"):
+                    smoke_real_kicad._validate_cross_probe_schematic_netlist(schematic, output)
+
+    def test_cross_probe_fixture_uses_global_label_and_two_connected_symbol_pins(self) -> None:
+        schematic = (ROOT / "tests" / "fixtures" / "modal_properties_smoke.kicad_sch").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('(global_label "KUA_XPROBE_NET"', schematic)
+        self.assertNotIn('(label "KUA_XPROBE_NET"', schematic)
+        self.assertIn("(xy 121.92 71.12) (xy 121.92 74.93)", schematic)
+        self.assertIn("(xy 121.92 74.93) (xy 170.18 74.93)", schematic)
+
     def test_paired_runner_starts_pcbnew_after_eeschema_native_ui_ready(self) -> None:
         class FakeProcess:
             pid = 12345
@@ -122,6 +189,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             with (
                 mock.patch.object(smoke_real_kicad.subprocess, "Popen", side_effect=start_process),
                 mock.patch.object(smoke_real_kicad.subprocess, "run") as run_command,
+                mock.patch.object(smoke_real_kicad, "_validate_cross_probe_schematic_netlist", return_value={"node_count": 2}) as validate_netlist,
                 mock.patch.object(smoke_real_kicad, "_kicad_settings_version", return_value="10.99"),
                 mock.patch.object(smoke_real_kicad.shutil, "which", return_value=None),
                 mock.patch.dict(smoke_real_kicad.os.environ, {}, clear=False),
@@ -130,6 +198,9 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                     specs, root, timeout_seconds=1.0, shutdown_timeout_seconds=1.0
                 )
                 run_command.assert_not_called()
+                validate_netlist.assert_called_once_with(
+                    Path("/workspace/fixture.kicad_sch"), root / "cross-probe-schematic.net"
+                )
 
         self.assertEqual(launched, ["eeschema", "pcbnew"])
         self.assertEqual(len(config_homes), 2)

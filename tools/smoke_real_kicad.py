@@ -56,6 +56,95 @@ def _kicad_settings_version(executable: Path) -> str:
     return f"{match.group(1)}.{match.group(2)}"
 
 
+def _validate_cross_probe_schematic_netlist(schematic_path: Path, netlist_path: Path) -> dict[str, object]:
+    """Require the smoke net to exist in KiCad's exported schematic connectivity graph."""
+    cli_executable = shutil.which("kicad-cli")
+    if not cli_executable:
+        raise RuntimeError("Could not locate kicad-cli to validate the cross-probe schematic net.")
+
+    netlist_path.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        cli_executable,
+        "sch",
+        "export",
+        "netlist",
+        "--format",
+        "kicadsexpr",
+        "--output",
+        str(netlist_path),
+        str(schematic_path),
+    ]
+    result = subprocess.run(
+        command,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    if result.returncode != 0 or not netlist_path.is_file():
+        raise RuntimeError(
+            "Could not export the cross-probe schematic netlist "
+            f"(exit={result.returncode}): {(result.stdout + chr(10) + result.stderr).strip()}"
+        )
+
+    netlist = netlist_path.read_text(encoding="utf-8", errors="replace")
+    net_name = "KUA_XPROBE_NET"
+    lines = netlist.splitlines()
+    start = next(
+        (
+            index
+            for index, line in enumerate(lines)
+            if line.lstrip().startswith("(net ")
+            and f'(name "{net_name}")' in line
+        ),
+        None,
+    )
+    if start is None:
+        discovered_names = re.findall(r'\(net \(code "[^"]+"\) \(name "([^"]+)"\)', netlist)
+        raise RuntimeError(
+            f"Cross-probe schematic net {net_name!r} is absent from the native KiCad netlist; "
+            f"exported names: {discovered_names}"
+        )
+
+    depth = 0
+    end = None
+    for index in range(start, len(lines)):
+        depth += lines[index].count("(") - lines[index].count(")")
+        if depth == 0:
+            end = index
+            break
+    if end is None:
+        raise RuntimeError(f"Native KiCad netlist has an unterminated {net_name!r} net block.")
+
+    block = "\n".join(lines[start : end + 1])
+    nodes = re.findall(r'\(node \(ref "([^"]+)"\) \(pin "([^"]+)"', block)
+    references = sorted({reference for reference, _ in nodes})
+    if len(nodes) < 2:
+        raise RuntimeError(
+            f"Cross-probe schematic net {net_name!r} must connect at least two symbol pins; "
+            f"native netlist nodes: {nodes}"
+        )
+
+    summary = {
+        "net_name": net_name,
+        "node_count": len(nodes),
+        "references": references,
+        "nodes": nodes,
+        "netlist_path": str(netlist_path),
+    }
+    evidence_path = netlist_path.with_name("cross-probe-netlist-preflight.log")
+    evidence_path.write_text(
+        f"cross-probe-schematic-net-ready|net={net_name}|nodes={len(nodes)}|"
+        f"references={','.join(references)}\n",
+        encoding="utf-8",
+    )
+    print(
+        f"PASS: native KiCad schematic netlist contains {net_name} on "
+        f"{len(nodes)} pins ({', '.join(references)})."
+    )
+    return summary
+
+
 def _write_cross_probe_api_profile(
     config_home: Path, settings_version: str, editor_name: str
 ) -> tuple[Path, Path]:
@@ -309,6 +398,13 @@ def run_editor_pair(
     entries: list[dict[str, object]] = []
     config_root = Path(tempfile.mkdtemp(prefix="kua-cross-probe-config-"))
     try:
+        eeschema_arguments = install_specs[0][4]
+        if not eeschema_arguments:
+            raise RuntimeError("Paired cross-probe smoke requires an Eeschema schematic fixture.")
+        _validate_cross_probe_schematic_netlist(
+            Path(eeschema_arguments[0]),
+            diagnostics_dir / "cross-probe-schematic.net",
+        )
         settings_version = _kicad_settings_version(install_specs[0][2])
         for index, (_, _, executable, editor_kind, arguments, label) in enumerate(install_specs):
             log_file = diagnostics_dir / f"{label}-extension.log"
