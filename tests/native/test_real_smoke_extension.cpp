@@ -530,7 +530,8 @@ class DeferredSmokeTimer final : public wxTimer
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
         char hierarchy_details[320]{};
-        const bool hierarchy_ready = fixture_hierarchy_available(live_context, hierarchy_details, sizeof(hierarchy_details));
+        const bool hierarchy_ready =
+            fixture_hierarchy_available(live_context, hierarchy_details, sizeof(hierarchy_details));
 
         char progress_details[512]{};
         const bool progress_dialog_active = visible_load_progress_dialog(progress_details, sizeof(progress_details));
@@ -725,8 +726,7 @@ class DeferredSmokeTimer final : public wxTimer
             const wxScopedCharBuffer title_utf8 = title.utf8_str();
             const wxScopedCharBuffer message_utf8 = message.utf8_str();
             if (details && capacity > 0) {
-                std::snprintf(details, capacity,
-                              "class=%s|id=%d|name=%s|title=%s|message=%s|value=%d|range=%d|shown=1",
+                std::snprintf(details, capacity, "class=%s|id=%d|name=%s|title=%s|message=%s|value=%d|range=%d|shown=1",
                               class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
                               name_utf8.data() ? name_utf8.data() : "", title_utf8.data() ? title_utf8.data() : "",
                               message_utf8.data() ? message_utf8.data() : "", progress_value, progress_range);
@@ -809,13 +809,11 @@ class DeferredSmokeTimer final : public wxTimer
             }
         }
 
-        const bool nested_screen_ready =
-            nested_sheets.size() == 1 && nested_sheets.front()->GetScreen() != nullptr;
+        const bool nested_screen_ready = nested_sheets.size() == 1 && nested_sheets.front()->GetScreen() != nullptr;
         if (details && capacity > 0) {
             std::snprintf(details, capacity,
                           "root_screen=1|root_sheets=%zu|shared_screen=%d|nested_sheets=%zu|nested_screen=%d",
-                          root_sheets.size(), shared_screen ? 1 : 0, nested_sheets.size(),
-                          nested_screen_ready ? 1 : 0);
+                          root_sheets.size(), shared_screen ? 1 : 0, nested_sheets.size(), nested_screen_ready ? 1 : 0);
         }
 
         return root_sheets.size() == 2 && shared_screen && nested_screen_ready;
