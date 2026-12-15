@@ -342,8 +342,11 @@ bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* documen
     if (!schematic)
         return false;
 
+    // Eeschema constructs its flattened hierarchy while opening the document.
+    // Do not call RefreshHierarchy() here: it is not exported for KIFACE modules,
+    // and rebuilding it would make this read-only query mutate native state.
     if (!schematic->HasHierarchy())
-        schematic->RefreshHierarchy();
+        return false;
 
     *sheet_paths = schematic->Hierarchy().GetPaths();
     return true;

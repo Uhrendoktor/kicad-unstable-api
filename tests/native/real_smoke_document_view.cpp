@@ -511,10 +511,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     auto* native_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
     auto* native_schematic = native_screen ? static_cast<SCHEMATIC*>(native_screen->GetParent()) : nullptr;
     if (native_schematic) {
-        if (!native_schematic->HasHierarchy())
-            native_schematic->RefreshHierarchy();
-
-        const SCH_SHEET_LIST& native_hierarchy = native_schematic->Hierarchy();
+        // The editor must already have built its hierarchy when this frame is live.
+        // Keep the smoke read-only and avoid a non-exported KIFACE method call.
+        if (native_schematic->HasHierarchy()) {
+            const SCH_SHEET_LIST native_hierarchy = native_schematic->Hierarchy();
         native_sheet_paths = native_hierarchy.GetPaths();
 
         size_t root_path_count = 0;
@@ -557,6 +557,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             const std::string expected_path = expected_utf8.data() ? expected_utf8.data() : "";
             native_sheet_paths_match = native_path_length == static_cast<int32_t>(expected_path.size()) &&
                                        std::string(native_path) == expected_path;
+        }
         }
     }
 #endif
