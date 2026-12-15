@@ -110,6 +110,23 @@ invoke it. Plugins decide what to create, when to show it, what it means and how
 
 
 
+### Runnable C11 examples
+
+The repository includes standalone C11 extension examples built by the Ubuntu,
+Windows and macOS fast matrix. These samples demonstrate existing API usage;
+they do not imply that adjacent unimplemented capabilities are available.
+
+| Example | Demonstrated API path | Explicit non-goals |
+|---|---|---|
+| [selection-identity-inspector](../examples/c/selection-identity-inspector/README.md) | Coalesced selection snapshots; copied item UUID/class, root document UUID, active sheet-instance path and selected-item bounds | Not a stream of every TOOL_MANAGER selection message; no whole-document enumeration, selection mutation, sheet switching or native action dispatch |
+| [canvas-candidate-inspector](../examples/c/canvas-candidate-inspector/README.md) | Native canvas pointer-move subscription followed by unique geometric-candidate query | Not authoritative pixel-visible/topmost picking; does not consume input, change selection or dispatch native tools |
+| [selection-framing](../examples/c/selection-framing/README.md) | Native menu callback reads selected-item identity and calls `ui_document_focus_items` for 1–256 items in one document/sheet | Changes only the active view; no selection/document mutation, sheet switching or independent preview context |
+
+The selection-framing sample verifies selection identity/count after the focus
+operation. Its API contract promises no document-modified or undo-state change;
+the sample is a usage demonstration and is not a substitute for exact-source
+live-editor smoke of the underlying API.
+
 ## Historical validation evidence
 
 Detailed PR-by-PR evidence for the initial menu, notebook, AUI and menu-ownership slices is preserved in [`native-validation-history.md`](native-validation-history.md). The capability table above remains the concise current-status reference; this history file records the original implementation and validation runs.
