@@ -140,7 +140,7 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->editor->ui_document_get_item_bounds` | Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing `has_bounds` and all four world-space IU coordinates; a missing/uninitialized `BOX2I` is represented by `has_bounds=0` and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs. Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping output storage, or a calling-thread violation; no output is modified on error. | |
+| `host->editor->ui_document_get_item_bounds` | Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing `has_bounds` and all four world-space IU coordinates; a missing/uninitialized `BOX2I` is represented by `has_bounds=0` and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs. Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping output storage, or a calling-thread violation; no output is modified on error. |
 
 ### Built-in document field snapshots returning a UTF-8 byte length, 0 or -1
 
