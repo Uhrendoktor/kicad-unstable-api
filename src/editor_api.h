@@ -2,6 +2,10 @@
 
 #include <cstdint>
 
+#include "kicad_unstable_api/extension_api.h"
+
+class KIWAY;
+
 namespace kua::proxy_internal
 {
 
@@ -12,6 +16,7 @@ struct EditorFrameAccess
     // View operations must check both pointers and validate canvas->GetView().
     void* canvas{};
     void* view{};
+    KIWAY* kiway{};
 };
 
 // The proxy runtime remains the owner of the handle registry and shutdown gate.
@@ -49,6 +54,10 @@ int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* doc
 int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* document_uuid, const char* sheet_path,
                                     const char* item_uuid, int32_t* has_bounds, double* left, double* top,
                                     double* right, double* bottom);
+int32_t ui_project_get_net_class_count(uint64_t editor_frame_handle);
+int32_t ui_project_get_net_class_name(uint64_t editor_frame_handle, uint32_t index, char* buffer, uint32_t capacity);
+int32_t ui_project_get_net_class_properties(uint64_t editor_frame_handle, uint32_t index,
+                                            KUA_NetClassProperties* properties);
 // Candidate lookup reports overlaps as ambiguous; it never guesses visible/topmost draw order.
 int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, double world_x, double world_y,
                                               int32_t accuracy_iu, char* item_uuid, uint32_t item_uuid_capacity,
