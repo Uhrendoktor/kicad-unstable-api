@@ -2202,6 +2202,8 @@ KUA_HostApi make_host_api_internal()
         api.ui_action_get_count = &ui_action_get_count;
         api.ui_action_get_descriptor = &ui_action_get_descriptor;
         api.ui_document_get_item_bounds = &kua::proxy_internal::ui_document_get_item_bounds;
+        api.ui_schematic_get_sheet_path_count = &kua::proxy_internal::ui_schematic_get_sheet_path_count;
+        api.ui_schematic_get_sheet_path_at = &kua::proxy_internal::ui_schematic_get_sheet_path_at;
         return api;
     }();
 
