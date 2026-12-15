@@ -319,7 +319,7 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
     const bool frame_window_valid = frame_window && !frame_window->IsBeingDeleted();
 
     bool sheet_item_queries_ok = false;
-    char sheet_item_query_details[640]{};
+    char sheet_item_query_details[1200]{};
     if (hierarchy_paths_valid && frame_window_valid && paths.size() == 7) {
         auto* editor_frame = static_cast<SCH_EDIT_FRAME*>(frame_window);
         SCH_SCREEN* root_screen = editor_frame ? static_cast<SCH_SCREEN*>(editor_frame->GetScreen()) : nullptr;
@@ -362,6 +362,22 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
             native_symbol ? native_symbol->GetClass().utf8_str() : wxScopedCharBuffer();
         const std::string native_class = native_class_utf8.data() ? native_class_utf8.data() : "";
         const std::string native_item_uuid = native_symbol ? native_symbol->m_Uuid.AsStdString() : std::string();
+        bool locate_any_contains_symbol = false;
+        bool all_items_contains_symbol = false;
+        if (nested_screen && native_symbol) {
+            for (SCH_ITEM* item : nested_screen->Items().OfType(SCH_LOCATE_ANY_T)) {
+                if (item && item->m_Uuid == native_symbol->m_Uuid) {
+                    locate_any_contains_symbol = true;
+                    break;
+                }
+            }
+            for (SCH_ITEM* item : nested_screen->Items()) {
+                if (item && item->m_Uuid == native_symbol->m_Uuid) {
+                    all_items_contains_symbol = true;
+                    break;
+                }
+            }
+        }
         const BOX2I native_bounds = native_symbol ? native_symbol->GetBoundingBox() : BOX2I();
         const int32_t native_has_bounds = native_symbol && native_bounds.IsValid() ? 1 : 0;
         const double native_left = native_has_bounds ? static_cast<double>(native_bounds.GetLeft()) : 0.0;
@@ -473,10 +489,14 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
                                 bounds_match && not_found_and_invalids && read_only_unchanged;
         std::snprintf(sheet_item_query_details, sizeof(sheet_item_query_details),
                       "shared_screen=%d|symbol=%d|non_active_path=%d|class=%d|bounds=%d|not_found=%d|"
-                      "invalid_path=%d|read_only=%d|item_uuid=%s|path_a=%s|path_b=%s",
+                      "invalid_path=%d|read_only=%d|locate_any=%d|all_items=%d|native_class_bytes=%zu|"
+                      "class_a_len=%d|class_a_read=%d|class_b_len=%d|class_b_read=%d|bounds_a=%d|bounds_b=%d|"
+                      "item_uuid=%s|path_a=%s|path_b=%s",
                       shared_screen_match ? 1 : 0, native_symbol ? 1 : 0, non_active_path_queried ? 1 : 0,
                       class_matches ? 1 : 0, bounds_match ? 1 : 0, not_found_and_invalids ? 1 : 0,
                       invalid_sheet_class == -1 && invalid_sheet_bounds == -1 ? 1 : 0, read_only_unchanged ? 1 : 0,
+                      locate_any_contains_symbol ? 1 : 0, all_items_contains_symbol ? 1 : 0, native_class.size(),
+                      class_a_length, class_a_read, class_b_length, class_b_read, bounds_a, bounds_b,
                       native_item_uuid.c_str(), paths[3].c_str(), paths[6].c_str());
     }
 
