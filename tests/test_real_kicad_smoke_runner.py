@@ -47,6 +47,41 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertIn("--diagnostics-dir", result.stdout)
         self.assertIn("--paired-cross-probe", result.stdout)
 
+    def test_cross_probe_netlist_preflight_uses_matching_editor_sibling_cli(self) -> None:
+        netlist = (
+            '(export\n'
+            '  (nets\n'
+            '    (net (code "1") (name "KUA_XPROBE_NET")\n'
+            '      (node (ref "U1") (pin "3") (pintype "power_in"))\n'
+            '      (node (ref "U2") (pin "3") (pintype "power_in")))\n'
+            '  )\n'
+            ')\n'
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            bin_dir = root / "kicad-nightly" / "bin"
+            bin_dir.mkdir(parents=True)
+            editor = bin_dir / "eeschema"
+            editor.touch()
+            cli = bin_dir / "kicad-cli"
+            cli.touch()
+            schematic = root / "fixture.kicad_sch"
+            schematic.write_text("(kicad_sch)", encoding="utf-8")
+            output = root / "cross-probe.net"
+
+            def export_netlist(command, **kwargs):
+                self.assertEqual(command[0], str(cli))
+                output.write_text(netlist, encoding="utf-8")
+                return mock.Mock(returncode=0, stdout="", stderr="")
+
+            with (
+                mock.patch.object(smoke_real_kicad.shutil, "which", return_value=None),
+                mock.patch.object(smoke_real_kicad.subprocess, "run", side_effect=export_netlist),
+            ):
+                result = smoke_real_kicad._validate_cross_probe_schematic_netlist(schematic, output, editor)
+
+            self.assertEqual(result["node_count"], 2)
+
     def test_cross_probe_netlist_preflight_requires_two_pins_on_global_net(self) -> None:
         netlist = (
             '(export\n'
