@@ -281,6 +281,15 @@ class PluginInstallerTests(unittest.TestCase):
                     close_kicad=True,
                 )
 
+    def test_worker_lock_fails_fast_when_an_installation_is_busy(self) -> None:
+        from kicad_unstable_api import _plugin_worker
+
+        busy = _plugin_worker.portalocker.exceptions.LockException("locked")
+        with mock.patch.object(_plugin_worker.portalocker, "Lock", side_effect=busy):
+            with self.assertRaisesRegex(PluginInstallError, "already running"):
+                with _plugin_worker._installation_lock(self.install_dir):
+                    self.fail("A busy installation lock must not be entered.")
+
     def test_trailing_zero_version_components_are_equivalent(self) -> None:
         self.assertEqual(NumericVersion.parse("v1.2.0"), NumericVersion.parse("1.2"))
         self.assertEqual(NumericVersion.parse("1.2.0.0"), NumericVersion.parse("1.2"))
@@ -302,8 +311,9 @@ class PluginInstallerTests(unittest.TestCase):
         hosts = HostProcessSet.from_payload({
             "host_pids": [123456],
             "expected_executables": {},
+            "process_start_times": {"123456": 123.0},
         })
-        with mock.patch.object(_plugin_process, "_pid_is_alive", return_value=False):
+        with mock.patch.object(_plugin_process, "_host_is_alive", return_value=False):
             with mock.patch.object(_plugin_process, "verify_kicad_process") as verify:
                 wait_for_hosts(hosts)
         verify.assert_not_called()
@@ -454,11 +464,15 @@ class PluginInstallerTests(unittest.TestCase):
 
     def test_process_identity_requires_a_kicad_executable(self) -> None:
         with mock.patch.object(
-            _plugin_process, "_process_executable", return_value=Path("/usr/bin/pcbnew")
+            _plugin_process,
+            "_process_snapshot",
+            return_value=(object(), Path("/usr/bin/pcbnew"), 123.0),
         ):
             self.assertEqual(verify_kicad_process(123).name, "pcbnew")
         with mock.patch.object(
-            _plugin_process, "_process_executable", return_value=Path("/usr/bin/python3")
+            _plugin_process,
+            "_process_snapshot",
+            return_value=(object(), Path("/usr/bin/python3"), 123.0),
         ):
             with self.assertRaises(PluginInstallError):
                 verify_kicad_process(123)

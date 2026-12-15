@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from ._plugin_process import HostProcessSet, _pid_is_alive, verify_kicad_process
+from ._plugin_process import HostProcessSet, _host_is_alive, verify_kicad_process
 from ._plugin_types import PluginInstallError
 from ._plugin_linux_window_control import (
     _filter_linux_transient_windows,
@@ -249,7 +249,7 @@ def _windows_windows_by_pid(hosts: HostProcessSet) -> dict[int, list[int]]:
     user32.GetWindow.argtypes = [hwnd_type, ctypes.c_uint]
     user32.GetWindow.restype = hwnd_type
 
-    wanted = {pid for pid in hosts.pids if _pid_is_alive(pid)}
+    wanted = {pid for pid in hosts.pids if _host_is_alive(hosts, pid)}
     windows = {pid: [] for pid in wanted}
 
     @callback_type
@@ -284,7 +284,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
     expected = hosts.expected_by_pid
     live_pids: list[int] = []
     for pid in hosts.pids:
-        if not _pid_is_alive(pid):
+        if not _host_is_alive(hosts, pid):
             continue
         verify_kicad_process(pid, expected.get(pid))
         live_pids.append(pid)
@@ -295,7 +295,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
         windows = _windows_windows_by_pid(hosts)
         missing = [
             str(pid) for pid in live_pids
-            if _pid_is_alive(pid) and not windows.get(pid)
+            if _host_is_alive(hosts, pid) and not windows.get(pid)
         ]
         if missing:
             raise PluginInstallError(
@@ -314,7 +314,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
         for pid, handles in windows.items():
             for hwnd in handles:
                 if not user32.PostMessageW(hwnd, 0x0010, 0, 0):  # WM_CLOSE
-                    if _pid_is_alive(pid):
+                    if _host_is_alive(hosts, pid):
                         error = ctypes.get_last_error()
                         raise PluginInstallError(
                             f"Cannot request KiCad window close for PID {pid} "
@@ -392,7 +392,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
                         capture_output=True,
                         text=True,
                     )
-                    if result.returncode != 0 and _pid_is_alive(pid):
+                    if result.returncode != 0 and _host_is_alive(hosts, pid):
                         raise PluginInstallError(
                             "xdotool could not request a KiCad window close: "
                             + result.stderr.strip()
@@ -408,7 +408,7 @@ def request_kicad_close(hosts: HostProcessSet) -> None:
                         capture_output=True,
                         text=True,
                     )
-                    if result.returncode != 0 and _pid_is_alive(pid):
+                    if result.returncode != 0 and _host_is_alive(hosts, pid):
                         raise PluginInstallError(
                             "wmctrl could not request a KiCad window close: "
                             + result.stderr.strip()
