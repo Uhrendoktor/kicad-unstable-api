@@ -219,7 +219,7 @@ int main(void)
         KUA_NetClassProperties named_class = {0};
         char name[32] = {0};
         char named_name[16] = {0};
-        char truncated_name[4] = {0};
+        char truncated_name[4] = {0}; /* Three bytes plus the required NUL terminator. */
         const int32_t net_class_count = host.editor->ui_project_get_net_class_count(editor.editor_window);
         const int32_t default_name_length =
             host.editor->ui_project_get_net_class_name(editor.editor_window, 0, name, sizeof(name));
