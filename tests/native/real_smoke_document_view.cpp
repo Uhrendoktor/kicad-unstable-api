@@ -8,6 +8,8 @@
 #include <memory>
 #include <string>
 
+#include <template_fieldnames.h>
+
 #if defined(KUA_SMOKE_WITH_WX)
 #if defined(KUA_BUILD_EDITOR_PCB)
 #include <board.h>
