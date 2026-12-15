@@ -120,21 +120,21 @@ def _validate_cross_probe_schematic_netlist(
             if depth == 0:
                 break
 
-        block = "\\n".join(block_lines)
-        name_match = re.search(r'\\(name\\s+"([^"]+)"\\)', block)
+        block = "\n".join(block_lines)
+        name_match = re.search(r'\(name\s+"([^"]+)"\)', block)
         if name_match and name_match.group(1) == net_name:
             matching_block = block
             break
 
     if matching_block is None:
-        discovered_names = re.findall(r'\\(name\\s+"([^"]+)"\\)', netlist)
+        discovered_names = re.findall(r'\(name\s+"([^"]+)"\)', netlist)
         raise RuntimeError(
             f"Cross-probe schematic net {net_name!r} is absent from the native KiCad netlist; "
             f"exported names: {discovered_names}"
         )
 
     nodes = re.findall(
-        r'\\(node\\s+\\(ref\\s+"([^"]+)"\\)\\s+\\(pin\\s+"([^"]+)"',
+        r'\(node\s+\(ref\s+"([^"]+)"\)\s+\(pin\s+"([^"]+)"',
         matching_block,
     )
     references = sorted({reference for reference, _ in nodes})
