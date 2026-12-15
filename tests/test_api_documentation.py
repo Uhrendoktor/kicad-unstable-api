@@ -210,12 +210,12 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_builtin_document_field_kind_values_are_stable(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         enum_body = re.search(
-            r"typedef enum KUA_UiDocumentFieldKind\\s*\\{([\\s\\S]*?)\\}\\s*KUA_UiDocumentFieldKind\\s*;",
+            r"typedef enum KUA_UiDocumentFieldKind\s*\{([\s\S]*?)\}\s*KUA_UiDocumentFieldKind\s*;",
             source,
         )
         self.assertIsNotNone(enum_body)
         self.assertEqual(
-            re.findall(r"(KUA_UI_DOCUMENT_FIELD_[A-Z]+)\\s*=\\s*(\\d+)", enum_body.group(1)),
+            re.findall(r"(KUA_UI_DOCUMENT_FIELD_[A-Z]+)\s*=\s*(\d+)", enum_body.group(1)),
             [
                 ("KUA_UI_DOCUMENT_FIELD_REFERENCE", "1"),
                 ("KUA_UI_DOCUMENT_FIELD_VALUE", "2"),
