@@ -99,6 +99,10 @@ jobs:
         run: |
           cmake -S examples/c/selection-framing -B build/selection-framing -DCMAKE_BUILD_TYPE=Release
           cmake --build build/selection-framing --config Release --parallel
+      - name: Build the C11 action-inventory example
+        run: |
+          cmake -S examples/c/action-inventory -B build/action-inventory -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/action-inventory --config Release --parallel
       - name: Test KIFACE adapter forwarding and extension ABI
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Test installer transaction
