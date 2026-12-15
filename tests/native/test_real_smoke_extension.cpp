@@ -13,6 +13,8 @@
 #include <kiway_player.h>
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
+#include <wx/gauge.h>
+#include <wx/stattext.h>
 #include <wx/wizard.h>
 #endif
 
@@ -527,13 +529,24 @@ class DeferredSmokeTimer final : public wxTimer
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
 
-        char progress_details[192]{};
+        char progress_details[512]{};
         const bool progress_dialog_active = visible_load_progress_dialog(progress_details, sizeof(progress_details));
         if (progress_dialog_active) {
             ++m_progress_wait_attempts;
             if (!m_progress_wait_announced) {
                 record("native-ui-waiting-for-load-progress", m_editor_kind, progress_details);
                 m_progress_wait_announced = true;
+            }
+
+            const auto now = std::chrono::steady_clock::now();
+            if (m_last_progress_sample.time_since_epoch().count() == 0 ||
+                now - m_last_progress_sample >= std::chrono::seconds(1)) {
+                char sample_details[768]{};
+                std::snprintf(sample_details, sizeof(sample_details),
+                              "attempts=%d|item_ready=%d|progress_wait_attempts=%d|%s", m_attempts,
+                              item_ready ? 1 : 0, m_progress_wait_attempts, progress_details);
+                record("native-ui-progress-sample", m_editor_kind, sample_details);
+                m_last_progress_sample = now;
             }
         }
 
@@ -586,9 +599,13 @@ class DeferredSmokeTimer final : public wxTimer
                 record("native-ui-focus-window", m_editor_kind, focus_details);
             }
 
+            char failure_details[768]{};
+            std::snprintf(failure_details, sizeof(failure_details),
+                          "attempts=%d|item_ready=%d|progress_wait_attempts=%d|%s", m_attempts,
+                          item_ready ? 1 : 0, m_progress_wait_attempts, progress_details);
             m_pending = false;
             m_finished = true;
-            record("native-ui-failed", m_editor_kind, "load-progress-dialog-remained-visible-at-startup-deadline");
+            record("native-ui-failed", m_editor_kind, failure_details);
             return;
         }
 
@@ -619,12 +636,51 @@ class DeferredSmokeTimer final : public wxTimer
             if (class_name != wxT("wxProgressDialog") && class_name != wxT("wxGenericProgressDialog"))
                 continue;
 
+            wxString title;
+            if (auto* dialog = wxDynamicCast(window, wxDialog))
+                title = dialog->GetTitle();
+
+            wxString message;
+            int progress_value = -1;
+            int progress_range = -1;
+            for (wxWindowList::compatibility_iterator child_node = window->GetChildren().GetFirst(); child_node;
+                 child_node = child_node->GetNext()) {
+                wxWindow* child = child_node->GetData();
+                if (!child)
+                    continue;
+
+                if (auto* label = wxDynamicCast(child, wxStaticText)) {
+                    const wxString text = label->GetLabel();
+                    if (!text.empty()) {
+                        if (!message.empty())
+                            message += wxS(" / ");
+                        message += text;
+                    }
+                }
+
+                if (auto* gauge = wxDynamicCast(child, wxGauge)) {
+                    progress_value = gauge->GetValue();
+                    progress_range = gauge->GetRange();
+                }
+            }
+
+            title.Replace(wxS("|"), wxS("/"));
+            title.Replace(wxS("\\r"), wxS(" "));
+            title.Replace(wxS("\\n"), wxS(" "));
+            message.Replace(wxS("|"), wxS("/"));
+            message.Replace(wxS("\\r"), wxS(" "));
+            message.Replace(wxS("\\n"), wxS(" "));
+
             const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
             const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
+            const wxScopedCharBuffer title_utf8 = title.utf8_str();
+            const wxScopedCharBuffer message_utf8 = message.utf8_str();
             if (details && capacity > 0) {
-                std::snprintf(details, capacity, "class=%s|id=%d|name=%s|shown=1",
+                std::snprintf(details, capacity,
+                              "class=%s|id=%d|name=%s|title=%s|message=%s|value=%d|range=%d|shown=1",
                               class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
-                              name_utf8.data() ? name_utf8.data() : "");
+                              name_utf8.data() ? name_utf8.data() : "", title_utf8.data() ? title_utf8.data() : "",
+                              message_utf8.data() ? message_utf8.data() : "", progress_value, progress_range);
             }
             return true;
         }
@@ -679,6 +735,7 @@ class DeferredSmokeTimer final : public wxTimer
     int m_attempts{};
     int m_progress_wait_attempts{};
     bool m_progress_wait_announced{};
+    std::chrono::steady_clock::time_point m_last_progress_sample{};
     bool m_pending{};
     bool m_finished{};
 };
