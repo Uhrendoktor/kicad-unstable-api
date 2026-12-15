@@ -27,6 +27,7 @@
 #include <tool/selection.h>
 #include <eda_item.h>
 #include <eda_item_flags.h>
+#include <string_utils.h>
 #include <wx/string.h>
 
 #include <algorithm>
@@ -38,6 +39,7 @@
 #include <limits>
 #include <optional>
 #include <string>
+#include <unordered_set>
 #include <vector>
 
 namespace kua::proxy_internal
@@ -301,21 +303,227 @@ bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame, std::string* do
         return false;
 
     const SCH_SHEET_PATH& current_sheet = schematic->CurrentSheet();
-    if (current_sheet.empty())
+    const KIID_PATH& current_path = current_sheet.PathRef();
+
+    if (current_path.empty())
         return false;
 
-    const SCH_SHEET* root_sheet = current_sheet.at(0);
-    if (!root_sheet)
-        return false;
-
-    // Resolve the root document UUID and the exact currently displayed sheet
-    // instance from the editor's active path, including shared-screen cases.
-    *document_uuid = wx_string_to_utf8(root_sheet->m_Uuid.AsString());
-    *sheet_path = wx_string_to_utf8(current_sheet.PathRef().AsString());
+    // PathRef() omits KiCad's virtual nil-UUID root, so its first component is
+    // the actual root document UUID for both single- and multi-top-level projects.
+    *document_uuid = wx_string_to_utf8(current_path.front().AsString());
+    *sheet_path = wx_string_to_utf8(current_path.AsString());
 #endif
 
     return !document_uuid->empty();
 }
+
+#if !defined(KUA_BUILD_EDITOR_PCB)
+struct SchematicSheetPathEntry
+{
+    KIID_PATH path;
+    wxString page_number;
+    size_t traversal_order{};
+};
+
+int compare_schematic_page_numbers(const wxString& left, const wxString& right)
+{
+    if (left == right)
+        return 0;
+
+    long left_numeric = 0;
+    long right_numeric = 0;
+    const bool left_is_numeric = left.ToLong(&left_numeric);
+    const bool right_is_numeric = right.ToLong(&right_numeric);
+
+    if (left_is_numeric && right_is_numeric)
+        return left_numeric < right_numeric ? -1 : 1;
+
+    if (left_is_numeric)
+        return -1;
+
+    if (right_is_numeric)
+        return 1;
+
+    const int natural_order = StrNumCmp(left, right);
+    return natural_order < 0 ? -1 : (natural_order > 0 ? 1 : 0);
+}
+
+bool schematic_path_belongs_to_document(const KIID_PATH& path, const std::string& document_uuid)
+{
+    return !path.empty() && path.front().AsStdString() == document_uuid;
+}
+
+bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_PATH& parent_path,
+                                           const std::string& document_uuid,
+                                           std::vector<SchematicSheetPathEntry>* entries,
+                                           std::unordered_set<SCH_SCREEN*>* active_screens,
+                                           std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
+{
+    if (!parent_screen || !entries || !active_screens || !emitted_paths || !traversal_order)
+        return parent_screen != nullptr;
+
+    // A reused screen is revisited once for each parent instance, but recursion
+    // back into a screen already on this path would be a hierarchy cycle.
+    if (!active_screens->insert(parent_screen).second)
+        return false;
+
+    std::vector<SCH_SHEET*> child_sheets;
+    for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T))
+    {
+        if (item)
+            child_sheets.push_back(static_cast<SCH_SHEET*>(item));
+    }
+
+    // Match SCH_SCREEN::GetSheets(): left-to-right, then top-to-bottom, UUID as
+    // the deterministic tie-breaker. This reproduces the native traversal order
+    // used to assign SCH_SHEET_PATH virtual page numbers.
+    std::sort(child_sheets.begin(), child_sheets.end(),
+              [](const SCH_SHEET* left, const SCH_SHEET* right)
+              {
+                  const VECTOR2I left_position = left->GetPosition();
+                  const VECTOR2I right_position = right->GetPosition();
+
+                  if (left_position.x != right_position.x)
+                      return left_position.x < right_position.x;
+
+                  if (left_position.y != right_position.y)
+                      return left_position.y < right_position.y;
+
+                  return left->m_Uuid < right->m_Uuid;
+              });
+
+    for (SCH_SHEET* child_sheet : child_sheets)
+    {
+        bool found_parent_instance = false;
+
+        for (const SCH_SHEET_INSTANCE& instance : child_sheet->GetInstances())
+        {
+            if (!(instance.m_Path == parent_path))
+                continue;
+
+            found_parent_instance = true;
+            KIID_PATH full_path = instance.m_Path;
+            full_path.push_back(child_sheet->m_Uuid);
+
+            if (!schematic_path_belongs_to_document(full_path, document_uuid))
+                continue;
+
+            const std::string path_key = full_path.AsString().ToStdString();
+            if (!emitted_paths->insert(path_key).second)
+                continue;
+
+            entries->push_back({full_path, instance.m_PageNumber, (*traversal_order)++});
+
+            if (!collect_schematic_sheet_path_entries(child_sheet->GetScreen(), full_path, document_uuid, entries,
+                                                       active_screens, emitted_paths, traversal_order))
+            {
+                active_screens->erase(parent_screen);
+                return false;
+            }
+        }
+
+        // Legacy sheets may not carry explicit instance records. Their path is
+        // still determined by the parent instance and the sheet symbol UUID.
+        if (!found_parent_instance)
+        {
+            KIID_PATH full_path = parent_path;
+            full_path.push_back(child_sheet->m_Uuid);
+
+            if (schematic_path_belongs_to_document(full_path, document_uuid))
+            {
+                const std::string path_key = full_path.AsString().ToStdString();
+                if (emitted_paths->insert(path_key).second)
+                {
+                    entries->push_back({full_path, wxString(), (*traversal_order)++});
+
+                    if (!collect_schematic_sheet_path_entries(child_sheet->GetScreen(), full_path, document_uuid,
+                                                               entries, active_screens, emitted_paths,
+                                                               traversal_order))
+                    {
+                        active_screens->erase(parent_screen);
+                        return false;
+                    }
+                }
+            }
+        }
+    }
+
+    active_screens->erase(parent_screen);
+    return true;
+}
+
+bool build_schematic_sheet_path_snapshot(SCHEMATIC* schematic, const std::string& document_uuid,
+                                         std::vector<KIID_PATH>* sheet_paths)
+{
+    if (!schematic || document_uuid.empty() || !sheet_paths)
+        return false;
+
+    std::vector<SchematicSheetPathEntry> entries;
+    std::unordered_set<SCH_SCREEN*> active_screens;
+    std::unordered_set<std::string> emitted_paths;
+    size_t traversal_order = 0;
+
+    SCH_SHEET& root_sheet = schematic->Root();
+    SCH_SCREEN* root_screen = root_sheet.GetScreen();
+
+    if (root_sheet.m_Uuid != niluuid)
+    {
+        KIID_PATH root_path;
+        root_path.push_back(root_sheet.m_Uuid);
+
+        if (!schematic_path_belongs_to_document(root_path, document_uuid))
+            return false;
+
+        wxString root_page_number("1");
+        for (const SCH_SHEET_INSTANCE& instance : root_sheet.GetInstances())
+        {
+            if (instance.m_Path.empty())
+            {
+                root_page_number = instance.m_PageNumber;
+                break;
+            }
+        }
+
+        const std::string root_key = root_path.AsString().ToStdString();
+        emitted_paths.insert(root_key);
+        entries.push_back({root_path, root_page_number, traversal_order++});
+
+        if (root_screen &&
+            !collect_schematic_sheet_path_entries(root_screen, root_path, document_uuid, &entries, &active_screens,
+                                                   &emitted_paths, &traversal_order))
+            return false;
+    }
+    else
+    {
+        // A virtual root is a project container, not a document path component.
+        // Its child top-level sheet symbols supply the real document root paths.
+        const KIID_PATH empty_parent_path;
+        if (root_screen &&
+            !collect_schematic_sheet_path_entries(root_screen, empty_parent_path, document_uuid, &entries,
+                                                   &active_screens, &emitted_paths, &traversal_order))
+            return false;
+    }
+
+    std::stable_sort(entries.begin(), entries.end(),
+                     [](const SchematicSheetPathEntry& left, const SchematicSheetPathEntry& right)
+                     {
+                         const int page_order =
+                             compare_schematic_page_numbers(left.page_number, right.page_number);
+
+                         if (page_order != 0)
+                             return page_order < 0;
+
+                         return left.traversal_order < right.traversal_order;
+                     });
+
+    sheet_paths->clear();
+    sheet_paths->reserve(entries.size());
+    for (SchematicSheetPathEntry& entry : entries)
+        sheet_paths->push_back(std::move(entry.path));
+
+    return !sheet_paths->empty();
+}
+#endif
 
 bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* document_uuid,
                                std::vector<KIID_PATH>* sheet_paths)
@@ -342,14 +550,9 @@ bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* documen
     if (!schematic)
         return false;
 
-    // Eeschema constructs its flattened hierarchy while opening the document.
-    // Do not call RefreshHierarchy() here: it is not exported for KIFACE modules,
-    // and rebuilding it would make this read-only query mutate native state.
-    if (!schematic->HasHierarchy())
-        return false;
-
-    *sheet_paths = schematic->Hierarchy().GetPaths();
-    return true;
+    // Use inline model accessors and the per-sheet instance records. SCHEMATIC's
+    // hierarchy methods and SCH_SHEET_LIST methods are not exported across KIFACE.
+    return build_schematic_sheet_path_snapshot(schematic, actual_document_uuid, sheet_paths);
 #endif
 }
 
