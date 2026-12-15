@@ -47,7 +47,13 @@ inline wxWindow* context_window(const KUA_HostApi* host, const KUA_EditorContext
 
 inline EDA_DRAW_FRAME* context_draw_frame(const KUA_HostApi* host, const KUA_EditorContext* context)
 {
-    return dynamic_cast<EDA_DRAW_FRAME*>(context_window(host, context));
+    if (!context || (context->editor_kind != KUA_EDITOR_SCHEMATIC && context->editor_kind != KUA_EDITOR_PCB))
+        return nullptr;
+
+    // The host's editor-kind discriminator guarantees that primary editor roots
+    // are EDA_DRAW_FRAME instances. Avoid dynamic_cast: KiCad intentionally hides
+    // EDA_DRAW_FRAME RTTI, so importing its typeinfo prevents extension loading.
+    return static_cast<EDA_DRAW_FRAME*>(context_window(host, context));
 }
 
 inline EDA_DRAW_PANEL_GAL* context_canvas(const KUA_HostApi* host, const KUA_EditorContext* context)
