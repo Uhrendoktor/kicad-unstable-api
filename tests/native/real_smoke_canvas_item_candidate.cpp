@@ -66,6 +66,13 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     bool last_sheet_match = false;
     bool last_layer_match = false;
     bool last_bounds_match = false;
+    bool fresh_identity_ok = false;
+    bool prior_document_matches_fresh = false;
+    bool prior_sheet_matches_fresh = false;
+    std::string expected_document_snapshot;
+    std::string expected_sheet_snapshot;
+    std::string last_actual_document;
+    std::string last_actual_sheet;
 #if defined(KUA_SMOKE_WITH_WX)
     std::vector<const EDA_ITEM*> model_items;
     KIGFX::VIEW* native_view = context ? static_cast<KIGFX::VIEW*>(context->view) : nullptr;
@@ -81,6 +88,23 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 
     if (prerequisites_ok && context && context->frame && native_view && document_uuid && expected_sheet_path &&
         state.host && state.host->ui_canvas_query_unique_item_candidate) {
+        char fresh_document_uuid[128]{};
+        char fresh_sheet_path[512]{};
+        const int32_t fresh_document_read =
+            state.host->ui_document_get_identity(editor_frame, fresh_document_uuid, sizeof(fresh_document_uuid));
+        const int32_t fresh_sheet_read =
+            context->editor_kind == KUA_EDITOR_SCHEMATIC
+                ? state.host->ui_schematic_get_current_sheet_path(editor_frame, fresh_sheet_path,
+                                                                   sizeof(fresh_sheet_path))
+                : -1;
+        expected_document_snapshot = fresh_document_read > 0 ? fresh_document_uuid : "";
+        expected_sheet_snapshot =
+            context->editor_kind == KUA_EDITOR_SCHEMATIC && fresh_sheet_read >= 0 ? fresh_sheet_path : "";
+        fresh_identity_ok = fresh_document_read > 0 &&
+                            (context->editor_kind == KUA_EDITOR_SCHEMATIC ? fresh_sheet_read >= 0
+                                                                          : fresh_sheet_read == -1);
+        prior_document_matches_fresh = document_uuid && expected_document_snapshot == document_uuid;
+        prior_sheet_matches_fresh = expected_sheet_path && expected_sheet_snapshot == expected_sheet_path;
         const int32_t selection_before = state.host->ui_selection_get_count(editor_frame);
         const int32_t modified_before = state.host->ui_document_is_modified(editor_frame);
         double scale_before = 0.0, center_x_before = 0.0, center_y_before = 0.0;
@@ -209,8 +233,10 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                         const int32_t expected_has_bounds = expected_box.IsValid() ? 1 : 0;
                         last_uuid_match = uuid == expected->m_Uuid.AsStdString();
                         last_class_match = class_name == expected_class;
-                        last_document_match = root_uuid == document_uuid;
-                        last_sheet_match = sheet == expected_sheet_path;
+                        last_actual_document = root_uuid;
+                        last_actual_sheet = sheet;
+                        last_document_match = root_uuid == expected_document_snapshot;
+                        last_sheet_match = sheet == expected_sheet_snapshot;
                         last_layer_match = layer == expected_layers.front();
                         last_bounds_match =
                             has_bounds == expected_has_bounds &&
@@ -326,11 +352,15 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         diagnostic, sizeof(diagnostic),
         "positive=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u|model_items=%u|attempted=%u|"
         "expected_hits=%u|query_result=%d|api_count=%u|uuid_match=%d|class_match=%d|document_match=%d|"
-        "sheet_match=%d|layer_match=%d|bounds_match=%d",
+        "sheet_match=%d|layer_match=%d|bounds_match=%d|fresh_identity=%d|prior_doc_matches=%d|"
+        "prior_sheet_matches=%d|expected_doc=%s|actual_doc=%s|expected_sheet=%s|actual_sheet=%s",
         positive_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0, invalid_inputs_ok ? 1 : 0,
         expected_candidates, model_item_count, attempted_points, last_expected_count, last_query_result, last_api_count,
         last_uuid_match ? 1 : 0, last_class_match ? 1 : 0, last_document_match ? 1 : 0, last_sheet_match ? 1 : 0,
-        last_layer_match ? 1 : 0, last_bounds_match ? 1 : 0);
+        last_layer_match ? 1 : 0, last_bounds_match ? 1 : 0, fresh_identity_ok ? 1 : 0,
+        prior_document_matches_fresh ? 1 : 0, prior_sheet_matches_fresh ? 1 : 0,
+        expected_document_snapshot.c_str(), last_actual_document.c_str(),
+        expected_sheet_snapshot.c_str(), last_actual_sheet.c_str());
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
     return result;
