@@ -155,7 +155,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 None,
             )
             self.assertIsNotNone(declaration, f"Missing Editor operation: {field}")
-            comment = " ".join(preceding_doxygen_comment(editor, declaration.start()).lower().split())
+            comment = " ".join(preceding_doxygen_comment(editor, declaration.start()).lower().replace("*", " ").split())
             with self.subTest(operation=field):
                 self.assertIn("need not be the currently displayed sheet", comment)
                 self.assertIn("share one screen", comment)
