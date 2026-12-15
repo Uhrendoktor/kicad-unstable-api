@@ -26,6 +26,12 @@ _Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count) >
 _Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at) >
                    offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count),
                "Indexed sheet path lookup must follow the count operation");
+_Static_assert(offsetof(KUA_EditorApi, ui_document_get_builtin_field_value) >
+                   offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at),
+               "Built-in document fields must append after sheet path operations");
+_Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1 && KUA_UI_DOCUMENT_FIELD_DESCRIPTION == 5,
+               "KUA field-kind values must remain stable");
+
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
@@ -72,6 +78,28 @@ static int32_t test_canvas_query_unique_item_candidate(
     (void)bottom;
     (void)candidate_count;
     return 1;
+}
+
+static int32_t test_builtin_field_value(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                                const char* item_uuid, uint32_t field_kind, int32_t* field_found,
+                                                char* buffer, uint32_t capacity)
+{
+    static const char value[] = "value";
+    uint32_t index;
+
+    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL ||
+        field_found == NULL || (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
+        return -1;
+
+    if (buffer && capacity > 0u) {
+        const uint32_t copied = 5u < capacity - 1u ? 5u : capacity - 1u;
+        for (index = 0; index < copied; ++index)
+            buffer[index] = value[index];
+        buffer[copied] = '\\0';
+    }
+
+    *field_found = 1;
+    return 5;
 }
 
 static int g_log_called;
@@ -137,13 +165,42 @@ int main(void)
         return 3;
 
     if (host.editor != &editor_api || host.editor->ui_document_get_item_bounds == NULL ||
-        host.graphics != &graphics_api || host.graphics->ui_canvas_query_unique_item_candidate == NULL)
+        host.editor->ui_document_get_builtin_field_value == NULL || host.graphics != &graphics_api ||
+        host.graphics->ui_canvas_query_unique_item_candidate == NULL)
         return 4;
     if (host.windows != NULL)
         return 5; /* NULL means the optional capability is unavailable. */
 
     if (host.abi_version != KUA_EXTENSION_ABI_V1 || extension.abi_version != KUA_EXTENSION_ABI_V1)
         return 6;
+
+    {
+        int32_t field_found = 77;
+        char field_value[16] = {0};
+        char short_value[2] = {'x', 'x'};
+        if (host.editor->ui_document_get_builtin_field_value(
+                7u, "document", "sheet", "item", KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, NULL, 0u) != 5 ||
+            field_found != 1)
+            return 7;
+        field_found = 77;
+        if (host.editor->ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
+                                                             KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
+                                                             sizeof(field_value)) != 5 ||
+            field_found != 1 || field_value[0] != 'v' || field_value[4] != 'e' || field_value[5] != '\\0')
+            return 8;
+        field_found = 77;
+        if (host.editor->ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
+                                                             KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, short_value,
+                                                             sizeof(short_value)) != 5 ||
+            field_found != 1 || short_value[0] != 'v' || short_value[1] != '\\0')
+            return 9;
+        field_found = 77;
+        if (host.editor->ui_document_get_builtin_field_value(0u, "document", "sheet", "item",
+                                                             KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
+                                                             sizeof(field_value)) != -1 ||
+            field_found != 77)
+            return 10;
+    }
 
     (void)test_gui_callback;
     (void)g_post_called;
