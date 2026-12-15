@@ -108,10 +108,22 @@ HIDDEN_KICAD_RTTI_SYMBOLS = {
     "_ZTI8EDA_ITEM",
 }
 
+HIDDEN_KICAD_METHOD_SYMBOLS = {
+    # SCH_SHEET::GetFileName() is inline but calls this non-exported method;
+    # invoking it from a separately loaded KIFACE causes the editor loader to
+    # abort before KIFACE_1. Access the mandatory filename field via GetFields().
+    "_ZNK9SCH_SHEET8GetFieldE7FIELD_T",
+}
+
 
 def unresolved_hidden_kicad_rtti(proxy_undefined: str) -> list[str]:
     undefined = parse_nm_symbol_names(proxy_undefined)
     return sorted(undefined & HIDDEN_KICAD_RTTI_SYMBOLS)
+
+
+def unresolved_hidden_kicad_methods(proxy_undefined: str) -> list[str]:
+    undefined = parse_nm_symbol_names(proxy_undefined)
+    return sorted(undefined & HIDDEN_KICAD_METHOD_SYMBOLS)
 
 
 def missing_gal_symbols(proxy_undefined: str, gal_defined: str) -> list[str]:
@@ -279,6 +291,13 @@ def main() -> int:
                 raise ValueError(
                     f"{output} has unresolved KiCad RTTI symbols that prevent eager KIFACE loading: "
                     + ", ".join(hidden_rtti)
+                )
+
+            hidden_methods = unresolved_hidden_kicad_methods(undefined)
+            if hidden_methods:
+                raise ValueError(
+                    f"{output} has unresolved non-exported KiCad methods that prevent eager KIFACE loading: "
+                    + ", ".join(hidden_methods)
                 )
 
             gal_defined = subprocess.run(
