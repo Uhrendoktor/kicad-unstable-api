@@ -14,12 +14,24 @@ struct EditorFrameAccess
     void* view{};
 };
 
+
+// Cross-probe dispatch needs the editor's owning KIWAY and startup mode, but
+// does not depend on the canvas/view snapshot. These pointers are borrowed and
+// valid only for the synchronous GUI-thread call.
+struct CrossProbeFrameAccess
+{
+    void* frame{};
+    void* kiway{};
+    bool standalone{};
+};
+
 // The proxy runtime remains the owner of the handle registry and shutdown gate.
 // Other internal translation units may only obtain a validated, borrowed frame
 // snapshot through this accessor. The snapshot is valid only on the GUI thread;
 // callers must not retain its native pointers beyond the synchronous API call.
 bool gui_thread_callbacks_enabled();
 bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess* access);
+bool resolve_cross_probe_frame_access(uint64_t editor_frame_handle, CrossProbeFrameAccess* access);
 
 int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
 int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity);
@@ -73,5 +85,7 @@ int32_t ui_view_fit_bounds(uint64_t editor_frame_handle, double left, double top
                            double margin_fraction);
 int32_t ui_view_set_layer_visible(uint64_t editor_frame_handle, int32_t layer, int32_t visible);
 int32_t ui_view_set_layer_display_only(uint64_t editor_frame_handle, int32_t layer, int32_t display_only);
+
+int32_t ui_cross_probe_highlight_net(uint64_t editor_frame_handle, const char* net_name);
 
 } // namespace kua::proxy_internal
