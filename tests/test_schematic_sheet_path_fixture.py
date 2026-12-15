@@ -47,8 +47,8 @@ class SchematicSheetPathFixtureTests(unittest.TestCase):
             f"/{UPSTREAM_ROOT_UUID}/{UPSTREAM_CHILD_A_UUID}/{UPSTREAM_NESTED_B_UUID}",
             f"/{UPSTREAM_ROOT_UUID}/{UPSTREAM_CHILD_A_UUID}",
             f"/{UPSTREAM_ROOT_UUID}/{UPSTREAM_CHILD_A_UUID}/{UPSTREAM_NESTED_A_UUID}",
-            f"/{UPSTREAM_ROOT_UUID}/{UPSTREAM_CHILD_B_UUID}",
             f"/{UPSTREAM_ROOT_UUID}/{UPSTREAM_CHILD_B_UUID}/{UPSTREAM_NESTED_B_UUID}",
+            f"/{UPSTREAM_ROOT_UUID}/{UPSTREAM_CHILD_B_UUID}",
             f"/{UPSTREAM_ROOT_UUID}/{UPSTREAM_CHILD_B_UUID}/{UPSTREAM_NESTED_A_UUID}",
         )
         smoke_extension = (ROOT.parent / "native" / "test_real_smoke_extension.cpp").read_text(encoding="utf-8")
@@ -60,9 +60,9 @@ class SchematicSheetPathFixtureTests(unittest.TestCase):
         ordered_block = re.sub(r'"\s*"', '', ordered_block)
         positions = [ordered_block.index(f'"{path}"') for path in expected_paths]
         self.assertEqual(positions, sorted(positions))
-        # Pinned KiCad issue10926 page numbers are 1,2,3,4,4,5, then an empty
-        # nested-sheet page; SCH_SHEET_LIST breaks equal-page ties by depth-first
-        # virtual page number and sorts a missing page after numeric pages.
+        # The serialized fixture contains a duplicate page 4 and one empty
+        # nested page. KiCad repairs those during load to pages 6 and 7, then
+        # SortByPageNumbers returns the post-load order asserted by the live smoke.
 
     def test_two_sheet_instances_share_a_child_screen_with_two_shared_nested_screens(self) -> None:
         root = (ROOT / "modal_properties_smoke.kicad_sch").read_text(encoding="utf-8")
