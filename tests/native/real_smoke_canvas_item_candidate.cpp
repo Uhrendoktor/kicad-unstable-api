@@ -148,6 +148,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 
             // Prefer native anchor/focus positions before sampling the outer bounding box.
             // Schematic symbol bounds include fields that are not part of the symbol body.
+            // Try semantic anchor/focus points before the bounding-box lattice.
             const VECTOR2I native_position = source_item->GetPosition();
             const VECTOR2I focus_position = source_item->GetFocusPosition();
 
