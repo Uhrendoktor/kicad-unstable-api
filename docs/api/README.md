@@ -6,9 +6,9 @@ Start with this guide, then use the [host API reference](reference.md), the [pub
 
 The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The public header and host adapter on this branch use the fixed-layout capability-table ABI v1. This replaces the unused flat prototype in place.
 
-The public header is the IDE/Doxygen-facing contract. The fixed v1 capability tables expose 184 operations. Each operation has a Doxygen block and the documentation inventory tests all operation parameters and return contracts. The target requirements are stricter: every public C and C++ declaration must document purpose, every argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
+The public header is the IDE/Doxygen-facing contract. The fixed v1 capability tables expose 188 operations. Each operation has a Doxygen block and the documentation inventory tests all operation parameters and return contracts. The target requirements are stricter: every public C and C++ declaration must document purpose, every argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
-The documentation inventory is checked by the Python unit suite, not a registered CTest target. The documentation inventory covers 186 capability operations, checks each operation's Doxygen parameters and return documentation, and verifies exact coverage in the function index. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
+The documentation inventory is checked by the Python unit suite, not a registered CTest target. The documentation inventory covers 188 capability operations, checks each operation's Doxygen parameters and return documentation, and verifies exact coverage in the function index. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
 
 ## What this API is — and is not
 
@@ -17,7 +17,7 @@ The documentation inventory is checked by the Python unit suite, not a registere
 - Not a stable KiCad C++ ABI. KIFACE, wxWidgets and KiCad internals can change between builds.
 - Intended to expose narrow calls into native KiCad/wxWidgets behavior. Plugins retain their own models, workflows and business logic.
 
-A small C11 example of multi-item view framing is available at [selection-framing](../../examples/c/selection-framing/README.md). It adds a native menu command that frames the current selection through `ui_document_focus_items`, without changing the selection or document.
+A small C11 example of multi-item view framing is available at [selection-framing](../../examples/c/selection-framing/README.md). It adds a native menu command that frames the current selection through `ui_document_focus_items`, without changing the selection or document. The [sheet-path enumerator](../../examples/c/schematic-sheet-paths/README.md) lists the current Eeschema root's full sheet-instance paths, including repeated instances of a shared screen.
 
 The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
 
@@ -25,7 +25,8 @@ The current validation boundary is deliberately conservative: the cross-platform
 
 The [C11 action inventory example](../../examples/c/action-inventory/README.md) demonstrates
 read-only enumeration of native action descriptors through the Editor capability. It does not
-dispatch commands or mutate native toolbars.
+dispatch commands or mutate native toolbars. The [C11 sheet-path example](../../examples/c/schematic-sheet-paths/README.md)
+demonstrates count plus indexed path lookup and retains no sheet pointers or durable indexes.
 
 ## C++ and wxWidgets
 

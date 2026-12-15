@@ -78,6 +78,27 @@ def api_function_declarations() -> dict[str, tuple[str, str, str]]:
 
 
 class ApiDocumentationTests(unittest.TestCase):
+    def test_sheet_path_documentation_describes_source_backed_reconstruction(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        editor = typedef_struct_body(source, "KUA_EditorApi")
+        reference = REFERENCE.read_text(encoding="utf-8")
+        guide = GUIDE.read_text(encoding="utf-8")
+        catalog = (ROOT / "docs" / "api-capability-catalog.md").read_text(encoding="utf-8")
+        for field in ("ui_schematic_get_sheet_path_count", "ui_schematic_get_sheet_path_at"):
+            declaration = next((match for match in FUNCTION_RE.finditer(editor) if match.group(1) == field), None)
+            self.assertIsNotNone(declaration)
+            comment = preceding_doxygen_comment(editor, declaration.start())
+            if field == "ui_schematic_get_sheet_path_count":
+                self.assertIn("SCH_SCREEN::GetSheets()", comment)
+            else:
+                self.assertIn("same source-backed reconstruction", comment)
+            self.assertIn("not exported across the KIFACE boundary", comment)
+            self.assertIn("examples/c/schematic-sheet-paths/sheet_paths.c", comment)
+            self.assertIn(f"host->editor->{field}", reference)
+        for phrase in ("reconstructs the active root schematic", "shared screen", "sheet-path"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase.lower(), (reference + guide + catalog).lower())
+
     def test_root_is_a_versioned_descriptor_not_a_flat_function_table(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         root = typedef_struct_body(source, "KUA_HostApi")
@@ -91,7 +112,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = api_function_declarations()
-        self.assertEqual(len(declarations), 186)
+        self.assertEqual(len(declarations), 188)
 
         for type_name in CAPABILITY_TABLES:
             body = typedef_struct_body(source, type_name)
@@ -139,6 +160,12 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_EditorApi", "ui_action_get_descriptor"): (
                 "examples/c/action-inventory/action_inventory.c",
             ),
+            ("KUA_EditorApi", "ui_schematic_get_sheet_path_count"): (
+                "examples/c/schematic-sheet-paths/sheet_paths.c",
+            ),
+            ("KUA_EditorApi", "ui_schematic_get_sheet_path_at"): (
+                "examples/c/schematic-sheet-paths/sheet_paths.c",
+            ),
         }
         for (table, field), (example_path,) in examples.items():
             body = typedef_struct_body(source, table)
@@ -158,6 +185,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "selection-framing",
             "selection-identity-inspector",
             "action-inventory",
+            "schematic-sheet-paths",
         ):
             source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
             with self.subTest(example=example):
@@ -170,6 +198,11 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("g_host->editor->ui_action_get_count", source)
                     self.assertIn("g_host->editor->ui_action_get_descriptor", source)
                     self.assertNotIn("descriptor.struct_size", source)
+                if example == "schematic-sheet-paths":
+                    self.assertIn("ui_schematic_get_sheet_path_count", source)
+                    self.assertIn("ui_schematic_get_sheet_path_at", source)
+                    self.assertIn("ui_document_get_identity", source)
+                    self.assertNotIn("SCHEMATIC*", source)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")

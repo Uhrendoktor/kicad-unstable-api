@@ -238,6 +238,14 @@ jobs:
           printf 'PCB Editor runtime: %s\n' "$pcbnew_bin"
           printf 'Pinned GAL library: %s\n' "$gal_lib"
 
+      - name: Preserve original Eeschema KIFACE for stack symbolication
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/kua-symbols"
+          cp "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" \
+            "$RUNNER_TEMP/kua-symbols/_eeschema.original.kiface"
+          ls -lh "$RUNNER_TEMP/kua-symbols/_eeschema.original.kiface"
+
       - name: Compile both production KIFACE proxies against pinned headers and packaged GAL
         run: |
           start="$(date +%s)"
@@ -338,7 +346,8 @@ jobs:
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
-            --eeschema-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_sch" \
+            --sheet-path-control-fixture "$GITHUB_WORKSPACE/.cache/kicad-source/qa/data/eeschema/issue10926_1.kicad_sch" \
+            --eeschema-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_flat_smoke.kicad_sch" \
             --pcbnew-arg "$GITHUB_WORKSPACE/tests/fixtures/modal_properties_smoke.kicad_pcb" \
             --diagnostics-dir build/real-kicad-diagnostics \
             --timeout 180 \
@@ -347,6 +356,57 @@ jobs:
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
         run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
+
+      - name: Symbolicate Eeschema load-progress stack
+        if: always()
+        run: |
+          mkdir -p build/real-kicad-diagnostics
+          python3 - <<'PY' | tee build/real-kicad-diagnostics/eeschema-stack-symbolicated.txt
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          log = Path("build/real-kicad-diagnostics/eeschema-extension.log")
+          module = Path(os.environ["KUA_EESCHEMA_INSTALL_DIR"]) / "_eeschema.kiface"
+          if not log.is_file() or not module.is_file():
+              print("No Eeschema extension log or restored original KIFACE module to symbolicate.")
+              raise SystemExit(0)
+
+          text = log.read_text(encoding="utf-8", errors="replace")
+          addresses = sorted(set(re.findall(
+              r"_eeschema[.]original[.]kiface[(][+]0x([0-9a-fA-F]+)[)]", text
+          )), key=lambda value: int(value, 16))
+          if not addresses:
+              print("No internal Eeschema KIFACE offsets found in the progress stack.")
+              raise SystemExit(0)
+
+          print(f"Symbolicating {len(addresses)} unique offsets in {module}:")
+          command = ["addr2line", "-f", "-C", "-e", str(module)]
+          command.extend(f"0x{address}" for address in addresses)
+          result = subprocess.run(command, capture_output=True, text=True, check=False)
+          print(result.stdout)
+          if result.stderr:
+              print(result.stderr)
+          print(f"addr2line exit={result.returncode}")
+
+          nm = subprocess.run(["nm", "-C", "-n", str(module)], capture_output=True, text=True, check=False)
+          if nm.returncode == 0:
+              symbols = []
+              for line in nm.stdout.splitlines():
+                  match = re.match(r"^([0-9a-fA-F]+)\s+\S\s+(.*)$", line)
+                  if match:
+                      symbols.append((int(match.group(1), 16), match.group(2)))
+              for address in addresses:
+                  target = int(address, 16)
+                  before = [symbol for symbol in symbols if symbol[0] <= target]
+                  if before:
+                      base, name = before[-1]
+                      print(f"nearest symbol for 0x{address}: {name} + 0x{target - base:x}")
+          else:
+              print(f"nm unavailable in package symbol table (exit={nm.returncode}): {nm.stderr}")
+          PY
+
       - name: Report versions and compile timings
         if: always()
         run: |

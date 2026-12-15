@@ -44,6 +44,28 @@ def stop_process(process: subprocess.Popen, grace_seconds: float = 10.0) -> None
         process.wait(timeout=5)
 
 
+def stage_sheet_path_control_fixture(source_root: Path, destination: Path) -> Path:
+    """Stage KiCad's upstream shared-screen regression fixture beside its child sheets."""
+    source_root = source_root.resolve()
+    source_dir = source_root.parent
+    if source_root.name != "issue10926_1.kicad_sch" or not source_root.is_file():
+        raise RuntimeError(f"Expected KiCad upstream issue10926_1.kicad_sch fixture, found {source_root}")
+
+    filenames = (
+        source_root.name,
+        "issue10926_1_subsheet_1.kicad_sch",
+        "issue10926_1_subsheet_1_1.kicad_sch",
+    )
+    destination.mkdir(parents=True, exist_ok=True)
+    for filename in filenames:
+        source = source_dir / filename
+        if not source.is_file():
+            raise RuntimeError(f"Missing sibling file in KiCad shared-screen fixture: {source}")
+        shutil.copy2(source, destination / filename)
+
+    return destination / source_root.name
+
+
 def run_editor(
     name: str,
     editor_kind: int,
@@ -54,12 +76,16 @@ def run_editor(
     timeout_seconds: float,
     graceful_exit: bool = False,
     shutdown_timeout_seconds: float = 45.0,
+    environment_overrides: dict[str, str] | None = None,
+    required_events: tuple[str, ...] | None = None,
 ) -> None:
     environment = os.environ.copy()
     environment["KUA_SMOKE_LOG"] = str(log_file)
     environment["KICAD_ENABLE_WXTRACE"] = "1"
     if graceful_exit:
         environment["KUA_SMOKE_GRACEFUL_EXIT"] = "1"
+    if environment_overrides:
+        environment.update(environment_overrides)
     # Preserve dynamic-loader diagnostics when a real KIFACE cannot be opened.
     # glibc writes one diagnostic file per process under LD_DEBUG_OUTPUT.
     if os.environ.get("KUA_SMOKE_LD_DEBUG"):
@@ -105,7 +131,7 @@ def run_editor(
         last_content = ""
         missing: list[str] = []
         failure: str | None = None
-        required_events = (
+        expected_events = required_events or (
             f"initialize|editor={editor_kind}|",
             f"window|editor={editor_kind}|",
             f"overlay-ready|editor={editor_kind}|",
@@ -114,7 +140,7 @@ def run_editor(
         try:
             while time.monotonic() < deadline:
                 last_content = log_file.read_text(encoding="utf-8", errors="replace") if log_file.exists() else ""
-                missing = [event for event in required_events if event not in last_content]
+                missing = [event for event in expected_events if event not in last_content]
                 native_ui_failure = f"native-ui-failed|editor={editor_kind}|"
                 failure_records = [
                     line for line in last_content.splitlines()
@@ -161,7 +187,7 @@ def run_editor(
                         )
                         break
 
-                    print(f"PASS: {name} initialized, exercised GAL overlays, and created native windows, notebook pages, an AUI pane, a menu, and Properties-grid entries.")
+                    print(f"PASS: {name} satisfied required events: {', '.join(required_events or expected_events)}.")
                     return
                 if process.poll() is not None:
                     failure = f"{name} exited with code {process.returncode} before events {missing}."
@@ -214,6 +240,11 @@ def main() -> int:
                         help="Build of kua_real_smoke_extension.")
     parser.add_argument("--eeschema", type=Path, required=True, help="Matching Eeschema executable.")
     parser.add_argument("--pcbnew", type=Path, required=True, help="Matching PCB Editor executable.")
+    parser.add_argument(
+        "--sheet-path-control-fixture",
+        type=Path,
+        help="Pinned KiCad issue10926_1.kicad_sch used for an isolated seven-path hierarchy control.",
+    )
     parser.add_argument("--timeout", type=float, default=90.0)
     parser.add_argument(
         "--graceful-exit",
@@ -321,6 +352,29 @@ def main() -> int:
             )
             if result.get("state") == "installed":
                 installed_dirs.append(install_root)
+
+        if args.sheet_path_control_fixture:
+            control_fixture = stage_sheet_path_control_fixture(
+                args.sheet_path_control_fixture, temp_root / "upstream-sheet-path-control"
+            )
+            control_events = (
+                "initialize|editor=1|",
+                "sheet-path-control-ready|editor=1|",
+            )
+            run_editor(
+                "eeschema-sheet-path-control",
+                1,
+                eeschema,
+                [str(control_fixture)],
+                temp_root / "eeschema-sheet-path-control-extension.log",
+                temp_root / "eeschema-sheet-path-control-process.log",
+                args.timeout,
+                False,
+                args.shutdown_timeout,
+                environment_overrides={"KUA_SMOKE_SHEET_PATH_ONLY": "1"},
+                required_events=control_events,
+            )
+            print("PASS: pinned KiCad issue10926_1 hierarchy exposes seven unique sheet-instance paths.")
 
         for module, _, executable, editor_kind, arguments, label in install_specs:
             run_editor(

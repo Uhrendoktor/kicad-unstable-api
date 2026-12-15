@@ -3,9 +3,16 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 #include <chrono>
+#include <cstdint>
+#include <algorithm>
+#include <climits>
+#if defined(__linux__)
+#include <execinfo.h>
+#endif
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <frame_type.h>
@@ -13,6 +20,9 @@
 #include <kiway_player.h>
 #include <sch_edit_frame.h>
 #include <sch_symbol.h>
+#include <sch_sheet.h>
+#include <wx/gauge.h>
+#include <wx/stattext.h>
 #include <wx/wizard.h>
 #endif
 
@@ -212,6 +222,117 @@ int initialize(const KUA_HostApi* host)
     record("initialize", host->editor_kind, host->host_build_tag ? host->host_build_tag : "");
     return 1;
 }
+
+#if defined(KUA_SMOKE_WITH_WX)
+bool sheet_path_control_enabled()
+{
+    const char* value = std::getenv("KUA_SMOKE_SHEET_PATH_ONLY");
+    return value && std::strcmp(value, "1") == 0;
+}
+
+void run_sheet_path_control_smoke(const KUA_EditorContext* context)
+{
+    auto& state = runtime();
+    if (!state.host || !state.host->editor || !state.host->editor->ui_document_get_identity ||
+        !state.host->editor->ui_schematic_get_sheet_path_count || !state.host->editor->ui_schematic_get_sheet_path_at) {
+        record("native-ui-failed", context->editor_kind, "sheet-path-control-api-unavailable");
+        return;
+    }
+
+    char document_uuid[64]{};
+    const int32_t document_length =
+        state.host->editor->ui_document_get_identity(context->editor_window, document_uuid, sizeof(document_uuid));
+    uint32_t path_count = std::numeric_limits<uint32_t>::max();
+    const int32_t count_result =
+        state.host->editor->ui_schematic_get_sheet_path_count(context->editor_window, document_uuid, &path_count);
+
+    std::vector<std::string> paths;
+    std::vector<uint32_t> depth_counts(4, 0);
+    // KiCad issue10926 fixture: root, two shared-child instances, and four nested paths.
+    constexpr const char* expected_paths[] = {
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/"
+        "efd6cf1d-46e4-43a3-833d-ac2e75973904",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/48e5c29d-dae7-410f-a801-6c402cc42990/"
+        "0203a5e0-a22b-467e-bbd1-13728dd7050e",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133/"
+        "efd6cf1d-46e4-43a3-833d-ac2e75973904",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133",
+        "/30037e9f-fb8a-4b65-9af4-98689a2fae61/745d7512-5b57-4355-bb9c-332f95478133/"
+        "0203a5e0-a22b-467e-bbd1-13728dd7050e",
+    };
+    bool paths_valid = document_length == 36 && count_result == 1 &&
+                       path_count == static_cast<uint32_t>(sizeof(expected_paths) / sizeof(expected_paths[0]));
+
+    for (uint32_t index = 0; paths_valid && index < path_count; ++index) {
+        char path_buffer[512]{};
+        const int32_t path_length = state.host->editor->ui_schematic_get_sheet_path_at(
+            context->editor_window, document_uuid, index, path_buffer, sizeof(path_buffer));
+        if (path_length <= 0 || path_length >= static_cast<int32_t>(sizeof(path_buffer)) ||
+            std::strlen(path_buffer) != static_cast<size_t>(path_length) || path_buffer[0] != '/') {
+            paths_valid = false;
+            break;
+        }
+
+        const std::string path(path_buffer);
+        const uint32_t depth = static_cast<uint32_t>(std::count(path.begin(), path.end(), '/'));
+        if (depth < 1 || depth > 3 || std::find(paths.begin(), paths.end(), path) != paths.end()) {
+            paths_valid = false;
+            break;
+        }
+
+        size_t segment_start = 1;
+        for (size_t position = 1; position <= path.size(); ++position) {
+            if (position == path.size() || path[position] == '/') {
+                if (position - segment_start != 36) {
+                    paths_valid = false;
+                    break;
+                }
+                segment_start = position + 1;
+            }
+        }
+
+        if (paths_valid) {
+            ++depth_counts[depth];
+            paths.push_back(path);
+        }
+    }
+
+    for (size_t index = 0; index < paths.size(); ++index) {
+        char path_details[512]{};
+        std::snprintf(path_details, sizeof(path_details), "index=%zu|path=%s", index, paths[index].c_str());
+        record("sheet-path-control-item", context->editor_kind, path_details);
+    }
+
+    bool ordered_paths_match = paths_valid && paths.size() == sizeof(expected_paths) / sizeof(expected_paths[0]);
+    for (size_t index = 0; ordered_paths_match && index < paths.size(); ++index)
+        ordered_paths_match = paths[index] == expected_paths[index];
+
+    // KiCad repairs the fixture's duplicate page 4 and missing page number during load,
+    // assigning the affected paths pages 6 and 7 before SortByPageNumbers().
+    const bool hierarchy_paths_valid = paths_valid && ordered_paths_match && paths.size() == 7 &&
+                                       depth_counts[1] == 1 && depth_counts[2] == 2 && depth_counts[3] == 4;
+    wxWindow* frame_window = context_window(state.host, context);
+    const bool frame_window_valid = frame_window && !frame_window->IsBeingDeleted();
+    char details[384]{};
+    std::snprintf(details, sizeof(details),
+                  "frame=%d|document_identity=%d|count_result=%d|path_count=%u|unique_paths=%zu|"
+                  "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u|ordered_paths=%d",
+                  frame_window_valid ? 1 : 0, document_length == 36 ? 1 : 0, count_result, path_count, paths.size(),
+                  depth_counts[1], depth_counts[2], depth_counts[3], ordered_paths_match ? 1 : 0);
+    const bool control_ready = hierarchy_paths_valid && frame_window_valid;
+    record(frame_window_valid ? "window" : "native-ui-failed", context->editor_kind, details);
+    record(control_ready ? "sheet-path-control-ready" : "sheet-path-control-failed", context->editor_kind, details);
+    record(control_ready ? "native-ui-ready" : "native-ui-failed", context->editor_kind, details);
+
+    const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
+    if (control_ready && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
+        wxWeakRef<wxWindow> weak_frame(context_window(state.host, context));
+        schedule_graceful_exit(context->editor_kind, weak_frame);
+    }
+}
+#endif
 
 void run_window_smoke_now(const KUA_EditorContext* context)
 {
@@ -464,6 +585,12 @@ class DeferredSmokeTimer final : public wxTimer
         m_attempts = 0;
         m_progress_wait_attempts = 0;
         m_progress_wait_announced = false;
+        m_initial_idle_processed = false;
+        m_last_progress_sample = {};
+        m_stack_sampled = false;
+        m_sheet_path_control_probed = false;
+        m_progress_dialog = nullptr;
+        m_progress_dialog_hidden_recorded = false;
         m_pending = true;
 
         record("native-ui-deferred", m_editor_kind, "waiting-for-command-line-document");
@@ -476,6 +603,7 @@ class DeferredSmokeTimer final : public wxTimer
             return;
 
         Stop();
+        clear_progress_dialog_observer();
         m_pending = false;
         m_finished = false;
     }
@@ -487,6 +615,7 @@ class DeferredSmokeTimer final : public wxTimer
 
         wxWindow* frame = m_frame.get();
         if (!frame || frame->IsBeingDeleted()) {
+            clear_progress_dialog_observer();
             m_pending = false;
             m_finished = true;
             record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-before-document-ready");
@@ -503,14 +632,21 @@ class DeferredSmokeTimer final : public wxTimer
         }
 
         // KiCad attaches the command-line document through startup idle handlers.
-        // Yield alone drains queued events but does not guarantee that this idle
-        // attachment path has run. Process it before probing the active screen.
-        wxTheApp->ProcessIdle();
+        // Process idle work exactly once after the optional startup wizard. The
+        // native load progress reporter itself pumps a nested wx event loop; calling
+        // ProcessIdle again from timer callbacks inside that loop re-enters startup
+        // idle processing while the synchronous schematic load is still active.
+        // Mark before dispatch because ProcessIdle can itself dispatch nested events.
+        if (!m_initial_idle_processed) {
+            m_initial_idle_processed = true;
+            wxTheApp->ProcessIdle();
+        }
 
         // Idle processing may destroy the frame; reacquire the weak reference
         // before borrowing any KiCad frame, canvas or screen pointers.
         frame = m_frame.get();
         if (!frame || frame->IsBeingDeleted()) {
+            clear_progress_dialog_observer();
             m_pending = false;
             m_finished = true;
             record("native-ui-failed", m_editor_kind, "editor-frame-destroyed-during-startup-idle");
@@ -523,34 +659,140 @@ class DeferredSmokeTimer final : public wxTimer
 
         ++m_attempts;
         const bool item_ready = fixture_item_available(live_context);
+        char hierarchy_details[320]{};
+        const bool hierarchy_ready =
+            fixture_hierarchy_available(live_context, hierarchy_details, sizeof(hierarchy_details));
 
-        char progress_details[192]{};
-        const bool progress_dialog_active = visible_load_progress_dialog(progress_details, sizeof(progress_details));
+        // The upstream shared-screen control must probe the sheet-path ABI as soon
+        // as the hierarchy exists, even if KiCad remains inside its load reporter.
+        // This is a read-only test query; the runner closes the disposable process
+        // immediately after it captures the result.
+        if (m_editor_kind == KUA_EDITOR_SCHEMATIC && sheet_path_control_enabled() && item_ready && hierarchy_ready &&
+            !m_sheet_path_control_probed) {
+            m_sheet_path_control_probed = true;
+            run_sheet_path_control_smoke(&live_context);
+
+            // The upstream fixture is a control-only process. Once its explicit
+            // hierarchy result is recorded, stop observing it so the still-visible
+            // synchronous KiCad load reporter cannot turn a passing control into a
+            // watchdog failure. The runner terminates this disposable process.
+            clear_progress_dialog_observer();
+            Stop();
+            m_pending = false;
+            m_finished = true;
+            return;
+        }
+
+        char progress_details[512]{};
+        wxWindow* progress_dialog = nullptr;
+        const bool progress_dialog_active =
+            visible_load_progress_dialog(progress_details, sizeof(progress_details), &progress_dialog);
         if (progress_dialog_active) {
             ++m_progress_wait_attempts;
             if (!m_progress_wait_announced) {
                 record("native-ui-waiting-for-load-progress", m_editor_kind, progress_details);
                 m_progress_wait_announced = true;
             }
+
+            const auto now = std::chrono::steady_clock::now();
+            if (m_last_progress_sample.time_since_epoch().count() == 0 ||
+                now - m_last_progress_sample >= std::chrono::seconds(1)) {
+                if (!m_stack_sampled) {
+                    char stack_details[4096]{};
+                    capture_progress_stack(stack_details, sizeof(stack_details));
+                    record("native-ui-progress-stack", m_editor_kind, stack_details);
+                    m_stack_sampled = true;
+                }
+
+                char sample_details[2048]{};
+                std::snprintf(sample_details, sizeof(sample_details),
+                              "attempts=%d|item_ready=%d|hierarchy_ready=%d|progress_wait_attempts=%d|%s|%s",
+                              m_attempts, item_ready ? 1 : 0, hierarchy_ready ? 1 : 0, m_progress_wait_attempts,
+                              progress_details, hierarchy_details);
+                record("native-ui-progress-sample", m_editor_kind, sample_details);
+                m_last_progress_sample = now;
+            }
         }
 
-        // A PCB footprint can enter BOARD before LoadBoard() has finished its
-        // connectivity/cache pipeline. Its WX_PROGRESS_REPORTER remains a
-        // top-level wxProgressDialog and disables editor input while it pumps
-        // events. Do not start any native UI tests until that real load dialog
-        // has hidden; item presence alone is not editor-startup readiness.
-        if ((!item_ready || progress_dialog_active) && std::chrono::steady_clock::now() < m_deadline) {
+        // A native load progress dialog pumps a nested wx event loop. A repeating
+        // 100-ms smoke timer becomes an event source inside that loop and can keep
+        // wxGenericProgressDialog::Update()/YieldFor from returning to the synchronous
+        // KiCad loader. Stop polling while it is visible; observe its hide/destroy
+        // lifecycle instead. Keep a single deadline watchdog so the original 60-s
+        // failure boundary remains enforced without recurring nested-loop events.
+        if (progress_dialog_active) {
+            observe_progress_dialog(progress_dialog);
+            Stop();
+            const auto remaining =
+                std::chrono::duration_cast<std::chrono::milliseconds>(m_deadline - std::chrono::steady_clock::now());
+            if (remaining.count() > 0) {
+                char paused_details[256]{};
+                std::snprintf(paused_details, sizeof(paused_details),
+                              "timer_paused=1|deadline_watchdog_ms=%lld|dialog_found=%d",
+                              static_cast<long long>(remaining.count()), progress_dialog ? 1 : 0);
+                record("native-ui-progress-poll-paused", m_editor_kind, paused_details);
+                StartOnce(static_cast<int>(std::min<int64_t>(remaining.count(), INT_MAX)));
+                return;
+            }
+        }
+
+        if (!progress_dialog_active && !item_ready && std::chrono::steady_clock::now() < m_deadline) {
             StartOnce(100);
             return;
         }
 
         if (progress_dialog_active) {
+            int window_index = 0;
+
+            for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node;
+                 node = node->GetNext(), ++window_index) {
+                wxWindow* window = node->GetData();
+                if (!window)
+                    continue;
+
+                const wxClassInfo* info = window->GetClassInfo();
+                const wxString class_name = info ? wxString(info->GetClassName()) : wxString();
+                const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
+                const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
+                auto* dialog = wxDynamicCast(window, wxDialog);
+                char window_details[320]{};
+                std::snprintf(
+                    window_details, sizeof(window_details),
+                    "index=%d|class=%s|id=%d|name=%s|shown=%d|shown_on_screen=%d|enabled=%d|deleting=%d|modal=%d",
+                    window_index, class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
+                    name_utf8.data() ? name_utf8.data() : "", window->IsShown() ? 1 : 0,
+                    window->IsShownOnScreen() ? 1 : 0, window->IsEnabled() ? 1 : 0, window->IsBeingDeleted() ? 1 : 0,
+                    dialog && dialog->IsModal() ? 1 : 0);
+                record("native-ui-top-level-window", m_editor_kind, window_details);
+            }
+
+            wxWindow* focus = wxWindow::FindFocus();
+            if (focus) {
+                const wxClassInfo* info = focus->GetClassInfo();
+                const wxString class_name = info ? wxString(info->GetClassName()) : wxString();
+                const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
+                const wxScopedCharBuffer name_utf8 = focus->GetName().utf8_str();
+                char focus_details[256]{};
+                std::snprintf(focus_details, sizeof(focus_details), "class=%s|id=%d|name=%s|shown=%d|enabled=%d",
+                              class_utf8.data() ? class_utf8.data() : "unknown", focus->GetId(),
+                              name_utf8.data() ? name_utf8.data() : "", focus->IsShown() ? 1 : 0,
+                              focus->IsEnabled() ? 1 : 0);
+                record("native-ui-focus-window", m_editor_kind, focus_details);
+            }
+
+            char failure_details[1024]{};
+            std::snprintf(failure_details, sizeof(failure_details),
+                          "attempts=%d|item_ready=%d|hierarchy_ready=%d|progress_wait_attempts=%d|%s|%s", m_attempts,
+                          item_ready ? 1 : 0, hierarchy_ready ? 1 : 0, m_progress_wait_attempts, progress_details,
+                          hierarchy_details);
+            clear_progress_dialog_observer();
             m_pending = false;
             m_finished = true;
-            record("native-ui-failed", m_editor_kind, "load-progress-dialog-remained-visible-at-startup-deadline");
+            record("native-ui-failed", m_editor_kind, failure_details);
             return;
         }
 
+        clear_progress_dialog_observer();
         m_pending = false;
         m_finished = true;
 
@@ -563,8 +805,103 @@ class DeferredSmokeTimer final : public wxTimer
     }
 
   private:
-    bool visible_load_progress_dialog(char* details, size_t capacity) const
+    void clear_progress_dialog_observer()
     {
+        if (wxWindow* dialog = m_progress_dialog.get()) {
+            dialog->Unbind(wxEVT_SHOW, &DeferredSmokeTimer::on_progress_dialog_show, this);
+            dialog->Unbind(wxEVT_DESTROY, &DeferredSmokeTimer::on_progress_dialog_destroy, this);
+        }
+
+        m_progress_dialog = nullptr;
+    }
+
+    void observe_progress_dialog(wxWindow* dialog)
+    {
+        if (!dialog || m_progress_dialog.get() == dialog)
+            return;
+
+        clear_progress_dialog_observer();
+        m_progress_dialog = wxWeakRef<wxWindow>(dialog);
+        m_progress_dialog_hidden_recorded = false;
+        dialog->Bind(wxEVT_SHOW, &DeferredSmokeTimer::on_progress_dialog_show, this);
+        dialog->Bind(wxEVT_DESTROY, &DeferredSmokeTimer::on_progress_dialog_destroy, this);
+    }
+
+    void on_progress_dialog_show(wxShowEvent& event)
+    {
+        const bool hidden = !event.IsShown();
+        event.Skip();
+        if (!hidden || !m_pending)
+            return;
+
+        // KiCad temporarily hides and re-shows this reporter around the bus-migration
+        // dialog and a second connectivity pass. Hidden is diagnostic only; wait for
+        // wxEVT_DESTROY before resuming the document smoke.
+        if (!m_progress_dialog_hidden_recorded) {
+            record("native-ui-progress-dialog-hidden-awaiting-destroy", m_editor_kind);
+            m_progress_dialog_hidden_recorded = true;
+        }
+    }
+
+    void on_progress_dialog_destroy(wxWindowDestroyEvent& event)
+    {
+        event.Skip();
+        if (!m_pending)
+            return;
+
+        m_progress_dialog = nullptr;
+        m_progress_dialog_hidden_recorded = false;
+        record("native-ui-progress-dialog-destroyed", m_editor_kind);
+        // Replace the one-shot deadline watchdog with a single readiness probe.
+        // Notify() still checks the original absolute m_deadline; no time is added.
+        Stop();
+        StartOnce(100);
+    }
+
+    void capture_progress_stack(char* details, size_t capacity) const
+    {
+        if (!details || capacity == 0)
+            return;
+
+#if defined(__linux__)
+        // The timer runs inside wxProgressDialog's nested event loop; capture the
+        // main-thread caller stack to identify which synchronous load stage yielded.
+        void* frames[20]{};
+        const int frame_count = backtrace(frames, 20);
+        char** symbols = frame_count > 0 ? backtrace_symbols(frames, frame_count) : nullptr;
+        size_t used = 0;
+
+        for (int index = 0; index < frame_count && used < capacity; ++index) {
+            char frame[192]{};
+            const char* symbol = symbols && symbols[index] ? symbols[index] : "unresolved";
+            std::snprintf(frame, sizeof(frame), "%s%d:%s", index == 0 ? "" : ";", index, symbol);
+
+            for (char* character = frame; *character; ++character) {
+                if (*character == '|')
+                    *character = '/';
+                else if (*character == '\\n' || *character == '\\r')
+                    *character = ' ';
+            }
+
+            const size_t remaining = capacity - used;
+            const size_t frame_length = std::strlen(frame);
+            const size_t copy_length = frame_length < remaining - 1 ? frame_length : remaining - 1;
+            std::memcpy(details + used, frame, copy_length);
+            used += copy_length;
+            details[used] = '\\0';
+        }
+
+        std::free(symbols);
+#else
+        std::snprintf(details, capacity, "native stack capture unavailable on this platform");
+#endif
+    }
+
+    bool visible_load_progress_dialog(char* details, size_t capacity, wxWindow** matched_window = nullptr) const
+    {
+        if (matched_window)
+            *matched_window = nullptr;
+
         for (wxWindowList::compatibility_iterator node = wxTopLevelWindows.GetFirst(); node; node = node->GetNext()) {
             wxWindow* window = node->GetData();
             if (!window || window->IsBeingDeleted() || !window->IsShown())
@@ -578,13 +915,53 @@ class DeferredSmokeTimer final : public wxTimer
             if (class_name != wxT("wxProgressDialog") && class_name != wxT("wxGenericProgressDialog"))
                 continue;
 
+            wxString title;
+            if (auto* dialog = wxDynamicCast(window, wxDialog))
+                title = dialog->GetTitle();
+
+            wxString message;
+            int progress_value = -1;
+            int progress_range = -1;
+            for (wxWindowList::compatibility_iterator child_node = window->GetChildren().GetFirst(); child_node;
+                 child_node = child_node->GetNext()) {
+                wxWindow* child = child_node->GetData();
+                if (!child)
+                    continue;
+
+                if (auto* label = wxDynamicCast(child, wxStaticText)) {
+                    const wxString text = label->GetLabel();
+                    if (!text.empty()) {
+                        if (!message.empty())
+                            message += wxS(" / ");
+                        message += text;
+                    }
+                }
+
+                if (auto* gauge = wxDynamicCast(child, wxGauge)) {
+                    progress_value = gauge->GetValue();
+                    progress_range = gauge->GetRange();
+                }
+            }
+
+            title.Replace(wxS("|"), wxS("/"));
+            title.Replace(wxS("\r"), wxS(" "));
+            title.Replace(wxS("\n"), wxS(" "));
+            message.Replace(wxS("|"), wxS("/"));
+            message.Replace(wxS("\r"), wxS(" "));
+            message.Replace(wxS("\n"), wxS(" "));
+
             const wxScopedCharBuffer class_utf8 = class_name.utf8_str();
             const wxScopedCharBuffer name_utf8 = window->GetName().utf8_str();
+            const wxScopedCharBuffer title_utf8 = title.utf8_str();
+            const wxScopedCharBuffer message_utf8 = message.utf8_str();
             if (details && capacity > 0) {
-                std::snprintf(details, capacity, "class=%s|id=%d|name=%s|shown=1",
+                std::snprintf(details, capacity, "class=%s|id=%d|name=%s|title=%s|message=%s|value=%d|range=%d|shown=1",
                               class_utf8.data() ? class_utf8.data() : "unknown", window->GetId(),
-                              name_utf8.data() ? name_utf8.data() : "");
+                              name_utf8.data() ? name_utf8.data() : "", title_utf8.data() ? title_utf8.data() : "",
+                              message_utf8.data() ? message_utf8.data() : "", progress_value, progress_range);
             }
+            if (matched_window)
+                *matched_window = window;
             return true;
         }
 
@@ -620,6 +997,26 @@ class DeferredSmokeTimer final : public wxTimer
                 if (item)
                     return true;
             }
+
+            if (sheet_path_control_enabled()) {
+                for (SCH_ITEM* item : screen->Items().OfType(SCH_SHEET_T)) {
+                    auto* sheet = item ? static_cast<SCH_SHEET*>(item) : nullptr;
+                    SCH_SCREEN* child_screen = sheet ? sheet->GetScreen() : nullptr;
+                    if (!child_screen)
+                        continue;
+
+                    for (SCH_ITEM* nested_item : child_screen->Items().OfType(SCH_SHEET_T)) {
+                        auto* nested_sheet = nested_item ? static_cast<SCH_SHEET*>(nested_item) : nullptr;
+                        SCH_SCREEN* nested_screen = nested_sheet ? nested_sheet->GetScreen() : nullptr;
+                        if (nested_screen) {
+                            for (SCH_ITEM* symbol : nested_screen->Items().OfType(SCH_SYMBOL_T)) {
+                                if (symbol)
+                                    return true;
+                            }
+                        }
+                    }
+                }
+            }
         } else if (context.editor_kind == KUA_EDITOR_PCB) {
             auto* frame = static_cast<PCB_BASE_FRAME*>(context_window(runtime().host, &context));
             BOARD* board = frame ? frame->GetBoard() : nullptr;
@@ -629,6 +1026,64 @@ class DeferredSmokeTimer final : public wxTimer
         return false;
     }
 
+    bool fixture_hierarchy_available(const KUA_EditorContext& context, char* details, size_t capacity) const
+    {
+        if (context.editor_kind != KUA_EDITOR_SCHEMATIC) {
+            if (details && capacity > 0)
+                std::snprintf(details, capacity, "root_sheets=-1|shared_screen=-1|nested_sheets=-1");
+            return false;
+        }
+
+        auto* frame = static_cast<SCH_EDIT_FRAME*>(context_window(runtime().host, &context));
+        SCH_SCREEN* root_screen = frame ? static_cast<SCH_SCREEN*>(frame->GetScreen()) : nullptr;
+        if (!root_screen) {
+            if (details && capacity > 0)
+                std::snprintf(details, capacity, "root_screen=0|root_sheets=0|shared_screen=0|nested_sheets=0");
+            return false;
+        }
+
+        std::vector<SCH_SHEET*> root_sheets;
+        for (SCH_ITEM* item : root_screen->Items().OfType(SCH_SHEET_T)) {
+            if (item)
+                root_sheets.push_back(static_cast<SCH_SHEET*>(item));
+        }
+
+        SCH_SCREEN* first_child_screen = root_sheets.size() > 0 ? root_sheets[0]->GetScreen() : nullptr;
+        SCH_SCREEN* second_child_screen = root_sheets.size() > 1 ? root_sheets[1]->GetScreen() : nullptr;
+        const bool shared_screen = first_child_screen && first_child_screen == second_child_screen;
+
+        std::vector<SCH_SHEET*> nested_sheets;
+        if (shared_screen) {
+            for (SCH_ITEM* item : first_child_screen->Items().OfType(SCH_SHEET_T)) {
+                if (item)
+                    nested_sheets.push_back(static_cast<SCH_SHEET*>(item));
+            }
+        }
+
+        SCH_SCREEN* nested_child_screen = nullptr;
+        bool nested_screen_ready = nested_sheets.size() == 2;
+        for (SCH_SHEET* nested_sheet : nested_sheets) {
+            SCH_SCREEN* screen = nested_sheet ? nested_sheet->GetScreen() : nullptr;
+            if (!screen) {
+                nested_screen_ready = false;
+                continue;
+            }
+
+            if (!nested_child_screen)
+                nested_child_screen = screen;
+            else if (screen != nested_child_screen)
+                nested_screen_ready = false;
+        }
+
+        if (details && capacity > 0) {
+            std::snprintf(details, capacity,
+                          "root_screen=1|root_sheets=%zu|shared_screen=%d|nested_sheets=%zu|nested_screen=%d",
+                          root_sheets.size(), shared_screen ? 1 : 0, nested_sheets.size(), nested_screen_ready ? 1 : 0);
+        }
+
+        return root_sheets.size() == 2 && shared_screen && nested_screen_ready;
+    }
+
     uint64_t m_editor_window{};
     uint32_t m_editor_kind{KUA_EDITOR_UNKNOWN};
     wxWeakRef<wxWindow> m_frame;
@@ -636,6 +1091,12 @@ class DeferredSmokeTimer final : public wxTimer
     int m_attempts{};
     int m_progress_wait_attempts{};
     bool m_progress_wait_announced{};
+    bool m_initial_idle_processed{};
+    wxWeakRef<wxWindow> m_progress_dialog;
+    bool m_progress_dialog_hidden_recorded{};
+    std::chrono::steady_clock::time_point m_last_progress_sample{};
+    bool m_stack_sampled{};
+    bool m_sheet_path_control_probed{};
     bool m_pending{};
     bool m_finished{};
 };
