@@ -92,6 +92,7 @@ struct DocumentViewResult
     bool document_focus_ok{};
     bool document_focus_items_ok{};
     bool canvas_item_candidate_ok{};
+    bool document_builtin_field_value_ok{};
     bool selection_ok{};
     bool document_ops_ok{};
     bool document_summary_ok{};
