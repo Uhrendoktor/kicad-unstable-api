@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
@@ -28,6 +29,33 @@ class RealKiCadBuildToolTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.temp.cleanup()
+
+    def test_build_kiapi_target_generates_headers_and_returns_library(self) -> None:
+        build_root = self.root / "kicad-build"
+        api_cpp = build_root / "api" / "cpp"
+        envelope_header = api_cpp / "api" / "common" / "envelope.pb.h"
+        cross_probe_header = api_cpp / "api" / "common" / "commands" / "cross_probe_commands.pb.h"
+        kiapi_library = build_root / "api" / "libkiapi.so"
+
+        def fake_build(command, check):
+            self.assertEqual(
+                command,
+                ["cmake", "--build", str(build_root), "--target", "kiapi", "--parallel", "2"],
+            )
+            self.assertTrue(check)
+            envelope_header.parent.mkdir(parents=True, exist_ok=True)
+            cross_probe_header.parent.mkdir(parents=True, exist_ok=True)
+            envelope_header.touch()
+            cross_probe_header.touch()
+            kiapi_library.parent.mkdir(parents=True, exist_ok=True)
+            kiapi_library.touch()
+
+        with patch.object(build_proxy.subprocess, "run", side_effect=fake_build) as run:
+            include_dir, library = build_proxy.build_kiapi_target(build_root)
+
+        run.assert_called_once()
+        self.assertEqual(include_dir, api_cpp)
+        self.assertEqual(library, kiapi_library.resolve())
 
     def test_extracts_real_compile_flags_without_object_outputs(self) -> None:
         entry = {
