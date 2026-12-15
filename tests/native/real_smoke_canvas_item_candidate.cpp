@@ -200,7 +200,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                     if (expected_hits.size() > 1)
                         ambiguous_no_write_ok = ambiguous_no_write_ok || matches;
                     if (matches)
-                        expected_candidates = std::max(expected_candidates, static_cast<uint32_t>(expected_hits.size()));
+                        expected_candidates =
+                            std::max(expected_candidates, static_cast<uint32_t>(expected_hits.size()));
                 }
             }
         }
@@ -283,17 +284,16 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 && center_after_read > 0 &&
             std::abs(scale_after - scale_before) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
             std::abs(center_x_after - center_x_before) <= 1.0 && std::abs(center_y_after - center_y_before) <= 1.0;
-        result = unique_query_ok && no_hit_ok && invalid_inputs_ok && ambiguous_no_write_ok &&
-                 selection_before >= 0 && selection_after == selection_before && modified_before >= 0 &&
-                 modified_after == modified_before && view_unchanged;
+        result = unique_query_ok && no_hit_ok && invalid_inputs_ok && ambiguous_no_write_ok && selection_before >= 0 &&
+                 selection_after == selection_before && modified_before >= 0 && modified_after == modified_before &&
+                 view_unchanged;
     }
 #endif
 
     char diagnostic[512]{};
     std::snprintf(diagnostic, sizeof(diagnostic),
-                  "unique=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u",
-                  unique_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0,
-                  invalid_inputs_ok ? 1 : 0, expected_candidates);
+                  "unique=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u", unique_query_ok ? 1 : 0,
+                  no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0, invalid_inputs_ok ? 1 : 0, expected_candidates);
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
     return result;
