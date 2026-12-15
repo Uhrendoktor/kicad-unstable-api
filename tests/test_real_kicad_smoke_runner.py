@@ -26,8 +26,33 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("--eeschema-install-dir", result.stdout)
         self.assertIn("--pcbnew-install-dir", result.stdout)
+        self.assertIn("--sheet-path-control-fixture", result.stdout)
         self.assertIn("--proxy-dir", result.stdout)
         self.assertIn("--diagnostics-dir", result.stdout)
+
+    def test_upstream_sheet_path_control_fixture_stages_all_sibling_documents(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            destination = root / "control"
+            source.mkdir()
+            filenames = (
+                "issue10926_1.kicad_sch",
+                "issue10926_1_subsheet_1.kicad_sch",
+                "issue10926_1_subsheet_1_1.kicad_sch",
+            )
+            for index, filename in enumerate(filenames):
+                (source / filename).write_text(f"fixture-{index}", encoding="utf-8")
+
+            staged_root = smoke_real_kicad.stage_sheet_path_control_fixture(
+                source / filenames[0], destination
+            )
+
+            self.assertEqual(staged_root, destination / filenames[0])
+            self.assertEqual(
+                [(destination / filename).read_text(encoding="utf-8") for filename in filenames],
+                ["fixture-0", "fixture-1", "fixture-2"],
+            )
 
     def test_native_ui_failure_record_stops_editor_wait_immediately(self) -> None:
         class FakeProcess:
