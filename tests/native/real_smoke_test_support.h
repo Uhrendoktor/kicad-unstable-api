@@ -69,7 +69,6 @@ inline auto* context_view(const KUA_HostApi* host, const KUA_EditorContext* cont
 }
 #endif
 
-
 struct SelectionObserverStats
 {
     int changed{};

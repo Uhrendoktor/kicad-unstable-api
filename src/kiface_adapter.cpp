@@ -210,8 +210,7 @@ int32_t get_kiface_action_count()
 int32_t get_kiface_action_descriptor(uint32_t index, KUA_UiActionDescriptor* descriptor, char* action_name,
                                      uint32_t action_name_capacity, char* action_group, uint32_t action_group_capacity)
 {
-    if (!descriptor || !action_name ||
-        action_name_capacity == 0 || !action_group || action_group_capacity == 0)
+    if (!descriptor || !action_name || action_name_capacity == 0 || !action_group || action_group_capacity == 0)
         return -1;
 
     const void* outputs[] = {descriptor, action_name, action_group};

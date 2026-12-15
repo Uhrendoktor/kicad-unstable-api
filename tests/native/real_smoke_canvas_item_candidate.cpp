@@ -86,14 +86,15 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             model_items.push_back(item);
     };
 
-    if (prerequisites_ok && context && context_draw_frame(state.host, context) && native_view && document_uuid && expected_sheet_path &&
-        state.host && state.host->graphics && state.host->editor && state.host->graphics->ui_canvas_query_unique_item_candidate) {
+    if (prerequisites_ok && context && context_draw_frame(state.host, context) && native_view && document_uuid &&
+        expected_sheet_path && state.host && state.host->graphics && state.host->editor &&
+        state.host->graphics->ui_canvas_query_unique_item_candidate) {
         // Snapshot the owning frame's active document and sheet at query time;
         // SCH_SCREEN sheet-instance enumeration may be ordered independently.
         char fresh_document_uuid[128]{};
         char fresh_sheet_path[512]{};
-        const int32_t fresh_document_read =
-            state.host->editor->ui_document_get_identity(editor_frame, fresh_document_uuid, sizeof(fresh_document_uuid));
+        const int32_t fresh_document_read = state.host->editor->ui_document_get_identity(
+            editor_frame, fresh_document_uuid, sizeof(fresh_document_uuid));
         const int32_t fresh_sheet_read = context->editor_kind == KUA_EDITOR_SCHEMATIC
                                              ? state.host->editor->ui_schematic_get_current_sheet_path(
                                                    editor_frame, fresh_sheet_path, sizeof(fresh_sheet_path))

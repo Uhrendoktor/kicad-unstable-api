@@ -135,7 +135,7 @@ int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* eve
         // A plugin can open the same native popup menu from the pointer
         // callback at the exact canvas-local event position.
         probe->result.popup_result = probe->runtime.host->menus->ui_menu_popup(probe->canvas_handle, probe->menu_handle,
-                                                                        event->canvas_x, event->canvas_y);
+                                                                               event->canvas_x, event->canvas_y);
         probe->result.popup_timer_fired = timer->Fired();
         probe->result.right_down_consumed = true;
         return 1; // Explicitly consume the right-click after showing the menu.
@@ -163,10 +163,13 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
 {
     CanvasInputSmokeResult result{};
 #if defined(KUA_SMOKE_WITH_WX)
-    if (!context || context->editor_kind != state.editor_kind || !context->editor_window || !context_window(state.host, context) || !context_canvas(state.host, context) ||
-        !context_view(state.host, context) || !state.host || !frame_window || !state.host->graphics->ui_canvas_input_subscribe ||
-        !state.host->graphics->ui_canvas_input_unsubscribe || !state.host->graphics->ui_view_to_world || !state.host->menus->ui_menu_create ||
-        !state.host->menus->ui_menu_append || !state.host->menus->ui_menu_popup || !state.host->menus->ui_menu_destroy || !wxTheApp)
+    if (!context || context->editor_kind != state.editor_kind || !context->editor_window ||
+        !context_window(state.host, context) || !context_canvas(state.host, context) ||
+        !context_view(state.host, context) || !state.host || !frame_window ||
+        !state.host->graphics->ui_canvas_input_subscribe || !state.host->graphics->ui_canvas_input_unsubscribe ||
+        !state.host->graphics->ui_view_to_world || !state.host->menus->ui_menu_create ||
+        !state.host->menus->ui_menu_append || !state.host->menus->ui_menu_popup ||
+        !state.host->menus->ui_menu_destroy || !wxTheApp)
         return result;
 
     auto* frame = context_window(state.host, context);
@@ -221,7 +224,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     const uint64_t menu = state.host->menus->ui_menu_create(frame_window);
     constexpr int32_t menu_id = 65321;
     const int32_t menu_item = menu ? state.host->menus->ui_menu_append(menu, menu_id, "KUA canvas input smoke",
-                                                                "Dismiss with Escape", KUA_UI_MENU_NORMAL)
+                                                                       "Dismiss with Escape", KUA_UI_MENU_NORMAL)
                                    : -1;
     CanvasPopupDismissTimer popup_dismiss_timer;
     CanvasInputProbe probe{state, result, frame_window, canvas_handle, menu, &popup_dismiss_timer};
@@ -264,9 +267,10 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     canvas->Bind(wxEVT_RIGHT_UP, on_right_up);
     canvas->Bind(wxEVT_KEY_DOWN, on_key_down);
 
-    const uint64_t subscription = canvas_handle && menu_item > 0
-                                      ? state.host->graphics->ui_canvas_input_subscribe(frame_window, &on_canvas_input, &probe)
-                                      : 0;
+    const uint64_t subscription =
+        canvas_handle && menu_item > 0
+            ? state.host->graphics->ui_canvas_input_subscribe(frame_window, &on_canvas_input, &probe)
+            : 0;
     result.subscription_registered = subscription != 0;
 
     if (subscription) {

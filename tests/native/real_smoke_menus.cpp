@@ -11,10 +11,13 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
 
     const uint64_t disposable_menu = menu_bar ? state.host->menus->ui_menu_create(frame_window) : 0;
     const int32_t disposable_menu_item =
-        disposable_menu ? state.host->menus->ui_menu_append(disposable_menu, 61010, "Disposable", "", KUA_UI_MENU_NORMAL) : -1;
+        disposable_menu
+            ? state.host->menus->ui_menu_append(disposable_menu, 61010, "Disposable", "", KUA_UI_MENU_NORMAL)
+            : -1;
     const int32_t disposable_menu_destroy =
         disposable_menu_item > 0 ? state.host->menus->ui_menu_destroy(disposable_menu) : -1;
-    const int32_t disposable_menu_stale = disposable_menu ? state.host->menus->ui_menu_get_item_count(disposable_menu) : -1;
+    const int32_t disposable_menu_stale =
+        disposable_menu ? state.host->menus->ui_menu_get_item_count(disposable_menu) : -1;
 
 #if defined(KUA_SMOKE_WITH_WX)
     auto* menu_owner_probe_frame =
@@ -27,16 +30,20 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         menu_owner_probe_frame ? state.host->windows->ui_window_get_handle(menu_owner_probe_frame) : 0;
     const uint64_t menu_owner_probe_bar =
         menu_owner_probe_handle ? state.host->menus->ui_menu_bar_get(menu_owner_probe_handle) : 0;
-    const uint64_t menu_owner_detached = menu_owner_probe_bar ? state.host->menus->ui_menu_create(menu_owner_probe_handle) : 0;
-    const uint64_t menu_owner_attached = menu_owner_probe_bar ? state.host->menus->ui_menu_create(menu_owner_probe_handle) : 0;
-    const uint64_t menu_owner_submenu = menu_owner_probe_bar ? state.host->menus->ui_menu_create(menu_owner_probe_handle) : 0;
+    const uint64_t menu_owner_detached =
+        menu_owner_probe_bar ? state.host->menus->ui_menu_create(menu_owner_probe_handle) : 0;
+    const uint64_t menu_owner_attached =
+        menu_owner_probe_bar ? state.host->menus->ui_menu_create(menu_owner_probe_handle) : 0;
+    const uint64_t menu_owner_submenu =
+        menu_owner_probe_bar ? state.host->menus->ui_menu_create(menu_owner_probe_handle) : 0;
     const int32_t menu_owner_submenu_item =
         menu_owner_submenu
             ? state.host->menus->ui_menu_append(menu_owner_submenu, 61040, "Probe submenu item", "", KUA_UI_MENU_NORMAL)
             : -1;
     const int32_t menu_owner_submenu_attach =
         menu_owner_attached && menu_owner_submenu_item > 0
-            ? state.host->menus->ui_menu_append_submenu(menu_owner_attached, menu_owner_submenu, 61041, "Probe submenu", "")
+            ? state.host->menus->ui_menu_append_submenu(menu_owner_attached, menu_owner_submenu, 61041, "Probe submenu",
+                                                        "")
             : -1;
     const int32_t menu_owner_attached_result =
         menu_owner_attached
@@ -76,11 +83,13 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const uint64_t menu_replace_new =
         menu_replace_probe_bar ? state.host->menus->ui_menu_create(menu_replace_probe_frame_handle) : 0;
     const int32_t menu_replace_old_item =
-        menu_replace_old ? state.host->menus->ui_menu_append(menu_replace_old, 61070, "Old menu item", "", KUA_UI_MENU_NORMAL)
-                         : -1;
+        menu_replace_old
+            ? state.host->menus->ui_menu_append(menu_replace_old, 61070, "Old menu item", "", KUA_UI_MENU_NORMAL)
+            : -1;
     const int32_t menu_replace_new_item =
-        menu_replace_new ? state.host->menus->ui_menu_append(menu_replace_new, 61071, "New menu item", "", KUA_UI_MENU_NORMAL)
-                         : -1;
+        menu_replace_new
+            ? state.host->menus->ui_menu_append(menu_replace_new, 61071, "New menu item", "", KUA_UI_MENU_NORMAL)
+            : -1;
     const int32_t menu_replace_old_attached =
         menu_replace_old_item > 0
             ? state.host->menus->ui_menu_bar_append(menu_replace_probe_bar, menu_replace_old, "Old title")
@@ -92,21 +101,22 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         state.host->menus->ui_menu_bar_replace(0, 0, menu_replace_new, "Invalid", &menu_replace_untouched) == -1 &&
         menu_replace_untouched == kMenuReplaceSentinel &&
         state.host->menus->ui_menu_bar_replace(menu_replace_probe_bar, 1, menu_replace_new, "Invalid index",
-                                        &menu_replace_untouched) == -1 &&
+                                               &menu_replace_untouched) == -1 &&
         menu_replace_untouched == kMenuReplaceSentinel &&
         state.host->menus->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_old, "Already attached",
-                                        &menu_replace_untouched) == -1 &&
+                                               &menu_replace_untouched) == -1 &&
         menu_replace_untouched == kMenuReplaceSentinel &&
         state.host->menus->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_new, nullptr,
-                                        &menu_replace_untouched) == -1 &&
+                                               &menu_replace_untouched) == -1 &&
         menu_replace_untouched == kMenuReplaceSentinel &&
-        state.host->menus->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_new, "Missing output", nullptr) == -1;
+        state.host->menus->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_new, "Missing output",
+                                               nullptr) == -1;
 
     uint64_t menu_replace_displaced = 0;
     const int32_t menu_replace_result =
         menu_replace_old_attached > 0 && menu_replace_new_item > 0
             ? state.host->menus->ui_menu_bar_replace(menu_replace_probe_bar, 0, menu_replace_new, "Replaced title",
-                                              &menu_replace_displaced)
+                                                     &menu_replace_displaced)
             : -1;
     const int32_t menu_replace_count =
         menu_replace_result > 0 ? state.host->menus->ui_menu_bar_get_menu_count(menu_replace_probe_bar) : -1;
@@ -114,15 +124,15 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         menu_replace_result > 0 ? state.host->menus->ui_menu_bar_get_menu(menu_replace_probe_bar, 0) : 0;
     char menu_replace_title[96]{};
     const int32_t menu_replace_title_read =
-        menu_replace_result > 0 ? state.host->menus->ui_menu_bar_get_label(menu_replace_probe_bar, 0, menu_replace_title,
-                                                                    sizeof(menu_replace_title))
+        menu_replace_result > 0 ? state.host->menus->ui_menu_bar_get_label(
+                                      menu_replace_probe_bar, 0, menu_replace_title, sizeof(menu_replace_title))
                                 : -1;
     const int32_t menu_replace_displaced_count =
         menu_replace_displaced ? state.host->menus->ui_menu_get_item_count(menu_replace_displaced) : -1;
     const int32_t menu_replace_displaced_append =
         menu_replace_displaced_count > 0
             ? state.host->menus->ui_menu_append(menu_replace_displaced, 61072, "Returned menu remains usable", "",
-                                         KUA_UI_MENU_NORMAL)
+                                                KUA_UI_MENU_NORMAL)
             : -1;
     const int32_t menu_replace_displaced_destroy =
         menu_replace_displaced_append > 0 ? state.host->menus->ui_menu_destroy(menu_replace_displaced) : -1;
@@ -157,13 +167,14 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const uint64_t menu = menu_bar ? state.host->menus->ui_menu_create(frame_window) : 0;
     constexpr int32_t smoke_menu_id = 61000;
     const int32_t menu_item = menu ? state.host->menus->ui_menu_append(menu, smoke_menu_id, "KUA UI binding smoke",
-                                                                "KUA menu metadata help", KUA_UI_MENU_NORMAL)
+                                                                       "KUA menu metadata help", KUA_UI_MENU_NORMAL)
                                    : -1;
-    const int32_t menu_attached = menu_item > 0 ? state.host->menus->ui_menu_bar_append(menu_bar, menu, "KUA Smoke") : -1;
+    const int32_t menu_attached =
+        menu_item > 0 ? state.host->menus->ui_menu_bar_append(menu_bar, menu, "KUA Smoke") : -1;
     const uint64_t shutdown_detached_menu = menu_bar ? state.host->menus->ui_menu_create(frame_window) : 0;
     const int32_t shutdown_detached_item =
-        shutdown_detached_menu ? state.host->menus->ui_menu_append(shutdown_detached_menu, 61020, "Shutdown cleanup probe", "",
-                                                            KUA_UI_MENU_NORMAL)
+        shutdown_detached_menu ? state.host->menus->ui_menu_append(shutdown_detached_menu, 61020,
+                                                                   "Shutdown cleanup probe", "", KUA_UI_MENU_NORMAL)
                                : -1;
     state.shutdown_detached_menu = shutdown_detached_item > 0 ? shutdown_detached_menu : 0;
     // Append/insert a KUA submenu, then delete the parent item. wxMenu::Delete
@@ -187,11 +198,11 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     char append_submenu_snapshot_help[96]{};
     const int32_t append_submenu_snapshot_result =
         append_submenu_result > 0
-            ? state.host->menus->ui_menu_get_item_details(menu, 1, &append_submenu_snapshot_id, &append_submenu_snapshot_kind,
-                                                   &append_submenu_snapshot_enabled, &append_submenu_snapshot_checked,
-                                                   &append_submenu_snapshot_has_submenu, append_submenu_snapshot_label,
-                                                   sizeof(append_submenu_snapshot_label), append_submenu_snapshot_help,
-                                                   sizeof(append_submenu_snapshot_help))
+            ? state.host->menus->ui_menu_get_item_details(
+                  menu, 1, &append_submenu_snapshot_id, &append_submenu_snapshot_kind, &append_submenu_snapshot_enabled,
+                  &append_submenu_snapshot_checked, &append_submenu_snapshot_has_submenu, append_submenu_snapshot_label,
+                  sizeof(append_submenu_snapshot_label), append_submenu_snapshot_help,
+                  sizeof(append_submenu_snapshot_help))
             : -1;
     const bool append_submenu_snapshot_ok =
         append_submenu_snapshot_result == 1 && append_submenu_snapshot_id == 61050 &&
@@ -215,11 +226,13 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
             ? state.host->menus->ui_menu_append(insert_submenu, 61053, "Insert submenu command", "", KUA_UI_MENU_NORMAL)
             : -1;
     const int32_t insert_submenu_result =
-        insert_submenu_item > 0
-            ? state.host->menus->ui_menu_insert_submenu(menu, 0, insert_submenu, 61052, "KUA inserted submenu", "insert")
-            : -1;
-    const int32_t insert_submenu_delete = insert_submenu_result > 0 ? state.host->menus->ui_menu_delete(menu, 61052) : -1;
-    const int32_t insert_submenu_destroy = insert_submenu_delete > 0 ? state.host->menus->ui_menu_destroy(insert_submenu) : -1;
+        insert_submenu_item > 0 ? state.host->menus->ui_menu_insert_submenu(menu, 0, insert_submenu, 61052,
+                                                                            "KUA inserted submenu", "insert")
+                                : -1;
+    const int32_t insert_submenu_delete =
+        insert_submenu_result > 0 ? state.host->menus->ui_menu_delete(menu, 61052) : -1;
+    const int32_t insert_submenu_destroy =
+        insert_submenu_delete > 0 ? state.host->menus->ui_menu_destroy(insert_submenu) : -1;
     const int32_t insert_submenu_stale = state.host->menus->ui_menu_get_item_count(insert_submenu);
 
     const uint64_t submenu_parent_destroy = menu ? state.host->menus->ui_menu_create(frame_window) : 0;
@@ -232,10 +245,10 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         submenu_child_destroy_item > 0 ? state.host->menus->ui_menu_append_submenu(
                                              submenu_parent_destroy, submenu_child_destroy, 61054, "Nested parent", "")
                                        : -1;
-    const int32_t submenu_cycle_rejected =
-        submenu_parent_attach > 0
-            ? state.host->menus->ui_menu_append_submenu(submenu_child_destroy, submenu_parent_destroy, 61056, "cycle", "")
-            : -2;
+    const int32_t submenu_cycle_rejected = submenu_parent_attach > 0
+                                               ? state.host->menus->ui_menu_append_submenu(
+                                                     submenu_child_destroy, submenu_parent_destroy, 61056, "cycle", "")
+                                               : -2;
     const int32_t submenu_parent_destroy_result =
         submenu_parent_attach > 0 ? state.host->menus->ui_menu_destroy(submenu_parent_destroy) : -1;
     const int32_t submenu_parent_child_stale = state.host->menus->ui_menu_get_item_count(submenu_child_destroy);
@@ -244,7 +257,8 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const bool submenu_invalids_ok =
         submenu_invalid_candidate != 0 &&
         state.host->menus->ui_menu_append_submenu(0, submenu_invalid_candidate, 61057, "bad parent", "") == -1 &&
-        state.host->menus->ui_menu_insert_submenu(menu, 9999, submenu_invalid_candidate, 61058, "bad index", "") == -1 &&
+        state.host->menus->ui_menu_insert_submenu(menu, 9999, submenu_invalid_candidate, 61058, "bad index", "") ==
+            -1 &&
         state.host->menus->ui_menu_append_submenu(menu, menu, 61059, "self", "") == -1 &&
         state.host->menus->ui_menu_append_submenu(menu, submenu_invalid_candidate, -1, "bad id", "") == -1 &&
         submenu_cycle_rejected == -1;
@@ -281,28 +295,29 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         menu_bar_count_after_append > 0
             ? state.host->menus->ui_menu_bar_get_menu(menu_bar, static_cast<uint32_t>(menu_bar_count_after_append - 1))
             : 0;
-    const int32_t attached_menu_item_count = attached_menu ? state.host->menus->ui_menu_get_item_count(attached_menu) : -1;
+    const int32_t attached_menu_item_count =
+        attached_menu ? state.host->menus->ui_menu_get_item_count(attached_menu) : -1;
     char menu_bar_label[96]{};
     const int32_t menu_bar_label_read =
         menu_bar_count_after_append > 0
             ? state.host->menus->ui_menu_bar_get_label(menu_bar, static_cast<uint32_t>(menu_bar_count_after_append - 1),
-                                                menu_bar_label, sizeof(menu_bar_label))
+                                                       menu_bar_label, sizeof(menu_bar_label))
             : -1;
     const int32_t menu_bar_label_set =
         menu_bar_count_after_append > 0
             ? state.host->menus->ui_menu_bar_set_label(menu_bar, static_cast<uint32_t>(menu_bar_count_after_append - 1),
-                                                "KUA Smoke Renamed")
+                                                       "KUA Smoke Renamed")
             : -1;
     char renamed_menu_bar_label[96]{};
     const int32_t renamed_menu_bar_label_read =
         menu_bar_count_after_append > 0
             ? state.host->menus->ui_menu_bar_get_label(menu_bar, static_cast<uint32_t>(menu_bar_count_after_append - 1),
-                                                renamed_menu_bar_label, sizeof(renamed_menu_bar_label))
+                                                       renamed_menu_bar_label, sizeof(renamed_menu_bar_label))
             : -1;
     const int32_t menu_bar_label_restore =
         menu_bar_count_after_append > 0
             ? state.host->menus->ui_menu_bar_set_label(menu_bar, static_cast<uint32_t>(menu_bar_count_after_append - 1),
-                                                "KUA Smoke")
+                                                       "KUA Smoke")
             : -1;
 
     constexpr int32_t smoke_toggle_id = 61001;
@@ -327,8 +342,8 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         char actual_help[128]{};
         const int32_t query_result =
             menu ? state.host->menus->ui_menu_get_item_details(menu, index, &actual_id, &actual_kind, &actual_enabled,
-                                                        &actual_checked, &actual_has_submenu, actual_label,
-                                                        sizeof(actual_label), actual_help, sizeof(actual_help))
+                                                               &actual_checked, &actual_has_submenu, actual_label,
+                                                               sizeof(actual_label), actual_help, sizeof(actual_help))
                  : -1;
         return query_result == 1 && actual_id == expected_id && actual_kind == expected_kind &&
                actual_enabled == expected_enabled && actual_checked == expected_checked &&
@@ -385,9 +400,9 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     char short_label[1] = {'L'};
     char short_help[64] = "unchanged help";
     const int32_t short_buffer_result =
-        menu ? state.host->menus->ui_menu_get_item_details(menu, 1, &short_buffer_id, &short_buffer_kind,
-                                                    &short_buffer_enabled, &short_buffer_checked, &short_buffer_submenu,
-                                                    short_label, sizeof(short_label), short_help, sizeof(short_help))
+        menu ? state.host->menus->ui_menu_get_item_details(
+                   menu, 1, &short_buffer_id, &short_buffer_kind, &short_buffer_enabled, &short_buffer_checked,
+                   &short_buffer_submenu, short_label, sizeof(short_label), short_help, sizeof(short_help))
              : -1;
     const bool short_buffer_unchanged = short_buffer_result == -1 && short_buffer_id == 1234 &&
                                         short_buffer_kind == 5678 && short_buffer_enabled == 1234 &&
@@ -425,7 +440,8 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         menu ? state.host->menus->ui_menu_set_label(menu, smoke_toggle_id, "KUA toggle revised") : -1;
     char menu_toggle_label[96]{};
     const int32_t menu_toggle_get_label =
-        menu ? state.host->menus->ui_menu_get_label(menu, smoke_toggle_id, menu_toggle_label, sizeof(menu_toggle_label)) : -1;
+        menu ? state.host->menus->ui_menu_get_label(menu, smoke_toggle_id, menu_toggle_label, sizeof(menu_toggle_label))
+             : -1;
     const bool check_snapshot_ok =
         menu_item_matches(3, smoke_toggle_id, KUA_UI_MENU_CHECK, "KUA toggle revised", "", 1, 0, 0);
     char radio_snapshot_diagnostics[192]{};
@@ -448,23 +464,26 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
     const uint64_t shutdown_attached_submenu = inserted_bar_menu ? state.host->menus->ui_menu_create(frame_window) : 0;
     const int32_t shutdown_attached_submenu_item =
         shutdown_attached_submenu ? state.host->menus->ui_menu_append(shutdown_attached_submenu, 61061,
-                                                               "Shutdown submenu item", "", KUA_UI_MENU_NORMAL)
+                                                                      "Shutdown submenu item", "", KUA_UI_MENU_NORMAL)
                                   : -1;
     const int32_t shutdown_attached_submenu_result =
         shutdown_attached_submenu_item > 0
             ? state.host->menus->ui_menu_append_submenu(inserted_bar_menu, shutdown_attached_submenu, 61060,
-                                                 "Shutdown submenu", "")
+                                                        "Shutdown submenu", "")
             : -1;
-    const int32_t menu_bar_insert = inserted_bar_menu && shutdown_attached_submenu_result > 0
-                                        ? state.host->menus->ui_menu_bar_insert(menu_bar, 0, inserted_bar_menu, "KUA First")
-                                        : -1;
+    const int32_t menu_bar_insert =
+        inserted_bar_menu && shutdown_attached_submenu_result > 0
+            ? state.host->menus->ui_menu_bar_insert(menu_bar, 0, inserted_bar_menu, "KUA First")
+            : -1;
     // This root menu and its nested submenu remain attached until KIFACE shutdown.
     state.shutdown_attached_menu = menu_bar_insert > 0 ? inserted_bar_menu : 0;
     state.shutdown_attached_submenu = menu_bar_insert > 0 ? shutdown_attached_submenu : 0;
     const int32_t menu_bar_count_after_insert =
         menu_bar_insert > 0 ? state.host->menus->ui_menu_bar_get_menu_count(menu_bar) : -1;
-    const uint64_t first_bar_menu = menu_bar_count_after_insert > 0 ? state.host->menus->ui_menu_bar_get_menu(menu_bar, 0) : 0;
-    const int32_t first_bar_menu_item_count = first_bar_menu ? state.host->menus->ui_menu_get_item_count(first_bar_menu) : -1;
+    const uint64_t first_bar_menu =
+        menu_bar_count_after_insert > 0 ? state.host->menus->ui_menu_bar_get_menu(menu_bar, 0) : 0;
+    const int32_t first_bar_menu_item_count =
+        first_bar_menu ? state.host->menus->ui_menu_get_item_count(first_bar_menu) : -1;
     const int32_t first_bar_menu_label_set =
         menu_bar_insert > 0 ? state.host->menus->ui_menu_bar_set_label(menu_bar, 0, "KUA First Renamed") : -1;
     char first_bar_menu_label[96]{};
@@ -492,9 +511,10 @@ MenuSmokeResult run_menu_smoke(SmokeRuntime& state, const KUA_EditorContext* con
         std::strcmp(first_bar_menu_label, "KUA First Renamed") == 0;
 
     int menu_callback_count = 0;
-    const uint64_t menu_binding = menu_attached > 0 ? state.host->menus->ui_menu_bind(frame_window, smoke_menu_id,
-                                                                               &on_menu_command, &menu_callback_count)
-                                                    : 0;
+    const uint64_t menu_binding =
+        menu_attached > 0
+            ? state.host->menus->ui_menu_bind(frame_window, smoke_menu_id, &on_menu_command, &menu_callback_count)
+            : 0;
     int menu_dispatch_ok = 1;
 #if defined(KUA_SMOKE_WITH_WX)
     auto* editor_frame = dynamic_cast<wxFrame*>(context_window(state.host, context));

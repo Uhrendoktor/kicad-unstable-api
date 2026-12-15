@@ -47,7 +47,7 @@ namespace kua
  */
 class borrowed_wx_window final
 {
-public:
+  public:
     /**
      * @brief Create a borrowed wxWindow reference from a KUA window handle.
      *
@@ -58,10 +58,8 @@ public:
      * @example examples/cpp/wx_panel_extension.cpp
      */
     borrowed_wx_window(const KUA_HostApi* host, std::uint64_t window_handle) noexcept
-        : m_windows(host ? host->windows : nullptr),
-          m_window_handle(window_handle)
-    {
-    }
+        : m_windows(host ? host->windows : nullptr), m_window_handle(window_handle)
+    {}
 
     /**
      * @brief Resolve the borrowed native wxWindow for this handle.
@@ -90,10 +88,7 @@ public:
      * This value does not expose a native pointer.
      * @example examples/cpp/wx_panel_extension.cpp
      */
-    [[nodiscard]] std::uint64_t handle() const noexcept
-    {
-        return m_window_handle;
-    }
+    [[nodiscard]] std::uint64_t handle() const noexcept { return m_window_handle; }
 
     /**
      * @brief Test whether the wrapper contains a nonzero KUA window token.
@@ -102,12 +97,9 @@ public:
      * the native window is still alive; call get() to resolve and validate it.
      * @example examples/cpp/wx_panel_extension.cpp
      */
-    [[nodiscard]] explicit operator bool() const noexcept
-    {
-        return m_window_handle != 0 && m_windows != nullptr;
-    }
+    [[nodiscard]] explicit operator bool() const noexcept { return m_window_handle != 0 && m_windows != nullptr; }
 
-private:
+  private:
     const KUA_WindowsApi* m_windows{};
     std::uint64_t m_window_handle{};
 };
@@ -129,9 +121,8 @@ private:
  *
  * @example examples/cpp/wx_panel_extension.cpp
  */
-[[nodiscard]] inline borrowed_wx_window editor_window(
-    const KUA_HostApi* host,
-    const KUA_EditorContext* context) noexcept
+[[nodiscard]] inline borrowed_wx_window editor_window(const KUA_HostApi* host,
+                                                      const KUA_EditorContext* context) noexcept
 {
     if (!context)
         return borrowed_wx_window(host, 0);

@@ -24,8 +24,7 @@ static const KUA_HostApi* g_host;
  */
 static int32_t initialize(const KUA_HostApi* host)
 {
-    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 ||
-        host->core == NULL || host->core->log == NULL ||
+    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 || host->core == NULL || host->core->log == NULL ||
         host->windows == NULL || host->windows->ui_window_get_class_name == NULL)
         return 0;
 
@@ -50,8 +49,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (g_host == NULL || context == NULL || context->editor_window == 0)
         return;
 
-    const int32_t result = g_host->windows->ui_window_get_class_name(
-        context->editor_window, class_name, (uint32_t)sizeof(class_name));
+    const int32_t result =
+        g_host->windows->ui_window_get_class_name(context->editor_window, class_name, (uint32_t)sizeof(class_name));
 
     if (result > 0)
         g_host->core->log(1, class_name);
