@@ -183,7 +183,9 @@ int initialize(const KUA_HostApi* host)
         !host->graphics->ui_view_get_viewport || !host->graphics->ui_view_refresh || !host->graphics->overlay_segment || !host->graphics->overlay_arc ||
         !host->graphics->overlay_polygon || !host->graphics->overlay_polyline || !host->graphics->overlay_bitmap_text ||
         !host->graphics->ui_view_set_layer_visible || !host->graphics->ui_view_set_layer_display_only || !host->editor->ui_document_get_path ||
-        !host->editor->ui_document_get_identity || !host->editor->ui_document_get_item_class || !host->editor->ui_document_is_modified ||
+        !host->editor->ui_document_get_identity || !host->editor->ui_document_get_item_class ||
+        !host->editor->ui_schematic_get_sheet_path_count || !host->editor->ui_schematic_get_sheet_path_at ||
+        !host->editor->ui_document_is_modified ||
         !host->editor->ui_selection_set_item_selected || !host->editor->ui_selection_clear || !host->graphics->ui_view_set_scale ||
         !host->graphics->ui_view_set_center || !host->graphics->ui_canvas_input_subscribe || !host->graphics->ui_canvas_input_unsubscribe ||
         !host->editor->ui_action_get_count || !host->editor->ui_action_get_descriptor || !host->properties->ui_property_grid_bind_changing_event ||
