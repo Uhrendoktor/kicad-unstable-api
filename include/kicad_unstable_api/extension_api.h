@@ -994,6 +994,37 @@ typedef struct KUA_EditorApi
     int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                            const char* item_uuid, int32_t* has_bounds, double* left, double* top,
                                            double* right, double* bottom);
+    /**
+     * @brief Get the number of native sheet-instance paths in the active Eeschema document.
+     * @details Enumerates the flattened native SCH_SHEET_LIST hierarchy, not just unique SCH_SCREEN objects.
+     * Distinct paths are preserved when multiple sheet instances share one screen. Paths are returned in KiCad
+     * page-number order with stable native traversal order for ties. This is a read-only snapshot and does not
+     * change the active sheet, view, selection or document state. The document UUID must match the active root
+     * schematic. This operation is Eeschema-only; PCB Editor returns -1.
+     * @param editor_frame Live primary Eeschema frame handle.
+     * @param document_uuid Root schematic UUID returned by ui_document_get_identity.
+     * @param count Receives the number of full sheet-instance paths; untouched on error.
+     * @return Returns 1 and writes count on success, or -1 for null/invalid arguments, a mismatched document,
+     * unavailable frame, PCB Editor, or a calling-thread violation; on -1, count is untouched.
+     */
+    int32_t (*ui_schematic_get_sheet_path_count)(uint64_t editor_frame, const char* document_uuid, uint32_t* count);
+    /**
+     * @brief Copy one full Eeschema sheet-instance path by its zero-based hierarchy index.
+     * @details Uses the same page-number ordering as ui_schematic_get_sheet_path_count. A null buffer with zero
+     * capacity is a valid required-length query. A supplied buffer is UTF-8, NUL-terminated and truncated to
+     * capacity minus one. The function is read-only and does not switch the active sheet or modify document,
+     * view or selection state.
+     * @param editor_frame Live primary Eeschema frame handle.
+     * @param document_uuid Root schematic UUID returned by ui_document_get_identity.
+     * @param index Zero-based index in the current native hierarchy snapshot.
+     * @param buffer Receives the full KIID path as UTF-8; may be NULL only when capacity is zero.
+     * @param capacity Size of buffer in bytes, including the terminating NUL.
+     * @return Returns the required UTF-8 byte length excluding NUL, 0 for an out-of-range index without modifying
+     * the buffer, or -1 for null/invalid arguments, a mismatched document, unavailable frame, PCB Editor, or a
+     * calling-thread violation.
+     */
+    int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
+                                              char* buffer, uint32_t capacity);
 } KUA_EditorApi;
 
 /**
