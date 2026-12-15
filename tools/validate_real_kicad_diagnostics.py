@@ -347,6 +347,7 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         "board_counts=1" if editor == "pcbnew" else "board_counts=-1",
         "item_class=1",
         "item_bounds=1",
+        "document_builtin_field_value=1",
         "invalids=1",
     )
     _require_fields(editor, "document summary", summary_lines, summary_fields)
