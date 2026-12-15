@@ -3244,9 +3244,11 @@ typedef struct KUA_HostApi
      * @param field_found Receives 1 when the requested built-in field exists, otherwise 0.
      * @param buffer Caller-owned UTF-8 output buffer, or NULL for a length query.
      * @param capacity Buffer capacity in bytes, including the terminating NUL.
-     * @return Required UTF-8 byte length (excluding NUL) when field_found=1; 0 with field_found=0 when missing;
-     *         -1 for invalid arguments/kind/UUID, foreign document/sheet, invalid frame, overlapping output
-     *         storage, or a calling-thread violation. No outputs are modified on error.
+     * @return Returns the required raw UTF-8 byte length when field_found=1, including zero for an empty stored
+     * field; a NULL buffer with zero capacity is a valid length query and a supplied buffer is NUL-terminated and
+     * truncated to capacity minus one. Returns 0 with field_found=0 when the item or requested built-in field is
+     * missing or the item is not a supported symbol/footprint. Returns -1 for invalid arguments/kind/UUID, foreign
+     * document/sheet, invalid frame, overlapping outputs, or wrong thread; errors leave outputs unchanged.
      */
     int32_t (*ui_document_get_builtin_field_value)(uint64_t editor_frame, const char* document_uuid,
                                                    const char* sheet_path, const char* item_uuid, uint32_t field_kind,
