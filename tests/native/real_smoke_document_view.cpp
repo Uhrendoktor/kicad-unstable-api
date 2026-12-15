@@ -149,8 +149,8 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                                  datasheet_length == static_cast<int32_t>(expected_datasheet.size()) &&
                                  std::string(datasheet_output) == expected_datasheet;
 
-    // KiCad stores the library identifier separately on FOOTPRINT; it is not a PCB_FIELD.
-    // The corresponding FIELD_T::FOOTPRINT text field exists only on SCH_SYMBOL.
+    // The SCH_SYMBOL stores a raw FOOTPRINT field. PCB FOOTPRINT stores its library ID
+    // separately as metadata, so its FIELD_T::FOOTPRINT query must report absent without writes.
     int32_t footprint_field_found = 77;
     char footprint_field_output[4096] = "footprint-field-sentinel";
     const int32_t footprint_field_length = state.host->editor->ui_document_get_builtin_field_value(
