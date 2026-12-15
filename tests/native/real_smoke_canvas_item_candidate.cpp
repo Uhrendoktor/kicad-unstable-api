@@ -38,9 +38,9 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                                      const char* document_uuid, const char* expected_sheet_path, bool prerequisites_ok)
 {
     bool result = false;
-    bool positive_query_ok = false;
+    bool unique_query_ok = false;
     bool no_hit_ok = false;
-    bool ambiguous_no_write_ok = true;
+    bool ambiguous_no_write_ok = false;
     bool invalid_inputs_ok = false;
     uint32_t expected_candidates = 0;
 #if defined(KUA_SMOKE_WITH_WX)
@@ -134,7 +134,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
         // The expected set is independently reconstructed from KiCad's public
         // VIEW query and EDA_ITEM hit-test calls, including multi-layer dedup.
         for (const EDA_ITEM* source_item : model_items) {
-            if (!source_item || positive_query_ok)
+            if (!source_item || (unique_query_ok && ambiguous_no_write_ok))
                 continue;
             const BOX2I bounds = source_item->GetBoundingBox();
             const int64_t left = bounds.GetLeft();
@@ -144,8 +144,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             if (width <= 0 || height <= 0)
                 continue;
 
-            for (int32_t x_step = 1; x_step <= 5 && !positive_query_ok; ++x_step) {
-                for (int32_t y_step = 1; y_step <= 5 && !positive_query_ok; ++y_step) {
+            for (int32_t x_step = 1; x_step <= 5 && !(unique_query_ok && ambiguous_no_write_ok); ++x_step) {
+                for (int32_t y_step = 1; y_step <= 5 && !(unique_query_ok && ambiguous_no_write_ok); ++y_step) {
                     const int64_t sample_x = left + width * x_step / 6;
                     const int64_t sample_y = top + height * y_step / 6;
                     if (sample_x < std::numeric_limits<int32_t>::min() + 2LL ||
@@ -189,7 +189,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                                   std::abs(box_top - (expected_has_bounds ? expected_box.GetTop() : 0.0)) <= 1.0 &&
                                   std::abs(box_right - (expected_has_bounds ? expected_box.GetRight() : 0.0)) <= 1.0 &&
                                   std::abs(box_bottom - (expected_has_bounds ? expected_box.GetBottom() : 0.0)) <= 1.0;
-                        ambiguous_no_write_ok = matches;
+                        unique_query_ok = unique_query_ok || matches;
                     } else {
                         matches = query_result == 2 && count == expected_hits.size() &&
                                   std::string(uuid) == "uuid-sentinel" && std::string(class_name) == "class-sentinel" &&
@@ -197,10 +197,10 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                                   std::string(sheet) == "sheet-sentinel" && layer == -71 && has_bounds == -72 &&
                                   box_left == -73.0 && box_top == -74.0 && box_right == -75.0 && box_bottom == -76.0;
                     }
-                    if (matches) {
-                        positive_query_ok = true;
-                        expected_candidates = static_cast<uint32_t>(expected_hits.size());
-                    }
+                    if (expected_hits.size() > 1)
+                        ambiguous_no_write_ok = ambiguous_no_write_ok || matches;
+                    if (matches)
+                        expected_candidates = std::max(expected_candidates, static_cast<uint32_t>(expected_hits.size()));
                 }
             }
         }
@@ -235,7 +235,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                 break;
         }
 
-        if (positive_query_ok) {
+        if (unique_query_ok && ambiguous_no_write_ok) {
             char uuid[128] = "uuid-sentinel";
             char class_name[128] = "class-sentinel";
             char root_uuid[128] = "document-sentinel";
@@ -283,7 +283,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             scale_before_read > 0 && center_before_read > 0 && scale_after_read > 0 && center_after_read > 0 &&
             std::abs(scale_after - scale_before) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
             std::abs(center_x_after - center_x_before) <= 1.0 && std::abs(center_y_after - center_y_before) <= 1.0;
-        result = positive_query_ok && no_hit_ok && invalid_inputs_ok && ambiguous_no_write_ok &&
+        result = unique_query_ok && no_hit_ok && invalid_inputs_ok && ambiguous_no_write_ok &&
                  selection_before >= 0 && selection_after == selection_before && modified_before >= 0 &&
                  modified_after == modified_before && view_unchanged;
     }
@@ -291,8 +291,8 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 
     char diagnostic[512]{};
     std::snprintf(diagnostic, sizeof(diagnostic),
-                  "positive=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u",
-                  positive_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0,
+                  "unique=%d|no_hit=%d|ambiguous_no_write=%d|invalids=%d|candidate_count=%u",
+                  unique_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0,
                   invalid_inputs_ok ? 1 : 0, expected_candidates);
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
