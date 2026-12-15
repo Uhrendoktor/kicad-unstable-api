@@ -116,7 +116,10 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> candidates;
             native_view->Query(query, candidates);
             for (const auto& candidate : candidates) {
-                const auto* item = dynamic_cast<const EDA_ITEM*>(candidate.first);
+                // EDA_ITEM's constructor sets the public view-type tag; avoid importing hidden RTTI.
+                if (!candidate.first->IsSCH_ITEM() && !candidate.first->IsBOARD_ITEM())
+                    continue;
+                const auto* item = static_cast<const EDA_ITEM*>(candidate.first);
                 if (!item || std::find(hit_items->begin(), hit_items->end(), item) != hit_items->end())
                     continue;
                 if (item->HitTest(point, accuracy)) {
