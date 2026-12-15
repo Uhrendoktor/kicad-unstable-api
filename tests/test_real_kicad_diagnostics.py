@@ -121,17 +121,17 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def _enable_paired_cross_probe(self, skip_pcb_modal: bool = False) -> None:
         (self.diagnostics_dir / "cross-probe-netlist-preflight.log").write_text(
-            "cross-probe-schematic-net-ready|net=KUA_XPROBE_NET|nodes=2|references=U1,U2\\n",
+            "cross-probe-schematic-net-ready|net=KUA_XPROBE_NET|nodes=2|references=U1,U2\n",
             encoding="utf-8",
         )
         (self.diagnostics_dir / "cross-probe-connectivity-init-order.log").write_text(
-            "stage=after-eeschema-native-ui-ready-before-pcb-launch|exit_code=0\\n"
-            "live-api-netlist-probe|net=KUA_XPROBE_NET|present=1|sheets=1\\n",
+            "stage=after-eeschema-native-ui-ready-before-pcb-launch|exit_code=0\n"
+            "live-api-netlist-probe|net=KUA_XPROBE_NET|present=1|sheets=1\n",
             encoding="utf-8",
         )
         (self.diagnostics_dir / "live-schematic-netlist-probe.log").write_text(
-            "live-schematic-netlist-probe|exit_code=0|socket_directory=/tmp/kicad\\n"
-            "live-api-netlist-probe|socket=/tmp/kicad/api.sock|net=KUA_XPROBE_NET|present=1|sheets=1\\n",
+            "live-schematic-netlist-probe|exit_code=0|socket_directory=/tmp/kicad\n"
+            "live-api-netlist-probe|socket=/tmp/kicad/api.sock|net=KUA_XPROBE_NET|present=1|sheets=1\n",
             encoding="utf-8",
         )
         eeschema_events = (
@@ -155,7 +155,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         ):
             path = self.diagnostics_dir / name
             with path.open("a", encoding="utf-8") as output:
-                output.write("\\n".join(events) + "\\n")
+                output.write("\n".join(events) + "\n")
         if skip_pcb_modal:
             path = self.diagnostics_dir / "pcbnew-extension.log"
             lines = path.read_text(encoding="utf-8").splitlines()
@@ -164,7 +164,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
                 "modal-properties-skipped|editor=2|"
                 "reason=paired-cross-probe-pcb-foreground-conflict"
             )
-            path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
     def test_accepts_complete_eeschema_and_pcbnew_diagnostics(self) -> None:
@@ -187,7 +187,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         path = self.diagnostics_dir / "eeschema-extension.log"
         lines = path.read_text(encoding="utf-8").splitlines()
         lines = [line for line in lines if not line.startswith("cross-probe-reverse-highlight-observed|editor=1|")]
-        path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "cross-probe-reverse-highlight-observed"):
             validate_diagnostics(self.diagnostics_dir)
 
@@ -224,8 +224,8 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         self._enable_paired_cross_probe()
         path = self.diagnostics_dir / "live-schematic-netlist-probe.log"
         path.write_text(
-            "live-schematic-netlist-probe|exit_code=10\\n"
-            "live-api-netlist-probe|net=KUA_XPROBE_NET|present=0|nets=24\\n",
+            "live-schematic-netlist-probe|exit_code=10\n"
+            "live-api-netlist-probe|net=KUA_XPROBE_NET|present=0|nets=24\n",
             encoding="utf-8",
         )
         with self.assertRaisesRegex(DiagnosticsValidationError, "Live KIAPI netlist response"):
