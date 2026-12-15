@@ -218,19 +218,27 @@ int main(void)
         KUA_NetClassProperties default_class = {0};
         KUA_NetClassProperties named_class = {0};
         char name[32] = {0};
+        char named_name[16] = {0};
+        char truncated_name[4] = {0};
         const int32_t net_class_count = host.editor->ui_project_get_net_class_count(editor.editor_window);
         const int32_t default_name_length =
             host.editor->ui_project_get_net_class_name(editor.editor_window, 0, name, sizeof(name));
         const int32_t named_name_length = host.editor->ui_project_get_net_class_name(editor.editor_window, 1, NULL, 0);
+        const int32_t named_copy_length =
+            host.editor->ui_project_get_net_class_name(editor.editor_window, 1, named_name, sizeof(named_name));
+        const int32_t truncated_copy_length =
+            host.editor->ui_project_get_net_class_name(editor.editor_window, 1, truncated_name, sizeof(truncated_name));
         const int32_t default_properties_result =
             host.editor->ui_project_get_net_class_properties(editor.editor_window, 0, &default_class);
         const int32_t named_properties_result =
             host.editor->ui_project_get_net_class_properties(editor.editor_window, 1, &named_class);
 
         if (net_class_count != 2 || default_name_length != 7 || strcmp(name, "Default") != 0 ||
-            named_name_length != 8 || default_properties_result != 1 || named_properties_result != 1 ||
-            default_class.is_default != 1 || named_class.is_default != 0 || default_class.clearance_iu != 200000 ||
-            named_class.clearance_iu != 350000 || named_class.microvia_drill_iu != -1) {
+            named_name_length != 8 || named_copy_length != 8 || strcmp(named_name, "KUA_Test") != 0 ||
+            truncated_copy_length != 8 || strcmp(truncated_name, "KUA") != 0 ||
+            default_properties_result != 1 || named_properties_result != 1 || default_class.is_default != 1 ||
+            named_class.is_default != 0 || default_class.clearance_iu != 200000 || named_class.clearance_iu != 350000 ||
+            named_class.microvia_drill_iu != -1) {
             (void)fprintf(stderr,
                           "c_extension_api_header: net-class snapshot mismatch count=%d name='%s' "
                           "default-name=%d named-name=%d default-props=%d named-props=%d "
