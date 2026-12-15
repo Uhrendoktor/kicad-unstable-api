@@ -235,6 +235,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 return self.returncode
 
         launched: list[str] = []
+        launch_order: list[str] = []
         config_homes: list[Path] = []
         first_log: Path | None = None
 
@@ -260,6 +261,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
             self.assertEqual(editor_settings["meta"]["version"], expected_schema)
             config_homes.append(config_home)
             launched.append(editor)
+            launch_order.append(f"launch:{editor}")
 
             if editor == "eeschema":
                 first_log = log_file
@@ -308,12 +310,37 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 mock.patch.object(smoke_real_kicad, "_validate_cross_probe_schematic_netlist", return_value={"node_count": 2}) as validate_netlist,
                 mock.patch.object(smoke_real_kicad, "_kicad_settings_version", return_value="10.99"),
                 mock.patch.object(smoke_real_kicad.shutil, "which", return_value=None),
-                mock.patch.dict(smoke_real_kicad.os.environ, {}, clear=False),
+                mock.patch.object(
+                    smoke_real_kicad,
+                    "_run_live_schematic_netlist_probe",
+                    side_effect=lambda executable, diagnostics: (
+                        launch_order.append("probe:live-netlist"),
+                        {
+                            "exit_code": 0,
+                            "output": "live-api-netlist-probe|present=1\\n",
+                            "evidence_path": diagnostics / "live-schematic-netlist-probe.log",
+                        },
+                    )[1],
+                ) as live_probe,
+                mock.patch.dict(
+                    smoke_real_kicad.os.environ,
+                    {"KUA_LIVE_NETLIST_PROBE": "/tmp/kua_live_schematic_netlist_probe"},
+                    clear=False,
+                ),
             ):
                 smoke_real_kicad.run_editor_pair(
                     specs, root, timeout_seconds=1.0, shutdown_timeout_seconds=1.0
                 )
                 run_command.assert_not_called()
+                live_probe.assert_called_once_with(
+                    Path("/tmp/kua_live_schematic_netlist_probe"), root
+                )
+                self.assertEqual(
+                    launch_order, ["launch:eeschema", "probe:live-netlist", "launch:pcbnew"]
+                )
+                order_log = (root / "cross-probe-connectivity-init-order.log").read_text(encoding="utf-8")
+                self.assertIn("stage=after-eeschema-native-ui-ready-before-pcb-launch|exit_code=0", order_log)
+                self.assertIn("live-api-netlist-probe|present=1", order_log)
                 validate_netlist.assert_called_once_with(
                     Path("/workspace/fixture.kicad_sch"),
                     root / "cross-probe-schematic.net",
