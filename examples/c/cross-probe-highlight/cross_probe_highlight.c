@@ -48,14 +48,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
  * The API does not change selection or mark the document modified.
  */
 
-static void on_editor_reset(uint32_t editor_kind)
-{
-    (void)editor_kind;
-}
+static void on_editor_reset(uint32_t editor_kind) { (void)editor_kind; }
 
-static void shutdown_extension(void)
-{
-    g_host = NULL;
-}
+static void shutdown_extension(void) { g_host = NULL; }
 
 KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, on_editor_reset, shutdown_extension);

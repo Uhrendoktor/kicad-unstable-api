@@ -199,13 +199,13 @@ int initialize(const KUA_HostApi* host)
         !host->graphics->overlay_arc || !host->graphics->overlay_polygon || !host->graphics->overlay_polyline ||
         !host->graphics->overlay_bitmap_text || !host->graphics->ui_view_set_layer_visible ||
         !host->graphics->ui_view_set_layer_display_only || !host->editor->ui_document_get_path ||
-        !host->editor->ui_document_get_identity || !host->editor->ui_document_get_item_class || !host->editor->ui_cross_probe_highlight_net ||
-        !host->editor->ui_document_is_modified || !host->editor->ui_selection_set_item_selected ||
-        !host->editor->ui_selection_clear || !host->graphics->ui_view_set_scale ||
-        !host->graphics->ui_view_set_center || !host->graphics->ui_canvas_input_subscribe ||
-        !host->graphics->ui_canvas_input_unsubscribe || !host->editor->ui_action_get_count ||
-        !host->editor->ui_action_get_descriptor || !host->properties->ui_property_grid_bind_changing_event ||
-        !host->editor->ui_symbol_editor_open) {
+        !host->editor->ui_document_get_identity || !host->editor->ui_document_get_item_class ||
+        !host->editor->ui_cross_probe_highlight_net || !host->editor->ui_document_is_modified ||
+        !host->editor->ui_selection_set_item_selected || !host->editor->ui_selection_clear ||
+        !host->graphics->ui_view_set_scale || !host->graphics->ui_view_set_center ||
+        !host->graphics->ui_canvas_input_subscribe || !host->graphics->ui_canvas_input_unsubscribe ||
+        !host->editor->ui_action_get_count || !host->editor->ui_action_get_descriptor ||
+        !host->properties->ui_property_grid_bind_changing_event || !host->editor->ui_symbol_editor_open) {
         record("initialize-rejected", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN),
                "invalid-host-api-descriptor");
         return 0;
@@ -355,7 +355,8 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
 
         wxWindow* window = weak_frame_.get();
         auto& state = runtime();
-        if (!window || window->IsBeingDeleted() || !state.host || !state.host->windows || !state.host->windows->ui_window_get_handle || !state.host->editor ||
+        if (!window || window->IsBeingDeleted() || !state.host || !state.host->windows ||
+            !state.host->windows->ui_window_get_handle || !state.host->editor ||
             !state.host->editor->ui_cross_probe_highlight_net || !state.host->editor->ui_selection_get_count ||
             !state.host->editor->ui_document_is_modified) {
             fail("editor-or-host-unavailable");
@@ -377,7 +378,8 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
             }
 
             if (editor_kind_ == KUA_EDITOR_SCHEMATIC) {
-                const int32_t dispatched = state.host->editor->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                const int32_t dispatched =
+                    state.host->editor->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
                 if (dispatched == 1) {
                     record("cross-probe-forward-highlight-dispatched", editor_kind_, "result=1");
                     phase_ = 1;
@@ -393,7 +395,8 @@ class KuaSmokeCrossProbeTimer final : public wxTimer
                 }
 
                 record("cross-probe-forward-highlight-observed", editor_kind_, "net=KUA_XPROBE_NET");
-                const int32_t dispatched = state.host->editor->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
+                const int32_t dispatched =
+                    state.host->editor->ui_cross_probe_highlight_net(frame_handle, kCrossProbeSmokeNet);
                 if (dispatched == 1) {
                     record("cross-probe-reverse-highlight-dispatched", editor_kind_, "result=1");
                     phase_ = 1;
@@ -563,14 +566,12 @@ void run_window_smoke_now(const KUA_EditorContext* context)
     // domains; all acceptance evidence comes from native editor behavior.
     // domains create, float, or destroy AUI panes and auxiliary windows.
     const char* paired_cross_probe_value = std::getenv("KUA_SMOKE_PAIRED_CROSS_PROBE");
-    const bool paired_cross_probe_mode =
-        paired_cross_probe_value && std::strcmp(paired_cross_probe_value, "1") == 0;
+    const bool paired_cross_probe_mode = paired_cross_probe_value && std::strcmp(paired_cross_probe_value, "1") == 0;
     const bool skip_pcb_modal_properties = paired_cross_probe_mode && context->editor_kind == KUA_EDITOR_PCB;
     ModalPropertiesSmokeResult modal{};
     if (skip_pcb_modal_properties) {
         // A second editor process can steal platform double-click focus from PCB Editor under Xvfb.
-        record("modal-properties-skipped", context->editor_kind,
-               "reason=paired-cross-probe-pcb-foreground-conflict");
+        record("modal-properties-skipped", context->editor_kind, "reason=paired-cross-probe-pcb-foreground-conflict");
     } else {
         modal = run_modal_properties_smoke(state, context, document_view.frame_window);
     }

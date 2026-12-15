@@ -2449,8 +2449,7 @@ bool smoke_logging_enabled() { return std::getenv("KUA_SMOKE_LOG") != nullptr; }
 
 void log_runtime_message(int level, const char* message) { log_message(level, message); }
 
-void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway,
-                                  bool standalone)
+void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* program, KIWAY* kiway, bool standalone)
 {
     if (window && is_primary_editor_frame(class_id)) {
         window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
