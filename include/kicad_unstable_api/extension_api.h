@@ -938,6 +938,7 @@ typedef struct KUA_EditorApi
      * @return Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is
      * valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the
      * GUI thread.
+          * @example examples/c/action-inventory/action_inventory.c
      */
     int32_t (*ui_action_get_count)(uint64_t editor_frame);
     /**
