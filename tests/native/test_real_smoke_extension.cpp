@@ -290,8 +290,8 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
     record(frame_window_valid ? "window" : "native-ui-failed", context->editor_kind, details);
     record(hierarchy_paths_valid ? "sheet-path-control-ready" : "sheet-path-control-failed", context->editor_kind,
            details);
-    record(hierarchy_paths_valid && frame_window_valid ? "native-ui-ready" : "native-ui-failed",
-           context->editor_kind, details);
+    record(hierarchy_paths_valid && frame_window_valid ? "native-ui-ready" : "native-ui-failed", context->editor_kind,
+           details);
 
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
     if (hierarchy_paths_valid && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
