@@ -727,10 +727,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             }
         }
 
-        // Two different sheet symbols load one child screen, which contains one
-        // nested sheet symbol. Both full nested instances must remain distinct too.
-        shared_sheet_hierarchy_fixture_ok = native_sheet_paths.size() == 5 && root_path_count == 1 &&
-                                            shared_child_path_count == 2 && nested_child_path_count == 2 &&
+        // Two different sheet symbols load one child screen, which contains two nested
+        // sheet symbols that each resolve to the same nested screen under both parent paths.
+        shared_sheet_hierarchy_fixture_ok = native_sheet_paths.size() == 7 && root_path_count == 1 &&
+                                            shared_child_path_count == 2 && nested_child_path_count == 4 &&
                                             shared_child_screen && shared_child_screen_matches && nested_child_screen &&
                                             nested_child_screen_matches;
 

@@ -10,11 +10,12 @@ ROOT = Path(__file__).resolve().parents[1] / "tests" / "fixtures"
 ROOT_UUID = "776ab682-a66a-485f-8b01-1127e87612ac"
 CHILD_A_UUID = "11111111-1111-4111-8111-111111111111"
 CHILD_B_UUID = "22222222-2222-4222-8222-222222222222"
-NESTED_UUID = "44444444-4444-4444-8444-444444444444"
+NESTED_A_UUID = "0203a5e0-a22b-467e-bbd1-13728dd7050e"
+NESTED_B_UUID = "efd6cf1d-46e4-43a3-833d-ac2e75973904"
 
 
 class SchematicSheetPathFixtureTests(unittest.TestCase):
-    def test_two_sheet_instances_share_one_child_file_and_have_one_nested_child(self) -> None:
+    def test_two_sheet_instances_share_a_child_screen_with_two_shared_nested_screens(self) -> None:
         root = (ROOT / "modal_properties_smoke.kicad_sch").read_text(encoding="utf-8")
         shared = (ROOT / "sheet_path_shared.kicad_sch").read_text(encoding="utf-8")
         nested = (ROOT / "sheet_path_nested.kicad_sch").read_text(encoding="utf-8")
@@ -27,19 +28,28 @@ class SchematicSheetPathFixtureTests(unittest.TestCase):
         self.assertIn(f'(path "/{ROOT_UUID}" (page "4"))', root)
 
         nested_file = '(property "Sheetfile" "sheet_path_nested.kicad_sch"'
-        self.assertEqual(shared.count(nested_file), 1)
-        self.assertIn(f'(uuid "{NESTED_UUID}")', shared)
-        self.assertIn(f'(path "/{ROOT_UUID}/{CHILD_A_UUID}" (page "3"))', shared)
-        self.assertIn(f'(path "/{ROOT_UUID}/{CHILD_B_UUID}" (page "5"))', shared)
+        self.assertEqual(shared.count(nested_file), 2)
+        self.assertIn(f'(uuid "{NESTED_A_UUID}")', shared)
+        self.assertIn(f'(uuid "{NESTED_B_UUID}")', shared)
 
-        # KiCad stores the sheet_instances block only for root-instance screens.
-        # The child files are format 20220904, whose parser prepends the root UUID
-        # to any child-level sheet_instances paths; those paths are kept instead
-        # in the parent's (instances) sections above.
+        expected_nested_paths = (
+            f'(path "/{ROOT_UUID}/{CHILD_A_UUID}/{NESTED_A_UUID}"',
+            f'(path "/{ROOT_UUID}/{CHILD_B_UUID}/{NESTED_A_UUID}"',
+            f'(path "/{ROOT_UUID}/{CHILD_A_UUID}/{NESTED_B_UUID}"',
+            f'(path "/{ROOT_UUID}/{CHILD_B_UUID}/{NESTED_B_UUID}"',
+        )
+        for path in expected_nested_paths:
+            with self.subTest(path=path):
+                self.assertIn(path, nested)
+
+        # Adapted from KiCad's issue10926 shared-screen regression fixture at source
+        # SHA b7066f886375b186ca8fa469de3a6382f6bba400. It keeps two top-level
+        # instances of one screen, whose two nested sheet symbols both reference
+        # one further shared screen. The project root above retains KUA's
+        # modal-properties symbols used by the rest of the live smoke.
         self.assertIn('(sheet_instances', root)
         self.assertNotIn('(sheet_instances', shared)
         self.assertNotIn('(sheet_instances', nested)
-        self.assertIn(f'(uuid "55555555-5555-4555-8555-555555555555")', nested)
 
 
 if __name__ == "__main__":
