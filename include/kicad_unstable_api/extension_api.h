@@ -3245,8 +3245,8 @@ typedef struct KUA_HostApi
      * @param buffer Caller-owned UTF-8 output buffer, or NULL for a length query.
      * @param capacity Buffer capacity in bytes, including the terminating NUL.
      * @return Returns the required raw UTF-8 byte length when field_found=1, including zero for an empty stored
-     * field; a NULL buffer with zero capacity is a valid length query and a supplied buffer is NUL-terminated and
-     * truncated to capacity minus one. Returns 0 with field_found=0 when the item or requested built-in field is
+     * field; a NULL buffer with zero capacity is a valid length query and a supplied buffer is NUL-terminated/truncated
+     * to capacity minus one. Returns 0 with field_found=0 when the item or requested built-in field is
      * missing or the item is not a supported symbol/footprint. Returns -1 for invalid arguments/kind/UUID, foreign
      * document/sheet, invalid frame, overlapping outputs, or wrong thread; errors leave outputs unchanged.
      */
