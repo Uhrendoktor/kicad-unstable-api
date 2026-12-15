@@ -465,11 +465,16 @@ Remaining editor/document work:
   native pointer. `ui_document_get_item_bounds(frame, document_uuid, sheet_path, item_uuid, has_bounds, left, top,
   right, bottom)` independently copies the item's native `BOX2I` bounds in world-space IU; it does not require the
   item to be selected and does not change selection, view or document state. Uninitialized geometry is reported
-  through `has_bounds=0` and zero coordinates. **Native KIAPI read operations already exist**: Eeschema and PCB
-  handlers implement type-filtered `GetItems` and identity-based `GetItemsById`; Eeschema also returns a typed
-  `GetSchematicHierarchy` response. KUA still lacks broad C DTO wrappers for those responses, and KIAPI's
-  `google.protobuf.Any` item values do not constitute a generic field/property API. Field access, KUA item enumeration
-  and hierarchy snapshots remain open.
+  through `has_bounds=0` and zero coordinates. `ui_document_get_builtin_field_value(frame, document_uuid,
+  sheet_path, item_uuid, field_kind, field_found, buffer, capacity)` reads one of five KUA-owned built-in field kinds
+  from a placed `SCH_SYMBOL` or PCB `FOOTPRINT`, returning copied raw UTF-8 stored text and a separate found flag.
+  It does not invoke sheet-instance/variant-resolved getters or expose custom field names. Reference, Value, Datasheet
+  and Description are available on both item types; Footprint is a stored `SCH_SYMBOL` field only because a PCB
+  footprint library identifier is metadata, not a `PCB_FIELD`. **Native KIAPI read operations already exist**:
+  Eeschema and PCB handlers implement type-filtered `GetItems` and identity-based `GetItemsById`; Eeschema also
+  returns a typed `GetSchematicHierarchy` response. KUA still lacks broad C DTO wrappers for those responses, and
+  KIAPI's `google.protobuf.Any` item values do not constitute a generic field/property API. Arbitrary custom-field
+  enumeration/updates, KUA item enumeration and full hierarchy snapshots remain open.
 
 - `Editor.GetContext/GetActiveDocument/GetActiveTool/Activate()`
 - `Document.GetIdentity/GetPath/GetKind/GetProject/GetModifiedState(document)`
