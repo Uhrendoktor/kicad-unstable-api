@@ -2201,6 +2201,7 @@ KUA_HostApi make_host_api_internal()
         api.ui_document_get_item_class = &kua::proxy_internal::ui_document_get_item_class;
         api.ui_action_get_count = &ui_action_get_count;
         api.ui_action_get_descriptor = &ui_action_get_descriptor;
+        api.ui_document_get_item_bounds = &kua::proxy_internal::ui_document_get_item_bounds;
         return api;
     }();
 
@@ -2390,6 +2391,7 @@ KUA_HostApi make_host_api_internal()
         api.ui_view_fit_bounds = &kua::proxy_internal::ui_view_fit_bounds;
         api.ui_canvas_input_subscribe = &ui_canvas_input_subscribe;
         api.ui_canvas_input_unsubscribe = &ui_canvas_input_unsubscribe;
+        api.ui_canvas_query_unique_item_candidate = &kua::proxy_internal::ui_canvas_query_unique_item_candidate;
         return api;
     }();
 
