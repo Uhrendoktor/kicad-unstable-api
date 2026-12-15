@@ -3185,7 +3185,8 @@ typedef struct KUA_HostApi
      * native BOX2I is not initialized: has_bounds is then 0 and all four coordinates are written as zero. When
      * geometry is available, has_bounds is 1 and the four coordinates are copied from GetBoundingBox(). A
      * well-formed UUID not found in the active scope returns 0 without modifying any output. The output ranges must
-     * not overlap. All errors return -1 without modifying outputs. Calls are synchronous on the owning editor GUI thread.
+     * not overlap. All errors return -1 without modifying outputs. Calls are synchronous on the owning editor GUI
+     * thread.
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
      * @param document_uuid Root schematic or board UUID for the document being queried.
      * @param sheet_path Full active Eeschema sheet-instance path, or an empty string for PCB Editor.
@@ -3200,8 +3201,8 @@ typedef struct KUA_HostApi
      * (no writes).
      */
     int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
-                                          const char* item_uuid, int32_t* has_bounds, double* left, double* top,
-                                          double* right, double* bottom);
+                                           const char* item_uuid, int32_t* has_bounds, double* left, double* top,
+                                           double* right, double* bottom);
 } KUA_HostApi;
 
 /**
