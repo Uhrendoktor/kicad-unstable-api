@@ -21,6 +21,12 @@ A small C11 example of multi-item view framing is available at [selection-framin
 
 The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
 
+## C examples
+
+The [C11 action inventory example](../../examples/c/action-inventory/README.md) demonstrates
+read-only enumeration of native action descriptors through the Editor capability. It does not
+dispatch commands or mutate native toolbars.
+
 ## C++ and wxWidgets
 
 C++ extensions use the same KUA C capability ABI for KiCad functionality. The
