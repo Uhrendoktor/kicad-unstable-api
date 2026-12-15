@@ -1213,6 +1213,54 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     if (!find_editor_view(editor_frame_handle, &view))
         return -1;
 
+    // EDA_ITEM's RTTI is not exported by the native KIFACE modules. Build the
+    // valid model-item set from the active document, then match VIEW_ITEM base
+    // addresses against those known EDA_ITEM objects instead of dynamic_cast.
+    std::vector<const EDA_ITEM*> document_items;
+    const auto append_document_item = [&document_items](const EDA_ITEM* item) {
+        if (item && std::find(document_items.begin(), document_items.end(), item) == document_items.end())
+            document_items.push_back(item);
+    };
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
+    BOARD* board = pcb_frame->GetBoard();
+    if (!board)
+        return -1;
+
+    const auto collect_board_range = [&append_document_item](const auto& items) {
+        for (BOARD_ITEM* candidate : items) {
+            if (!candidate)
+                continue;
+
+            append_document_item(candidate);
+            candidate->RunOnChildren(
+                [&append_document_item](BOARD_ITEM* child) { append_document_item(child); },
+                RECURSE_MODE::RECURSE);
+        }
+    };
+
+    collect_board_range(board->Drawings());
+    collect_board_range(board->Footprints());
+    collect_board_range(board->Tracks());
+    collect_board_range(board->Zones());
+    collect_board_range(board->Groups());
+#else
+    auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    if (!schematic_screen)
+        return -1;
+
+    for (SCH_ITEM* candidate : schematic_screen->Items().OfType(SCH_LOCATE_ANY_T)) {
+        if (!candidate)
+            continue;
+
+        append_document_item(candidate);
+        candidate->RunOnChildren(
+            [&append_document_item](SCH_ITEM* child) { append_document_item(child); },
+            RECURSE_MODE::RECURSE);
+    }
+#endif
+
     std::vector<KIGFX::VIEW::LAYER_ITEM_PAIR> native_candidates;
     view->Query(query_bounds, native_candidates);
 
@@ -1222,8 +1270,16 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     unique_hit_layers.reserve(native_candidates.size());
 
     for (const KIGFX::VIEW::LAYER_ITEM_PAIR& native_candidate : native_candidates) {
-        const EDA_ITEM* item = dynamic_cast<const EDA_ITEM*>(native_candidate.first);
-        if (!item || std::find(unique_hits.begin(), unique_hits.end(), item) != unique_hits.end())
+        const auto model_item = std::find_if(
+            document_items.begin(), document_items.end(),
+            [&native_candidate](const EDA_ITEM* item) {
+                return static_cast<const KIGFX::VIEW_ITEM*>(item) == native_candidate.first;
+            });
+        if (model_item == document_items.end())
+            continue;
+
+        const EDA_ITEM* item = *model_item;
+        if (std::find(unique_hits.begin(), unique_hits.end(), item) != unique_hits.end())
             continue;
 
         if (item->HitTest(point, accuracy_iu)) {
