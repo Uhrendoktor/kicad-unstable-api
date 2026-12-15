@@ -20,7 +20,7 @@ class WxBuildConfigExporterTests(unittest.TestCase):
         )
         self.assertEqual(
             parsed["include_dirs"],
-            ["/usr/include/wx-3.2", "/opt/wx/include"],
+            [str(Path("/usr/include/wx-3.2").resolve()), str(Path("/opt/wx/include").resolve())],
         )
         self.assertEqual(parsed["definitions"], ["__WXGTK__", "wxUSE_UNICODE=1"])
         self.assertEqual(parsed["options"], ["-pthread", "-fvisibility=hidden"])
@@ -30,7 +30,7 @@ class WxBuildConfigExporterTests(unittest.TestCase):
             "-L/usr/lib/wx -lwx_gtk3u_core-3.2 -lwx_baseu-3.2 "
             "-pthread -Wl,-rpath,/usr/lib/wx"
         )
-        self.assertEqual(parsed["library_dirs"], ["/usr/lib/wx"])
+        self.assertEqual(parsed["library_dirs"], [str(Path("/usr/lib/wx").resolve())])
         self.assertEqual(parsed["libraries"], ["wx_gtk3u_core-3.2", "wx_baseu-3.2"])
         self.assertEqual(parsed["options"], ["-pthread", "-Wl,-rpath,/usr/lib/wx"])
 
@@ -81,13 +81,13 @@ class WxBuildConfigExporterTests(unittest.TestCase):
                     return "g++ (GCC) 13.3.0"
                 if command[0] == str(compiler) and command[1] == "-dumpmachine":
                     return "x86_64-linux-gnu"
-                if command[0] == str(wx_config) and command[1] == "--version":
+                if Path(command[0]).resolve() == wx_config.resolve() and command[1] == "--version":
                     return "3.2.6"
-                if command[0] == str(wx_config) and command[1] == "--selected-config":
+                if Path(command[0]).resolve() == wx_config.resolve() and command[1] == "--selected-config":
                     return "gtk3-unicode-3.2"
-                if command[0] == str(wx_config) and command[1] == "--cxxflags":
+                if Path(command[0]).resolve() == wx_config.resolve() and command[1] == "--cxxflags":
                     return f"-I{wx_include} -D__WXGTK__ -DwxUSE_UNICODE=1 -pthread"
-                if command[0] == str(wx_config) and command[1] == "--libs":
+                if Path(command[0]).resolve() == wx_config.resolve() and command[1] == "--libs":
                     return f"-L{library_dir} -lwx_gtk3u_core-3.2 -pthread"
                 raise AssertionError(f"Unexpected command: {command}")
 
@@ -153,13 +153,13 @@ class WxBuildConfigExporterTests(unittest.TestCase):
                     return "g++ (GCC) 13.3.0"
                 if command[0] == str(compiler) and command[1] == "-dumpmachine":
                     return "x86_64-linux-gnu"
-                if command[0] == str(wx_config) and command[1] == "--version":
+                if Path(command[0]).resolve() == wx_config.resolve() and command[1] == "--version":
                     return "3.2.6"
-                if command[0] == str(wx_config) and command[1] == "--selected-config":
+                if Path(command[0]).resolve() == wx_config.resolve() and command[1] == "--selected-config":
                     return "gtk3-unicode-3.2"
-                if command[0] == str(wx_config) and command[1] == "--cxxflags":
+                if Path(command[0]).resolve() == wx_config.resolve() and command[1] == "--cxxflags":
                     return f"-I{other_include} -D__WXGTK__"
-                if command[0] == str(wx_config) and command[1] == "--libs":
+                if Path(command[0]).resolve() == wx_config.resolve() and command[1] == "--libs":
                     return f"-L{library_dir} -lwx_gtk3u_core-3.2"
                 raise AssertionError(f"Unexpected command: {command}")
 
