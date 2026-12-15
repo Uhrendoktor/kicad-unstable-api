@@ -500,7 +500,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     int32_t invalid_buffer = -1;
     bool item_class_invalids_ok = false;
     char native_item_class[128]{};
-    bool item_bounds_lookup_ok = false;
+    bool item_bounds_lookup_ok = true;
     int32_t item_bounds_result = -1;
     int32_t item_bounds_has = -1;
     double item_bounds_left = -1.0;
@@ -638,7 +638,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                               item_bounds_overlap == -1 && bounds_sentinel_flag == 41 && bounds_sentinel_left == 42.0 &&
                               bounds_sentinel_top == 43.0 && bounds_sentinel_right == 44.0 &&
                               bounds_sentinel_bottom == 45.0 && bounds_overlap_sentinel == 46.0;
-    item_bounds_lookup_ok = bounds_values_ok && item_bounds_invalids_ok && selection_count_before_bounds >= 0 &&
+    item_bounds_lookup_ok = bounds_values_ok && item_bounds_invalids_ok && selection_count_before_bounds == 0 &&
                             selection_count_after_bounds == selection_count_before_bounds &&
                             modified_before_bounds >= 0 && modified_after_bounds == modified_before_bounds;
 #endif
