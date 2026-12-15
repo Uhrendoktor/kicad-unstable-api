@@ -134,6 +134,8 @@ This section is normative for the integer result returned by each listed host-ta
 | Host-table member | Exact result semantics |
 | --- | --- |
 | `host->ui_document_get_item_bounds` | Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing `has_bounds` and all four world-space IU coordinates; a missing/uninitialized `BOX2I` is represented by `has_bounds=0` and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs. Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping output storage, or a calling-thread violation; no output is modified on error. |
+| `host->ui_schematic_get_sheet_path_count` | Returns 1 and writes count on success, or -1 for null/invalid arguments, a mismatched document, unavailable frame, PCB Editor, or a calling-thread violation; on -1, count is untouched. |
+| `host->ui_schematic_get_sheet_path_at` | Returns the required UTF-8 byte length excluding NUL, 0 for an out-of-range index without modifying the buffer, or -1 for null/invalid arguments, a mismatched document, unavailable frame, PCB Editor, or a calling-thread violation. |
 
 
 ### Selection mutation returning `1`, `0` or `-1`
@@ -487,8 +489,6 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_document_get_identity` | Copy the active root schematic/board UUID even when the editor selection is empty; pair it with the editor-frame handle to distinguish open document contexts. |
 | `host->ui_document_is_modified` | Return 1 when the active document is modified and 0 when it is clean. |
 | `host->ui_schematic_get_current_sheet_path` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query. Returns `-1` for invalid buffers/handles, non-schematic editors, missing or ambiguous sheet-instance paths, or a wrong-thread call. |
-| `host->ui_schematic_get_sheet_path_count` | Returns 1 and writes the number of full native sheet-instance paths in the matching active schematic. Returns -1 for null/invalid arguments, a mismatched document, unavailable frame, PCB Editor or wrong thread; the count is untouched on error. |
-| `host->ui_schematic_get_sheet_path_at` | Returns the required UTF-8 byte length excluding NUL and copies a truncated NUL-terminated path when a buffer is supplied; null/zero is a valid length query. Returns 0 for an out-of-range index without modifying the buffer, or -1 for invalid arguments, mismatched document, unavailable frame, PCB Editor or wrong thread. |
 | `host->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
 | `host->ui_selection_get_count` | Return the active native selection count. |
 | `host->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
