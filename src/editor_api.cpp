@@ -753,6 +753,117 @@ int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* do
     return 1;
 }
 
+
+int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const char* document_uuid,
+                                            const char* sheet_path, const char* item_uuid, uint32_t field_kind,
+                                            int32_t* field_found, char* buffer, uint32_t capacity)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid || !field_found ||
+        (!buffer && capacity != 0))
+        return -1;
+
+    if (detail::output_ranges_overlap(field_found, sizeof(*field_found), buffer, capacity))
+        return -1;
+
+    FIELD_T native_field = FIELD_T::USER;
+    switch (field_kind) {
+    case KUA_UI_DOCUMENT_FIELD_REFERENCE:
+        native_field = FIELD_T::REFERENCE;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_VALUE:
+        native_field = FIELD_T::VALUE;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_FOOTPRINT:
+        native_field = FIELD_T::FOOTPRINT;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_DATASHEET:
+        native_field = FIELD_T::DATASHEET;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_DESCRIPTION:
+        native_field = FIELD_T::DESCRIPTION;
+        break;
+    default:
+        return -1;
+    }
+
+    const wxString item_uuid_text = wxString::FromUTF8(item_uuid);
+    if (!KIID::SniffTest(item_uuid_text))
+        return -1;
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return -1;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (sheet_path[0] != '\0')
+        return -1;
+#else
+    if (sheet_path[0] == '\0')
+        return -1;
+
+    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
+    const KIID_PATH requested_path(sheet_path_text);
+    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
+        return -1;
+#endif
+
+    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
+    if (!item) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const wxString* native_text = nullptr;
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (item->Type() != PCB_FOOTPRINT_T) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const auto* footprint = static_cast<const FOOTPRINT*>(item);
+    for (const PCB_FIELD* field : footprint->GetFields()) {
+        if (field && field->GetId() == native_field) {
+            // Call the inline EDA_TEXT getter only. PCB_FIELD name/metadata helpers
+            // are KIFACE-private and are intentionally not imported by the proxy.
+            native_text = &field->EDA_TEXT::GetText();
+            break;
+        }
+    }
+#else
+    if (item->Type() != SCH_SYMBOL_T) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const auto* symbol = static_cast<const SCH_SYMBOL*>(item);
+    for (const SCH_FIELD& field : symbol->GetFields()) {
+        if (field.GetId() == native_field) {
+            // The raw stored EDA_TEXT value is inline/callable. Path- and variant-
+            // resolved SCH_FIELD accessors are KIFACE-private and are not called here.
+            native_text = &field.EDA_TEXT::GetText();
+            break;
+        }
+    }
+#endif
+
+    if (!native_text) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const int32_t required = detail::write_utf8_with_length(*native_text, buffer, capacity);
+    if (required < 0)
+        return -1;
+
+    *field_found = 1;
+    return required;
+}
 int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
 {
     if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
