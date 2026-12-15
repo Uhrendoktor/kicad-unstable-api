@@ -130,6 +130,7 @@ struct DocumentViewResult
     bool selection_ok{};
     bool document_ops_ok{};
     bool document_summary_ok{};
+    bool document_builtin_field_value_ok{};
     bool view_coordinates_ok{};
     bool view_invalids_ok{};
     bool view_state_ok{};
