@@ -54,6 +54,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     uint32_t tagged_view_candidate_count = 0;
     uint32_t native_hit_test_count = 0;
     // These counters identify which stage rejected a positive geometry point.
+    uint32_t direct_model_hit_count = 0;
     uint32_t sampled_point_count = 0;
     KIGFX::VIEW* native_view = context ? static_cast<KIGFX::VIEW*>(context->view) : nullptr;
     auto add_item = [&model_items](const EDA_ITEM* item) {
@@ -184,6 +185,10 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 
                     const VECTOR2I point(static_cast<int32_t>(sample_x), static_cast<int32_t>(sample_y));
                     ++sampled_point_count;
+                    for (const EDA_ITEM* model_item : model_items) {
+                        if (model_item && model_item->HitTest(point, 2))
+                            ++direct_model_hit_count;
+                    }
                     std::vector<const EDA_ITEM*> expected_hits;
                     std::vector<int32_t> expected_layers;
                     if (!collect_hits(point, 2, &expected_hits, &expected_layers) || expected_hits.empty())
@@ -322,11 +327,12 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     char diagnostic[768]{};
     std::snprintf(diagnostic, sizeof(diagnostic),
                   "unique=%d|no_hit=%d|ambiguous_no_write=%d|ambiguous_required=%d|invalids=%d|candidate_count=%u|"
-                  "model_items=%u|samples=%u|view_queries=%u|view_candidates=%u|tagged_candidates=%u|hit_tests=%u",
+                  "model_items=%u|samples=%u|direct_hits=%u|view_queries=%u|view_candidates=%u|tagged_candidates=%u|"
+                  "hit_tests=%u",
                   unique_query_ok ? 1 : 0, no_hit_ok ? 1 : 0, ambiguous_no_write_ok ? 1 : 0, ambiguous_required ? 1 : 0,
                   invalid_inputs_ok ? 1 : 0, expected_candidates, static_cast<uint32_t>(model_items.size()),
-                  sampled_point_count, view_query_count, view_candidate_count, tagged_view_candidate_count,
-                  native_hit_test_count);
+                  sampled_point_count, direct_model_hit_count, view_query_count, view_candidate_count,
+                  tagged_view_candidate_count, native_hit_test_count);
     record(result ? "canvas-item-candidate-ready" : "canvas-item-candidate-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic);
     return result;
