@@ -27,6 +27,7 @@
 #include <sch_sheet_path.h>
 #include <view/view.h>
 #include <view/view_item.h>
+#include <view/view_item.h>
 #endif
 
 namespace kua::smoke
