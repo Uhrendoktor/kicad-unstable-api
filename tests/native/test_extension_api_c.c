@@ -95,9 +95,13 @@ static int32_t test_project_get_net_class_count(uint64_t editor_frame)
 
 static int32_t test_project_get_net_class_name(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity)
 {
-    const char* name = index == 0 ? "Default" : (index == 1 ? "KUA_Test" : NULL);
-    if (editor_frame != UINT64_C(0x1020304050607080) || name == NULL || (buffer == NULL && capacity != 0))
-        return name == NULL ? 0 : -1;
+    const char* name;
+    if (editor_frame != UINT64_C(0x1020304050607080) || (buffer == NULL && capacity != 0))
+        return -1;
+
+    name = index == 0 ? "Default" : (index == 1 ? "KUA_Test" : NULL);
+    if (name == NULL)
+        return 0;
 
     const size_t length = strlen(name);
     if (buffer != NULL && capacity != 0) {
