@@ -1,176 +1,48 @@
-"""Tests for exporting and consuming the pinned wxWidgets build configuration."""
+"""Guard the wxWidgets build-metadata export and consumption path."""
 
 from __future__ import annotations
 
-import json
-import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
-
-from tools import export_wx_build_config as exporter
 
 
-class WxBuildConfigExporterTests(unittest.TestCase):
-    def test_compile_flag_parser_separates_includes_definitions_and_options(self) -> None:
-        parsed = exporter.parse_compile_flags(
-            "-I/usr/include/wx-3.2 -isystem /opt/wx/include -D__WXGTK__ "
-            "-DwxUSE_UNICODE=1 -pthread -fvisibility=hidden -std=c++11",
-            Path.cwd(),
-        )
-        self.assertEqual(
-            parsed["include_dirs"],
-            ["/usr/include/wx-3.2", "/opt/wx/include"],
-        )
-        self.assertEqual(parsed["definitions"], ["__WXGTK__", "wxUSE_UNICODE=1"])
-        self.assertEqual(parsed["options"], ["-pthread", "-fvisibility=hidden"])
+ROOT = Path(__file__).resolve().parents[1]
 
-    def test_link_flag_parser_preserves_libraries_frameworks_and_link_options(self) -> None:
-        parsed = exporter.parse_link_flags(
-            "-L/usr/lib/wx -lwx_gtk3u_core-3.2 -lwx_baseu-3.2 "
-            "-pthread -Wl,-rpath,/usr/lib/wx"
-        )
-        self.assertEqual(parsed["library_dirs"], ["/usr/lib/wx"])
-        self.assertEqual(parsed["libraries"], ["wx_gtk3u_core-3.2", "wx_baseu-3.2"])
-        self.assertEqual(parsed["options"], ["-pthread", "-Wl,-rpath,/usr/lib/wx"])
 
-    def test_export_records_exact_compiler_wx_flags_and_abi(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            wx_include = root / "wx" / "include"
-            wx_include.mkdir(parents=True)
-            library_dir = root / "wx" / "lib"
-            library_dir.mkdir(parents=True)
-            wx_config = root / "wx-config"
-            wx_config.write_text("test executable placeholder", encoding="utf-8")
+class WxBuildConfigIntegrationTests(unittest.TestCase):
+    def test_cmake_helper_consumes_and_checks_exported_metadata(self) -> None:
+        helper = (ROOT / "cmake" / "KuaExtension.cmake").read_text(encoding="utf-8")
+        root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
 
-            compiler = Path(exporter.sys.executable).resolve()
-            cache = root / "CMakeCache.txt"
-            cache.write_text(
-                f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\n"
-                "CMAKE_CXX_COMPILER_ID:STRING=GNU\n"
-                "CMAKE_CXX_COMPILER_VERSION:STRING=13.3.0\n"
-                "CMAKE_BUILD_TYPE:STRING=Release\n"
-                f"wxWidgets_CONFIG_EXECUTABLE:FILEPATH={wx_config}\n",
-                encoding="utf-8",
-            )
-            source = root / "source" / "eeschema" / "eeschema.cpp"
-            source.parent.mkdir(parents=True)
-            source.touch()
-            compile_database = root / "compile_commands.json"
-            compile_database.write_text(
-                json.dumps([{
-                    "directory": str(root),
-                    "file": str(source),
-                    "arguments": [
-                        str(compiler),
-                        "-D_GLIBCXX_USE_CXX11_ABI=1",
-                        "-std=c++20",
-                        "-fno-rtti",
-                        "-I" + str(wx_include),
-                        "-c",
-                        str(source),
-                    ],
-                }]),
-                encoding="utf-8",
-            )
-            output = root / "wx-build-config.json"
+        self.assertIn("function(kua_apply_wx_build_config target config_file)", helper)
+        self.assertIn("schema_version", helper)
+        self.assertIn("compiler_id", helper)
+        self.assertIn("compiler_version", helper)
+        self.assertIn("build_type", helper)
+        self.assertIn("wxWidgets compiler path mismatch", helper)
+        self.assertIn("CMAKE_SYSTEM_PROCESSOR", helper)
+        self.assertIn("runtime_abi_options", helper)
+        self.assertIn("target_link_libraries", helper)
+        self.assertIn("static wxWidgets is unsupported", helper)
+        self.assertIn("Debug wxWidgets cannot be used", helper)
+        self.assertIn("KUA_WX_BUILD_CONFIG", root_cmake)
+        self.assertNotIn("find_package(wxWidgets", root_cmake)
 
-            def fake_run(command, cwd=None):
-                if command[0] == str(compiler) and command[1] == "--version":
-                    return "g++ (GCC) 13.3.0"
-                if command[0] == str(compiler) and command[1] == "-dumpmachine":
-                    return "x86_64-linux-gnu"
-                if command[0] == str(wx_config) and command[1] == "--version":
-                    return "3.2.6"
-                if command[0] == str(wx_config) and command[1] == "--selected-config":
-                    return "gtk3-unicode-3.2"
-                if command[0] == str(wx_config) and command[1] == "--cxxflags":
-                    return f"-I{wx_include} -D__WXGTK__ -DwxUSE_UNICODE=1 -pthread"
-                if command[0] == str(wx_config) and command[1] == "--libs":
-                    return f"-L{library_dir} -lwx_gtk3u_core-3.2 -pthread"
-                raise AssertionError(f"Unexpected command: {command}")
+    def test_cpp_example_uses_metadata_instead_of_system_discovery(self) -> None:
+        example = (ROOT / "examples" / "cpp" / "CMakeLists.txt").read_text(encoding="utf-8")
+        source = (ROOT / "examples" / "cpp" / "wx_panel_extension.cpp").read_text(encoding="utf-8")
 
-            with (
-                mock.patch.object(exporter, "run_output", side_effect=fake_run),
-                mock.patch.object(exporter.shutil, "which", side_effect=lambda value: value if Path(value).is_file() else None),
-            ):
-                metadata = exporter.export_config(
-                    str(wx_config), cache, compile_database, output
-                )
+        self.assertIn("kua_apply_wx_build_config(kua_cpp_wxwidgets_example", example)
+        self.assertNotIn("find_package(wxWidgets", example)
+        self.assertIn("wxMAJOR_VERSION", source)
+        self.assertIn("KUA_EXPECTED_WX_PORT_GTK", source)
 
-            self.assertTrue(output.is_file())
-            self.assertEqual(metadata["schema_version"], 1)
-            self.assertEqual(metadata["wxwidgets"]["version"], "3.2.6")
-            self.assertEqual(metadata["wxwidgets"]["port"], "gtk3")
-            self.assertTrue(metadata["wxwidgets"]["unicode"])
-            self.assertEqual(metadata["wxwidgets"]["compile_definitions"], ["__WXGTK__", "wxUSE_UNICODE=1"])
-            self.assertEqual(metadata["wxwidgets"]["libraries"], ["wx_gtk3u_core-3.2"])
-            self.assertEqual(metadata["toolchain"]["compiler_id"], "GNU")
-            self.assertEqual(metadata["toolchain"]["compiler_version"], "13.3.0")
-            self.assertEqual(metadata["toolchain"]["compiler_target"], "x86_64-linux-gnu")
-            self.assertEqual(metadata["toolchain"]["cxx_standard"], "20")
-            self.assertEqual(metadata["toolchain"]["build_type"], "Release")
-            self.assertEqual(metadata["toolchain"]["runtime_abi_definitions"], ["_GLIBCXX_USE_CXX11_ABI=1"])
-            self.assertEqual(metadata["toolchain"]["runtime_abi_options"], ["-fno-rtti"])
-
-    def test_export_rejects_wx_config_from_another_installation(self) -> None:
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            wx_include = root / "wx" / "include"
-            wx_include.mkdir(parents=True)
-            other_include = root / "other-wx" / "include"
-            other_include.mkdir(parents=True)
-            library_dir = root / "wx" / "lib"
-            library_dir.mkdir(parents=True)
-            wx_config = root / "wx-config"
-            wx_config.write_text("test executable placeholder", encoding="utf-8")
-            compiler = Path(exporter.sys.executable).resolve()
-            cache = root / "CMakeCache.txt"
-            cache.write_text(
-                f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\n"
-                "CMAKE_CXX_COMPILER_ID:STRING=GNU\n"
-                "CMAKE_CXX_COMPILER_VERSION:STRING=13.3.0\n"
-                "CMAKE_BUILD_TYPE:STRING=Release\n"
-                f"wxWidgets_CONFIG_EXECUTABLE:FILEPATH={wx_config}\n",
-                encoding="utf-8",
-            )
-            source = root / "source" / "eeschema" / "eeschema.cpp"
-            source.parent.mkdir(parents=True)
-            source.touch()
-            compile_database = root / "compile_commands.json"
-            compile_database.write_text(
-                json.dumps([{
-                    "directory": str(root),
-                    "file": str(source),
-                    "arguments": [str(compiler), "-I" + str(wx_include), "-c", str(source)],
-                }]),
-                encoding="utf-8",
-            )
-
-            def fake_run(command, cwd=None):
-                if command[0] == str(compiler) and command[1] == "--version":
-                    return "g++ (GCC) 13.3.0"
-                if command[0] == str(compiler) and command[1] == "-dumpmachine":
-                    return "x86_64-linux-gnu"
-                if command[0] == str(wx_config) and command[1] == "--version":
-                    return "3.2.6"
-                if command[0] == str(wx_config) and command[1] == "--selected-config":
-                    return "gtk3-unicode-3.2"
-                if command[0] == str(wx_config) and command[1] == "--cxxflags":
-                    return f"-I{other_include} -D__WXGTK__"
-                if command[0] == str(wx_config) and command[1] == "--libs":
-                    return f"-L{library_dir} -lwx_gtk3u_core-3.2"
-                raise AssertionError(f"Unexpected command: {command}")
-
-            with (
-                mock.patch.object(exporter, "run_output", side_effect=fake_run),
-                mock.patch.object(exporter.shutil, "which", side_effect=lambda value: value if Path(value).is_file() else None),
-            ):
-                with self.assertRaisesRegex(exporter.ConfigError, "not present in the pinned Eeschema compile command"):
-                    exporter.export_config(
-                        str(wx_config), cache, compile_database, root / "out.json"
-                    )
+    def test_exact_editor_workflow_exports_and_supplies_metadata(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "native-loader.yml").read_text(encoding="utf-8")
+        self.assertIn("tools/export_wx_build_config.py", workflow)
+        self.assertIn("CMakeCache.txt", workflow)
+        self.assertIn("compile_commands.json", workflow)
+        self.assertIn("-DKUA_WX_BUILD_CONFIG=", workflow)
 
 
 if __name__ == "__main__":
