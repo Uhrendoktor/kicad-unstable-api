@@ -196,7 +196,7 @@ def make_link_command(
     runtime_paths = ["-Wl,-rpath,$ORIGIN/../common/gal"]
     if kiapi_library is not None:
         linked_libraries.append(str(kiapi_library))
-        relative_kiapi_dir = os.path.relpath(kiapi_library.parent, output_file.parent)
+        relative_kiapi_dir = Path(os.path.relpath(kiapi_library.parent, output_file.parent)).as_posix()
         runtime_paths.append(f"-Wl,-rpath,$ORIGIN/{relative_kiapi_dir}")
 
     return [
