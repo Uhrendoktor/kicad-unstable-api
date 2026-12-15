@@ -279,15 +279,19 @@ void run_sheet_path_control_smoke(const KUA_EditorContext* context)
 
     const bool hierarchy_paths_valid =
         paths_valid && paths.size() == 7 && depth_counts[1] == 1 && depth_counts[2] == 2 && depth_counts[3] == 4;
-    char details[320]{};
+    wxWindow* frame_window = context_window(state.host, context);
+    const bool frame_window_valid = frame_window && !frame_window->IsBeingDeleted();
+    char details[384]{};
     std::snprintf(details, sizeof(details),
-                  "document_identity=%d|count_result=%d|path_count=%u|unique_paths=%zu|"
+                  "frame=%d|document_identity=%d|count_result=%d|path_count=%u|unique_paths=%zu|"
                   "root_paths=%u|shared_child_paths=%u|nested_child_paths=%u",
-                  document_length == 36 ? 1 : 0, count_result, path_count, paths.size(), depth_counts[1],
-                  depth_counts[2], depth_counts[3]);
+                  frame_window_valid ? 1 : 0, document_length == 36 ? 1 : 0, count_result, path_count, paths.size(),
+                  depth_counts[1], depth_counts[2], depth_counts[3]);
+    record(frame_window_valid ? "window" : "native-ui-failed", context->editor_kind, details);
     record(hierarchy_paths_valid ? "sheet-path-control-ready" : "sheet-path-control-failed", context->editor_kind,
            details);
-    record(hierarchy_paths_valid ? "native-ui-ready" : "native-ui-failed", context->editor_kind, details);
+    record(hierarchy_paths_valid && frame_window_valid ? "native-ui-ready" : "native-ui-failed",
+           context->editor_kind, details);
 
     const char* graceful_exit = std::getenv("KUA_SMOKE_GRACEFUL_EXIT");
     if (hierarchy_paths_valid && graceful_exit && std::strcmp(graceful_exit, "1") == 0 && wxTheApp) {
@@ -956,8 +960,12 @@ class DeferredSmokeTimer final : public wxTimer
                     for (SCH_ITEM* nested_item : child_screen->Items().OfType(SCH_SHEET_T)) {
                         auto* nested_sheet = nested_item ? static_cast<SCH_SHEET*>(nested_item) : nullptr;
                         SCH_SCREEN* nested_screen = nested_sheet ? nested_sheet->GetScreen() : nullptr;
-                        if (nested_screen && !nested_screen->Items().OfType(SCH_SYMBOL_T).empty())
-                            return true;
+                        if (nested_screen) {
+                            for (SCH_ITEM* symbol : nested_screen->Items().OfType(SCH_SYMBOL_T)) {
+                                if (symbol)
+                                    return true;
+                            }
+                        }
                     }
                 }
             }
