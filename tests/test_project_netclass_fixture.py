@@ -34,7 +34,7 @@ class ProjectNetClassFixtureTests(unittest.TestCase):
         self.assertEqual(named["via_diameter"], 0.8)
         self.assertEqual(named["via_drill"], 0.4)
         self.assertEqual(named["microvia_diameter"], 0.35)
-        self.assertEqual(named["microvia_drill"], 0.15)
+        self.assertNotIn("microvia_drill", named)
         self.assertEqual(named["diff_pair_width"], 0.3)
         self.assertEqual(named["diff_pair_gap"], 0.28)
         self.assertEqual(named["diff_pair_via_gap"], 0.32)
