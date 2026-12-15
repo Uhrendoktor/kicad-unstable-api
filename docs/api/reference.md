@@ -499,8 +499,8 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->ui_document_focus_items` | Fit the union of 1–256 UUID-resolved native item bounding boxes in the current GAL viewport. All items must belong to the matching document and active Eeschema sheet path (or PCB document); resolution is all-or-nothing, duplicates are ignored, the input array is consumed synchronously on the GUI thread, and no native handles are returned or retained. Selection/document-modified state remain unchanged. |
 | `host->ui_document_get_item_class` | Copy the native runtime class name for one UUID-resolved item in the matching document and active sheet, using a bounded UTF-8 output buffer or length query; no item pointer is returned. |
 | `host->ui_document_get_item_bounds` | Copy one UUID-resolved item's native bounding box in world-space IU, independent of selection; return an explicit bounds-availability flag and never expose an item pointer. |
-| `host->ui_schematic_get_sheet_path_count` | Count full Eeschema sheet-instance paths using the native flattened hierarchy, preserving repeated instances that share a screen. |
-| `host->ui_schematic_get_sheet_path_at` | Copy one full Eeschema sheet-instance KIID path by its zero-based native hierarchy index. |
+| `host->ui_schematic_get_sheet_path_count` | Count the active top-level sheet's complete Eeschema instance-path subtree, ordered by KiCad page number and virtual traversal order; repeated paths to a shared screen remain distinct. |
+| `host->ui_schematic_get_sheet_path_at` | Copy one full Eeschema sheet-instance KIID path by its zero-based native page-order index. |
 | `host->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
 | `host->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
 

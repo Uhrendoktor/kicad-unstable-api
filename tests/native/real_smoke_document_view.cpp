@@ -64,12 +64,26 @@ bool native_schematic_path_belongs_to_document(const KIID_PATH& path, const std:
     return !path.empty() && path.front().AsStdString() == document_uuid;
 }
 
-bool collect_native_schematic_paths(SCH_SCREEN* parent_screen, const KIID_PATH& parent_path,
-                                    const std::string& document_uuid, std::vector<NativeSchematicPathEntry>* entries,
+wxString get_native_schematic_sheet_page_number(const SCH_SHEET* sheet, const KIID_PATH& parent_path)
+{
+    if (!sheet)
+        return wxString();
+
+    for (const SCH_SHEET_INSTANCE& instance : sheet->GetInstances()) {
+        if (instance.m_Path == parent_path)
+            return instance.m_PageNumber;
+    }
+
+    return wxString();
+}
+
+bool collect_native_schematic_paths(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_screen,
+                                    const KIID_PATH& parent_path, const std::string& document_uuid,
+                                    std::vector<NativeSchematicPathEntry>* entries,
                                     std::unordered_set<SCH_SCREEN*>* active_screens,
                                     std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
 {
-    if (!entries || !active_screens || !emitted_paths || !traversal_order)
+    if (!parent_sheet || !entries || !active_screens || !emitted_paths || !traversal_order)
         return false;
 
     if (!parent_screen)
@@ -78,68 +92,33 @@ bool collect_native_schematic_paths(SCH_SCREEN* parent_screen, const KIID_PATH& 
     if (!active_screens->insert(parent_screen).second)
         return false;
 
-    std::vector<SCH_SHEET*> child_sheets;
+    // Keep KiCad's SCH_SCREEN::GetSheets() item-index order; this is the order
+    // SCH_SHEET_LIST::BuildSheetList() uses to assign virtual page numbers.
     for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
-        if (item)
-            child_sheets.push_back(static_cast<SCH_SHEET*>(item));
-    }
+        auto* child_sheet = item ? static_cast<SCH_SHEET*>(item) : nullptr;
+        if (!child_sheet)
+            continue;
 
-    std::sort(child_sheets.begin(), child_sheets.end(), [](const SCH_SHEET* left, const SCH_SHEET* right) {
-        const VECTOR2I left_position = left->GetPosition();
-        const VECTOR2I right_position = right->GetPosition();
+        if (child_sheet->GetFileName() == parent_sheet->GetFileName())
+            continue;
 
-        if (left_position.x != right_position.x)
-            return left_position.x < right_position.x;
+        KIID_PATH full_path = parent_path;
+        full_path.push_back(child_sheet->m_Uuid);
 
-        if (left_position.y != right_position.y)
-            return left_position.y < right_position.y;
+        if (!native_schematic_path_belongs_to_document(full_path, document_uuid))
+            continue;
 
-        return left->m_Uuid < right->m_Uuid;
-    });
+        const std::string path_key = full_path.AsString().ToStdString();
+        if (!emitted_paths->insert(path_key).second)
+            continue;
 
-    for (SCH_SHEET* child_sheet : child_sheets) {
-        bool found_parent_instance = false;
+        const wxString page_number = get_native_schematic_sheet_page_number(child_sheet, parent_path);
+        entries->push_back({full_path, page_number, (*traversal_order)++, child_sheet->GetScreen()});
 
-        for (const SCH_SHEET_INSTANCE& instance : child_sheet->GetInstances()) {
-            if (!(instance.m_Path == parent_path))
-                continue;
-
-            found_parent_instance = true;
-            KIID_PATH full_path = instance.m_Path;
-            full_path.push_back(child_sheet->m_Uuid);
-
-            if (!native_schematic_path_belongs_to_document(full_path, document_uuid))
-                continue;
-
-            const std::string path_key = full_path.AsString().ToStdString();
-            if (!emitted_paths->insert(path_key).second)
-                continue;
-
-            entries->push_back({full_path, instance.m_PageNumber, (*traversal_order)++, child_sheet->GetScreen()});
-
-            if (!collect_native_schematic_paths(child_sheet->GetScreen(), full_path, document_uuid, entries,
-                                                active_screens, emitted_paths, traversal_order)) {
-                active_screens->erase(parent_screen);
-                return false;
-            }
-        }
-
-        if (!found_parent_instance) {
-            KIID_PATH full_path = parent_path;
-            full_path.push_back(child_sheet->m_Uuid);
-
-            if (native_schematic_path_belongs_to_document(full_path, document_uuid)) {
-                const std::string path_key = full_path.AsString().ToStdString();
-                if (emitted_paths->insert(path_key).second) {
-                    entries->push_back({full_path, wxString(), (*traversal_order)++, child_sheet->GetScreen()});
-
-                    if (!collect_native_schematic_paths(child_sheet->GetScreen(), full_path, document_uuid, entries,
-                                                        active_screens, emitted_paths, traversal_order)) {
-                        active_screens->erase(parent_screen);
-                        return false;
-                    }
-                }
-            }
+        if (!collect_native_schematic_paths(child_sheet, child_sheet->GetScreen(), full_path, document_uuid, entries,
+                                             active_screens, emitted_paths, traversal_order)) {
+            active_screens->erase(parent_screen);
+            return false;
         }
     }
 
@@ -153,56 +132,48 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
     if (!schematic || document_uuid.empty() || !entries)
         return false;
 
+    const SCH_SHEET_PATH& current_sheet = schematic->CurrentSheet();
+    if (current_sheet.empty())
+        return false;
+
+    SCH_SHEET* root_sheet = current_sheet.at(0);
+    if (!root_sheet)
+        return false;
+
+    KIID_PATH root_path;
+    root_path.push_back(root_sheet->m_Uuid);
+
+    if (!native_schematic_path_belongs_to_document(root_path, document_uuid))
+        return false;
+
     entries->clear();
     std::unordered_set<SCH_SCREEN*> active_screens;
     std::unordered_set<std::string> emitted_paths;
     size_t traversal_order = 0;
 
-    SCH_SHEET& root_sheet = schematic->Root();
-    SCH_SCREEN* root_screen = root_sheet.GetScreen();
+    const KIID_PATH empty_parent_path;
+    const wxString root_page_number = get_native_schematic_sheet_page_number(root_sheet, empty_parent_path);
+    emitted_paths.insert(root_path.AsString().ToStdString());
+    entries->push_back({root_path, root_page_number, traversal_order++, root_sheet->GetScreen()});
 
-    if (root_sheet.m_Uuid != niluuid) {
-        KIID_PATH root_path;
-        root_path.push_back(root_sheet.m_Uuid);
+    if (!collect_native_schematic_paths(root_sheet, root_sheet->GetScreen(), root_path, document_uuid, entries,
+                                         &active_screens, &emitted_paths, &traversal_order))
+        return false;
 
-        if (!native_schematic_path_belongs_to_document(root_path, document_uuid))
-            return false;
+    std::sort(entries->begin(), entries->end(), [](const NativeSchematicPathEntry& left,
+                                                   const NativeSchematicPathEntry& right) {
+        const int page_order = compare_native_schematic_page_numbers(left.page_number, right.page_number);
 
-        wxString root_page_number("1");
-        for (const SCH_SHEET_INSTANCE& instance : root_sheet.GetInstances()) {
-            if (instance.m_Path.empty()) {
-                root_page_number = instance.m_PageNumber;
-                break;
-            }
-        }
+        if (page_order != 0)
+            return page_order < 0;
 
-        emitted_paths.insert(root_path.AsString().ToStdString());
-        entries->push_back({root_path, root_page_number, traversal_order++, root_screen});
-
-        if (root_screen && !collect_native_schematic_paths(root_screen, root_path, document_uuid, entries,
-                                                           &active_screens, &emitted_paths, &traversal_order))
-            return false;
-    } else {
-        const KIID_PATH empty_parent_path;
-        if (root_screen && !collect_native_schematic_paths(root_screen, empty_parent_path, document_uuid, entries,
-                                                           &active_screens, &emitted_paths, &traversal_order))
-            return false;
-    }
-
-    std::stable_sort(entries->begin(), entries->end(),
-                     [](const NativeSchematicPathEntry& left, const NativeSchematicPathEntry& right) {
-                         const int page_order =
-                             compare_native_schematic_page_numbers(left.page_number, right.page_number);
-
-                         if (page_order != 0)
-                             return page_order < 0;
-
-                         return left.traversal_order < right.traversal_order;
-                     });
+        return left.traversal_order < right.traversal_order;
+    });
 
     return !entries->empty();
 }
 } // namespace
+#endif} // namespace
 #endif
 
 DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)

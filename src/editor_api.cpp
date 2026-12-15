@@ -353,91 +353,67 @@ bool schematic_path_belongs_to_document(const KIID_PATH& path, const std::string
     return !path.empty() && path.front().AsStdString() == document_uuid;
 }
 
-bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_PATH& parent_path,
-                                          const std::string& document_uuid,
+wxString get_schematic_sheet_page_number(const SCH_SHEET* sheet, const KIID_PATH& parent_path)
+{
+    if (!sheet)
+        return wxString();
+
+    // SCH_SHEET_PATH::GetPageNumber() asks the last sheet for the instance
+    // whose parent path is exactly this path. Missing instance metadata yields
+    // an empty page number; the path itself remains part of the native hierarchy.
+    for (const SCH_SHEET_INSTANCE& instance : sheet->GetInstances()) {
+        if (instance.m_Path == parent_path)
+            return instance.m_PageNumber;
+    }
+
+    return wxString();
+}
+
+bool collect_schematic_sheet_path_entries(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_screen,
+                                          const KIID_PATH& parent_path, const std::string& document_uuid,
                                           std::vector<SchematicSheetPathEntry>* entries,
                                           std::unordered_set<SCH_SCREEN*>* active_screens,
                                           std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
 {
-    if (!entries || !active_screens || !emitted_paths || !traversal_order)
+    if (!parent_sheet || !entries || !active_screens || !emitted_paths || !traversal_order)
         return false;
 
     if (!parent_screen)
         return true;
 
-    // A reused screen is revisited once for each parent instance, but recursion
-    // back into a screen already on this path would be a hierarchy cycle.
+    // The active set prevents malformed cyclic screen graphs, while removing
+    // the screen on unwind allows one shared screen to be visited per instance.
     if (!active_screens->insert(parent_screen).second)
         return false;
 
-    std::vector<SCH_SHEET*> child_sheets;
+    // This is the same item-index traversal used by SCH_SCREEN::GetSheets().
+    // Preserve its order: it defines SCH_SHEET_PATH virtual page numbers.
     for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
-        if (item)
-            child_sheets.push_back(static_cast<SCH_SHEET*>(item));
-    }
+        auto* child_sheet = item ? static_cast<SCH_SHEET*>(item) : nullptr;
+        if (!child_sheet)
+            continue;
 
-    // Match SCH_SCREEN::GetSheets(): left-to-right, then top-to-bottom, UUID as
-    // the deterministic tie-breaker. This reproduces the native traversal order
-    // used to assign SCH_SHEET_PATH virtual page numbers.
-    std::sort(child_sheets.begin(), child_sheets.end(), [](const SCH_SHEET* left, const SCH_SHEET* right) {
-        const VECTOR2I left_position = left->GetPosition();
-        const VECTOR2I right_position = right->GetPosition();
+        // Match SCH_SHEET_LIST::BuildSheetList()'s direct self-recursion guard.
+        if (child_sheet->GetFileName() == parent_sheet->GetFileName())
+            continue;
 
-        if (left_position.x != right_position.x)
-            return left_position.x < right_position.x;
+        KIID_PATH full_path = parent_path;
+        full_path.push_back(child_sheet->m_Uuid);
 
-        if (left_position.y != right_position.y)
-            return left_position.y < right_position.y;
+        if (!schematic_path_belongs_to_document(full_path, document_uuid))
+            continue;
 
-        return left->m_Uuid < right->m_Uuid;
-    });
+        const std::string path_key = full_path.AsString().ToStdString();
+        if (!emitted_paths->insert(path_key).second)
+            continue;
 
-    for (SCH_SHEET* child_sheet : child_sheets) {
-        bool found_parent_instance = false;
+        const wxString page_number = get_schematic_sheet_page_number(child_sheet, parent_path);
+        entries->push_back({full_path, page_number, (*traversal_order)++});
 
-        for (const SCH_SHEET_INSTANCE& instance : child_sheet->GetInstances()) {
-            if (!(instance.m_Path == parent_path))
-                continue;
-
-            found_parent_instance = true;
-            KIID_PATH full_path = instance.m_Path;
-            full_path.push_back(child_sheet->m_Uuid);
-
-            if (!schematic_path_belongs_to_document(full_path, document_uuid))
-                continue;
-
-            const std::string path_key = full_path.AsString().ToStdString();
-            if (!emitted_paths->insert(path_key).second)
-                continue;
-
-            entries->push_back({full_path, instance.m_PageNumber, (*traversal_order)++});
-
-            if (!collect_schematic_sheet_path_entries(child_sheet->GetScreen(), full_path, document_uuid, entries,
-                                                      active_screens, emitted_paths, traversal_order)) {
-                active_screens->erase(parent_screen);
-                return false;
-            }
-        }
-
-        // Legacy sheets may not carry explicit instance records. Their path is
-        // still determined by the parent instance and the sheet symbol UUID.
-        if (!found_parent_instance) {
-            KIID_PATH full_path = parent_path;
-            full_path.push_back(child_sheet->m_Uuid);
-
-            if (schematic_path_belongs_to_document(full_path, document_uuid)) {
-                const std::string path_key = full_path.AsString().ToStdString();
-                if (emitted_paths->insert(path_key).second) {
-                    entries->push_back({full_path, wxString(), (*traversal_order)++});
-
-                    if (!collect_schematic_sheet_path_entries(child_sheet->GetScreen(), full_path, document_uuid,
-                                                              entries, active_screens, emitted_paths,
-                                                              traversal_order)) {
-                        active_screens->erase(parent_screen);
-                        return false;
-                    }
-                }
-            }
+        if (!collect_schematic_sheet_path_entries(child_sheet, child_sheet->GetScreen(), full_path, document_uuid,
+                                                   entries, active_screens, emitted_paths, traversal_order)) {
+            active_screens->erase(parent_screen);
+            return false;
         }
     }
 
@@ -445,10 +421,16 @@ bool collect_schematic_sheet_path_entries(SCH_SCREEN* parent_screen, const KIID_
     return true;
 }
 
-bool build_schematic_sheet_path_snapshot(SCHEMATIC* schematic, const std::string& document_uuid,
+bool build_schematic_sheet_path_snapshot(SCH_SHEET* root_sheet, const std::string& document_uuid,
                                          std::vector<KIID_PATH>* sheet_paths)
 {
-    if (!schematic || document_uuid.empty() || !sheet_paths)
+    if (!root_sheet || document_uuid.empty() || !sheet_paths)
+        return false;
+
+    KIID_PATH root_path;
+    root_path.push_back(root_sheet->m_Uuid);
+
+    if (!schematic_path_belongs_to_document(root_path, document_uuid))
         return false;
 
     std::vector<SchematicSheetPathEntry> entries;
@@ -456,50 +438,30 @@ bool build_schematic_sheet_path_snapshot(SCHEMATIC* schematic, const std::string
     std::unordered_set<std::string> emitted_paths;
     size_t traversal_order = 0;
 
-    SCH_SHEET& root_sheet = schematic->Root();
-    SCH_SCREEN* root_screen = root_sheet.GetScreen();
+    // The active sheet is the entry in SCHEMATIC::m_topLevelSheets that owns the
+    // current sheet path. SCHEMATIC::Hierarchy() aggregates all top-level roots;
+    // this API intentionally returns only the active root document's subtree.
+    const KIID_PATH empty_parent_path;
+    const wxString root_page_number = get_schematic_sheet_page_number(root_sheet, empty_parent_path);
+    emitted_paths.insert(root_path.AsString().ToStdString());
+    entries.push_back({root_path, root_page_number, traversal_order++});
 
-    if (root_sheet.m_Uuid != niluuid) {
-        KIID_PATH root_path;
-        root_path.push_back(root_sheet.m_Uuid);
+    if (!collect_schematic_sheet_path_entries(root_sheet, root_sheet->GetScreen(), root_path, document_uuid, &entries,
+                                               &active_screens, &emitted_paths, &traversal_order))
+        return false;
 
-        if (!schematic_path_belongs_to_document(root_path, document_uuid))
-            return false;
+    // SCHEMATIC::BuildSheetListSortedByPageNumbers() builds depth-first paths,
+    // assigns virtual page numbers in traversal order, then SortByPageNumbers():
+    // user page number first, virtual page number second, path hash last.
+    std::sort(entries.begin(), entries.end(), [](const SchematicSheetPathEntry& left,
+                                                 const SchematicSheetPathEntry& right) {
+        const int page_order = compare_schematic_page_numbers(left.page_number, right.page_number);
 
-        wxString root_page_number("1");
-        for (const SCH_SHEET_INSTANCE& instance : root_sheet.GetInstances()) {
-            if (instance.m_Path.empty()) {
-                root_page_number = instance.m_PageNumber;
-                break;
-            }
-        }
+        if (page_order != 0)
+            return page_order < 0;
 
-        const std::string root_key = root_path.AsString().ToStdString();
-        emitted_paths.insert(root_key);
-        entries.push_back({root_path, root_page_number, traversal_order++});
-
-        if (root_screen && !collect_schematic_sheet_path_entries(root_screen, root_path, document_uuid, &entries,
-                                                                 &active_screens, &emitted_paths, &traversal_order))
-            return false;
-    } else {
-        // A virtual root is a project container, not a document path component.
-        // Its child top-level sheet symbols supply the real document root paths.
-        const KIID_PATH empty_parent_path;
-        if (root_screen &&
-            !collect_schematic_sheet_path_entries(root_screen, empty_parent_path, document_uuid, &entries,
-                                                  &active_screens, &emitted_paths, &traversal_order))
-            return false;
-    }
-
-    std::stable_sort(entries.begin(), entries.end(),
-                     [](const SchematicSheetPathEntry& left, const SchematicSheetPathEntry& right) {
-                         const int page_order = compare_schematic_page_numbers(left.page_number, right.page_number);
-
-                         if (page_order != 0)
-                             return page_order < 0;
-
-                         return left.traversal_order < right.traversal_order;
-                     });
+        return left.traversal_order < right.traversal_order;
+    });
 
     sheet_paths->clear();
     sheet_paths->reserve(entries.size());
@@ -508,6 +470,7 @@ bool build_schematic_sheet_path_snapshot(SCHEMATIC* schematic, const std::string
 
     return !sheet_paths->empty();
 }
+
 #endif
 
 bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* document_uuid,
@@ -537,7 +500,11 @@ bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* documen
 
     // Use inline model accessors and the per-sheet instance records. SCHEMATIC's
     // hierarchy methods and SCH_SHEET_LIST methods are not exported across KIFACE.
-    return build_schematic_sheet_path_snapshot(schematic, actual_document_uuid, sheet_paths);
+    const SCH_SHEET_PATH& current_sheet = schematic->CurrentSheet();
+    if (current_sheet.empty())
+        return false;
+
+    return build_schematic_sheet_path_snapshot(current_sheet.at(0), actual_document_uuid, sheet_paths);
 #endif
 }
 
