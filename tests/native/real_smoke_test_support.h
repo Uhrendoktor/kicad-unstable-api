@@ -130,6 +130,7 @@ struct DocumentViewResult
     bool selection_ok{};
     bool document_ops_ok{};
     bool document_summary_ok{};
+    bool project_netclasses_ok{};
     bool view_coordinates_ok{};
     bool view_invalids_ok{};
     bool view_state_ok{};
