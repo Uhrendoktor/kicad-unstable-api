@@ -85,8 +85,7 @@ static void detach_and_destroy_menu(SelectionFocusWatch* watch)
         }
 
         /* If the still-attached owner cannot be located safely, retain it and retry later. */
-        if (found_index < 0 ||
-            g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)found_index) != 1)
+        if (found_index < 0 || g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)found_index) != 1)
             return;
 
         watch->menu_attached = 0;
