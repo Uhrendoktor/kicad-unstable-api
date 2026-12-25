@@ -42,8 +42,7 @@ static int32_t set_geometry(uint64_t window, int32_t x, int32_t y, int32_t width
 
 static void destroy_panel(void)
 {
-    if (g_state.window_observer && g_state.host && g_state.host->windows &&
-        g_state.host->windows->ui_window_unobserve)
+    if (g_state.window_observer && g_state.host && g_state.host->windows && g_state.host->windows->ui_window_unobserve)
         (void)g_state.host->windows->ui_window_unobserve(g_state.window_observer);
 
     g_state.window_observer = 0;
@@ -79,13 +78,13 @@ static int32_t initialize(const KUA_HostApi* host)
         return 0;
 
     const KUA_WindowsApi* api = host->windows;
-    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe ||
-        !api->ui_window_unobserve || !api->ui_window_show || !api->ui_window_set_text ||
-        !api->ui_text_ctrl_set_value || !api->ui_text_ctrl_get_value || !api->ui_check_box_set_value ||
-        !api->ui_check_box_get_value || !api->ui_choice_append || !api->ui_choice_clear || !api->ui_choice_get_count ||
-        !api->ui_choice_set_selection || !api->ui_choice_get_selection || !api->ui_choice_get_string_selection ||
-        !api->ui_window_enable || !api->ui_window_raise || !api->ui_window_set_focus || !api->ui_window_set_size ||
-        !api->ui_window_get_size || !api->ui_window_set_position || !api->ui_window_get_position)
+    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe || !api->ui_window_unobserve ||
+        !api->ui_window_show || !api->ui_window_set_text || !api->ui_text_ctrl_set_value ||
+        !api->ui_text_ctrl_get_value || !api->ui_check_box_set_value || !api->ui_check_box_get_value ||
+        !api->ui_choice_append || !api->ui_choice_clear || !api->ui_choice_get_count || !api->ui_choice_set_selection ||
+        !api->ui_choice_get_selection || !api->ui_choice_get_string_selection || !api->ui_window_enable ||
+        !api->ui_window_raise || !api->ui_window_set_focus || !api->ui_window_set_size || !api->ui_window_get_size ||
+        !api->ui_window_set_position || !api->ui_window_get_position)
         return 0;
 
     g_state.host = host;

@@ -33,8 +33,7 @@ static void log_message(int32_t level, const char* message)
 
 static void destroy_panel(void)
 {
-    if (g_state.window_observer && g_state.host && g_state.host->windows &&
-        g_state.host->windows->ui_window_unobserve)
+    if (g_state.window_observer && g_state.host && g_state.host->windows && g_state.host->windows->ui_window_unobserve)
         (void)g_state.host->windows->ui_window_unobserve(g_state.window_observer);
 
     g_state.window_observer = 0;
@@ -70,9 +69,9 @@ static int32_t initialize(const KUA_HostApi* host)
         return 0;
 
     const KUA_WindowsApi* api = host->windows;
-    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe ||
-        !api->ui_window_unobserve || !api->ui_window_set_position || !api->ui_window_set_size ||
-        !api->ui_window_show || !api->ui_window_raise || !api->ui_sizer_create || !api->ui_sizer_add ||
+    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe || !api->ui_window_unobserve ||
+        !api->ui_window_set_position || !api->ui_window_set_size || !api->ui_window_show || !api->ui_window_raise ||
+        !api->ui_sizer_create || !api->ui_sizer_add ||
         !api->ui_window_set_sizer || !api->ui_window_layout)
         return 0;
 
