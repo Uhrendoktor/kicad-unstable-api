@@ -649,3 +649,27 @@ This audit remains consumer scope #31 section 2, not a root #3 capability
 gate. It adds no KUA operation/ABI/runtime and changes no root or consumer
 acceptance checkbox. Current main is
 `815cf276368de17b5817e23595b93bf0308033fb`.
+
+## Supervisor integration-index refresh after library-browser provider audit — 2026-12-25
+
+PR [#307](https://github.com/Uhrendoktor/kicad-unstable-api/pull/307) merged as
+[`978536ff881356981b790ea0026b462138f4e5a2`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/978536ff881356981b790ea0026b462138f4e5a2).
+It refreshes the mainline baseline and six owner-PR divergence counts in
+`docs/native-integration-gates.md`, and records the #306 library-browser
+provider source audit in this history page.
+
+PR-event run
+[#51859052811](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51859052811)
+passed Ubuntu, Windows, macOS and Sway. Exact-source and standalone formatting
+skipped by docs-only scope. Post-merge main run
+[#51859322341](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51859322341)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. No ABI/runtime,
+source pin, capability status, root issue #3 or consumer issue #31 checkbox
+changed.
+
+Current main after the refresh is
+`978536ff881356981b790ea0026b462138f4e5a2`. Open owner implementation
+comparisons were refreshed as #195 36/59, #201 62/60, #223 1/39, #138
+32/147, #145 3/143 and #139 85/147 (ahead/behind). The library-browser
+provider requirement remains consumer scope #31 section 2, not a root #3
+capability operation.
