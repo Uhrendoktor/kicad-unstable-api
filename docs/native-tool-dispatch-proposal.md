@@ -383,3 +383,28 @@ None of the nine changed upstream paths includes:
 Thus the `CheckItemCollisions` request/result contract and its registration on the typed `API_HANDLER_BOARD` / `KICAD_API_SERVER` route remain as described in section 9. The PCB in-process `API_HANDLER_PCB::HandleInternalApiRequest()` allow-list remains limited to `GenerateNetlistRequest` and `RelinkFootprintsRequest`; the collision request is not an in-process KUA service. No cursor-point, viewport, hidden-view-state or painter-order/topmost result has been introduced.
 
 This is source-only re-verification of KiCad master `b720909`. It changes no KUA ABI/runtime, accepted production pin, or root #3 / consumer #31 acceptance state, and does not claim that KUA has built or live-tested that upstream revision.
+
+
+## 11. Current KiCad master re-verification — d51e9b to b720909 (2026-12-26)
+
+The previous action/transaction re-verification ended at KiCad master `d51e9b12d9b4faa595033c7013ee7b1300b05f2f`. The current `KiCad/kicad-source-mirror` master is `b720909b6cf1e733af35e37b4d6fc0b513bb8731`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact upstream comparison is [d51e9b...b720909](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...b720909b6cf1e733af35e37b4d6fc0b513bb8731): **ten commits / 22 changed paths**. The commits add PCB collision-query messages and handler/edge-case coverage, update 3D preview rendering, adjust PCB Calculator layout, remove Barcode from the default PCB right toolbar, and preserve all item UUIDs when restoring DRC exclusion markers.
+
+### 11.1 The new board handler is a typed collision query, not action dispatch
+
+The only changed action-dispatch-adjacent source file is `pcbnew/api/api_handler_board.cpp`. Its change registers `CheckItemCollisions` with `handleCheckItemCollisions` in the normal board API-server handler map. The implementation is the new `pcbnew/api/api_handler_board_collisions.cpp`; it performs typed PCB geometry queries. This is not a general action dispatcher and does not add a KUA extension entry point.
+
+The change does **not** touch `pcbnew/api/api_handler_pcb.cpp`, where the PCB KIFACE internal request allow-list remains limited to `GenerateNetlistRequest` and `RelinkFootprintsRequest`. It also does not change `common/kiway.cpp` or the KIFACE in-process request hook. The new collision command therefore remains on the native board API-server path and is not in the KIFACE in-process allow-list.
+
+### 11.2 The toolbar change is only a default-layout edit
+
+The sole toolbar-source change is in `pcbnew/toolbars_pcb_editor.cpp`: `PCB_EDIT_TOOLBAR_SETTINGS::DefaultToolbarConfiguration()` no longer appends `PCB_ACTIONS::placeBarcode` to the default right toolbar. This is a default configuration edit, not a toolbar-mutation service. It does not add a toolbar-mutation API for extensions and does not establish programmatic toolbar ownership or update semantics.
+
+### 11.3 Dispatch and transaction implementation files are unchanged
+
+None of the 22 changed paths includes `include/tool/tool_manager.h`, `common/tool/tool_manager.cpp`, `include/kiway.h`, `include/kiface_base.h`, `common/kiway.cpp`, `common/api/api_server.cpp`, `pcbnew/api/api_handler_pcb.cpp`, `eeschema/api/api_handler_sch.cpp`, `pcbnew/board_commit.cpp`, or `eeschema/sch_commit.cpp`. The inline `TOOL_MANAGER::PostAPIAction()` boundary and its non-exported `doRunAction()` implementation are unchanged. The native `RunAction` and `InteractiveMoveItems` requests remain distinct board-family API-server operations; this delta does not add a frame-scoped in-process dispatch bridge, stable cross-editor action parameters, or a native commit service for KUA.
+
+The Barcode default-toolbar change and the `CheckItemCollisions` handler registration do not alter the earlier conclusion: action discovery is implemented, but stable action execution, toolbar mutation, Eeschema move/commit handoff, and ABI-safe native transaction ownership still require a KiCad-owned in-process service.
+
+This is source-only re-verification against KiCad master `b720909`. It changes no KUA ABI/runtime, accepted production pin, or root #3 / consumer #31 acceptance state, and does not claim that KUA has built or live-tested KiCad master `b720909`.

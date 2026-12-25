@@ -165,5 +165,45 @@ class NativeToolDispatchProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, current)
 
+
+    def test_latest_master_delta_does_not_add_kua_action_or_commit_bridge(self) -> None:
+        current = self.document.split(
+            "## 11. Current KiCad master re-verification — d51e9b to b720909 (2026-12-26)", 1
+        )[1]
+
+        for phrase in (
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "ten commits / 22 changed paths",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "CheckItemCollisions",
+            "handleCheckItemCollisions",
+            "normal board API-server handler map",
+            "not a general action dispatcher",
+            "pcbnew/api/api_handler_pcb.cpp",
+            "not in the KIFACE in-process allow-list",
+            "GenerateNetlistRequest",
+            "RelinkFootprintsRequest",
+            "pcbnew/toolbars_pcb_editor.cpp",
+            "placeBarcode",
+            "default right toolbar",
+            "does not add a toolbar-mutation API",
+            "include/tool/tool_manager.h",
+            "common/tool/tool_manager.cpp",
+            "common/kiway.cpp",
+            "common/api/api_server.cpp",
+            "eeschema/api/api_handler_sch.cpp",
+            "pcbnew/board_commit.cpp",
+            "eeschema/sch_commit.cpp",
+            "RunAction",
+            "InteractiveMoveItems",
+            "source-only re-verification",
+            "changes no KUA ABI/runtime",
+            "root #3 / consumer #31 acceptance state",
+            "does not claim that KUA has built or live-tested KiCad master",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
 if __name__ == "__main__":
     unittest.main()
