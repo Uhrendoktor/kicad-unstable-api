@@ -28,6 +28,11 @@ The minimal client source is `c/capability_extension.c`; the 14 focused examples
 
 ### C++ and wxWidgets example
 
+Two C++ projects are built with the exact wxWidgets metadata exported from the target KiCad build:
+
+- [The wxWidgets panel extension](cpp/wx_panel_extension.cpp) demonstrates the borrowed editor parent helper and wxWidgets-owned child dialog/control lifecycle.
+- [The selection mutators and borrowed-window handle example](cpp/selection-window-api/README.md) demonstrates document-scoped selection mutators and the C++ wxWindow-pointer-to-KUA-handle round-trip.
+
 [The wxWidgets panel extension](cpp/wx_panel_extension.cpp) demonstrates the C++ helper in `include/kicad_unstable_api/kua.hpp`: it resolves a borrowed editor `wxWindow*` from a KUA handle, parents an extension-owned dialog to it and uses wxWidgets directly for controls, sizers and events.
 
 The helper does not own, delete or extend the parent window's lifetime. The example does not include KiCad C++ headers or link KiCad implementation libraries. Use the wxWidgets runtime already loaded by KiCad; do not bundle a second copy.
@@ -65,7 +70,7 @@ The `wx-config` executable, CMake cache and compile database must all describe t
 ```sh
 cmake -S examples/cpp -B build/examples-cpp \
   -DKUA_WX_BUILD_CONFIG="$PWD/build/kua-wx-build-config.json"
-cmake --build build/examples-cpp --target kua_cpp_wxwidgets_example \
+cmake --build build/examples-cpp --target kua_cpp_wxwidgets_example kua_cpp_selection_window_api \
   --config Release --parallel
 ```
 
