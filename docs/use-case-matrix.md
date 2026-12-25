@@ -1,9 +1,10 @@
 # Native API requirements from the three projects
 
-This matrix was derived from the current main branches of:
-- https://github.com/Uhrendoktor/kicad-blocks
-- https://github.com/Uhrendoktor/kicad-jlcpcb-interface
-- https://github.com/Uhrendoktor/kicad-clippy
+This is a point-in-time requirements snapshot based on the main-branch sources of the following projects; it is not a live synchronization of their current roadmaps. Re-check the source projects before treating their needs as current. KUA implementation status is maintained separately in the [capability catalogue](api-capability-catalog.md).
+
+- [KiCad Blocks](https://github.com/Uhrendoktor/kicad-blocks)
+- [JLCPCB Interface](https://github.com/Uhrendoktor/kicad-jlcpcb-interface)
+- [kicad-clippy](https://github.com/Uhrendoktor/kicad-clippy)
 
 ## 1. Capability inventory
 
