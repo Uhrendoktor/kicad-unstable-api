@@ -31,6 +31,9 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             "VCPKG_OVERLAY_PORTS": "overlay-a;overlay-b",
             "VCPKG_OVERLAY_TRIPLETS": "triplets-a;triplets-b",
             "VCPKG_ROOT": "vcpkg-root",
+            "VCPKG_TOOLCHAIN": "ON",
+            "VCPKG_TARGET_TRIPLET": "x64-windows",
+            "BUILD_SHARED_LIBS": "ON",
             "CMAKE_BUILD_TYPE": "Release",
         }
         command = native.build_probe_command(
@@ -210,7 +213,7 @@ set(wxWidgets_VERSION_STRING "3.4.0")
 set(wxWidgets_CONFIGURATION "mswu")
 set(wxWidgets_INCLUDE_DIRS "{include.as_posix()}")
 set(wxWidgets_LIBRARY_DIRS "{library_dir.as_posix()}")
-set(wxWidgets_DEFINITIONS "WXUSINGDLL;UNICODE;_UNICODE;__WXMSW__")
+set(wxWidgets_DEFINITIONS "UNICODE;_UNICODE;__WXMSW__")
 set(wxWidgets_CXX_FLAGS "")
 set(wxWidgets_LINK_FLAGS "")
 set(wxWidgets_LIBRARIES wx_fake)
@@ -228,6 +231,9 @@ set_target_properties(wx_fake PROPERTIES IMPORTED_IMPLIB_RELEASE "{import_librar
                 "-DKUA_WX_METADATA_OUTPUT=" + str(output),
                 "-DKUA_WX_COMPONENTS=core;base;aui",
                 "-DKUA_WX_TEST_ALLOW_NON_WINDOWS=ON",
+                "-DBUILD_SHARED_LIBS=ON",
+                "-DVCPKG_TOOLCHAIN=ON",
+                "-DVCPKG_TARGET_TRIPLET=x64-windows",
                 "-DCMAKE_BUILD_TYPE=Release",
             ]
             result = subprocess.run(command, capture_output=True, text=True, check=False)
