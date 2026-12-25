@@ -1708,8 +1708,9 @@ typedef struct KUA_MenusApi
      * @brief Return the number of items in a menu.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
-     * represented.
+     * @return The number of menu items, including separators; returns -1 for an invalid, stale or unowned menu handle,
+     * a count overflow, or a call off the GUI thread.
+     * @example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_get_item_count)(uint64_t menu);
     /**
@@ -1884,6 +1885,7 @@ typedef struct KUA_MenusApi
      * @return Returns 1 after copying item ID, kind, enabled/checked state, submenu presence, label and help text;
      * returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string
      * buffers, or a call off the GUI thread. No output is modified on failure.
+     * @example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_get_item_details)(uint64_t menu, uint32_t index, int32_t* item_id, uint32_t* kind,
                                         int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,

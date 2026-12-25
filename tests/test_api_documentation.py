@@ -212,6 +212,8 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_EditorApi", "ui_selection_get_item_identity"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_EditorApi", "ui_document_focus_items"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_EditorApi", "ui_document_focus_item"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_get_item_count"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_get_item_details"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_MenusApi", "ui_menu_bar_get"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_MenusApi", "ui_menu_create"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_MenusApi", "ui_menu_append"): "examples/c/selection-framing/selection_framing.c",
