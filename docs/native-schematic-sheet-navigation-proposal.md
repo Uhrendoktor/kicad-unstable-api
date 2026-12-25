@@ -47,10 +47,13 @@ std::optional<SCH_SHEET_PATH> target = hierarchy.GetSheetPathByKIIDPath(targetPa
 if (!target)
     return SHEET_NAVIGATION_RESULT::NOT_FOUND;
 
+if (frame->GetCurrentSheet().Path() == targetPath)
+    return SHEET_NAVIGATION_RESULT::ALREADY_CURRENT;
+
 frame->GetToolManager()->RunAction<SCH_SHEET_PATH*>(SCH_ACTIONS::changeSheet, &*target);
 
 if (frame->GetCurrentSheet().Path() != targetPath)
-    return SHEET_NAVIGATION_RESULT::NOT_CHANGED;
+    return SHEET_NAVIGATION_RESULT::DISPATCH_FAILED;
 
 return SHEET_NAVIGATION_RESULT::CHANGED;
 ```
@@ -121,7 +124,8 @@ enum class SHEET_NAVIGATION_RESULT
     CHANGED,
     ALREADY_CURRENT,
     NOT_FOUND,
-    INVALID_CONTEXT
+    INVALID_CONTEXT,
+    DISPATCH_FAILED
 };
 
 virtual SHEET_NAVIGATION_RESULT NavigateToSheetPath(
