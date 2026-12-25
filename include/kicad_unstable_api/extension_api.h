@@ -661,9 +661,10 @@ typedef struct KUA_DispatchApi
 
 /**
  * @brief Copied explicit electrical values from one project net class.
- * @details Dimension values are raw internal units (IU), not inherited or resolved
- * effective values. A value of -1 means the net class does not explicitly define
- * that property. No KiCad NETCLASS pointer is exposed.
+ * @details The snapshot contains only nine PCB routing dimensions. It deliberately omits schematic wire/bus widths, descriptions, colors, line style, priority and all other NETCLASS metadata.
+ * Dimension values are raw internal units (IU), not inherited or resolved effective
+ * values. A value of -1 means the net class does not explicitly define that property.
+ * No KiCad NETCLASS pointer is exposed.
  */
 typedef struct KUA_NetClassProperties
 {
