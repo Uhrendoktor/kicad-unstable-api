@@ -81,7 +81,7 @@ class C11NotebookPagesExampleTests(unittest.TestCase):
         self.assertIn("SOURCES notebook_pages.c", example_cmake)
         self.assertIn('extension-id = "org.kicad-unstable-api.notebook-pages-example"', manifest)
         self.assertIn("[Notebook pages](c/notebook-pages/README.md)", readme)
-        self.assertIn("all nine C11 example subprojects", readme)
+        self.assertIn("all ten C11 example subprojects", readme)
         self.assertTrue((EXAMPLE_DIR / "README.md").is_file())
 
 
