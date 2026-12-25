@@ -80,6 +80,20 @@ def stage_cpp_wx_example_extension(source: Path, extension_dir: Path) -> Path:
     return destination
 
 
+def editor_required_events(editor_kind: int, cpp_wx_lifecycle_enabled: bool) -> tuple[str, ...] | None:
+    """Return readiness events; optionally require the live C++ teardown probe before close."""
+    if not cpp_wx_lifecycle_enabled:
+        return None
+
+    return (
+        f"initialize|editor={editor_kind}|",
+        f"window|editor={editor_kind}|",
+        f"overlay-ready|editor={editor_kind}|",
+        f"native-ui-ready|editor={editor_kind}|",
+        f"cpp-wx-shutdown-fallback-probe|editor={editor_kind}|",
+    )
+
+
 def run_editor(
     name: str,
     editor_kind: int,
@@ -419,6 +433,7 @@ def main() -> int:
                 args.graceful_exit,
                 args.shutdown_timeout,
                 environment_overrides=lifecycle_environment,
+                required_events=editor_required_events(editor_kind, cpp_wx_extension is not None),
             )
 
         succeeded = True
