@@ -66,6 +66,20 @@ def stage_sheet_path_control_fixture(source_root: Path, destination: Path) -> Pa
     return destination / source_root.name
 
 
+def stage_cpp_wx_example_extension(source: Path, extension_dir: Path) -> Path:
+    """Stage the C++ example at the exact module name declared by its manifest."""
+    source = source.resolve()
+    if not source.is_file() or source.name != "kua_cpp_wxwidgets_example.so":
+        raise RuntimeError(f"Expected a built kua_cpp_wxwidgets_example.so module, found {source}")
+
+    extension_dir.mkdir(parents=True, exist_ok=True)
+    destination = extension_dir / source.name
+    if destination.exists():
+        raise RuntimeError(f"Refusing to overwrite an existing C++ wxWidgets extension: {destination}")
+    shutil.copy2(source, destination)
+    return destination
+
+
 def run_editor(
     name: str,
     editor_kind: int,
@@ -238,6 +252,10 @@ def main() -> int:
                         help="Directory containing production _eeschema.kiface and _pcbnew.kiface.")
     parser.add_argument("--smoke-extension", type=Path, required=True,
                         help="Build of kua_real_smoke_extension.")
+    parser.add_argument(
+        "--cpp-wx-example-extension", type=Path,
+        help="Optional built kua_cpp_wxwidgets_example.so to load in each live editor.",
+    )
     parser.add_argument("--eeschema", type=Path, required=True, help="Matching Eeschema executable.")
     parser.add_argument("--pcbnew", type=Path, required=True, help="Matching PCB Editor executable.")
     parser.add_argument(
@@ -283,6 +301,7 @@ def main() -> int:
 
     proxy_dir = args.proxy_dir.resolve()
     extension = args.smoke_extension.resolve()
+    cpp_wx_extension = args.cpp_wx_example_extension.resolve() if args.cpp_wx_example_extension else None
     eeschema = args.eeschema.resolve()
     pcbnew = args.pcbnew.resolve()
     install_specs = [
@@ -305,6 +324,13 @@ def main() -> int:
 
     if not extension.is_file():
         parser.error(f"Smoke extension does not exist: {extension}")
+    if cpp_wx_extension is not None:
+        if not cpp_wx_extension.is_file():
+            parser.error(f"C++ wxWidgets example extension does not exist: {cpp_wx_extension}")
+        if cpp_wx_extension.name != "kua_cpp_wxwidgets_example.so":
+            parser.error(
+                "--cpp-wx-example-extension must name the built kua_cpp_wxwidgets_example.so module."
+            )
 
     extension_dirs = {
         install_root / "kicad-unstable-api" / "extensions"
@@ -338,6 +364,11 @@ def main() -> int:
             test_extension = extension_dir / test_extension_name
             shutil.copy2(extension, test_extension)
             test_extensions.append(test_extension)
+
+            if cpp_wx_extension is not None:
+                test_extensions.append(
+                    stage_cpp_wx_example_extension(cpp_wx_extension, extension_dir)
+                )
 
         # Install one KIFACE module in each editor directory. This also supports
         # KiCad's own build tree, where Eeschema and PCB Editor have separate
@@ -376,6 +407,9 @@ def main() -> int:
             )
             print("PASS: pinned KiCad issue10926_1 hierarchy exposes seven unique sheet-instance paths.")
 
+        lifecycle_environment = (
+            {"KUA_WX_LIFECYCLE_SMOKE": "1"} if cpp_wx_extension is not None else None
+        )
         for module, _, executable, editor_kind, arguments, label in install_specs:
             run_editor(
                 label, editor_kind, executable, arguments,
@@ -384,6 +418,7 @@ def main() -> int:
                 args.timeout,
                 args.graceful_exit,
                 args.shutdown_timeout,
+                environment_overrides=lifecycle_environment,
             )
 
         succeeded = True
