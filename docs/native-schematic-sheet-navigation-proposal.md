@@ -185,7 +185,7 @@ Run the exact-source production KIFACE build and live Eeschema/PCB smoke, plus t
 
 ## Pinned source references
 
-All KiCad source references below refer to `b7066f886375b186ca8fa469de3a6382f6bba400`.
+The source references in the original audit list below refer to `b7066f886375b186ca8fa469de3a6382f6bba400`. The accepted-source re-verification and synchronous action-parameter lifetime section above are pinned to `984d9ebb915cfca766b15527c391174a8afaab23`.
 
 - [KIID path representation and parsing](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/kiid.h#L173-L213)
 - [Schematic hierarchy and current-path getter/setter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/schematic.h#L182-L206) and [current-path setter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/schematic.h#L399-L409)
