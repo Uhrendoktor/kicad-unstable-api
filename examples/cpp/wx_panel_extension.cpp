@@ -15,6 +15,24 @@
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 #include <wx/weakref.h>
+#include <wx/version.h>
+
+#if wxMAJOR_VERSION != KUA_EXPECTED_WX_MAJOR || wxMINOR_VERSION != KUA_EXPECTED_WX_MINOR ||                            \
+    wxRELEASE_NUMBER != KUA_EXPECTED_WX_RELEASE
+#error "C++ extension headers do not match the wxWidgets runtime configuration used by KiCad"
+#endif
+#if defined(KUA_EXPECTED_WX_PORT_GTK) && !defined(__WXGTK__)
+#error "wxWidgets port mismatch: expected GTK"
+#endif
+#if defined(KUA_EXPECTED_WX_PORT_MSW) && !defined(__WXMSW__)
+#error "wxWidgets port mismatch: expected MSW"
+#endif
+#if defined(KUA_EXPECTED_WX_PORT_OSX) && !defined(__WXOSX__)
+#error "wxWidgets port mismatch: expected macOS"
+#endif
+#if KUA_EXPECTED_WX_UNICODE != wxUSE_UNICODE
+#error "wxWidgets Unicode configuration mismatch"
+#endif
 
 namespace
 {
