@@ -148,7 +148,8 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
     def test_accepts_cpp_wx_parent_and_shutdown_lifecycle(self) -> None:
         results = validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
         self.assertTrue(any("C++ wxWidgets borrowed-parent teardown" in line for line in results))
-        self.assertTrue(any("C++ wxWidgets extension shutdown" in line for line in results))        self.assertTrue(any("C++ wxWidgets live shutdown fallback probe" in line for line in results))
+        self.assertTrue(any("C++ wxWidgets extension shutdown" in line for line in results))
+        self.assertTrue(any("C++ wxWidgets live shutdown fallback probe" in line for line in results))
 
     def test_rejects_cpp_wx_parent_handle_that_is_not_stale(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
