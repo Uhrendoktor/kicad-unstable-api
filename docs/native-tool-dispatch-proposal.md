@@ -301,3 +301,53 @@ The current-master delta changes no KUA implementation boundary:
 - The new via-stack generator membership flag is consumed by native `BOARD_COMMIT::Push()`; it is not an invitation for KUA to implement a parallel cleanup path.
 
 This is source-only re-verification. It does not change the accepted production pin, KUA ABI/runtime, or root #3 / consumer #31 acceptance state, and does not claim that KUA has built or live-tested KiCad master `d51e9b`.
+
+## 9. Current KiCad master re-verification — PCB collision query API (c00f0ef, 2026-12-25)
+
+The previous action/transaction audit ended at KiCad master **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**. Current upstream source mirror master is **c00f0efac3309830e4c27f9150dc68a0b7f4dbe6**. The accepted KUA production/runtime pin remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The upstream compare from d51e9b to c00f0ef contains **five commits / 14 changed paths**:
+
+- **776397ea8a85881c78ad2e02636e4bfade6c2fea** — adds the `CheckItemCollisions` request/response messages.
+- **f4ce614a22e72311445df9dec15b0745fb252a7e** — adds the PCB handler and collision geometry implementation.
+- **6af0d3630391f012a7826250661031a7ce2c1b43** — adds whole-board collision queries.
+- **a9cc35604fa936c86be66c167831edb26044a42e** — avoids creating new board nets while deserializing proposed candidates.
+- **c00f0efac3309830e4c27f9150dc68a0b7f4dbe6** — rejects non-geometric item types and handles further collision-query edge cases.
+
+The changed paths are limited to the board protobuf, PCB API handler/utility, DRC geometry/R-tree, PCB CMake registration and API tests. This is a new **PCB geometric collision-query capability on KiCad's native board API-server path**, not a generic action dispatcher or a new KUA extension entry point.
+
+### 9.1 Typed request and result contract
+
+The new `CheckItemCollisions` protobuf command (`Since: 11.0`) carries a board document specifier and a batch of independent queries. Each query contains a `CollisionItem` source plus:
+
+- an existing board item KIID or a proposed item packed in `google.protobuf.Any`; an optional container KIID supports proposed child items such as a pad inside a footprint;
+- optional non-negative clearance in nanometers;
+- at least one board layer;
+- an optional list of target KIIDs. An empty list means all eligible existing board geometry; otherwise only the explicit targets are tested.
+
+Each query returns its own status and collision list, preserving request order even when one query fails. A collision record contains the other item's KIID, optional parent-footprint KIID, board layer, actual geometric distance (excluding the requested clearance), and a geometric position. Whole-board results are grouped by requested layer order and sorted by item UUID within each layer; explicit-target results preserve the requested target order. Proposed candidates are each tested against existing board items, not against one another.
+
+### 9.2 Implementation is DRC/model geometry, not rendered visibility
+
+The handler resolves existing KIID references or deserializes proposed values into detached `BOARD_ITEM` candidates. It validates types using `DRC_PROVIDER::IsGeometryItem()`, enumerates whole-board geometry through `DRC_PROVIDER::ForEachGeometryItem()`, and computes effective shapes through `GetEffectiveShape()` using a `DRC_RTREE` spatial index. Compound/subshape matches are collapsed so the result reports the minimum actual distance and corresponding position for each target.
+
+This deliberately answers a model-geometry question. The request has no cursor/screen point, view handle, viewport or GAL layer-item query input. The returned distance/position describe shape collision geometry, not the topmost object at a mouse location. The narrow `PCB_FIELD::IsVisible()` check used to reject invisible text fields as explicit targets is a model-level field flag; it is not the private per-view `VIEW_ITEM_DATA::HIDDEN` state or a general rendered-visibility/occlusion predicate. No painter-order key is returned.
+
+The upstream API tests cover existing and proposed tracks, footprint courtyards, batch error isolation, whole-board traversal, layer filtering, independent proposed candidates, minimum compound-shape distance, non-mutation for proposed candidates/new nets, non-geometric rejection and invisible-field filtering. These tests validate the upstream API-server implementation; they are not KUA extension live-load evidence.
+
+### 9.3 Registered on the board API server, absent from the in-process allow-list
+
+`API_HANDLER_BOARD` registers `CheckItemCollisions` in its normal typed handler map ([registration](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/api/api_handler_board.cpp#L64-L111)); the implementation lives in [`api_handler_board_collisions.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/api/api_handler_board_collisions.cpp). The `PCB_EDIT_FRAME` constructs and registers its `API_HANDLER_PCB` with `Pgm().GetApiServer()` ([frame registration](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/pcb_edit_frame.cpp#L562-L570)).
+
+This route remains separate from the KIFACE in-process hook. `PCB_EDIT_FRAME::HandleApiRequest()` forwards to `API_HANDLER_PCB::HandleInternalApiRequest()`; the latter explicitly unpacks only `GenerateNetlistRequest` and `RelinkFootprintsRequest`, then returns false for other request types ([internal allow-list](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/api/api_handler_pcb.cpp#L252-L353)). `CheckItemCollisions` is registered in the API-server handler map, not in this internal allow-list.
+
+The new command therefore cannot be treated as a KUA extension call or as evidence that the KIFACE request boundary has become a general dispatcher. KUA would still require an upstream-owned, frame-scoped in-process service or a deliberately designed transport binding before consuming it through its C ABI.
+
+### 9.4 Disposition
+
+- The new board command is useful typed DRC/model geometry functionality and may provide a native collision primitive for future board-side services.
+- It does not expose a generic `TOOL_MANAGER` action/toolbar dispatch service, a native interactive-move transaction handoff through KUA, or an ABI-safe `BOARD_COMMIT` operation.
+- It does not provide point-based GAL picking, per-item rendered visibility, viewport clipping or actual painter-order/topmost identity.
+- It does not change KUA ABI/runtime, accepted production pin, or root #3 / consumer #31 acceptance state.
+
+This is source-only re-verification against KiCad master `c00f0ef`; it does not claim that KUA has built or live-tested that upstream revision.
