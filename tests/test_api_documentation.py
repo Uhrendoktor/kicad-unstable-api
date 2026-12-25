@@ -189,7 +189,7 @@ class ApiDocumentationTests(unittest.TestCase):
             with self.subTest(operation=field):
                 self.assertIn(f"@example {example_path}", comment)
                 self.assertTrue(example.is_file())
-                self.assertRegex(example.read_text(encoding="utf-8"), rf"\\b{re.escape(field)}\\s*\\(")
+                self.assertRegex(example.read_text(encoding="utf-8"), rf"\b{re.escape(field)}\s*\(")
                 if len(parts) == 3:
                     self.assertIn(f"SOURCES {parts[-1]}", cmake)
                 else:
