@@ -13,6 +13,11 @@ FLAT_FIXTURE = ROOT / "tests" / "fixtures" / "modal_properties_flat_smoke.kicad_
 
 
 class ProjectNetClassFixtureTests(unittest.TestCase):
+    def test_net_class_short_name_buffer_uses_single_byte_nul_terminator(self) -> None:
+        source = (ROOT / "tests" / "native" / "real_smoke_document_view.cpp").read_text(encoding="utf-8")
+        self.assertIn(r"short_name[1] == '\0'", source)
+        self.assertNotIn(r"short_name[1] == '\\0'", source)
+
     def test_flat_eeschema_fixture_has_matching_project_basename(self) -> None:
         project = json.loads(FLAT_FIXTURE.read_text(encoding="utf-8"))
         self.assertEqual(project["meta"]["filename"], FLAT_FIXTURE.name)
