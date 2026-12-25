@@ -218,9 +218,10 @@ records removal of the per-parent extension state; that map removal is not
 treated as proof of native window destruction. This exercises the fallback
 cleanup path without leaving a hidden top-level window that would prevent
 KiCad's last-window-close event. At actual KIFACE shutdown, the diagnostic
-separately records the number of remaining panels before cleanup and the
-state count after cleanup; it does not report a post-clear zero as proof of
-the fallback. The exact-source integration
+separately records the number of remaining panels before cleanup, the
+state count after cleanup and the count of live-parent fallback records
+completed before shutdown. The validator requires exactly one completed
+fallback record; it does not report a post-clear zero as proof of the fallback. The exact-source integration
 loads the C++ example in Eeschema, its Symbol Editor and PCB Editor, dispatches
 a button event, then requires stale parent handles, the live fallback probe,
 and graceful editor exit.
