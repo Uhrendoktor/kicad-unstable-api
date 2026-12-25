@@ -210,6 +210,7 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_MenusApi", "ui_menu_bind"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_EditorApi", "ui_selection_unobserve"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
             ("KUA_EditorApi", "ui_selection_get_item_bounds"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
+            ("KUA_EditorApi", "ui_document_get_item_class"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
             ("KUA_EditorApi", "ui_document_get_item_bounds"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
             ("KUA_EditorApi", "ui_selection_observe"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
         }
@@ -390,6 +391,9 @@ class ApiDocumentationTests(unittest.TestCase):
             "ui_selection_observe",
             "ui_selection_get_item_identity",
             "ui_selection_get_item_bounds",
+            "ui_document_get_item_class",
+            "full Eeschema sheet-instance path",
+            "document-class",
             "root schematic/board document UUID",
         ):
             with self.subTest(phrase=phrase):
