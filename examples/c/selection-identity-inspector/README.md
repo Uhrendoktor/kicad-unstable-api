@@ -6,11 +6,19 @@ snapshot when KiCad reports `KUA_UI_SELECTION_CHANGED`.
 
 For each reported selected item it logs:
 
-- the item UUID and runtime class name;
+- the item UUID and runtime class name returned by selection identity;
 - the root schematic/board document UUID;
 - the full Eeschema sheet-instance KIID path (empty for PCB Editor);
+- the runtime class name resolved independently by
+  `ui_document_get_item_class` from the document UUID, sheet path and item UUID;
 - the native selection bounding box in world-space internal units (IU), when
   that item has initialized geometry.
+
+The document-class query first asks for the required UTF-8 byte length, then
+copies the class name into a bounded buffer and compares it with the selection
+snapshot. This demonstrates that an item can be resolved by explicit identity
+without retaining a native item pointer. PCB Editor uses an empty sheet path.
+The query does not switch sheets or change selection, view or document state.
 
 The sample verifies that each item's document UUID matches the active root
 document UUID. It uses only bounded C buffers and copied values; no
@@ -53,7 +61,8 @@ Ubuntu/Windows/macOS KIFACE ABI matrix.
 
 ## Scope
 
-This sample demonstrates read-only selection snapshots and selection-change
-notification only. It does not expose a persistent native item handle, enumerate
-all document objects, switch sheets, change selection, move items, start a
-native tool, or create a preview.
+This sample demonstrates read-only selection snapshots, document-scoped
+UUID/path item-class and bounds lookup, and selection-change notification. It
+does not expose a persistent native item handle, enumerate all document objects,
+switch sheets, change selection, move items, start a native tool, or create a
+preview.
