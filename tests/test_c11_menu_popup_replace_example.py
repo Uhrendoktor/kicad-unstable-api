@@ -119,6 +119,9 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
             "detached handle",
             "borrowed editor root handle",
             "never replaces a built-in KiCad menu",
+            "popup handle is tracked in the frame-scoped watch",
+            "cleanup is deferred until",
+            "counter prevents that returning callback",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, readme)
