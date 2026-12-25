@@ -538,3 +538,65 @@ Current main after the integrations is
 `55840738e9ff8709543a35fbdefd23ada774da25`. The final post-merge run
 [#51854347614](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51854347614)
 is terminal success on Ubuntu, Windows, macOS, Sway and cleanup.
+
+## Current-master action dispatch, PCB transaction, cross-probe and GAL audits — 2026-12-25
+
+PR [#304](https://github.com/Uhrendoktor/kicad-unstable-api/pull/304) merged as
+[`fd2090fb7a51bee90e5d40284bf904da8616ef14`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/fd2090fb7a51bee90e5d40284bf904da8616ef14).
+It refreshes four source proposals against KiCad master
+`d51e9b12d9b4faa595033c7013ee7b1300b05f2f`, preserving the accepted KUA
+production/runtime pin `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+- **Native action/interactive move dispatch:** board `RunAction` and
+  `InteractiveMoveItems` remain in the socket/API-server handler path, not a
+  stable KUA extension route. Eeschema does not gain a corresponding general
+  action/move route in this delta. The in-process `KIFACE::HandleApiRequest`
+  hook and `KIWAY::ProcessApiRequest` remain separate. KUA still needs a
+  KiCad-owned frame-scoped GUI-thread dispatch service, with native tool and
+  commit lifetime retained.
+- **PCB transaction/generator cleanup:** the latest `d51e9b` commit adds
+  `PCB_VIA_STACK::RequiresMembers()` in
+  `pcbnew/generators/pcb_via_stack.h`. Native `BOARD_COMMIT::Push()`
+  already removes generators requiring members when their final member is
+  removed (unless they are in edit mode), including native selection
+  bookkeeping. This does not expose `BOARD_COMMIT` or create a KUA transaction
+  operation.
+- **Cross-probe result semantics:** standalone `SendToFrame()` success still
+  reports the outer API envelope, not necessarily
+  `HighlightNetsResponse.status`. The project-manager `KIWAY::ExpressMail`
+  route is synchronous on the default route but receiver handlers discard
+  the typed result; no sender-visible acknowledgement of
+  `CPS_DISABLED`, missing nets or application failure exists. The Eeschema
+  receiver still reads only `net_name(0)`, while PCB iterates repeated net
+  names.
+- **GAL topmost picking:** the audited upstream delta does not change
+  `VIEW::Query()`, renderer/scene ordering, per-item hidden state, layer
+  order, clipping or editor selection-tool point-query paths. The ordinary
+  `HIDDEN` bit and same-layer painter order remain unavailable through a
+  public stable per-item query result. A KiCad-owned native view service is
+  still required.
+
+The PR added regression guards to the four corresponding proposal tests. Its
+first PR-event run
+[#51855786698](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51855786698)
+failed two GAL test-harness assertions on all desktop platforms because their
+literal expectations did not match the wording already present in the new
+proposal section. The proposal text was correct; the owner aligned the two
+test strings in the final head.
+
+Corrected final-head PR-event run
+[#51856102020](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51856102020)
+passed Ubuntu, Windows, macOS and Sway; each desktop job ran **276 Python
+tests**. Exact-source, standalone formatting and branch cleanup skipped by
+the documentation/test-only scope. Post-merge main run
+[#51856381258](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51856381258)
+passed Ubuntu, Windows, macOS, Sway and cleanup; exact-source and standalone
+formatting likewise skipped.
+
+Current main after the merge is
+`fd2090fb7a51bee90e5d40284bf904da8616ef14`. No KUA ABI/runtime, accepted
+production pin, capability status, root #3 or consumer #31 checkbox changed.
+
+PR [#300](https://github.com/Uhrendoktor/kicad-unstable-api/pull/300) was
+closed by its owner as superseded by #302. Its unique regression test was not
+ported; no change from that duplicate branch was merged.
