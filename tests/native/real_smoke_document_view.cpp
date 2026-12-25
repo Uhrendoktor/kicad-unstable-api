@@ -266,7 +266,7 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
     const bool names_ok = default_name_length == 7 && default_name_read == default_name_length &&
                           std::strcmp(default_name, "Default") == 0 && named_name_length == 8 &&
                           named_name_read == named_name_length && std::strcmp(named_name, "KUA_Test") == 0 &&
-                          short_name_length == named_name_length && short_name[0] == 'K' && short_name[1] == '\\0';
+                          short_name_length == named_name_length && short_name[0] == 'K' && short_name[1] == '\0';
     const bool default_values_ok =
         default_properties.is_default == 1 && default_properties.clearance_iu == 200000 &&
         default_properties.track_width_iu == 200000 && default_properties.via_diameter_iu == 600000 &&
