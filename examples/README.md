@@ -33,9 +33,9 @@ Two C++ projects are built with the exact wxWidgets metadata exported from the t
 - [The wxWidgets panel extension](cpp/wx_panel_extension.cpp) demonstrates the borrowed editor parent helper and wxWidgets-owned child dialog/control lifecycle.
 - [The selection mutators and borrowed-window handle example](cpp/selection-window-api/README.md) demonstrates document-scoped selection mutators and the C++ wxWindow-pointer-to-KUA-handle round-trip.
 
-[The wxWidgets panel extension](cpp/wx_panel_extension.cpp) demonstrates the C++ helper in `include/kicad_unstable_api/kua.hpp`: it resolves a borrowed editor `wxWindow*` from a KUA handle, parents an extension-owned dialog to it and uses wxWidgets directly for controls, sizers and events.
+The wxWidgets panel extension resolves a borrowed editor `wxWindow*` from a KUA handle and parents an extension-owned dialog to it. The selection/window API example demonstrates the reverse conversion for an extension-owned child window, together with the document-scoped selection mutators.
 
-The helper does not own, delete or extend the parent window's lifetime. The example does not include KiCad C++ headers or link KiCad implementation libraries. Use the wxWidgets runtime already loaded by KiCad; do not bundle a second copy.
+Both examples leave the editor root borrowed and never destroy it. They do not include KiCad C++ implementation headers or link KiCad implementation libraries. Use the wxWidgets runtime already loaded by KiCad; do not bundle a second copy.
 
 ## Build the C11 examples
 
