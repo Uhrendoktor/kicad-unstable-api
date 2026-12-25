@@ -104,14 +104,14 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(_debug true)
 endif()
 
-# KiCad's finder signals shared wx through WXUSINGDLL for conventional builds.
-# vcpkg also exposes its selected linkage in VCPKG_LIBRARY_LINKAGE. If neither
-# proves shared linkage, export shared=false and let the KUA CMake consumer
-# reject it rather than silently assuming an ABI.
+# KiCad's finder normally signals shared wx through WXUSINGDLL or a *_dll
+# library directory. Its vcpkg branch intentionally uses the generic lib path,
+# so preserve the original BUILD_SHARED_LIBS + VCPKG_TOOLCHAIN decision too.
+# Otherwise export shared=false and let the consumer reject the ABI.
 set(_shared false)
 if("WXUSINGDLL" IN_LIST wxWidgets_DEFINITIONS)
     set(_shared true)
-elseif(DEFINED VCPKG_LIBRARY_LINKAGE AND VCPKG_LIBRARY_LINKAGE STREQUAL "dynamic")
+elseif(BUILD_SHARED_LIBS AND (VCPKG_TOOLCHAIN OR VCPKG_TARGET_TRIPLET))
     set(_shared true)
 elseif(DEFINED WX_LIB_DIR AND WX_LIB_DIR MATCHES "[dD][lL][lL]")
     set(_shared true)
