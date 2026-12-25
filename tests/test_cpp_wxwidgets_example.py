@@ -68,7 +68,7 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         self.assertIn(expected_module_path, workflow)
         cpp_example_cmake = (EXAMPLE_DIR / "CMakeLists.txt").read_text(encoding="utf-8")
         self.assertIn('OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"', cpp_example_cmake)
-        self.assertEqual(newPath.split("/")[2:4], ["examples", "cpp"])
+        self.assertTrue(expected_module_path.endswith("/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so"))
 
 
     def test_pinned_wx_build_compiles_the_example_target(self) -> None:
