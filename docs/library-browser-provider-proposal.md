@@ -171,3 +171,29 @@ Until the upstream contract exists, the safe KUA deliverable is this source-back
 - [PANEL_DESIGN_BLOCK_CHOOSER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/widgets/panel_design_block_chooser.h)
 - [DESIGN_BLOCK_TREE_MODEL_ADAPTER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/common/design_block_tree_model_adapter.h)
 - [Exported LIBRARY_MANAGER_ADAPTER](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/libraries/library_manager.h)
+
+
+## Candidate-source re-verification (2026-12-25)
+
+The native browser/provider boundary was rechecked against candidate KiCad source [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23), now pinned by KUA PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149).
+
+The key export/build facts remain unchanged:
+
+- [`LIB_TREE_ITEM`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/lib_tree_item.h#L36-L60) remains `APIEXPORT`, but its virtual API exposes `LIB_ID`, `wxString`, `std::map`, `std::vector<SEARCH_TERM>` and C++ object lifetime. It is a metadata mix-in, not an ABI-neutral provider callback table.
+- [`LIB_TREE_MODEL_ADAPTER`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/lib_tree_model_adapter.h#L103-L125), [`LIB_TREE`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/widgets/lib_tree.h#L43-L66), [`PANEL_SYMBOL_CHOOSER`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/widgets/panel_symbol_chooser.h#L74-L98), and [`SYMBOL_TREE_MODEL_ADAPTER`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/symbol_tree_model_adapter.h#L33-L57) remain unannotated implementation classes. The global hidden-visibility build remains enabled.
+- [`SYMBOL_PREVIEW_WIDGET`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/widgets/symbol_preview_widget.h#L36-L70) remains unannotated, and the exported footprint preview base remains a native C++ API rather than a provider ABI.
+
+### New native library-table commands (not a provider extension)
+
+The current source adds native library-table operations compared with the earlier `b7066f886375b186ca8fa469de3a6382f6bba400` audit:
+- `GetLibraryTable`
+- `AddLibraryTableEntry`
+- `UpdateLibraryTableEntry`
+- `DeleteLibraryTableEntry`
+- `CreateLibrary`
+
+They are registered only when `API_HANDLER_LIBRARIES` is constructed for the `DESIGN_BLOCK` dispatcher ([registration and routing rationale](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_handler_libraries.cpp#L47-L72)). The add/update/delete handlers edit a configured global or project `LIBRARY_TABLE` row, save the table and reload the affected table scope ([add](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_handler_libraries.cpp#L378-L455), [update](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_handler_libraries.cpp#L459-L543), [delete](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_handler_libraries.cpp#L546-L627)). `CreateLibrary` creates a backing native library through the library-manager adapter ([handler](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_handler_libraries.cpp#L630-L705)).
+
+This expands configuration-management coverage but does **not** make a plugin an arbitrary browser provider: these commands modify KiCad's configured library-table entries and backing native library files; they do not register extension-owned result records, add custom provider items to `LIB_TREE_MODEL_ADAPTER`, provide provider-scoped search snapshots/actions, or solve preview/provider lifetime. They are also in the broad native handler registry, not routed through the narrow per-KIFACE `HandleInternalApiRequest` allow-list described by the [request-boundary audit](native-kiface-api-request-boundary.md).
+
+Therefore the original upstream requirement remains: KiCad must own the provider registry and native chooser/search/presentation/preview/action lifecycle. KUA can bridge it only after a stable KiCad-owned service exists. This addendum is source audit only; no provider API or root checklist item is marked implemented.
