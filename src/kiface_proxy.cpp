@@ -2204,6 +2204,9 @@ KUA_HostApi make_host_api_internal()
         api.ui_action_get_count = &ui_action_get_count;
         api.ui_action_get_descriptor = &ui_action_get_descriptor;
         api.ui_document_get_item_bounds = &kua::proxy_internal::ui_document_get_item_bounds;
+        api.ui_project_get_net_class_count = &kua::proxy_internal::ui_project_get_net_class_count;
+        api.ui_project_get_net_class_name = &kua::proxy_internal::ui_project_get_net_class_name;
+        api.ui_project_get_net_class_properties = &kua::proxy_internal::ui_project_get_net_class_properties;
         return api;
     }();
 
@@ -2768,7 +2771,7 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
 
     // Document and selection APIs need a live editor frame, but not a GAL
     // context. View APIs validate the borrowed canvas/view pair separately.
-    *access = {frame, frame_state->second.canvas, frame_state->second.view};
+    *access = {frame, frame_state->second.canvas, frame_state->second.view, frame_state->second.kiway};
     return true;
 }
 
