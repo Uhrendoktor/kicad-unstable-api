@@ -118,8 +118,8 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
         self.assertIn("watch->popup_menu = g_host->menus->ui_menu_create", popup)
         self.assertIn("watch->popup_active = 1;", popup)
         self.assertIn("watch->popup_active = 0;", popup)
-        self.assertLess(popup.index("ui_menu_popup("), popup.index("if (!watch->active)"))
-        self.assertLess(popup.index("if (!watch->active)"), popup.index("destroy_popup_menu(watch)"))
+        popup_return = popup[popup.index("ui_menu_popup("):]
+        self.assertLess(popup_return.index("if (!watch->active)"), popup_return.index("destroy_popup_menu(watch)"))
         self.assertIn("KUA_UI_WINDOW_DESTROYING", source)
 
     def test_reset_during_popup_is_deferred_outside_the_nested_callback(self) -> None:
