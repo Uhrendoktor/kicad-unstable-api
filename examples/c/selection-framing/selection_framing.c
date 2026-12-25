@@ -438,7 +438,18 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
     watch->append_probe_attached = 1;
 
-    /* The append is synchronous on the GUI thread, so its original count is its tail index. */
+    /* Locate the exact appended handle; retain the pre-append index as a cleanup fallback. */
+    menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
+    if (menu_bar_count < 0)
+        goto failed;
+    for (append_probe_index = 0; append_probe_index < menu_bar_count; ++append_probe_index) {
+        if (g_host->menus->ui_menu_bar_get_menu(menu_bar, (uint32_t)append_probe_index) == append_probe_menu)
+            break;
+    }
+    if (append_probe_index >= menu_bar_count)
+        goto failed;
+    watch->append_probe_index = (uint32_t)append_probe_index;
+
     append_probe_removed =
         g_host->menus->ui_menu_bar_remove(menu_bar, watch->append_probe_index);
     if (append_probe_removed != 1)
