@@ -19,9 +19,10 @@ pointer, wxWidgets header or wxWidgets linker dependency.
 
 The panel is parented to the current editor frame. KUA owns native handle
 validation and invalidates the child handles when the parent tree is destroyed.
-The extension explicitly requests panel destruction during shutdown; a stale
-parent-owned handle may already have been invalidated by that point, so cleanup
-does not depend on the result of the destroy request.
+Normal editor reset explicitly destroys the panel while UI APIs remain enabled.
+If the frame is destroyed first, a DESTROYING observer clears local bookkeeping
+and the parent frame reclaims the child panel. The final shutdown callback makes
+no KUA UI calls because normal callbacks have already been disabled.
 
 ## Build
 

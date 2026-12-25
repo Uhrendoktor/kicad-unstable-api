@@ -9,7 +9,10 @@ The extension updates a page label and changes the selected index. It then
 calls `ui_notebook_remove_page`, which detaches the page without destroying
 its window or KUA handle, and appends that same page again. Finally it calls
 `ui_notebook_delete_page` to destroy the other page. The notebook and panel
-remain alive until extension shutdown, when the parent panel is destroyed.
+remain alive until editor reset. At reset, the extension destroys the parent
+panel while KUA UI APIs are available. If the parent frame is destroyed first,
+the frame observer invalidates local handles and the host reclaims the child
+tree. Final shutdown only clears local state.
 
 The example demonstrates the distinction between page removal and deletion.
 Page handles are opaque KUA tokens; the sample does not dereference native

@@ -11,12 +11,15 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #define KUA_CONTROL_TEXT_CAPACITY 128u
 
 typedef struct WindowControlsState
 {
     const KUA_HostApi* host;
+    uint64_t editor_frame;
+    uint64_t window_observer;
     uint64_t panel;
     uint32_t editor_kind;
     uint32_t created;
@@ -39,11 +42,34 @@ static int32_t set_geometry(uint64_t window, int32_t x, int32_t y, int32_t width
 
 static void destroy_panel(void)
 {
+    if (g_state.window_observer && g_state.host && g_state.host->windows && g_state.host->windows->ui_window_unobserve)
+        (void)g_state.host->windows->ui_window_unobserve(g_state.window_observer);
+
+    g_state.window_observer = 0;
+
     if (g_state.panel && g_state.host && g_state.host->windows && g_state.host->windows->ui_window_destroy)
         (void)g_state.host->windows->ui_window_destroy(g_state.panel);
 
     g_state.panel = 0;
+    g_state.editor_frame = 0;
+    g_state.editor_kind = 0;
     g_state.created = 0;
+}
+
+static void on_editor_frame_event(uint64_t window, uint32_t event_kind, void* user_data)
+{
+    WindowControlsState* state = (WindowControlsState*)user_data;
+
+    if (!state || state != &g_state || !state->editor_frame || window != state->editor_frame ||
+        event_kind != KUA_UI_WINDOW_DESTROYING)
+        return;
+
+    /* The parent frame owns the child panel now; clear only our copied handles. */
+    state->editor_frame = 0;
+    state->window_observer = 0;
+    state->panel = 0;
+    state->editor_kind = 0;
+    state->created = 0;
 }
 
 static int32_t initialize(const KUA_HostApi* host)
@@ -52,12 +78,13 @@ static int32_t initialize(const KUA_HostApi* host)
         return 0;
 
     const KUA_WindowsApi* api = host->windows;
-    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_show || !api->ui_window_set_text ||
-        !api->ui_text_ctrl_set_value || !api->ui_text_ctrl_get_value || !api->ui_check_box_set_value ||
-        !api->ui_check_box_get_value || !api->ui_choice_append || !api->ui_choice_clear || !api->ui_choice_get_count ||
-        !api->ui_choice_set_selection || !api->ui_choice_get_selection || !api->ui_choice_get_string_selection ||
-        !api->ui_window_enable || !api->ui_window_raise || !api->ui_window_set_focus || !api->ui_window_set_size ||
-        !api->ui_window_get_size || !api->ui_window_set_position || !api->ui_window_get_position)
+    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe || !api->ui_window_unobserve ||
+        !api->ui_window_show || !api->ui_window_set_text || !api->ui_text_ctrl_set_value ||
+        !api->ui_text_ctrl_get_value || !api->ui_check_box_set_value || !api->ui_check_box_get_value ||
+        !api->ui_choice_append || !api->ui_choice_clear || !api->ui_choice_get_count || !api->ui_choice_set_selection ||
+        !api->ui_choice_get_selection || !api->ui_choice_get_string_selection || !api->ui_window_enable ||
+        !api->ui_window_raise || !api->ui_window_set_focus || !api->ui_window_set_size || !api->ui_window_get_size ||
+        !api->ui_window_set_position || !api->ui_window_get_position)
         return 0;
 
     g_state.host = host;
@@ -86,11 +113,20 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         return;
 
     api = g_state.host->windows;
+    g_state.editor_frame = context->editor_window;
+    g_state.editor_kind = context->editor_kind;
+    g_state.window_observer = api->ui_window_observe(context->editor_window, on_editor_frame_event, &g_state);
+    if (!g_state.window_observer) {
+        log_message(2, "window-controls: could not observe editor-frame destruction");
+        g_state.editor_frame = 0;
+        g_state.editor_kind = 0;
+        return;
+    }
+
     g_state.panel = api->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1, NULL, 0);
     if (!g_state.panel)
         goto failed;
 
-    g_state.editor_kind = context->editor_kind;
     if (!set_geometry(g_state.panel, 24, 24, 380, 224))
         goto failed;
 
@@ -147,10 +183,16 @@ failed:
     destroy_panel();
 }
 
-static void shutdown_extension(void)
+static void on_editor_reset(uint32_t editor_kind)
 {
-    destroy_panel();
-    g_state.host = NULL;
+    if (g_state.editor_frame && g_state.editor_kind == editor_kind)
+        destroy_panel();
 }
 
-KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, shutdown_extension);
+static void shutdown_extension(void)
+{
+    /* The host disables normal UI APIs before shutdown; the parent frame owns child cleanup. */
+    (void)memset(&g_state, 0, sizeof(g_state));
+}
+
+KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, on_editor_reset, shutdown_extension);
