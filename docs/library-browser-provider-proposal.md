@@ -197,3 +197,31 @@ They are registered only when `API_HANDLER_LIBRARIES` is constructed for the `DE
 This expands configuration-management coverage but does **not** make a plugin an arbitrary browser provider: these commands modify KiCad's configured library-table entries and backing native library files; they do not register extension-owned result records, add custom provider items to `LIB_TREE_MODEL_ADAPTER`, provide provider-scoped search snapshots/actions, or solve preview/provider lifetime. They are also in the broad native handler registry, not routed through the narrow per-KIFACE `HandleInternalApiRequest` allow-list described by the [request-boundary audit](native-kiface-api-request-boundary.md).
 
 Therefore the original upstream requirement remains: KiCad must own the provider registry and native chooser/search/presentation/preview/action lifecycle. KUA can bridge it only after a stable KiCad-owned service exists. This addendum is source audit only; no provider API or root checklist item is marked implemented.
+
+
+## 8. Latest upstream-master re-verification (2026-12-25)
+
+The accepted production source pin and the newest upstream source are separate evidence sets:
+
+- **Accepted production pin used by KUA exact-source validation:** `984d9ebb915cfca766b15527c391174a8afaab23`.
+- **Latest KiCad source mirror audited here:** [`0ddb26684c89ade26b0667bcb0920ddc01bd20d7`](https://github.com/KiCad/kicad-source-mirror/tree/0ddb26684c89ade26b0667bcb0920ddc01bd20d7), 66 commits/163 changed files beyond the accepted production pin.
+
+This is a source-only audit of upstream master. It is not evidence that KUA has built or live-tested that newer KiCad revision; the accepted production pin remains the runtime evidence boundary.
+
+### 8.1 Native library commands manage configured tables and their contents
+
+The current native `API_HANDLER_LIBRARIES` registers `GetLibraryItems`, `GetLibraryStatuses`, `ReloadLibrary` and `GetItemsFromLibrary`. Its `DESIGN_BLOCK` dispatcher additionally registers `GetLibraryTable`, `AddLibraryTableEntry`, `UpdateLibraryTableEntry`, `DeleteLibraryTableEntry` and `CreateLibrary` ([handler registration and routing rationale](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/common/api/api_handler_libraries.cpp), [command schemas](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/api/proto/common/commands/library_commands.proto)).
+
+These operations query loaded contents and statuses, reload configured libraries, and edit global/project library-table entries. They do not register an extension-owned browser provider or contribute custom result/tree nodes. The same proto file contains a `SearchLibraries` message, but the latest source has no `registerHandler<SearchLibraries>` registration or corresponding `API_HANDLER_LIBRARIES` implementation; the message declaration alone is not an implemented callable command.
+
+The typed `PlaceSymbolFromLibrary` and `PlaceFootprintFromLibrary` requests are also native API-server handlers ([Eeschema handler](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/api/api_handler_sch.cpp), [PCB handler](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/api/api_handler_pcb.cpp), [schematic/board command schemas](https://github.com/KiCad/kicad-source-mirror/tree/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/api/proto)). They place an item by `LIB_ID` through the configured symbol/footprint library adapters. This is useful native placement capability, but it does not let a third-party plugin supply a virtual library or custom browser provider.
+
+### 8.2 Distinguish IO-format plugins from browser providers
+
+The exported `LIBRARY_MANAGER_ADAPTER` is documented as the interface used by KiCad classes that load native library IO plugins and return concrete symbol/footprint/design-block objects ([adapter declaration](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/include/libraries/library_manager.h)). It is a same-build C++ library-loading abstraction; the current source provides no extension-facing provider registration contract for `LIB_TREE_MODEL_ADAPTER`, symbol chooser/tree UI, search result lifecycle or provider-owned actions. The API-server library handlers are also separate from the KIFACE `HandleApiRequest` allow-list ([request-boundary audit](native-kiface-api-request-boundary.md#7-additional-upstream-master-re-verification-2026-12-25)).
+
+### 8.3 Updated disposition
+
+The current master adds useful library-table management and configured-`LIB_ID` placement operations, but does not change the provider gap. KiCad still needs to own the authoritative provider registry, chooser/search/tree presentation, preview and action lifecycle, and multi-provider/project/editor cleanup contract. KUA can bridge that service through opaque handles and copied values once a supported native contract exists; it must not pretend that editing a library-table row or implementing an IO plugin is equivalent to registering a third-party browser provider.
+
+No KUA provider API, runtime behavior, source pin or root checklist item changes in this audit.
