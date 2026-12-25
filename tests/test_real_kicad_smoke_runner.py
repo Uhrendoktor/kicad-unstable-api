@@ -29,6 +29,41 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertIn("--sheet-path-control-fixture", result.stdout)
         self.assertIn("--proxy-dir", result.stdout)
         self.assertIn("--diagnostics-dir", result.stdout)
+        self.assertIn("--cpp-wx-example-extension", result.stdout)
+
+    def test_cpp_wx_example_extension_is_staged_with_manifest_filename(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "build" / "kua_cpp_wxwidgets_example.so"
+            source.parent.mkdir()
+            source.write_bytes(b"test-module")
+            destination_dir = root / "install" / "kicad-unstable-api" / "extensions"
+
+            staged = smoke_real_kicad.stage_cpp_wx_example_extension(source, destination_dir)
+
+            self.assertEqual(staged.name, "kua_cpp_wxwidgets_example.so")
+            self.assertEqual(staged.read_bytes(), b"test-module")
+
+    def test_cpp_wx_example_staging_refuses_wrong_module_name(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "not-the-manifest-module.so"
+            source.write_bytes(b"test-module")
+            with self.assertRaisesRegex(RuntimeError, "Expected a built kua_cpp_wxwidgets_example.so"):
+                smoke_real_kicad.stage_cpp_wx_example_extension(source, root / "extensions")
+
+    def test_cpp_wx_example_staging_refuses_to_overwrite_an_existing_module(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "kua_cpp_wxwidgets_example.so"
+            source.write_bytes(b"new")
+            destination_dir = root / "extensions"
+            destination_dir.mkdir()
+            existing = destination_dir / source.name
+            existing.write_bytes(b"existing")
+            with self.assertRaisesRegex(RuntimeError, "Refusing to overwrite"):
+                smoke_real_kicad.stage_cpp_wx_example_extension(source, destination_dir)
+            self.assertEqual(existing.read_bytes(), b"existing")
 
     def test_upstream_sheet_path_control_fixture_stages_all_sibling_documents(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
