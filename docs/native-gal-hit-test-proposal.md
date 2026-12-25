@@ -149,3 +149,52 @@ The hit-test boundary was rechecked against candidate KiCad source [`984d9ebb915
 - The new KIFACE `HandleApiRequest()` route does not add a renderer hit-test or expose the GAL/VIEW painter stack.
 
 Therefore the existing KUA unique-candidate query remains an approximate geometry/selection aid, not an authoritative visible/topmost item hit test. The complete API still needs a KiCad-owned query that combines per-item visibility, view/layer visibility, and the actual same-layer rendering order before KUA can claim the root hit-test requirement. No root checklist item is satisfied by this source audit.
+
+
+## 3. Latest upstream-master re-verification (2026-12-25)
+
+The accepted production pin and the newest upstream source are separate evidence sets:
+
+- **Accepted production pin used by KUA exact-source validation:** `984d9ebb915cfca766b15527c391174a8afaab23`.
+- **Latest KiCad source mirror audited here:** [`0ddb26684c89ade26b0667bcb0920ddc01bd20d7`](https://github.com/KiCad/kicad-source-mirror/tree/0ddb26684c89ade26b0667bcb0920ddc01bd20d7), 66 commits/163 changed files beyond the accepted production pin.
+
+This addendum is a source-only audit of upstream master; it does not claim that KUA has built or live-tested that newer KiCad revision. The accepted production pin remains the runtime evidence boundary.
+
+### 3.1 The public GAL candidate query still does not expose the painter's ordering keys
+
+The current vector `VIEW::Query(BOX2I, vector<LAYER_ITEM_PAIR>&)` remains the same broad phase: it walks the view's ordered layers in reverse, skips display-only and invisible layers, and appends every intersecting item as a raw `VIEW_ITEM*` plus layer pair ([declaration and ordering contract](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/include/view/view.h#L115-L139), [implementation](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/common/view/view.cpp#L745-L773)). It delegates within each layer to the R-tree candidate query. It does not sort the returned same-layer items by the renderer's private draw-priority or return a resolved visible-pixel winner.
+
+The renderer does have ordering machinery, but it is a separate representation:
+
+- `VIEW::Add()` allocates a draw-priority (or accepts an explicit one) and stores it in the private `VIEW_ITEM_DATA::m_drawPriority` ([registration and storage](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/common/view/view.cpp#L367-L385)).
+- Retained-scene key construction also records `VIEW_ITEM::ViewOrderTiebreak()`; the public base method describes it as a stable tiebreak for items drawing the same shapes in the same place ([key construction](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/common/view/view.cpp#L230-L254), [base method](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/include/view/view_item.h#L158-L166)). `EDA_ITEM` specializes that tie-break with its UUID hash ([override](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/include/eda_item.h#L300-L318)).
+
+These keys help the renderer establish deterministic scene order; they are not included in `LAYER_ITEM_PAIR` and are not applied by `VIEW::Query()`. A consumer cannot reproduce authoritative painter order by sorting candidates using `ViewOrderTiebreak()` alone: that is only a same-shape tiebreaker, not the complete per-view draw priority, layer stack, clipping, overlay and actual rendered coverage.
+
+### 3.2 Hidden-state visibility remains split and the hidden bit is still private
+
+`VIEW::Hide(item, true, ...)` sets `VIEW_ITEM_DATA::HIDDEN` (and optionally the separate `OVERLAY_HIDDEN` bit) ([implementation](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/common/view/view.cpp#L2587-L2610)). But `VIEW::IsVisible()` reads only the `VISIBLE` registration flag, while `VIEW::IsHiddenOnOverlay()` reads only `OVERLAY_HIDDEN` ([both implementations](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/common/view/view.cpp#L2614-L2627), [public declarations](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/include/view/view.h#L153-L167)). There is no public query for the ordinary `HIDDEN` bit. `VIEW_ITEM_DATA` remains private to `common/view/view.cpp`; `VIEW_ITEM::viewPrivData()` returns an incomplete pointer and is not a supported visibility value API ([declaration](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/include/view/view_item.h#L164-L167)).
+
+Thus checking `IsVisible()` and `IsHiddenOnOverlay()` still cannot distinguish all items hidden by `VIEW::Hide()`. The newer master changes in unrelated GAL/viewer code do not add a generic per-item hidden-state accessor or a combined "actually rendered" predicate.
+
+### 3.3 Editor selection collectors are not a generic GAL topmost-hit service
+
+There are native selection paths, but they answer editor selection-policy questions rather than a reusable pixel-visible pick query:
+
+- Eeschema `SCH_SELECTION_TOOL::CollectHits()` computes a pixel/grid tolerance and asks `SCH_COLLECTOR` to scan the current schematic screen (or current symbol's draw-item container). `SCH_COLLECTOR::Inspect()` applies the model item's `EDA_ITEM::HitTest()`; later selection filtering checks editor-specific visibility, unit/body-style, lock and selectability rules ([collector entry point](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/tools/sch_selection_tool.cpp#L1808-L1848), [model collector](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/sch_collectors.cpp#L119-L175), [selection filters](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/tools/sch_selection_tool.cpp#L1852-L1890)).
+- PCB `PCB_SELECTION_TOOL::collectAtPoint()` asks `GENERAL_COLLECTOR` to traverse board model objects, then applies selection and display-option filters. The collector contains per-kind visibility, layer and footprint rules ([point collector path](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/tools/pcb_selection_tool.cpp#L1684-L1705), [model collector](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/collectors.cpp#L158-L250)).
+
+These are valuable native precedents for per-editor selection semantics, but they do not return the GAL renderer's exact pixel-visible top item and do not provide a stable KUA-facing handle/value contract. KUA must not imitate the collectors or maintain an independent copy of KiCad's selection policies to claim visual hit-testing.
+
+### 3.4 Updated disposition
+
+The current-master audit confirms rather than closes the hit-test gap:
+
+- Layer visibility and reverse layer traversal are available in the vector `VIEW::Query()` result.
+- Same-layer painter order remains private to the renderer's draw-priority/scene-key machinery and is not emitted by the candidate query.
+- The ordinary `HIDDEN` flag remains inaccessible through a public per-item query; `IsVisible()` and `IsHiddenOnOverlay()` cover separate flags only.
+- Eeschema/PCB selection collectors remain model- and editor-policy-based, not a generic GAL pixel-visible pick service.
+
+A KiCad-owned helper or exported `VIEW` method is still required. It should combine actual per-item hidden/visible state, layer state, clipping/viewport visibility and exact same-layer painter ordering, then return a short-lived native candidate set for the KUA host to copy into UUID/class/document/sheet/layer/bounds values. No `EDA_ITEM*`, `VIEW_ITEM*`, `VIEW*` or private `VIEW_ITEM_DATA*` may cross the C ABI.
+
+No KUA ABI, runtime behavior, fixtures, source pin or root/consumer checklist item changes in this audit.
