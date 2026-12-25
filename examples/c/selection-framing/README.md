@@ -9,6 +9,8 @@ world-space bounds into the editor's GAL viewport.
 The sample:
 
 - uses copied selection identity values and opaque frame/menu/observer handles;
+- verifies the menu's item count and reads back its first item's command ID, kind,
+  enabled/checked/submenu state, label and help text through bounded output buffers;
 - requires all selected items to belong to the same root document and active
   Eeschema sheet instance (PCB uses an empty sheet path);
 - uses single-item focus for one selected item, and the 1–256 item limit and all-or-nothing resolution behavior for multi-item focus;
@@ -18,9 +20,11 @@ The sample:
 - removes its menu binding and detaches/destroys its menu on editor reset, and
   forgets frame-scoped state when the primary editor frame begins destruction.
 
-The operation changes only the active editor view. It does not select items,
-modify the document or undo history, switch Eeschema sheets, or provide an
-independent preview context. The extension preserves selection order and does
+The menu snapshot is read-only and describes the extension-owned command
+after creation; it does not expose a native `wxMenuItem*` or submenu pointer.
+The framing operation changes only the active editor view. It does not select
+items, modify the document or undo history, switch Eeschema sheets, or provide
+an independent preview context. The extension preserves selection order and does
 not infer hierarchy paths; ambiguous/missing identity is reported and the
 focus request is not issued.
 
