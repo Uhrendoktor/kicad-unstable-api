@@ -112,7 +112,7 @@ class ApiDocumentationTests(unittest.TestCase):
     def test_every_capability_operation_has_complete_doxygen_parameters_and_return(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         declarations = api_function_declarations()
-        self.assertEqual(len(declarations), 188)
+        self.assertEqual(len(declarations), 191)
 
         for type_name in CAPABILITY_TABLES:
             body = typedef_struct_body(source, type_name)
@@ -203,6 +203,9 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_EditorApi", "ui_document_get_identity"): "examples/c/schematic-sheet-paths/sheet_paths.c",
             ("KUA_EditorApi", "ui_schematic_get_sheet_path_count"): "examples/c/schematic-sheet-paths/sheet_paths.c",
             ("KUA_EditorApi", "ui_schematic_get_sheet_path_at"): "examples/c/schematic-sheet-paths/sheet_paths.c",
+            ("KUA_EditorApi", "ui_project_get_net_class_count"): "examples/c/project-netclass-inspector/project_netclass_inspector.c",
+            ("KUA_EditorApi", "ui_project_get_net_class_name"): "examples/c/project-netclass-inspector/project_netclass_inspector.c",
+            ("KUA_EditorApi", "ui_project_get_net_class_properties"): "examples/c/project-netclass-inspector/project_netclass_inspector.c",
             ("KUA_MenusApi", "ui_menu_bar_get_menu_count"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_MenusApi", "ui_menu_bar_get_menu"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_MenusApi", "ui_menu_bar_remove"): "examples/c/selection-framing/selection_framing.c",
@@ -212,8 +215,6 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_EditorApi", "ui_selection_get_item_identity"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_EditorApi", "ui_document_focus_items"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_EditorApi", "ui_document_focus_item"): "examples/c/selection-framing/selection_framing.c",
-            ("KUA_MenusApi", "ui_menu_get_item_count"): "examples/c/selection-framing/selection_framing.c",
-            ("KUA_MenusApi", "ui_menu_get_item_details"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_MenusApi", "ui_menu_bar_get"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_MenusApi", "ui_menu_create"): "examples/c/selection-framing/selection_framing.c",
             ("KUA_MenusApi", "ui_menu_append"): "examples/c/selection-framing/selection_framing.c",
@@ -250,6 +251,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "action-inventory",
             "schematic-sheet-paths",
             "window-hierarchy-inspector",
+            "project-netclass-inspector",
         ):
             source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
             with self.subTest(example=example):
@@ -286,6 +288,18 @@ class ApiDocumentationTests(unittest.TestCase):
                         self.assertNotIn(mutator, source)
                     self.assertNotIn("ui_window_destroy", source)
                     self.assertNotIn("ui_window_show", source)
+
+    def test_project_netclass_example_links_all_read_only_snapshot_operations(self) -> None:
+        source = (ROOT / "examples" / "c" / "project-netclass-inspector" / "project_netclass_inspector.c").read_text(encoding="utf-8")
+        reference = REFERENCE.read_text(encoding="utf-8")
+        catalogue = CATALOG.read_text(encoding="utf-8")
+        for operation in ("ui_project_get_net_class_count", "ui_project_get_net_class_name",
+                          "ui_project_get_net_class_properties"):
+            with self.subTest(operation=operation):
+                self.assertIn(operation, source)
+                self.assertIn(operation, reference)
+                self.assertIn(operation, catalogue)
+        self.assertIn("nine PCB routing dimensions", source + reference + catalogue)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")

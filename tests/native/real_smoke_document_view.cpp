@@ -208,6 +208,93 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
 } // namespace
 #endif
 
+bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t editor_frame)
+{
+    if (!state.host || !state.host->editor || !context || !editor_frame)
+        return false;
+
+    const KUA_EditorApi* editor = state.host->editor;
+    if (!editor->ui_project_get_net_class_count || !editor->ui_project_get_net_class_name ||
+        !editor->ui_project_get_net_class_properties)
+        return false;
+
+    const int32_t modified_before = editor->ui_document_is_modified(editor_frame);
+    const int32_t count = editor->ui_project_get_net_class_count(editor_frame);
+
+    char default_name[32]{};
+    char named_name[32]{};
+    char short_name[2] = {'X', 'X'};
+    const int32_t default_name_length = editor->ui_project_get_net_class_name(editor_frame, 0, nullptr, 0);
+    const int32_t default_name_read =
+        editor->ui_project_get_net_class_name(editor_frame, 0, default_name, sizeof(default_name));
+    const int32_t named_name_length = editor->ui_project_get_net_class_name(editor_frame, 1, nullptr, 0);
+    const int32_t named_name_read =
+        editor->ui_project_get_net_class_name(editor_frame, 1, named_name, sizeof(named_name));
+    const int32_t short_name_length =
+        editor->ui_project_get_net_class_name(editor_frame, 1, short_name, sizeof(short_name));
+
+    KUA_NetClassProperties default_properties{};
+    KUA_NetClassProperties named_properties{};
+    const int32_t default_properties_result =
+        editor->ui_project_get_net_class_properties(editor_frame, 0, &default_properties);
+    const int32_t named_properties_result =
+        editor->ui_project_get_net_class_properties(editor_frame, 1, &named_properties);
+
+    KUA_NetClassProperties out_of_range_properties{};
+    std::memset(&out_of_range_properties, 0x5A, sizeof(out_of_range_properties));
+    const KUA_NetClassProperties out_of_range_before = out_of_range_properties;
+    const int32_t out_of_range_name =
+        editor->ui_project_get_net_class_name(editor_frame, 2, short_name, sizeof(short_name));
+    const int32_t out_of_range_result =
+        editor->ui_project_get_net_class_properties(editor_frame, 2, &out_of_range_properties);
+
+    KUA_NetClassProperties invalid_properties{};
+    std::memset(&invalid_properties, 0x3C, sizeof(invalid_properties));
+    const KUA_NetClassProperties invalid_before = invalid_properties;
+    const int32_t invalid_count = editor->ui_project_get_net_class_count(0);
+    const int32_t invalid_name = editor->ui_project_get_net_class_name(0, 0, nullptr, 0);
+    const int32_t invalid_properties_result = editor->ui_project_get_net_class_properties(0, 0, &invalid_properties);
+    const int32_t null_properties_result = editor->ui_project_get_net_class_properties(editor_frame, 0, nullptr);
+
+    const int32_t modified_after = editor->ui_document_is_modified(editor_frame);
+    const bool output_guards_ok =
+        out_of_range_name == 0 && out_of_range_result == 0 &&
+        std::memcmp(&out_of_range_properties, &out_of_range_before, sizeof(out_of_range_properties)) == 0 &&
+        invalid_count == -1 && invalid_name == -1 && invalid_properties_result == -1 &&
+        std::memcmp(&invalid_properties, &invalid_before, sizeof(invalid_properties)) == 0 &&
+        null_properties_result == -1;
+    const bool names_ok = default_name_length == 7 && default_name_read == default_name_length &&
+                          std::strcmp(default_name, "Default") == 0 && named_name_length == 8 &&
+                          named_name_read == named_name_length && std::strcmp(named_name, "KUA_Test") == 0 &&
+                          short_name_length == named_name_length && short_name[0] == 'K' && short_name[1] == '\0';
+    const bool default_values_ok =
+        default_properties.is_default == 1 && default_properties.clearance_iu == 200000 &&
+        default_properties.track_width_iu == 200000 && default_properties.via_diameter_iu == 600000 &&
+        default_properties.via_drill_iu == 300000 && default_properties.microvia_diameter_iu == 300000 &&
+        default_properties.microvia_drill_iu == 100000 && default_properties.diff_pair_width_iu == 200000 &&
+        default_properties.diff_pair_gap_iu == 250000 && default_properties.diff_pair_via_gap_iu == 250000;
+    const bool named_values_ok =
+        named_properties.is_default == 0 && named_properties.clearance_iu == 350000 &&
+        named_properties.track_width_iu == 400000 && named_properties.via_diameter_iu == 800000 &&
+        named_properties.via_drill_iu == 400000 && named_properties.microvia_diameter_iu == 350000 &&
+        named_properties.microvia_drill_iu == -1 && named_properties.diff_pair_width_iu == 300000 &&
+        named_properties.diff_pair_gap_iu == 280000 && named_properties.diff_pair_via_gap_iu == 320000;
+    const bool result = count == 2 && default_properties_result == 1 && named_properties_result == 1 && names_ok &&
+                        default_values_ok && named_values_ok && output_guards_ok && modified_before >= 0 &&
+                        modified_after == modified_before;
+
+    char details[768]{};
+    std::snprintf(details, sizeof(details),
+                  "count=%d|default_name=%d|default_name_length=%d|default_name_read=%d|default_name_text=%s|"
+                  "named_name=%d|default_values=%d|named_values=%d|output_guards=%d|"
+                  "modified_before=%d|modified_after=%d",
+                  count, names_ok ? 1 : 0, default_name_length, default_name_read, default_name, named_name_read,
+                  default_values_ok ? 1 : 0, named_values_ok ? 1 : 0, output_guards_ok ? 1 : 0, modified_before,
+                  modified_after);
+    record(result ? "project-netclass-ready" : "project-netclass-failed", context->editor_kind, details);
+    return result;
+}
+
 DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
 {
     bool selection_probe_present = false;
@@ -269,6 +356,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     // Exercise native wxWidgets UI bindings through KUA: child windows,
     // wxNotebook pages, the editor's existing AUI manager and menu bar.
     const uint64_t frame_window = context->editor_window;
+    const bool project_netclasses_ok = run_project_netclass_smoke(state, context, frame_window);
     int32_t expected_selection_has_bounds = -1;
     double expected_selection_left = 0.0;
     double expected_selection_top = 0.0;
@@ -1237,6 +1325,7 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.selection_ok = selection_ok;
     result.document_ops_ok = document_ops_ok;
     result.document_summary_ok = document_summary_ok;
+    result.project_netclasses_ok = project_netclasses_ok;
     result.view_coordinates_ok = view_coordinates_ok;
     result.view_invalids_ok = view_invalids_ok;
     result.view_state_ok = view_state_ok;
