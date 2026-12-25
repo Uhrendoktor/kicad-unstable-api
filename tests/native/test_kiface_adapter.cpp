@@ -28,6 +28,7 @@ enum Counter
     ProjectChangedCount,
     RegisterLibraries,
     LoadLibraries,
+    ApiRequest,
     CounterCount
 };
 struct State
@@ -58,6 +59,9 @@ struct State
     KIWAY* preload_kiway{};
     bool cancel_block{};
     KICAD_API_SERVER* register_server{};
+    std::string last_api_request;
+    std::string api_response{"native-api-response"};
+    bool api_request_result{true};
     int log_count{};
     int last_log_level{};
     std::string last_log_message;
@@ -178,6 +182,13 @@ class Original final : public KIFACE
     {
         ++g.calls[LoadLibraries];
         return true;
+    }
+    bool HandleApiRequest(const std::string& request, std::string& response) override
+    {
+        ++g.calls[ApiRequest];
+        g.last_api_request = request;
+        response = g.api_response;
+        return g.api_request_result;
     }
 };
 Original original;
@@ -372,6 +383,16 @@ int main()
     iface->RegisterLibraryHandlers(&server);
     check(g.calls[RegisterLibraries] == 1 && g.register_server == &server, "RegisterLibraryHandlers forwarding failed");
     check(iface->LoadAllLibraries() && g.calls[LoadLibraries] == 1, "LoadAllLibraries forwarding failed");
+    std::string request = "KUA_TEST_API_REQUEST";
+    std::string response = "unchanged";
+    check(iface->HandleApiRequest(request, response) && g.calls[ApiRequest] == 1 && g.last_api_request == request &&
+              response == "native-api-response",
+          "HandleApiRequest forwarding failed");
+    g.api_request_result = false;
+    std::string rejected_response = "unchanged";
+    check(!iface->HandleApiRequest("KUA_TEST_API_REJECTED", rejected_response) && g.calls[ApiRequest] == 2 &&
+              g.last_api_request == "KUA_TEST_API_REJECTED" && rejected_response == "native-api-response",
+          "HandleApiRequest failure/result-string forwarding failed");
     iface->OnKifaceEnd();
     check(g.calls[End] == 1 && g.shutdown_count == 1, "shutdown forwarding failed");
     check(g.log_count >= 4 && g.last_log_level == 1 && g.last_log_message.find("OnKifaceEnd") != std::string::npos,

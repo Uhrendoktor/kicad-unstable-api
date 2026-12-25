@@ -113,8 +113,8 @@ jobs:
     container: ubuntu:26.04
     timeout-minutes: 40
     env:
-      KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
-      KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
+      KICAD_SOURCE_SHA: 78e859cd821c05c41dcd30d00fa159e2d9425838
+      KICAD_NIGHTLY_PACKAGE_VERSION: 202612211625+78e859cd82~194~ubuntu26.04.1
     steps:
       - uses: actions/checkout@v4
 
@@ -179,7 +179,7 @@ jobs:
           test "$package_name" = "kicad-nightly"
           test "$package_arch" = "amd64"
           case "$package_version" in
-            *b7066f8863*) ;;
+            *78e859cd82*) ;;
             *)
               echo "::error::Downloaded KiCad package does not match the pinned source SHA prefix."
               exit 1
