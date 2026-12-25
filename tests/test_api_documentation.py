@@ -392,7 +392,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "ui_selection_get_item_identity",
             "ui_selection_get_item_bounds",
             "ui_document_get_item_class",
-            "full Eeschema sheet-instance path",
+            "full Eeschema sheet-instance KIID path",
             "document-class",
             "root schematic/board document UUID",
         ):
