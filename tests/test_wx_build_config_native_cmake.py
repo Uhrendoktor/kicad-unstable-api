@@ -1,0 +1,224 @@
+"""Tests for the native Windows/MSVC wxWidgets CMake metadata exporter."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from tools import export_wx_build_config_native_cmake as native
+
+
+class NativeWxBuildConfigTests(unittest.TestCase):
+    def test_components_are_validated_and_deduplicated(self) -> None:
+        self.assertEqual(native.parse_components("core,base,aui,core"), ["core", "base", "aui"])
+        with self.assertRaisesRegex(native.ConfigError, "component"):
+            native.parse_components("core,../unexpected")
+
+    def test_probe_command_preserves_vcpkg_and_cmake_path_lists(self) -> None:
+        root = Path("build-root").resolve()
+        source = Path("kicad-source").resolve()
+        build = Path("probe-build").resolve()
+        output = Path("wx.json").resolve()
+        cache = {
+            "CMAKE_GENERATOR": "Ninja",
+            "CMAKE_PREFIX_PATH": "wx-prefix;other-prefix",
+            "CMAKE_FIND_ROOT_PATH": "sysroot-a;sysroot-b",
+            "VCPKG_OVERLAY_PORTS": "overlay-a;overlay-b",
+            "VCPKG_OVERLAY_TRIPLETS": "triplets-a;triplets-b",
+            "VCPKG_ROOT": "vcpkg-root",
+            "CMAKE_BUILD_TYPE": "Release",
+        }
+        command = native.build_probe_command(
+            "cmake.exe", cache, root, source, build, output, ["core", "base", "aui"]
+        )
+        values = {item.split("=", 1)[0]: item.split("=", 1)[1]
+                  for item in command if item.startswith("-D") and "=" in item}
+        self.assertEqual(
+            values["-DCMAKE_PREFIX_PATH"],
+            f"{(root / 'wx-prefix').resolve()};{(root / 'other-prefix').resolve()}",
+        )
+        self.assertEqual(
+            values["-DCMAKE_FIND_ROOT_PATH"],
+            f"{(root / 'sysroot-a').resolve()};{(root / 'sysroot-b').resolve()}",
+        )
+        self.assertEqual(
+            values["-DVCPKG_OVERLAY_PORTS"],
+            f"{(root / 'overlay-a').resolve()};{(root / 'overlay-b').resolve()}",
+        )
+        self.assertEqual(
+            values["-DVCPKG_OVERLAY_TRIPLETS"],
+            f"{(root / 'triplets-a').resolve()};{(root / 'triplets-b').resolve()}",
+        )
+        self.assertIn(f"-DKUA_WX_COMPONENTS=core;base;aui", command)
+
+    def test_exporter_rejects_non_windows_target_before_running_cmake(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            cache = root / "CMakeCache.txt"
+            cache.write_text(
+                "CMAKE_CXX_COMPILER:FILEPATH=cl.exe\n"
+                "CMAKE_SYSTEM_NAME:STRING=Linux\n"
+                "CMAKE_BUILD_TYPE:STRING=Release\n",
+                encoding="utf-8",
+            )
+            source = root / "source"
+            (source / "cmake").mkdir(parents=True)
+            (source / "cmake" / "FindwxWidgets.cmake").write_text("", encoding="utf-8")
+            with mock.patch.object(native.platform, "system", return_value="Linux"):
+                with self.assertRaisesRegex(native.ConfigError, "Windows/MSVC"):
+                    native.export_config_from_cmake(
+                        "cmake", cache, root / "compile_commands.json", source, root / "out.json"
+                    )
+
+    def test_export_records_cmake_resolved_mswwx_inputs(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            compiler = root / "cl.exe"
+            cmake = root / "cmake.exe"
+            compiler.touch()
+            cmake.touch()
+            include = root / "wx" / "include"
+            include.mkdir(parents=True)
+            import_library = root / "wx" / "lib" / "wxmsw32u_core.lib"
+            import_library.parent.mkdir(parents=True)
+            import_library.touch()
+            source = root / "kicad-source"
+            (source / "cmake").mkdir(parents=True)
+            (source / "cmake" / "FindwxWidgets.cmake").write_text("# pinned finder", encoding="utf-8")
+            cache = root / "CMakeCache.txt"
+            cache.write_text(
+                f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\\n"
+                "CMAKE_CXX_COMPILER_ID:STRING=MSVC\\n"
+                "CMAKE_CXX_COMPILER_VERSION:STRING=19.43.34809\\n"
+                "CMAKE_SYSTEM_NAME:STRING=Windows\\n"
+                "CMAKE_SYSTEM_PROCESSOR:STRING=AMD64\\n"
+                "CMAKE_GENERATOR:INTERNAL=Ninja\\n"
+                "CMAKE_BUILD_TYPE:STRING=Release\\n"
+                f"wxWidgets_ROOT_DIR:PATH={root / 'wx'}\\n"
+                f"wxWidgets_LIB_DIR:PATH={root / 'wx' / 'lib'}\\n"
+                "wxWidgets_CONFIGURATION:STRING=mswu\\n",
+                encoding="utf-8",
+            )
+            compile_database = root / "compile_commands.json"
+            compile_database.write_text("[]", encoding="utf-8")
+            output = root / "wx-build-config.json"
+            compiler_arguments = [
+                str(compiler), f"/I{include}", "/DWXUSINGDLL", "/DUNICODE",
+                "/D_UNICODE", "/D__WXMSW__", "/c", "eeschema.cpp",
+            ]
+            wx = {
+                "version": "3.4.0",
+                "configuration": "mswu",
+                "port": "msw",
+                "unicode": True,
+                "debug": False,
+                "shared": True,
+                "components": ["core", "base", "aui"],
+                "include_dirs": [str(include)],
+                "compile_definitions": ["WXUSINGDLL", "UNICODE", "_UNICODE", "__WXMSW__"],
+                "compile_options": [],
+                "library_dirs": [str(import_library.parent)],
+                "libraries": [str(import_library)],
+                "link_options": [],
+            }
+
+            def fake_run(command, **_kwargs):
+                output_arg = next(
+                    item for item in command if item.startswith("-DKUA_WX_METADATA_OUTPUT=")
+                )
+                Path(output_arg.split("=", 1)[1]).write_text(json.dumps(wx), encoding="utf-8")
+                return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+            compiler_info = {
+                "compiler": str(compiler),
+                "compiler_id": "MSVC",
+                "compiler_version": "19.43.34809",
+                "compiler_target": "AMD64",
+                "system": "Windows",
+                "processor": "AMD64",
+                "cxx_standard": "20",
+                "runtime_abi_options": ["/MD"],
+                "runtime_abi_definitions": [],
+            }
+
+            with (
+                mock.patch.object(native.platform, "system", return_value="Windows"),
+                mock.patch.object(native.base, "load_eeschema_compile_command",
+                                  return_value=(compiler_arguments, root)),
+                mock.patch.object(native.base, "compiler_metadata", return_value=compiler_info),
+                mock.patch.object(
+                    native.base,
+                    "resolve_executable",
+                    side_effect=lambda value, *_args: str(Path(value).resolve()),
+                ),
+                mock.patch.object(native.subprocess, "run", side_effect=fake_run) as run,
+            ):
+                metadata = native.export_config_from_cmake(
+                    str(cmake), cache, compile_database, source, output
+                )
+
+            run.assert_called_once()
+            self.assertEqual(metadata["schema_version"], 1)
+            self.assertEqual(metadata["wxwidgets"]["version"], "3.4.0")
+            self.assertEqual(metadata["wxwidgets"]["port"], "msw")
+            self.assertTrue(metadata["wxwidgets"]["shared"])
+            self.assertEqual(metadata["wxwidgets"]["libraries"], [str(import_library)])
+            self.assertIsNone(metadata["provenance"]["wx_config"])
+            self.assertIn("FindwxWidgets.cmake", metadata["provenance"]["wx_config_source"])
+            self.assertEqual(json.loads(output.read_text(encoding="utf-8")), metadata)
+
+    @unittest.skipUnless(shutil.which("cmake"), "CMake is required for the native wx metadata probe test")
+    def test_cmake_probe_writes_valid_metadata_from_a_native_style_finder(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            fake_kicad_cmake = root / "fake-kicad-cmake"
+            fake_kicad_cmake.mkdir()
+            include = root / "wx" / "include"
+            include.mkdir(parents=True)
+            library_dir = root / "wx" / "lib"
+            library_dir.mkdir(parents=True)
+            import_library = library_dir / "wx_fake.lib"
+            import_library.touch()
+            finder = f'''
+set(wxWidgets_FOUND TRUE)
+set(wxWidgets_VERSION_STRING "3.4.0")
+set(wxWidgets_CONFIGURATION "mswu")
+set(wxWidgets_INCLUDE_DIRS "{include.as_posix()}")
+set(wxWidgets_LIBRARY_DIRS "{library_dir.as_posix()}")
+set(wxWidgets_DEFINITIONS "WXUSINGDLL;UNICODE;_UNICODE;__WXMSW__")
+set(wxWidgets_CXX_FLAGS "")
+set(wxWidgets_LINK_FLAGS "")
+set(wxWidgets_LIBRARIES wx_fake)
+add_library(wx_fake UNKNOWN IMPORTED)
+set_target_properties(wx_fake PROPERTIES IMPORTED_IMPLIB_RELEASE "{import_library.as_posix()}")
+'''
+            (fake_kicad_cmake / "FindwxWidgets.cmake").write_text(finder, encoding="utf-8")
+            output = root / "wx.json"
+            build = root / "build"
+            command = [
+                shutil.which("cmake"),
+                "-S", str(native.PROBE_SOURCE),
+                "-B", str(build),
+                "-DKUA_KICAD_CMAKE_MODULE_PATH=" + str(fake_kicad_cmake),
+                "-DKUA_WX_METADATA_OUTPUT=" + str(output),
+                "-DKUA_WX_COMPONENTS=core;base;aui",
+                "-DKUA_WX_TEST_ALLOW_NON_WINDOWS=ON",
+                "-DCMAKE_BUILD_TYPE=Release",
+            ]
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stdout + "\\n" + result.stderr)
+            metadata = json.loads(output.read_text(encoding="utf-8"))
+            self.assertEqual(metadata["version"], "3.4.0")
+            self.assertEqual(metadata["port"], "msw")
+            self.assertTrue(metadata["shared"])
+            self.assertEqual(metadata["components"], ["core", "base", "aui"])
+            self.assertEqual(metadata["libraries"], [str(import_library)])
+
+
+if __name__ == "__main__":
+    unittest.main()
