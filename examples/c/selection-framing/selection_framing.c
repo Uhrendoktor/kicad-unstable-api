@@ -16,10 +16,12 @@ typedef struct SelectionFocusWatch
 {
     int active;
     int menu_attached;
+    int probe_menu_attached;
     uint32_t editor_kind;
     uint64_t editor_frame;
     uint64_t menu_bar;
     uint64_t menu;
+    uint64_t probe_menu;
     uint64_t menu_binding;
     uint64_t window_observer;
     int32_t command_id;
@@ -80,15 +82,60 @@ static void detach_and_destroy_menu(SelectionFocusWatch* watch)
     }
 }
 
+static int detach_and_destroy_probe_menu(SelectionFocusWatch* watch)
+{
+    int32_t count;
+    int32_t index;
+    int found = 0;
+
+    if (!watch || !g_host || watch->probe_menu == 0)
+        return 1;
+
+    if (watch->probe_menu_attached) {
+        count = g_host->menus->ui_menu_bar_get_menu_count(watch->menu_bar);
+        if (count < 0)
+            return 0;
+
+        for (index = 0; index < count; ++index) {
+            if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) ==
+                watch->probe_menu) {
+                if (g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)index) != 1)
+                    return 0;
+
+                watch->probe_menu_attached = 0;
+                found = 1;
+                break;
+            }
+        }
+
+        /* It may already have been detached by the failed setup path. */
+        if (!found)
+            watch->probe_menu_attached = 0;
+    }
+
+    if (g_host->menus->ui_menu_destroy(watch->probe_menu) != 1)
+        return 0;
+
+    watch->probe_menu = 0;
+    return 1;
+}
+
 static void stop_watch(SelectionFocusWatch* watch)
 {
     if (!watch)
         return;
 
-    if (g_host && watch->menu_binding)
-        (void)g_host->menus->ui_menu_unbind(watch->menu_binding);
+    if (g_host && watch->menu_binding) {
+        if (g_host->menus->ui_menu_unbind(watch->menu_binding) == 1)
+            watch->menu_binding = 0;
+    }
 
     detach_and_destroy_menu(watch);
+
+    if (!detach_and_destroy_probe_menu(watch)) {
+        log_message(3, "selection-framing: temporary menu cleanup failed; retaining frame observer for retry");
+        return;
+    }
 
     if (g_host && watch->window_observer)
         (void)g_host->windows->ui_window_unobserve(watch->window_observer);
@@ -365,6 +412,12 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (menu_bar == 0)
         goto failed;
 
+    watch->menu_bar = menu_bar;
+    observer = g_host->windows->ui_window_observe(frame, on_window_event, watch);
+    if (observer == 0)
+        goto failed;
+    watch->window_observer = observer;
+
     append_probe_menu = g_host->menus->ui_menu_create(frame);
     if (append_probe_menu == 0)
         goto failed;
@@ -372,19 +425,25 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         (void)g_host->menus->ui_menu_destroy(append_probe_menu);
         goto failed;
     }
+    watch->probe_menu = append_probe_menu;
+    watch->probe_menu_attached = 1;
+
     menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
     if (menu_bar_count <= 0)
         goto failed;
     /* Remove returns a status; the detached menu retains its existing opaque handle. */
     append_probe_removed = g_host->menus->ui_menu_bar_remove(menu_bar, (uint32_t)(menu_bar_count - 1));
-    if (append_probe_removed != 1 || g_host->menus->ui_menu_destroy(append_probe_menu) != 1)
+    if (append_probe_removed != 1)
         goto failed;
+    watch->probe_menu_attached = 0;
+    if (g_host->menus->ui_menu_destroy(watch->probe_menu) != 1)
+        goto failed;
+    watch->probe_menu = 0;
 
     menu = g_host->menus->ui_menu_create(frame);
     if (menu == 0)
         goto failed;
 
-    watch->menu_bar = menu_bar;
     watch->menu = menu;
 
     if (g_host->menus->ui_menu_append(menu, watch->command_id, "Frame selected items",
@@ -431,11 +490,6 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (binding == 0)
         goto failed;
     watch->menu_binding = binding;
-
-    observer = g_host->windows->ui_window_observe(frame, on_window_event, watch);
-    if (observer == 0)
-        goto failed;
-    watch->window_observer = observer;
 
     (void)snprintf(message, sizeof(message), "selection-framing: installed KUA View menu in editor=%u frame=%llu",
                    (unsigned int)watch->editor_kind, (unsigned long long)watch->editor_frame);
