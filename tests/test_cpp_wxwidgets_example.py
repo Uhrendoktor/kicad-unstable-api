@@ -50,6 +50,10 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         self.assertIn("native_panel->Destroy() ? 1 : 0", source)
         self.assertIn("struct FallbackDestroyVerifier final : wxTimer", source)
         self.assertIn("const wxWeakRef<wxPanel> weak_probe_panel = state->panel", source)
+        self.assertIn("const wxWeakRef<wxWindow> weak_host_parent(state->borrowed_parent.get())", source)
+        self.assertIn("weak_host_parent.get() != nullptr", source)
+        self.assertIn("fallback_probe_records_completed", source)
+
         self.assertIn("panel.get() == nullptr", source)
         self.assertIn("borrowed_parent_alive_after", source)
         self.assertIn("g_fallback_verifiers.push_back(verifier)", source)
