@@ -64,14 +64,12 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         self.assertIn("--cpp-wx-example-extension", runner)
         self.assertIn("KUA_WX_LIFECYCLE_SMOKE", runner)
         self.assertIn("--require-cpp-wx-lifecycle", workflow)
-        self.assertIn(
-            "--cpp-wx-example-extension build/smoke-extension/native/extensions/kua_cpp_wxwidgets_example.so",
-            workflow,
-        )
-        self.assertIn(
-            "--cpp-wx-example-extension build/smoke-extension/native/extensions/kua_cpp_wxwidgets_example.so",
-            workflow,
-        )
+        expected_module_path = "--cpp-wx-example-extension build/smoke-extension/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so"
+        self.assertIn(expected_module_path, workflow)
+        cpp_example_cmake = (EXAMPLE_DIR / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn('OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"', cpp_example_cmake)
+        self.assertEqual(newPath.split("/")[2:4], ["examples", "cpp"])
+
 
     def test_pinned_wx_build_compiles_the_example_target(self) -> None:
         root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
