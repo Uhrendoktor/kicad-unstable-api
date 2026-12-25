@@ -1936,6 +1936,7 @@ typedef struct KUA_MenusApi
      * replacement.
      * @return 1 on success; 0 when wxMenuBar::Replace cannot return the displaced menu; -1 for invalid handles, index,
      * output pointer or calling thread.
+      * @example examples/c/menu-popup-replace/menu_popup_replace.c
      */
     int32_t (*ui_menu_bar_replace)(uint64_t menu_bar, uint32_t index, uint64_t menu, const char* title,
                                    uint64_t* replaced_menu);
@@ -1983,6 +1984,7 @@ typedef struct KUA_MenusApi
      * @return Returns 1 when wxWindow::PopupMenu displays the menu, 0 when the native call declines to display it,
      * and -1 for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the
      * GUI thread.
+      * @example examples/c/menu-popup-replace/menu_popup_replace.c
      */
     int32_t (*ui_menu_popup)(uint64_t window, uint64_t menu, int32_t x, int32_t y);
 } KUA_MenusApi;
