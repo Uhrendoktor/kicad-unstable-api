@@ -134,5 +134,36 @@ class NativeToolDispatchProposalTests(unittest.TestCase):
                 self.assertIn(phrase, current)
 
 
+    def test_latest_drc_exclusion_serialization_delta_preserves_collision_api_boundary(self) -> None:
+        current = self.document.split(
+            "## 10. Latest KiCad master delta — DRC exclusion marker restoration (b720909, 2026-12-25)", 1
+        )[1]
+
+        for phrase in (
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "c00f0efac3309830e4c27f9150dc68a0b7f4dbe6",
+            "five commits / nine changed paths",
+            "pcbnew/pcb_marker.cpp",
+            "PCB_MARKER::FromProto()",
+            "first four item identifiers",
+            "all repeated `DrcMarker.items`",
+            "more than four associated item UUIDs",
+            "api/proto/board/board_commands.proto",
+            "pcbnew/api/api_handler_board_collisions.cpp",
+            "pcbnew/api/api_handler_pcb.cpp",
+            "pcbnew/drc/drc_provider.cpp",
+            "pcbnew/drc/drc_rtree.h",
+            "common/view/view.cpp",
+            "CheckItemCollisions",
+            "GenerateNetlistRequest",
+            "RelinkFootprintsRequest",
+            "No cursor-point",
+            "changes no KUA ABI/runtime",
+            "root #3 / consumer #31 acceptance state",
+            "does not claim that KUA has built or live-tested that upstream revision",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
 if __name__ == "__main__":
     unittest.main()
