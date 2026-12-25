@@ -817,7 +817,7 @@ int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* do
         actual_document_uuid != document_uuid)
         return -1;
 
-bool scope_valid = false;
+    bool scope_valid = false;
     const EDA_ITEM* item =
         find_document_item_by_uuid(draw_frame, actual_document_uuid, sheet_path, KIID(item_uuid_text), &scope_valid);
     if (!scope_valid)
