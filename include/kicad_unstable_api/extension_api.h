@@ -704,23 +704,30 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     /**
-     * @brief Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param footprint_count Required output pointer for a 64-bit count or handle result.
-     * @param track_item_count Required output pointer for a 64-bit count or handle result.
-     * @param drawing_count Required output pointer for a 64-bit count or handle result.
-     * @param zone_count Required output pointer for a 64-bit count or handle result.
-     * @return 1 when all four output counts are written; -1 for Eeschema, invalid pointers, frame or thread.
+     * @brief Copy the native PCB board's footprint, track-item, drawing and zone counts.
+     * @details This operation applies only to PCB Editor; Eeschema returns -1. The four counts are copied from the
+     * board's native collections and are written only after the board is resolved successfully. Output pointers must
+     * be non-NULL and pairwise distinct; aliased pointers are rejected so one count cannot overwrite another.
+     * @param editor_frame Live primary PCB Editor frame handle for the board being queried.
+     * @param footprint_count Required output pointer receiving the number of board footprints.
+     * @param track_item_count Required output pointer receiving the number of board track items.
+     * @param drawing_count Required output pointer receiving the number of board drawings.
+     * @param zone_count Required output pointer receiving the number of board zones.
+     * @return Returns 1 after writing all four 64-bit counts. Returns -1 for a null or aliased output pointer, an
+     * invalid/stale editor frame, an unavailable board, Eeschema, or a call off the GUI thread. All outputs remain
+     * unchanged on failure.
+     * @example examples/c/capability_extension.c
      */
     int32_t (*ui_board_get_item_counts)(uint64_t editor_frame, uint64_t* footprint_count, uint64_t* track_item_count,
                                         uint64_t* drawing_count, uint64_t* zone_count);
     /**
-     * @brief Return the active native selection count.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
-     * represented.
+     * @brief Return the number of items in the active native selection.
+     * @details Reads the current selection size for the supplied primary editor frame. This query does not expose an
+     * item index and does not change selection membership, hover state, the editor view, or document-modified state.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle for the active selection.
+     * @return Returns the number of items currently selected, including zero when the selection is empty. Returns -1
+     * when the frame, active document identity, or selection context cannot be resolved, when the count exceeds the
+     * supported 32-bit result range, or when called off the GUI thread.
      * @example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_selection_get_count)(uint64_t editor_frame);
