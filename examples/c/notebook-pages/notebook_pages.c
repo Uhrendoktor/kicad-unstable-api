@@ -72,7 +72,8 @@ static int32_t initialize(const KUA_HostApi* host)
         return 0;
 
     const KUA_WindowsApi* api = host->windows;
-    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe || !api->ui_window_unobserve || !api->ui_window_set_position || !api->ui_window_set_size ||
+    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe ||
+        !api->ui_window_unobserve || !api->ui_window_set_position || !api->ui_window_set_size ||
         !api->ui_window_show || !api->ui_window_raise || !api->ui_notebook_add_page || !api->ui_notebook_insert_page ||
         !api->ui_notebook_remove_page || !api->ui_notebook_set_selection || !api->ui_notebook_get_page ||
         !api->ui_notebook_set_page_text || !api->ui_notebook_delete_page || !api->ui_notebook_get_page_count ||

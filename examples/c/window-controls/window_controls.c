@@ -79,7 +79,8 @@ static int32_t initialize(const KUA_HostApi* host)
         return 0;
 
     const KUA_WindowsApi* api = host->windows;
-    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe || !api->ui_window_unobserve || !api->ui_window_show || !api->ui_window_set_text ||
+    if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_observe ||
+        !api->ui_window_unobserve || !api->ui_window_show || !api->ui_window_set_text ||
         !api->ui_text_ctrl_set_value || !api->ui_text_ctrl_get_value || !api->ui_check_box_set_value ||
         !api->ui_check_box_get_value || !api->ui_choice_append || !api->ui_choice_clear || !api->ui_choice_get_count ||
         !api->ui_choice_set_selection || !api->ui_choice_get_selection || !api->ui_choice_get_string_selection ||
