@@ -224,6 +224,47 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_EditorApi", "ui_document_get_item_class"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
             ("KUA_EditorApi", "ui_document_get_item_bounds"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
             ("KUA_EditorApi", "ui_selection_observe"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
+            ("KUA_PropertiesApi", "ui_properties_get_panel"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_properties_get_grid"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_string"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_bool"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_int"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_float"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_string"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_string"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_delete"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_bool"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_bool"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_int"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_int"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_float"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_float"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_label"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_label"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_help"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_help"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_attribute_string"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_attribute_string"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_attribute_bool"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_attribute_bool"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_attribute_int"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_attribute_int"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_set_attribute_float"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_attribute_float"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_clear_attribute"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_category"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_string_in_category"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_bool_in_category"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_int_in_category"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_append_float_in_category"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_get_property_index"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_insert_string_before"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_insert_bool_before"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_insert_int_before"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_insert_float_before"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_bind_event"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_unbind_event"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_PropertiesApi", "ui_property_grid_bind_changing_event"): "examples/c/property-grid-profile/property_grid_profile.c",
         }
         for (table, field), example_path in examples.items():
             body = typedef_struct_body(source, table)
@@ -250,6 +291,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "action-inventory",
             "schematic-sheet-paths",
             "window-hierarchy-inspector",
+            "property-grid-profile",
         ):
             source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
             with self.subTest(example=example):
@@ -267,6 +309,13 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("ui_schematic_get_sheet_path_at", source)
                     self.assertIn("ui_document_get_identity", source)
                     self.assertNotIn("SCHEMATIC*", source)
+                if example == "property-grid-profile":
+                    self.assertIn("ui_properties_get_panel", source)
+                    self.assertIn("ui_properties_get_grid", source)
+                    self.assertIn("KUA_UI_PROPERTY_GRID_CHANGED", source)
+                    self.assertIn("ui_property_grid_bind_changing_event", source)
+                    self.assertNotIn("wxPropertyGrid*", source)
+                    self.assertNotIn("EDA_ITEM*", source)
                 if example == "window-hierarchy-inspector":
                     self.assertIn("ui_window_get_top_level_windows", source)
                     self.assertIn("ui_window_get_children", source)

@@ -76,3 +76,5 @@ Use a disposable KiCad installation while testing. Do not copy an example over K
 ## Validation scope
 
 The standard CI compiles the C11 examples and checks the C++/wxWidgets example against the selected build configuration before live-editor smoke. A successful example compile proves the source/build contract, not every behavior described by the sample. Consult the linked capability documentation and exact-source validation history for runtime acceptance; do not infer native action dispatch, exact topmost hit-testing, sheet switching, undoable move handoff or other explicitly unimplemented operations from these examples.
+
+- [PropertyGrid profile](c/property-grid-profile/README.md) — buildable C11 sample for native PropertyGrid values, attributes, row ordering and vetoable changes.
