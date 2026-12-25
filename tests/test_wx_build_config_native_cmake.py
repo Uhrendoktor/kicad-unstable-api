@@ -78,6 +78,45 @@ class NativeWxBuildConfigTests(unittest.TestCase):
                         "cmake", cache, root / "compile_commands.json", source, root / "out.json"
                     )
 
+    def test_exporter_rejects_non_msvc_compiler(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "cmake").mkdir(parents=True)
+            (source / "cmake" / "FindwxWidgets.cmake").write_text("", encoding="utf-8")
+            cache = root / "CMakeCache.txt"
+            cache.write_text(
+                f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\\n"
+                "CMAKE_SYSTEM_NAME:STRING=Windows\\n"
+                "CMAKE_GENERATOR:INTERNAL=Ninja\\n"
+                "CMAKE_BUILD_TYPE:STRING=Release\\n"
+                "CMAKE_CXX_COMPILER:FILEPATH=cl.exe\\n"
+                f"wxWidgets_ROOT_DIR:PATH={root / 'wx'}\\n"
+                f"wxWidgets_LIB_DIR:PATH={root / 'wx' / 'lib'}\\n"
+                "wxWidgets_CONFIGURATION:STRING=mswu\\n",
+                encoding="utf-8",
+            )
+            compile_database = root / "compile_commands.json"
+            compile_database.write_text("[]", encoding="utf-8")
+            compiler_info = {
+                "compiler": str(root / "clang-cl.exe"),
+                "compiler_id": "Clang",
+                "compiler_version": "18.1",
+                "compiler_target": "x86_64-pc-windows-msvc",
+                "system": "Windows",
+                "processor": "AMD64",
+            }
+            with (
+                mock.patch.object(native.platform, "system", return_value="Windows"),
+                mock.patch.object(native.base, "load_eeschema_compile_command",
+                                  return_value=(["clang-cl.exe", "/c"], root)),
+                mock.patch.object(native.base, "compiler_metadata", return_value=compiler_info),
+            ):
+                with self.assertRaisesRegex(native.ConfigError, "only the pinned MSVC compiler"):
+                    native.export_config_from_cmake(
+                        "cmake", cache, compile_database, source, root / "out.json"
+                    )
+
     def test_exporter_rejects_visual_studio_multi_config_generator(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
