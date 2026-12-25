@@ -16,6 +16,7 @@ LINK_AUDIT_PAGES = (
     Path("docs/api/README.md"),
     Path("docs/platform-loader.md"),
     Path("docs/research.md"),
+    Path("docs/native-validation-history.md"),
 )
 MARKDOWN_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(\s*(?:<([^>]+)>|([^\s)]+))")
 
