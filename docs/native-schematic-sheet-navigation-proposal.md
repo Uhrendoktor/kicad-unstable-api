@@ -284,3 +284,48 @@ The [complete upstream compare](https://github.com/KiCad/kicad-source-mirror/com
 Therefore the `f1071ac` findings remain current at upstream master `d51e9b1`: KIAPI exact-path focus still belongs to the separate API-server registry; the in-process Eeschema KIFACE hook still lacks a path-only navigation operation; and legacy mail remains filename-first. A KiCad-owned, frame-scoped, GUI-thread service that accepts a full canonical KIID path and invokes the native `SCH_ACTIONS::changeSheet` transaction remains the required upstream integration point.
 
 This is source-only re-verification. It does not change the accepted production pin, add a KUA navigation API, provide live-editor evidence, or close the root/consumer navigation acceptance gate.
+
+
+## 10. Latest upstream-master re-verification — `b720909` (2026-12-25)
+
+The production/runtime evidence and latest upstream source remain separate:
+
+- **Accepted KUA production source pin:** [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23).
+- **Latest KiCad source-mirror master:** [`b720909b6cf1e733af35e37b4d6fc0b513bb8731`](https://github.com/KiCad/kicad-source-mirror/tree/b720909b6cf1e733af35e37b4d6fc0b513bb8731).
+- The complete [upstream compare](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...b720909b6cf1e733af35e37b4d6fc0b513bb8731) from the preceding navigation audit at `d51e9b1` contains **10 commits / 22 changed paths**.
+
+The ten upstream commits are:
+
+- `776397ea8a85881c78ad2e02636e4bfade6c2fea` — adds the typed PCB `CheckItemCollisions` messages.
+- `f4ce614a22e72311445df9dec15b0745fb252a7e` — implements the PCB collision-query handler.
+- `6af0d3630391f012a7826250661031a7ce2c1b43` — adds whole-board collision queries.
+- `a9cc35604fa936c86be66c167831edb26044a42e` — prevents creation of new board nets when deserializing proposed candidates.
+- `c00f0efac3309830e4c27f9150dc68a0b7f4dbe6` — filters non-geometric collision candidates and handles query edge cases.
+- `6215791ea05a7bbf2da45a9db92dd4daa6943b4f` — changes 3D-viewer treatment of unmachined holes.
+- `e50cb19c08df241172a390c76ebb6fcd1e47866f` — changes Windows 3D preview lighting.
+- `2fd7535767fbf92ee744cee4e6a85a2977c9a635` — adjusts the PCB Calculator through-hole size summary.
+- `21e3c0d73faa2f6171da53b145def60017f4b3e6` — removes Barcode from the default PCB editor right toolbar.
+- `b720909b6cf1e733af35e37b4d6fc0b513bb8731` — fixes DRC exclusion-marker restoration to preserve every associated item UUID.
+
+### 10.1 Changed-path boundary
+
+The 22 changed paths are confined to:
+
+- PCB API schema, handlers and tests: `api/proto/board/board_commands.proto`, `pcbnew/api/api_handler_board.cpp`, `pcbnew/api/api_handler_board.h`, `pcbnew/api/api_handler_board_collisions.cpp`, `pcbnew/api/api_pcb_utils.cpp`, `pcbnew/api/api_pcb_utils.h`, `qa/tests/api/CMakeLists.txt`, and `qa/tests/api/test_api_collision.cpp`.
+- PCB geometry, connectivity and DRC: `pcbnew/board_connected_item.cpp`, `pcbnew/board_connected_item.h`, `pcbnew/drc/drc_provider.cpp`, `pcbnew/drc/drc_provider.h`, `pcbnew/drc/drc_rtree.h`, `pcbnew/pcb_marker.cpp`, and `qa/tests/pcbnew/drc/test_drc_unconnected_items_exclusion_loss.cpp`.
+- PCB presentation/calculator and 3D preview: `pcbnew/CMakeLists.txt`, `pcbnew/toolbars_pcb_editor.cpp`, `pcb_calculator/calculator_panels/panel_pth_size.cpp`, `pcb_calculator/calculator_panels/panel_pth_size.fbp`, `pcb_calculator/calculator_panels/panel_pth_size_base.cpp`, `3d-viewer/3d_rendering/opengl/create_scene.cpp`, and `utils/preview_handlers/kicad_3d_model_preview_handler/kicad_3d_preview_handler.cpp`.
+
+**None of these 22 paths touches Eeschema sheet hierarchy, navigation, its KIAPI handler, legacy cross-probing mail, KIFACE/KIWAY dispatch, or TOOL_MANAGER.** In particular, the interval does not change `api/proto/schematic/schematic_commands.proto`, `api/proto/common/commands/editor_commands.proto`, `eeschema/api/api_handler_sch.cpp`, `eeschema/cross-probing.cpp`, `eeschema/tools/sch_navigate_tool.cpp`, `eeschema/sch_edit_frame.cpp`, `common/kiway.cpp`, `include/kiway.h`, `include/tool/tool_manager.h`, or `common/tool/tool_manager.cpp`.
+
+### 10.2 Navigation and in-process dispatch findings remain unchanged
+
+The preceding `d51e9b1` findings remain current at `b720909`:
+
+- `GetSchematicHierarchy` and `FocusOnItems` are still on the separate KIAPI server handler path. `FocusOnItems` can switch to an exact `sheet_path` only with at least one valid item on that sheet and zoom-fits those item bounds; it is not empty-sheet/path-only navigation.
+- Eeschema's in-process `API_HANDLER_SCH::HandleInternalApiRequest` still accepts only `GenerateNetlistRequest`; the general KIAPI handler registry is not routed through `KIWAY::ProcessApiRequest` / `KIFACE::HandleApiRequest`.
+- `MAIL_SCH_NAVIGATE_TO_SHEET` remains filename-first and picks the first matching live path, so repeated instances sharing one screen remain ambiguous.
+- KUA still exposes read-only sheet-path snapshots, not a path setter or navigation operation.
+
+A KiCad-owned, frame-scoped, GUI-thread in-process service that accepts a copied full canonical `KIID_PATH`, resolves it against the live hierarchy and invokes the native `SCH_ACTIONS::changeSheet` transaction remains required. It must support an empty target sheet without requiring an item or silently zoom-fitting. No KUA path-navigation API can safely be inferred from this unrelated PCB/DRC delta.
+
+This is source-only re-verification. It does not claim that KUA has built or live-tested KiCad master `b720909`; the accepted production pin stays `984d9ebb`. No KUA API/runtime, source pin or root #3 / consumer #31 acceptance checkbox changes in this audit.
