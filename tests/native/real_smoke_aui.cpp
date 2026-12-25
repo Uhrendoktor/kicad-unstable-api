@@ -629,17 +629,15 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                   toolbar_preset_ok ? 1 : 0, pane_redock_ok ? 1 : 0, pane_redock_invalids_ok ? 1 : 0,
                   pane_redock_restored_ok ? 1 : 0, pane_redock_center_ok ? 1 : 0, pane_redock_float_ok ? 1 : 0,
                   pane_redock_float_restored_ok ? 1 : 0, default_preserves_toolbar_ok ? 1 : 0, center_preset_ok ? 1 : 0,
-                  default_preset_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, pane_maximize_ok ? 1 : 0,
-                  center_preset, center_update, center_read, center_details_read,
-                  default_preset, default_update, default_read, default_state_read,
-                  center_details.is_toolbar, center_details.caption_visible, center_details.pane_border,
-                  center_details.close_button, center_state.direction, center_state.layer, center_state.row,
-                  center_state.position, default_details.is_toolbar, default_details.caption_visible,
+                  default_preset_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, center_preset,
+                  center_update, center_read, center_details_read, default_preset, default_update, default_read,
+                  default_state_read, center_details.is_toolbar, center_details.caption_visible,
+                  center_details.pane_border, center_details.close_button, center_state.direction, center_state.layer,
+                  center_state.row, center_state.position, default_details.is_toolbar, default_details.caption_visible,
                   default_details.pane_border, default_details.close_button, default_state.direction, default_state.layer,
-                  default_state.row, default_state.position,
-                  icon_set_ok ? 1 : 0, icon_clear_ok ? 1 : 0, pane_advanced_ok ? 1 : 0,
-                  pane_presets_icons_invalids_ok ? 1 : 0, pane_advanced_invalids_ok ? 1 : 0,
-                  pane_config_invalids_ok ? 1 : 0);
+                  default_state.row, default_state.position, icon_set_ok ? 1 : 0,
+                  icon_clear_ok ? 1 : 0, pane_advanced_ok ? 1 : 0, pane_presets_icons_invalids_ok ? 1 : 0,
+                  pane_advanced_invalids_ok ? 1 : 0, pane_config_invalids_ok ? 1 : 0);
     record(pane_config_ok && pane_config_invalids_ok && pane_redock_invalids_ok && pane_redock_center_ok &&
                    pane_redock_float_ok && pane_redock_float_restored_ok && pane_advanced_ok &&
                    pane_presets_icons_invalids_ok && pane_advanced_invalids_ok
