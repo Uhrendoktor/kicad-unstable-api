@@ -23,6 +23,8 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 
 ## Documentation
 
+Start with the [documentation map](docs/README.md) for a task-oriented index of the developer guides, API reference, examples, validation evidence and native integration proposals.
+
 - [Native extension developer guide](docs/api/README.md)
 - [Native C11 and C++/wxWidgets examples](examples/README.md)
 - [Complete host API reference](docs/api/reference.md)
