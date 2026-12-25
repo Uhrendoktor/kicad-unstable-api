@@ -100,21 +100,34 @@ bool restore_selection(uint64_t editor_frame, const std::string& document_uuid, 
     return restored;
 }
 
-bool selection_matches_snapshot(uint64_t editor_frame, const std::string& document_uuid, const std::string& sheet_path,
-                                const std::vector<SelectedItemIdentity>& items)
+bool selection_matches_snapshot(uint64_t editor_frame, const std::string& document_uuid,
+                                const std::string& sheet_path, const std::vector<SelectedItemIdentity>& items)
 {
     if (!g_host || !g_host->editor ||
         g_host->editor->ui_selection_get_count(editor_frame) != static_cast<int32_t>(items.size()))
         return false;
 
-    for (uint32_t index = 0; index < static_cast<uint32_t>(items.size()); ++index) {
+    std::vector<bool> matched(items.size(), false);
+    for (uint32_t current_index = 0; current_index < static_cast<uint32_t>(items.size()); ++current_index) {
         SelectedItemIdentity current;
         std::string current_document_uuid;
         std::string current_sheet_path;
 
-        if (!read_selection_identity(editor_frame, index, current, current_document_uuid, current_sheet_path) ||
-            current.uuid != items[index].uuid || current.item_class != items[index].item_class ||
+        if (!read_selection_identity(editor_frame, current_index, current, current_document_uuid, current_sheet_path) ||
             current_document_uuid != document_uuid || current_sheet_path != sheet_path)
+            return false;
+
+        bool found = false;
+        for (std::size_t expected_index = 0; expected_index < items.size(); ++expected_index) {
+            if (!matched[expected_index] && current.uuid == items[expected_index].uuid &&
+                current.item_class == items[expected_index].item_class) {
+                matched[expected_index] = true;
+                found = true;
+                break;
+            }
+        }
+
+        if (!found)
             return false;
     }
 
