@@ -941,3 +941,63 @@ implementation branch divergence is #195 36/71, #201 62/72, #223 1/51,
 #138 32/159, #145 3/155 and #139 85/159 (ahead/behind). Root issue #3 remains
 67/75 checked (8 open), and consumer issue #31 remains 33/59 checked
 (26 open). No KUA capability or acceptance checkbox changed.
+
+
+## Public API Doxygen payload guard — PR #324 — 2026-12-25
+
+PR [#324](https://github.com/Uhrendoktor/kicad-unstable-api/pull/324)
+merged as
+[`1bf534f`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/1bf534f0bcfdd716951917443d3927076a0043c3).
+It extends `tests/test_api_documentation.py` so all **188 capability
+operations** require nonempty explanatory payloads for `@brief`, each
+`@param` and `@return` Doxygen tag, including multiline descriptions.
+The accompanying source scan found 188 briefs, 634 parameter descriptions
+and 188 return descriptions with no empty payloads.
+
+PR-event run
+[#51865048604](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51865048604)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51865311593](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51865311593)
+reached terminal success.
+
+This is a mechanical non-empty-documentation guard. It does **not** prove
+that each operation's comment fully specifies units, ranges, nullability,
+ownership/lifetime, thread/context, side effects, errors or shutdown
+semantics. The broader semantic-depth gate in Issue #117 remains open.
+There is no ABI, runtime, capability or root/consumer acceptance change.
+
+## Sheet-navigation source re-verification — PR #325 — 2026-12-25
+
+PR [#325](https://github.com/Uhrendoktor/kicad-unstable-api/pull/325)
+merged as
+[`8370557`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/8370557ebaeee173576b94ebe2755ae0538db73e).
+The source-only audit compares KiCad source-mirror master
+`d51e9b12d9b4faa595033c7013ee7b1300b05f2f` through
+`b720909b6cf1e733af35e37b4d6fc0b513bb8731` (10 commits / 22 paths).
+Those paths are limited to PCB API/collision/DRC, PCB calculator/toolbar and
+3D-preview changes. No Eeschema sheet-hierarchy/navigation handler,
+KIFACE/KIWAY dispatch route, legacy schematic mail receiver or TOOL_MANAGER
+navigation source changed.
+
+KIAPI `FocusOnItems` remains exact-path focus only when at least one valid
+item is supplied, and it zoom-fits. It is not a path-only operation and
+cannot navigate to an empty sheet. A KiCad-owned, frame-scoped, GUI-thread
+bridge to the native `SCH_ACTIONS::changeSheet` transaction remains an
+upstream dependency. The accepted KUA production/runtime pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`; this audit does not claim a
+build or live test of the newer KiCad revision.
+
+Final PR-event run
+[#51865609325](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51865609325)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51866264857](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51866264857)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. A later
+duplicate post-merge attempt was cancelled during Sway dependency setup;
+it is not counted as a pass and does not supersede the successful run.
+
+The current-main integration index is refreshed against the exact parent
+`8370557ebaeee173576b94ebe2755ae0538db73e`. Owner-controlled PR divergence
+against that parent is #195 36/74, #201 62/75, #223 1/54, #138 32/162,
+#145 3/158 and #139 85/162 (ahead/behind). Root issue #3 remains 67/75
+checked (8 open); consumer issue #31 remains 33/59 checked (26 open).
+No KUA API/runtime or root/consumer acceptance checkbox changed.
