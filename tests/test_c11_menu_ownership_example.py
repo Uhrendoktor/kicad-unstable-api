@@ -29,6 +29,28 @@ def normalized_comment(comment: str) -> str:
     return " ".join(line.strip().removeprefix("*").strip() for line in comment.splitlines())
 
 
+def function_body(source: str, name: str) -> str:
+    """Return one static C function body, including nested blocks."""
+    match = re.search(rf"static\s+[A-Za-z_][A-Za-z0-9_]*\s+{re.escape(name)}\s*\(", source)
+    if match is None:
+        raise AssertionError(f"Missing function: {name}")
+
+    opening = source.find("{", match.end())
+    if opening < 0:
+        raise AssertionError(f"Missing function body: {name}")
+
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:index]
+
+    raise AssertionError(f"Unterminated function body: {name}")
+
+
 class C11MenuOwnershipExampleTests(unittest.TestCase):
     def test_menu_operations_link_to_the_buildable_selection_example(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -64,6 +86,24 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("!host->menus->ui_menu_bar_insert", source)
         self.assertIn("!host->menus->ui_menu_append_submenu", source)
         self.assertIn("!host->menus->ui_menu_insert_submenu", source)
+
+    def test_temporary_menu_bar_append_is_cleaned_on_failure(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        cleanup = function_body(source, "cleanup_append_probe_menu")
+        created = function_body(source, "on_editor_window_created")
+
+        self.assertIn("ui_menu_bar_get_menu(menu_bar, menu_index)", cleanup)
+        self.assertIn("ui_menu_bar_remove(menu_bar, menu_index) != 1", cleanup)
+        self.assertLess(cleanup.index("ui_menu_bar_remove"), cleanup.index("ui_menu_destroy"))
+        self.assertLess(
+            created.index("ui_menu_bar_get_menu_count(menu_bar)"),
+            created.index("ui_menu_bar_append("),
+        )
+        self.assertIn("append_probe_attached = 1", created)
+        self.assertIn("append_probe_attached = 0", created)
+        failure = created[created.rfind("failed:"):]
+        self.assertIn("cleanup_append_probe_menu(", failure)
+        self.assertLess(failure.index("cleanup_append_probe_menu"), failure.index("stop_watch("))
 
     def test_example_readme_describes_the_ownership_round_trip(self) -> None:
         readme = README.read_text(encoding="utf-8")
