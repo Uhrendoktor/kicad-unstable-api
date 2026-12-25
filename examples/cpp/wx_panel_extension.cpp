@@ -16,6 +16,7 @@
 #include <wx/stattext.h>
 #include <wx/weakref.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -59,8 +60,10 @@ bool read_selection_identity(uint64_t editor_frame, uint32_t index, SelectedItem
 
     if (!g_host || !g_host->editor ||
         g_host->editor->ui_selection_get_item_identity(
-            editor_frame, index, item_uuid, sizeof(item_uuid), item_class, sizeof(item_class), current_document_uuid,
-            sizeof(current_document_uuid), current_sheet_path, sizeof(current_sheet_path)) != 1 ||
+            editor_frame, index, item_uuid, static_cast<uint32_t>(sizeof(item_uuid)), item_class,
+            static_cast<uint32_t>(sizeof(item_class)), current_document_uuid,
+            static_cast<uint32_t>(sizeof(current_document_uuid)), current_sheet_path,
+            static_cast<uint32_t>(sizeof(current_sheet_path))) != 1 ||
         item_uuid[0] == '\0' || current_document_uuid[0] == '\0')
         return false;
 
@@ -298,7 +301,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
 
     // wxWidgets owns this dialog through its native parent relationship.
     // KUA and the wrapper do not own or extend the parent window's lifetime.
-    auto* dialog = new wxDialog(native_parent, wxID_ANY, "KUA wxWidgets example", wxDefaultPosition, wxSize(440, 240));
+    auto* dialog = new wxDialog(native_parent, wxID_ANY, "KUA wxWidgets example", wxDefaultPosition, wxSize(480, 270));
 
     auto* layout = new wxBoxSizer(wxVERTICAL);
     auto* panel = new wxPanel(dialog, wxID_ANY);
@@ -306,6 +309,10 @@ void on_editor_window_created(const KUA_EditorContext* context)
 
     panel_layout->Add(new wxStaticText(panel, wxID_ANY, "This panel and its controls use wxWidgets directly."), 0,
                       wxALL, 12);
+    panel_layout->Add(new wxStaticText(
+                          panel, wxID_ANY,
+                          "Use the selection round-trip only while the editor is idle; it does not dispatch TOOL_MANAGER events."),
+                      0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
 
     auto* button = new wxButton(panel, wxID_ANY, "Click");
     panel_layout->Add(button, 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
