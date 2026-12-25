@@ -1,4 +1,9 @@
-id = "com.kicad.unstable-api.examples.property-grid-profile"
-name = "KUA C11 PropertyGrid Profile Example"
-version = "1.0.0"
-description = "Demonstrates native Properties panel and wxPropertyGrid operations through the KUA C11 ABI."
+[project]
+name = "kua-property-grid-profile-example"
+version = "0.1.0"
+
+[tool.kicad-unstable-api]
+manifest-version = 1
+extension-id = "org.kicad-unstable-api.property-grid-profile-example"
+kua-version = "0.1.0"
+extension-modules = ["native/extensions/kua_property_grid_profile"]
