@@ -660,6 +660,44 @@ typedef struct KUA_DispatchApi
 } KUA_DispatchApi;
 
 /**
+ * @brief Copied explicit electrical values from one project net class.
+ * @details The snapshot contains only nine PCB routing dimensions. It deliberately omits schematic wire/bus widths,
+ * descriptions, colors, line style, priority and all other NETCLASS metadata. Dimension values are raw internal units
+ * (IU), not inherited or resolved effective values. A value of -1 means the net class does not explicitly define that
+ * property. No KiCad NETCLASS pointer is exposed.
+ */
+typedef struct KUA_NetClassProperties
+{
+    /** 1 for the project default class, otherwise 0. */
+    int32_t is_default;
+    /** Explicit copper clearance in IU, or -1 when unspecified. */
+    int32_t clearance_iu;
+    /** Explicit track width in IU, or -1 when unspecified. */
+    int32_t track_width_iu;
+    /** Explicit via diameter in IU, or -1 when unspecified. */
+    int32_t via_diameter_iu;
+    /** Explicit via drill diameter in IU, or -1 when unspecified. */
+    int32_t via_drill_iu;
+    /** Explicit microvia diameter in IU, or -1 when unspecified. */
+    int32_t microvia_diameter_iu;
+    /** Explicit microvia drill diameter in IU, or -1 when unspecified. */
+    int32_t microvia_drill_iu;
+    /** Explicit differential-pair width in IU, or -1 when unspecified. */
+    int32_t diff_pair_width_iu;
+    /** Explicit differential-pair gap in IU, or -1 when unspecified. */
+    int32_t diff_pair_gap_iu;
+    /** Explicit differential-pair via gap in IU, or -1 when unspecified. */
+    int32_t diff_pair_via_gap_iu;
+} KUA_NetClassProperties;
+
+/**
+ * @brief Editor capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
+
+/**
  * @brief Editor capability table for ABI v1.
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
@@ -1054,6 +1092,48 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
                                               char* buffer, uint32_t capacity);
+    /**
+     * @brief Return the number of project net classes, including the default class.
+     * @details The snapshot is read from the project owned by this editor frame's KIWAY.
+     * Index zero is the default net class; remaining classes follow the native map's
+     * lexical name order. A null project or project without net settings returns zero.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @return Number of available project net classes, zero when no project net settings
+     * are loaded, or -1 for an invalid frame, unavailable KIWAY, or calling-thread violation.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_count)(uint64_t editor_frame);
+    /**
+     * @brief Copy one project net-class name to UTF-8.
+     * @details Index zero is the default net class; remaining classes follow the
+     * native map's lexical name order. A NULL buffer with zero capacity is a valid
+     * length query. A supplied buffer is NUL-terminated and receives a truncated
+     * prefix when capacity is nonzero.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param index Zero-based index returned by ui_project_get_net_class_count().
+     * @param buffer Optional UTF-8 output buffer; NULL is allowed only with capacity zero.
+     * @param capacity Buffer size in bytes including NUL.
+     * @return Required UTF-8 byte length excluding NUL, zero for an out-of-range
+     * index or unavailable project settings, or -1 for invalid arguments/frame/thread.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_name)(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity);
+    /**
+     * @brief Copy explicit electrical values from one project net class.
+     * @details Values are raw internal units (IU). Each -1 dimension means that the
+     * class does not explicitly set that value; no inheritance, net assignment,
+     * composite class or board-resolved value is calculated. Index zero is the
+     * default class; remaining classes follow native lexical name order. The output
+     * struct is copied atomically and is not modified on failure.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param index Zero-based index returned by ui_project_get_net_class_count().
+     * @param properties Required output structure receiving copied scalar values.
+     * @return 1 on success, 0 for an out-of-range index or unavailable project settings,
+     * or -1 for a null output, invalid frame/KIWAY, or calling-thread violation.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_properties)(uint64_t editor_frame, uint32_t index,
+                                                   KUA_NetClassProperties* properties);
 } KUA_EditorApi;
 
 /**
@@ -1708,9 +1788,8 @@ typedef struct KUA_MenusApi
      * @brief Return the number of items in a menu.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @return The number of menu items, including separators; returns -1 for an invalid, stale or unowned menu handle,
-     * a count overflow, or a call off the GUI thread.
-     * @example examples/c/selection-framing/selection_framing.c
+     * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
+     * represented.
      */
     int32_t (*ui_menu_get_item_count)(uint64_t menu);
     /**
@@ -1885,7 +1964,6 @@ typedef struct KUA_MenusApi
      * @return Returns 1 after copying item ID, kind, enabled/checked state, submenu presence, label and help text;
      * returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string
      * buffers, or a call off the GUI thread. No output is modified on failure.
-     * @example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_get_item_details)(uint64_t menu, uint32_t index, int32_t* item_id, uint32_t* kind,
                                         int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,
