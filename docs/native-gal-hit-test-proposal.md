@@ -251,3 +251,24 @@ The new API therefore adds useful board collision/DRC behavior but does not prov
 A KiCad-owned helper or exported native VIEW operation is still required to combine per-item hidden/visible state, layer state, clipping/viewport visibility and exact same-layer painter ordering, then return short-lived native candidates for KUA to copy into UUID/class/document/sheet/layer/bounds values. Neither the new board collision command nor the DRC geometry iterator supplies that service.
 
 This is source-only re-verification. It does not add a KUA GAL hit-test capability, change the accepted production pin, or close the root #3 / consumer #31 hit-testing gate. It does not claim that KUA has built or live-tested KiCad master `c00f0ef`.
+
+## 6. Latest upstream-master re-verification — `b720909` (2026-12-25)
+
+The GAL hit-test source boundary was last rechecked at `c00f0ef`. The current KiCad source-mirror master is [`b720909b6cf1e733af35e37b4d6fc0b513bb8731`](https://github.com/KiCad/kicad-source-mirror/tree/b720909b6cf1e733af35e37b4d6fc0b513bb8731). The accepted KUA production/runtime pin remains [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23).
+
+The [upstream compare from the prior GAL audit](https://github.com/KiCad/kicad-source-mirror/compare/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6...b720909b6cf1e733af35e37b4d6fc0b513bb8731) contains **five commits / eight changed paths**:
+
+- 3D viewer/preview: `3d-viewer/3d_rendering/opengl/create_scene.cpp` and `utils/preview_handlers/kicad_3d_model_preview_handler/kicad_3d_preview_handler.cpp` adjust hole plugs and preview lighting.
+- PCB Calculator: `pcb_calculator/calculator_panels/panel_pth_size.cpp`, `panel_pth_size.fbp` and `panel_pth_size_base.cpp` adjust layout sizing.
+- PCB toolbar: `pcbnew/toolbars_pcb_editor.cpp` removes Barcode from the default toolbar.
+- DRC exclusion serialization: `pcbnew/pcb_marker.cpp` and `qa/tests/pcbnew/drc/test_drc_unconnected_items_exclusion_loss.cpp` preserve every item UUID associated with an exclusion marker instead of truncating the list to four named IDs.
+
+The complete changed-path set does **not** include `common/view/view.cpp`, `include/view/view.h`, `include/view/view_item.h`, GAL renderer/draw-priority code, Eeschema/PCB selection collectors, or the editor point-selection tools. In particular, the DRC change in `PCB_MARKER::FromProto()` reconstructs the marker's associated KIID vector from the complete protobuf `items()` list and passes it to `SetItems(ids)`; its regression test checks a DRC violation containing more than four item IDs. It changes exclusion identity round-tripping, not view visibility, clipping, point-hit geometry, or painter order.
+
+The preceding `c00f0ef` audit remains applicable: `CheckItemCollisions` and `DRC_PROVIDER::ForEachGeometryItem()` provide model-space board collision geometry, not a cursor-point query or GAL render-order result. Neither that collision API nor this subsequent DRC/preview/UI delta adds access to the private `VIEW_ITEM_DATA::HIDDEN` state or an authoritative same-layer painter-order winner.
+
+### 6.1 Updated disposition
+
+The latest upstream delta does not change the required KiCad-owned view helper. A supported service must still combine actual per-item visibility, layer visibility, clipping/viewport visibility and exact painter ordering, then return short-lived native candidates for KUA to copy into value-only identity and geometry outputs. KUA must not inspect private view storage or present geometric candidates as visible/topmost picks.
+
+This is source-only re-verification. It does not change the accepted production pin, KUA ABI/runtime, or the root #3 / consumer #31 hit-testing acceptance state. It does not claim that KUA has built or live-tested KiCad master `b720909`.
