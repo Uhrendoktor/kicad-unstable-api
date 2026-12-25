@@ -434,8 +434,7 @@ int32_t ui_aui_pane_apply_preset(uint64_t manager_handle, uint64_t window_handle
 
     switch (preset)
     {
-    case KUA_AUI_PANE_PRESET_DEFAULT:
-    {
+    case KUA_AUI_PANE_PRESET_DEFAULT: {
         // wxWidgets 3.4 validates DefaultPane() against the current dock
         // coordinates. A centre pane may have a nonzero dock_pos after
         // wxAuiManager::Update(), which makes DefaultPane() silently reject
@@ -445,9 +444,8 @@ int32_t ui_aui_pane_apply_preset(uint64_t manager_handle, uint64_t window_handle
         const int original_layer = pane->dock_layer;
         const int original_row = pane->dock_row;
         const int original_position = pane->dock_pos;
-        const bool normalized_center =
-            pane->dock_direction == wxAUI_DOCK_CENTER &&
-            (original_layer != 0 || original_row != 0 || original_position != 0);
+        const bool normalized_center = pane->dock_direction == wxAUI_DOCK_CENTER &&
+                                       (original_layer != 0 || original_row != 0 || original_position != 0);
 
         if (normalized_center)
             pane->Layer(0).Row(0).Position(0);
