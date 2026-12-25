@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-DEFAULT_KICAD_SOURCE_SHA = "ea19b03c2acbd0505452302c6ec01b94c9a28b89"
+DEFAULT_KICAD_SOURCE_SHA = "984d9ebb915cfca766b15527c391174a8afaab23"
 EDITOR_SOURCES = {
     "eeschema": "eeschema/eeschema.cpp",
     "pcbnew": "pcbnew/pcbnew.cpp",
