@@ -105,13 +105,25 @@ static void stop_watch(SelectionFocusWatch* watch)
     if (!watch)
         return;
 
-    if (g_host && watch->menu_binding)
+    if (g_host && watch->menu_binding) {
         (void)g_host->menus->ui_menu_unbind(watch->menu_binding);
+        watch->menu_binding = 0;
+    }
 
     detach_and_destroy_menu(watch);
 
-    if (g_host && watch->window_observer)
+    if (watch->menu != 0) {
+        /*
+         * Do not discard the opaque owner record after a failed detach/destroy. Keep the
+         * frame observer active so DESTROYING can clear local state, and let a later reset retry.
+         */
+        return;
+    }
+
+    if (g_host && watch->window_observer) {
         (void)g_host->windows->ui_window_unobserve(watch->window_observer);
+        watch->window_observer = 0;
+    }
 
     clear_watch(watch);
 }
