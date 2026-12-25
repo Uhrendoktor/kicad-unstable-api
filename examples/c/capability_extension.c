@@ -9,6 +9,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 static const KUA_HostApi* g_host;
 
@@ -25,7 +26,8 @@ static const KUA_HostApi* g_host;
 static int32_t initialize(const KUA_HostApi* host)
 {
     if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 || host->core == NULL || host->core->log == NULL ||
-        host->windows == NULL || host->windows->ui_window_get_class_name == NULL)
+        host->windows == NULL || host->windows->ui_window_get_class_name == NULL || host->editor == NULL ||
+        host->editor->ui_board_get_item_counts == NULL)
         return 0;
 
     g_host = host;
@@ -33,7 +35,7 @@ static int32_t initialize(const KUA_HostApi* host)
 }
 
 /**
- * @brief Log the runtime class of each editor window reported by KUA.
+ * @brief Log copied editor-window and PCB board information reported by KUA.
  *
  * @param context Callback-scoped editor identity and borrowed KUA root-window
  * handle. No KiCad native object pointers are exposed in this structure.
@@ -49,11 +51,33 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (g_host == NULL || context == NULL || context->editor_window == 0)
         return;
 
-    const int32_t result =
+    const int32_t class_result =
         g_host->windows->ui_window_get_class_name(context->editor_window, class_name, (uint32_t)sizeof(class_name));
 
-    if (result > 0)
+    if (class_result > 0)
         g_host->core->log(1, class_name);
+
+    if (context->editor_kind == KUA_EDITOR_PCB) {
+        uint64_t footprint_count = 0;
+        uint64_t track_item_count = 0;
+        uint64_t drawing_count = 0;
+        uint64_t zone_count = 0;
+        char message[192];
+
+        const int32_t count_result = g_host->editor->ui_board_get_item_counts(
+            context->editor_window, &footprint_count, &track_item_count, &drawing_count, &zone_count);
+
+        if (count_result != 1) {
+            g_host->core->log(2, "capability example: could not read PCB board item counts");
+            return;
+        }
+
+        (void)snprintf(message, sizeof(message),
+                       "PCB board items: footprints=%llu track_items=%llu drawings=%llu zones=%llu",
+                       (unsigned long long)footprint_count, (unsigned long long)track_item_count,
+                       (unsigned long long)drawing_count, (unsigned long long)zone_count);
+        g_host->core->log(1, message);
+    }
 }
 
 KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, 0);
