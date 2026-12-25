@@ -103,7 +103,7 @@ remaining lifecycle validation scope.
 
 
 
-## Current wxWidgets 3.4 candidate — AUI preset acceptance remains open (2026-12-25)
+## wxWidgets 3.4 AUI validation history (2026-12-25)
 
 This section records the current candidate KiCad source/package validation separately from the older historical AUI success above. The older smoke used KiCad source `b7066f886375b186ca8fa469de3a6382f6bba400` and wxWidgets 3.2; it does **not** establish compatibility with the current candidate wxWidgets 3.4 runtime.
 
@@ -206,14 +206,45 @@ The retained [diagnostic artifact #17840206445](https://github.com/Uhrendoktor/k
 
 PR [#163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) contains a candidate that applies the public wxAuiPaneInfo fluent setters to reproduce the DEFAULT flags while preserving the manager-normalized center coordinates. Its adapter/ABI and Sway checks passed, but its exact-source job was skipped; it has **not** been validated against the wxWidgets 3.4 live editor. The wxWidgets 3.4 source audit above shows those fluent setters use the same guarded `SetFlag()/IsValid()` path and therefore cannot bypass the invalid position-1 center-pane state observed in the instrumented run. Treat PR #163 as an unproven candidate, not an accepted fix for this failure.
 
-#### Temporary-coordinate implementation pending live validation (2026-12-25)
+#### Temporary-coordinate implementation and acceptance history
 
 The temporary-coordinate sequence is now implemented in the owner-controlled AUI patch on [PR #149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149), head `83525ae4086f82c4b72c6ddcfe7c0e4ec7b5fd7b`. The implementation saves the center pane's dock coordinates, temporarily sets them to (0,0,0) via the public direct-assignment setters, calls native `DefaultPane()`, then restores the saved coordinates before the caller's existing manager update. It does not hand-write the wxWidgets flag bitmask.
 
 [PR #172](https://github.com/Uhrendoktor/kicad-unstable-api/pull/172), head `f690b030c2e4a354e1e4b566e0b6869b96c7a599`, carries the same `src/aui_api.cpp` implementation and adds a stricter smoke assertion: all DEFAULT operation/update/details/native-state results must be positive, the four expected flags must be present, and the final center direction/layer/row/position must equal the pre-DEFAULT center geometry after manager `Update()`.
 
-As of the 2026-12-25 09:52 UTC validation snapshot, exact PR runs [#51764848557](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557) (#149) and [#51765312837](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51765312837) (#172) had green Ubuntu/Windows/macOS adapter/ABI/installer and Sway checks; both exact-source jobs were still in step 8, building the matching wxWidgets 3.4.0 development packages. Neither had reached proxy compilation or live AUI smoke. This implementation is therefore **present on open branches but not live-validated**. Acceptance still requires the DEFAULT flags and preserved geometry after `Update()` in both Eeschema and PCB Editor, followed by diagnostics validation and graceful KIFACE shutdown.
+At the 09:52 UTC checkpoint, both exact-source jobs were still building the matching wxWidgets 3.4.0 development packages. That was an intermediate status snapshot and is superseded by the completed exact-source run documented below. PR #172 remains the follow-up for an explicit post-Update geometry assertion; its current exact run is still in progress at the live-editor stage.
 
 PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) shares the same exact-source smoke harness and remains gated behind #149. Its earlier failed live run did not exercise the C++ parent-lifecycle acceptance because it stopped before KUA initialization under the old wx build/runtime mismatch; the current AUI failure still prevents the later paired lifecycle and shutdown gates from being accepted.
 
-**Current conclusion:** wxWidgets 3.4 build/runtime alignment, production proxy compilation, smoke-extension linking and the shared-screen sheet-path control have passed on the candidate pin. The AUI DEFAULT-after-CENTER failure is now localized to native `DefaultPane()` no-op semantics for a position-1 center pane. The temporary-coordinate experiment is not yet implemented or validated. PCB smoke, diagnostic validation and graceful KIFACE shutdown remain unaccepted. No related root capability should be marked complete from this partial run.
+**Conclusion at the 09:52 UTC checkpoint:** the original DEFAULT-after-CENTER failure was localized to native `DefaultPane()` no-op semantics for a position-1 center pane. The temporary-coordinate implementation was then added and subsequently validated in both editors, as recorded below. This intermediate checkpoint is retained to preserve the investigation history.
+
+
+### Final exact-source validation — temporary-coordinate AUI fix accepted (2026-12-25)
+
+PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149) merged to `main` as [`fa8919f`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/fa8919f391e75b162e017cca8a0251e0f306c3d5). Its terminal exact PR run [#51764848557](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557) passed the complete matching wxWidgets 3.4 build/runtime gate and live-editor acceptance:
+
+- The matching wxWidgets 3.4.0 development packages were built from the KiCad PPA source and installed beside the exact pinned KiCad nightly runtime.
+- The wx metadata exporter, runtime ABI parity checks, original packaged Eeschema/PCB KIFACE import preflight, both production proxy builds and the wxWidgets 3.2-only import guard passed.
+- The live smoke extension built and linked to wxWidgets 3.4.
+- The full Eeschema and PCB Editor smoke ran; both native diagnostic records passed validation.
+- Both editors completed graceful top-level window close and KIFACE shutdown. Eeschema's Symbol Editor root destruction and observer invalidation also passed.
+- Ubuntu, Windows and macOS adapter/ABI/installer jobs and headless Sway graceful-close integration passed.
+
+The retained [exact-run artifact #17841875188](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557/artifacts/17841875188) contains the detailed AUI records for both editors. Both report the same transition:
+
+```text
+aui_center_before=0,0,1,0,4,0,0,1
+aui_default_after=0,1,1,1,4,0,0,1
+default=1
+advanced=1
+```
+
+The tuple is toolbar, caption, border, close-button, direction, layer, row, position. The three DEFAULT-visible flags were applied while toolbar remained false, and the post-`Update()` center geometry was preserved at direction=4, layer=0, row=0, position=1. The native preset, manager-update, details-read and native-state-read return codes were all positive. Both editors emitted `aui_ops=1`; diagnostic validation and graceful KIFACE shutdown passed.
+
+**Conclusion:** the temporary-coordinate implementation is live-validated on the pinned wxWidgets 3.4 runtime and is merged. This supersedes the earlier candidate/pending wording above.
+
+### Follow-up regression assertion — PR #172
+
+PR [#172](https://github.com/Uhrendoktor/kicad-unstable-api/pull/172) carries the same implementation and adds an explicit live-smoke invariant requiring the post-`Update()` center direction/layer/row/position to equal the captured pre-DEFAULT geometry, in addition to the expected flags and positive return codes. The merged #149 artifact already demonstrates those values in both editors. PR #172 remains a separate test-hardening follow-up; at the latest checkpoint its exact-source run [#51765312837](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51765312837) had reached the real Eeschema/PCB smoke stage, but was not yet terminal. Its base still referenced the now-closed #149 branch and must be retargeted to `main` before it can be merged. Do not treat the in-progress stricter run as a separate implementation acceptance.
+
+The Windows/macOS production proxy module build/load/signing gap remains open and is not changed by this Linux exact-source acceptance.
