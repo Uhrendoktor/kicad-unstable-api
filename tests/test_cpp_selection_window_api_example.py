@@ -73,8 +73,15 @@ class CppSelectionWindowApiExampleTests(unittest.TestCase):
         build_cache = build_dir / "CMakeCache.txt"
         wx_config = ROOT / ".cache" / "kicad-build" / "kua-wx-build-config.json"
 
-        if not build_cache.is_file() or not wx_config.is_file():
-            self.skipTest("Exact-source KiCad/wxWidgets build tree is not available in this CI job.")
+        if not build_cache.is_file():
+            self.skipTest("Exact-source CMake build tree is not available in this CI job.")
+
+        self.assertTrue(
+            wx_config.is_file(),
+            "Exact-source CMake configuration exists but its exported wxWidgets metadata is missing.",
+        )
+        cache = build_cache.read_text(encoding="utf-8")
+        self.assertIn("KUA_SMOKE_WITH_WX:BOOL=ON", cache)
 
         cmake = shutil.which("cmake")
         self.assertIsNotNone(cmake, "CMake must be available in the exact-source validation job.")
