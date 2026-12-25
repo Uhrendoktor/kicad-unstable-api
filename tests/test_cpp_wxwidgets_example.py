@@ -41,6 +41,36 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         self.assertIn('SUFFIX "${_kua_suffix}"', helper)
         self.assertIn('OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"', cmake)
 
+    def test_cpp_wx_fallback_checks_destroy_result_and_deferred_weakref(self) -> None:
+        source = (EXAMPLE_DIR / "wx_panel_extension.cpp").read_text(encoding="utf-8")
+        runner = (ROOT / "tools" / "smoke_real_kicad.py").read_text(encoding="utf-8")
+        validator = (ROOT / "tools" / "validate_real_kicad_diagnostics.py").read_text(encoding="utf-8")
+        workflow = NATIVE_WORKFLOW.read_text(encoding="utf-8")
+
+        self.assertIn("native_panel->Destroy() ? 1 : 0", source)
+        self.assertIn("struct FallbackDestroyVerifier final : wxTimer", source)
+        self.assertIn("const wxWeakRef<wxPanel> weak_probe_panel = state->panel", source)
+        self.assertIn("const wxWeakRef<wxWindow> weak_host_parent(state->borrowed_parent.get())", source)
+        self.assertIn("weak_host_parent.get() != nullptr", source)
+        self.assertIn("fallback_probe_records_completed", source)
+
+        self.assertIn("panel.get() == nullptr", source)
+        self.assertIn("borrowed_parent_alive_after", source)
+        self.assertIn("g_fallback_verifiers.push_back(verifier)", source)
+        self.assertIn("g_panels.erase(found);", source)
+        self.assertNotIn("g_panels.erase(found) == 1", source)
+        self.assertIn("panel_destroyed=1", validator)
+        self.assertIn("borrowed_parent_alive_after=1", validator)
+        self.assertIn("--cpp-wx-example-extension", runner)
+        self.assertIn("KUA_WX_LIFECYCLE_SMOKE", runner)
+        self.assertIn("--require-cpp-wx-lifecycle", workflow)
+        expected_module_path = "--cpp-wx-example-extension build/smoke-extension/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so"
+        self.assertIn(expected_module_path, workflow)
+        cpp_example_cmake = (EXAMPLE_DIR / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn('OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"', cpp_example_cmake)
+        self.assertTrue(expected_module_path.endswith("/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so"))
+
+
     def test_pinned_wx_build_compiles_the_example_target(self) -> None:
         root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         workflow = NATIVE_WORKFLOW.read_text(encoding="utf-8")
