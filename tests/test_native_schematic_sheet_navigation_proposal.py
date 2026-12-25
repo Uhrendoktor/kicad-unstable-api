@@ -73,5 +73,64 @@ class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
         self.assertIn("No KUA sheet-navigation API, runtime behavior, source pin or root checklist item changes", self.document)
 
 
+    def test_latest_upstream_delta_does_not_touch_eeschema_navigation_or_dispatch(self) -> None:
+        current = self.document.split(
+            "## 10. Latest upstream-master re-verification — b720909 (2026-12-25)", 1
+        )[1]
+
+        for phrase in (
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "10 commits / 22 changed paths",
+            "api/proto/board/board_commands.proto",
+            "pcbnew/api/api_handler_board_collisions.cpp",
+            "pcbnew/drc/drc_provider.cpp",
+            "pcbnew/drc/drc_rtree.h",
+            "pcbnew/pcb_marker.cpp",
+            "qa/tests/pcbnew/drc/test_drc_unconnected_items_exclusion_loss.cpp",
+            "None of these 22 paths touches Eeschema sheet hierarchy, navigation",
+            "eeschema/api/api_handler_sch.cpp",
+            "eeschema/tools/sch_navigate_tool.cpp",
+            "common/kiway.cpp",
+            "common/tool/tool_manager.cpp",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+    def test_latest_master_does_not_change_the_exact_path_focus_limitations(self) -> None:
+        current = self.document.split(
+            "## 10. Latest upstream-master re-verification — b720909 (2026-12-25)", 1
+        )[1]
+
+        for phrase in (
+            "FocusOnItems",
+            "at least one valid item",
+            "zoom-fits those item bounds",
+            "HandleInternalApiRequest",
+            "GenerateNetlistRequest",
+            "MAIL_SCH_NAVIGATE_TO_SHEET",
+            "filename-first",
+            "read-only sheet-path snapshots",
+            "empty target sheet",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+    def test_latest_navigation_audit_is_source_only_and_does_not_claim_acceptance(self) -> None:
+        current = self.document.split(
+            "## 10. Latest upstream-master re-verification — b720909 (2026-12-25)", 1
+        )[1]
+
+        for phrase in (
+            "source-only re-verification",
+            "does not claim that KUA has built or live-tested KiCad master",
+            "No KUA API/runtime, source pin or root #3 / consumer #31 acceptance checkbox changes",
+            "accepted production pin stays 984d9ebb",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+
 if __name__ == "__main__":
     unittest.main()
