@@ -73,50 +73,6 @@ void write_record(const char* name, uint32_t editor_kind, const char* details = 
 
 
 
-struct FallbackDestroyVerifier final : wxTimer
-{
-    FallbackDestroyVerifier(wxWeakRef<wxPanel> panel_ref, wxWeakRef<wxWindow> host_parent_ref,
-                            uint32_t editor, const CleanupCounts& cleanup, bool host_parent_alive_before,
-                            bool state_was_removed)
-        : panel(std::move(panel_ref)), host_parent(std::move(host_parent_ref)), editor_kind(editor),
-          counts(cleanup), borrowed_parent_alive_before(host_parent_alive_before), state_removed(state_was_removed)
-    {}
-
-    void Notify() override
-    {
-        if (record_written)
-            return;
-
-        ++poll_attempts;
-        const bool panel_destroyed = panel.get() == nullptr;
-        const bool borrowed_parent_alive_after = host_parent.get() != nullptr;
-        const bool timed_out = poll_attempts >= 40;
-        if (!panel_destroyed && borrowed_parent_alive_after && !timed_out && StartOnce(10))
-            return;
-
-        char details[384]{};
-        std::snprintf(details, sizeof(details),
-                      "probe_panels_before=1|parent_handler_revoked=%d|panel_handler_revoked=%d|"
-                      "button_handler_revoked=%d|panel_destroy_requested=%d|panel_destroyed=%d|"
-                      "borrowed_parent_alive=%d|borrowed_parent_alive_after=%d|state_removed=%d|poll_attempts=%d",
-                      counts.parent_handlers_revoked, counts.panel_handlers_revoked, counts.button_handlers_revoked,
-                      counts.panels_destroy_requested, panel_destroyed ? 1 : 0,
-                      borrowed_parent_alive_before ? 1 : 0, borrowed_parent_alive_after ? 1 : 0,
-                      state_removed ? 1 : 0, poll_attempts);
-        write_record("cpp-wx-shutdown-fallback-probe", editor_kind, details);
-        record_written = true;
-        Stop();
-    }
-
-    wxWeakRef<wxPanel> panel;
-    wxWeakRef<wxWindow> host_parent;
-    uint32_t editor_kind{};
-    CleanupCounts counts{};
-    bool borrowed_parent_alive_before{};
-    bool state_removed{};
-    int poll_attempts{};
-    bool record_written{};
-};
 
 std::shared_ptr<PanelState> retain_state(PanelState* raw_state);
 
@@ -203,6 +159,52 @@ CleanupCounts cleanup_panel_state(const std::shared_ptr<PanelState>& state)
     }
     return result;
 }
+
+struct FallbackDestroyVerifier final : wxTimer
+{
+    FallbackDestroyVerifier(wxWeakRef<wxPanel> panel_ref, wxWeakRef<wxWindow> host_parent_ref,
+                            uint32_t editor, const CleanupCounts& cleanup, bool host_parent_alive_before,
+                            bool state_was_removed)
+        : panel(std::move(panel_ref)), host_parent(std::move(host_parent_ref)), editor_kind(editor),
+          counts(cleanup), borrowed_parent_alive_before(host_parent_alive_before), state_removed(state_was_removed)
+    {}
+
+    void Notify() override
+    {
+        if (record_written)
+            return;
+
+        ++poll_attempts;
+        const bool panel_destroyed = panel.get() == nullptr;
+        const bool borrowed_parent_alive_after = host_parent.get() != nullptr;
+        const bool timed_out = poll_attempts >= 40;
+        if (!panel_destroyed && borrowed_parent_alive_after && !timed_out && StartOnce(10))
+            return;
+
+        char details[384]{};
+        std::snprintf(details, sizeof(details),
+                      "probe_panels_before=1|parent_handler_revoked=%d|panel_handler_revoked=%d|"
+                      "button_handler_revoked=%d|panel_destroy_requested=%d|panel_destroyed=%d|"
+                      "borrowed_parent_alive=%d|borrowed_parent_alive_after=%d|state_removed=%d|poll_attempts=%d",
+                      counts.parent_handlers_revoked, counts.panel_handlers_revoked, counts.button_handlers_revoked,
+                      counts.panels_destroy_requested, panel_destroyed ? 1 : 0,
+                      borrowed_parent_alive_before ? 1 : 0, borrowed_parent_alive_after ? 1 : 0,
+                      state_removed ? 1 : 0, poll_attempts);
+        write_record("cpp-wx-shutdown-fallback-probe", editor_kind, details);
+        record_written = true;
+        Stop();
+    }
+
+    wxWeakRef<wxPanel> panel;
+    wxWeakRef<wxWindow> host_parent;
+    uint32_t editor_kind{};
+    CleanupCounts counts{};
+    bool borrowed_parent_alive_before{};
+    bool state_removed{};
+    int poll_attempts{};
+    bool record_written{};
+};
+
 
 std::shared_ptr<PanelState> retain_state(PanelState* raw_state)
 {
