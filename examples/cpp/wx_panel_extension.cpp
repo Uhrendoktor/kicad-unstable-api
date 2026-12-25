@@ -291,9 +291,8 @@ void run_shutdown_fallback_probe(const KUA_EditorContext* context, wxWindow* nat
     std::snprintf(details, sizeof(details),
                   "probe_panels_before=1|parent_handler_revoked=%d|panel_handler_revoked=%d|"
                   "button_handler_revoked=%d|panel_destroy_requested=%d|borrowed_parent_alive=%d|state_removed=%d",
-                  counts.parent_handlers_revoked, counts.panel_handlers_revoked,
-                  counts.button_handlers_revoked, counts.panels_destroy_requested,
-                  borrowed_parent_alive ? 1 : 0, state_removed ? 1 : 0);
+                  counts.parent_handlers_revoked, counts.panel_handlers_revoked, counts.button_handlers_revoked,
+                  counts.panels_destroy_requested, borrowed_parent_alive ? 1 : 0, state_removed ? 1 : 0);
     write_record("cpp-wx-shutdown-fallback-probe", context->editor_kind, details);
     g_shutdown_fallback_probe_done = true;
 }
@@ -391,9 +390,8 @@ void shutdown()
                   "active_panels_before_shutdown=%zu|active_panels_after_shutdown=%zu|"
                   "parent_handlers_revoked=%d|panel_handlers_revoked=%d|"
                   "button_handlers_revoked=%d|panels_destroy_requested=%d",
-                  active_panels_before_shutdown, active_panels_after_shutdown,
-                  total.parent_handlers_revoked, total.panel_handlers_revoked,
-                  total.button_handlers_revoked, total.panels_destroy_requested);
+                  active_panels_before_shutdown, active_panels_after_shutdown, total.parent_handlers_revoked,
+                  total.panel_handlers_revoked, total.button_handlers_revoked, total.panels_destroy_requested);
     write_record("cpp-wx-shutdown", KUA_EDITOR_UNKNOWN, details);
 }
 
