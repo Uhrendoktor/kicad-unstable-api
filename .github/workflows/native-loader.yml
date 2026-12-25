@@ -503,6 +503,34 @@ jobs:
 
           "$RUNNER_TEMP/kua-venv/bin/python" tests/wayland_sway_smoke.py
 
+  retire-temporary-retention-branch:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[safety-stop-cleanup]')
+    name: Retire temporary destructive cleanup branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Verify purge runs are terminal and remove the temporary branch
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            for (const run_id of [51702133485, 51702257826]) {
+              const { data } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id });
+              if (data.status !== 'completed') {
+                throw new Error(`Refusing to remove maintenance branch while cleanup run ${run_id} is ${data.status}.`);
+              }
+              core.notice(`Cleanup run ${run_id} is terminal: ${data.conclusion}.`);
+            }
+            await github.rest.git.deleteRef({
+              owner,
+              repo,
+              ref: 'heads/maintenance/actions-retention-10m-20261225'
+            });
+            core.notice('Removed the temporary cleanup branch and its destructive workflow.');
+
   prune-merged-branches:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     name: Prune merged source branches
