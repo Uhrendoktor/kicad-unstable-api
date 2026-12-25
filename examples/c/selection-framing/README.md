@@ -22,7 +22,7 @@ The sample:
 - removes its menu binding and detaches/destroys its menu on editor reset, and
   forgets frame-scoped state when the primary editor frame begins destruction.
 
-The persistent KUA menu uses indexed insertion without changing its visible order because it is inserted at the current menu-bar end index.
+The persistent KUA menu uses indexed insertion without changing its visible order because it is inserted at the current menu-bar end index. The temporary menu handle, menu bar and pre-append index are stored in the frame watch before ownership transfer; failed removal/destruction leaves the watch active for a later reset retry or frame-destruction invalidation.
 
 The sample demonstrates the owned submenu path with `ui_menu_append_submenu`; the parent menu owns the child after success. It also demonstrates indexed submenu insertion and immediately deletes that second submenu, returning it to caller ownership before destroying it. A temporary top-level menu is appended to the menu bar, removed to return ownership, and destroyed before the persistent indexed insertion, so both append and insert contracts are exercised without leaving extra visible entries.
 
