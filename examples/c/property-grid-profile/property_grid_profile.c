@@ -39,8 +39,8 @@ static int require_one(const char* operation, int32_t result)
     if (result == 1)
         return 1;
 
-    (void)snprintf(message, sizeof(message), "property-grid-profile: %s returned %d (expected 1)",
-                   operation, (int)result);
+    (void)snprintf(message, sizeof(message), "property-grid-profile: %s returned %d (expected 1)", operation,
+                   (int)result);
     log_message(3, message);
     return 0;
 }
@@ -94,8 +94,8 @@ static void on_property_grid_event(uint64_t grid, uint32_t event_kind, const cha
     log_message(1, message);
 }
 
-static int32_t on_property_grid_changing(uint64_t grid, const char* property_name,
-                                         const char* proposed_value, void* user_data)
+static int32_t on_property_grid_changing(uint64_t grid, const char* property_name, const char* proposed_value,
+                                         void* user_data)
 {
     char* end = NULL;
     long value;
@@ -174,22 +174,21 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
     if (strcmp(string_value, "Ready") != 0)
         goto failed;
 
-    if (!require_one("ui_property_grid_set_bool",
-                     api->ui_property_grid_set_bool(grid, KUA_PROFILE_APPROVED, 1)))
+    if (!require_one("ui_property_grid_set_bool", api->ui_property_grid_set_bool(grid, KUA_PROFILE_APPROVED, 1)))
         goto failed;
     if (!require_one("ui_property_grid_get_bool",
-                     api->ui_property_grid_get_bool(grid, KUA_PROFILE_APPROVED, &bool_value)) || bool_value != 1)
+                     api->ui_property_grid_get_bool(grid, KUA_PROFILE_APPROVED, &bool_value)) ||
+        bool_value != 1)
         goto failed;
 
-    if (!require_one("ui_property_grid_set_int",
-                     api->ui_property_grid_set_int(grid, KUA_PROFILE_ITERATIONS, 12)))
+    if (!require_one("ui_property_grid_set_int", api->ui_property_grid_set_int(grid, KUA_PROFILE_ITERATIONS, 12)))
         goto failed;
     if (!require_one("ui_property_grid_get_int",
-                     api->ui_property_grid_get_int(grid, KUA_PROFILE_ITERATIONS, &int_value)) || int_value != 12)
+                     api->ui_property_grid_get_int(grid, KUA_PROFILE_ITERATIONS, &int_value)) ||
+        int_value != 12)
         goto failed;
 
-    if (!require_one("ui_property_grid_set_float",
-                     api->ui_property_grid_set_float(grid, KUA_PROFILE_TOLERANCE, 0.5)))
+    if (!require_one("ui_property_grid_set_float", api->ui_property_grid_set_float(grid, KUA_PROFILE_TOLERANCE, 0.5)))
         goto failed;
     if (!require_one("ui_property_grid_get_float",
                      api->ui_property_grid_get_float(grid, KUA_PROFILE_TOLERANCE, &float_value)) ||
@@ -205,9 +204,9 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
     if (strcmp(label, "Profile Status") != 0)
         goto failed;
 
-    if (!require_one("ui_property_grid_set_help",
-                     api->ui_property_grid_set_help(grid, KUA_PROFILE_STATUS,
-                                                    "Status is owned by this extension example.")))
+    if (!require_one(
+            "ui_property_grid_set_help",
+            api->ui_property_grid_set_help(grid, KUA_PROFILE_STATUS, "Status is owned by this extension example.")))
         goto failed;
     if (!require_one("ui_property_grid_get_help",
                      api->ui_property_grid_get_help(grid, KUA_PROFILE_STATUS, help, sizeof(help))))
@@ -217,11 +216,11 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
 
     if (!require_one("ui_property_grid_set_attribute_string",
                      api->ui_property_grid_set_attribute_string(grid, KUA_PROFILE_STATUS, "KuaExampleNote",
-                                                                 "Copied string attribute")))
+                                                                "Copied string attribute")))
         goto failed;
     if (!require_one("ui_property_grid_get_attribute_string",
                      api->ui_property_grid_get_attribute_string(grid, KUA_PROFILE_STATUS, "KuaExampleNote",
-                                                                 attribute_text, sizeof(attribute_text))))
+                                                                attribute_text, sizeof(attribute_text))))
         goto failed;
     if (strcmp(attribute_text, "Copied string attribute") != 0)
         goto failed;
@@ -229,33 +228,35 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
     if (!require_one("ui_property_grid_set_attribute_bool",
                      api->ui_property_grid_set_attribute_bool(grid, KUA_PROFILE_APPROVED, "KuaExamplePinned", 1)))
         goto failed;
-    if (!require_one("ui_property_grid_get_attribute_bool",
-                     api->ui_property_grid_get_attribute_bool(grid, KUA_PROFILE_APPROVED, "KuaExamplePinned",
-                                                               &bool_value)) || bool_value != 1)
+    if (!require_one(
+            "ui_property_grid_get_attribute_bool",
+            api->ui_property_grid_get_attribute_bool(grid, KUA_PROFILE_APPROVED, "KuaExamplePinned", &bool_value)) ||
+        bool_value != 1)
         goto failed;
 
     if (!require_one("ui_property_grid_set_attribute_int",
                      api->ui_property_grid_set_attribute_int(grid, KUA_PROFILE_ITERATIONS, "KuaExampleOrdinal", 7)))
         goto failed;
-    if (!require_one("ui_property_grid_get_attribute_int",
-                     api->ui_property_grid_get_attribute_int(grid, KUA_PROFILE_ITERATIONS, "KuaExampleOrdinal",
-                                                              &int_value)) || int_value != 7)
+    if (!require_one(
+            "ui_property_grid_get_attribute_int",
+            api->ui_property_grid_get_attribute_int(grid, KUA_PROFILE_ITERATIONS, "KuaExampleOrdinal", &int_value)) ||
+        int_value != 7)
         goto failed;
 
     if (!require_one("ui_property_grid_set_attribute_float",
                      api->ui_property_grid_set_attribute_float(grid, KUA_PROFILE_TOLERANCE, "KuaExampleWeight", 0.75)))
         goto failed;
-    if (!require_one("ui_property_grid_get_attribute_float",
-                     api->ui_property_grid_get_attribute_float(grid, KUA_PROFILE_TOLERANCE, "KuaExampleWeight",
-                                                                &float_value)) ||
+    if (!require_one(
+            "ui_property_grid_get_attribute_float",
+            api->ui_property_grid_get_attribute_float(grid, KUA_PROFILE_TOLERANCE, "KuaExampleWeight", &float_value)) ||
         float_value < 0.749 || float_value > 0.751)
         goto failed;
 
     if (!require_one("ui_property_grid_clear_attribute",
                      api->ui_property_grid_clear_attribute(grid, KUA_PROFILE_STATUS, "KuaExampleNote")))
         goto failed;
-    result = api->ui_property_grid_get_attribute_string(grid, KUA_PROFILE_STATUS, "KuaExampleNote",
-                                                        attribute_text, sizeof(attribute_text));
+    result = api->ui_property_grid_get_attribute_string(grid, KUA_PROFILE_STATUS, "KuaExampleNote", attribute_text,
+                                                        sizeof(attribute_text));
     if (result != 0) {
         log_message(3, "property-grid-profile: cleared attribute was still present or returned an error");
         goto failed;
@@ -266,19 +267,19 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
         goto failed;
     if (!require_one("ui_property_grid_append_string_in_category",
                      api->ui_property_grid_append_string_in_category(grid, KUA_PROFILE_CATEGORY, "Name",
-                                                                      KUA_PROFILE_NAME, "Default")))
+                                                                     KUA_PROFILE_NAME, "Default")))
         goto failed;
     if (!require_one("ui_property_grid_append_bool_in_category",
                      api->ui_property_grid_append_bool_in_category(grid, KUA_PROFILE_CATEGORY, "Enabled",
-                                                                    KUA_PROFILE_ENABLED, 1)))
+                                                                   KUA_PROFILE_ENABLED, 1)))
         goto failed;
-    if (!require_one("ui_property_grid_append_int_in_category",
-                     api->ui_property_grid_append_int_in_category(grid, KUA_PROFILE_CATEGORY, "Limit",
-                                                                   KUA_PROFILE_LIMIT, 24)))
+    if (!require_one(
+            "ui_property_grid_append_int_in_category",
+            api->ui_property_grid_append_int_in_category(grid, KUA_PROFILE_CATEGORY, "Limit", KUA_PROFILE_LIMIT, 24)))
         goto failed;
     if (!require_one("ui_property_grid_append_float_in_category",
                      api->ui_property_grid_append_float_in_category(grid, KUA_PROFILE_CATEGORY, "Scale",
-                                                                     KUA_PROFILE_SCALE, 1.25)))
+                                                                    KUA_PROFILE_SCALE, 1.25)))
         goto failed;
 
     if (!require_one("ui_property_grid_set_string (category child)",
@@ -294,14 +295,16 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
                      api->ui_property_grid_set_bool(grid, KUA_PROFILE_ENABLED, 0)))
         goto failed;
     if (!require_one("ui_property_grid_get_bool (category child)",
-                     api->ui_property_grid_get_bool(grid, KUA_PROFILE_ENABLED, &bool_value)) || bool_value != 0)
+                     api->ui_property_grid_get_bool(grid, KUA_PROFILE_ENABLED, &bool_value)) ||
+        bool_value != 0)
         goto failed;
 
     if (!require_one("ui_property_grid_set_int (category child)",
                      api->ui_property_grid_set_int(grid, KUA_PROFILE_LIMIT, 24)))
         goto failed;
     if (!require_one("ui_property_grid_get_int (category child)",
-                     api->ui_property_grid_get_int(grid, KUA_PROFILE_LIMIT, &int_value)) || int_value != 24)
+                     api->ui_property_grid_get_int(grid, KUA_PROFILE_LIMIT, &int_value)) ||
+        int_value != 24)
         goto failed;
 
     if (!require_one("ui_property_grid_set_float (category child)",
@@ -314,19 +317,18 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
 
     if (!require_one("ui_property_grid_insert_string_before",
                      api->ui_property_grid_insert_string_before(grid, KUA_PROFILE_LIMIT, "Preflight",
-                                                                 KUA_PROFILE_PREFLIGHT, "Pending")))
+                                                                KUA_PROFILE_PREFLIGHT, "Pending")))
         goto failed;
     if (!require_one("ui_property_grid_insert_bool_before",
-                     api->ui_property_grid_insert_bool_before(grid, KUA_PROFILE_LIMIT, "Ready",
-                                                               KUA_PROFILE_READY, 1)))
+                     api->ui_property_grid_insert_bool_before(grid, KUA_PROFILE_LIMIT, "Ready", KUA_PROFILE_READY, 1)))
         goto failed;
-    if (!require_one("ui_property_grid_insert_int_before",
-                     api->ui_property_grid_insert_int_before(grid, KUA_PROFILE_LIMIT, "Timeout",
-                                                              KUA_PROFILE_TIMEOUT, 30)))
+    if (!require_one(
+            "ui_property_grid_insert_int_before",
+            api->ui_property_grid_insert_int_before(grid, KUA_PROFILE_LIMIT, "Timeout", KUA_PROFILE_TIMEOUT, 30)))
         goto failed;
-    if (!require_one("ui_property_grid_insert_float_before",
-                     api->ui_property_grid_insert_float_before(grid, KUA_PROFILE_LIMIT, "Margin",
-                                                                KUA_PROFILE_MARGIN, 0.1)))
+    if (!require_one(
+            "ui_property_grid_insert_float_before",
+            api->ui_property_grid_insert_float_before(grid, KUA_PROFILE_LIMIT, "Margin", KUA_PROFILE_MARGIN, 0.1)))
         goto failed;
 
     result = api->ui_property_grid_get_property_index(grid, KUA_PROFILE_PREFLIGHT);
@@ -335,8 +337,7 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
         goto failed;
     }
 
-    if (!require_one("ui_property_grid_delete",
-                     api->ui_property_grid_delete(grid, KUA_PROFILE_PREFLIGHT)))
+    if (!require_one("ui_property_grid_delete", api->ui_property_grid_delete(grid, KUA_PROFILE_PREFLIGHT)))
         goto failed;
     result = api->ui_property_grid_delete(grid, KUA_PROFILE_PREFLIGHT);
     if (result != 0) {
@@ -351,8 +352,7 @@ static int inspect_property_grid(uint64_t editor_frame, uint32_t editor_kind)
         goto failed;
     }
 
-    g_changing_bindings[editor_kind] =
-        api->ui_property_grid_bind_changing_event(grid, on_property_grid_changing, NULL);
+    g_changing_bindings[editor_kind] = api->ui_property_grid_bind_changing_event(grid, on_property_grid_changing, NULL);
     if (g_changing_bindings[editor_kind] == 0) {
         log_message(3, "property-grid-profile: ui_property_grid_bind_changing_event failed");
         goto failed;
@@ -375,10 +375,10 @@ static int initialize(const KUA_HostApi* host)
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->properties)
         return 0;
 
-#define KUA_REQUIRE_PROPERTY_API(member) \
-    do {                                  \
-        if (!host->properties->member)    \
-            return 0;                     \
+#define KUA_REQUIRE_PROPERTY_API(member)                                                                               \
+    do {                                                                                                               \
+        if (!host->properties->member)                                                                                 \
+            return 0;                                                                                                  \
     } while (0)
 
     KUA_REQUIRE_PROPERTY_API(ui_properties_get_panel);
