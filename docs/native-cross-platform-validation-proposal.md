@@ -1,0 +1,122 @@
+# Native Windows and macOS production-proxy validation
+
+**Status:** source-backed validation proposal. This document does not claim that a full KUA production proxy has been built or loaded on Windows or macOS. Root issue [#3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3) remains open until the acceptance gates below pass.
+
+**KiCad source inspected:** `984d9ebb915cfca766b15527c391174a8afaab23`, the source revision currently pinned by the active nightly-validation work. The upstream CMake and CI structure cited below is from that exact revision.
+
+## 1. What current CI proves—and what it does not
+
+The KUA workflow has two distinct levels of validation:
+
+| Gate | Platforms | What it proves |
+|---|---|---|
+| `native-loader` matrix | Ubuntu, Windows, macOS | Production `KIFACE_PROXY` adapter forwarding against the narrow test projection in `tests/native/test_kiface_contract.hpp`; public C ABI layout; unit/CTest suite; Python install/restore transactions; formatter and Sway where applicable. |
+| `real-kicad-linux` | Linux only | Full proxy compilation against real pinned KiCad headers/compile flags, real GAL library linking, KIFACE module installation/loading in Eeschema and PCB Editor, live API smoke, diagnostics, graceful shutdown and original-module restoration. |
+
+The workflow itself comments that the adapter matrix uses a narrow KIFACE projection and that the full HostApi implementation is compiled only against pinned real KiCad headers in the exact-source job. Therefore a green Windows/macOS adapter row is **not** evidence that the full `kiface_proxy.cpp` production module compiles, exports the correct loader entry point, resolves its imports or loads in the native editor.
+
+The current Linux build tool is deliberately ELF-specific:
+- `tools/build_real_kicad_proxy.py` accepts GNU/Clang-style compiler names, adds `-fPIC`, links with `-shared`, links the Linux `libkigal.so`, and writes an ELF `.kiface` module.
+- Its post-link checks invoke `nm` and `readelf`, inspect `DT_NEEDED` and ELF RUNPATH, and compare unresolved mangled GAL symbols against `libkigal.so`.
+- `tools/smoke_real_kicad.py` rejects every non-Linux platform and requires an X11 `DISPLAY`. It installs/restores Linux `.kiface` files and runs the editor binaries under the Linux process harness.
+
+These are explicit platform restrictions, not a missing C ABI feature. The loader adapter has platform branches—Windows uses `LoadLibraryExW`, while macOS/Linux use `dlopen`—but the production build and live-smoke harness do not yet exercise those branches with real editor modules.
+
+The wx build-metadata path is a useful starting point, not yet proof of native Windows support. `export_wx_build_config.py` recognizes MSVC compiler metadata and the CMake helper understands GTK, MSW and macOS wx ports, but the exporter requires a `wx-config` command and asks it for version, port, compile flags and link flags. KiCad's native Windows/MSVC path does not use that interface: its pinned `cmake/FindwxWidgets.cmake` selects `WIN32_FIND_STYLE`, resolves the wx root/configuration, and discovers include directories and individual `.lib` files through CMake `find_path`/`find_library` calls (including a dedicated vcpkg branch). Only the Unix path invokes `wx-config`. Consequently the current exporter cannot consume the native MSVC/vcpkg wx selection as written, before reaching its separate `-L`/`-l` parser limitation. The Windows solution should export the actual configured wx include, definition, library and ABI variables from KiCad's CMake scope (or its file-API codemodel) into KUA metadata; it should not synthesize a fake `wx-config` shim.
+
+## 2. Upstream KiCad provides native build targets for both platforms
+
+The pinned KiCad source already has native CMake module targets for both editor faces:
+- `eeschema_kiface` is an `add_library(... MODULE)` target linked to KiCad's common/editor objects and wxWidgets.
+- `pcbnew_kiface` is also a `MODULE` target linked to its common/editor libraries.
+- The shared GAL implementation is the CMake `gal` target, with output name `kigal`; it is not inherently an ELF-only dependency.
+- The upstream top-level CMake configuration enables `CMAKE_EXPORT_COMPILE_COMMANDS`, providing compile-command provenance from native Ninja builds.
+- KiCad's KIFACE output suffix is platform-specific: Windows uses `CMAKE_SHARED_MODULE_SUFFIX` (normally `.dll`); non-Windows platforms use `.kiface`. In particular, macOS KIFACE modules are `.kiface`, even though ordinary KUA extension modules use their own platform-specific shared-library suffix.
+
+The upstream CI files also show that the full KiCad build is not currently a generic hosted-runner build:
+- Windows uses KiCad's custom LTSC2022/MSVC build image and runner tag, the KiCad builder environment, vcpkg, and Ninja.
+- macOS uses the dedicated `kicad-macos` runner and the `kicad-mac-builder` CMake toolchain file.
+
+This is strong evidence that the source and build system support native Windows/macOS KIFACE targets. It is not evidence that the same build can be reproduced by the current KUA Linux shell script or by an arbitrary GitHub-hosted runner without the matching dependencies and toolchain.
+
+## 3. Recommended execution architecture
+
+Use one native build environment per platform and keep the KiCad source, editor executable, runtime libraries and KUA proxy in the same provenance chain.
+
+### Preferred path: build and validate in the same native job
+
+Run a Windows job with the pinned KiCad source under the same MSVC/vcpkg configuration used by upstream KiCad CI, and a macOS job with the pinned source under the matching AppleClang/toolchain configuration. Configure/build the editor modules and GAL in that environment, then build the KUA proxy using the exact same compiler, build configuration, generated headers and library outputs.
+
+Prefer a CMake `MODULE` target for the KUA proxy over extending the current hand-written Linux linker command. The target should:
+1. Consume the selected editor's exact compile definitions, include directories, compiler ABI options and wx configuration from the matching KiCad build.
+2. Use the native module naming and linker semantics: `_eeschema.dll` / `_pcbnew.dll` on Windows; `_eeschema.kiface` / `_pcbnew.kiface` on macOS.
+3. Link the proxy's direct GAL references to the matching build's `gal`/KIGAL output—using its Windows import library or macOS dynamic library as appropriate.
+4. Set the loader search path/install-name behavior to match that build's runtime layout. Do not copy the Linux `$ORIGIN/../common/gal` RUNPATH logic to Windows or macOS.
+5. Embed the exact KiCad source SHA and toolchain/build metadata in the output diagnostics.
+
+This avoids building against one KiCad/wx installation and attempting to load into another. It also avoids inventing per-platform link flags from Linux ELF assumptions.
+
+### Alternative: immutable native developer-kit artifacts
+
+If the native KiCad build is too expensive to repeat in every KUA PR, publish a per-platform developer-kit artifact from a successful full KiCad source build. Key it by the full KiCad source SHA, package/build version, compiler/toolchain identity, architecture, build configuration and wx ABI. It must include the matching:
+- KiCad source tree or exact source archive;
+- generated headers and `CMakeCache.txt`;
+- `compile_commands.json` or exported target metadata;
+- editor binaries and original KIFACE modules;
+- GAL library plus required import libraries/runtime dependencies;
+- build and signing provenance.
+
+The KUA job must reject an artifact with a mismatched source SHA, compiler, architecture, wx version/port, debug/release mode or runtime ABI. Do not treat a nightly package version string alone as proof that the C++ build inputs match.
+
+## 4. Platform-specific build and load checks
+
+| Platform | KIFACE form | Static/load preflight | Runtime and signing checks |
+|---|---|---|---|
+| Windows | `.dll` | Verify `KIFACE_1` is exported with `dumpbin /EXPORTS` or `llvm-readobj`; inspect `/DEPENDENTS` and `/IMPORTS`; verify the correct wxWidgets and MSVC runtime dependencies. | Load each proxy through the native KiCad process/loader path (`LoadLibraryExW` + `GetProcAddress` semantics); initialize both editors; verify forwarding, diagnostics, graceful close and module restoration. Run an additional build with `KICAD_WIN32_VERIFY_CODESIGN=ON` only if that configuration is part of the target distribution, and sign the proxy with a test/trusted certificate before loading. |
+| macOS | `.kiface` | Verify architecture with `lipo -info`; inspect `KIFACE_1` and undefined symbols with `nm`; inspect dependent libraries and install names with `otool -L`; check bundle-relative rpaths. | Place the proxy only in a disposable KiCad.app build/bundle, sign the changed nested code and bundle in dependency order, verify with `codesign --verify --deep --strict`, launch the app and both editors, then verify diagnostics, graceful close and restoration. |
+| Linux baseline | `.kiface` | Keep current `nm`/`readelf` checks, source fingerprint and GAL import audit. | Keep Xvfb editor smoke and graceful shutdown. This remains the known-good platform path, not a substitute for the two native gates above. |
+
+### macOS signing
+
+Replacing a KIFACE inside `KiCad.app/Contents/PlugIns` invalidates the bundle's existing signature. For a disposable CI bundle, ad-hoc signing can test local loadability, but it does not restore Developer ID trust or provide notarization. KiCad's pinned `SignMacOS.cmake` explicitly warns that `codesign --deep` is not a suitable signing shortcut and enumerates nested frameworks, dylibs, plug-ins, executables and app bundles in signing order. Follow that upstream pattern, then run strict signature verification. Do not enable hardened runtime with an ad-hoc identity; KiCad's signing function requires a real identity for hardened runtime.
+
+A CI ad-hoc signature is only a build-tree load test. Gatekeeper/distribution acceptance is a separate release-security gate requiring an appropriate Developer ID identity and notarization credentials; do not put those credentials in ordinary PR logs or artifacts.
+
+### Windows signing
+
+The pinned KiCad CMake source defines `KICAD_WIN32_VERIFY_CODESIGN` as an optional build flag defaulting OFF. A default upstream build therefore does not prove that a vendor build with signature verification enabled will accept an unsigned KUA proxy. Keep the two cases distinct: test default loading first, then test code-sign verification only for a distribution configuration that enables it.
+
+## 5. Minimum live-editor acceptance
+
+For each native platform, the full exact-head gate should fail closed unless all of the following pass:
+
+1. **Provenance:** record the full KiCad source SHA, exact package/build version, compiler ID/version, target architecture, wx version/port, build configuration and C++ ABI settings.
+2. **Build:** compile both complete KUA production KIFACE proxy modules and the native smoke extension against that same source/build environment. Adapter-projection tests do not satisfy this step.
+3. **Binary audit:** prove the expected KIFACE entry point is exported; direct imports resolve; wx and GAL dependencies match the target runtime; no stale Linux ELF flags or wrong-platform libraries are present.
+4. **Load:** launch Eeschema and PCB Editor from the matching native build/bundle with the KUA proxy temporarily installed. Require the extension initialization and `native-ui-ready` diagnostics in both editors.
+5. **Behavior:** run the existing value-based window, document, selection, menu, AUI and PropertyGrid smoke cases that are supported by that build. Keep pixel-level GAL rendering, visible/topmost hit-testing and full input pass-through as separate acceptance gates.
+6. **Lifecycle:** close both editors through KiCad's normal shutdown path; require `OnKifaceEnd`, stale-handle rejection, cleanup of extension-owned resources and byte/hash-verified restoration of both original KIFACE modules.
+7. **Security:** apply the appropriate platform signature checks; report ad-hoc macOS loadability separately from Developer ID/Gatekeeper/notarization acceptance.
+8. **Terminal state:** all required checks on the final PR head must be terminal and green. Skipped, cancelled, permission-blocked or adapter-only checks are not production-proxy passes.
+
+A headless test runner may use platform-specific UI automation to trigger startup/shutdown; it must not claim GUI behavior it has not exercised. If a hosted runner cannot supply a compatible GUI/session, use a dedicated native runner or a validated build-tree app harness rather than substituting Linux smoke evidence.
+
+## 6. Current blockers and ownership boundary
+
+- The Windows/macOS production-proxy compile/load path is not implemented in the KUA build and smoke tools. Root issue #3 remains unchecked for this requirement.
+- The wx metadata exporter has MSVC compiler detection but no tested MSVC/vcpkg wx linker-metadata path; prove the actual upstream toolchain's exported inputs before relying on it.
+- macOS ad-hoc bundle signing and Windows signature-verification-enabled loading are documented risks, not completed tests.
+- PR #149 currently owns the pinned Linux source/package/wx runtime repair and KIFACE virtual-forwarding change. Do not modify its `.github/workflows/native-loader.yml`, adapter or shared proxy-build files while that PR is active. The native Windows/macOS work should be a separate, non-overlapping implementation slice after the platform matrix above is accepted.
+
+**Completion boundary:** this proposal records a falsifiable implementation and acceptance path. It does not mark Windows or macOS production support as implemented.
+
+## 7. Source evidence
+
+The primary references are pinned so the claims above can be reproduced:
+
+- [KiCad Windows CI](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/.gitlab/Windows-CI.yml) and [KiCad macOS CI](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/.gitlab/macOS-CI.yml): native runners, MSVC/vcpkg, Ninja and macOS toolchain configuration.
+- [KiCad top-level CMake](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/CMakeLists.txt): compile database export and platform-specific KIFACE suffix.
+- [Eeschema KIFACE target](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/CMakeLists.txt), [PCB KIFACE target](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/CMakeLists.txt), and [shared GAL target](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/gal/CMakeLists.txt).
+- [KiCad macOS signing implementation](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/cmake/InstallSteps/SignMacOS.cmake) and [KIFACE code-sign verification gate](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/kiway.cpp).
+- [KiCad native Windows wxWidgets finder](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/cmake/FindwxWidgets.cmake): the MSVC/vcpkg path uses CMake path/library discovery; the Unix branch queries `wx-config`.
+- KUA [cross-platform workflow](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/.github/workflows/native-loader.yml), [Linux-only proxy builder](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/tools/build_real_kicad_proxy.py), [Linux-only smoke runner](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/tools/smoke_real_kicad.py), [wx metadata exporter](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/tools/export_wx_build_config.py), and [wx CMake consumer](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/cmake/KuaExtension.cmake).

@@ -33,6 +33,7 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 - [Native Eeschema sheet-navigation proposal](docs/native-schematic-sheet-navigation-proposal.md)
 - [Implementation plan](docs/implementation-plan.md)
 - [KIFACE installation and platform mechanics](docs/platform-loader.md)
+- [Native Windows and macOS production-proxy validation proposal](docs/native-cross-platform-validation-proposal.md)
 
 ## Build and test
 

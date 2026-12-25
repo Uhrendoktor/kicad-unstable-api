@@ -39,7 +39,9 @@ The installer currently requires write permission. It refuses to overwrite an ex
 
 ## macOS
 
-The proxy changes files inside `KiCad.app/Contents/PlugIns`, invalidating the original application signature. This project explicitly does not require Developer ID signing or notarization. The local installer must still deal with Gatekeeper/quarantine and may need to ad-hoc re-sign the modified bundle using `codesign --force --deep --sign -`. Ad-hoc signing is not notarization and does not restore the original trust identity. This behavior has not yet been tested against official KiCad builds.
+The proxy changes files inside `KiCad.app/Contents/PlugIns`, invalidating the original application signature. This project does not currently require Developer ID signing or notarization for a local prototype, but a modified bundle must still satisfy macOS code-signing checks before it can load reliably. For a disposable CI bundle, an ad-hoc identity (`-`) can test local loadability; it does not restore Developer ID trust and is not notarization.
+
+Do not use `codesign --deep` as a signing shortcut. The pinned KiCad `SignMacOS.cmake` explicitly warns that `--deep` is not a suitable signing strategy and signs nested frameworks, dylibs, plug-ins, executables and app bundles in a defined order. Follow that upstream sequence, then verify the completed bundle with `codesign --verify --deep --strict --verbose=3`. Hardened runtime requires a non-ad-hoc signing identity. Official distribution/Gatekeeper acceptance remains a separate Developer ID and notarization requirement; it has not been validated by the current KUA workflow.
 
 ## Windows
 
@@ -68,3 +70,5 @@ The cross-platform unit test compiles the production `KIFACE_PROXY` adapter agai
 The pinned Linux production workflow configures the matching KiCad source/build, compiles both production KIFACE proxies against real editor compile flags, builds the matching Eeschema and PCB Editor executables, and runs a reversible Xvfb smoke. A representative successful run is [48652965868](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48652965868). It exercised document/view/selection, native wx windows and controls, notebook and sizer operations, AUI pane state and lifecycle, menu insertion/dispatch/unbinding, and Properties-grid typed values and changing-event callbacks. Both editors exited normally through KiCad OnExit/OnKifaceEnd, stale handles were rejected, and the original KIFACE modules were restored. This is historical validation evidence, not a claim that the linked run is the latest result. The live smoke proves API calls and graceful shutdown, not pixel-level rendering or full input pass-through.
 
 The live smoke does not provide pixel-level GAL rendering or full input pass-through proof. macOS Gatekeeper and Windows vendor signature-verification builds remain untested.
+
+The current Windows/macOS production-proxy validation gap, native build strategy, platform import/load checks and exact acceptance matrix are documented in [the native cross-platform validation proposal](native-cross-platform-validation-proposal.md).
