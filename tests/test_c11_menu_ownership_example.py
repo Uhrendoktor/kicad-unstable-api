@@ -95,6 +95,21 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("ui_menu_destroy(watch->menu) == 1", cleanup)
         self.assertIn("stop_watch(watch);", create_path)
 
+    def test_stop_watch_retains_owner_when_native_menu_cleanup_fails(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        stop_start = source.index("static void stop_watch")
+        stop_end = source.index("static int add_menu_api_examples", stop_start)
+        stop_watch = source[stop_start:stop_end]
+
+        retry_guard = stop_watch.index("if (watch->menu != 0)")
+        retained_return = stop_watch.index("return;", retry_guard)
+        clear_state = stop_watch.index("clear_watch(watch);")
+        unobserve = stop_watch.index("ui_window_unobserve")
+        self.assertLess(retained_return, unobserve)
+        self.assertLess(retained_return, clear_state)
+        self.assertIn("watch->menu_binding = 0;", stop_watch)
+        self.assertIn("watch->window_observer = 0;", stop_watch)
+
     def test_example_readme_describes_the_ownership_round_trip(self) -> None:
         readme = README.read_text(encoding="utf-8")
         self.assertIn("temporary item deletion", readme)
