@@ -96,6 +96,62 @@ static void stop_watch(SelectionFocusWatch* watch)
     clear_watch(watch);
 }
 
+static int add_menu_api_examples(SelectionFocusWatch* watch)
+{
+    int32_t check_command_id;
+    int32_t submenu_command_id;
+    int32_t submenu_item_id;
+    char item_label[64] = {0};
+    uint64_t submenu;
+
+    if (!watch || !g_host || watch->menu == 0)
+        return 0;
+
+    check_command_id = watch->command_id + 0x100;
+    submenu_command_id = watch->command_id + 0x101;
+    submenu_item_id = watch->command_id + 0x102;
+
+    if (g_host->menus->ui_menu_insert(watch->menu, 1, check_command_id, "Show focus hints",
+                                      "Enable or disable focus-hint display", KUA_UI_MENU_CHECK) != 1)
+        return 0;
+
+    if (g_host->menus->ui_menu_enable(watch->menu, check_command_id, 0) != 1 ||
+        g_host->menus->ui_menu_is_enabled(watch->menu, check_command_id) != 0 ||
+        g_host->menus->ui_menu_enable(watch->menu, check_command_id, 1) != 1 ||
+        g_host->menus->ui_menu_is_enabled(watch->menu, check_command_id) != 1)
+        return 0;
+
+    if (g_host->menus->ui_menu_check(watch->menu, check_command_id, 1) != 1 ||
+        g_host->menus->ui_menu_is_checked(watch->menu, check_command_id) != 1 ||
+        g_host->menus->ui_menu_set_label(watch->menu, check_command_id, "Focus hints") != 1 ||
+        g_host->menus->ui_menu_get_label(watch->menu, check_command_id, item_label, (uint32_t)sizeof(item_label)) !=
+            1 ||
+        strcmp(item_label, "Focus hints") != 0)
+        return 0;
+
+    if (g_host->menus->ui_menu_insert_separator(watch->menu, 1) != 1 ||
+        g_host->menus->ui_menu_append_separator(watch->menu) != 1)
+        return 0;
+
+    submenu = g_host->menus->ui_menu_create(watch->editor_frame);
+    if (submenu == 0)
+        return 0;
+
+    if (g_host->menus->ui_menu_append(submenu, submenu_command_id, "About KUA", "Example submenu item",
+                                      KUA_UI_MENU_NORMAL) != 1) {
+        (void)g_host->menus->ui_menu_destroy(submenu);
+        return 0;
+    }
+
+    if (g_host->menus->ui_menu_append_submenu(watch->menu, submenu, submenu_item_id, "More",
+                                              "Additional example commands") != 1) {
+        (void)g_host->menus->ui_menu_destroy(submenu);
+        return 0;
+    }
+
+    return 1;
+}
+
 static void focus_current_selection(void* user_data)
 {
     SelectionFocusWatch* watch = (SelectionFocusWatch*)user_data;
@@ -212,7 +268,12 @@ static int initialize(const KUA_HostApi* host)
         !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
         !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
         !host->menus->ui_menu_unbind || !host->menus->ui_menu_get_item_count ||
-        !host->menus->ui_menu_get_item_details || !host->editor || !host->editor->ui_selection_get_count ||
+        !host->menus->ui_menu_get_item_details || !host->menus->ui_menu_insert ||
+        !host->menus->ui_menu_insert_separator || !host->menus->ui_menu_append_separator ||
+        !host->menus->ui_menu_enable || !host->menus->ui_menu_is_enabled || !host->menus->ui_menu_check ||
+        !host->menus->ui_menu_is_checked || !host->menus->ui_menu_set_label || !host->menus->ui_menu_get_label ||
+        !host->menus->ui_menu_append_submenu || !host->menus->ui_menu_bar_set_label ||
+        !host->menus->ui_menu_bar_get_label || !host->editor || !host->editor->ui_selection_get_count ||
         !host->editor->ui_selection_get_item_identity || !host->editor->ui_document_focus_item ||
         !host->editor->ui_document_focus_items) {
         return 0;
@@ -237,8 +298,10 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     int32_t menu_item_enabled;
     int32_t menu_item_checked;
     int32_t menu_item_has_submenu;
+    int32_t menu_bar_count;
     char menu_item_label[128];
     char menu_item_help[256];
+    char menu_bar_title[64];
     char message[192];
 
     if (!g_host || !context || !context->editor_window ||
@@ -300,9 +363,22 @@ static void on_editor_window_created(const KUA_EditorContext* context)
                    "selection-framing: verified menu item count=%d, copied label/help and state", (int)menu_item_count);
     log_message(1, message);
 
-    if (g_host->menus->ui_menu_bar_append(menu_bar, menu, "KUA View") != 1)
+    if (!add_menu_api_examples(watch))
+        goto failed;
+
+    if (g_host->menus->ui_menu_bar_append(menu_bar, menu, "KUA") != 1)
         goto failed;
     watch->menu_attached = 1;
+
+    menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
+    if (menu_bar_count <= 0 ||
+        g_host->menus->ui_menu_bar_set_label(menu_bar, (uint32_t)(menu_bar_count - 1), "KUA View") != 1)
+        goto failed;
+    menu_bar_title[0] = '\0';
+    if (g_host->menus->ui_menu_bar_get_label(menu_bar, (uint32_t)(menu_bar_count - 1), menu_bar_title,
+                                             (uint32_t)sizeof(menu_bar_title)) != 1 ||
+        strcmp(menu_bar_title, "KUA View") != 0)
+        goto failed;
 
     binding = g_host->menus->ui_menu_bind(frame, watch->command_id, focus_current_selection, watch);
     if (binding == 0)
