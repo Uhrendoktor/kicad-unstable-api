@@ -3221,12 +3221,13 @@ typedef struct KUA_GraphicsApi
      * @brief Set native GAL layer visibility.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
-     * @param layer AUI dock layer index.
-     * @param visible Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @param layer Native GAL layer ID consumed by the active editor's `KIGFX::VIEW`; it is passed through unchanged
+     * and is not an AUI docking layer index. KiCad ignores IDs unknown to that view.
+     * @param visible Boolean flag encoded as exactly `0` (hide this layer) or `1` (show this layer). Other values
+     * are rejected.
+     * @return Returns `1` after calling the native setter and requesting a canvas refresh, including when KiCad ignores
+     * an unknown GAL layer ID. Returns `-1` when `visible` is not `0` or `1`, the frame/view/canvas is unavailable,
+     * or the call is outside the permitted GUI-thread/lifecycle window. This member does not use `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_layer_visible)(uint64_t editor_frame, int32_t layer, int32_t visible);
@@ -3234,12 +3235,14 @@ typedef struct KUA_GraphicsApi
      * @brief Set a native GAL layer to display-only or normal display.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
-     * @param layer AUI dock layer index.
-     * @param display_only Boolean value represented as int32_t; zero means false and any nonzero value means true
-     * unless this operation documents a stricter convention.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @param layer Native GAL layer ID consumed by the active editor's `KIGFX::VIEW`; it is passed through unchanged
+     * and is not an AUI docking layer index. KiCad ignores IDs unknown to that view.
+     * @param display_only Boolean flag encoded as exactly `0` (normal layer rendering) or `1` (display this layer
+     * only). Other values are rejected.
+     * @return Returns `1` after calling the native setter and requesting a canvas refresh, including when KiCad ignores
+     * an unknown GAL layer ID. Returns `-1` when `display_only` is not `0` or `1`, the
+     * frame/view/canvas is unavailable, or the call is outside the permitted GUI-thread/lifecycle window. This member
+     * does not use `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_layer_display_only)(uint64_t editor_frame, int32_t layer, int32_t display_only);

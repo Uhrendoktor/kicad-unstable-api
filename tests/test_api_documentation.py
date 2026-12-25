@@ -589,5 +589,44 @@ class ApiDocumentationTests(unittest.TestCase):
                         )
 
 
+    def test_graphics_layer_setters_document_native_gal_identifiers(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        graphics = typedef_struct_body(source, "KUA_GraphicsApi")
+        implementation = (ROOT / "src" / "editor_api.cpp").read_text(encoding="utf-8")
+        reference = REFERENCE.read_text(encoding="utf-8")
+
+        operations = (
+            ("ui_view_set_layer_visible", "SetLayerVisible", "visible"),
+            ("ui_view_set_layer_display_only", "SetLayerDisplayOnly", "display_only"),
+        )
+        for field, native_setter, flag in operations:
+            declaration = next(
+                (match for match in FUNCTION_RE.finditer(graphics) if match.group(1) == field),
+                None,
+            )
+            self.assertIsNotNone(declaration, f"Missing graphics operation: {field}")
+            comment = preceding_doxygen_comment(graphics, declaration.start())
+            normalized = " ".join(comment.lower().replace("*", " ").split())
+
+            with self.subTest(operation=field):
+                self.assertIn("native gal layer id", normalized)
+                self.assertIn("kigfx::view", normalized)
+                self.assertIn("passed through unchanged", normalized)
+                self.assertIn("not an aui docking layer index", normalized)
+                self.assertIn("kiCad ignores ids unknown to that view".lower(), normalized)
+                self.assertIn(f"when `{flag}` is not `0` or `1`", normalized)
+                self.assertIn(f"view->{native_setter}(layer,", implementation)
+                self.assertIn("KiCad intentionally ignores unknown layer IDs in this void setter.", implementation)
+                index_line = next(line for line in reference.splitlines() if f"host->graphics->{field}" in line)
+                self.assertIn("native GAL setter", index_line)
+                self.assertIn("unknown GAL layer ID is ignored", index_line)
+
+        self.assertIn("not AUI docking layer indexes", reference)
+        self.assertIn(
+            "KUA does not export a separate layer-ID enum",
+            reference,
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
