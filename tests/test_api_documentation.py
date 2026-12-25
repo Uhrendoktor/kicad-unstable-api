@@ -184,6 +184,7 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_WindowsApi", "ui_window_observe"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
             ("KUA_GraphicsApi", "ui_canvas_input_subscribe"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
             ("KUA_WindowsApi", "ui_window_get_class_name"): "examples/c/capability_extension.c",
+            ("KUA_EditorApi", "ui_board_get_item_counts"): "examples/c/capability_extension.c",
             ("KUA_EditorApi", "ui_document_get_path"): "examples/c/schematic-sheet-paths/sheet_paths.c",
             ("KUA_EditorApi", "ui_document_is_modified"): "examples/c/schematic-sheet-paths/sheet_paths.c",
             ("KUA_EditorApi", "ui_schematic_get_current_sheet_path"): "examples/c/schematic-sheet-paths/sheet_paths.c",
