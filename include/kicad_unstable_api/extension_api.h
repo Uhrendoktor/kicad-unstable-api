@@ -648,13 +648,18 @@ typedef struct KUA_CoreApi
 typedef struct KUA_DispatchApi
 {
     /**
-     * @brief Schedule an extension callback to run on the editor GUI thread.
-     * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
-     * must obey the callback threading and lifetime contract.
-     * @param user_data Extension-owned context pointer passed unchanged to the queued callback. Keep the pointed-to
-     * state alive until that callback runs; no subscription is created.
-     * @return Returns `1` when the callback is queued; returns `0` when the callback is null, wxTheApp is unavailable,
-     * or GUI callback dispatch has been disabled during shutdown. This entry does not return `-1`.
+     * @brief Queue deferred extension work for the editor GUI thread.
+     * @details The host schedules the callback through the wxWidgets event loop; it is not invoked inline by this
+     * operation. A return value of 1 confirms that the callback was queued, not that it has completed. The host does
+     * not copy or own user_data. A queued callback may be suppressed if GUI dispatch is disabled before delivery,
+     * including during shutdown; there is no cancellation token.
+     * @param callback Non-NULL extension callback invoked asynchronously on the editor GUI thread while dispatch
+     * remains enabled.
+     * @param user_data Extension-owned context pointer passed unchanged to the callback. Keep the pointed-to state
+     * alive until the callback runs or shutdown has made further delivery impossible.
+     * @return Returns 1 when the callback is queued; returns 0 when callback is NULL, wxTheApp is unavailable, or GUI
+     * callback dispatch has been disabled during shutdown. This entry does not return -1.
+     * @example examples/c/gui-dispatch/gui_dispatch.c
      */
     int32_t (*post_to_gui)(KUA_GuiCallback callback, void* user_data);
 } KUA_DispatchApi;
