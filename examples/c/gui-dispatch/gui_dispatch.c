@@ -43,8 +43,7 @@ static void on_deferred_gui_callback(void* user_data)
         return;
 
     state->pending = 0;
-    (void)snprintf(message, sizeof(message),
-                   "gui-dispatch: callback-ran|sequence=%u|editor=%u|window=%llu",
+    (void)snprintf(message, sizeof(message), "gui-dispatch: callback-ran|sequence=%u|editor=%u|window=%llu",
                    (unsigned int)state->sequence, (unsigned int)state->editor_kind,
                    (unsigned long long)state->editor_window);
     state->host->core->log(1, message);

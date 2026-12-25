@@ -653,9 +653,10 @@ typedef struct KUA_DispatchApi
      * operation. A return value of 1 confirms that the callback was queued, not that it has completed. The host does
      * not copy or own user_data. A queued callback may be suppressed if GUI dispatch is disabled before delivery,
      * including during shutdown; there is no cancellation token.
-     * @param callback Non-NULL extension callback invoked asynchronously on the editor GUI thread while dispatch remains enabled.
-     * @param user_data Extension-owned context pointer passed unchanged to the callback. Keep the pointed-to state alive
-     * until the callback runs or shutdown has made further delivery impossible.
+     * @param callback Non-NULL extension callback invoked asynchronously on the editor GUI thread while dispatch
+     * remains enabled.
+     * @param user_data Extension-owned context pointer passed unchanged to the callback. Keep the pointed-to state
+     * alive until the callback runs or shutdown has made further delivery impossible.
      * @return Returns 1 when the callback is queued; returns 0 when callback is NULL, wxTheApp is unavailable, or GUI
      * callback dispatch has been disabled during shutdown. This entry does not return -1.
      * @example examples/c/gui-dispatch/gui_dispatch.c
