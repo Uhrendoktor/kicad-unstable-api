@@ -109,10 +109,12 @@ def make_editor_log(editor: str, kind: int) -> str:
             f"cpp-wx-parent-destroyed|editor={lifecycle_kind}|borrowed_parent_stale=1|"
             "parent_handler_revoked=1|panel_handler_revoked=1|button_handler_revoked=1|"
             "panel_destroy_seen=1|state_removed=1",
-            f"cpp-wx-shutdown-fallback-probe|editor={lifecycle_kind}|probe_panels_before=1|"
-            "parent_handler_revoked=1|panel_handler_revoked=1|button_handler_revoked=1|"
-            "panel_destroy_requested=1|borrowed_parent_alive=1|state_removed=1",
         ])
+    records.append(
+        f"cpp-wx-shutdown-fallback-probe|editor={kind}|probe_panels_before=1|"
+        "parent_handler_revoked=1|panel_handler_revoked=1|button_handler_revoked=1|"
+        "panel_destroy_requested=1|borrowed_parent_alive=1|state_removed=1"
+    )
     records.append(
         "cpp-wx-shutdown|editor=0|active_panels_before_shutdown=0|active_panels_after_shutdown=0|"
         "parent_handlers_revoked=0|panel_handlers_revoked=0|button_handlers_revoked=0|"
@@ -146,7 +148,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
     def test_accepts_cpp_wx_parent_and_shutdown_lifecycle(self) -> None:
         results = validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
         self.assertTrue(any("C++ wxWidgets borrowed-parent teardown" in line for line in results))
-        self.assertTrue(any("C++ wxWidgets extension shutdown" in line for line in results))
+        self.assertTrue(any("C++ wxWidgets extension shutdown" in line for line in results))        self.assertTrue(any("C++ wxWidgets live shutdown fallback probe" in line for line in results))
 
     def test_rejects_cpp_wx_parent_handle_that_is_not_stale(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
@@ -200,7 +202,7 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
             "active_panels_before_shutdown=0", "active_panels_before_shutdown=1"
         )
         path.write_text(content, encoding="utf-8")
-        with self.assertRaisesRegex(DiagnosticsValidationError, "active_panels=0"):
+        with self.assertRaisesRegex(DiagnosticsValidationError, "active_panels_before_shutdown=0"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
