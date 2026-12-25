@@ -227,7 +227,9 @@ completed before shutdown. The validator requires exactly one completed
 fallback record; it does not report a post-clear zero as proof of the fallback. The exact-source integration
 loads the C++ example in Eeschema, its Symbol Editor and PCB Editor, dispatches
 a button event, then requires stale parent handles, the live fallback probe,
-and graceful editor exit.
+and graceful editor exit. When that extension is enabled, the runner treats
+the fallback-probe record as a required pre-close event for each primary editor,
+in addition to the normal initialization and native-UI readiness records.
 ## Threading and callbacks
 
 - Treat all functions that create, inspect or mutate wxWidgets/KiCad UI as GUI-thread-only.
