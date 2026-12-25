@@ -5,6 +5,7 @@
 **Runtime context:** PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149) merged the current production source pin and the KUA KIFACE adapter forwarding slot. Exact-source run [#51764848557](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557) passed matching wxWidgets 3.4 package/runtime checks, both production proxy builds, paired Eeschema/PCB live smoke, diagnostics and graceful KIFACE shutdown. That acceptance validates the production module/build/lifecycle path; it does **not** show a call through `KIWAY::ProcessApiRequest` or prove that this private cross-face request route is a general extension API.
 
 **Current-source re-verification (2026-12-25):** The call path below was rechecked directly against the accepted source pin. The virtual call, primary-frame/headless fallback, internal request allow-lists, lack of GUI-thread marshalling, and absence of live Symbol Editor routing remain as described. The production adapter forwarding is visible in [`src/kiface_adapter.cpp`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/kiface_adapter.cpp). This runtime/build acceptance does not upgrade the internal route into a KUA capability or prove that any `HandleApiRequest` payload was exercised.
+
 ## Executive summary
 
 The new virtual is a real synchronous KIFACE-to-KIFACE route. It does **not** invoke the general `KICAD_API_SERVER::m_handlers` registry, and it is not a replacement for a frame/document-scoped extension dispatch service.
