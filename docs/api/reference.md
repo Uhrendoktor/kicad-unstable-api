@@ -166,7 +166,7 @@ The [C11 selection-framing example](../../examples/c/selection-framing/README.md
 | `host->editor->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 | `host->graphics->ui_canvas_input_subscribe` | Nonzero subscription token on success; returns `0` for a null callback, invalid/stale/non-primary frame, unavailable canvas/view or a call off the GUI thread. |
 | `host->graphics->ui_canvas_input_unsubscribe` | Returns `1` when the subscription is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. This member does not use `0`. |
-| `host->editor->ui_symbol_editor_open` | Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary Eeschema frame; repeated calls in that project return the same handle. Returns `0` for PCB Editor, invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread. |
+| `host->editor->ui_symbol_editor_open` | Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary Eeschema frame; repeated calls in that project return the same handle. Returns `0` for PCB Editor, invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread. The [opt-in C11 window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md) demonstrates open/reuse and opaque-root enumeration; it does not load or select a library symbol. |
 
 ### Menu item snapshots returning `1` or `-1`
 
