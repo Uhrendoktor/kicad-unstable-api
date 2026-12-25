@@ -351,3 +351,35 @@ The new command therefore cannot be treated as a KUA extension call or as eviden
 - It does not change KUA ABI/runtime, accepted production pin, or root #3 / consumer #31 acceptance state.
 
 This is source-only re-verification against KiCad master `c00f0ef`; it does not claim that KUA has built or live-tested that upstream revision.
+
+
+## 10. Latest KiCad master delta — DRC exclusion marker restoration (b720909, 2026-12-25)
+
+The collision-query source audit above is pinned to KiCad master **c00f0efac3309830e4c27f9150dc68a0b7f4dbe6**. Current source-mirror master has advanced to **b720909b6cf1e733af35e37b4d6fc0b513bb8731**. The accepted KUA production/runtime pin remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The upstream compare from c00f0ef to b720909 contains **five commits / nine changed paths**:
+
+- **6215791ea05a7bbf2da45a9db92dd4daa6943b4f** — skips 3D viewer plugs for holes without machining.
+- **e50cb19c08df241172a390c76ebb6fcd1e47866f** — adjusts Windows 3D preview lighting for off-axis cameras.
+- **2fd7535767fbf92ee744cee4e6a85a2977c9a635** — keeps the through-hole size summary visible in PCB Calculator.
+- **21e3c0d73faa2f6171da53b145def60017f4b3e6** — removes Barcode from the default PCB editor right toolbar.
+- **b720909b6cf1e733af35e37b4d6fc0b513bb8731** — preserves every associated item UUID when restoring a DRC exclusion marker.
+
+### 10.1 DRC exclusion fix
+
+The DRC-related change modifies only `pcbnew/pcb_marker.cpp` and adds `qa/tests/pcbnew/drc/test_drc_unconnected_items_exclusion_loss.cpp` coverage. Previously, `PCB_MARKER::FromProto()` read the first four item identifiers through four fixed accessors; the current implementation iterates all repeated `DrcMarker.items` and passes the complete vector to `DRC_ITEM::SetItems()`.
+
+The regression test constructs an unconnected-item DRC marker with more than four associated item UUIDs and verifies the marker survives exclusion serialization/restoration with all item associations intact. This is a DRC marker/exclusion persistence correction, not a change to the collision-query shape index or API route.
+
+### 10.2 Collision and dispatch boundary unchanged
+
+None of the nine changed upstream paths includes:
+
+- `api/proto/board/board_commands.proto` or `pcbnew/api/api_handler_board_collisions.cpp`;
+- `pcbnew/api/api_handler_board.cpp`, `pcbnew/api/api_handler_pcb.cpp` or `pcbnew/pcb_edit_frame.cpp`;
+- `pcbnew/drc/drc_provider.cpp` or `pcbnew/drc/drc_rtree.h`;
+- `common/view/view.cpp`, GAL renderer/draw-priority code or editor point-selection collectors.
+
+Thus the `CheckItemCollisions` request/result contract and its registration on the typed `API_HANDLER_BOARD` / `KICAD_API_SERVER` route remain as described in section 9. The PCB in-process `API_HANDLER_PCB::HandleInternalApiRequest()` allow-list remains limited to `GenerateNetlistRequest` and `RelinkFootprintsRequest`; the collision request is not an in-process KUA service. No cursor-point, viewport, hidden-view-state or painter-order/topmost result has been introduced.
+
+This is source-only re-verification of KiCad master `b720909`. It changes no KUA ABI/runtime, accepted production pin, or root #3 / consumer #31 acceptance state, and does not claim that KUA has built or live-tested that upstream revision.
