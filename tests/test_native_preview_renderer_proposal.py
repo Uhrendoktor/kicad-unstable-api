@@ -24,7 +24,7 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             "984d9ebb915cfca766b15527c391174a8afaab23",
             "69 commits / 191 changed files",
             "0ddb26684c89ade26b0667bcb0920ddc01bd20d7",
-            "two commits / 32 changed files",
+            "three commits / 33 changed files",
             "upstream-source review only",
         ):
             with self.subTest(phrase=phrase):

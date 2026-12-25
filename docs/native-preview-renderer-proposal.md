@@ -215,4 +215,4 @@ The current-master delta does not alter the previous recommendation:
 2. Request a KiCad-owned Eeschema preview factory for library symbols.
 3. Defer arbitrary schematic and full-board preview contexts until independently owned model snapshots, renderers and teardown paths are available.
 
-No preview C ABI, runtime behavior, source pin or root #3 / consumer #31 acceptance checkbox changes in this re-verification. It does not claim that KUA has built or live-tested KiCad master **e3efa3e**.
+No preview C ABI, runtime behavior, source pin or root #3 / consumer #31 acceptance checkbox changes in this re-verification. It does not claim that KUA has built or live-tested KiCad master **d51e9b**.
