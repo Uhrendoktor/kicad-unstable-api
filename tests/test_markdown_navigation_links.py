@@ -13,6 +13,7 @@ NAVIGATION_PAGES = (
     Path("README.md"),
     Path("docs/README.md"),
     Path("docs/native-integration-gates.md"),
+    Path("docs/api/README.md"),
 )
 MARKDOWN_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(\s*(?:<([^>]+)>|([^\s)]+))")
 

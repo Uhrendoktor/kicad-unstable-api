@@ -19,7 +19,7 @@ The documentation inventory covers 188 capability operations and runs as part of
 
 A small C11 example of multi-item view framing is available at [selection-framing](../../examples/c/selection-framing/README.md). It adds a native menu command that frames the current selection through `ui_document_focus_items`, without changing the selection or document. The [sheet-path enumerator](../../examples/c/schematic-sheet-paths/README.md) lists the current Eeschema root's full sheet-instance paths, including repeated instances of a shared screen.
 
-The current validation boundary is deliberately conservative: the cross-platform fast matrix covers KIFACE forwarding, C ABI layout, module loading and installer transactions; the pinned Linux production job compiles both complete proxy modules against the exact KiCad source and runs Eeschema/PCB Editor smoke tests. Windows/macOS production-header and installed-module/signing validation remain outstanding.
+The documentation map maintains the [current validation levels and platform support boundaries](../README.md#validation-and-support-boundaries).
 
 ## C examples
 
