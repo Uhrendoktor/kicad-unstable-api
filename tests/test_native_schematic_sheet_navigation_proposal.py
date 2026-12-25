@@ -72,6 +72,30 @@ class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
     def test_root_acceptance_is_not_claimed_by_source_audit(self) -> None:
         self.assertIn("No KUA sheet-navigation API, runtime behavior, source pin or root checklist item changes", self.document)
 
+    def test_current_master_delta_preserves_the_navigation_boundary(self) -> None:
+        latest = self.document.split(
+            "## 9. Current upstream-master re-verification — d51e9b", 1
+        )[1]
+
+        for phrase in (
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "f1071ac5732b8f95982ed0d2360ede483bc5fa6c",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "two commits and 27 changed paths",
+            "e3efa3e925e51ac46897204142e0c7146b124539",
+            "None of the 27 changed paths is a schematic navigation/API route.",
+            "api/proto/schematic/schematic_commands.proto",
+            "eeschema/api/api_handler_sch.cpp",
+            "common/kiway.cpp",
+            "MAIL_SCH_NAVIGATE_TO_SHEET",
+            "GenerateNetlistRequest",
+            "KUA sheet-path enumeration remains read-only.",
+            "The capability gate remains open.",
+            "does not claim that KUA has built or live-tested KiCad master",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
 
 if __name__ == "__main__":
     unittest.main()
