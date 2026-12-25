@@ -25,6 +25,7 @@ typedef struct AuiProfileState
     uint64_t manager;
     uint64_t primary_panel;
     uint64_t secondary_panel;
+    uint64_t window_observer;
     uint32_t editor_kind;
     uint32_t active;
 } AuiProfileState;
@@ -110,6 +111,11 @@ static void destroy_state(AuiProfileState* state)
         return;
     }
 
+    /* Stop observing before destroying the extension-owned children. */
+    if (state->window_observer && g_host && g_host->windows)
+        (void)g_host->windows->ui_window_unobserve(state->window_observer);
+    state->window_observer = 0;
+
     /* Detach before destroying; the manager must never retain a deleted child window. */
     detach_and_destroy_window(state->manager, state->secondary_panel);
     detach_and_destroy_window(state->manager, state->primary_panel);
@@ -126,6 +132,16 @@ static int create_panel_label(uint64_t panel, const char* text)
 
     return windows->ui_window_set_position(label, 12, 12) == 1 && windows->ui_window_set_size(label, 280, 24) == 1 ? 1
                                                                                                                    : 0;
+}
+
+static void on_editor_frame_event(uint64_t window, uint32_t event_kind, void* user_data)
+{
+    AuiProfileState* state = (AuiProfileState*)user_data;
+
+    if (state && state->active && event_kind == KUA_UI_WINDOW_DESTROYING && window == state->editor_frame) {
+        /* The host is revoking all frame-scoped handles. Do not call KUA UI APIs here. */
+        (void)memset(state, 0, sizeof(*state));
+    }
 }
 
 static int read_caption(const KUA_DockingApi* docking, uint64_t manager, uint64_t panel, char* buffer,
@@ -353,6 +369,13 @@ static void inspect_aui_editor(const KUA_EditorContext* context)
 
     docking = g_host->docking;
     windows = g_host->windows;
+    state->window_observer = windows->ui_window_observe(context->editor_window, on_editor_frame_event, state);
+    if (!state->window_observer) {
+        log_message(2, "aui-pane-profile: could not observe editor-frame destruction");
+        (void)memset(state, 0, sizeof(*state));
+        return;
+    }
+
     state->manager = docking->ui_aui_get_manager(context->editor_window);
     if (!state->manager) {
         log_message(2, "aui-pane-profile: no native AUI manager is available for this editor frame");
@@ -398,7 +421,8 @@ static void inspect_aui_editor(const KUA_EditorContext* context)
 
     state->secondary_panel = 0;
     state->active = 1;
-    log_message(1, "aui-pane-profile: native pane operations demonstrated; primary pane remains until reset/shutdown");
+    log_message(1, "aui-pane-profile: native pane operations demonstrated; primary pane remains until editor "
+                   "reset/frame teardown");
     return;
 
 failed:
@@ -452,6 +476,8 @@ static int32_t initialize(const KUA_HostApi* host)
 
     KUA_REQUIRE_WINDOW_API(ui_window_create);
     KUA_REQUIRE_WINDOW_API(ui_window_destroy);
+    KUA_REQUIRE_WINDOW_API(ui_window_observe);
+    KUA_REQUIRE_WINDOW_API(ui_window_unobserve);
     KUA_REQUIRE_WINDOW_API(ui_window_set_position);
     KUA_REQUIRE_WINDOW_API(ui_window_set_size);
 #undef KUA_REQUIRE_DOCKING_API
@@ -475,11 +501,13 @@ static void on_editor_reset(uint32_t editor_kind)
 
 static void shutdown_extension(void)
 {
-    uint32_t i;
-
-    for (i = 0; i < KUA_AUI_PROFILE_STATE_CAPACITY; ++i)
-        destroy_state(&g_states[i]);
-
+    /*
+     * The runtime disables normal KUA callbacks before invoking shutdown.
+     * Editor resets perform native detach/destroy while APIs are still active;
+     * frame destruction lets the native parent reclaim its child windows.
+     * At final shutdown only discard our local bookkeeping.
+     */
+    (void)memset(g_states, 0, sizeof(g_states));
     g_host = NULL;
 }
 

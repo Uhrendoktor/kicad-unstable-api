@@ -13,7 +13,9 @@ The sample creates two extension-owned child panels, adds the first as a dockabl
 - Save/restore of one pane's serialized state and of the current manager perspective. The perspective round-trip uses an immediate snapshot from the same manager; it is not a request to restore persisted data from another editor/build.
 - Maximize, per-pane restore, manager-wide restore-maximized and the native toolbar/center/default presets.
 - A small caller-owned RGBA icon and explicit icon removal.
-- Detach-before-destroy cleanup for the temporary inserted pane; the primary pane remains until editor reset or extension shutdown.
+- Detach-before-destroy cleanup for the temporary inserted pane; the primary pane remains until editor reset or parent-frame teardown.
+
+The normal editor-reset callback detaches and destroys both extension-owned panes while KUA UI calls are still enabled. A frame-destroying observer only invalidates local state, leaving the host-owned frame/AUI manager to reclaim its child windows. The final shutdown callback performs no KUA UI operations: the runtime disables normal GUI callbacks before invoking it, so shutdown only clears local bookkeeping.
 
 The C extension keeps only opaque KUA manager/window handles and copied value structs. It does not retain `wxAuiManager*`, `wxAuiPaneInfo*` or `wxWindow*` pointers. Its panes use a unique per-manager name and deliberately omit the `DESTROY_ON_CLOSE` flag: the host remains responsible for the child window's lifecycle, and the extension detaches the pane before destroying its panel.
 
