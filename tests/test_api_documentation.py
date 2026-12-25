@@ -352,7 +352,7 @@ class ApiDocumentationTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, provider_doc + catalogue)
         self.assertEqual(
-            catalogue.count("**Existing native KIAPI coverage (not yet wrapped by KUA):**"), 1
+            catalogue.count("**Other existing native KIAPI coverage (not yet wrapped by KUA):**"), 1
         )
         self.assertEqual(catalogue.count("**Native library-browser provider gap:**"), 1)
 
