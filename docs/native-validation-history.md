@@ -495,3 +495,46 @@ checks skipped because this PR changed only the audit document and its regressio
 test. Post-merge main run [#51848062214](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51848062214)
 passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
 and standalone formatting checks skipped for this documentation/test-only PR.
+
+## Current-master sheet-navigation source audit and integration-index refresh — 2026-12-25
+
+PR [#301](https://github.com/Uhrendoktor/kicad-unstable-api/pull/301) refreshed
+`docs/native-integration-gates.md` against main `f56c3a0`, recalculating the
+six owner-controlled implementation PR divergences and preserving the root and
+consumer acceptance boundaries. Its PR-event run
+[#51854162134](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51854162134)
+passed the applicable Sway graceful-close job. Adapter/ABI, exact-source and
+formatting jobs were skipped by the docs-only path.
+
+PR [#302](https://github.com/Uhrendoktor/kicad-unstable-api/pull/302) merged as
+[`55840738e9ff8709543a35fbdefd23ada774da25`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/55840738e9ff8709543a35fbdefd23ada774da25).
+It refreshes the sheet-navigation proposal from KiCad upstream master
+`f1071ac5732b8f95982ed0d2360ede483bc5fa6c` to
+`d51e9b12d9b4faa595033c7013ee7b1300b05f2f`. The two-commit/27-path delta
+does not touch the schematic API schemas, Eeschema navigation handlers or
+resolver, KIWAY request path, or legacy navigation receiver. The prior source
+conclusions remain current: KIAPI `FocusOnItems` changes the sheet only when a
+valid item is supplied and then zoom-fits; its typed handler remains on the
+separate API-server registry; the in-process KIFACE hook still has no path-only
+route; and filename-based legacy mail remains ambiguous for repeated instances.
+A KiCad-owned, frame-scoped, GUI-thread service accepting a canonical full
+`KIID_PATH` and invoking native `SCH_ACTIONS::changeSheet` is still required.
+
+PR-event run
+[#51854171232](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51854171232)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51854347614](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51854347614)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+and standalone formatting jobs skipped because this was a docs/test-only change.
+
+PR [#300](https://github.com/Uhrendoktor/kicad-unstable-api/pull/300) remains
+open but its source-audit prose duplicates the merged #302 update; it also has
+a standalone regression test not present in #302. No action was taken on that
+owner branch. The owner can port the test separately or close #300 as
+superseded. Neither branch changes the KUA source pin, API/ABI, runtime, or
+root/consumer checklist state.
+
+Current main after the integrations is
+`55840738e9ff8709543a35fbdefd23ada774da25`. The final post-merge run
+[#51854347614](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51854347614)
+is terminal success on Ubuntu, Windows, macOS, Sway and cleanup.
