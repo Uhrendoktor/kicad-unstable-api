@@ -17,6 +17,25 @@ EXAMPLE_OPERATIONS = MENU_OPERATIONS + ("ui_menu_bar_append", "ui_menu_append_su
 EXAMPLE_LINK = "examples/c/selection-framing/selection_framing.c"
 
 
+
+def function_body(source: str, name: str) -> str:
+    signature = re.search(rf"static\\s+(?:void|int)\\s+{re.escape(name)}\\s*\\([^)]*\\)\\s*\\{{", source)
+    if signature is None:
+        raise AssertionError(f"Missing static function: {name}")
+
+    opening = source.find("{", signature.start())
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1 : index]
+
+    raise AssertionError(f"Unclosed function body: {name}")
+
+
 def preceding_doxygen_comment(source: str, position: int) -> str:
     prefix = source[:position].rstrip()
     if not prefix.endswith("*/"):
@@ -73,6 +92,46 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("indexed insertion without changing its visible order", readme)
         self.assertIn("menu-bar append ownership", readme)
 
+
+    def test_temporary_menu_bar_append_probe_is_tracked_until_failure_cleanup(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        watch_match = re.search(
+            r"typedef struct SelectionFocusWatch\\s*\\{([\\s\\S]*?)\\}\\s*SelectionFocusWatch\\s*;",
+            source,
+        )
+        self.assertIsNotNone(watch_match, "SelectionFocusWatch must remain the owner of the probe.")
+        watch_fields = watch_match.group(1)
+        for field in ("append_probe_menu", "append_probe_index", "append_probe_attached"):
+            with self.subTest(field=field):
+                self.assertIn(field, watch_fields)
+
+        created = function_body(source, "on_editor_window_created")
+        tracked_handle = created.index("watch->append_probe_menu = append_probe_menu;")
+        append_call = created.index("ui_menu_bar_append(menu_bar, append_probe_menu")
+        attached_flag = created.index("watch->append_probe_attached = 1;", append_call)
+        remove_call = created.index("ui_menu_bar_remove(menu_bar, watch->append_probe_index)", attached_flag)
+        detached_flag = created.index("watch->append_probe_attached = 0;", remove_call)
+        destroyed_handle = created.index("ui_menu_destroy(append_probe_menu)", detached_flag)
+        cleared_handle = created.index("watch->append_probe_menu = 0;", destroyed_handle)
+        self.assertLess(tracked_handle, append_call)
+        self.assertLess(append_call, attached_flag)
+        self.assertLess(attached_flag, remove_call)
+        self.assertLess(remove_call, detached_flag)
+        self.assertLess(detached_flag, destroyed_handle)
+        self.assertLess(destroyed_handle, cleared_handle)
+
+        cleanup = function_body(source, "cleanup_append_probe_menu")
+        self.assertIn("watch->append_probe_attached", cleanup)
+        self.assertIn("ui_menu_bar_get_menu", cleanup)
+        self.assertIn("ui_menu_bar_remove", cleanup)
+        self.assertIn("ui_menu_destroy(watch->append_probe_menu)", cleanup)
+        self.assertIn("if (count < 0)", cleanup)
+        self.assertIn("watch->append_probe_index", cleanup)
+
+        stop = function_body(source, "stop_watch")
+        cleanup_guard = stop.index("if (!cleanup_append_probe_menu(watch))")
+        clear_watch = stop.index("clear_watch(watch)")
+        self.assertLess(cleanup_guard, clear_watch)
 
 if __name__ == "__main__":
     unittest.main()
