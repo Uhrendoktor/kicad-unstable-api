@@ -435,7 +435,22 @@ int32_t ui_aui_pane_apply_preset(uint64_t manager_handle, uint64_t window_handle
     switch (preset)
     {
     case KUA_AUI_PANE_PRESET_DEFAULT:
-        pane->DefaultPane();
+        if (pane->dock_direction == wxAUI_DOCK_CENTER)
+        {
+            const int32_t saved_layer = pane->dock_layer;
+            const int32_t saved_row = pane->dock_row;
+            const int32_t saved_position = pane->dock_pos;
+
+            // wxWidgets 3.4 validates a temporary copy in DefaultPane(). A
+            // center pane normalized to a nonzero position fails that guard.
+            // Temporarily restore the canonical center coordinates, apply
+            // the native preset, then restore the caller's dock coordinates.
+            pane->Layer(0).Row(0).Position(0);
+            pane->DefaultPane();
+            pane->Layer(saved_layer).Row(saved_row).Position(saved_position);
+        }
+        else
+            pane->DefaultPane();
         break;
     case KUA_AUI_PANE_PRESET_TOOLBAR:
         pane->ToolbarPane();
