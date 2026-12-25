@@ -209,6 +209,11 @@ def export_config_from_cmake(
         raise ConfigError("compile_commands.json and CMakeCache.txt must belong to the same KiCad build directory")
     if not compile_commands_path.is_file():
         raise ConfigError(f"compile database does not exist: {compile_commands_path}")
+    if cache.get("CMAKE_GENERATOR") != "Ninja":
+        raise ConfigError(
+            "The native MSVC wx metadata exporter requires a single-config Ninja build; "
+            "Visual Studio/multi-config generators do not provide the required compile_commands.json"
+        )
     if not cache.get("CMAKE_BUILD_TYPE"):
         raise ConfigError("KiCad CMake cache has no CMAKE_BUILD_TYPE; export from a single-config exact build")
     if not (kicad_source_directory / "cmake" / "FindwxWidgets.cmake").is_file():
@@ -316,6 +321,7 @@ def export_config_from_cmake(
         "provenance": {
             "wx_config": None,
             "wx_config_source": "pinned KiCad FindwxWidgets.cmake native Windows/MSVC branch",
+            "wx_link_source": "re-evaluated pinned KiCad FindwxWidgets.cmake using the original build cache and toolchain",
             "cmake_cache": str(cmake_cache_path.resolve()),
             "compile_commands": str(compile_commands_path.resolve()),
             "kicad_source": str(kicad_source_directory.resolve()),
