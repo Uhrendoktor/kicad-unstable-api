@@ -23,6 +23,12 @@ The documentation map maintains the [current validation levels and platform supp
 
 ## C examples
 
+The [C11 window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md)
+uses opaque KUA window handles to inspect primary editor roots. Its opt-in
+`KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR=ON` build demonstrates
+`ui_symbol_editor_open` in Eeschema and enumerates the returned Symbol Editor
+root; it does not load or select a library symbol.
+
 The [C11 action inventory example](../../examples/c/action-inventory/README.md) demonstrates
 read-only enumeration of native action descriptors through the Editor capability. It does not
 dispatch commands or mutate native toolbars. The [C11 sheet-path example](../../examples/c/schematic-sheet-paths/README.md)

@@ -15,6 +15,12 @@ kua_add_extension(kua_window_hierarchy_inspector
     SOURCES window_hierarchy_inspector.c
     OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions")
 
+option(KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR
+    "Open/reuse the native Symbol Editor when a primary Eeschema frame is created (demo only)" OFF)
+if(KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR)
+    target_compile_definitions(kua_window_hierarchy_inspector PRIVATE KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR=1)
+endif()
+
 if(MSVC)
     target_compile_options(kua_window_hierarchy_inspector PRIVATE /W4)
 else()
