@@ -8,9 +8,11 @@
 
 KiCad already implements much of the behavior these roadmap bullets ask KUA to expose. The native KIAPI has typed editor handlers for document create/update/delete, begin/end commit, schematic netlist retrieval, ERC/DRC tasks, and Symbol Editor open/save/revert operations. These handlers already perform document validation, busy checks, native transaction ownership, library permission checks, async task scheduling and command-specific error reporting.
 
-The missing boundary is not another implementation of `SCH_COMMIT`, `BOARD_COMMIT`, ERC, DRC or symbol/footprint IO inside KUA. The existing concrete editor handlers and per-editor library adapters are compiled into the Eeschema/PCB KIFACE modules and are not exported extension interfaces. The exported common API server and handler base types do not provide a public in-process dispatch call that lets an extension select the handler owned by a particular live editor frame.
+A later KiCad source revision adds `KIFACE::HandleApiRequest` and `KIWAY::ProcessApiRequest`. This is a real synchronous in-process KIFACE-to-KIFACE hook, but it is **not** a generic route to the socket server's registered handler set. Eeschema and PCB Editor currently forward only a small private cross-face request subset, select their primary editor frame or one headless document handler, do not marshal to the GUI thread, and do not route to the live Symbol Editor. The detailed exact-source audit is in [`docs/native-kiface-api-request-boundary.md`](native-kiface-api-request-boundary.md).
 
-**Recommended next integration:** add a KiCad-owned, in-process, frame/document-scoped dispatch service which routes value-only requests into the already-registered native editor KIAPI handlers on the owning GUI thread and returns value-only responses. KUA can then wrap a small, versioned subset in its C ABI. Do not make a local API socket or raw native C++ object the implicit extension boundary.
+The missing boundary is not another implementation of `SCH_COMMIT`, `BOARD_COMMIT`, ERC, DRC or symbol/footprint IO inside KUA. The concrete editor handlers and per-editor library adapters remain compiled into the Eeschema/PCB KIFACE modules. The later KIFACE hook provides a limited internal request seam, not a public extension service that selects an arbitrary live frame and dispatches to its registered KIAPI handlers. The current main source baseline also predates this virtual; its appearance in the newer source pin proposed by PR #149 is not yet a merged or live-editor-validated KUA capability.
+
+**Recommended next integration:** add a KiCad-owned, in-process, frame/document-scoped dispatch service which routes value-only, typed requests into the already-registered native editor KIAPI handlers on the owning GUI thread and returns value-only responses. KUA can then wrap a small, versioned subset in its C ABI. Do not expose a generic raw protobuf tunnel, make a local API socket the implicit extension boundary, or pass raw native C++ objects across the ABI.
 
 ## 1. What is already public, and what is not
 
@@ -40,13 +42,13 @@ The following concrete types are not declared with the common shared-library exp
 
 Their implementation sources are part of the Eeschema or PCB Editor KIFACE source lists, rather than a common exported library: [Eeschema CMake source list](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/CMakeLists.txt#L545-L565) and [PCB Editor CMake source list](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/pcbnew/CMakeLists.txt#L502-L522). A matching header declaration is not evidence that an extension can dynamically link an out-of-line editor implementation symbol.
 
-### 1.3 Why the exported API server is not yet an in-process bridge
+### 1.3 Why the exported API server is not itself a generic in-process bridge
 
 `KICAD_API_SERVER` publicly exposes `RegisterHandler(API_HANDLER*)` and `DeregisterHandler(API_HANDLER*)`. It documents that handlers are non-owned and must be deregistered before destruction. Internally, the server stores a private set of handler pointers and dispatches incoming socket requests to them. The server constructor auto-starts only when the user's `api.enable_server` preference is enabled.
 
 `API_HANDLER::Handle(ApiRequest&)` is public on the exported base class, but an extension does not receive the private `API_HANDLER_SCH`, `API_HANDLER_PCB` or `API_HANDLER_SYMBOL` object associated with the target editor frame. `KICAD_API_CLIENT` can send a request through the local IPC socket, but that is still IPC and depends on the API server being enabled and running. It is not a deterministic in-process C ABI service.
 
-The seam therefore needs to be added by KiCad: provide an in-process dispatch method or an editor/KIFACE-owned service which targets the registered handler for a specified live frame/document. It must not expose the handler pointer or native object to the extension.
+The later `KIFACE::HandleApiRequest` hook described in [the source addendum](native-kiface-api-request-boundary.md) is a limited cross-face route, but it does not dispatch through this registry and does not select an arbitrary frame or Symbol Editor. A general extension boundary still needs to be added by KiCad: provide an in-process dispatch service which targets the registered handler for a specified live frame/document, marshals work to the owning GUI thread, and returns a copied value response. It must not expose the handler pointer or native object to the extension.
 
 ## 2. Existing native operations to reuse
 
