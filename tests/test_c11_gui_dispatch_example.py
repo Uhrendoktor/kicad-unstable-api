@@ -33,7 +33,7 @@ class C11GuiDispatchExampleTests(unittest.TestCase):
         )
         self.assertIsNotNone(table_match, "KUA_DispatchApi must be present in the public C ABI.")
         table = table_match.group(1)
-        operation = re.search(r"\(\s*\*post_to_gui\s*\)\s*\(([^)]*)\)\s*;", table)
+        operation = re.search(r"int32_t\s*\(\s*\*post_to_gui\s*\)\s*\(([^)]*)\)\s*;", table)
         self.assertIsNotNone(operation, "post_to_gui must remain a capability-table operation.")
         comment = preceding_doxygen_comment(table, operation.start())
 
