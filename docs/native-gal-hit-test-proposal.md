@@ -198,3 +198,24 @@ The current-master audit confirms rather than closes the hit-test gap:
 A KiCad-owned helper or exported `VIEW` method is still required. It should combine actual per-item hidden/visible state, layer state, clipping/viewport visibility and exact same-layer painter ordering, then return a short-lived native candidate set for the KUA host to copy into UUID/class/document/sheet/layer/bounds values. No `EDA_ITEM*`, `VIEW_ITEM*`, `VIEW*` or private `VIEW_ITEM_DATA*` may cross the C ABI.
 
 No KUA ABI, runtime behavior, fixtures, source pin or root/consumer checklist item changes in this audit.
+
+## 4. Current KiCad master re-verification — d51e9b (2026-12-25)
+
+The prior GAL hit-test source audit was pinned at **0ddb26684c89ade26b0667bcb0920ddc01bd20d7**. Current KiCad source mirror master is **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**; the accepted KUA production/runtime pin remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The compare from 0ddb266 to d51e9b contains **three commits / 33 changed paths**: PCB tuning-pattern transaction cleanup, field-URL presentation resolution, and the member-requirement declaration for PCB via stacks. It does **not** change:
+
+- `common/view/view.cpp`, `include/view/view.h`, `include/view/view_item.h` or GAL renderer/draw-priority code;
+- Eeschema/PCB collectors or selection-tool point-query paths;
+- per-item hidden-state representation, layer ordering or viewport clipping code.
+
+The earlier findings therefore remain current:
+
+- Public `VIEW::Query()` returns geometric candidates and layer visibility information; it does not produce the actual visible-pixel winner.
+- The ordinary `HIDDEN` bit remains private to view implementation state. `IsVisible()` and `IsHiddenOnOverlay()` represent different flags and do not provide a complete rendered-visibility test.
+- Same-layer painter/draw-priority order is not exposed as a stable per-item sort key in the query result.
+- Eeschema `SCH_SELECTION_TOOL::CollectHits()` and PCB `PCB_SELECTION_TOOL::collectAtPoint()` implement editor selection policies, not a generic GAL topmost-pixel hit-test service.
+
+A KiCad-owned helper or exported native VIEW service is still required to combine hidden/visible state, layer state, clipping/viewport visibility and exact painter ordering. KUA must receive only copied identity/value results; native `EDA_ITEM*`, `VIEW_ITEM*`, `VIEW*` and private `VIEW_ITEM_DATA*` must remain inside KiCad.
+
+This delta adds no topmost-hit service or stable KUA contract. It does not change KUA runtime, source pin, or root #3 / consumer #31 checklist state, and does not claim that KUA has built or live-tested d51e9b.
