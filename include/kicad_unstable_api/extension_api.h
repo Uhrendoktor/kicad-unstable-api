@@ -677,6 +677,7 @@ typedef struct KUA_EditorApi
      * writes a C string.
      * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
      * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
+     * @example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_document_get_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     /**
@@ -685,6 +686,7 @@ typedef struct KUA_EditorApi
      * live and belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the document has unsaved changes, `0` when it is clean, and `-1` when the editor
      * frame/screen cannot be resolved or the call is made from the wrong thread.
+     * @example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_document_is_modified)(uint64_t editor_frame);
     /**
@@ -698,6 +700,7 @@ typedef struct KUA_EditorApi
      * @return Returns the required UTF-8 byte length excluding the terminating NUL; a null buffer with zero capacity is
      * a valid length query. Returns `-1` for an invalid buffer/capacity or editor handle, a non-schematic editor, an
      * empty/ambiguous sheet-instance path, or a calling-thread violation.
+     * @example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     /**
