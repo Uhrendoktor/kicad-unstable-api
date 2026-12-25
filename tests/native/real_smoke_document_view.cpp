@@ -293,7 +293,6 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
     return result;
 }
 
-
 DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
 {
     bool selection_probe_present = false;

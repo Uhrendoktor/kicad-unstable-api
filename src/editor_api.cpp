@@ -1835,5 +1835,4 @@ int32_t ui_project_get_net_class_properties(uint64_t editor_frame_handle, uint32
     return 1;
 }
 
-
 } // namespace kua::proxy_internal

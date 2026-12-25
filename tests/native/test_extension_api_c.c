@@ -88,13 +88,9 @@ static int32_t test_canvas_query_unique_item_candidate(
     return 1;
 }
 
-static int32_t test_project_get_net_class_count(uint64_t editor_frame)
-{
-    return editor_frame != 0 ? 2 : -1;
-}
+static int32_t test_project_get_net_class_count(uint64_t editor_frame) { return editor_frame != 0 ? 2 : -1; }
 
-static int32_t test_project_get_net_class_name(uint64_t editor_frame, uint32_t index, char* buffer,
-                                               uint32_t capacity)
+static int32_t test_project_get_net_class_name(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity)
 {
     const char* name;
     size_t length;
@@ -210,8 +206,7 @@ int main(void)
     if (host.windows != NULL)
         return 5; /* NULL means the optional capability is unavailable. */
 
-    if (host.editor->ui_project_get_net_class_count == NULL ||
-        host.editor->ui_project_get_net_class_name == NULL ||
+    if (host.editor->ui_project_get_net_class_count == NULL || host.editor->ui_project_get_net_class_name == NULL ||
         host.editor->ui_project_get_net_class_properties == NULL)
         return 6;
 
@@ -226,22 +221,20 @@ int main(void)
         KUA_NetClassProperties out_of_range_before;
         const int32_t count = host.editor->ui_project_get_net_class_count(frame);
         const int32_t default_length = host.editor->ui_project_get_net_class_name(frame, 0, NULL, 0);
-        const int32_t default_read = host.editor->ui_project_get_net_class_name(frame, 0, default_name,
-                                                                                 (uint32_t)sizeof(default_name));
+        const int32_t default_read =
+            host.editor->ui_project_get_net_class_name(frame, 0, default_name, (uint32_t)sizeof(default_name));
         const int32_t named_length = host.editor->ui_project_get_net_class_name(frame, 1, NULL, 0);
-        const int32_t named_read = host.editor->ui_project_get_net_class_name(frame, 1, named_name,
-                                                                               (uint32_t)sizeof(named_name));
-        const int32_t truncated_read = host.editor->ui_project_get_net_class_name(frame, 1, truncated_name,
-                                                                                    (uint32_t)sizeof(truncated_name));
-        const int32_t default_result = host.editor->ui_project_get_net_class_properties(frame, 0,
-                                                                                         &default_properties);
+        const int32_t named_read =
+            host.editor->ui_project_get_net_class_name(frame, 1, named_name, (uint32_t)sizeof(named_name));
+        const int32_t truncated_read =
+            host.editor->ui_project_get_net_class_name(frame, 1, truncated_name, (uint32_t)sizeof(truncated_name));
+        const int32_t default_result = host.editor->ui_project_get_net_class_properties(frame, 0, &default_properties);
         const int32_t named_result = host.editor->ui_project_get_net_class_properties(frame, 1, &named_properties);
         memset(&out_of_range, 0x5A, sizeof(out_of_range));
         out_of_range_before = out_of_range;
         if (count != 2 || default_length != 7 || default_read != 7 || strcmp(default_name, "Default") != 0 ||
-            named_length != 8 || named_read != 8 || strcmp(named_name, "KUA_Test") != 0 ||
-            truncated_read != 8 || truncated_name[0] != 'K' || truncated_name[1] != '\0' ||
-            default_result != 1 || named_result != 1 ||
+            named_length != 8 || named_read != 8 || strcmp(named_name, "KUA_Test") != 0 || truncated_read != 8 ||
+            truncated_name[0] != 'K' || truncated_name[1] != '\0' || default_result != 1 || named_result != 1 ||
             default_properties.is_default != 1 || default_properties.clearance_iu != 200000 ||
             named_properties.is_default != 0 || named_properties.microvia_drill_iu != -1 ||
             host.editor->ui_project_get_net_class_name(frame, 2, truncated_name, sizeof(truncated_name)) != 0 ||

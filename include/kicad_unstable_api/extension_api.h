@@ -1074,7 +1074,7 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
                                               char* buffer, uint32_t capacity);
-/**
+    /**
      * @brief Return the number of project net classes, including the default class.
      * @details The snapshot is read from the project owned by this editor frame's KIWAY.
      * Index zero is the default net class; remaining classes follow the native map's
