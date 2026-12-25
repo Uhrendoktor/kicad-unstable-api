@@ -138,8 +138,8 @@ static void show_popup_menu(void* user_data)
         return;
     }
 
-    append_result = g_host->menus->ui_menu_append(
-        popup_menu, watch->command_id + 1, "Popup command", "Dismiss this native popup menu", KUA_UI_MENU_NORMAL);
+    append_result = g_host->menus->ui_menu_append(popup_menu, watch->command_id + 1, "Popup command",
+                                                  "Dismiss this native popup menu", KUA_UI_MENU_NORMAL);
     if (append_result != 1) {
         (void)g_host->menus->ui_menu_destroy(popup_menu);
         log_message(2, "menu-popup-replace: could not add popup menu item");
@@ -150,8 +150,7 @@ static void show_popup_menu(void* user_data)
     popup_result = g_host->menus->ui_menu_popup(watch->editor_frame, popup_menu, -1, -1);
     destroy_result = g_host->menus->ui_menu_destroy(popup_menu);
 
-    (void)snprintf(message, sizeof(message),
-                   "menu-popup-replace: popup_result=%d detached_menu_destroy=%d",
+    (void)snprintf(message, sizeof(message), "menu-popup-replace: popup_result=%d detached_menu_destroy=%d",
                    (int)popup_result, (int)destroy_result);
     log_message(popup_result == 1 && destroy_result == 1 ? 1 : 2, message);
 }
@@ -160,8 +159,8 @@ static void on_window_event(uint64_t window, uint32_t event_kind, void* user_dat
 {
     MenuPresentationWatch* watch = (MenuPresentationWatch*)user_data;
 
-    if (!watch || watch < g_watches || watch >= g_watches + KUA_MENU_WATCH_LIMIT ||
-        !watch->active || window != watch->editor_frame || event_kind != KUA_UI_WINDOW_DESTROYING)
+    if (!watch || watch < g_watches || watch >= g_watches + KUA_MENU_WATCH_LIMIT || !watch->active ||
+        window != watch->editor_frame || event_kind != KUA_UI_WINDOW_DESTROYING)
         return;
 
     /* The host revokes the frame-scoped menu/window handles as the root is destroyed. */
@@ -170,16 +169,16 @@ static void on_window_event(uint64_t window, uint32_t event_kind, void* user_dat
 
 static int32_t initialize(const KUA_HostApi* host)
 {
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log ||
-        !host->menus || !host->windows)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->menus ||
+        !host->windows)
         return 0;
 
     if (!host->menus->ui_menu_bar_get || !host->menus->ui_menu_create || !host->menus->ui_menu_append ||
         !host->menus->ui_menu_bar_append || !host->menus->ui_menu_bar_replace ||
         !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
         !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
-        !host->menus->ui_menu_unbind || !host->menus->ui_menu_popup ||
-        !host->windows->ui_window_observe || !host->windows->ui_window_unobserve)
+        !host->menus->ui_menu_unbind || !host->menus->ui_menu_popup || !host->windows->ui_window_observe ||
+        !host->windows->ui_window_unobserve)
         return 0;
 
     memset(g_watches, 0, sizeof(g_watches));
@@ -220,8 +219,7 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     watch->editor_kind = context->editor_kind;
     watch->editor_frame = context->editor_window;
     watch->command_id = KUA_MENU_COMMAND_BASE + (int32_t)(watch - g_watches);
-    watch->window_observer = g_host->windows->ui_window_observe(
-        watch->editor_frame, on_window_event, watch);
+    watch->window_observer = g_host->windows->ui_window_observe(watch->editor_frame, on_window_event, watch);
     if (!watch->window_observer)
         goto failed;
     watch->menu_bar = g_host->menus->ui_menu_bar_get(watch->editor_frame);
@@ -238,8 +236,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
 
     watch->menu = original_menu;
-    append_result = g_host->menus->ui_menu_append(
-        original_menu, watch->command_id + 2, "Temporary original", "Replaced during this example", KUA_UI_MENU_NORMAL);
+    append_result = g_host->menus->ui_menu_append(original_menu, watch->command_id + 2, "Temporary original",
+                                                  "Replaced during this example", KUA_UI_MENU_NORMAL);
     if (append_result != 1)
         goto failed;
 
@@ -252,9 +250,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (!replacement_menu)
         goto failed;
 
-    append_result = g_host->menus->ui_menu_append(
-        replacement_menu, watch->command_id, "Show popup menu", "Open a detached native popup menu",
-        KUA_UI_MENU_NORMAL);
+    append_result = g_host->menus->ui_menu_append(replacement_menu, watch->command_id, "Show popup menu",
+                                                  "Open a detached native popup menu", KUA_UI_MENU_NORMAL);
     if (append_result != 1) {
         watch->detached_menu = replacement_menu;
         replacement_menu = 0;
@@ -262,8 +259,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
     }
 
-    replace_result = g_host->menus->ui_menu_bar_replace(
-        watch->menu_bar, (uint32_t)initial_count, replacement_menu, "KUA Menus", &displaced_menu);
+    replace_result = g_host->menus->ui_menu_bar_replace(watch->menu_bar, (uint32_t)initial_count, replacement_menu,
+                                                        "KUA Menus", &displaced_menu);
     if (replace_result != 1) {
         watch->detached_menu = replacement_menu;
         replacement_menu = 0;
@@ -280,19 +277,16 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
 
     final_count = g_host->menus->ui_menu_bar_get_menu_count(watch->menu_bar);
-    current_menu = final_count > initial_count
-                       ? g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)initial_count)
-                       : 0;
+    current_menu =
+        final_count > initial_count ? g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)initial_count) : 0;
     if (final_count != initial_count + 1 || current_menu != replacement_menu)
         goto failed;
 
-    watch->menu_binding = g_host->menus->ui_menu_bind(
-        watch->editor_frame, watch->command_id, show_popup_menu, watch);
+    watch->menu_binding = g_host->menus->ui_menu_bind(watch->editor_frame, watch->command_id, show_popup_menu, watch);
     if (!watch->menu_binding)
         goto failed;
 
-    (void)snprintf(message, sizeof(message),
-                   "menu-popup-replace: installed replacement menu in editor=%u frame=%llu",
+    (void)snprintf(message, sizeof(message), "menu-popup-replace: installed replacement menu in editor=%u frame=%llu",
                    (unsigned int)watch->editor_kind, (unsigned long long)watch->editor_frame);
     log_message(1, message);
     return;
