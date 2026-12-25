@@ -216,6 +216,15 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         with self.assertRaisesRegex(DiagnosticsValidationError, "panel_destroyed=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
+    def test_rejects_cpp_wx_fallback_when_borrowed_parent_dies_before_child(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "borrowed_parent_alive_after=1", "borrowed_parent_alive_after=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "borrowed_parent_alive_after=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
     def test_rejects_cpp_wx_shutdown_with_live_panels(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
         content = path.read_text(encoding="utf-8").replace(
