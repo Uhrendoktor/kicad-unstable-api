@@ -673,3 +673,100 @@ comparisons were refreshed as #195 36/59, #201 62/60, #223 1/39, #138
 32/147, #145 3/143 and #139 85/147 (ahead/behind). The library-browser
 provider requirement remains consumer scope #31 section 2, not a root #3
 capability operation.
+
+
+## Canvas-event Doxygen cleanup and current-master GAL/platform audits — 2026-12-25
+
+Current main after these integrations is
+`c4f84dab4a646464c251ce778878131cbd6cece3`. The accepted KUA production
+source pin remains `984d9ebb915cfca766b15527c391174a8afaab23`; the source-only
+KiCad master audits below do not change that build pin.
+
+### Canvas-event public-header comment cleanup (#309)
+
+PR [#309](https://github.com/Uhrendoktor/kicad-unstable-api/pull/309)
+merged as
+[`982cfcb`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/982cfcbda824635993ef5adafe66877a681d86ac).
+It removes an orphaned Doxygen comment for the nonexistent
+`KUA_UiCanvasInputEvent::size` member and adds
+`tests/test_canvas_input_event_documentation.py`. The test verifies all 12
+actual event fields, declaration order, and exactly one directly attached
+Doxygen `@brief` comment per field. No public field, struct layout or ABI
+member was added or changed.
+
+Final PR-event run
+[#51860251617](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860251617)
+passed Ubuntu, Windows, macOS and Sway; the desktop suites passed 282 Python
+tests with one pre-existing skip. The subsequent mainline run
+[#51860489255](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860489255)
+passed Ubuntu, Windows, macOS, Sway and branch cleanup on a descendant that
+also contains the next source-audit merge. Exact-source and standalone
+formatting were skipped for the documentation/test-only paths.
+
+### PCB collision query versus GAL screen-point hit-testing (#310)
+
+PR [#310](https://github.com/Uhrendoktor/kicad-unstable-api/pull/310)
+merged as
+[`2330ede`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/2330ededff0ab6977a5683fcb1041138fb67e289).
+It refreshes `docs/native-gal-hit-test-proposal.md` and its regression test
+to KiCad source-mirror master
+`c00f0efac3309830e4c27f9150dc68a0b7f4dbe6`. The five-commit / 14-path
+delta since `d51e9b` adds a PCB model-geometry `CheckItemCollisions` query,
+including `DRC_PROVIDER::ForEachGeometryItem()` and DRC geometry traversal.
+The request has no cursor/screen point, view handle or viewport input; its
+shape distances and collision positions are not rendered topmost-item results.
+It does not expose the private GAL `VIEW_ITEM_DATA::HIDDEN` state or stable
+same-layer painter order. A KiCad-owned view helper remains necessary for
+reliable screen-point topmost picking; no KUA GAL operation or acceptance was
+added.
+
+PR-event run
+[#51860345046](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860345046)
+and post-merge main run
+[#51860489255](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860489255)
+passed Ubuntu, Windows, macOS and Sway; post-merge cleanup also passed. Exact-
+source and standalone formatting were skipped for the docs/test-only change.
+
+### Native Windows/macOS production validation source audit (#311)
+
+PR [#311](https://github.com/Uhrendoktor/kicad-unstable-api/pull/311)
+merged as
+[`c4f84da`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/c4f84dab4a646464c251ce778878131cbd6cece3).
+It refreshes `docs/native-cross-platform-validation-proposal.md` against
+KiCad source-mirror master
+`c00f0efac3309830e4c27f9150dc68a0b7f4dbe6`, keeping the accepted KUA
+production/runtime pin at `984d9ebb915cfca766b15527c391174a8afaab23`.
+The upstream delta is five commits / 14 paths, chiefly the PCB API collision
+handler and test source. It adds that source to the PCB target list but does
+not change the Windows/macOS CI runner definitions, native wx finder, signing
+logic, KIFACE routing, Eeschema KIFACE target or shared GAL target.
+
+The audit also identifies KiCad commit
+[`d25fdca`](https://github.com/KiCad/kicad-source-mirror/commit/d25fdca5c4fb20501475e7c2564c1023f33c1771),
+titled *Attempt to fix MSVC build*, which is after the accepted KUA source
+pin and adds `#include <footprint.h>` to
+`pcbnew/api/footprint_context.cpp`. This is a concrete compile check for a
+native Windows build at the accepted pin, not proof by itself that the older
+pin fails. Any source backport or pin update must be reflected consistently
+in the editor binary, KUA proxy, compile database and provenance metadata.
+Neither the source comparison nor portable adapter tests establish native
+Windows/macOS production-proxy build/load acceptance.
+
+The new five-test `NativeCrossPlatformValidationProposalTests` regression
+class passed on Ubuntu, Windows and macOS. PR-event run
+[#51860479284](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860479284)
+passed those three desktop jobs and Sway; each desktop job ran 287 Python
+tests. Post-merge main run
+[#51860646282](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860646282)
+completed terminal success on Ubuntu, Windows, macOS, Sway and merged-branch
+cleanup. Exact-source KiCad and standalone-format jobs were skipped by the
+documentation/test-only path filters.
+
+### Acceptance boundary
+
+These three merges improve documentation correctness and source-boundary
+regression coverage only. Root issue #3 remains **67/75 checked (8 open)**;
+consumer issue #31 remains **33/59 checked (26 open)**. They add no KUA
+capability, ABI/runtime behavior, native platform support, or acceptance
+checkbox. The Windows/macOS full production-proxy build, binary audit, editor
+load, live smoke and lifecycle checks remain outstanding.
