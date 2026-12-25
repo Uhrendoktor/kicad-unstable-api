@@ -441,15 +441,15 @@ int32_t ui_aui_pane_apply_preset(uint64_t manager_handle, uint64_t window_handle
         // the same additive default flags through their public setters so the
         // existing dock coordinates and unrelated pane state are preserved.
         pane->TopDockable()
-             .BottomDockable()
-             .LeftDockable()
-             .RightDockable()
-             .Floatable()
-             .Movable()
-             .Resizable()
-             .CaptionVisible()
-             .PaneBorder()
-             .CloseButton();
+            .BottomDockable()
+            .LeftDockable()
+            .RightDockable()
+            .Floatable()
+            .Movable()
+            .Resizable()
+            .CaptionVisible()
+            .PaneBorder()
+            .CloseButton();
         break;
     case KUA_AUI_PANE_PRESET_TOOLBAR:
         pane->ToolbarPane();
