@@ -64,8 +64,11 @@ Unicode/debug/shared mode, include directories, compile definitions/options,
 libraries and link options, plus the exact compiler path, identity/version/target,
 build mode and ABI-affecting flags extracted from KiCad's Eeschema compile command. It rejects
 a different wxWidgets include tree or C++ compiler. The CMake helper applies
-those recorded inputs to each C++ target and rejects platform, compiler,
-architecture, version or static-runtime mismatches before compiling the example.
+the recorded include paths, compile settings, ABI options and link inputs to each
+C++ target, and rejects platform, compiler, architecture, debug-mode and
+static-runtime mismatches before compiling the example. The wxWidgets version
+is retained for build provenance and status output; the headers and libraries
+come from the wx-config selected by the matching KiCad build.
 The generated JSON is machine-local build metadata; do not commit it. The
 wx-config executable must come from the same wxWidgets installation used by
 the target KiCad build.
