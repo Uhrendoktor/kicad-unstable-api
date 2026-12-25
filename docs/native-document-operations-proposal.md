@@ -48,6 +48,23 @@ Their implementation sources are part of the Eeschema or PCB Editor KIFACE sourc
 
 The seam therefore needs to be added by KiCad: provide an in-process dispatch method or an editor/KIFACE-owned service which targets the registered handler for a specified live frame/document. It must not expose the handler pointer or native object to the extension.
 
+### 1.4 `KIFACE::HandleApiRequest` is not a general KIAPI dispatch bridge
+
+A later candidate KiCad source revision, `ea19b03c2acbd0505452302c6ec01b94c9a28b89` (the source pin used by PR #149), adds a virtual `KIFACE::HandleApiRequest(const std::string&, std::string&)`. This is a real synchronous cross-KIFACE request seam, but its current implementation does **not** dispatch to the generic `KICAD_API_SERVER::m_handlers` registry and does not provide the frame-scoped KIAPI service described above.
+
+The source call path is:
+
+1. `KIFACE::HandleApiRequest` has a default implementation returning `false` ([`include/kiway.h`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/include/kiway.h#L318)).
+2. `KIWAY::ProcessApiRequest(FACE_T, request, response)` resolves the target KIFACE with `KiFACE(aFace)` and directly invokes that virtual ([`common/kiway.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/common/kiway.cpp#L860)). This call is synchronous; it does not queue or marshal to the GUI thread.
+3. Eeschema's KIFACE implementation targets the live primary `FRAME_SCH` player, or falls back to one headless schematic `m_openHandler` if no primary frame exists ([`eeschema/eeschema.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/eeschema/eeschema.cpp#L1426-L1438)). It does not route to `FRAME_SCH_SYMBOL_EDITOR` or the separate `m_openSymbolHandler`.
+4. PCBNew similarly targets the primary `FRAME_PCB_EDITOR` or one headless board handler ([`pcbnew/pcbnew.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/pcbnew/pcbnew.cpp#L1081-L1093)).
+5. The primary frame forwards to its frame-owned `m_apiHandler->HandleInternalApiRequest` ([Eeschema](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/eeschema/sch_edit_frame.cpp#L1443-L1449), [PCB Editor](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/pcbnew/pcb_edit_frame.cpp#L2482-L2488)). Those internal handlers currently accept only a small cross-face request set: Eeschema handles `GenerateNetlistRequest` ([`api_handler_sch.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/eeschema/api/api_handler_sch.cpp#L214-L273)); PCB also handles `RelinkFootprintsRequest` ([`api_handler_pcb.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/pcbnew/api/api_handler_pcb.cpp#L252-L340)).
+6. This is separate from the generic socket server path. Its request callback queues a wx command event to the main thread ([`common/api/api_server.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/common/api/api_server.cpp#L242-L268)); the main-thread parser then dispatches through the server's registered `m_handlers` ([same source](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/common/api/api_server.cpp#L271-L360)). `KIWAY::ProcessApiRequest` does not call that registry.
+
+**Design consequence:** forwarding the KIFACE virtual through `KIFACE_PROXY` proves only that the new virtual slot is preserved across the proxy. It does not prove that the generic KIAPI handler registry is reachable, that the call is GUI-thread-safe, or that a Symbol Editor handler is selected. Do not expose a public raw `ui_kicad_api_request(bytes)` tunnel on this basis.
+
+For a KUA wrapper, KiCad still needs a distinct in-process service that targets an explicit live frame/player (including the Symbol Editor where supported), routes only to an allow-listed native handler on the owning GUI thread, preserves handler response/status semantics, and defines reentrancy, lifetime and shutdown behavior. If a call is made from another thread, the service must marshal it to the GUI thread with a bounded lifetime rather than relying on the caller to guess the requirement. KUA should expose only narrow typed C DTO operations above that service.
+
 ## 2. Existing native operations to reuse
 
 ### 2.1 Document mutation already uses native transactions
