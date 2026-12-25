@@ -154,7 +154,7 @@ The public wxWidgets 3.4.0 sources explain why a center pane whose manager-norma
 - Each fluent flag setter uses the same guarded `SetFlag()` path, so calling `TopDockable()`, `CaptionVisible()`, `PaneBorder()`, `CloseButton()` and similar setters does not bypass the center-pane validity requirement: [`framemanager.h`](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/include/wx/aui/framemanager.h#L290-L318).
 - `wxAuiManager::Update()` calls `LayoutAll()`; for non-fixed docks, layout assigns the pane position ordinal from its order in that dock: [layout assignment](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/src/aui/framemanager.cpp#L3045-L3055), [Update call](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/src/aui/framemanager.cpp#L3306-L3316).
 
-This makes the following a **source-supported experiment**, not an accepted implementation fix:
+These source semantics define the temporary-coordinate sequence used by the current candidate implementation. The sequence is source-supported, but it is not an accepted fix until live-editor validation proves the post-update flags and geometry:
 
 1. Capture the pane's current flags and dock coordinates.
 2. Only when its direction is center, save its coordinates and temporarily set layer/row/position to (0,0,0) using the direct coordinate setters.
