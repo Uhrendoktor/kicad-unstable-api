@@ -93,7 +93,7 @@ class GalOverlayViewExampleTests(unittest.TestCase):
         guide = (ROOT / "docs" / "api" / "README.md").read_text(encoding="utf-8")
         catalogue = (ROOT / "docs" / "api-capability-catalog.md").read_text(encoding="utf-8")
         examples_index = (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
-        readme = EXAMPLE_README.read_text(encoding="utf-8").lower()
+        readme = " ".join(EXAMPLE_README.read_text(encoding="utf-8").lower().split())
 
         self.assertIn("../../" + EXAMPLE_README_PATH, guide)
         self.assertIn("../" + EXAMPLE_README_PATH, catalogue)
