@@ -6,9 +6,9 @@ Start with this guide, then use the [host API reference](reference.md), the [pub
 
 The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The public header and host adapter on this branch use the fixed-layout capability-table ABI v1. This replaces the unused flat prototype in place.
 
-The public header is the IDE/Doxygen-facing contract; the fixed v1 capability tables expose 188 operations. Every public C and C++ declaration must document its purpose, each argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects, and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
+The public header is the IDE/Doxygen-facing contract; the fixed v1 capability tables expose 191 operations. Every public C and C++ declaration must document its purpose, each argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects, and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
-The documentation inventory covers 188 capability operations and runs as part of the Python unit suite, not as a registered CTest target. It checks each operation's Doxygen parameter and return documentation and verifies that the API reference index covers every capability-table operation exactly once. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
+The documentation inventory covers 191 capability operations and runs as part of the Python unit suite, not as a registered CTest target. It checks each operation's Doxygen parameter and return documentation and verifies that the API reference index covers every capability-table operation exactly once. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
 
 ## What this API is — and is not
 
@@ -193,6 +193,11 @@ semantics, GUI-thread requirements and handle ownership.
 6. **Shutdown:** KUA stops normal queued callbacks, destroys its transient overlays, and calls extension `shutdown` callbacks in reverse load order. Native modules stay mapped until process exit because KiCad may retain code/RTTI references.
 
 Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*` address; copy its editor kind or KUA window handle if needed. The context exposes no KiCad object pointers. C++ extensions may obtain the borrowed editor `wxWindow*` through the Windows capability; it remains valid only until the native window is destroyed. The host descriptor and capability tables are stable for the loaded process lifetime, but normal UI functions are disabled during shutdown. The PropertyGrid unbind function is the documented teardown exception.
+
+### Read-only project net-class snapshots
+
+The Editor capability can count the project net classes owned by the primary editor frame's KIWAY, copy their names, and copy a fixed-layout `KUA_NetClassProperties` snapshot. Index zero is Default; named classes follow the native map's lexical name order. The nine dimensions are raw explicitly configured internal units (IU), with `-1` meaning the class does not explicitly define that property. The snapshot contains only nine PCB routing dimensions. It deliberately omits schematic wire/bus widths, descriptions, colors, line style, priority and all other NETCLASS metadata. This is not a resolved/effective-rule query and does not expose assignments, pattern/composite matching, setters or persistent `NETCLASS` pointers. Query synchronously on the editor GUI thread; each call resolves the owning project and returns copied values.
+
 
 ## Threading and callbacks
 

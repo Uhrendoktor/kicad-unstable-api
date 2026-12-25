@@ -2,7 +2,7 @@
 
 This reference describes the fixed-layout `KUA_HostApi` root descriptor and its capability tables in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and field order. `abi_version` selects the complete fixed v1 layout; a NULL capability pointer means that capability is unavailable. Fixed v1 structures do not use blanket `struct_size` checks. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 188 capability operations in `KUA_EXTENSION_ABI_V1`, grouped into Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables. The ABI version selects the complete v1 layout; optional capabilities are represented by NULL table pointers. Do not reinterpret a different ABI version as v1.
+**Current surface:** 191 capability operations in `KUA_EXTENSION_ABI_V1`, grouped into Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables. The ABI version selects the complete v1 layout; optional capabilities are represented by NULL table pointers. Do not reinterpret a different ABI version as v1.
 
 ## Common contract
 
@@ -501,6 +501,9 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->editor->ui_schematic_get_current_sheet_path` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query. Returns `-1` for invalid buffers/handles, non-schematic editors, missing or ambiguous sheet-instance paths, or a wrong-thread call. |
 | `host->editor->ui_schematic_get_sheet_path_count` | Return the count of full Eeschema sheet-instance paths beneath the active root schematic; this is a fresh read-only snapshot and does not switch sheets. |
 | `host->editor->ui_schematic_get_sheet_path_at` | Copy one full KIID path by zero-based snapshot index; supports a required-length query and bounded UTF-8 copy, returns 0 without writes for an out-of-range index, and -1 for invalid scope/inputs/thread. |
+| `host->editor->ui_project_get_net_class_count` | Return the count of project net classes, including Default at index zero; returns 0 when the owning project has no net settings and -1 for invalid frame/KIWAY or wrong-thread calls. |
+| `host->editor->ui_project_get_net_class_name` | Copy a class name to bounded UTF-8; supports a required-length query. Index zero is Default and named classes follow the native map's lexical order. |
+| `host->editor->ui_project_get_net_class_properties` | Copy the class's raw explicit electrical dimensions in IU into `KUA_NetClassProperties`; `-1` means a property is not explicitly set. The snapshot contains only nine PCB routing dimensions. It deliberately omits schematic wire/bus widths, descriptions, colors, line style, priority and all other NETCLASS metadata. Out-of-range returns 0 without modifying output; invalid pointers/frame/thread return -1 without writes. |
 | `host->editor->ui_board_get_item_counts` | Copy four distinct 64-bit PCB collection counts; Eeschema and invalid calls return -1 without modifying outputs. |
 | `host->editor->ui_selection_get_count` | Return the number of selected items (zero when empty; -1 when the active selection context is unavailable). |
 | `host->editor->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
@@ -572,6 +575,7 @@ The public header also defines:
 - `KUA_AuiPaneDetails`: fixed-layout ABI v1 output snapshot. The getter writes every field, including `is_toolbar` and `has_icon`.
 - `KUA_HostApi`: host-populated root descriptor containing the ABI version, host/editor metadata and named capability-table pointers. `abi_version` selects the complete fixed layout. A NULL capability pointer means unavailable; a non-NULL table contains every member defined by ABI v1. `KUA_ExtensionApi` is a fixed-layout extension-populated descriptor.
 - `KUA_UiActionDescriptor`: fixed-layout ABI v1 output snapshot. Name and optional group name are returned separately in UTF-8 buffers. Reserved fields are zero.
+- `KUA_NetClassProperties`: fixed-layout ABI v1 snapshot of Default/named class identity and nine raw electrical IU values; each `-1` dimension is not explicitly configured. The full structure is copied only on successful lookup.
 - `KUA_UiActionScope`, `KUA_UiActionFlags`, and `KUA_UiActionToolbarState`: copied native action metadata enumerations/bit masks. Icon IDs are KiCad build-specific numeric identifiers, not image data.
 - `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 

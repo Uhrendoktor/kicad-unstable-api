@@ -14,9 +14,10 @@ These projects are buildable examples for the fixed-layout KUA ABI v1. They are 
 | [Selection framing](c/selection-framing/README.md) | A native menu command that frames the union of selected-item bounds using `ui_document_focus_items`. | Changes the editor view only; it does not change selection, document state, sheet or undo history. |
 | [Selection identity inspector](c/selection-identity-inspector/README.md) | Coalesced selection-change observation, copied item/document/sheet identity, document-scoped item-class lookup and bounds. | Snapshot notifications can coalesce changes; identity lookups use copied UUID/path values and expose no native item pointers. |
 | [Schematic sheet paths](c/schematic-sheet-paths/README.md) | Enumerating native Eeschema sheet-instance paths, including repeated instances sharing a screen. | Returns a current indexed snapshot; indexes are not durable and the example does not switch sheets. |
+| [Project net-class inspector](c/project-netclass-inspector/README.md) | Read-only snapshots of Default and named project net classes and explicitly configured electrical dimensions. | Copies raw IU values (`-1` means unspecified); exposes only nine PCB routing dimensions, not schematic wire/bus widths or other `NETCLASS` metadata. |
 | [Native window hierarchy inspector](c/window-hierarchy-inspector/README.md) | Read-only enumeration of editor top-level windows and their direct children, with copied class names and geometry. | Uses bounded output arrays and does not modify, own or retain native windows. |
 
-The minimal client source is `c/capability_extension.c`; the six focused examples are CMake subprojects under `c/`.
+The minimal client source is `c/capability_extension.c`; the seven focused examples are CMake subprojects under `c/`.
 
 ### C++ and wxWidgets example
 
