@@ -31,6 +31,7 @@ class WxBuildConfigIntegrationTests(unittest.TestCase):
     def test_cpp_example_uses_metadata_instead_of_system_discovery(self) -> None:
         example = (ROOT / "examples" / "cpp" / "CMakeLists.txt").read_text(encoding="utf-8")
         source = (ROOT / "examples" / "cpp" / "wx_panel_extension.cpp").read_text(encoding="utf-8")
+        helper = (ROOT / "cmake" / "KuaExtension.cmake").read_text(encoding="utf-8")
 
         self.assertIn("kua_apply_wx_build_config(kua_cpp_wxwidgets_example", example)
         self.assertNotIn("find_package(wxWidgets", example)
