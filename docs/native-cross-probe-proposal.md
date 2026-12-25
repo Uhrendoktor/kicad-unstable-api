@@ -178,3 +178,36 @@ The transport route remains present and the relevant handler/sender blocks are u
 - The native multi-net asymmetry remains. Eeschema's handler reads only `net_name(0)`, while PCB Editor iterates all repeated names ([Eeschema](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/api/api_handler_sch.cpp#L3106-L3114), [PCB Editor](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/api/api_handler_pcb.cpp#L3352-L3361)). Eeschema's `SetCrossProbeConnection()` can populate multiple signal names ([sender](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/cross-probing.cpp#L431-L447)); the receiving asymmetry is why the first KUA operation should remain single-net or empty-for-clear.
 
 The source-only audit confirms the original narrow host-side proposal remains feasible, but its result contract must describe transport-level success only. A stronger cross-probe acknowledgement would require a KiCad-owned result-bearing route or a transport that returns and inspects the typed `HighlightNetsResponse`. No KUA cross-probe capability is marked implemented by this appendix; the active implementation work remains in [PR #145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145), whose branch and shared workflow are outside this documentation-only change.
+
+
+## Upstream-master delta after PR #271 audit — 2026-12-25
+
+PR [#271](https://github.com/Uhrendoktor/kicad-unstable-api/pull/271)
+re-verified the cross-probe result boundary against KiCad source mirror
+`0ddb26684c89ade26b0667bcb0920ddc01bd20d7`. The upstream master branch has
+since advanced one commit to
+[`f1071ac5732b8f95982ed0d2360ede483bc5fa6c`](https://github.com/KiCad/kicad-source-mirror/commit/f1071ac5732b8f95982ed0d2360ede483bc5fa6c).
+
+The one-commit comparison
+[0ddb266...f1071ac](https://github.com/KiCad/kicad-source-mirror/compare/0ddb26684c89ade26b0667bcb0920ddc01bd20d7...f1071ac5732b8f95982ed0d2360ede483bc5fa6c)
+changes only these six PCB generator/commit files:
+
+- `pcbnew/board_commit.cpp`
+- `pcbnew/dialogs/dialog_global_deletion.cpp`
+- `pcbnew/generators/pcb_tuning_pattern.cpp`
+- `pcbnew/generators/pcb_tuning_pattern.h`
+- `pcbnew/pcb_generator.h`
+- `qa/tests/pcbnew/test_board_commit.cpp`
+
+The new behavior removes an orphaned tuning pattern when its final member
+track is deleted. None of the changed files intersects the cross-probe
+senders/receivers, `HighlightNets` protobuf schema, or
+`CROSS_PROBE_CLIENT`. Thus the #271 conclusions remain current at this
+upstream tip: standalone success observes only the outer API envelope;
+project-manager KIWAY mail does not return the receiver's typed status; and
+Eeschema/PCB multi-net handling remains asymmetric.
+
+This is a **source-only delta check**, not a KUA production build or live
+Eeschema/PCB test. The accepted KUA production pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`. No KUA ABI implementation,
+capability status or root acceptance item changes as a result.
