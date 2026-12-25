@@ -149,8 +149,8 @@ The [C11 selection-framing example](../../examples/c/selection-framing/README.md
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->editor->ui_selection_set_item_selected` | Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found, and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable editor view, or a calling-thread violation. |
-| `host->editor->ui_selection_clear` | Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation. |
+| `host->editor->ui_selection_set_item_selected` | Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found, and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable editor view, or a calling-thread violation. The [C++/wxWidgets example](../../examples/cpp/wx_panel_extension.cpp) demonstrates a selected-state toggle and restoration. |
+| `host->editor->ui_selection_clear` | Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation. The [C++/wxWidgets example](../../examples/cpp/wx_panel_extension.cpp) restores the copied selection snapshot after demonstrating clear. |
 | `host->editor->ui_document_focus_item` | Focus a UUID-resolved native item's non-degenerate bounding box in the current GAL viewport; the [C11 selection-framing example](../../examples/c/selection-framing/README.md) uses it for a single selected item. Returns 1 on success, 0 when the item is missing or has unusable bounds, and -1 for invalid identity, context or thread. |
 | `host->editor->ui_document_focus_items` | Returns 1 after fitting the union of all requested item bounds and refreshing the view; returns 0 when any well-formed item UUID is not found or any item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a calling-thread violation. |
 | `host->editor->ui_action_get_count` | Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the GUI thread. |
@@ -166,7 +166,7 @@ The [C11 selection-framing example](../../examples/c/selection-framing/README.md
 | `host->editor->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 | `host->graphics->ui_canvas_input_subscribe` | Nonzero subscription token on success; returns `0` for a null callback, invalid/stale/non-primary frame, unavailable canvas/view or a call off the GUI thread. |
 | `host->graphics->ui_canvas_input_unsubscribe` | Returns `1` when the subscription is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. This member does not use `0`. |
-| `host->editor->ui_symbol_editor_open` | Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary Eeschema frame; repeated calls in that project return the same handle. Returns `0` for PCB Editor, invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread. |
+| `host->editor->ui_symbol_editor_open` | Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary Eeschema frame; repeated calls in that project return the same handle. Returns `0` for PCB Editor, invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread. The [C++/wxWidgets example](../../examples/cpp/wx_panel_extension.cpp) opens the player and checks handle reuse. |
 
 ### Menu item snapshots returning `1` or `-1`
 
@@ -294,7 +294,7 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 
 | Function | Contract |
 |---|---|
-| `host->windows->ui_window_get_handle` | Wrap a wxWindow pointer in a frame-scoped opaque handle. This pointer-taking helper is intended for C++ extensions using wxWidgets directly; ordinary C extensions use KUA window handles. |
+| `host->windows->ui_window_get_handle` | Wrap a wxWindow pointer in a frame-scoped opaque handle. This pointer-taking helper is intended for C++ extensions using wxWidgets directly; ordinary C extensions use KUA window handles. The [C++/wxWidgets example](../../examples/cpp/wx_panel_extension.cpp) round-trips its borrowed parent pointer through this member. |
 | `host->windows->ui_window_get_native_window` | Return the borrowed wxWindow represented by a KUA window handle for C++ UI integration. The pointer is valid only while the native window is alive and must not be deleted; C callers must not dereference it. |
 | `host->editor->ui_symbol_editor_open` | Open or activate the native Symbol Editor owned by an Eeschema frame and return its stable frame-scoped root handle. Repeated calls reuse the same player; this does not load a library item. |
 | `host->windows->ui_window_create` | Create a supported native child window using a `KUA_UiWindowKind`; the returned handle inherits the parent's editor scope. `id == -1` selects `wxID_ANY`. The `style` value is consumed only by dialog, frame and notebook constructors. |
