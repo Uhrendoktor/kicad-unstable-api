@@ -645,9 +645,9 @@ class ApiDocumentationTests(unittest.TestCase):
                     "double* world_x",
                     "double* world_y",
                 ],
-                ("screen_x", "screen_y", "world_x", "world_y"),
+                ("screen_x", "screen_y"),
+                ("world_x", "world_y"),
                 "ToWorld",
-                "world-coordinate",
             ),
             (
                 "ui_view_to_screen",
@@ -659,13 +659,13 @@ class ApiDocumentationTests(unittest.TestCase):
                     "double* screen_x",
                     "double* screen_y",
                 ],
-                ("world_x", "world_y", "screen_x", "screen_y"),
+                ("world_x", "world_y"),
+                ("screen_x", "screen_y"),
                 "ToScreen",
-                "screen-coordinate",
             ),
         )
 
-        for field, expected_parameters, parameters, native_transform, output_description in operations:
+        for field, expected_parameters, input_names, output_names, native_transform in operations:
             declaration = next(
                 (match for match in FUNCTION_RE.finditer(graphics) if match.group(1) == field),
                 None,
@@ -680,10 +680,13 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn("exactly `1` transforms a point", normalized)
                 self.assertIn("exactly `0` transforms a direction vector", normalized)
                 self.assertIn("other values are rejected", normalized)
-                self.assertIn(f"input x coordinate", normalized)
-                self.assertIn(f"input y coordinate", normalized)
-                self.assertIn(f"non-null output pointer receiving the transformed x coordinate", normalized)
-                self.assertIn(f"non-null output pointer receiving the transformed y coordinate", normalized)
+                for axis, name in zip(("x", "y"), input_names):
+                    self.assertIn(f"@param {name} input {axis} coordinate", normalized)
+                for axis, name in zip(("x", "y"), output_names):
+                    self.assertIn(
+                        f"@param {name} non-null output pointer receiving the transformed {axis} coordinate",
+                        normalized,
+                    )
                 self.assertIn("output pointers are not written on `-1`", normalized)
                 self.assertIn("absolute outside `0`/`1`", normalized)
                 self.assertIn(f"view->{native_transform}(", implementation)
@@ -695,15 +698,29 @@ class ApiDocumentationTests(unittest.TestCase):
         screen_body = implementation.split("int32_t ui_view_to_screen(", 1)[1].split(
             "int32_t ui_view_get_scale(", 1
         )[0]
-        self.assertIn("if (!gui_thread_callbacks_enabled() || !world_x || !world_y || (absolute != 0 && absolute != 1)", world_body)
+        self.assertIn(
+            "if (!gui_thread_callbacks_enabled() || !world_x || !world_y || (absolute != 0 && absolute != 1)",
+            world_body,
+        )
         self.assertLess(world_body.index("*world_x = world.x;"), world_body.index("return 1;"))
         self.assertLess(world_body.index("*world_y = world.y;"), world_body.index("return 1;"))
-        self.assertIn("if (!gui_thread_callbacks_enabled() || !screen_x || !screen_y || (absolute != 0 && absolute != 1)", screen_body)
+        self.assertIn(
+            "if (!gui_thread_callbacks_enabled() || !screen_x || !screen_y || (absolute != 0 && absolute != 1)",
+            screen_body,
+        )
         self.assertLess(screen_body.index("*screen_x = screen.x;"), screen_body.index("return 1;"))
         self.assertLess(screen_body.index("*screen_y = screen.y;"), screen_body.index("return 1;"))
 
         self.assertIn(
             "exactly `1` for a point (translation included) or `0` for a direction vector",
+            reference,
+        )
+        self.assertIn(
+            "finite input `screen_x`/`screen_y` canvas pixels to output `world_x`/`world_y`",
+            reference,
+        )
+        self.assertIn(
+            "finite input `world_x`/`world_y` coordinates in IU to output `screen_x`/`screen_y`",
             reference,
         )
 
