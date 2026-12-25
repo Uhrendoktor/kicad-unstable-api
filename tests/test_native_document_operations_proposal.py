@@ -68,5 +68,26 @@ class NativeDocumentOperationsProposalTests(unittest.TestCase):
                 self.assertIn(phrase, self.document)
 
 
+    def test_latest_via_stack_generator_uses_native_commit_cleanup(self) -> None:
+        latest = self.document.split(
+            "## Latest PCB generator-membership re-verification — d51e9b", 1
+        )[1]
+
+        for phrase in (
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "one new commit and one changed path",
+            "pcbnew/generators/pcb_via_stack.h",
+            "PCB_VIA_STACK",
+            "RequiresMembers()",
+            "BOARD_COMMIT::Push()",
+            "selection bookkeeping",
+            "does not add a new transaction API",
+            "root #3 and consumer #31 transaction/commit acceptance remain open",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
+
 if __name__ == "__main__":
     unittest.main()
