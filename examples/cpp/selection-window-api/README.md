@@ -32,7 +32,7 @@ link KiCad implementation libraries.
 ## Build
 
 Export the wxWidgets metadata for the exact target KiCad build as described in
-[the C++ example build guide](../../README.md#build-the-c-wxwidgets-example).
+[the C++ example build guide](../../README.md#build-the-c-wxwidgets-examples).
 Then configure `examples/cpp` with that metadata and build the dedicated
 target:
 
