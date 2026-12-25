@@ -344,3 +344,86 @@ KUA production build pin remains
 `984d9ebb915cfca766b15527c391174a8afaab23`; no newer KiCad source was built
 or run as part of this audit. PR #145 remains the owner-controlled implementation
 and paired live-editor validation path.
+
+## Menu example ownership and popup lifecycle — 2026-12-25
+
+### Temporary menu append cleanup
+
+PR [#286](https://github.com/Uhrendoktor/kicad-unstable-api/pull/286) merged as
+[`60db9e2f420da290d84fbf73189ee3d12bbec40b`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/60db9e2f420da290d84fbf73189ee3d12bbec40b).
+It makes the selection-framing C11 example retain the temporary appended menu's
+handle, owner menu bar and saved index through cleanup. If removal or destruction
+fails, the frame watch is kept so reset/destruction can retry; the window observer
+is not unregistered before the menu is reclaimed. Its regression tests assert
+that the watch retains ownership until cleanup completes.
+
+Final PR-event run
+[#51837659875](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51837659875)
+passed Ubuntu, Windows, macOS and Sway. The post-merge main run
+[#51837850768](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51837850768)
+also passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source KiCad/live-editor
+and standalone formatting jobs skipped for the C11 example scope; the PR-event
+matrix validated the changed example/tests and the pinned formatter where
+applicable.
+
+### Nested popup callback and deferred teardown
+
+PR [#287](https://github.com/Uhrendoktor/kicad-unstable-api/pull/287) merged as
+[`d5539d79889a77defb77fc4c975a2844f7b25c1e`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/d5539d79889a77defb77fc4c975a2844f7b25c1e).
+The C11 menu-popup/replace example now stores the detached popup handle in its
+frame-scoped watch before entering the native nested popup loop. If the root
+frame is destroyed during that loop, its `DESTROYING` observer clears the
+watch; when the popup call returns, the command callback checks the watch's
+active state and generation before making any further host API call.
+
+If editor reset is delivered inside the nested loop, the extension marks reset
+pending and queues cleanup with `post_to_gui`. The host implementation in
+`src/kiface_proxy.cpp::post_to_gui` uses `wxTheApp->CallAfter()`, so teardown
+runs only after the current menu command callback has unwound. A generation-
+tagged deferred context and a reserved watch slot prevent a stale queued cleanup
+from acting on a later editor watch that reuses the same slot. Regression tests
+cover reset during the nested popup, frame destruction before popup return and
+slot reuse before deferred callback delivery.
+
+Final PR-event run
+[#51838264024](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51838264024)
+passed Ubuntu, Windows, macOS and Sway. The C source's pinned formatter check
+passed on the immediately preceding implementation head
+[#51838097177](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51838097177);
+the final run contains the test-helper pointer-return correction. Post-merge
+main run [#51838514034](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51838514034)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source/live-editor smoke
+and separate formatting skipped by scope.
+
+**Evidence boundary:** these PRs validate portable example ownership and callback
+lifecycle contracts; they do not prove the modules were loaded or the popup was
+interactively exercised in a pinned production Eeschema/PCB Editor run. No KUA
+ABI operation or native capability status changed.
+
+### Current-master source audits: PCB transaction and Symbol Editor dispatch
+
+PR [#285](https://github.com/Uhrendoktor/kicad-unstable-api/pull/285) updated
+`docs/native-document-operations-proposal.md` against KiCad source mirror
+`e3efa3e925e51ac46897204142e0c7146b124539`. It found that the latest field/URL
+delta does not change `BOARD_COMMIT::Push()` generator cleanup or the native
+transaction boundary. The audit remains source-only: KUA still needs a
+KiCad-owned, in-process, frame/document transaction service rather than direct
+construction of editor-private commit classes. Final PR-event run
+[#51838047526](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51838047526)
+passed Ubuntu, Windows, macOS and Sway; exact-source/standalone-format skipped.
+
+PR [#292](https://github.com/Uhrendoktor/kicad-unstable-api/pull/292) updated
+`docs/symbol-editor-lifecycle-proposal.md` against the same current KiCad master.
+The live Symbol Editor handler remains registered with the process-wide socket
+API server; Eeschema's KIFACE `HandleApiRequest()` still selects the primary
+`FRAME_SCH` path or headless open handler, not `m_openSymbolHandler`. The
+typed Symbol Editor requests therefore still need a KiCad-owned in-process
+service that selects the exact live player and marshals to its GUI thread. This
+is a source-only audit, not a KUA operation or runtime acceptance. PR-event run
+[#51837974352](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51837974352)
+passed Ubuntu, Windows, macOS and Sway; exact-source/standalone-format skipped.
+
+Current main after these integrations is
+`d5539d79889a77defb77fc4c975a2844f7b25c1e`; post-merge run
+[#51838514034](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51838514034)
+passed Ubuntu, Windows, macOS, Sway and cleanup.
