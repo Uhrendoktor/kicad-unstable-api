@@ -22,7 +22,7 @@ The sample:
 - removes its menu binding and detaches/destroys its menu on editor reset, and
   forgets frame-scoped state when the primary editor frame begins destruction.
 
-The sample demonstrates the owned submenu path with `ui_menu_append_submenu`; the parent menu owns the child after success. It also inserts and immediately deletes a second submenu by index, returning that submenu to caller ownership before destroying it. A temporary top-level menu is appended to the menu bar, removed to return ownership, and destroyed before the persistent indexed insertion, so both append and insert contracts are exercised without leaving extra visible entries.
+The sample demonstrates the owned submenu path with `ui_menu_append_submenu`; the parent menu owns the child after success. It also demonstrates indexed submenu insertion and immediately deletes that second submenu, returning it to caller ownership before destroying it. A temporary top-level menu is appended to the menu bar, removed to return ownership, and destroyed before the persistent indexed insertion, so both append and insert contracts are exercised without leaving extra visible entries.
 
 The menu snapshot is read-only and describes the extension-owned command
 after creation; it does not expose a native `wxMenuItem*` or submenu pointer.
