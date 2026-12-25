@@ -74,5 +74,22 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("menu-bar append ownership", readme)
 
 
+    def test_temporary_menu_append_is_tracked_until_detached_and_destroyed(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        stop_watch = source[source.index("static void stop_watch"):source.index("static int add_menu_api_examples")]
+
+        self.assertIn("uint64_t probe_menu;", source)
+        self.assertIn("int probe_menu_attached;", source)
+        self.assertIn("static int detach_and_destroy_probe_menu", source)
+        self.assertIn("watch->probe_menu = append_probe_menu;", source)
+        self.assertIn("watch->probe_menu_attached = 1;", source)
+        self.assertIn("watch->probe_menu_attached = 0;", source)
+        self.assertIn("watch->probe_menu = 0;", source)
+        self.assertIn("if (!detach_and_destroy_probe_menu(watch))", stop_watch)
+        self.assertLess(stop_watch.index("detach_and_destroy_probe_menu(watch)"),
+                        stop_watch.index("ui_window_unobserve"))
+        self.assertLess(source.index("watch->window_observer = observer;"),
+                        source.index("ui_menu_bar_append(menu_bar, append_probe_menu"))
+
 if __name__ == "__main__":
     unittest.main()
