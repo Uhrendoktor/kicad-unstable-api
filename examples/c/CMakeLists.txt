@@ -34,3 +34,5 @@ add_subdirectory(window-controls)
 add_subdirectory(notebook-pages)
 
 add_subdirectory(sizer-layout)
+
+add_subdirectory(property-grid-profile)

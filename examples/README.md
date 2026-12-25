@@ -19,8 +19,9 @@ These projects are buildable examples for the fixed-layout KUA ABI v1. They are 
 | [Native window controls](c/window-controls/README.md) | Creates an editor-parented C11 panel, places text/checkbox/choice controls and reads copied values back. | Uses opaque KUA handles and copied UTF-8 data; owns only its child panel and destroys it during cleanup. |
 | [Notebook pages](c/notebook-pages/README.md) | Creates a native notebook, inserts/appends pages, reads and updates labels/selection, detaches and deletes pages. | Page windows must be direct notebook children; removal preserves the page, while deletion destroys it and invalidates its handle. |
 | [Native sizer layout](c/sizer-layout/README.md) | Builds a native flex-grid sizer, adds extension-owned controls and attaches/layouts it in an editor-parented panel. | Uses opaque KUA handles and native wxSizer ownership; destroying the panel cleans up the attached sizer tree. |
+| [PropertyGrid profile](c/property-grid-profile/README.md) | Builds a typed profile with PropertyGrid categories, values, attributes, row insertion/deletion and vetoable changes. | Uses opaque KUA handles and copied UTF-8 data; owns only its rows and event tokens in the native Properties panel. |
 
-The minimal client source is `c/capability_extension.c`; the 10 focused examples are CMake subprojects under `c/`.
+The minimal client source is `c/capability_extension.c`; the 11 focused examples are CMake subprojects under `c/`.
 
 ### C++ and wxWidgets example
 
@@ -37,7 +38,7 @@ cmake -S examples/c -B build/examples-c -DCMAKE_BUILD_TYPE=Release
 cmake --build build/examples-c --config Release --parallel
 ```
 
-This configures the minimal capability client and all 10 C11 example subprojects. Each standalone subproject can also be configured separately; use the build commands in that example's README.
+This configures the minimal capability client and all 11 C11 example subprojects. Each standalone subproject can also be configured separately; use the build commands in that example's README.
 
 CMake copies each source `kua-plugin.toml` into the target's build directory and places the native module under its build-tree `native/extensions/` directory. The manifest uses an extensionless module path; the Python manifest reader adds the current platform suffix. The C projects use `kua_add_extension` and generate their plugin identity header from the copied manifest.
 
