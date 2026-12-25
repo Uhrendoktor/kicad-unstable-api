@@ -32,8 +32,8 @@ static void inspect_window(uint64_t handle, const char* relation, uint32_t index
                    "window-hierarchy: depth=%u relation=%s index=%u handle=%llu class=%s "
                    "position=%d,%d position_result=%d size=%d,%d size_result=%d class_result=%d",
                    (unsigned int)depth, relation, (unsigned int)index, (unsigned long long)handle,
-                   class_result == 1 ? class_name : "(unavailable)", (int)x, (int)y, (int)position_result,
-                   (int)width, (int)height, (int)size_result, (int)class_result);
+                   class_result == 1 ? class_name : "(unavailable)", (int)x, (int)y, (int)position_result, (int)width,
+                   (int)height, (int)size_result, (int)class_result);
     log_message(class_result == 1 && size_result == 1 && position_result == 1 ? 1 : 2, message);
 }
 
@@ -52,10 +52,8 @@ static void inspect_editor_windows(uint64_t editor_frame, uint32_t editor_kind)
         return;
     }
 
-    (void)snprintf(message, sizeof(message),
-                   "window-hierarchy: editor=%u top_level_total=%d capacity=%u",
-                   (unsigned int)editor_kind, (int)total_top_level,
-                   (unsigned int)KUA_TOP_LEVEL_WINDOW_CAPACITY);
+    (void)snprintf(message, sizeof(message), "window-hierarchy: editor=%u top_level_total=%d capacity=%u",
+                   (unsigned int)editor_kind, (int)total_top_level, (unsigned int)KUA_TOP_LEVEL_WINDOW_CAPACITY);
     log_message(1, message);
 
     uint32_t top_count = (uint32_t)total_top_level;
