@@ -179,3 +179,40 @@ The source evidence suggests refining the proposed sequence:
 3. **Schematic and full-board previews later:** add native snapshot/import paths and independently owned views only after the simple library-preview contexts pass all document/selection/undo isolation and cleanup tests.
 
 No preview C ABI, runtime behavior, source pin or root checklist item changes in this audit.
+
+
+## 6. Current KiCad master re-verification (2026-12-25)
+
+The previous section 5 audit ended at source mirror commit **0ddb26684c89ade26b0667bcb0920ddc01bd20d7**. The current master tip is now [**d51e9b12d9b4faa595033c7013ee7b1300b05f2f**](https://github.com/KiCad/kicad-source-mirror/tree/d51e9b12d9b4faa595033c7013ee7b1300b05f2f). The accepted production pin used by KUA exact-source validation remains **984d9ebb915cfca766b15527c391174a8afaab23**; this is an upstream-source review only.
+
+- The current tip is **69 commits / 191 changed files** beyond the accepted production pin.
+- The delta from the prior audited tip **0ddb26684c89ade26b0667bcb0920ddc01bd20d7** to current master is **three commits / 33 changed files**: [**f1071ac5732b8f95982ed0d2360ede483bc5fa6c**](https://github.com/KiCad/kicad-source-mirror/commit/f1071ac5732b8f95982ed0d2360ede483bc5fa6c), “pcbnew: remove a tuning pattern when its last track is deleted”; [**e3efa3e925e51ac46897204142e0c7146b124539**](https://github.com/KiCad/kicad-source-mirror/commit/e3efa3e925e51ac46897204142e0c7146b124539), “resolve text variables everywhere a field's URL is opened”; and [**d51e9b12d9b4faa595033c7013ee7b1300b05f2f**](https://github.com/KiCad/kicad-source-mirror/commit/d51e9b12d9b4faa595033c7013ee7b1300b05f2f), “pcbnew: remove a microvia stack when its last via is deleted”.
+- The first commit changes PCB commit/generator cleanup, global deletion and its QA test. The second changes field URL resolution in dialog/property UI paths. The third changes only `pcbnew/generators/pcb_via_stack.h`, declaring that a microvia-stack generator requires members. **None of these three commits changes a preview widget, preview panel, preview renderer, KIFACE preview factory or preview-specific CMake source list.** No preview-related path appears in the 33-file delta.
+
+### 6.1 Footprint preview factory remains the only exported native preview seam
+
+The current declarations and implementations were checked directly at **d51e9b**. The only commit after `e3efa3e` changes `pcbnew/generators/pcb_via_stack.h`, so these preview declarations, implementations and CMake paths are unchanged:
+
+- [FOOTPRINT_PREVIEW_PANEL_BASE](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/include/widgets/footprint_preview_widget.h) remains explicitly **APIEXPORT** and exposes **Create(wxWindow*, KIWAY&)**, **DisplayFootprint(const LIB_ID&)**, **RefreshAll()**, **GetCanvas()** and **GetBoard()**.
+- [FOOTPRINT_PREVIEW_PANEL_BASE::Create](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/common/widgets/footprint_preview_widget.cpp) asks **KIWAY::KiFACE(KIWAY::FACE_PCB)** to create **FRAME_FOOTPRINT_PREVIEW** and then **dynamic_cast**s the returned wxWindow to the exported base.
+- The concrete [FOOTPRINT_PREVIEW_PANEL](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/pcbnew/footprint_preview_panel.h) remains owned by PCBNew. Its [constructor and library-load implementation](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/pcbnew/footprint_preview_panel.cpp) use a preview-owned dummy BOARD and separate view; **DisplayFootprint(LIB_ID)** loads through the current project's configured footprint-library adapter and refreshes/fits the private preview.
+
+This confirms a real configured-project footprint-preview seam exists. It does **not** make the C++ base an extension ABI: its virtual surface still exposes wxString, std::map, std::shared_ptr<FOOTPRINT>, LIB_ID, EDA_DRAW_PANEL_GAL*, BOARD* and color references. An acceptable KUA adapter would have to remain inside the exact-build host, keep the base and all native pointers in a host-owned opaque record, and expose only a KUA preview handle, bounded UTF-8 LIB_ID load, copied scalar/color values, refresh and an existing borrowed child-window handle. It must not forward the base pointer or its C++ values to separately built extensions. Exact packaged symbol/RTTI availability and all failure/parent-destruction/editor-close/KIFACE-shutdown cases still require live validation before implementation.
+
+### 6.2 Symbol and schematic preview remain internal to Eeschema
+
+- [SYMBOL_PREVIEW_WIDGET](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/eeschema/widgets/symbol_preview_widget.h) remains an unannotated wxPanel subclass. Its [implementation](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/eeschema/widgets/symbol_preview_widget.cpp) creates its own SCH_PREVIEW_PANEL, copies/loads a symbol through the project library adapter and fits it to the independent canvas, but exposes native C++ pointers and is compiled into Eeschema.
+- [SCH_PREVIEW_PANEL](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/eeschema/sch_preview_panel.h) remains an unannotated EDA_DRAW_PANEL_GAL subclass.
+- Eeschema's [CreateKiWindow switch](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/eeschema/eeschema.cpp) exposes FRAME_SCH_VIEWER, which constructs a full SYMBOL_VIEWER_FRAME; it does not add a reusable embeddable symbol-preview factory or preview-context handle.
+
+KiCad global C++ visibility remains hidden ([top-level CMake](https://github.com/KiCad/kicad-source-mirror/blob/d51e9b12d9b4faa595033c7013ee7b1300b05f2f/CMakeLists.txt)); explicit APIEXPORT declarations therefore remain material. The footprint preview base is an exported same-build C++ seam, not a version-independent KUA contract. Symbol/schematic previews still need a KiCad-owned Eeschema factory/service.
+
+### 6.3 Updated disposition
+
+The current-master delta does not alter the previous recommendation:
+
+1. Validate the existing exported footprint-preview factory in the exact KUA host first, without forwarding its C++ interface or pointers through the C ABI.
+2. Request a KiCad-owned Eeschema preview factory for library symbols.
+3. Defer arbitrary schematic and full-board preview contexts until independently owned model snapshots, renderers and teardown paths are available.
+
+No preview C ABI, runtime behavior, source pin or root #3 / consumer #31 acceptance checkbox changes in this re-verification. It does not claim that KUA has built or live-tested KiCad master **e3efa3e**.
