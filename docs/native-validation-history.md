@@ -756,3 +756,85 @@ audit merge); it passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup.
 Exact-source and standalone-formatting jobs were skipped for these docs/test-only
 changes. This improves header-documentation correctness without changing the
 public API/ABI, runtime behavior, or any root #3 / consumer #31 acceptance gate.
+
+
+## Public callback and ABI type documentation coverage — 2026-12-25
+
+Current main after the documentation-coverage and integration-index updates is
+`f7d180bd392af152a5c501d845956a32f356bd32`. These merges improve public
+contract documentation and regression enforcement only; they add no KUA
+operation, ABI layout, native runtime behavior or acceptance checkbox.
+
+### Callback typedef contracts (#314)
+
+PR [#314](https://github.com/Uhrendoktor/kicad-unstable-api/pull/314)
+merged as
+[`88a8baa`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/88a8baa33927b8719a0954a30903ba9720875ecf).
+It adds direct buildable-example links and parameter/return documentation to
+the GUI-dispatch, window-observer, selection-observer, canvas-input and module
+entry-point callback typedefs; clarifies that the selection callback returns
+no value and receives sampled/coalesced snapshots rather than individual
+TOOL_MANAGER messages; and adds
+`tests/test_public_callback_documentation.py` for all seven public callback
+typedefs. The final PR-event run
+[#51861169265](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861169265)
+passed Ubuntu, Windows, macOS and Sway; the desktop suites passed **292 Python
+tests**. The successful post-merge descendant main run
+[#51861462281](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861462281)
+passed Ubuntu, Windows, macOS, Sway and cleanup.
+
+### Canvas event documentation cross-reference correction (#315)
+
+PR [#315](https://github.com/Uhrendoktor/kicad-unstable-api/pull/315)
+merged as
+[`30fd9a6`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/30fd9a6161cab72440850ad22070cff200a9cd55).
+It carries forward the unique PR #309 validation-history entry for removing
+the orphaned `KUA_UiCanvasInputEvent::size` Doxygen block and the 12-field
+regression test, and corrects the native library-browser/provider cross-
+reference to consumer issue #31 section 7. The previous overlap PR #312 was
+closed as superseded after #313 had merged the #310/#311 source-audit refresh.
+
+Final PR-event run
+[#51861292640](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861292640)
+passed Ubuntu, Windows, macOS and Sway; desktop suites passed **290 Python
+tests**, with the Sway 65-test subset and graceful-close integration green.
+Post-merge main run
+[#51861462281](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861462281)
+passed all applicable Ubuntu, Windows, macOS, Sway and cleanup jobs.
+
+### Public ABI type and data-field comment coverage (#316)
+
+PR [#316](https://github.com/Uhrendoktor/kicad-unstable-api/pull/316)
+merged as
+[`f7d180b`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/f7d180bd392af152a5c501d845956a32f356bd32).
+It adds the standalone regression
+`tests/test_public_abi_type_documentation.py` without modifying the public
+header. The test enforces an attached Doxygen `@brief` on all **16 public
+struct types / 94 fixed-layout data fields**, **16 named enums / 80 named
+enumerator values**, the **one anonymous AUI flag enum / 18 values**, and the
+two public ABI macros (`KUA_EXTENSION_ABI_V1` and the conditional
+`KUA_EXTENSION_EXPORT` block).
+
+The final PR-event run
+[#51861660907](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861660907)
+passed Ubuntu, Windows, macOS and Sway. The three new inventory tests are
+explicitly `ok` in each desktop log; each desktop suite ran **295 Python
+tests**. Sway passed the 65-test subset and graceful close. Post-merge main
+run [#51861851868](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861851868)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+and standalone-format jobs skipped for test-only scope.
+
+### Coverage boundary
+
+The public-header documentation regression suite now has separate guards for
+capability operation example/reference links (#298), the seven callback
+typedef contracts (#314), canvas-event data-field attachment (#309), and the
+public struct/data-field/enum/ABI-macro `@brief` inventory (#316). The 188/188
+operation-link count and attached-comment inventories do **not** by themselves
+prove that every type/field comment explains all semantic details such as
+units, ownership, range, side effects and lifetime. Full-Doxygen semantic depth
+for every public C and C++ declaration remains open in Issue #117.
+
+Root issue #3 remains **67/75 checked (8 open)**; consumer issue #31 remains
+**33/59 checked (26 open)**. These documentation/test-only merges change no
+native capability or acceptance checkbox.
