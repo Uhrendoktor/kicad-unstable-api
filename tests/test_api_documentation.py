@@ -688,7 +688,7 @@ class ApiDocumentationTests(unittest.TestCase):
                         normalized,
                     )
                 self.assertIn("output pointers are not written on `-1`", normalized)
-                self.assertIn("absolute outside `0`/`1`", normalized)
+                self.assertIn("`absolute` outside `0`/`1`", normalized)
                 self.assertIn(f"view->{native_transform}(", implementation)
                 self.assertIn(f"host->graphics->{field}", reference)
 
