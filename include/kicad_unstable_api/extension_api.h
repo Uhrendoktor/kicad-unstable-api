@@ -1132,8 +1132,9 @@ typedef struct KUA_WindowsApi
      * count where supported.
      * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element
      * count, not a byte count.
-     * @return Total number of matching windows, while up to capacity handles are written; returns -1 for invalid
+     * @return Total number of direct child windows, while up to capacity handles are written; returns -1 for invalid
      * arguments or frame.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_window_get_children)(uint64_t parent, uint64_t* handles, uint32_t capacity);
     /**
@@ -1148,6 +1149,7 @@ typedef struct KUA_WindowsApi
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
      * @example examples/c/capability_extension.c
+     * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_window_get_class_name)(uint64_t window, char* buffer, uint32_t capacity);
     /**
@@ -1299,8 +1301,9 @@ typedef struct KUA_WindowsApi
      * count where supported.
      * @param capacity Maximum number of `uint64_t` handle elements that may be written to `handles`; this is an element
      * count, not a byte count.
-     * @return Total number of matching windows, while up to capacity handles are written; returns -1 for invalid
-     * arguments or frame.
+     * @return Total number of matching top-level windows, while up to capacity handles are written; returns -1 for
+     * an invalid frame or a call off the GUI thread.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_window_get_top_level_windows)(uint64_t editor_frame, uint64_t* handles, uint32_t capacity);
     /**
@@ -1472,6 +1475,7 @@ typedef struct KUA_WindowsApi
      * @param height Required output pointer receiving the resulting height in screen pixels.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
      * non-finite native results.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_window_get_size)(uint64_t window, int32_t* width, int32_t* height);
     /**
@@ -1493,6 +1497,7 @@ typedef struct KUA_WindowsApi
      * @param y Required output pointer receiving the window's Y position in its parent's coordinate system, in pixels.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
      * non-finite native results.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_window_get_position)(uint64_t window, int32_t* x, int32_t* y);
     /**
