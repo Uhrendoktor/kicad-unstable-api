@@ -17,6 +17,9 @@ class NativeGalHitTestProposalTests(unittest.TestCase):
         cls.latest = cls.document.split(
             "## 4. Current KiCad master re-verification — d51e9b", 1
         )[1]
+        cls.current = cls.document.split(
+            "## 5. Latest upstream-master re-verification — `c00f0ef`", 1
+        )[1]
 
     def test_latest_upstream_tip_is_not_the_accepted_production_pin(self) -> None:
         for phrase in (
@@ -51,6 +54,43 @@ class NativeGalHitTestProposalTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.latest)
+
+    def test_new_pcb_collision_query_is_not_a_gal_pick_api(self) -> None:
+        for phrase in (
+            "c00f0efac3309830e4c27f9150dc68a0b7f4dbe6",
+            "five commits / 14 changed paths",
+            "api/proto/board/board_commands.proto",
+            "pcbnew/api/api_handler_board_collisions.cpp",
+            "DRC_PROVIDER::IsGeometryItem()",
+            "DRC_PROVIDER::ForEachGeometryItem()",
+            "CheckItemCollisions",
+            "has no cursor/screen point",
+            "not a combined predicate",
+            "same-layer painter/draw-priority order",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.current)
+
+    def test_collision_visibility_does_not_expose_view_hidden_state(self) -> None:
+        for phrase in (
+            "PCB_FIELD::IsVisible()",
+            "model-level",
+            "VIEW::Hide()",
+            "private",
+            "VIEW_ITEM_DATA::HIDDEN",
+            "not a reusable GAL hit-test service",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.current)
+
+    def test_latest_collision_audit_does_not_close_kua_gate(self) -> None:
+        for phrase in (
+            "It does not add a KUA GAL hit-test capability",
+            "root #3 / consumer #31 hit-testing gate",
+            "does not claim that KUA has built or live-tested KiCad master `c00f0ef`",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.current)
 
     def test_no_kua_hit_test_capability_or_acceptance_is_claimed(self) -> None:
         for phrase in (
