@@ -466,7 +466,7 @@ def _validate_cpp_wx_shutdown(editor: str, lines: list[str]) -> str:
         editor, "C++ wxWidgets shutdown", shutdown,
         ("active_panels_before_shutdown=0", "active_panels_after_shutdown=0",
          "parent_handlers_revoked=0", "panel_handlers_revoked=0",
-         "button_handlers_revoked=0", "panels_destroy_requested=0"),
+         "button_handlers_revoked=0", "panels_destroy_requested=0", "fallback_probe_records_completed=1"),
     )
     return f"PASS {editor} C++ wxWidgets extension shutdown: {shutdown[-1]}"
 
