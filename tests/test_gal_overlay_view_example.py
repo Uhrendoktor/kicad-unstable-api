@@ -100,7 +100,7 @@ class GalOverlayViewExampleTests(unittest.TestCase):
         self.assertIn("c/graphics-overlay-view/README.md", examples_index)
         for phrase in (
             "layer visibility/display-only calls are intentionally opt-in",
-            "does not claim that a numeric layer ID is portable",
+            "does not claim that a numeric layer id is portable",
             "original scale and center are then restored",
             "does not change the document, selection, active tool or undo history",
             "exact visible/topmost item hit-testing",
