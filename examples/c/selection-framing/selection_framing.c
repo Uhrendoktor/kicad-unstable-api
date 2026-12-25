@@ -375,6 +375,7 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
     if (menu_bar_count <= 0)
         goto failed;
+    /* Remove returns a status; the detached menu retains its existing opaque handle. */
     append_probe_removed = g_host->menus->ui_menu_bar_remove(menu_bar, (uint32_t)(menu_bar_count - 1));
     if (append_probe_removed != 1 || g_host->menus->ui_menu_destroy(append_probe_menu) != 1)
         goto failed;
