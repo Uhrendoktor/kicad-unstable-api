@@ -463,7 +463,9 @@ Remaining editor/document work:
   item UUID in the matching PCB board or on the exact full Eeschema sheet-instance path beneath the active root
   schematic. The path need not be the currently displayed sheet; separate instance paths remain addressable even
   when they share one `SCH_SCREEN`. The call supports a length query and bounded truncation, rejects malformed or
-  non-existent paths, and returns no native pointer. `ui_document_get_item_bounds(frame, document_uuid, sheet_path,
+  non-existent paths, and returns no native pointer. The buildable [C11 selection identity inspector](../examples/c/selection-identity-inspector/README.md)
+  demonstrates the item-class lookup using the copied document UUID, full sheet path and item UUID, then compares it
+  with the class from the selection snapshot. `ui_document_get_item_bounds(frame, document_uuid, sheet_path,
   item_uuid, has_bounds, left, top, right, bottom)` independently copies the item's native `BOX2I` bounds in
   world-space IU for the same supplied path; it does not require the item to be selected and does not switch sheets
   or change selection, view or document state. Uninitialized geometry is reported through `has_bounds=0` and zero
