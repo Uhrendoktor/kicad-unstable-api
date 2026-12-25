@@ -106,8 +106,8 @@ class CppSelectionWindowApiExampleTests(unittest.TestCase):
         self.assertIn("kua_cpp_selection_window_api", project_cmake)
         self.assertIn("native/extensions/kua_cpp_selection_window_api", manifest)
         self.assertIn("selection-window-api/README.md", readme)
-        self.assertIn("## Build the C++/wxWidgets examples", readme)
-        self.assertIn("../../README.md#build-the-cwxwidgets-examples", example_readme)
+        self.assertIn("## Build the C++/wxWidgets example", readme)
+        self.assertIn("../../README.md#build-the-cwxwidgets-example", example_readme)
 
 
 if __name__ == "__main__":
