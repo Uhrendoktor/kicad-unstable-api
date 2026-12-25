@@ -105,16 +105,18 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
 endif()
 
 # KiCad's finder normally signals shared wx through WXUSINGDLL or a *_dll
-# library directory. Its vcpkg branch intentionally uses the generic lib path,
-# so preserve the original BUILD_SHARED_LIBS + VCPKG_TOOLCHAIN decision too.
-# Otherwise export shared=false and let the consumer reject the ABI.
+# library directory. Its vcpkg branch intentionally uses the generic lib path.
+# Recognize only the standard dynamic Windows triplets; static or custom
+# triplets remain false unless the finder provides an independent positive signal.
 set(_shared false)
 if("WXUSINGDLL" IN_LIST wxWidgets_DEFINITIONS)
     set(_shared true)
-elseif(BUILD_SHARED_LIBS AND (VCPKG_TOOLCHAIN OR VCPKG_TARGET_TRIPLET))
-    set(_shared true)
 elseif(DEFINED WX_LIB_DIR AND WX_LIB_DIR MATCHES "[dD][lL][lL]")
     set(_shared true)
+elseif(VCPKG_TOOLCHAIN)
+    if(VCPKG_TARGET_TRIPLET MATCHES "^(x64|x86|arm64|arm64ec)-windows$")
+        set(_shared true)
+    endif()
 endif()
 
 set(_definitions ${wxWidgets_DEFINITIONS})
