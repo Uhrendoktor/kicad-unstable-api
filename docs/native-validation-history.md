@@ -103,9 +103,9 @@ remaining lifecycle validation scope.
 
 
 
-## Current wxWidgets 3.4 candidate — AUI preset acceptance remains open (2026-12-25)
+## Current wxWidgets 3.4 candidate — AUI DEFAULT preset acceptance passed (2026-12-25)
 
-This section records the current candidate KiCad source/package validation separately from the older historical AUI success above. The older smoke used KiCad source `b7066f886375b186ca8fa469de3a6382f6bba400` and wxWidgets 3.2; it does **not** establish compatibility with the current candidate wxWidgets 3.4 runtime.
+This section records the current pinned KiCad source/package validation separately from the older historical AUI success above. The older smoke used KiCad source `b7066f886375b186ca8fa469de3a6382f6bba400` and wxWidgets 3.2; it does **not** establish compatibility with the current wxWidgets 3.4 runtime. The current 3.4 AUI behavior is now accepted for the pinned Linux production runtime by exact paired-editor run #51764848557.
 
 ### Runtime/build alignment now demonstrated
 
@@ -122,7 +122,7 @@ On exact-source run [#51705562395](https://github.com/Uhrendoktor/kicad-unstable
 
 These results isolate the remaining red condition from the earlier 3.2-header/3.4-runtime loader mismatch. They are necessary build/runtime checks, not whole-editor acceptance.
 
-### Exact-source failure: Eeschema AUI DEFAULT preset after CENTER
+### Earlier exact-source failure: Eeschema AUI DEFAULT preset after CENTER
 
 The same run reached the Eeschema AUI preset group and failed with `default=0` and the dependent `advanced=0`. The logged AUI record showed:
 
@@ -154,7 +154,7 @@ The public wxWidgets 3.4.0 sources explain why a center pane whose manager-norma
 - Each fluent flag setter uses the same guarded `SetFlag()` path, so calling `TopDockable()`, `CaptionVisible()`, `PaneBorder()`, `CloseButton()` and similar setters does not bypass the center-pane validity requirement: [`framemanager.h`](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/include/wx/aui/framemanager.h#L290-L318).
 - `wxAuiManager::Update()` calls `LayoutAll()`; for non-fixed docks, layout assigns the pane position ordinal from its order in that dock: [layout assignment](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/src/aui/framemanager.cpp#L3045-L3055), [Update call](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/src/aui/framemanager.cpp#L3306-L3316).
 
-These source semantics define the temporary-coordinate sequence used by the current candidate implementation. The sequence is source-supported, but it is not an accepted fix until live-editor validation proves the post-update flags and geometry:
+These source semantics explain the temporary-coordinate compatibility sequence merged in PR #149. The successful paired live-editor run below now confirms that its DEFAULT flags and restored geometry survive the manager Update:
 
 1. Capture the pane's current flags and dock coordinates.
 2. Only when its direction is center, save its coordinates and temporarily set layer/row/position to (0,0,0) using the direct coordinate setters.
@@ -162,11 +162,7 @@ These source semantics define the temporary-coordinate sequence used by the curr
 4. Restore the saved layer/row/position using the direct coordinate setters, without manually writing the wx flag bitmask.
 5. Call `wxAuiManager::Update()`, then read the native pane state and KUA copied details again.
 
-The test must prove that the DEFAULT flags (toolbar=false, caption=true, border=true, close=true) are present **after** manager Update and that the final center geometry matches the expected manager-normalized dock position. Because Update can reassign the position ordinal, a successful pre-update DefaultPane call is not sufficient. Compare native state and KUA details to separate a native no-op from a getter/snapshot mismatch.
-
-The fluent-setter workaround in [PR #163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) does not bypass the `IsValid()` guard for this observed position-1 center-pane state. It remains a candidate only if the instrumented exact run proves otherwise; do not merge it based on API shape or adapter tests. The temporary-coordinate sequence above must likewise be live-tested on both Eeschema and PCB Editor before altering the acceptance claim.
-
-Because the Eeschema AUI group fails first, the smoke harness stops before the remaining editor run and later diagnostic/graceful-shutdown validation. Do not claim paired Eeschema/PCB full smoke or graceful KIFACE shutdown from this run.
+The fluent-setter workaround in [PR #163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) was closed without merge: the exact source audit showed those setters use the same guarded `SetFlag()/IsValid()` path and cannot repair the position-1 center-pane no-op. The merged temporary-coordinate implementation retains native DEFAULT semantics rather than hand-writing flag bits.
 
 ### Instrumented exact-source result — native no-op confirmed (2026-12-25)
 
@@ -202,18 +198,38 @@ The run is terminal failure at the Eeschema AUI assertion. The smoke harness the
 
 The retained [diagnostic artifact #17840206445](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51760727107/artifacts/17840206445) contains the proxy modules and AUI/runtime diagnostics. The original KiCad modules were restored after the failed Eeschema smoke.
 
-### Candidate workaround status and merge gates
+### Accepted implementation and final exact-source validation
 
-PR [#163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) contains a candidate that applies the public wxAuiPaneInfo fluent setters to reproduce the DEFAULT flags while preserving the manager-normalized center coordinates. Its adapter/ABI and Sway checks passed, but its exact-source job was skipped; it has **not** been validated against the wxWidgets 3.4 live editor. The wxWidgets 3.4 source audit above shows those fluent setters use the same guarded `SetFlag()/IsValid()` path and therefore cannot bypass the invalid position-1 center-pane state observed in the instrumented run. Treat PR #163 as an unproven candidate, not an accepted fix for this failure.
+PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149), head `83525ae4086f82c4b72c6ddcfe7c0e4ec7b5fd7b`, merged the temporary-coordinate implementation as [`fa8919f391e75b162e017cca8a0251e0f306c3d5`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/fa8919f391e75b162e017cca8a0251e0f306c3d5).
 
-#### Temporary-coordinate implementation pending live validation (2026-12-25)
+The wrapper saves the center pane's dock layer/row/position, temporarily sets those coordinates to (0,0,0), calls native `wxAuiPaneInfo::DefaultPane()`, then restores the saved coordinates before the caller's existing manager Update. It does not hand-write wxWidgets flag bits or replace native `DefaultPane()` semantics.
 
-The temporary-coordinate sequence is now implemented in the owner-controlled AUI patch on [PR #149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149), head `83525ae4086f82c4b72c6ddcfe7c0e4ec7b5fd7b`. The implementation saves the center pane's dock coordinates, temporarily sets them to (0,0,0) via the public direct-assignment setters, calls native `DefaultPane()`, then restores the saved coordinates before the caller's existing manager update. It does not hand-write the wxWidgets flag bitmask.
+Exact-source PR run [#51764848557](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557) on KiCad source `984d9ebb915cfca766b15527c391174a8afaab23` and package `202612241626+984d9ebb91~194~ubuntu26.04.1` is terminal success. Both Eeschema and PCB Editor produced the same measured transition:
 
-[PR #172](https://github.com/Uhrendoktor/kicad-unstable-api/pull/172), head `f690b030c2e4a354e1e4b566e0b6869b96c7a599`, carries the same `src/aui_api.cpp` implementation and adds a stricter smoke assertion: all DEFAULT operation/update/details/native-state results must be positive, the four expected flags must be present, and the final center direction/layer/row/position must equal the pre-DEFAULT center geometry after manager `Update()`.
+| Editor | CENTER before DEFAULT | DEFAULT after manager Update | DEFAULT | Advanced | AUI ops |
+|---|---|---|---:|---:|---:|
+| Eeschema | `0,0,1,0,4,0,0,1` | `0,1,1,1,4,0,0,1` | 1 | 1 | 1 |
+| PCB Editor | `0,0,1,0,4,0,0,1` | `0,1,1,1,4,0,0,1` | 1 | 1 | 1 |
 
-As of the 2026-12-25 09:52 UTC validation snapshot, exact PR runs [#51764848557](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557) (#149) and [#51765312837](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51765312837) (#172) had green Ubuntu/Windows/macOS adapter/ABI/installer and Sway checks; both exact-source jobs were still in step 8, building the matching wxWidgets 3.4.0 development packages. Neither had reached proxy compilation or live AUI smoke. This implementation is therefore **present on open branches but not live-validated**. Acceptance still requires the DEFAULT flags and preserved geometry after `Update()` in both Eeschema and PCB Editor, followed by diagnostics validation and graceful KIFACE shutdown.
+The eight tuple fields are toolbar, caption-visible, pane-border, close-button, dock direction, layer, row and position. The result confirms that the DEFAULT flags changed from toolbar=false/caption=false/border=true/close=false to toolbar=false/caption=true/border=true/close=true, while the manager-normalized center coordinates remained direction=4, layer=0, row=0, position=1. The raw CENTER and DEFAULT operation/update/details/native-state reads all returned positive values.
 
-PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) shares the same exact-source smoke harness and remains gated behind #149. Its earlier failed live run did not exercise the C++ parent-lifecycle acceptance because it stopped before KUA initialization under the old wx build/runtime mismatch; the current AUI failure still prevents the later paired lifecycle and shutdown gates from being accepted.
+The same run also passed:
+- matching wxWidgets 3.4 development build and runtime/metadata parity;
+- original packaged KIFACE import preflight;
+- both production KIFACE proxy builds and wx 3.2-only import rejection;
+- live smoke-extension build and wx 3.4 runtime-link assertion;
+- paired Eeschema and PCB Editor native smoke;
+- native diagnostics validation and graceful KIFACE shutdown in both editors;
+- Ubuntu/Windows/macOS adapter/ABI/installer matrix and Sway graceful-close integration.
 
-**Current conclusion:** wxWidgets 3.4 build/runtime alignment, production proxy compilation, smoke-extension linking and the shared-screen sheet-path control have passed on the candidate pin. The AUI DEFAULT-after-CENTER failure is now localized to native `DefaultPane()` no-op semantics for a position-1 center pane. The temporary-coordinate experiment is not yet implemented or validated. PCB smoke, diagnostic validation and graceful KIFACE shutdown remain unaccepted. No related root capability should be marked complete from this partial run.
+The exact run uploaded [artifact #17841875188](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557/artifacts/17841875188), which contains both editor extension logs with the raw AUI tuples and successful shutdown records. The follow-up post-merge main CI run [#51764840764](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764840764) is also terminal success.
+
+PR [#163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) was closed without merge because the fluent-setter implementation did not bypass the native validity guard. Do not reuse that candidate.
+
+### Remaining AUI follow-up and related lifecycle work
+
+PR [#172](https://github.com/Uhrendoktor/kicad-unstable-api/pull/172) contains the same AUI implementation plus the unique regression-test improvement that explicitly asserts the four DEFAULT flags and final center direction/layer/row/position equal the CENTER-before snapshot. Its branch still targets the now-merged #149 head and is non-mergeable; it must be rebased/transplanted onto current main with the duplicate `src/aui_api.cpp` hunk removed. At the 2026-12-25 10:06 UTC poll, its exact-source run [#51765312837](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51765312837) had passed the wxWidgets build and metadata checks and was at original KIFACE import preflight; it had not yet reached the stricter live geometry assertion or terminal success. Treat that explicit regression assertion as a follow-up, not as a prerequisite for the already-passed #149 runtime acceptance.
+
+PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) remains a separate C++ wxWidgets lifecycle test. Its branch still carries the older KiCad `ea19b03c` / wxWidgets 3.2 workflow pin and needs to rebase onto the accepted current main toolchain before its live lifecycle run is meaningful. The separate KIFACE-shutdown fallback path also needs a controlled test with a live parent/panel; the post-clear `active_panels=0` field alone does not prove that fallback path executed.
+
+**Current conclusion:** The wxWidgets 3.4 AUI DEFAULT-after-CENTER implementation is accepted for the pinned Linux production runtime: both live editors, diagnostics and graceful KIFACE shutdown passed on the exact candidate package/source. This does not close the separate native Windows/macOS full production-proxy build/load/signing gate, nor the other outstanding KiCad binding capabilities tracked in root issue #3.
