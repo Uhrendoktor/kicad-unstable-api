@@ -219,3 +219,35 @@ The earlier findings therefore remain current:
 A KiCad-owned helper or exported native VIEW service is still required to combine hidden/visible state, layer state, clipping/viewport visibility and exact painter ordering. KUA must receive only copied identity/value results; native `EDA_ITEM*`, `VIEW_ITEM*`, `VIEW*` and private `VIEW_ITEM_DATA*` must remain inside KiCad.
 
 This delta adds no topmost-hit service or stable KUA contract. It does not change KUA runtime, source pin, or root #3 / consumer #31 checklist state, and does not claim that KUA has built or live-tested d51e9b.
+
+
+## 5. Latest upstream-master re-verification — `c00f0ef` (2026-12-25)
+
+The accepted KUA production/runtime source pin remains [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23). KiCad source-mirror master has advanced from the preceding GAL audit at [`d51e9b12d9b4faa595033c7013ee7b1300b05f2f`](https://github.com/KiCad/kicad-source-mirror/tree/d51e9b12d9b4faa595033c7013ee7b1300b05f2f) to [`c00f0efac3309830e4c27f9150dc68a0b7f4dbe6`](https://github.com/KiCad/kicad-source-mirror/tree/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6).
+
+The [upstream compare](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...c00f0efac3309830e4c27f9150dc68a0b7f4dbe6) contains **five commits / 14 changed paths**. Every changed path is under `pcbnew/` or `qa/tests/api/`; the changed set adds the PCB collision command/handler and its DRC geometry traversal, including:
+
+- `api/proto/board/board_commands.proto` — `CheckItemCollisions`, `ItemCollisionQuery` and copied collision result messages.
+- `pcbnew/api/api_handler_board_collisions.cpp` — model-item collision handling for existing or proposed board items, optional clearance, requested board layers and optional explicit target UUIDs. Results describe collided item identity, layer, geometric distance and collision position.
+- `pcbnew/drc/drc_provider.h/.cpp` — `DRC_PROVIDER::IsGeometryItem()` and `ForEachGeometryItem()` to classify and enumerate board geometry for DRC/collision use.
+- `qa/tests/api/test_api_collision.cpp` — API-level collision contract tests, including non-geometric item rejection and an invisible PCB field as an explicit collision target.
+
+The compare does **not** change `common/view/view.cpp`, `include/view/view.h`, `include/view/view_item.h`, the GAL renderer/draw-priority code, or the Eeschema/PCB editor point-selection collectors. The exact changed paths are all PCB API/DRC/test code; no GAL view or Eeschema selection source appears in the diff.
+
+### 5.1 Board collision geometry is not screen-point picking
+
+The new command is a document/model collision query, not an interactive hit-test:
+
+- Its request contains board identity, proposed or existing item descriptions, clearance, board layers and optional target item UUIDs. It has no cursor/screen point, view handle, viewport or GAL layer-item query input.
+- The handler resolves model items and computes effective geometric shapes, using DRC geometry enumeration and `DRC_RTREE`; it does not ask `KIGFX::VIEW::Query()` for point candidates or apply renderer draw order.
+- `DRC_PROVIDER::IsGeometryItem()` is a DRC geometry type-eligibility predicate. It does not expose a GAL item's rendered visibility, clipping state or painter-order key.
+- The handler's explicit-target path skips a `PCB_FIELD` whose model-level `PCB_FIELD::IsVisible()` reports false. That narrow text-field rule is not an accessor for the private `VIEW_ITEM_DATA::HIDDEN` bit set by `VIEW::Hide()`, and it is not a combined predicate for whether an item contributes pixels in the current viewport.
+- The collision position and actual shape distance are geometric collision results, not the topmost item at a mouse location.
+
+The new API therefore adds useful board collision/DRC behavior but no reusable GAL hit-test service. The previous visibility and ordering findings remain unchanged: the ordinary `HIDDEN` flag is still private to view implementation state, and same-layer painter/draw-priority order is not exposed as a stable per-item sort key in `VIEW::Query()`.
+
+### 5.2 Updated disposition
+
+A KiCad-owned helper or exported native VIEW operation is still required to combine per-item hidden/visible state, layer state, clipping/viewport visibility and exact same-layer painter ordering, then return short-lived native candidates for KUA to copy into UUID/class/document/sheet/layer/bounds values. Neither the new board collision command nor the DRC geometry iterator supplies that service.
+
+This is source-only re-verification. It does not add a KUA GAL hit-test capability, change the accepted production pin, or close the root #3 / consumer #31 hit-testing gate. It does not claim that KUA has built or live-tested KiCad master `c00f0ef`.
