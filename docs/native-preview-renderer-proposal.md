@@ -216,3 +216,31 @@ The current-master delta does not alter the previous recommendation:
 3. Defer arbitrary schematic and full-board preview contexts until independently owned model snapshots, renderers and teardown paths are available.
 
 No preview C ABI, runtime behavior, source pin or root #3 / consumer #31 acceptance checkbox changes in this re-verification. It does not claim that KUA has built or live-tested KiCad master **d51e9b**.
+
+## 7. Latest KiCad master re-verification — Windows 3D file preview is a separate path (b720909, 2026-12-26)
+
+Section 6 audited the EDA preview factories through KiCad source mirror master **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**. Current upstream master is **b720909b6cf1e733af35e37b4d6fc0b513bb8731**. The accepted KUA production/runtime pin remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The source compare from d51e9b to b720909 contains **10 commits / 22 changed paths**. Two changed paths contain “preview” or affect 3D preview/rendering; neither adds or changes an Eeschema symbol/schematic preview widget or the PCB footprint preview factory:
+
+### 7.1 Windows 3D model file-preview handler
+
+Commit [e50cb19](https://github.com/KiCad/kicad-source-mirror/commit/e50cb19c08df241172a390c76ebb6fcd1e47866f) changes only the lighting setup in [`KICAD_3D_PREVIEW_HANDLER::InitializeOpenCascadeComponents()`](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/utils/preview_handlers/kicad_3d_model_preview_handler/kicad_3d_preview_handler.cpp#L405-L430): it replaces the default headlight with directional key/fill lights and ambient lighting so off-axis faces are distinguishable.
+
+This class is the Windows shell `IPreviewHandler` for opening a **3D model file** in a host-provided native `HWND`. Its `LoadAndDisplay3DContent()` creates the OpenCascade window/view and asynchronously imports a model file path. The changed code is therefore a platform file-preview integration and its private 3D rendering setup. It is not a factory for an Eeschema library-symbol preview, schematic preview context or PCB editor footprint-preview panel; it exposes no KUA extension callback, opaque preview handle or C ABI.
+
+### 7.2 Board 3D-rendering plug correction
+
+Commit [6215791](https://github.com/KiCad/kicad-source-mirror/commit/6215791ea05a7bbf2da45a9db92dd4daa6943b4f) changes [`RENDER_3D_OPENGL::backfillPostMachine()`](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/3d-viewer/3d_rendering/opengl/create_scene.cpp#L461-L470). It skips generating a hole plug when `plugR <= holeOuterR`, avoiding a coincident shell/Z-fighting case for holes without post-machining. This is board 3D scene construction, not a 2D GAL preview widget or a new preview-context API.
+
+### 7.3 EDA preview factories remain at the section 6 boundary
+
+The remaining changed paths in the d51e9b → b720909 delta cover the PCB collision-query API, DRC exclusion-marker restoration, PCB Calculator and toolbar behavior. None changes:
+
+- [`FOOTPRINT_PREVIEW_PANEL_BASE`](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/include/widgets/footprint_preview_widget.h#L115-L163) or its [PCB `CreateKiWindow` factory implementation](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/common/widgets/footprint_preview_widget.cpp#L146-L161). It remains the only explicitly exported EDA footprint-preview C++ seam, and it remains same-build C++ with native types—not a C extension ABI.
+- Eeschema [`SYMBOL_PREVIEW_WIDGET`](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/eeschema/widgets/symbol_preview_widget.h), which remains an unannotated wxPanel subclass compiled into Eeschema.
+- [`SCH_PREVIEW_PANEL`](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/eeschema/sch_preview_panel.h), which remains an unannotated GAL panel rather than an exported preview factory.
+
+The Windows COM preview handler and board 3D scene renderer must not be used as evidence that KiCad now exports a reusable EDA preview provider. The section 6 disposition is unchanged: KUA may first validate the existing footprint preview base inside the exact-build host behind an opaque handle; symbol/schematic previews still require an Eeschema-owned factory; arbitrary schematic and full-board preview contexts remain deferred.
+
+This is source-only re-verification against KiCad master `b720909`. It changes no KUA preview ABI/runtime, accepted production pin or root #3 / consumer #31 acceptance checkbox, and does not claim that KUA has built or live-tested that upstream revision.
