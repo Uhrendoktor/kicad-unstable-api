@@ -86,5 +86,38 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
                 self.assertIn(phrase, self.latest)
 
 
+    def test_latest_3d_preview_changes_do_not_create_an_eda_preview_api(self) -> None:
+        current = self.document.split(
+            "## 7. Latest KiCad master re-verification — Windows 3D file preview is a separate path (b720909, 2026-12-26)", 1
+        )[1]
+
+        for phrase in (
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "10 commits / 22 changed paths",
+            "e50cb19c08df241172a390c76ebb6fcd1e47866f",
+            "KICAD_3D_PREVIEW_HANDLER::InitializeOpenCascadeComponents()",
+            "IPreviewHandler",
+            "host-provided native `HWND`",
+            "directional key/fill lights and ambient lighting",
+            "LoadAndDisplay3DContent()",
+            "asynchronously imports a model file path",
+            "no KUA extension callback, opaque preview handle or C ABI",
+            "6215791ea05a7bbf2da45a9db92dd4daa6943b4f",
+            "RENDER_3D_OPENGL::backfillPostMachine()",
+            "plugR <= holeOuterR",
+            "coincident shell/Z-fighting",
+            "FOOTPRINT_PREVIEW_PANEL_BASE",
+            "SYMBOL_PREVIEW_WIDGET",
+            "SCH_PREVIEW_PANEL",
+            "not a 2D GAL preview widget or a new preview-context API",
+            "changes no KUA preview ABI/runtime",
+            "root #3 / consumer #31 acceptance checkbox",
+            "does not claim that KUA has built or live-tested that upstream revision",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+
 if __name__ == "__main__":
     unittest.main()
