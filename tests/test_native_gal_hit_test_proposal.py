@@ -128,7 +128,7 @@ class NativeGalHitTestProposalTests(unittest.TestCase):
             "SetItems(ids)",
             "more than four item IDs",
             "not view visibility, clipping, point-hit geometry, or painter order",
-            "does not add access to the private `VIEW_ITEM_DATA::HIDDEN` state",
+            "adds access to the private `VIEW_ITEM_DATA::HIDDEN` state",
             "does not change the accepted production pin, KUA ABI/runtime",
             "does not claim that KUA has built or live-tested KiCad master `b720909`",
         ):
