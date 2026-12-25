@@ -17,6 +17,7 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 - KIFACE, KiCad C++ object layouts, and wxWidgets internals are not stable ABIs. Build against the exact KiCad source/build matching the target installation.
 - Cross-platform CI validates KIFACE forwarding, the public C ABI, module loading, and Python installer behavior. The complete production proxy and native API have pinned Linux production-header and live-editor coverage; equivalent Windows and macOS production-build/signing validation remains outstanding.
 - The pinned live-editor smoke exercises API behavior and graceful shutdown. Pixel-level GAL rendering and full native input pass-through remain separate validation gates.
+- **Current wxWidgets 3.4 candidate is not fully accepted:** the exact-source run passed the loader/build checks and shared-screen sheet-path control, but Eeschema live smoke failed at the AUI `DefaultPane()`-after-`CenterPane()` assertion. A new diagnostic rerun is in progress; see the [dated validation record](docs/native-validation-history.md#current-wxwidgets-34-candidate--aui-preset-acceptance-remains-open-2026-12-25) and [PR #149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149). Do not use the older wxWidgets 3.2 AUI run as proof of wxWidgets 3.4 compatibility.
 - The reported host build tag is provenance metadata, not an independent runtime compatibility check. Do not treat it as one.
 - The in-process C ABI does not imply a stable or safe cross-process wire protocol.
 
