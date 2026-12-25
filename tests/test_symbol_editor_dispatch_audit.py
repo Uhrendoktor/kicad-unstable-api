@@ -57,7 +57,7 @@ class SymbolEditorDispatchAuditTests(unittest.TestCase):
             "`RevertDocument`",
             "`context()->LoadSymbol(libId)`",
             "`context()->SaveSymbol()`",
-            "no explicit Symbol Editor/player target",
+            "no explicit target-player identity",
             "`DocumentType`",
             "`LibraryIdentifier`",
         ):
