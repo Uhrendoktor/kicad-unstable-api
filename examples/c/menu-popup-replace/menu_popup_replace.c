@@ -176,8 +176,7 @@ static void show_popup_menu(void* user_data)
     int32_t destroy_result;
     char message[192];
 
-    if (!watch || !watch->active || !g_host || !watch->editor_frame || watch->popup_active ||
-        watch->popup_menu != 0)
+    if (!watch || !watch->active || !g_host || !watch->editor_frame || watch->popup_active || watch->popup_menu != 0)
         return;
 
     watch->popup_menu = g_host->menus->ui_menu_create(watch->editor_frame);
@@ -208,8 +207,7 @@ static void show_popup_menu(void* user_data)
         if (!g_host->dispatch || !g_host->dispatch->post_to_gui ||
             g_host->dispatch->post_to_gui(finish_deferred_reset, watch) != 1) {
             log_message(2, "menu-popup-replace: could not queue deferred reset cleanup");
-        }
-        else {
+        } else {
             watch->deferred_reset_queued = 1;
         }
         return;
