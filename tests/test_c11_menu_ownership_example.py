@@ -31,7 +31,7 @@ def normalized_comment(comment: str) -> str:
 
 def function_body(source: str, name: str) -> str:
     """Return one static C function body, including nested blocks."""
-    match = re.search(rf"static\\s+[A-Za-z_][A-Za-z0-9_]*\\s+{re.escape(name)}\\s*\\(", source)
+    match = re.search(rf"static\s+[A-Za-z_][A-Za-z0-9_]*\s+{re.escape(name)}\s*\(", source)
     if match is None:
         raise AssertionError(f"Missing function: {name}")
 
