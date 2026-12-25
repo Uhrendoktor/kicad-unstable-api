@@ -31,6 +31,23 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
         self.assertIn("--diagnostics-dir", result.stdout)
         self.assertIn("--cpp-wx-example-extension", result.stdout)
 
+    def test_cpp_wx_lifecycle_requires_fallback_probe_before_both_editor_closes(self) -> None:
+        for editor_kind in (1, 2):
+            events = smoke_real_kicad.editor_required_events(editor_kind, cpp_wx_lifecycle_enabled=True)
+            self.assertIsNotNone(events)
+            self.assertEqual(
+                events,
+                (
+                    f"initialize|editor={editor_kind}|",
+                    f"window|editor={editor_kind}|",
+                    f"overlay-ready|editor={editor_kind}|",
+                    f"native-ui-ready|editor={editor_kind}|",
+                    f"cpp-wx-shutdown-fallback-probe|editor={editor_kind}|",
+                ),
+            )
+
+        self.assertIsNone(smoke_real_kicad.editor_required_events(1, cpp_wx_lifecycle_enabled=False))
+
     def test_cpp_wx_example_extension_is_staged_with_manifest_filename(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
