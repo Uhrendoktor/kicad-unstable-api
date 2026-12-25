@@ -78,6 +78,26 @@ class NativeWxBuildConfigTests(unittest.TestCase):
                         "cmake", cache, root / "compile_commands.json", source, root / "out.json"
                     )
 
+    def test_exporter_rejects_visual_studio_multi_config_generator(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "source"
+            (source / "cmake").mkdir(parents=True)
+            (source / "cmake" / "FindwxWidgets.cmake").write_text("", encoding="utf-8")
+            cache = root / "CMakeCache.txt"
+            cache.write_text(
+                f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\\n"
+                "CMAKE_SYSTEM_NAME:STRING=Windows\\n"
+                "CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022\\n"
+                "CMAKE_BUILD_TYPE:STRING=Release\\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(native.platform, "system", return_value="Windows"):
+                with self.assertRaisesRegex(native.ConfigError, "single-config Ninja"):
+                    native.export_config_from_cmake(
+                        "cmake", cache, root / "compile_commands.json", source, root / "out.json"
+                    )
+
     def test_exporter_rejects_a_different_source_tree_from_the_build_cache(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -193,6 +213,7 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             self.assertEqual(metadata["wxwidgets"]["libraries"], [str(import_library)])
             self.assertIsNone(metadata["provenance"]["wx_config"])
             self.assertIn("FindwxWidgets.cmake", metadata["provenance"]["wx_config_source"])
+            self.assertIn("original build cache", metadata["provenance"]["wx_link_source"])
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), metadata)
 
     @unittest.skipUnless(shutil.which("cmake"), "CMake is required for the native wx metadata probe test")
@@ -218,7 +239,11 @@ set(wxWidgets_CXX_FLAGS "")
 set(wxWidgets_LINK_FLAGS "")
 set(wxWidgets_LIBRARIES wx_fake)
 add_library(wx_fake UNKNOWN IMPORTED)
-set_target_properties(wx_fake PROPERTIES IMPORTED_IMPLIB_RELEASE "{import_library.as_posix()}")
+set_target_properties(wx_fake PROPERTIES
+    IMPORTED_CONFIGURATIONS "RELWITHDEBINFO"
+    MAP_IMPORTED_CONFIG_RELEASE "RELWITHDEBINFO"
+    IMPORTED_IMPLIB_RELWITHDEBINFO "{import_library.as_posix()}"
+)
 '''
             (fake_kicad_cmake / "FindwxWidgets.cmake").write_text(finder, encoding="utf-8")
             output = root / "wx.json"
