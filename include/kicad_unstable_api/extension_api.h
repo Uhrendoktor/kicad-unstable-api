@@ -660,12 +660,6 @@ typedef struct KUA_DispatchApi
 } KUA_DispatchApi;
 
 /**
- * @brief Editor capability table for ABI v1.
- * @details This table is host-owned, immutable and valid for the loaded
- * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
- * when the capability is unavailable.
- */
-/**
  * @brief Copied explicit electrical values from one project net class.
  * @details Dimension values are raw internal units (IU), not inherited or resolved
  * effective values. A value of -1 means the net class does not explicitly define
@@ -695,6 +689,12 @@ typedef struct KUA_NetClassProperties
     int32_t diff_pair_via_gap_iu;
 } KUA_NetClassProperties;
 
+/**
+ * @brief Editor capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
 typedef struct KUA_EditorApi
 {
     /**
