@@ -413,8 +413,7 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
 
     menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
-    if (menu_bar_count < 0 ||
-        g_host->menus->ui_menu_bar_insert(menu_bar, (uint32_t)menu_bar_count, menu, "KUA") != 1)
+    if (menu_bar_count < 0 || g_host->menus->ui_menu_bar_insert(menu_bar, (uint32_t)menu_bar_count, menu, "KUA") != 1)
         goto failed;
     watch->menu_attached = 1;
 
