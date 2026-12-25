@@ -9,9 +9,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "tests" / "fixtures" / "modal_properties_smoke.kicad_pro"
+FLAT_FIXTURE = ROOT / "tests" / "fixtures" / "modal_properties_flat_smoke.kicad_pro"
 
 
 class ProjectNetClassFixtureTests(unittest.TestCase):
+    def test_flat_eeschema_fixture_has_matching_project_basename(self) -> None:
+        project = json.loads(FLAT_FIXTURE.read_text(encoding="utf-8"))
+        self.assertEqual(project["meta"]["filename"], FLAT_FIXTURE.name)
+        classes = project["net_settings"]["classes"]
+        self.assertEqual([entry["name"] for entry in classes], ["Default", "KUA_Test"])
+
     def test_fixture_has_default_and_named_class_with_distinct_iu_dimensions(self) -> None:
         project = json.loads(FIXTURE.read_text(encoding="utf-8"))
         self.assertEqual(project["meta"]["filename"], FIXTURE.name)
