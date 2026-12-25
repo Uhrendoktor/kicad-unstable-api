@@ -96,6 +96,8 @@ The pinned source therefore supports **discovery**, but does not establish a saf
 
 The old direct ACTION_MANAGER metadata approach in [PR #30](https://github.com/Uhrendoktor/kicad-unstable-api/pull/30) was closed unmerged because the pinned editor module did not export the required methods. The KIFACE virtual enumeration hook is a distinct, narrower route; it does not remove the dispatch limitation.
 
+A later KiCad revision also adds `KIFACE::HandleApiRequest`, but its current internal handlers accept only schematic/PCB netlist generation and PCB footprint relinking. It does not invoke `ACTION_MANAGER` or `TOOL_MANAGER`, does not provide typed action parameters, and does not make action execution safe from the separately loaded KUA module. See [the exact request-boundary audit](native-kiface-api-request-boundary.md); the native action/commit service described below remains an upstream requirement.
+
 ### 1.4 COMMIT cannot be passed through as an opaque-looking pointer
 
 The inline `PostAPIAction()` body includes this explicit TODO:
