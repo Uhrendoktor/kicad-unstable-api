@@ -356,3 +356,12 @@ All 26 paths are in field text, fields tables, property-grid editors, properties
 The integration boundary remains the same: `BOARD_COMMIT` is an editor-owned C++ implementation detail, and its push path includes native board and selection bookkeeping. A KUA extension still needs a KiCad-owned in-process frame/document transaction service; it must not construct `BOARD_COMMIT`, stage native item pointers or reimplement generator cleanup.
 
 This check is source-only. The accepted production pin remains `984d9ebb915cfca766b15527c391174a8afaab23`; it does not claim that KUA has built or live-tested `e3efa3e`, add a KUA transaction API, or change any root/consumer acceptance checkbox.
+## Latest PCB generator-membership re-verification — d51e9b (2026-12-25)
+
+The previous transaction audit covered KiCad master **f1071ac5732b8f95982ed0d2360ede483bc5fa6c**. Current master is **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**. The production/runtime pin used by KUA exact-source validation remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The upstream compare from f1071ac to d51e9b is one new commit and one changed path: `pcbnew/generators/pcb_via_stack.h`. It changes `PCB_VIA_STACK` to override `RequiresMembers()` and return true. The generic cleanup in `BOARD_COMMIT::Push()` is unchanged from the earlier tuning-pattern fix: after applying a commit it removes generators that require members but have no members left (unless they are in edit mode), and updates selection bookkeeping as part of removal.
+
+This means the existing native transaction cleanup now also covers a PCB via-stack generator whose final member via is deleted. It does not add a new transaction API, expose `BOARD_COMMIT` across a module boundary, or alter the documented need for a KiCad-owned in-process frame/document transaction service.
+
+The change does not touch the KIAPI board command schema, `API_HANDLER_BOARD`, `KIWAY`, or KUA ABI/runtime. This is source-only re-verification at upstream master d51e9b, not an exact-source KUA build or live-editor test of that revision; root #3 and consumer #31 transaction/commit acceptance remain open.

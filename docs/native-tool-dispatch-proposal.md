@@ -258,3 +258,46 @@ Therefore the latest master changes the source-level description, not the KUA ca
 - KUA still needs a KiCad-owned, frame-scoped in-process dispatch/transaction service (or a deliberately designed transport binding) before exposing stable action execution or interactive move through its C ABI.
 
 No KUA ABI, runtime behavior, fixtures, workflows, accepted source pin or root checklist item changes in this audit.
+
+## 8. Current KiCad master re-verification — d51e9b (2026-12-25)
+
+The previous source audit was pinned at **0ddb26684c89ade26b0667bcb0920ddc01bd20d7**. Current KiCad master is **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**; the accepted KUA production/runtime pin remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The upstream compare from 0ddb266 to d51e9b is **three commits / 33 changed paths**:
+
+- **f1071ac5732b8f95982ed0d2360ede483bc5fa6c** — removes orphaned tuning-pattern generators after their last member track is deleted; includes `pcbnew/board_commit.cpp`, generator/deletion code and the native board-commit QA test.
+- **e3efa3e925e51ac46897204142e0c7146b124539** — resolves field text variables when opening datasheet/document URLs; changes field/property presentation paths.
+- **d51e9b12d9b4faa595033c7013ee7b1300b05f2f** — marks PCB via-stack generators as requiring members.
+
+The latter two changes do not touch action or move dispatch. Across the complete delta, the API command schemas, board/Eeschema API handlers, API-server dispatch, `KIWAY::ProcessApiRequest`, `TOOL_MANAGER` dispatch interface and Eeschema in-process request hook remain outside the changed path set.
+
+### 8.1 Existing board API-server dispatch remains separate from KUA
+
+The current source still has the same division documented in section 7:
+
+- Board/footprint API-server clients can invoke the low-level, explicitly unstable `RunAction` operation. It dispatches a named `TOOL_ACTION`; the schema warns that tool-action names are not a stable API contract.
+- The typed `InteractiveMoveItems` board request still transfers ownership of its client commit to KiCad's move tool, which pushes on confirm or rolls back on cancel.
+- The handlers remain registered in the normal board `API_HANDLER_BOARD` registry, while Eeschema's corresponding `API_HANDLER_SCH` handler set does not add a general action/move route.
+- The in-process `KIFACE::HandleApiRequest` / `HandleInternalApiRequest` route remains distinct from the native API-server handler registry. `KIWAY::ProcessApiRequest` does not turn the socket-server registry into a general in-process extension service.
+
+The latest source delta does not make the API-server commands a KUA extension API, export a safe `TOOL_MANAGER` bridge, or define a stable cross-editor action identifier/parameter contract.
+
+### 8.2 PCB transaction cleanup now explicitly covers member-dependent via stacks
+
+The upstream transaction change is relevant to the commit boundary even though it does not add an extension dispatch route:
+
+- `BOARD_COMMIT::Push()` retains the generic orphan-generator cleanup introduced by the earlier tuning-pattern fix: after the transaction applies its board changes, it removes generators for which `RequiresMembers()` is true and `GetItems()` is empty, subject to the generator not being in edit mode. The cleanup also updates native selection bookkeeping before removing the generator.
+- Current `PCB_VIA_STACK` overrides `RequiresMembers()` to return true. Therefore deleting its final member via allows the same native commit cleanup to remove the now-orphaned via-stack generator.
+- The latest `d51e9b` commit changes `pcbnew/generators/pcb_via_stack.h`; it does not change `pcbnew/board_commit.cpp` or the previously audited transaction algorithm.
+
+This strengthens the reason not to expose or recreate `BOARD_COMMIT` from KUA. A future KUA transaction service must execute inside the owning editor/document and delegate push/revert/selection/generator cleanup to the native transaction implementation.
+
+### 8.3 Disposition
+
+The current-master delta changes no KUA implementation boundary:
+
+- Stable native action dispatch still needs a KiCad-owned, frame-scoped in-process service.
+- Interactive move must retain native tool-manager semantics and editor-owned commit lifetime; raw commit pointers must not cross the C ABI.
+- The new via-stack generator membership flag is consumed by native `BOARD_COMMIT::Push()`; it is not an invitation for KUA to implement a parallel cleanup path.
+
+This is source-only re-verification. It does not change the accepted production pin, KUA ABI/runtime, or root #3 / consumer #31 acceptance state, and does not claim that KUA has built or live-tested KiCad master `d51e9b`.
