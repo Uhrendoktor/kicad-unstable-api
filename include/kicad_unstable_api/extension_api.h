@@ -1112,6 +1112,7 @@ typedef struct KUA_WindowsApi
      * @return Returns a nonzero editor-scoped handle when the native child is created and registered; returns `0`
      * for a call off the GUI thread, an invalid parent handle, an unsupported kind, or native creation/registration
      * failure.
+     * @see examples/c/window-controls/window_controls.c
      */
     uint64_t (*ui_window_create)(uint64_t parent, uint32_t kind, int32_t id, const char* text, int32_t style);
     /**
