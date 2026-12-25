@@ -79,7 +79,7 @@ class C11WindowControlsExampleTests(unittest.TestCase):
         source = EXAMPLE.read_text(encoding="utf-8")
         for name in WINDOW_OPERATIONS:
             with self.subTest(operation=name):
-                self.assertRegex(source, rf"api->{re.escape(name)}\s*\(")
+                self.assertRegex(source, rf"(?:api|g_state\\.host->windows)->{re.escape(name)}\\s*\\(")
 
     def test_example_build_manifest_and_index_are_wired(self) -> None:
         cmake = EXAMPLES_CMAKE.read_text(encoding="utf-8")
