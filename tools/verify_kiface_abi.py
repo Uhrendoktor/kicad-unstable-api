@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
-KICAD_SOURCE_SHA = "b7066f886375b186ca8fa469de3a6382f6bba400"
+KICAD_SOURCE_SHA = "ea19b03c2acbd0505452302c6ec01b94c9a28b89"
 KICAD_HEADER_URL = (
     "https://raw.githubusercontent.com/KiCad/kicad-source-mirror/"
     f"{KICAD_SOURCE_SHA}/include/kiway.h"

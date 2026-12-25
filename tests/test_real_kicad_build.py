@@ -84,7 +84,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         ]
         output = self.root / "_pcbnew.kiface"
         command = build_proxy.make_link_command(
-            entry, proxy_sources, output, "pcbnew", "b7066f886375b186ca8fa469de3a6382f6bba400",
+            entry, proxy_sources, output, "pcbnew", "ea19b03c2acbd0505452302c6ec01b94c9a28b89",
             self.root / "libkigal.so.9.0.0",
             self.root / "pcbnew",
         )
@@ -92,7 +92,7 @@ class RealKiCadBuildToolTests(unittest.TestCase):
         self.assertEqual(command[0], "/usr/bin/c++")
         self.assertIn("-std=c++20", command)
         self.assertIn("-fPIC", command)
-        self.assertIn('-DKUA_KICAD_ABI_TAG="b7066f886375b186ca8fa469de3a6382f6bba400"', command)
+        self.assertIn('-DKUA_KICAD_ABI_TAG="ea19b03c2acbd0505452302c6ec01b94c9a28b89"', command)
         self.assertIn("-DKUA_BUILD_EDITOR_PCB", command)
         self.assertIn("-shared", command)
         for source in proxy_sources:

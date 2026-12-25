@@ -127,6 +127,7 @@ struct KIFACE
     virtual void ProjectChanged() {}
     virtual void RegisterLibraryHandlers(KICAD_API_SERVER*) {}
     virtual bool LoadAllLibraries() { return false; }
+    virtual bool HandleApiRequest(const std::string&, std::string&) { return false; }
 };
 using KIFACE_GETTER_FUNC = KIFACE*(int*, int, PGM_BASE*);
 #endif

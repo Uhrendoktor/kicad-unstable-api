@@ -113,8 +113,8 @@ jobs:
     container: ubuntu:26.04
     timeout-minutes: 40
     env:
-      KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
-      KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
+      KICAD_SOURCE_SHA: ea19b03c2acbd0505452302c6ec01b94c9a28b89
+      KICAD_NIGHTLY_PACKAGE_VERSION: 202612231648+ea19b03c2a~194~ubuntu26.04.1
     steps:
       - uses: actions/checkout@v4
 
@@ -129,7 +129,7 @@ jobs:
         run: |
           set -eu
           packages="
-            ca-certificates curl build-essential cmake ninja-build git
+            ca-certificates curl software-properties-common build-essential cmake ninja-build git
             gettext pkg-config glslang-tools libbz2-dev libcairo2-dev libglu1-mesa-dev
             libgl1-mesa-dev libglew-dev libx11-dev libwxgtk3.2-dev
             libwxgtk-webview3.2-dev mesa-common-dev python3-dev libboost-locale-dev
@@ -168,6 +168,14 @@ jobs:
             "after dpkg recovery and package-index refresh"
           exit 1
 
+      - name: Enable official KiCad nightly PPA for runtime dependencies
+        timeout-minutes: 4
+        run: |
+          set -eu
+          add-apt-repository --yes ppa:kicad/kicad-dev-nightly
+          timeout 210s apt-get -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
+
       - name: Fetch and install exact pinned KiCad nightly binary package
         run: |
           package="kicad-nightly_${KICAD_NIGHTLY_PACKAGE_VERSION}_amd64.deb"
@@ -179,7 +187,7 @@ jobs:
           test "$package_name" = "kicad-nightly"
           test "$package_arch" = "amd64"
           case "$package_version" in
-            *b7066f8863*) ;;
+            *ea19b03c2a*) ;;
             *)
               echo "::error::Downloaded KiCad package does not match the pinned source SHA prefix."
               exit 1
