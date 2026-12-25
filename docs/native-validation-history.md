@@ -269,9 +269,4 @@ PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) was an ear
 
 This predecessor failure was superseded by [PR #195](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195). Its exact-source run [#51801880167](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51801880167) on head `f887dd1acae8eaa8406a08be7529e20d5dfdd76d` passed both production proxy builds, wxWidgets import validation, live Eeschema/PCB C++ panel/button lifecycle, borrowed-parent teardown, the pre-close fallback Destroy()/weakref probe, native diagnostics and graceful KIFACE shutdown. PR #195 has since been rebased onto current main at head `d285b31f230a4f0e730b853993e284aa7a1d38e3`; its fresh final-head validation is running in [#51805407024](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51805407024). The original #144 compiler failure remains historical and is not an outstanding current gate.
 
-Before retry acceptance, the live-parent fallback probe must also:
-- report the actual bool result of `wxWindow::Destroy()` rather than unconditionally incrementing the “destroy requested” success field;
-- retain a `wxWeakRef<wxPanel>` and verify it becomes null after wx processes the deferred destroy on the GUI thread;
-- keep the synthetic fallback parent liveness check distinct from the actual KUA-borrowed editor parent.
-
-The portable adapter/ABI/installer and Sway jobs passed; this does not compensate for the failed C++ smoke-extension compilation or missing live lifecycle evidence.
+At the time of the PR #144 attempt, the missing acceptance conditions were an observed `wxWindow::Destroy()` result, a deferred `wxWeakRef<wxPanel>`-null check, and a synthetic fallback parent liveness check kept distinct from the borrowed editor parent. Those conditions were subsequently implemented and exercised by PR #195 as documented above. The portable checks from the failed #144 attempt did not compensate for its missing compile/live-editor result.
