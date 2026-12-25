@@ -188,6 +188,14 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_WindowsApi", "ui_window_get_children"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
             ("KUA_WindowsApi", "ui_window_get_size"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
             ("KUA_WindowsApi", "ui_window_get_position"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_notebook_get_page_count"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_notebook_get_selection"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_notebook_get_page_text"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_text_ctrl_get_value"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_check_box_get_value"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_choice_get_count"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_choice_get_selection"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_choice_get_string_selection"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
             ("KUA_EditorApi", "ui_board_get_item_counts"): "examples/c/capability_extension.c",
             ("KUA_EditorApi", "ui_document_get_path"): "examples/c/schematic-sheet-paths/sheet_paths.c",
             ("KUA_EditorApi", "ui_document_is_modified"): "examples/c/schematic-sheet-paths/sheet_paths.c",
@@ -262,6 +270,17 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("ui_window_get_class_name", source)
                     self.assertIn("ui_window_get_size", source)
                     self.assertIn("ui_window_get_position", source)
+                    self.assertIn("ui_notebook_get_page_count", source)
+                    self.assertIn("ui_notebook_get_selection", source)
+                    self.assertIn("ui_notebook_get_page_text", source)
+                    self.assertIn("ui_text_ctrl_get_value", source)
+                    self.assertIn("ui_check_box_get_value", source)
+                    self.assertIn("ui_choice_get_count", source)
+                    self.assertIn("ui_choice_get_selection", source)
+                    self.assertIn("ui_choice_get_string_selection", source)
+                    for mutator in ("ui_choice_set_selection", "ui_text_ctrl_set_value",
+                                    "ui_check_box_set_value", "ui_notebook_set_selection"):
+                        self.assertNotIn(mutator, source)
                     self.assertNotIn("ui_window_destroy", source)
                     self.assertNotIn("ui_window_show", source)
 

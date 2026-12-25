@@ -1264,8 +1264,9 @@ typedef struct KUA_WindowsApi
      * @brief Get the number of pages in a wxNotebook.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return Returns the non-negative current page count; returns `-1` when the handle is invalid or does not resolve
-     * to a wxNotebook.
+     * @return Returns the number of pages in the notebook (zero when empty); returns `-1` when the handle is invalid or
+     * does not resolve to a wxNotebook.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_notebook_get_page_count)(uint64_t notebook);
     /**
@@ -1290,6 +1291,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_notebook_get_page_text)(uint64_t notebook, uint32_t index,
                                          char* buffer, uint32_t capacity);
@@ -1349,6 +1351,7 @@ typedef struct KUA_WindowsApi
      * writes a C string.
      * @return Returns `1` after writing the text (truncated to fit when necessary); returns `-1` for an invalid
      * buffer/capacity, handle, native type, or calling-thread violation.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_text_ctrl_get_value)(uint64_t text_ctrl, char* buffer, uint32_t capacity);
     /**
@@ -1368,6 +1371,7 @@ typedef struct KUA_WindowsApi
      * and belong to the same editor context as the other handles in this call.
      * @return Returns `1` when checked, `0` when unchecked, and `-1` when the handle is invalid, does not resolve to a
      * wxCheckBox, or is called from the wrong thread.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_check_box_get_value)(uint64_t check_box);
     /**
@@ -1389,11 +1393,12 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_choice_clear)(uint64_t choice);
     /**
-     * @brief Return the item count, or -1 for an invalid handle/type or count overflow.
+     * @brief Return the number of items in a wxChoice.
      * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
-     * represented.
+     * @return Returns the number of available choices, including zero when empty; returns `-1` for an invalid handle,
+     * a non-wxChoice window, a count overflow, or a call off the GUI thread.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_choice_get_count)(uint64_t choice);
     /**
@@ -1412,6 +1417,7 @@ typedef struct KUA_WindowsApi
      * belong to the same editor context as the other handles in this call.
      * @return Returns the selected zero-based index; returns `-1` when no item is selected or the handle is invalid, is
      * not a wxChoice, or is accessed from the wrong thread.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_choice_get_selection)(uint64_t choice);
     /**
@@ -1425,6 +1431,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_choice_get_string_selection)(uint64_t choice,
                                               char* buffer, uint32_t capacity);
@@ -1516,6 +1523,7 @@ typedef struct KUA_WindowsApi
      * belong to the same editor context as the other handles in this call.
      * @return Returns the selected zero-based page index; returns `wxNOT_FOUND` (`-1`) when no page is selected or the
      * handle is invalid/not a wxNotebook.
+     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_notebook_get_selection)(uint64_t notebook);
     /**
