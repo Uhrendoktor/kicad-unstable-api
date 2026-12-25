@@ -614,7 +614,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn("passed through unchanged", normalized)
                 self.assertIn("not an aui docking layer index", normalized)
                 self.assertIn("kiCad ignores ids unknown to that view".lower(), normalized)
-                self.assertIn(f"{flag} is not `0` or `1`", normalized)
+                self.assertIn(f"when `{flag}` is not `0` or `1`", normalized)
                 self.assertIn(f"view->{native_setter}(layer,", implementation)
                 self.assertIn("KiCad intentionally ignores unknown layer IDs in this void setter.", implementation)
                 index_line = next(line for line in reference.splitlines() if f"host->graphics->{field}" in line)
