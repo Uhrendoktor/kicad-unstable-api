@@ -42,6 +42,7 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <utility>
 #include <unordered_map>
 #include <vector>
 
@@ -90,11 +91,8 @@ struct FallbackDestroyVerifier final : wxTimer
         const bool panel_destroyed = panel.get() == nullptr;
         const bool borrowed_parent_alive_after = host_parent.get() != nullptr;
         const bool timed_out = poll_attempts >= 40;
-        if (!panel_destroyed && borrowed_parent_alive_after && !timed_out)
-        {
-            StartOnce(10);
+        if (!panel_destroyed && borrowed_parent_alive_after && !timed_out && StartOnce(10))
             return;
-        }
 
         char details[384]{};
         std::snprintf(details, sizeof(details),
