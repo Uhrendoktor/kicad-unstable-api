@@ -89,5 +89,58 @@ class NativeDocumentOperationsProposalTests(unittest.TestCase):
                 self.assertIn(phrase, latest)
 
 
+    def test_latest_upstream_delta_does_not_change_pcb_commit_boundary(self) -> None:
+        latest = self.document.split(
+            "## Latest PCB transaction / commit-boundary re-verification — b720909", 1
+        )[1]
+
+        for phrase in (
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "10 commits / 22 changed paths",
+            "CheckItemCollisions",
+            "pcbnew/pcb_marker.cpp",
+            "does **not** change pcbnew/board_commit.cpp",
+            "qa/tests/pcbnew/test_board_commit.cpp",
+            "pcbnew/generators/pcb_via_stack.h",
+            "BOARD_COMMIT::Push() generator cleanup",
+            "PCB_VIA_STACK::RequiresMembers()",
+            "native board-commit QA cases",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
+    def test_collision_query_is_not_a_pcb_transaction_endpoint(self) -> None:
+        latest = self.document.split(
+            "## Latest PCB transaction / commit-boundary re-verification — b720909", 1
+        )[1]
+
+        for phrase in (
+            "process-wide board API-server handler",
+            "DRC/model geometry query",
+            "not a BOARD_COMMIT operation",
+            "PCB KIFACE in-process transaction endpoint",
+            "do not add an editor/document transaction service",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
+    def test_latest_transaction_audit_remains_source_only_and_unaccepted(self) -> None:
+        latest = self.document.split(
+            "## Latest PCB transaction / commit-boundary re-verification — b720909", 1
+        )[1]
+
+        for phrase in (
+            "source-only re-verification",
+            "does not claim that KUA has built or live-tested KiCad master",
+            "adds no KUA API or runtime behavior",
+            "changes no root #3 or consumer #31 acceptance checkbox",
+            "PCB commit/undo and native move handoff requirements remain open",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
+
 if __name__ == "__main__":
     unittest.main()
