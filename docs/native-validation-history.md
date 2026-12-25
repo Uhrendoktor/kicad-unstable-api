@@ -101,3 +101,68 @@ runner stops the editor with SIGTERM after `native-ui-ready`; it does not exerci
 process-level `KIFACE_PROXY::OnKifaceEnd`. Keep a dedicated graceful application-exit test in the
 remaining lifecycle validation scope.
 
+
+
+## Current wxWidgets 3.4 candidate — AUI preset acceptance remains open (2026-12-25)
+
+This section records the current candidate KiCad source/package validation separately from the older historical AUI success above. The older smoke used KiCad source `b7066f886375b186ca8fa469de3a6382f6bba400` and wxWidgets 3.2; it does **not** establish compatibility with the current candidate wxWidgets 3.4 runtime.
+
+### Runtime/build alignment now demonstrated
+
+PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149) pins KiCad source `984d9ebb915cfca766b15527c391174a8afaab23` and nightly package `202612241626+984d9ebb91~194~ubuntu26.04.1`.
+
+On exact-source run [#51705562395](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51705562395):
+
+- The wxWidgets 3.4.0 development packages were built from the matching KiCad PPA wxWidgets 3.4 source and installed beside the exact nightly runtime.
+- The exporter reported matching wxWidgets 3.4 metadata; the original packaged Eeschema/PCB KIFACE preflight passed.
+- Both KUA production KIFACE proxies compiled against the wx 3.4 headers and matching packaged GAL. The proxy import check found no remaining wxWidgets 3.2-only `WXReservedEvtHandler1` import.
+- The smoke extension built and its dynamic dependencies selected wxWidgets 3.4, not 3.2.
+- Eeschema started, KUA initialized, and the upstream shared-screen issue10926 control fixture reported all seven expected sheet-instance paths.
+- The selection/document smoke passed. In particular, `selection_mutation=1` is a passing subtest, not a failure.
+
+These results isolate the remaining red condition from the earlier 3.2-header/3.4-runtime loader mismatch. They are necessary build/runtime checks, not whole-editor acceptance.
+
+### Exact-source failure: Eeschema AUI DEFAULT preset after CENTER
+
+The same run reached the Eeschema AUI preset group and failed with `default=0` and the dependent `advanced=0`. The logged AUI record showed:
+
+- toolbar preset and toolbar-preservation checks passed;
+- redock and redock-to-center checks passed;
+- center, maximize/restore, icon set/clear and serialization checks passed;
+- the aggregate default-preset assertion failed because the copied pane details did not show the expected non-toolbar/caption/border/close-button combination.
+
+The observed dock-state sequence was:
+
+| Stage | Direction | Layer | Row | Position |
+|---|---:|---:|---:|---:|
+| Redocked pane | 3 | 2 | 3 | 0 |
+| Center pane after manager update | 4 (center) | 0 | 0 | 1 |
+
+The original aggregate smoke result did not record the individual return codes or all pane properties after the final DEFAULT/update/read sequence. The position-1 center-pane value is relevant evidence, but **it is not by itself proof of the cause**. wxWidgets 3.4 has a stricter center-pane validity check than 3.2, and its `DefaultPane()` implementation is conditional on native validity. However, the current observation does not yet distinguish a native no-op from a KUA lookup/update/read issue or a copied-details mismatch.
+
+An important API detail: `wxAuiPaneInfo::DefaultPane()` returns a `wxAuiPaneInfo&`, not a success boolean. KUA's wrapper return value indicates that it resolved the pane and called the method; it does not prove that wx accepted or applied the default state.
+
+Because the Eeschema AUI group fails first, the smoke harness stops before the remaining editor run and later diagnostic/graceful-shutdown validation. Do not claim paired Eeschema/PCB full smoke or graceful KIFACE shutdown from this run.
+
+### Instrumented rerun
+
+On 2026-12-25 the owner pushed instrumentation-only changes to PR #149 head `3b117b9f6badeb669bc6a65033c5327390d1bdf6`. The smoke record now captures:
+
+- CENTER and DEFAULT operation/update/read return values;
+- CENTER pane toolbar/caption/border/close flags and dock coordinates before DEFAULT;
+- DEFAULT pane toolbar/caption/border/close flags and dock coordinates after update/read.
+
+The first PR-event run on that head is [#51760474543](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51760474543). At the 2026-12-25 09:09 UTC snapshot:
+- the pinned changed-line formatter gate failed on Ubuntu, Windows and macOS;
+- Sway graceful-close passed;
+- the exact-source job was still installing Linux prerequisites and had not yet reached the wx build or instrumented AUI test.
+
+The failed formatter checks prevent interpreting this as a completed PR validation. The exact-source result on head `3b117b9f...` must be read only after that job reaches a terminal state. Do not transplant a speculative DEFAULT-pane workaround or relax the assertion until the instrumented values identify which layer failed.
+
+### Candidate workaround status and merge gates
+
+PR [#163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) contains a candidate that applies the public wxAuiPaneInfo fluent setters to reproduce the DEFAULT flags while preserving the manager-normalized center coordinates. Its adapter/ABI and Sway checks passed, but its exact-source job was skipped; it has **not** been validated against the wxWidgets 3.4 live editor. Treat it as a candidate, not an accepted fix.
+
+PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) shares the same exact-source smoke harness and remains gated behind #149. Its earlier failed live run did not exercise the C++ parent-lifecycle acceptance because it stopped before KUA initialization under the old wx build/runtime mismatch; the current AUI failure still prevents the later paired lifecycle and shutdown gates from being accepted.
+
+**Current conclusion:** wxWidgets 3.4 build/runtime alignment and the shared-screen sheet-path control have passed on the candidate pin. The AUI DEFAULT-after-CENTER behavior, subsequent PCB smoke, diagnostic validation and graceful KIFACE shutdown remain unaccepted. No related root capability should be marked complete from this partial run.
