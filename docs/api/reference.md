@@ -121,8 +121,8 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->graphics->ui_view_to_world` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
-| `host->graphics->ui_view_to_screen` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
+| `host->graphics->ui_view_to_world` | Returns `1` after writing both world-coordinate outputs; returns `-1` for NULL output pointers, `absolute` other than `0`/`1`, non-finite screen inputs or transformed world outputs, an unavailable/stale view, or a GUI-thread violation. Output pointers are unchanged on `-1`; this member does not use `0`. |
+| `host->graphics->ui_view_to_screen` | Returns `1` after writing both screen-coordinate outputs; returns `-1` for NULL output pointers, `absolute` other than `0`/`1`, non-finite world inputs or transformed screen outputs, an unavailable/stale view, or a GUI-thread violation. Output pointers are unchanged on `-1`; this member does not use `0`. |
 
 ### Document identity returning a UTF-8 byte length or `-1`
 
@@ -546,8 +546,8 @@ The `layer` arguments to `ui_view_set_layer_visible` and `ui_view_set_layer_disp
 
 | Function | Contract |
 |---|---|
-| `host->graphics->ui_view_to_world` | Convert screen pixels to world IU; `absolute` selects point vs vector transform. |
-| `host->graphics->ui_view_to_screen` | Convert world IU to screen pixels; `absolute` selects point vs vector transform. |
+| `host->graphics->ui_view_to_world` | Transform finite input `screen_x`/`screen_y` canvas pixels to output `world_x`/`world_y` coordinates in IU. `absolute` must be exactly `1` for a point (translation included) or `0` for a direction vector (translation excluded). |
+| `host->graphics->ui_view_to_screen` | Transform finite input `world_x`/`world_y` coordinates in IU to output `screen_x`/`screen_y` canvas pixels. `absolute` must be exactly `1` for a point (translation included) or `0` for a direction vector (translation excluded). |
 | `host->graphics->ui_view_get_scale` | Read native GAL VIEW scale. |
 | `host->graphics->ui_view_get_center` | Read native GAL VIEW center in IU. |
 | `host->graphics->ui_view_get_screen_pixel_size` | Read GAL canvas pixel dimensions. |
