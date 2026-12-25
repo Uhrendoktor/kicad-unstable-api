@@ -270,3 +270,77 @@ PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) was an ear
 This predecessor failure was superseded by [PR #195](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195). Its earlier exact-source run [#51801880167](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51801880167) on head `f887dd1acae8eaa8406a08be7529e20d5dfdd76d` passed both production proxy builds, wxWidgets import validation, live Eeschema/PCB C++ panel/button lifecycle, borrowed-parent teardown, the pre-close fallback Destroy()/weakref probe, native diagnostics and graceful KIFACE shutdown. PR #195 then advanced to tested head `d285b31f230a4f0e730b853993e284aa7a1d38e3`; exact-source run [#51805407024](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51805407024) on that head is terminal success across Ubuntu, Windows, macOS, Sway and exact-source. Both production proxies compiled; the C++ lifecycle example loaded in Eeschema and PCB Editor; panel/button interaction, borrowed-parent teardown, fallback Destroy()/weakref checks while the host parent remained live, diagnostics and graceful KIFACE shutdown passed. Eeschema Symbol Editor lifecycle records also passed. This result is valid for tested head `d285b31` only; it does not validate any later branch head. At the original validation snapshot, PR #195 targeted base `00acabd609f4c4f72eee8698df0c6c528fe519b0`, while `main` was at `2be094d37abe8d290fced1a5dfb6f9ad5fbb9cc3`. A follow-up status check on 2026-12-25 confirms PR #195 remains open with the same base commit and tested head `d285b31f230a4f0e730b853993e284aa7a1d38e3`, while current `main` has advanced to `3064d37e82f4afd1e75d2e8a2b03598053b879e0`. The successful [PR-event run #51805407024](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51805407024) therefore validates that recorded head, not integration against current `main`. Before merge, the owner-maintained feature branch must synchronize with current `main` and rerun the full PR and exact-source gates on its final head; this documentation update does not modify that branch. The original #144 compiler failure remains historical and is not an outstanding current gate.
 
 At the time of the PR #144 attempt, the missing acceptance conditions were an observed `wxWindow::Destroy()` result, a deferred `wxWeakRef<wxPanel>`-null check, and a synthetic fallback parent liveness check kept distinct from the borrowed editor parent. Those conditions were subsequently implemented and exercised by PR #195 as documented above. The portable checks from the failed #144 attempt did not compensate for its missing compile/live-editor result.
+
+
+## C11 child-panel shutdown ordering and cross-probe source audit — 2026-12-25
+
+### C11 sample lifecycle correction
+
+PR [#270](https://github.com/Uhrendoktor/kicad-unstable-api/pull/270) merged as
+[`e98d627444d9246727796d8d87f03c0c4b4568c3`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/e98d627444d9246727796d8d87f03c0c4b4568c3).
+It corrects the shutdown ordering in the C11 `notebook-pages`, `sizer-layout`
+and `window-controls` examples:
+
+- Normal `on_editor_reset` calls the shared `destroy_panel()` path while the
+  editor window API is still available. That path unregisters the window
+  observer before destroying the extension-owned panel.
+- The editor-root `KUA_UI_WINDOW_DESTROYING` callback invalidates only the
+  copied observer/panel handle fields for that root. It does not call another
+  KUA UI function on a window already in destruction.
+- Final `shutdown_extension` clears extension-local state only. It does not
+  attempt panel destruction, unobserve, or any other KUA UI operation after
+  normal callbacks have been disabled.
+
+The new
+[`tests/test_c11_sample_shutdown_lifecycle.py`](../tests/test_c11_sample_shutdown_lifecycle.py)
+checks all three samples for this ordering, the reset/frame-destroy/shutdown
+split, observer registration before panel creation, and matching README
+lifecycle documentation.
+
+Final-head PR run
+[#51832423125](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51832423125)
+passed on PR head `c8296fc58fd5732662ca96f985f8a8c665bd10a0`. The Ubuntu,
+Windows and macOS jobs each passed the pinned changed-range formatter,
+KIFACE-vtable check, configure/build, adapter/ABI checks and installer tests;
+the Ubuntu job log records 219 Python tests passing. The Sway graceful-close
+and plugin test job also passed. The exact-source KiCad nightly/live-editor
+job was **skipped by scope**. Post-merge main run
+[#51832653726](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51832653726)
+passed the Ubuntu/Windows/macOS, Sway and cleanup jobs; exact-source and
+standalone formatting were likewise skipped for the example-only merge.
+
+**Evidence boundary:** this validates the portable sample lifecycle contract
+and its regression checks. It is not a new KUA ABI capability and does not
+prove that these three example modules were loaded or exercised in a pinned
+production Eeschema/PCB Editor run.
+
+### Cross-probe transport source audit
+
+PR [#271](https://github.com/Uhrendoktor/kicad-unstable-api/pull/271)
+merged its source-only re-verification in
+[`e375be14fd3829e442e452834941db66ed14254e`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/e375be14fd3829e442e452834941db66ed14254e).
+The current contract and source references are in the
+[native cross-probe proposal](native-cross-probe-proposal.md).
+
+The audit distinguishes transport/request success from remote highlight
+application: the standalone client checks the outer API response status, while
+the project-manager KIWAY mail path does not return the receiving handler's
+typed status to the sender. The native one-net highlight/empty-clear proposal
+therefore describes transport-level success only. No KUA cross-probe operation
+or paired live-editor acceptance is claimed by this documentation merge.
+
+A subsequent upstream source-tip check found KiCad master at
+[`f1071ac5732b8f95982ed0d2360ede483bc5fa6c`](https://github.com/KiCad/kicad-source-mirror/commit/f1071ac5732b8f95982ed0d2360ede483bc5fa6c),
+one commit beyond the `0ddb26684c89ade26b0667bcb0920ddc01bd20d7` tip used
+by PR #271. The one-commit comparison
+[0ddb266...f1071ac](https://github.com/KiCad/kicad-source-mirror/compare/0ddb26684c89ade26b0667bcb0920ddc01bd20d7...f1071ac5732b8f95982ed0d2360ede483bc5fa6c)
+contains six files, all in PCB generator/board-commit cleanup and QA. It
+does not touch the cross-probe senders, receivers, generated protobuf schema
+or cross-probe client. The PR #271 transport-result conclusions are therefore
+unchanged by this upstream delta.
+
+**Evidence boundary:** the latest-master check is source-only. The accepted
+KUA production build pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`; no newer KiCad source was built
+or run as part of this audit. PR #145 remains the owner-controlled implementation
+and paired live-editor validation path.
