@@ -71,6 +71,41 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
         self.assertIn("watch->detached_menu = replacement_menu", source)
         self.assertIn("show_popup_menu", source)
 
+    def test_popup_handle_is_tracked_and_invalidated_safely(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        watch = re.search(
+            r"typedef struct MenuPresentationWatch\s*\{([\s\S]*?)\} MenuPresentationWatch\s*;",
+            source,
+        )
+        self.assertIsNotNone(watch)
+        for field in ("generation", "popup_menu", "popup_active", "reset_pending"):
+            with self.subTest(field=field):
+                self.assertRegex(watch.group(1), rf"\b{field}\b")
+
+        tracked = source.index("watch->popup_menu = popup_menu;")
+        active = source.index("watch->popup_active = 1;", tracked)
+        popup = source.index("ui_menu_popup(watch->editor_frame, popup_menu, -1, -1)", active)
+        generation_guard = source.index(
+            "if (!watch->active || watch->generation != watch_generation || watch->popup_menu != popup_menu)",
+            popup,
+        )
+        post_return_destroy = source.index("destroy_popup_menu(watch)", generation_guard)
+        self.assertLess(tracked, active)
+        self.assertLess(active, popup)
+        self.assertLess(popup, generation_guard)
+        self.assertLess(generation_guard, post_return_destroy)
+
+    def test_editor_reset_is_deferred_while_popup_loop_is_active(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        stop_watch = source[source.index("static int stop_watch"):source.index("static void show_popup_menu")]
+        reset = source[source.index("static void on_editor_reset"):source.index("static void shutdown_extension")]
+        popup = source[source.index("static void show_popup_menu"):source.index("static void on_window_event")]
+        self.assertIn("if (watch->popup_active)", stop_watch)
+        self.assertIn("watch->reset_pending = 1;", stop_watch)
+        self.assertIn("watch->reset_pending = 1;", reset)
+        self.assertIn("if (watch->reset_pending)", popup)
+        self.assertIn("if (!watch->active || watch->generation != watch_generation", popup)
+
     def test_failure_and_lifecycle_cleanup_are_documented(self) -> None:
         source = EXAMPLE.read_text(encoding="utf-8")
         readme = README.read_text(encoding="utf-8")
