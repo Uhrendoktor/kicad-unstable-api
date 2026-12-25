@@ -600,3 +600,52 @@ production pin, capability status, root #3 or consumer #31 checkbox changed.
 PR [#300](https://github.com/Uhrendoktor/kicad-unstable-api/pull/300) was
 closed by its owner as superseded by #302. Its unique regression test was not
 ported; no change from that duplicate branch was merged.
+
+## Current-master library-browser/provider source audit — 2026-12-25
+
+PR [#306](https://github.com/Uhrendoktor/kicad-unstable-api/pull/306) merged as
+[`815cf276368de17b5817e23595b93bf0308033fb`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/815cf276368de17b5817e23595b93bf0308033fb).
+It refreshes `docs/library-browser-provider-proposal.md` against KiCad master
+`d51e9b12d9b4faa595033c7013ee7b1300b05f2f`; the accepted KUA production
+source pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The upstream compare from `0ddb26684c89ade26b0667bcb0920ddc01bd20d7` to
+`d51e9b` contains three commits / 33 changed paths, none touching the native
+library tree/model adapters, library API handler/protobuf, Eeschema symbol
+chooser/tree/preview, PCB footprint chooser/tree, or design-block chooser
+provider sources. The library API handler continues to register
+`GetLibraryItems`, `GetLibraryStatuses`, `ReloadLibrary` and
+`GetItemsFromLibrary`; the design-block dispatcher registers native
+library-table management operations. The protobuf `SearchLibraries` message
+remains declared but has no `registerHandler<SearchLibraries>` and no handler
+implementation. A message declaration is not a callable native command.
+
+The exported `LIB_TREE_ITEM` remains a C++ metadata mix-in exposing native
+C++ types; it does not own provider registration, model lifetime or provider
+unregistration. The native `LIB_TREE_MODEL_ADAPTER`, `LIB_TREE`,
+symbol/footprint chooser and design-block tree/chooser classes still lack an
+extension-facing provider callback table. The separate footprint preview
+base remains a C++ preview seam, not a provider registry.
+
+KiCad must own an authoritative provider registry, chooser/search/tree
+presentation, preview/action lifecycle and multi-provider/project/editor
+cleanup. KUA may bridge this only with opaque handles and copied values once a
+stable host-side provider contract exists. Do not equate library-table CRUD,
+native IO-format plugins or configured-LIB_ID placement with extension-owned
+browser-provider registration.
+
+PR-event run
+[#51857057118](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51857057118)
+passed Ubuntu, Windows, macOS and Sway after retrying a Windows-only HTTP 503
+from `verify_kiface_abi.py` (the pinned source fetch had returned
+`Backend.max_conn reached`; the retry completed ABI verification, CMake
+build, adapter checks and 281 Python tests). No proposal or implementation
+change was made to address the transient 503. Post-merge main run
+[#51857775513](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51857775513)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source and standalone
+formatting jobs skipped by the docs/test-only scope.
+
+This audit remains consumer scope #31 section 2, not a root #3 capability
+gate. It adds no KUA operation/ABI/runtime and changes no root or consumer
+acceptance checkbox. Current main is
+`815cf276368de17b5817e23595b93bf0308033fb`.
