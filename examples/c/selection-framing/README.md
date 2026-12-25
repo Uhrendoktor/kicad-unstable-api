@@ -26,6 +26,8 @@ The persistent KUA menu uses indexed insertion without changing its visible orde
 
 The sample demonstrates the owned submenu path with `ui_menu_append_submenu`; the parent menu owns the child after success. It also demonstrates indexed submenu insertion and immediately deletes that second submenu, returning it to caller ownership before destroying it. A temporary top-level menu is appended to the menu bar, removed to return ownership, and destroyed before the persistent indexed insertion, so both append and insert contracts are exercised without leaving extra visible entries.
 
+The temporary top-level menu is recorded in the frame watch immediately after append. If setup fails before detach and destroy complete, watch shutdown retries cleanup while retaining the frame observer; the frame-destroying callback only clears copied handles and leaves native child teardown to the parent.
+
 The menu snapshot is read-only and describes the extension-owned command
 after creation; it does not expose a native `wxMenuItem*` or submenu pointer.
 The framing operation changes only the active editor view. It does not select
