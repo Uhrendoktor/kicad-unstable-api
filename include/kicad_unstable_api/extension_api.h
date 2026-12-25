@@ -1661,6 +1661,7 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_delete)(uint64_t menu, int32_t id);
     /**
@@ -1738,6 +1739,7 @@ typedef struct KUA_MenusApi
      * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenuBar::Insert() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_bar_insert)(uint64_t menu_bar, uint32_t index, uint64_t menu, const char* title);
     /**
@@ -1921,6 +1923,7 @@ typedef struct KUA_MenusApi
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1`
      * for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_insert_submenu)(uint64_t parent_menu, uint32_t index, uint64_t submenu, int32_t id,
                                       const char* label, const char* help);
