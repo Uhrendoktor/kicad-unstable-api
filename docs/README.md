@@ -40,6 +40,7 @@ on any operation.
 
 | Area | Document |
 | --- | --- |
+| Remaining integration gates, ownership and acceptance evidence | [Outstanding native integration gates](native-integration-gates.md) |
 | Typed action dispatch, toolbar services and native tool execution | [Native tool dispatch proposal](native-tool-dispatch-proposal.md) |
 | KIFACE request forwarding and the limits of the existing request hook | [KIFACE API request boundary](native-kiface-api-request-boundary.md) |
 | Document, object, field, hierarchy, project, commit and analysis operations | [Native document operations](native-document-operations-proposal.md) |
