@@ -418,7 +418,8 @@ static void inspect_aui_editor(const KUA_EditorContext* context)
 
     state->secondary_panel = 0;
     state->active = 1;
-    log_message(1, "aui-pane-profile: native pane operations demonstrated; primary pane remains until reset/frame teardown");
+    log_message(
+        1, "aui-pane-profile: native pane operations demonstrated; primary pane remains until reset/frame teardown");
     return;
 
 failed:
