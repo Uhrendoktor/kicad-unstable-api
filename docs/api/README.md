@@ -28,6 +28,8 @@ read-only enumeration of native action descriptors through the Editor capability
 dispatch commands or mutate native toolbars. The [C11 sheet-path example](../../examples/c/schematic-sheet-paths/README.md)
 demonstrates count plus indexed path lookup and retains no sheet pointers or durable indexes.
 
+The [C11 AUI pane profile example](../../examples/c/aui-pane-profile/README.md) demonstrates how an extension can add and configure its own panes through the editor frame's existing AUI manager. It covers copied pane-state/details snapshots, docking and size changes, same-manager perspective round-trips, native presets and caller-owned icons. AUI layout is shared frame state: do not persist or replay a full manager perspective across unrelated KiCad frames/builds, never uninitialize the borrowed manager, and detach extension-owned panes before destroying their windows.
+
 ## C++ and wxWidgets
 
 C++ extensions use the same KUA C capability ABI for KiCad functionality. The

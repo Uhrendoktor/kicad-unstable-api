@@ -511,5 +511,28 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn("kua_add_extension", cmake)
         self.assertIn("SOURCES selection_identity_inspector.c", cmake)
         self.assertNotIn("EDA_ITEM*", source)
+
+    def test_aui_pane_profile_example_is_linked_and_documents_shared_manager_boundaries(self) -> None:
+        guide = GUIDE.read_text(encoding="utf-8")
+        catalogue = (ROOT / "docs" / "api-capability-catalog.md").read_text(encoding="utf-8")
+        example_path = "examples/c/aui-pane-profile/README.md"
+        example = ROOT / example_path
+        example_readme = example.read_text(encoding="utf-8")
+        cmake = (ROOT / "examples" / "c" / "CMakeLists.txt").read_text(encoding="utf-8")
+
+        self.assertIn("../../" + example_path, guide)
+        self.assertIn("../" + example_path, catalogue)
+        self.assertIn("add_subdirectory(aui-pane-profile)", cmake)
+        for phrase in (
+            "wxAuiManager",
+            "same manager",
+            "not a request to restore persisted data",
+            "do not persist or replay",
+            "detaches the pane before destroying its panel",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase.lower(), (example_readme + guide + catalogue).lower())
+
+
 if __name__ == "__main__":
     unittest.main()
