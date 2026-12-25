@@ -1121,6 +1121,7 @@ typedef struct KUA_WindowsApi
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the native operation succeeds, `0` when wxWindow::Destroy() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_destroy)(uint64_t window);
     /**
@@ -1131,6 +1132,7 @@ typedef struct KUA_WindowsApi
      * operation documents a stricter convention.
      * @return Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no
      * visibility-state change), and `-1` when the window handle is invalid/stale.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_show)(uint64_t window, int32_t show);
     /**
@@ -1169,6 +1171,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_set_text)(uint64_t window, const char* text);
     /**
@@ -1347,6 +1350,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_text_ctrl_set_value)(uint64_t text_ctrl, const char* value);
     /**
@@ -1360,6 +1364,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` after writing the text (truncated to fit when necessary); returns `-1` for an invalid
      * buffer/capacity, handle, native type, or calling-thread violation.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_text_ctrl_get_value)(uint64_t text_ctrl, char* buffer, uint32_t capacity);
     /**
@@ -1371,6 +1376,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_check_box_set_value)(uint64_t check_box, int32_t checked);
     /**
@@ -1380,6 +1386,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when checked, `0` when unchecked, and `-1` when the handle is invalid, does not resolve to a
      * wxCheckBox, or is called from the wrong thread.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_check_box_get_value)(uint64_t check_box);
     /**
@@ -1389,6 +1396,7 @@ typedef struct KUA_WindowsApi
      * @param item UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when wxChoice::Append accepts the item; returns `-1` for an invalid item string, handle,
      * native type, or calling-thread violation.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_append)(uint64_t choice, const char* item);
     /**
@@ -1398,6 +1406,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_clear)(uint64_t choice);
     /**
@@ -1407,6 +1416,7 @@ typedef struct KUA_WindowsApi
      * @return Returns the number of available choices, including zero when empty; returns `-1` for an invalid handle,
      * a non-wxChoice window, a count overflow, or a call off the GUI thread.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_get_count)(uint64_t choice);
     /**
@@ -1417,6 +1427,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_set_selection)(uint64_t choice, int32_t selection);
     /**
@@ -1426,6 +1437,7 @@ typedef struct KUA_WindowsApi
      * @return Returns the selected zero-based index; returns `-1` when no item is selected or the handle is invalid, is
      * not a wxChoice, or is accessed from the wrong thread.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_get_selection)(uint64_t choice);
     /**
@@ -1440,6 +1452,7 @@ typedef struct KUA_WindowsApi
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_get_string_selection)(uint64_t choice,
                                               char* buffer, uint32_t capacity);
@@ -1452,6 +1465,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_enable)(uint64_t window, int32_t enabled);
     /**
@@ -1461,6 +1475,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_raise)(uint64_t window);
     /**
@@ -1470,6 +1485,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_set_focus)(uint64_t window);
     /**
@@ -1481,6 +1497,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
     /**
@@ -1492,6 +1509,7 @@ typedef struct KUA_WindowsApi
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
      * non-finite native results.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_get_size)(uint64_t window, int32_t* width, int32_t* height);
     /**
@@ -1503,6 +1521,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
     /**
@@ -1514,6 +1533,7 @@ typedef struct KUA_WindowsApi
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
      * non-finite native results.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_get_position)(uint64_t window, int32_t* x, int32_t* y);
     /**
