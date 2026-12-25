@@ -579,6 +579,112 @@ const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& 
 #endif
 }
 
+#if !defined(KUA_BUILD_EDITOR_PCB)
+bool resolve_document_sheet_context(EDA_DRAW_FRAME* draw_frame, const std::string& document_uuid,
+                                    const char* sheet_path, SCH_SCREEN** screen_out, SCH_SHEET** sheet_out)
+{
+    if (!draw_frame || document_uuid.empty() || !sheet_path || sheet_path[0] == '\0' || !screen_out || !sheet_out)
+        return false;
+
+    auto* active_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    auto* schematic = active_screen ? static_cast<SCHEMATIC*>(active_screen->GetParent()) : nullptr;
+    if (!schematic)
+        return false;
+
+    const SCH_SHEET_PATH& current_path = schematic->CurrentSheet();
+    if (current_path.empty())
+        return false;
+
+    SCH_SHEET* root_sheet = current_path.at(0);
+    if (!root_sheet || root_sheet->m_Uuid.AsStdString() != document_uuid)
+        return false;
+
+    const wxString requested_text = wxString::FromUTF8(sheet_path);
+    const KIID_PATH requested_path(requested_text);
+    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path ||
+        !schematic_path_belongs_to_document(requested_path, document_uuid))
+        return false;
+
+    SCH_SCREEN* resolved_screen = root_sheet->GetScreen();
+    SCH_SHEET* resolved_sheet = root_sheet;
+    if (!resolved_screen)
+        return false;
+
+    // Follow the exact UUID components through the native sheet-symbol graph.
+    // Reject the same direct-file recursion and active-screen cycles as the
+    // document path enumerator, while allowing different paths to share screens.
+    std::unordered_set<SCH_SCREEN*> active_screens;
+    active_screens.insert(resolved_screen);
+
+    for (size_t component = 1; component < requested_path.size(); ++component) {
+        SCH_SHEET* child_sheet = nullptr;
+        for (SCH_ITEM* item : resolved_screen->Items().OfType(SCH_SHEET_T)) {
+            auto* candidate = item ? static_cast<SCH_SHEET*>(item) : nullptr;
+            if (candidate && candidate->m_Uuid == requested_path[component]) {
+                child_sheet = candidate;
+                break;
+            }
+        }
+
+        if (!child_sheet)
+            return false;
+
+        const SCH_FIELD* child_file_field = FindField(child_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        const SCH_FIELD* parent_file_field = FindField(resolved_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        if (child_file_field && parent_file_field && child_file_field->GetText() == parent_file_field->GetText())
+            return false;
+
+        SCH_SCREEN* child_screen = child_sheet->GetScreen();
+        if (!child_screen || !active_screens.insert(child_screen).second)
+            return false;
+
+        resolved_sheet = child_sheet;
+        resolved_screen = child_screen;
+    }
+
+    *screen_out = resolved_screen;
+    *sheet_out = resolved_sheet;
+    return true;
+}
+#endif
+
+const EDA_ITEM* find_document_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const std::string& document_uuid,
+                                           const char* sheet_path, const KIID& item_id, bool* scope_valid)
+{
+    if (!scope_valid)
+        return nullptr;
+
+    *scope_valid = false;
+    if (!draw_frame || !sheet_path)
+        return nullptr;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (sheet_path[0] != '\0')
+        return nullptr;
+
+    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
+    BOARD* board = pcb_frame->GetBoard();
+    if (!board || board->m_Uuid.AsStdString() != document_uuid)
+        return nullptr;
+
+    *scope_valid = true;
+    return find_board_item_by_uuid(board, item_id);
+#else
+    SCH_SCREEN* target_screen = nullptr;
+    SCH_SHEET* target_sheet = nullptr;
+    if (!resolve_document_sheet_context(draw_frame, document_uuid, sheet_path, &target_screen, &target_sheet))
+        return nullptr;
+
+    *scope_valid = true;
+    if (SCH_ITEM* item = find_schematic_item_by_uuid(target_screen, item_id))
+        return item;
+
+    // A sheet object identifies the page represented by this exact path; it
+    // is not stored in that page's screen item collection.
+    return target_sheet && target_sheet->m_Uuid == item_id ? target_sheet : nullptr;
+#endif
+}
+
 } // namespace
 
 int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
@@ -664,20 +770,11 @@ int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* doc
         actual_document_uuid != document_uuid)
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
-    if (sheet_path[0] != '\0')
+    bool scope_valid = false;
+    const EDA_ITEM* item =
+        find_document_item_by_uuid(draw_frame, actual_document_uuid, sheet_path, KIID(item_uuid_text), &scope_valid);
+    if (!scope_valid)
         return -1;
-#else
-    if (sheet_path[0] == '\0')
-        return -1;
-
-    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
-    const KIID_PATH requested_path(sheet_path_text);
-    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
-        return -1;
-#endif
-
-    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
     if (!item)
         return 0;
 
@@ -720,20 +817,11 @@ int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* do
         actual_document_uuid != document_uuid)
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
-    if (sheet_path[0] != '\0')
+bool scope_valid = false;
+    const EDA_ITEM* item =
+        find_document_item_by_uuid(draw_frame, actual_document_uuid, sheet_path, KIID(item_uuid_text), &scope_valid);
+    if (!scope_valid)
         return -1;
-#else
-    if (sheet_path[0] == '\0')
-        return -1;
-
-    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
-    const KIID_PATH requested_path(sheet_path_text);
-    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
-        return -1;
-#endif
-
-    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
     if (!item)
         return 0;
 

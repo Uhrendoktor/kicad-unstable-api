@@ -145,6 +145,31 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn(f"**Current surface:** {count} capability operations", reference)
         self.assertIn(f"documentation inventory covers {count} capability operations", guide.lower())
 
+    def test_document_item_queries_accept_explicit_non_active_sheet_paths(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        editor = typedef_struct_body(source, "KUA_EditorApi")
+        reference = REFERENCE.read_text(encoding="utf-8")
+        for field in ("ui_document_get_item_class", "ui_document_get_item_bounds"):
+            declaration = next(
+                (match for match in FUNCTION_RE.finditer(editor) if match.group(1) == field),
+                None,
+            )
+            self.assertIsNotNone(declaration, f"Missing Editor operation: {field}")
+            comment = " ".join(preceding_doxygen_comment(editor, declaration.start()).lower().replace("*", " ").split())
+            with self.subTest(operation=field):
+                self.assertIn("need not be the currently displayed sheet", comment)
+                self.assertIn("share one screen", comment)
+                self.assertIn("beneath the active root", comment)
+                index_line = next(line for line in reference.splitlines() if f"host->editor->{field}" in line)
+                self.assertTrue("non-displayed" in index_line or "not displayed" in index_line)
+                self.assertTrue("share a screen" in index_line or "share one screen" in index_line)
+
+        focus = next(
+            match for match in FUNCTION_RE.finditer(editor) if match.group(1) == "ui_document_focus_item"
+        )
+        focus_comment = preceding_doxygen_comment(editor, focus.start()).lower()
+        self.assertIn("currently displayed sheet", focus_comment)
+
     def test_new_document_and_canvas_operations_link_buildable_examples(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         examples = {

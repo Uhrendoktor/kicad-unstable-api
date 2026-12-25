@@ -43,34 +43,6 @@ must use the wxWidgets version, port/toolkit, build options and compiler/runtime
 ABI already loaded by KiCad; do not bundle a second runtime. The C++ example
 and its CMake project are in examples/cpp.
 
-Export a machine-readable configuration from the matching KiCad build before
-configuring the C++ example:
-
-```sh
-python tools/export_wx_build_config.py \
-  --wx-config "$(command -v wx-config)" \
-  --cmake-cache /path/to/kicad-build/CMakeCache.txt \
-  --compile-commands /path/to/kicad-build/compile_commands.json \
-  --output build/kua-wx-build-config.json
-
-cmake -S . -B build/wx-extension \
-  -DKUA_SMOKE_WITH_WX=ON \
-  -DKUA_WX_BUILD_CONFIG="$PWD/build/kua-wx-build-config.json"
-cmake --build build/wx-extension --target kua_cpp_wxwidgets_example
-```
-
-The exporter records wxWidgets version, selected port/toolkit configuration,
-Unicode/debug/shared mode, include directories, compile definitions/options,
-libraries and link options, plus the exact compiler path, identity/version/target,
-build mode and ABI-affecting flags extracted from KiCad's Eeschema compile command. It rejects
-a different wxWidgets include tree or C++ compiler. The CMake helper applies
-those recorded inputs to each C++ target and rejects platform, compiler,
-architecture, version or static-runtime mismatches before compiling the example.
-The generated JSON is machine-local build metadata; do not commit it. The
-wx-config executable must come from the same wxWidgets installation used by
-the target KiCad build.
-
-
 ## Python IPC plugin bootstrap
 
 The native extension ABI remains a C interface, but an IPC Python add-on can use the companion [Python bootstrap package](python-plugin-bootstrap.md) to check the installed KUA version and safely deploy native modules after host exit. The normal Python path uses `register_plugin` and `unregister_plugin`; they discover the manifest, standard KIFACE directory, and visible same-install KiCad processes. The default behavior is non-interactive and requires the add-on to ask the user to close KiCad manually. Set `prompt_for_restart=True` to show a built-in confirmation dialog, request a graceful platform-native close, wait for the captured KiCad processes, perform the transaction, and relaunch the project manager. Automatic close supports Windows, macOS, and Linux X11. On Linux Wayland, KUA supports PID-targeted Sway and Hyprland IPC; other compositors can use `wdotool` only when its active backend advertises PID matching and window-close support. Every Wayland backend requires exactly one verifiable toplevel per recorded process and refuses ambiguous multi-window processes before sending any close request. When native Wayland handling is unavailable, a verified XWayland/X11 fallback may be used; otherwise the user must close KiCad manually. This is not universal Wayland coverage, and the per-compositor runtime matrix remains an explicit validation requirement. A custom launcher can be supplied with `restart_command`.
@@ -208,7 +180,7 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 - Menus, sizers, notebook pages and AUI managers have specific transfer/borrow semantics. Read their sections in the [reference](reference.md) before destroying or reparenting them. A popup menu must be a KUA-owned detached root menu; the host retains it across the nested popup loop and releases that guard when the call returns.
 - API strings are UTF-8. Input strings are consumed during the call. For output buffers, some operations return the required byte length and truncate/NUL-terminate the supplied buffer, while others return 1/-1 and only provide a truncated NUL-terminated value.
 - Selection/document functions return copied snapshots, not durable document or object handles.
-- `ui_document_get_item_class` resolves one UUID in the matching active document and sheet, returning only its copied runtime class name through a bounded UTF-8 buffer; it does not expose a native item pointer. `ui_document_get_item_bounds` independently copies one UUID-resolved item's native bounding box in world-space IU, even when the item is not selected; it reports whether a valid native box exists and does not mutate editor state. `ui_document_focus_item` is a view-only navigation operation: it resolves an item UUID in the active document/sheet and fits its bounds without selecting it or marking the document modified.
+- `ui_document_get_item_class` resolves one UUID on an explicit full Eeschema sheet-instance path beneath the active root schematic (or on the PCB board), returning only its copied runtime class name through a bounded UTF-8 buffer; the sheet need not be currently displayed, and separate paths remain addressable when they share a screen. `ui_document_get_item_bounds` independently copies one UUID-resolved item's native bounding box in world-space IU for the same supplied path, even when the item is not selected; it reports whether a valid native box exists and does not switch sheets or mutate editor state. `ui_document_focus_item` is a view-only navigation operation: it resolves an item UUID in the active document/sheet and fits its bounds without selecting it or marking the document modified.
 - Canvas input subscription tokens are frame/canvas scoped; explicitly unsubscribe when finished. The host also revokes them when the canvas or editor frame is destroyed, when the frame begins closing, or when host shutdown starts.
 `ui_selection_observe` starts a frame-scoped wxTimer while at least one observer is active. Every 100 ms it samples the selected-item UUID/pointer set and KiCad's native last-added (primary) item. A changed snapshot emits a coalesced `KUA_UI_SELECTION_CHANGED` callback on the GUI thread; several changes in one interval may coalesce, and a change reverted before the next sample is not reported. It does not subscribe to TOOL_MANAGER message categories, classify point-selected/added/removed/cleared/property-modified events, intercept input or mutate selection. Query the existing selection count/identity functions inside the callback. The dispatcher snapshots and rechecks observer tokens so reentrant unsubscriptions take effect in the same pass. Polling stops after the last unsubscription and at the start of the editor frame's close request, before KiCad tears down document selection state. The close request revokes all frame-scoped observer tokens even if a later handler vetoes the close; extensions that keep the frame open must subscribe again. Frame destruction and KIFACE shutdown also stop the timer. Keep `user_data` alive until unobserve or close revocation and any callback already in progress has returned.
 
