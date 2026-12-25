@@ -47,10 +47,10 @@ static int32_t initialize(const KUA_HostApi* host)
 
     const KUA_WindowsApi* api = host->windows;
     if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_set_position || !api->ui_window_set_size ||
-        !api->ui_window_show || !api->ui_window_raise || !api->ui_notebook_add_page ||
-        !api->ui_notebook_insert_page || !api->ui_notebook_remove_page || !api->ui_notebook_set_selection ||
-        !api->ui_notebook_get_page || !api->ui_notebook_set_page_text || !api->ui_notebook_delete_page ||
-        !api->ui_notebook_get_page_count || !api->ui_notebook_get_selection || !api->ui_notebook_get_page_text)
+        !api->ui_window_show || !api->ui_window_raise || !api->ui_notebook_add_page || !api->ui_notebook_insert_page ||
+        !api->ui_notebook_remove_page || !api->ui_notebook_set_selection || !api->ui_notebook_get_page ||
+        !api->ui_notebook_set_page_text || !api->ui_notebook_delete_page || !api->ui_notebook_get_page_count ||
+        !api->ui_notebook_get_selection || !api->ui_notebook_get_page_text)
         return 0;
 
     g_state.host = host;
@@ -119,11 +119,9 @@ static void on_editor_window_created(const KUA_EditorContext* context)
      * panel and KUA handle alive. The same direct-child page can be appended
      * again; DeletePage later destroys that window and its registered handles.
      */
-    if (api->ui_notebook_remove_page(notebook, 0) != 1 ||
-        api->ui_notebook_get_page_count(notebook) != 1 ||
+    if (api->ui_notebook_remove_page(notebook, 0) != 1 || api->ui_notebook_get_page_count(notebook) != 1 ||
         api->ui_notebook_add_page(notebook, details_page, "Details restored", 0) != 1 ||
-        api->ui_notebook_get_page_count(notebook) != 2 ||
-        api->ui_notebook_delete_page(notebook, 1) != 1 ||
+        api->ui_notebook_get_page_count(notebook) != 2 || api->ui_notebook_delete_page(notebook, 1) != 1 ||
         api->ui_notebook_get_page_count(notebook) != 1)
         goto failed;
 
@@ -131,11 +129,9 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
 
     g_state.created = 1;
-    (void)snprintf(message, sizeof(message),
-                   "notebook-pages: ready|editor=%u|page_count=%d|selection=%d|page0=%llu|page1=%llu|label=%s",
+    (void)snprintf(message, sizeof(message), "notebook-pages: ready|editor=%u|page_count=%d|selection=%d|label=%s",
                    (unsigned int)g_state.editor_kind, (int)api->ui_notebook_get_page_count(notebook),
-                   (int)api->ui_notebook_get_selection(notebook), (unsigned long long)first_page,
-                   (unsigned long long)second_page, label);
+                   (int)api->ui_notebook_get_selection(notebook), label);
     log_message(1, message);
     return;
 
