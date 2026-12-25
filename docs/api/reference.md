@@ -134,7 +134,7 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->editor->ui_document_get_item_class` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns 0 when a well-formed UUID is not found on the supplied sheet path, without modifying the buffer. Eeschema accepts any valid full sheet-instance path beneath the active root schematic, including a non-displayed sheet; separate paths remain addressable when they share a screen. Returns -1 for invalid arguments/UUID/buffer, a mismatched document, a malformed or non-existent path beneath that root, an unavailable frame, or a calling-thread violation. |
+| `host->editor->ui_document_get_item_class` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns 0 when a well-formed UUID is not found on the supplied sheet path, without modifying the buffer. Eeschema accepts any valid full sheet-instance path beneath the active root schematic, including a non-displayed sheet; separate paths remain addressable when they share a screen. Returns -1 for invalid arguments/UUID/buffer, a mismatched document, a malformed or non-existent path beneath that root, an unavailable frame, or a calling-thread violation. Demonstrated by the [C11 selection identity inspector](../../examples/c/selection-identity-inspector/README.md). |
 
 ### Document item bounds lookup returning 1, 0 or -1
 

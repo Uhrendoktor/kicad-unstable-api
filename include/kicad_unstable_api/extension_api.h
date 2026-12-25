@@ -943,6 +943,7 @@ typedef struct KUA_EditorApi
      * UUID is not found on the supplied sheet path, without modifying the buffer. Returns -1 for invalid
      * arguments/UUID/buffer, a mismatched document, a malformed or non-existent sheet path beneath that root,
      * an unavailable frame, or a calling-thread violation.
+     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     int32_t (*ui_document_get_item_class)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                           const char* item_uuid, char* buffer, uint32_t capacity);
