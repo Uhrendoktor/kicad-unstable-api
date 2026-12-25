@@ -285,9 +285,11 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
 
     char details[768]{};
     std::snprintf(details, sizeof(details),
-                  "count=%d|default_name=%d|named_name=%d|default_values=%d|named_values=%d|"
-                  "output_guards=%d|modified_before=%d|modified_after=%d",
-                  count, names_ok ? 1 : 0, named_name_read, default_values_ok ? 1 : 0, named_values_ok ? 1 : 0,
+                  "count=%d|default_name=%d|default_name_length=%d|default_name_read=%d|default_name_text=%s|"
+                  "named_name=%d|default_values=%d|named_values=%d|output_guards=%d|"
+                  "modified_before=%d|modified_after=%d",
+                  count, names_ok ? 1 : 0, default_name_length, default_name_read, default_name,
+                  named_name_read, default_values_ok ? 1 : 0, named_values_ok ? 1 : 0,
                   output_guards_ok ? 1 : 0, modified_before, modified_after);
     record(result ? "project-netclass-ready" : "project-netclass-failed", context->editor_kind, details);
     return result;
