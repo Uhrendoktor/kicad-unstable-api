@@ -197,3 +197,36 @@ The source references in the original audit list below refer to `b7066f886375b18
 - [Native SCH_NAVIGATE_TOOL changeSheet sequence](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/tools/sch_navigate_tool.cpp#L309-L322)
 - [KUA's current read-only active sheet path implementation](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/editor_api.cpp)
 - [KUA's current single- and multi-item active-sheet scope](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/editor_api.cpp)
+
+
+## 7. Latest upstream-master re-verification (2026-12-25)
+
+The production evidence and latest upstream source are separate:
+
+- **Accepted production pin used by KUA exact-source validation:** `984d9ebb915cfca766b15527c391174a8afaab23`.
+- **Latest upstream source audited here:** [KiCad source mirror `0ddb26684c89ade26b0667bcb0920ddc01bd20d7`](https://github.com/KiCad/kicad-source-mirror/tree/0ddb26684c89ade26b0667bcb0920ddc01bd20d7), 66 commits/163 changed files beyond that accepted pin.
+
+This addendum is a source-only audit of upstream master. It does not claim that KUA has built or live-tested the newer KiCad revision; the accepted production pin remains the runtime evidence boundary.
+
+### 7.1 Upstream now has an exact-path focus-and-navigate API operation
+
+The latest source adds a typed hierarchy query and a path-aware focus command on the KIAPI server handler path:
+
+- `GetSchematicHierarchy` returns nested `SheetInstance` values containing a `path` field. The handler builds each path with `PackSheetPath` while recursively traversing the live `SCH_SHEET_PATH` hierarchy ([request/response types](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/api/proto/schematic/schematic_commands.proto#L29-L39), [path packing and hierarchy handler](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/api/api_handler_sch.cpp#L2374-L2445)).
+- The wire `SheetPath` is a canonical ordered KIID path (root first); `DocumentSpecifier.sheet_path` identifies that child-sheet instance ([base types](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/api/proto/common/types/base_types.proto#L110-L151)).
+- `FocusOnItems` accepts a `DocumentSpecifier` and one or more item KIIDs. Its schema explicitly says that, for schematics, a document with a sheet path focuses that sheet's placement of the items ([request schema](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/api/proto/common/commands/editor_commands.proto#L417-L430)).
+- The Eeschema handler unpacks the requested path, resolves it with `GetSheetPathByKIIDPath`, and verifies that the supplied items resolve on that exact sheet instance. If the target differs from the current sheet, it invokes the native `SCH_ACTIONS::changeSheet` action with the resolved `SCH_SHEET_PATH`; it then zoom-fits the supplied items ([handler](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/api/api_handler_sch.cpp#L1253-L1285), [resolver](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/api/api_sch_utils.cpp#L702-L752)). Native tests verify that an explicit path selects the correct instance and rejects items belonging to another sheet ([tests](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/qa/tests/eeschema/test_sch_api_proto.cpp#L535-L580)).
+
+This is genuine exact-instance switching when a caller supplies at least one valid item on the target sheet. It is **not** a standalone navigation operation: an empty item list is rejected, and the handler deliberately changes the viewport by fitting the item bounds. It can serve as a path-aware focus/navigation capability when those semantics are acceptable, but it does not replace a path-only `navigate_to_sheet` API.
+
+### 7.2 Why this still does not complete the KUA binding
+
+`GetSchematicHierarchy` and `FocusOnItems` are registered on the separate `KICAD_API_SERVER` handler registry. They are not handled by the narrow in-process route `KIWAY::ProcessApiRequest` → `KIFACE::HandleApiRequest` → `API_HANDLER_SCH::HandleInternalApiRequest`; that route still accepts only `GenerateNetlistRequest` for Eeschema ([request-boundary audit](native-kiface-api-request-boundary.md#7-additional-upstream-master-re-verification-2026-12-25), [current internal handler](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/api/api_handler_sch.cpp#L214-L273)). The socket/server registry path queues its requests through the wx event loop, whereas `KIWAY::ProcessApiRequest` is synchronous and does not inherit that marshalling. Treating a local API socket as the implicit KUA extension ABI is not the proposed solution.
+
+Separately, `SCH_HIERARCHY::SheetRefs/Scan` is a filesystem/text scan of sheet filenames into normalized file paths, useful for project-tree discovery but not an active-instance navigation API ([implementation](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/kicad/schematic_hierarchy.cpp#L64-L118)). The existing `MAIL_SCH_NAVIGATE_TO_SHEET` receiver still matches a filename and selects the first live hierarchy path with that screen ([receiver](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/cross-probing.cpp#L730-L755)); it remains ambiguous for repeated instances sharing one screen. The extracted `ChangeSheetFile` helper changes a sheet's backing file and is not a navigation entry point ([helper](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/eeschema/sheet.cpp#L329-L400)).
+
+### 7.3 Updated implementation choice
+
+Keep the proposed path-only KUA API and its lifecycle/visual acceptance tests. KiCad can implement it by reusing the proven frame-owned `SCH_ACTIONS::changeSheet` path after resolving the copied, full KIID path on the owning Eeschema frame and GUI thread. If a separate KUA focus operation is desired, the current `FocusOnItems` schema and resolver are a useful native precedent, but its non-empty-item and zoom-fit semantics must be preserved explicitly rather than hidden behind a name that promises only navigation.
+
+No KUA sheet-navigation API, runtime behavior, source pin or root checklist item changes in this audit.
