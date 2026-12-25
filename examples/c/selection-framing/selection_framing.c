@@ -329,7 +329,7 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     int32_t menu_item_has_submenu;
     int32_t menu_bar_count;
     uint64_t append_probe_menu;
-    uint64_t detached_probe_menu;
+    int32_t append_probe_removed;
     char menu_item_label[128];
     char menu_item_help[256];
     char menu_bar_title[64];
@@ -375,8 +375,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
     if (menu_bar_count <= 0)
         goto failed;
-    detached_probe_menu = g_host->menus->ui_menu_bar_remove(menu_bar, (uint32_t)(menu_bar_count - 1));
-    if (detached_probe_menu != append_probe_menu || g_host->menus->ui_menu_destroy(detached_probe_menu) != 1)
+    append_probe_removed = g_host->menus->ui_menu_bar_remove(menu_bar, (uint32_t)(menu_bar_count - 1));
+    if (append_probe_removed != 1 || g_host->menus->ui_menu_destroy(append_probe_menu) != 1)
         goto failed;
 
     menu = g_host->menus->ui_menu_create(frame);
