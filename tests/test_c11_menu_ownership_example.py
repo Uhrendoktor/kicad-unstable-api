@@ -78,32 +78,62 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
                 self.assertIn(f"->{name}(", source)
         self.assertIn("ui_menu_get_item_count(watch->menu)", source)
         self.assertIn("ui_menu_bar_get_menu_count(menu_bar)", source)
-        self.assertIn("int32_t append_probe_removed;", source)
-        self.assertIn("append_probe_removed != 1", source)
-        self.assertIn("ui_menu_destroy(append_probe_menu)", source)
+        self.assertIn("watch->menu_attached = 1", source)
+        self.assertIn("ui_menu_bar_remove(menu_bar, (uint32_t)watch->menu_bar_index) != 1", source)
+        self.assertIn("ui_menu_destroy(menu)", source)
         self.assertIn("!host->menus->ui_menu_delete", source)
         self.assertIn("!host->menus->ui_menu_bar_append", source)
         self.assertIn("!host->menus->ui_menu_bar_insert", source)
         self.assertIn("!host->menus->ui_menu_append_submenu", source)
         self.assertIn("!host->menus->ui_menu_insert_submenu", source)
 
-    def test_temporary_menu_bar_append_is_cleaned_on_failure(self) -> None:
+    def test_temporary_menu_bar_append_failure_uses_watch_cleanup(self) -> None:
         source = EXAMPLE.read_text(encoding="utf-8")
-        cleanup = function_body(source, "cleanup_append_probe_menu")
         created = function_body(source, "on_editor_window_created")
+        detach = function_body(source, "detach_and_destroy_menu")
 
-        self.assertIn("ui_menu_bar_get_menu(menu_bar, menu_index)", cleanup)
-        self.assertIn("ui_menu_bar_remove(menu_bar, menu_index) != 1", cleanup)
-        self.assertLess(cleanup.index("ui_menu_bar_remove"), cleanup.index("ui_menu_destroy"))
         self.assertLess(
             created.index("ui_menu_bar_get_menu_count(menu_bar)"),
-            created.index("ui_menu_bar_append("),
+            created.index("ui_menu_bar_append(menu_bar, menu"),
         )
-        self.assertIn("append_probe_attached = 1", created)
-        self.assertIn("append_probe_attached = 0", created)
+        self.assertLess(
+            created.index("watch->menu = menu;"),
+            created.index("ui_menu_bar_append(menu_bar, menu"),
+        )
+        self.assertLess(
+            created.index("watch->menu_attached = 1"),
+            created.index("ui_menu_bar_remove(menu_bar, (uint32_t)watch->menu_bar_index)"),
+        )
+        self.assertLess(
+            created.index("ui_menu_bar_remove(menu_bar, (uint32_t)watch->menu_bar_index)"),
+            created.index("ui_menu_destroy(menu)"),
+        )
+        self.assertIn("watch->menu_bar_index >= 0", detach)
+        self.assertNotIn("cleanup_append_probe_menu", source)
         failure = created[created.rfind("failed:"):]
-        self.assertIn("cleanup_append_probe_menu(", failure)
-        self.assertLess(failure.index("cleanup_append_probe_menu"), failure.index("stop_watch("))
+        self.assertIn("stop_watch(watch);", failure)
+
+    def test_temporary_menu_bar_append_is_tracked_before_failure_cleanup(self) -> None:
+        created = function_body(EXAMPLE.read_text(encoding="utf-8"), "on_editor_window_created")
+        detach = function_body(EXAMPLE.read_text(encoding="utf-8"), "detach_and_destroy_menu")
+        stop_watch = function_body(EXAMPLE.read_text(encoding="utf-8"), "stop_watch")
+
+        append = created.index("ui_menu_bar_append(menu_bar, menu")
+        self.assertLess(created.index("ui_window_observe"), append)
+        self.assertLess(created.index("watch->menu_bar = menu_bar"), append)
+        self.assertLess(created.index("watch->menu = menu"), append)
+        self.assertLess(created.index("watch->menu_bar_index = menu_bar_count"), append)
+        self.assertLess(created.index("watch->menu_attached = 1", append), created.index("ui_menu_bar_remove", append))
+        self.assertLess(created.index("ui_menu_bar_remove", append), created.index("ui_menu_destroy", append))
+        self.assertIn("watch->menu_bar_index >= 0", detach)
+        self.assertIn(
+            "ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)watch->menu_bar_index) == watch->menu",
+            detach,
+        )
+
+        retained = stop_watch.index("if (watch->menu != 0)")
+        self.assertLess(stop_watch.index("return;", retained), stop_watch.index("ui_window_unobserve"))
+        self.assertLess(stop_watch.index("return;", retained), stop_watch.index("clear_watch(watch)"))
 
     def test_example_readme_describes_the_ownership_round_trip(self) -> None:
         readme = README.read_text(encoding="utf-8")
