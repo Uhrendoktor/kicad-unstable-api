@@ -261,7 +261,19 @@ class ApiDocumentationTests(unittest.TestCase):
                 comment = source[comment_start:comment_end + 2] if comment_start >= 0 and comment_end >= 0 else ""
                 self.assertIn(f"@example {example_path}", comment)
         self.assertIn("kua::borrowed_wx_window", example_source)
-        self.assertIn(".get()", example_source)
+        self.assertIn("kua::editor_window", example_source)
+        self.assertIn("parent.get()", example_source)
+        self.assertIn("host->windows->ui_window_get_native_window", example_source)
+
+        c_header = HEADER.read_text(encoding="utf-8")
+        windows = typedef_struct_body(c_header, "KUA_WindowsApi")
+        declaration = windows.find("(*ui_window_get_native_window)")
+        self.assertGreaterEqual(declaration, 0)
+        comment = preceding_doxygen_comment(windows, declaration)
+        self.assertIn(f"@example {example_path}", comment)
+
+        cmake = (ROOT / "examples" / "cpp" / "CMakeLists.txt").read_text(encoding="utf-8")
+        self.assertIn("SOURCES wx_panel_extension.cpp", cmake)
 
     def test_canvas_input_documents_coordinates_consumption_and_lifetime(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
