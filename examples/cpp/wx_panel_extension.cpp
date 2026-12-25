@@ -199,6 +199,16 @@ void round_trip_current_selection()
     log_message(1, "KUA wxWidgets example: selection set/clear round-trip restored every item; document unchanged");
 }
 
+/**
+ * @brief Handle the example dialog's button click.
+ *
+ * @param event Native wxWidgets button event. The event is forwarded after
+ * updating the dialog title.
+ *
+ * @return No value.
+ *
+ * @example examples/cpp/wx_panel_extension.cpp
+ */
 void on_button(wxCommandEvent& event)
 {
     if (wxDialog* dialog = g_dialog.get())
@@ -233,12 +243,11 @@ void on_symbol_editor_button(wxCommandEvent& event)
 }
 
 /**
- * @brief Handle the example dialog's button click.
+ * @brief Validate the KUA capabilities needed by this example.
  *
- * @param event Native wxWidgets button event. The event is forwarded after
- * updating the dialog title.
+ * @param host Process-lifetime KUA host descriptor supplied by the loader.
  *
- * @return No value.
+ * @return Nonzero to accept the extension; zero to reject it.
  *
  * @example examples/cpp/wx_panel_extension.cpp
  */
