@@ -206,7 +206,8 @@ static int initialize(const KUA_HostApi* host)
         !host->menus->ui_menu_create || !host->menus->ui_menu_append || !host->menus->ui_menu_bar_append ||
         !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
         !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
-        !host->menus->ui_menu_unbind || !host->editor || !host->editor->ui_selection_get_count ||
+        !host->menus->ui_menu_unbind || !host->menus->ui_menu_get_item_count ||
+        !host->menus->ui_menu_get_item_details || !host->editor || !host->editor->ui_selection_get_count ||
         !host->editor->ui_selection_get_item_identity || !host->editor->ui_document_focus_items) {
         return 0;
     }
@@ -224,6 +225,14 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     uint64_t binding;
     uint64_t observer;
     uint32_t slot;
+    int32_t menu_item_count;
+    int32_t menu_item_id;
+    uint32_t menu_item_kind;
+    int32_t menu_item_enabled;
+    int32_t menu_item_checked;
+    int32_t menu_item_has_submenu;
+    char menu_item_label[128];
+    char menu_item_help[256];
     char message[192];
 
     if (!g_host || !context || !context->editor_window ||
@@ -268,6 +277,22 @@ static void on_editor_window_created(const KUA_EditorContext* context)
                                       KUA_UI_MENU_NORMAL) != 1) {
         goto failed;
     }
+
+    menu_item_count = g_host->menus->ui_menu_get_item_count(menu);
+    if (menu_item_count != 1 ||
+        g_host->menus->ui_menu_get_item_details(menu, 0, &menu_item_id, &menu_item_kind, &menu_item_enabled,
+                                                &menu_item_checked, &menu_item_has_submenu, menu_item_label,
+                                                (uint32_t)sizeof(menu_item_label), menu_item_help,
+                                                (uint32_t)sizeof(menu_item_help)) != 1 ||
+        menu_item_id != watch->command_id || menu_item_kind != KUA_UI_MENU_NORMAL || menu_item_enabled != 1 ||
+        menu_item_checked != 0 || menu_item_has_submenu != 0 || strcmp(menu_item_label, "Frame selected items") != 0 ||
+        strcmp(menu_item_help, "Fit selected items in the current editor view without changing selection") != 0) {
+        goto failed;
+    }
+
+    (void)snprintf(message, sizeof(message),
+                   "selection-framing: verified menu item count=%d, copied label/help and state", (int)menu_item_count);
+    log_message(1, message);
 
     if (g_host->menus->ui_menu_bar_append(menu_bar, menu, "KUA View") != 1)
         goto failed;
