@@ -64,6 +64,10 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         self.assertIn("--cpp-wx-example-extension", runner)
         self.assertIn("KUA_WX_LIFECYCLE_SMOKE", runner)
         self.assertIn("--require-cpp-wx-lifecycle", workflow)
+        self.assertIn(
+            "--cpp-wx-example-extension build/smoke-extension/native/extensions/kua_cpp_wxwidgets_example.so",
+            workflow,
+        )
 
     def test_pinned_wx_build_compiles_the_example_target(self) -> None:
         root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
