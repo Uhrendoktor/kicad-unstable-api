@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from kicad_unstable_api import PluginManifestError, read_plugin_manifest
+from kicad_unstable_api.manifest import _platform_extension_suffix, platform_extension_suffix
 
 
 class PluginManifestValidationTests(unittest.TestCase):
@@ -44,6 +45,33 @@ class PluginManifestValidationTests(unittest.TestCase):
 
         self.assertEqual(manifest.extension_id, "org.example.plugin")
         self.assertEqual(manifest.kua_version, "0.1.0")
+
+    def test_resolves_extensionless_module_using_current_platform_suffix(self) -> None:
+        module = self.root / "native" / f"plugin{platform_extension_suffix()}"
+        module.parent.mkdir(parents=True)
+        module.write_bytes(b"native module")
+        self.write_manifest(modules='["native/plugin"]')
+
+        manifest = read_plugin_manifest(self.manifest_path)
+
+        self.assertEqual(manifest.extension_modules, (module.resolve(),))
+
+    def test_preserves_an_explicit_module_suffix(self) -> None:
+        self.write_manifest(modules='["native/plugin.custom"]')
+
+        manifest = read_plugin_manifest(self.manifest_path, require_module_files=False)
+
+        self.assertEqual(manifest.extension_modules[0].name, "plugin.custom")
+
+    def test_platform_suffix_mapping(self) -> None:
+        cases = (
+            ("nt", "win32", ".dll"),
+            ("posix", "darwin", ".dylib"),
+            ("posix", "linux", ".so"),
+        )
+        for os_name, sys_platform, expected in cases:
+            with self.subTest(os_name=os_name, sys_platform=sys_platform):
+                self.assertEqual(_platform_extension_suffix(os_name, sys_platform), expected)
 
     def test_rejects_non_integer_or_boolean_manifest_versions(self) -> None:
         for encoded_version in ("true", "1.0", '"1"'):

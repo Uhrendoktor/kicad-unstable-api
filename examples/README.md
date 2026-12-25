@@ -34,7 +34,7 @@ cmake --build build/examples-c --config Release --parallel
 
 This configures the minimal capability client and all five C11 example subprojects. Each standalone subproject can also be configured separately; use the build commands in that example's README.
 
-The generated module and `kua-plugin.toml` manifest are placed under each target's build-tree `native/extensions/` directory. The C projects use `kua_add_extension` and generate their plugin identity header from the manifest.
+CMake copies each source `kua-plugin.toml` into the target's build directory and places the native module under its build-tree `native/extensions/` directory. The manifest uses an extensionless module path; the Python manifest reader adds the current platform suffix. The C projects use `kua_add_extension` and generate their plugin identity header from the copied manifest.
 
 ## Build the C++/wxWidgets example
 

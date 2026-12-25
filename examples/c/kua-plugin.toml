@@ -6,4 +6,4 @@ version = "0.1.0"
 manifest-version = 1
 extension-id = "org.kicad-unstable-api.examples.c-capability"
 kua-version = "0.1.0"
-extension-modules = ["native/extensions/kua_c_capability_example@KUA_MODULE_SUFFIX@"]
+extension-modules = ["native/extensions/kua_c_capability_example"]

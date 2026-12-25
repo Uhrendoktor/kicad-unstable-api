@@ -31,12 +31,14 @@ version = "1.0.0"
 manifest-version = 1
 extension-id = "org.example.my-plugin"
 kua-version = "0.1.0"
-extension-modules = ["native/extensions/my_plugin.so"]
+extension-modules = ["native/extensions/my_plugin"]
 ```
 
-Use the platform suffix in `extension-modules`: `.dll` on Windows,
-`.dylib` on macOS, or `.so` on Linux. Module paths are relative to the
-manifest and must stay inside the plugin directory. Keep `extension-id`
+When a module filename has no suffix, the manifest reader appends the current
+platform's native suffix: `.dll` on Windows, `.dylib` on macOS, or `.so` on
+Linux. An explicitly supplied suffix is preserved and must match the current
+platform. Module paths are relative to the manifest and must stay inside the
+plugin directory. Keep `extension-id`
 stable between releases. The project version is your plugin version;
 `kua-version` identifies the separate KUA proxy build that will be installed.
 

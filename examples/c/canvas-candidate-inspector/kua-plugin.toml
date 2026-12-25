@@ -6,4 +6,4 @@ version = "0.1.0"
 manifest-version = 1
 extension-id = "org.kicad-unstable-api.canvas-candidate-inspector"
 kua-version = "0.1.0"
-extension-modules = ["@KUA_EXTENSION_MODULE@"]
+extension-modules = ["native/extensions/kua_canvas_candidate_inspector"]
