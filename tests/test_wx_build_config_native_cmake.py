@@ -135,7 +135,7 @@ class NativeWxBuildConfigTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
             compiler_info = {
-                "compiler": str(compiler),
+                "compiler": str(compiler.resolve()),
                 "compiler_id": "MSVC",
                 "compiler_version": "19.43.34809",
                 "compiler_target": "AMD64",
