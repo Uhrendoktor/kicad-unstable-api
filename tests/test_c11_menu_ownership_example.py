@@ -82,6 +82,7 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("int probe_menu_attached;", source)
         self.assertIn("static int detach_and_destroy_probe_menu", source)
         self.assertIn("watch->probe_menu = append_probe_menu;", source)
+        self.assertIn("g_host->menus->ui_menu_destroy(watch->probe_menu)", source)
         self.assertIn("watch->probe_menu_attached = 1;", source)
         self.assertIn("watch->probe_menu_attached = 0;", source)
         self.assertIn("watch->probe_menu = 0;", source)
