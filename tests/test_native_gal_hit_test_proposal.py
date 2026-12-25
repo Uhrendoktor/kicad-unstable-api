@@ -35,8 +35,8 @@ class NativeGalHitTestProposalTests(unittest.TestCase):
             "include/view/view_item.h",
             "Eeschema/PCB collectors or selection-tool point-query paths",
             "per-item hidden-state representation",
-            "Same-layer painter order remains private",
-            "ordinary \\`HIDDEN\\` bit remains inaccessible",
+            "Same-layer painter/draw-priority order is not exposed as a stable per-item sort key",
+            "The ordinary `HIDDEN` bit remains private to view implementation state.",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.latest)
