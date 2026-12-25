@@ -552,9 +552,11 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
     KUA_AuiPaneState default_state{};
     const int32_t default_state_read =
         default_read > 0 ? state.host->docking->ui_aui_get_pane_state(manager, insert_panel, &default_state) : -1;
-    const bool default_preset_ok = default_read > 0 && default_details.is_toolbar == 0 &&
-                                   default_details.caption_visible == 1 && default_details.pane_border == 1 &&
-                                   default_details.close_button == 1;
+    const bool default_preset_ok =
+        default_read > 0 && default_state_read > 0 && default_details.is_toolbar == 0 &&
+        default_details.caption_visible == 1 && default_details.pane_border == 1 && default_details.close_button == 1 &&
+        default_state.direction == center_state.direction && default_state.layer == center_state.layer &&
+        default_state.row == center_state.row && default_state.position == center_state.position;
 
     const bool maximize_ok = pane_maximize_ok;
     const bool restore_ok = pane_maximize_ok;
