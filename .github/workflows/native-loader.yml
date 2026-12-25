@@ -503,8 +503,7 @@ jobs:
 
           "$RUNNER_TEMP/kua-venv/bin/python" tests/wayland_sway_smoke.py
 
-  prune-old-actions-runs:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'   cancel-unapproved-cleanup:
+  cancel-unapproved-cleanup:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[safety-stop-cleanup]')
     name: Cancel unauthorized retention cleanup
     runs-on: ubuntu-latest
@@ -532,7 +531,9 @@ jobs:
               }
             }
 
-   name: Prune merged source branches
+  prune-merged-branches:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Prune merged source branches
     runs-on: ubuntu-latest
     permissions:
       contents: write
