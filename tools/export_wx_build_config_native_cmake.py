@@ -228,6 +228,11 @@ def export_config_from_cmake(
     components = parse_components(components_value)
     arguments, compile_directory = base.load_eeschema_compile_command(compile_commands_path)
     compiler = base.compiler_metadata(arguments, compile_directory)
+    if compiler.get("compiler_id") != "MSVC":
+        raise ConfigError(
+            "The native Windows wx metadata exporter currently supports only the pinned MSVC compiler; "
+            f"found {compiler.get('compiler_id')!r}"
+        )
 
     configured_compiler = base.resolve_executable(cache["CMAKE_CXX_COMPILER"], cmake_cache_path.parent)
     if configured_compiler != compiler["compiler"]:
