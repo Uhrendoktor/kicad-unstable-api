@@ -124,8 +124,8 @@ static int add_menu_api_examples(SelectionFocusWatch* watch)
     if (g_host->menus->ui_menu_check(watch->menu, check_command_id, 1) != 1 ||
         g_host->menus->ui_menu_is_checked(watch->menu, check_command_id) != 1 ||
         g_host->menus->ui_menu_set_label(watch->menu, check_command_id, "Focus hints") != 1 ||
-        g_host->menus->ui_menu_get_label(watch->menu, check_command_id, item_label,
-                                         (uint32_t)sizeof(item_label)) != 1 ||
+        g_host->menus->ui_menu_get_label(watch->menu, check_command_id, item_label, (uint32_t)sizeof(item_label)) !=
+            1 ||
         strcmp(item_label, "Focus hints") != 0)
         return 0;
 
@@ -137,8 +137,8 @@ static int add_menu_api_examples(SelectionFocusWatch* watch)
     if (submenu == 0)
         return 0;
 
-    if (g_host->menus->ui_menu_append(submenu, submenu_command_id, "About KUA",
-                                      "Example submenu item", KUA_UI_MENU_NORMAL) != 1) {
+    if (g_host->menus->ui_menu_append(submenu, submenu_command_id, "About KUA", "Example submenu item",
+                                      KUA_UI_MENU_NORMAL) != 1) {
         (void)g_host->menus->ui_menu_destroy(submenu);
         return 0;
     }
