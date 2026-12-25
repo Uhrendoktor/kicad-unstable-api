@@ -128,7 +128,7 @@ class CppSdkDocumentationTests(unittest.TestCase):
 
         for table_name, names in operations.items():
             table_match = re.search(
-                rf"typedef struct {table_name}\\s*\\{{([\\s\\S]*?)\\}}\\s*{table_name}\\s*;",
+                rf"typedef struct {table_name}\s*\{{([\s\S]*?)\}}\s*{table_name}\s*;",
                 api,
             )
             self.assertIsNotNone(table_match, f"Missing {table_name}")
@@ -136,7 +136,7 @@ class CppSdkDocumentationTests(unittest.TestCase):
             for name in names:
                 with self.subTest(operation=name):
                     operation = re.search(
-                        rf"\\(\\s*\\*{re.escape(name)}\\s*\\)\\s*\\(",
+                        rf"\(\s*\*{re.escape(name)}\s*\)\s*\(",
                         table,
                     )
                     self.assertIsNotNone(operation, f"Missing capability operation: {name}")
