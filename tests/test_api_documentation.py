@@ -184,6 +184,10 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_WindowsApi", "ui_window_observe"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
             ("KUA_GraphicsApi", "ui_canvas_input_subscribe"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
             ("KUA_WindowsApi", "ui_window_get_class_name"): "examples/c/capability_extension.c",
+            ("KUA_WindowsApi", "ui_window_get_top_level_windows"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_window_get_children"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_window_get_size"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
+            ("KUA_WindowsApi", "ui_window_get_position"): "examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c",
             ("KUA_EditorApi", "ui_board_get_item_counts"): "examples/c/capability_extension.c",
             ("KUA_EditorApi", "ui_document_get_path"): "examples/c/schematic-sheet-paths/sheet_paths.c",
             ("KUA_EditorApi", "ui_document_is_modified"): "examples/c/schematic-sheet-paths/sheet_paths.c",
@@ -233,6 +237,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "selection-identity-inspector",
             "action-inventory",
             "schematic-sheet-paths",
+            "window-hierarchy-inspector",
         ):
             source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
             with self.subTest(example=example):
@@ -250,6 +255,14 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("ui_schematic_get_sheet_path_at", source)
                     self.assertIn("ui_document_get_identity", source)
                     self.assertNotIn("SCHEMATIC*", source)
+                if example == "window-hierarchy-inspector":
+                    self.assertIn("ui_window_get_top_level_windows", source)
+                    self.assertIn("ui_window_get_children", source)
+                    self.assertIn("ui_window_get_class_name", source)
+                    self.assertIn("ui_window_get_size", source)
+                    self.assertIn("ui_window_get_position", source)
+                    self.assertNotIn("ui_window_destroy", source)
+                    self.assertNotIn("ui_window_show", source)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
