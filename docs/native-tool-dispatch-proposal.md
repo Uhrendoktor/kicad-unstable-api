@@ -207,9 +207,9 @@ Run the exact-source production KIFACE build and live Eeschema/PCB smoke, plus t
 ## Explicit status
 
 - Action descriptors: **implemented and exact-source validated** through `ui_action_get_count` / `ui_action_get_descriptor`; see PR #94, the [C11 action inventory example](https://github.com/Uhrendoktor/kicad-unstable-api/tree/main/examples/c/action-inventory), and current pinned run #51764848557.
-- Native action execution: **not implemented**; a KiCad-owned exported/virtual dispatch service is still required. `PostAPIAction()` remains an inline wrapper around the non-exported `doRunAction()` implementation and carries KiCad's explicit commit/event-ordering TODO.
+- KUA in-process action execution: **not implemented**. Current upstream master additionally registers a low-level, unstable `RunAction` command on the separate PCB API-server handler path (not on the KIFACE internal route); the request schema explicitly warns that TOOL_ACTION names are not an API and may change or disappear. `PostAPIAction()` remains an inline wrapper around the non-exported `doRunAction()` implementation and carries KiCad's explicit commit/event-ordering TODO.
 - Toolbar lookup/mutation: **not implemented**; copied action descriptor toolbar flags and icon IDs do not expose live toolbar objects or mutation.
-- PCB interactive move: **native KIAPI request exists** (`InteractiveMoveItems`) and owns the PCB native move/commit flow, but KUA has no in-process wrapper. Eeschema move/commit handoff still requires a KiCad-owned document-scoped service.
+- PCB interactive move: **native KIAPI request exists** (`InteractiveMoveItems`) on the PCB API-server handler path and owns the native move/commit flow, but KUA has no in-process wrapper. The command transfers ownership of the client's active commit to the move tool, which pushes on confirmation or rolls back on cancellation. Eeschema move/commit handoff still requires a KiCad-owned document-scoped service.
 
 
 ## Candidate-source re-verification (2026-12-25)
@@ -223,3 +223,38 @@ The action boundary was rechecked against candidate KiCad source [`984d9ebb915cf
 This re-verification is source-level only. A KiCad-owned action-dispatch service and separate document-scoped interactive move/commit service remain required; no action execution capability is claimed in KUA.
 
 The current KUA implementation demonstrates the descriptor-discovery slice only: on the exact current pin, the paired Eeschema/PCB smoke reports action counts 465/685 and `action_descriptor=1` in both editors. This does not imply ACTION_MANAGER-backed enabled-state queries, dispatch, toolbar discovery/mutation or native commit transactions.
+
+
+## 7. Latest upstream-master re-verification (2026-12-25)
+
+The production evidence and latest upstream source remain separate:
+
+- **Accepted production pin used for KUA exact-source runtime validation:** `984d9ebb915cfca766b15527c391174a8afaab23`.
+- **Latest KiCad source mirror audited here:** [`0ddb26684c89ade26b0667bcb0920ddc01bd20d7`](https://github.com/KiCad/kicad-source-mirror/tree/0ddb26684c89ade26b0667bcb0920ddc01bd20d7), 66 commits/163 changed files beyond the accepted production pin.
+
+This addendum is a source-only audit of upstream master. It is not evidence that KUA has built or live-tested that newer KiCad revision; the accepted production pin remains the runtime evidence boundary.
+
+### 7.1 PCB API-server action execution exists, but is deliberately not a stable action API
+
+The latest source registers `RunAction` in `API_HANDLER_BOARD`, from which `API_HANDLER_PCB` inherits ([registration](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/api/api_handler_board.cpp#L65-L101), [PCB handler inheritance](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/api/api_handler_pcb.h#L54-L64)). The `RunAction` schema explicitly warns that TOOL_ACTIONs are “specifically not an API”, action names may change or disappear, and the command is for low-level prototyping only ([schema and warning](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/api/proto/common/commands/editor_commands.proto#L124-L143)). The PCB handler checks for a live frame and busy state, then calls `toolManager()->RunAction( action, true )` and returns `RAS_OK` or `RAS_INVALID` ([handler](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/api/api_handler_board.cpp#L773-L791)).
+
+This is a native PCB API-server command, not a KUA extension ABI or a promise of stable action identifiers/parameter schemas. The current Eeschema `API_HANDLER_SCH` registrations do not register `RunAction`; do not generalize this PCB-only handler to Eeschema or Symbol Editor. More importantly, this does not widen `KIWAY::ProcessApiRequest` / `KIFACE::HandleApiRequest`: the narrow in-process request hook still reaches only the internal allow-lists recorded in [the KIFACE boundary audit](native-kiface-api-request-boundary.md#7-additional-upstream-master-re-verification-2026-12-25).
+
+### 7.2 PCB interactive move is a first-party server command with explicit commit transfer semantics
+
+The latest board command schema documents `InteractiveMoveItems` and states that it takes ownership of an active commit: the move tool pushes the commit when the user confirms the move, or rolls it back if the user cancels ([schema and ownership note](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/api/proto/board/board_commands.proto#L692-L700)). `API_HANDLER_BOARD` registers the request ([registration](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/api/api_handler_board.cpp#L92-L101)). Its handler requires an interactive frame, validates the board and busy state, resolves the requested item KIIDs, selects those items, obtains the current commit for the API client, and posts the native PCB move action with that commit ([handler](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/pcbnew/api/api_handler_board.cpp#L1340-L1380)).
+
+This confirms that KiCad owns a typed PCB interactive-move transaction on the API-server path. It does **not** make a `COMMIT*` safe to expose across the KUA C ABI, nor does it provide an in-process extension route. The native `TOOL_MANAGER::PostAPIAction` still carries an explicit warning that interleaved user events can tangle commits and cause bad-pointer crashes ([current source comment](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/include/tool/tool_manager.h#L279-L290)). KUA must not call this method through an unexported implementation, borrow the server's client-owned commit, or reproduce its raw model-pointer flow.
+
+### 7.3 The handler registry is separate from the KIFACE internal request hook
+
+The `RunAction` and `InteractiveMoveItems` registrations live in the normal `API_HANDLER_BOARD::m_handlers` map. Requests on the native API-server path are queued as wx events before `handleApiRequestString` dispatches through the registry ([event queue and registry dispatch](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/common/api/api_server.cpp#L254-L365)). `KIWAY::ProcessApiRequest` synchronously calls the target KIFACE's `HandleApiRequest` virtual ([in-process route](https://github.com/KiCad/kicad-source-mirror/blob/0ddb26684c89ade26b0667bcb0920ddc01bd20d7/common/kiway.cpp#L860-L895)); the editor frame forwards to `HandleInternalApiRequest`, which does not consult the general handler registry. Eeschema and PCB internal allow-lists remain the limited ones documented in [the boundary audit](native-kiface-api-request-boundary.md#7-additional-upstream-master-re-verification-2026-12-25).
+
+Therefore the latest master changes the source-level description, not the KUA capability disposition:
+
+- A low-level, unstable action-by-name command exists for PCB API-server clients only.
+- A typed native PCB interactive move exists and correctly coordinates a client-owned commit on the API-server path.
+- Neither operation is registered on Eeschema's corresponding API-handler path or callable through the current KIFACE internal hook.
+- KUA still needs a KiCad-owned, frame-scoped in-process dispatch/transaction service (or a deliberately designed transport binding) before exposing stable action execution or interactive move through its C ABI.
+
+No KUA ABI, runtime behavior, fixtures, workflows, accepted source pin or root checklist item changes in this audit.
