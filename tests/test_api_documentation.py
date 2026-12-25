@@ -155,7 +155,7 @@ class ApiDocumentationTests(unittest.TestCase):
             for declaration in FUNCTION_RE.finditer(body):
                 operation_count += 1
                 comment = preceding_doxygen_comment(body, declaration.start())
-                if not re.search(r"@(?:example|see)\\s+\\S+", comment):
+                if not re.search(r"@(?:example|see)\s+\S+", comment):
                     missing.append(f"{type_name}.{declaration.group(1)}")
 
         self.assertGreater(operation_count, 0)
