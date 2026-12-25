@@ -96,7 +96,7 @@ bool get_first_selection_identity(SelectionWindowWatch* watch, SelectionIdentity
 
     const int32_t result = g_host->editor->ui_selection_get_item_identity(
         watch->editor_frame, 0,
-        identity->item_uuid, sizeof(identity->item_uuid),
+        identity->item_uuid,  sizeof(identity->item_uuid),
         identity->item_class, sizeof(identity->item_class),
         identity->document_uuid, sizeof(identity->document_uuid),
         identity->sheet_path, sizeof(identity->sheet_path));
