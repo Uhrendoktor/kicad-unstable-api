@@ -28,6 +28,28 @@ def normalized_comment(comment: str) -> str:
     return " ".join(line.strip().removeprefix("*").strip() for line in comment.splitlines())
 
 
+def function_body(source: str, name: str) -> str:
+    """Return one static C function body, including nested blocks."""
+    match = re.search(rf"static\\s+[A-Za-z_][A-Za-z0-9_]*\\s+{re.escape(name)}\\s*\\(", source)
+    if match is None:
+        raise AssertionError(f"Missing function: {name}")
+
+    opening = source.find("{", match.end())
+    if opening < 0:
+        raise AssertionError(f"Missing function body: {name}")
+
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:index]
+
+    raise AssertionError(f"Unterminated function body: {name}")
+
+
 class C11MenuPopupReplaceExampleTests(unittest.TestCase):
     def test_menu_operations_link_to_the_buildable_example(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -87,6 +109,35 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, readme)
+
+    def test_popup_lifetime_is_invalidated_before_any_post_loop_api_call(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        popup = function_body(source, "show_popup_menu")
+
+        self.assertIn("uint64_t popup_menu;", source)
+        self.assertIn("watch->popup_menu = g_host->menus->ui_menu_create", popup)
+        self.assertIn("watch->popup_active = 1;", popup)
+        self.assertIn("watch->popup_active = 0;", popup)
+        self.assertLess(popup.index("ui_menu_popup("), popup.index("if (!watch->active)"))
+        self.assertLess(popup.index("if (!watch->active)"), popup.index("destroy_popup_menu(watch)"))
+        self.assertIn("KUA_UI_WINDOW_DESTROYING", source)
+
+    def test_reset_during_popup_is_deferred_outside_the_nested_callback(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        reset = function_body(source, "on_editor_reset")
+        popup = function_body(source, "show_popup_menu")
+        deferred = function_body(source, "finish_deferred_reset")
+        stop = function_body(source, "stop_watch")
+
+        self.assertIn("int popup_active;", source)
+        self.assertIn("int reset_pending;", source)
+        self.assertIn("if (watch->popup_active)", reset)
+        self.assertIn("watch->reset_pending = 1;", reset)
+        self.assertNotIn("stop_watch(watch)", reset[reset.index("if (watch->popup_active)"):reset.index("if (!stop_watch(watch))")])
+        self.assertIn("post_to_gui(finish_deferred_reset, watch)", popup)
+        self.assertIn("if (watch->popup_active)", stop)
+        self.assertIn("if (!stop_watch(watch))", deferred)
+        self.assertIn("!host->dispatch || !host->dispatch->post_to_gui", source)
 
     def test_example_is_registered_in_both_cmake_and_example_index(self) -> None:
         self.assertIn("add_subdirectory(menu-popup-replace)", CMAKE_ROOT.read_text(encoding="utf-8"))
