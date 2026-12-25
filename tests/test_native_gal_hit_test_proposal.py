@@ -78,7 +78,7 @@ class NativeGalHitTestProposalTests(unittest.TestCase):
             "VIEW::Hide()",
             "private",
             "VIEW_ITEM_DATA::HIDDEN",
-            "not a reusable GAL hit-test service",
+            "does not provide a reusable GAL hit-test service",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.current)
