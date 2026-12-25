@@ -104,7 +104,8 @@ struct KIFACE
         {
             FILE_KIND,
             LIBID_KIND,
-            CREATE_KIND
+            CREATE_KIND,
+            CREATE_LIBID_KIND
         };
         KIND kind = KIND::FILE_KIND;
     };
