@@ -85,8 +85,8 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->properties->ui_property_grid_insert_float_before` | Returns `1` after inserting before the named sibling; returns `-1` for a non-finite value, invalid names/label/grid, missing anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`. |
 | `host->properties->ui_property_grid_unbind_event` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->graphics->ui_view_refresh` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->graphics->ui_view_set_layer_visible` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->graphics->ui_view_set_layer_display_only` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->graphics->ui_view_set_layer_visible` | Returns `1` and refreshes the canvas after calling KiCad's native GAL setter; an unknown GAL layer ID is ignored by KiCad and still returns `1`. Returns `-1` unless `visible` is exactly `0` or `1`, the frame/view/canvas is live, and the call is permitted on the GUI thread. |
+| `host->graphics->ui_view_set_layer_display_only` | Returns `1` and refreshes the canvas after calling KiCad's native GAL setter; an unknown GAL layer ID is ignored by KiCad and still returns `1`. Returns `-1` unless `display_only` is exactly `0` or `1`, the frame/view/canvas is live, and the call is permitted on the GUI thread. |
 | `host->graphics->ui_view_set_scale` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->graphics->ui_view_set_center` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->graphics->ui_view_fit_bounds` | Returns `1` after fitting and refreshing the view; returns `-1` for non-finite or degenerate bounds, a margin outside `[0, 0.5)`, an unavailable frame/view/canvas, a non-positive canvas size, or a GUI-thread violation. This member does not use `0`. |
@@ -542,6 +542,8 @@ TOOL_MANAGER dispatch.
 
 View handles are resolved through the active editor-frame registry. `to_world` and `to_screen` convert between screen pixels and IU; `absolute=1` transforms points including translation and `absolute=0` transforms direction vectors. Scale must be positive and finite. Camera setters refresh the native canvas.
 
+The `layer` arguments to `ui_view_set_layer_visible` and `ui_view_set_layer_display_only` are native GAL layer IDs passed unchanged to the active editor's `KIGFX::VIEW`; they are not AUI docking layer indexes. KUA does not export a separate layer-ID enum, so callers must use an ID valid for the active view/build. KiCad silently ignores unknown IDs; KUA still refreshes the canvas and returns `1` when the view is live. Both Boolean flags accept exactly `0` or `1`; other values return `-1`.
+
 | Function | Contract |
 |---|---|
 | `host->graphics->ui_view_to_world` | Convert screen pixels to world IU; `absolute` selects point vs vector transform. |
@@ -551,8 +553,8 @@ View handles are resolved through the active editor-frame registry. `to_world` a
 | `host->graphics->ui_view_get_screen_pixel_size` | Read GAL canvas pixel dimensions. |
 | `host->graphics->ui_view_get_viewport` | Read current GAL VIEW world-space viewport bounds in IU. |
 | `host->graphics->ui_view_refresh` | Refresh the owning GAL canvas. |
-| `host->graphics->ui_view_set_layer_visible` | Set native GAL layer visibility. |
-| `host->graphics->ui_view_set_layer_display_only` | Set a native GAL layer to display-only or normal display. |
+| `host->graphics->ui_view_set_layer_visible` | Set visibility for a native GAL layer ID; `visible` must be exactly `0` (hidden) or `1` (visible). The ID is not an AUI docking layer index. |
+| `host->graphics->ui_view_set_layer_display_only` | Set native GAL display-only state for a layer ID; `display_only` must be exactly `0` (normal rendering) or `1` (display this layer only). |
 | `host->graphics->ui_view_set_scale` | Set a positive finite GAL view scale and refresh. |
 | `host->graphics->ui_view_set_center` | Set the GAL view's world-space center in IU and refresh. |
 | `host->graphics->ui_view_fit_bounds` | Fit a world-space IU rectangle into the canvas with a per-side margin, then refresh; native VIEW zoom and drawing-boundary clamps still apply. |
