@@ -267,7 +267,7 @@ class ApiDocumentationTests(unittest.TestCase):
 
         c_header = HEADER.read_text(encoding="utf-8")
         windows = typedef_struct_body(c_header, "KUA_WindowsApi")
-        declaration = windows.find("(*ui_window_get_native_window)")
+        declaration = windows.find("void* (*ui_window_get_native_window)")
         self.assertGreaterEqual(declaration, 0)
         comment = preceding_doxygen_comment(windows, declaration)
         self.assertIn(f"@example {example_path}", comment)
