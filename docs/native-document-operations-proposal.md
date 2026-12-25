@@ -322,3 +322,27 @@ Two QA cases make the new behavior explicit: [EmptiedTuningPatternIsRemoved](htt
 This is meaningful evidence about native commit semantics, not an extension-facing transaction API. The commit changes no KIFACE dispatch hook, exported editor service, common KIAPI handler registration or KUA ABI. BOARD_COMMIT remains an editor-owned implementation detail; its Push() also performs native selection/board bookkeeping that a KUA-side imitation would not reproduce. The existing requirement therefore remains unchanged: a KiCad-owned, frame/document-scoped in-process service must select the owning PCB editor, run the native transaction on the correct editor/tool context, and return a bounded value result. KUA must not construct BOARD_COMMIT, stage native item pointers or reimplement generator cleanup.
 
 This source-only re-verification does not close the root #3 document/commit gate and is not live-editor acceptance evidence. It narrows the upstream contract: a future service must preserve the native BOARD_COMMIT::Push() lifecycle (including generator cleanup and selection effects) rather than exposing the commit class directly.
+
+## Latest KiCad master delta — field URL resolution (2026-12-25)
+
+The latest KiCad source mirror is [`e3efa3e925e51ac46897204142e0c7146b124539`](https://github.com/KiCad/kicad-source-mirror/commit/e3efa3e925e51ac46897204142e0c7146b124539), parent [`f1071ac5732b8f95982ed0d2360ede483bc5fa6c`](https://github.com/KiCad/kicad-source-mirror/commit/f1071ac5732b8f95982ed0d2360ede483bc5fa6c). The upstream compare contains 25 changed files, all in field, grid, properties-panel and URL-opening UI code ([compare](https://github.com/KiCad/kicad-source-mirror/compare/f1071ac5732b8f95982ed0d2360ede483bc5fa6c...e3efa3e925e51ac46897204142e0c7146b124539)). It does not change a KIAPI protobuf schema, editor API-handler registration, `KIFACE::HandleApiRequest`, or the KIFACE internal request allow-list.
+
+### UI URL-opening semantics
+
+The change separates the stored field text from the URI used to launch an associated document:
+
+- Eeschema adds `SCH_FIELD::ResolveUri()`. It resolves the supplied text against the schematic's current sheet path and applies `FinalizeTextVarExpansion(..., FOR_URI)` ([implementation](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/eeschema/sch_field.cpp#L348-L360)).
+- PCB adds `PCB_FIELD::ResolveText(..., FOR_URI)`, using the board's current variant when no explicit variant is supplied ([implementation](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/pcbnew/pcb_field.cpp#L192-L237)).
+- The shared fields table resolves a cell URI with `FIELDS_TABLE_DATA_MODEL_BASE::GetResolvedValue()` when opening the datasheet ([resolver](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/common/dialogs/dialog_fields_table.cpp#L799-L811)); the Eeschema and PCB Properties panels resolve the selected symbol/footprint datasheet field before opening it ([Eeschema](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/eeschema/widgets/sch_properties_panel.cpp#L232-L247), [PCB](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/pcbnew/widgets/pcb_properties_panel.cpp#L502-L517)).
+- Footprint documentation URL lookup now uses `GetShownText(FOR_URI)` rather than the raw text getter ([implementation](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/pcbnew/generate_footprint_info.cpp#L50-L62)).
+
+This is a **presentation/action-layer correction**: when a user opens a datasheet or footprint documentation link, the URL is expanded with the applicable schematic sheet path or PCB variant first. It is not a new general field-query API and does not widen the in-process dispatch route to the native KIAPI handlers.
+
+### KUA field-value boundary
+
+Keep two representations distinct:
+
+- A raw built-in-field snapshot returns the stored `EDA_TEXT::GetText()` value. It must not silently apply sheet-instance substitutions, board variants, `GetShownText()`, or `FOR_URI` finalization.
+- A URI-opening operation intentionally requests the resolved URI for the current editor context. That is a different behavior and would need an explicit KUA contract for context, missing variables and resolution failures.
+
+Accordingly, the new upstream resolver does not invalidate a raw stored-value contract, nor does it mean KUA now exposes resolved field text. No KUA ABI, handler-dispatch or native transaction implementation is added here, and no root #3 / consumer #31 implementation checkbox is changed. This is source-only re-verification, not live-editor acceptance evidence.
