@@ -22,10 +22,55 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
     int32_t result;
     uint32_t index;
     char message[256];
+    char document_path[1024] = {0};
+    int32_t document_path_length;
+    int32_t document_modified;
+
+    document_path_length =
+        g_host->editor->ui_document_get_path(editor_frame, document_path, (uint32_t)sizeof(document_path));
+    if (document_path_length >= 0 && (size_t)document_path_length < sizeof(document_path)) {
+        (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u path=%s", (unsigned int)editor_kind,
+                       document_path);
+        log_message(1, message);
+    } else if (document_path_length >= 0) {
+        log_message(2, "document-snapshot: active document path was truncated");
+    } else {
+        (void)snprintf(message, sizeof(message), "document-snapshot: path query failed (result=%d)",
+                       (int)document_path_length);
+        log_message(2, message);
+    }
+
+    document_modified = g_host->editor->ui_document_is_modified(editor_frame);
+    if (document_modified >= 0) {
+        (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u modified=%d", (unsigned int)editor_kind,
+                       (int)document_modified);
+        log_message(1, message);
+    } else {
+        (void)snprintf(message, sizeof(message), "document-snapshot: modified-state query failed (result=%d)",
+                       (int)document_modified);
+        log_message(2, message);
+    }
 
     if (editor_kind != KUA_EDITOR_SCHEMATIC) {
         log_message(1, "sheet-paths: available only in the primary Eeschema editor");
         return;
+    }
+
+    {
+        char current_sheet_path[KUA_SHEET_PATH_CAPACITY] = {0};
+        const int32_t current_path_length = g_host->editor->ui_schematic_get_current_sheet_path(
+            editor_frame, current_sheet_path, (uint32_t)sizeof(current_sheet_path));
+
+        if (current_path_length >= 0 && (size_t)current_path_length < sizeof(current_sheet_path)) {
+            (void)snprintf(message, sizeof(message), "sheet-paths: current=%s", current_sheet_path);
+            log_message(1, message);
+        } else if (current_path_length >= 0) {
+            log_message(2, "sheet-paths: current sheet path was truncated");
+        } else {
+            (void)snprintf(message, sizeof(message), "sheet-paths: current path query failed (result=%d)",
+                           (int)current_path_length);
+            log_message(2, message);
+        }
     }
 
     memset(document_uuid, 0, sizeof(document_uuid));
@@ -66,8 +111,9 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
 static int initialize(const KUA_HostApi* host)
 {
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->editor ||
-        !host->editor->ui_document_get_identity || !host->editor->ui_schematic_get_sheet_path_count ||
-        !host->editor->ui_schematic_get_sheet_path_at) {
+        !host->editor->ui_document_get_path || !host->editor->ui_document_is_modified ||
+        !host->editor->ui_schematic_get_current_sheet_path || !host->editor->ui_document_get_identity ||
+        !host->editor->ui_schematic_get_sheet_path_count || !host->editor->ui_schematic_get_sheet_path_at) {
         return 0;
     }
 
