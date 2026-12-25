@@ -30,7 +30,7 @@ def normalized_comment(comment: str) -> str:
 
 def function_body(source: str, name: str) -> str:
     """Return one static C function body, including nested blocks."""
-    match = re.search(rf"static\\s+[A-Za-z_][A-Za-z0-9_]*\\s+{re.escape(name)}\\s*\\(", source)
+    match = re.search(rf"static\s+[A-Za-z_][A-Za-z0-9_]*\s+{re.escape(name)}\s*\(", source)
     if match is None:
         raise AssertionError(f"Missing function: {name}")
 
@@ -86,8 +86,8 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
     def test_popup_uses_a_detached_menu_and_borrowed_editor_root(self) -> None:
         source = EXAMPLE.read_text(encoding="utf-8")
         self.assertIn("ui_menu_create(watch->editor_frame)", source)
-        self.assertIn("ui_menu_popup(watch->editor_frame, popup_menu, -1, -1)", source)
-        self.assertIn("ui_menu_destroy(popup_menu)", source)
+        self.assertIn("ui_menu_popup(watch->editor_frame, watch->popup_menu, -1, -1)", source)
+        self.assertIn("ui_menu_destroy(watch->popup_menu)", source)
         self.assertIn("ui_menu_bind", source)
         self.assertIn("window_observer = g_host->windows->ui_window_observe", source)
         self.assertIn("watch->detached_menu = replacement_menu", source)
@@ -131,6 +131,7 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
 
         self.assertIn("int popup_active;", source)
         self.assertIn("int reset_pending;", source)
+        self.assertIn("int deferred_reset_queued;", source)
         self.assertIn("if (watch->popup_active)", reset)
         self.assertIn("watch->reset_pending = 1;", reset)
         self.assertNotIn("stop_watch(watch)", reset[reset.index("if (watch->popup_active)"):reset.index("if (!stop_watch(watch))")])
@@ -138,6 +139,9 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
         self.assertIn("if (watch->popup_active)", stop)
         self.assertIn("if (!stop_watch(watch))", deferred)
         self.assertIn("!host->dispatch || !host->dispatch->post_to_gui", source)
+        self.assertIn("if (!g_watches[i].active && g_watches[i].editor_frame == 0 && !g_watches[i].deferred_reset_queued)", source)
+        self.assertIn("watch->deferred_reset_queued = deferred_reset_queued;", source)
+        self.assertIn("watch->deferred_reset_queued = 1;", popup)
 
     def test_example_is_registered_in_both_cmake_and_example_index(self) -> None:
         self.assertIn("add_subdirectory(menu-popup-replace)", CMAKE_ROOT.read_text(encoding="utf-8"))
