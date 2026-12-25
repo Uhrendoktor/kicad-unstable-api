@@ -249,7 +249,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
 
     append_result = g_host->menus->ui_menu_append(
-        replacement_menu, watch->command_id, "Show popup menu", "Open a detached native popup menu", KUA_UI_MENU_NORMAL);
+        replacement_menu, watch->command_id, "Show popup menu", "Open a detached native popup menu",
+        KUA_UI_MENU_NORMAL);
     if (append_result != 1) {
         (void)g_host->menus->ui_menu_destroy(replacement_menu);
         replacement_menu = 0;
