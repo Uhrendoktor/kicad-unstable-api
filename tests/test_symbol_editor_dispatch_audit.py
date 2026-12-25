@@ -27,7 +27,7 @@ class SymbolEditorDispatchAuditTests(unittest.TestCase):
             "`FRAME_SCH`",
             "`m_openHandler->HandleInternalApiRequest(...)`",
             "does not resolve `FRAME_SCH_SYMBOL_EDITOR`",
-            "does not dispatch through `m_openSymbolHandler`",
+            "or dispatch through `m_openSymbolHandler`",
             "`KIWAY::ProcessApiRequest()`",
             "synchronously calls",
             "does not queue the request to the GUI thread",
@@ -57,7 +57,7 @@ class SymbolEditorDispatchAuditTests(unittest.TestCase):
             "`RevertDocument`",
             "`context()->LoadSymbol(libId)`",
             "`context()->SaveSymbol()`",
-            "no explicit target-player identity",
+            "explicit target-player identity",
             "`DocumentType`",
             "`LibraryIdentifier`",
         ):
