@@ -263,3 +263,26 @@ Do not bundle these into a generic `call_native_api(method, json)` escape hatch.
 - [Symbol Editor handler registration and operations](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/api_handler_symbol.cpp#L66-L284)
 - [Symbol Editor API context](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/api/symbol_editor_context.cpp#L35-L130)
 - [OpenLibraryItem request](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/api/proto/common/commands/editor_commands.proto#L35-L52)
+
+
+## Candidate-source re-verification (2026-12-25)
+
+The command inventory and dispatch boundary above were rechecked against candidate KiCad source [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23), now proposed by KUA PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149). The shared/common handler, editor base handler, Eeschema, PCB Editor, Symbol Editor and task-handler registration lists were compared with the older audited source `b7066f886375b186ca8fa469de3a6382f6bba400`.
+
+### Registered handler inventory remains broader than the in-process KIFACE route
+
+The native handler registry still provides these categories:
+
+- **Common/project:** version/path queries; get/set net classes and assignments; text-variable operations; plugin-settings path; document open/create/close operations; task-status polling. See [`API_HANDLER_COMMON` registration](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_handler_common.cpp#L48-L82).
+- **Common editor/document:** begin/end commit; create/update/delete items; item-specific hit test; modified-state query; title-block get/set. See [`API_HANDLER_EDITOR`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_handler_editor.cpp#L32-L47).
+- **Eeschema:** open/save/copy/revert documents, get items/by ID, selection and focus operations, schematic hierarchy/netlist, page settings, export jobs, variants, symbol placement and asynchronous ERC tasks. See [`API_HANDLER_SCH`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/api/api_handler_sch.cpp#L139-L210) and [ERC task handlers](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/api/api_handler_sch_tasks.cpp#L197-L272).
+- **PCB Editor:** document/item operations, board design/custom rules, embedded files, board origin/layers, nets and connectivity, zone refill, netlist import, page/plot/appearance settings, variants, export jobs and asynchronous DRC tasks. See [`API_HANDLER_PCB`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/api/api_handler_pcb.cpp#L131-L240) and [DRC task handlers](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/api/api_handler_pcb_tasks.cpp#L586-L617).
+- **Symbol Editor:** open library item, list/open document state, save/save-copy/revert, and item/by-ID queries. See [`API_HANDLER_SYMBOL`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/api/api_handler_symbol.cpp#L60-L80).
+
+Two cross-editor annotation commands are now additionally registered compared with the older source audit: Eeschema's `UpdateSchematicFromBoard` and PCB Editor's `UpdateBoardFromSchematic` ([Eeschema registration](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/api/api_handler_sch.cpp#L184-L190), [PCB registration](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/api/api_handler_pcb.cpp#L162-L166)). These extend the registered KIAPI surface but do not change the KIFACE request hook's own narrow allow-list.
+
+### The KIFACE internal route remains a strict subset
+
+At this candidate revision, [Eeschema's `HandleInternalApiRequest`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/api/api_handler_sch.cpp#L214-L273) still parses only `GenerateNetlistRequest`. [PCB Editor's counterpart](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/api/api_handler_pcb.cpp#L252-L353) still accepts only `GenerateNetlistRequest` and `RelinkFootprintsRequest`. The two new back-annotation registrations above, the generic common/editor registrations, the ERC/DRC task handlers and the separate Symbol Editor handler are not routed by these internal methods.
+
+This confirms the distinction remains material for root issue #3: KiCad has substantial typed native behavior, but KUA cannot call those per-frame handler registrations through the new KIFACE virtual. A KiCad-owned in-process frame/document dispatch service—with explicit editor/player selection, GUI-thread marshaling, busy/reentrancy and shutdown semantics, and copied response DTOs—remains the upstream dependency. This addendum is source audit only; no KUA operation or root checklist item is marked implemented.
