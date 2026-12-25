@@ -23,7 +23,7 @@ The popup parent is the borrowed editor root handle supplied in
 `KUA_EditorContext`. The popup menu is always a detached KUA-owned root menu;
 attached menus, borrowed menus and submenus are not passed to
 `ui_menu_popup`. The call runs on the GUI thread and enters wxWidgets'
-native popup loop. Dismissing the popup returns control to the extension.
+native popup loop. Dismissing the popup returns control to the extension. If editor reset is requested while the popup's nested event loop is active, teardown is queued with `post_to_gui` and runs only after the menu-command callback has unwound. If the editor frame is destroyed while the popup is open, the `DESTROYING` observer invalidates the watch and the resumed callback makes no further UI calls.
 
 The sample uses no KiCad C++ or wxWidgets types, no native pointers and no
 direct KiCad implementation symbols.
