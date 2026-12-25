@@ -142,6 +142,30 @@ Until KUA root registration, identity confirmation and lifecycle behavior are im
 - [Socket listener queue and registered-handler iteration](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_server.cpp#L254-L373)
 - [Eeschema KIFACE request fallback](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/eeschema.cpp#L1529-L1541)
 - [`OpenLibraryItem` fields (no editor/player identity)](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/api/proto/common/commands/editor_commands.proto#L38-L43)
+## Latest upstream-master re-verification (2026-12-25)
+
+The KiCad source mirror's current `master` is [`e3efa3e925e51ac46897204142e0c7146b124539`](https://github.com/KiCad/kicad-source-mirror/tree/e3efa3e925e51ac46897204142e0c7146b124539), 68 commits ahead of KUA's accepted production source pin [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23). This is a source re-verification only; the production build pin is unchanged.
+
+The relevant source comparison confirms that the dispatch boundary has not moved:
+
+1. **The live Symbol Editor still registers a typed handler only with the process-wide API server.** `SYMBOL_EDIT_FRAME` constructs `API_HANDLER_SYMBOL`, registers it with `Pgm().GetApiServer().RegisterHandler(...)`, and deregisters it during destruction. The `API_HANDLER_SYMBOL` implementation is byte-identical between the accepted production pin and current master; its constructor registers `OpenLibraryItem`, `GetOpenDocuments`, `SaveDocument`, `SaveCopyOfDocument` and `RevertDocument` handlers. See [live frame registration and teardown](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/eeschema/symbol_editor/symbol_edit_frame.cpp#L415-L441) and [typed handler registration](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/eeschema/api/api_handler_symbol.cpp#L56-L74).
+
+2. **The current Eeschema KIFACE hook still does not select a live Symbol Editor.** Although the surrounding `eeschema.cpp` file has changed since the accepted pin, the body of `IFACE::HandleApiRequest()` is byte-identical. It checks only `FRAME_SCH` and forwards to that primary `SCH_EDIT_FRAME`; otherwise it calls `m_openHandler->HandleInternalApiRequest(...)`. It does not resolve `FRAME_SCH_SYMBOL_EDITOR` or dispatch through `m_openSymbolHandler`. [Current-master implementation](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/eeschema/eeschema.cpp#L1545-L1558).
+
+3. **The result-bearing Symbol Editor operations exist, but their dispatch remains inside the socket-server registry.** `API_HANDLER_SYMBOL::handleOpenLibraryItem()` validates the symbol document and `LIB_ID`, calls `context()->LoadSymbol(libId)`, and returns an error on parse/load failure. `handleSaveDocument()` validates the document, rejects busy/no-library cases, invokes `context()->SaveSymbol()` and reports save failure (including a read-only library). Save-copy and revert also have typed handler results. The handler source is byte-identical to the accepted production pin. [Current-master handler methods](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/eeschema/api/api_handler_symbol.cpp#L207-L374).
+
+4. **The API-server dispatcher is not an extension-callable frame dispatcher.** `KICAD_API_SERVER::RegisterHandler()` and `DeregisterHandler()` are public, but its `m_handlers` registry, request-event handler and `handleApiRequestString()` dispatcher are private. The socket listener's `onApiRequest()` queues a wx event; the event handler then invokes the private dispatcher, which searches the registered handlers. The API-server header and implementation are byte-identical between the production pin and current master. [Current-master API-server boundary](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/include/api/api_server.h#L72-L160) and [socket request queue/dispatch](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/common/api/api_server.cpp#L254-L373).
+
+5. **The KIFACE route still has different execution semantics.** `KIWAY::ProcessApiRequest()` synchronously calls `KIFACE::HandleApiRequest()`; unlike the socket listener it does not queue the request to the GUI thread. Its implementation is byte-identical between the production pin and current master. [Current-master KIWAY forwarding](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/common/kiway.cpp#L860-L866).
+
+6. **The typed open request has no explicit Symbol Editor/player target.** `OpenLibraryItem` carries only `DocumentType` and a `LibraryIdentifier`; it does not carry the KUA opaque Symbol Editor root or another explicit target-player identity. [Current-master request schema](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/api/proto/common/commands/editor_commands.proto#L39-L44).
+
+### Updated disposition
+
+Current master confirms the existing proposal rather than closing the gap. A safe KUA implementation still requires a KiCad-owned in-process service that accepts the target live Symbol Editor/player identity, marshals the call to that editor's GUI thread, dispatches the existing typed operation against that exact handler, and returns a copied result. It must not infer the destination editor from a process-wide handler search or call unexported `SYMBOL_EDIT_FRAME` methods.
+
+No KUA ABI, runtime behavior, fixtures, production source pin or live-editor acceptance evidence changes in this audit. No root #3 or consumer #31 implementation checkbox is changed.
+
 ## Pinned source references
 
 - [Frame types](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/frame_type.h#L20-L74)
