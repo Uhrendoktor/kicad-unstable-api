@@ -145,6 +145,21 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn(f"**Current surface:** {count} capability operations", reference)
         self.assertIn(f"documentation inventory covers {count} capability operations", guide.lower())
 
+    def test_every_capability_operation_has_an_example_or_see_link(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        missing = []
+        operation_count = 0
+
+        for type_name in CAPABILITY_TABLES:
+            body = typedef_struct_body(source, type_name)
+            for declaration in FUNCTION_RE.finditer(body):
+                operation_count += 1
+                comment = preceding_doxygen_comment(body, declaration.start())
+                if not re.search(r"@(?:example|see)\\s+\\S+", comment):
+                    missing.append(f"{type_name}.{declaration.group(1)}")
+
+        self.assertGreater(operation_count, 0)
+        self.assertEqual([], missing, f"Capability operations without an example or see link: {missing}")
     def test_document_item_queries_accept_explicit_non_active_sheet_paths(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         editor = typedef_struct_body(source, "KUA_EditorApi")
