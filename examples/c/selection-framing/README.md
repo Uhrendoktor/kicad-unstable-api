@@ -2,15 +2,16 @@
 
 This C11 extension adds a **KUA View → Frame selected items** menu command to
 primary Eeschema and PCB Editor windows. It reads the current selection on
-demand and calls `ui_document_focus_items` to fit the union of the selected
-items' native world-space bounds into the editor's GAL viewport.
+demand and calls `ui_document_focus_item` for a single selected item or
+`ui_document_focus_items` to fit the union of multiple selected items' native
+world-space bounds into the editor's GAL viewport.
 
 The sample:
 
 - uses copied selection identity values and opaque frame/menu/observer handles;
 - requires all selected items to belong to the same root document and active
   Eeschema sheet instance (PCB uses an empty sheet path);
-- uses the API's 1–256 item limit and all-or-nothing resolution behavior;
+- uses single-item focus for one selected item, and the 1–256 item limit and all-or-nothing resolution behavior for multi-item focus;
 - logs when the native focus result is not successful;
 - verifies that the selection identities/count remain unchanged after the
   view operation;

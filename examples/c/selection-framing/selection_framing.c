@@ -149,8 +149,13 @@ static void focus_current_selection(void* user_data)
         }
     }
 
-    result = g_host->editor->ui_document_focus_items(watch->editor_frame, document_uuid, sheet_path, item_uuids,
-                                                     (uint32_t)count, 0.12);
+    if (count == 1) {
+        result = g_host->editor->ui_document_focus_item(watch->editor_frame, document_uuid, sheet_path,
+                                                        item_uuid_storage[0], 0.12);
+    } else {
+        result = g_host->editor->ui_document_focus_items(watch->editor_frame, document_uuid, sheet_path, item_uuids,
+                                                         (uint32_t)count, 0.12);
+    }
 
     if (result != 1) {
         (void)snprintf(message, sizeof(message),
@@ -207,7 +212,8 @@ static int initialize(const KUA_HostApi* host)
         !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
         !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
         !host->menus->ui_menu_unbind || !host->editor || !host->editor->ui_selection_get_count ||
-        !host->editor->ui_selection_get_item_identity || !host->editor->ui_document_focus_items) {
+        !host->editor->ui_selection_get_item_identity || !host->editor->ui_document_focus_item ||
+        !host->editor->ui_document_focus_items) {
         return 0;
     }
 
