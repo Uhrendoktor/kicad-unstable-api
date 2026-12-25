@@ -84,6 +84,29 @@ The outer `bool` means that the target KIFACE/internal handler accepted and hand
 
 Malformed or unsupported payloads can return false. A recognized request may return true with `AS_BAD_REQUEST`, `AS_BUSY` or another non-success status in the serialized response.
 
+### Tool/action execution is a separate boundary
+
+The current KIFACE request seam does not provide generic native action execution. The pinned KiCad tool framework has two distinct layers:
+
+- `ACTION_MANAGER` registers and indexes `TOOL_ACTION` objects, exposes action metadata/lookups and hotkey/UI-condition operations. It does not expose a general named action-execution API. See [action_manager.h](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/tool/action_manager.h#L110-L218).
+- `TOOL_MANAGER` owns the event/tool execution path. Its public `RunAction` and `PostAction` methods accept a `TOOL_ACTION` or name and wrap optional parameters in `ki::any`; the receiving action must read the exact matching parameter type. The internal `doRunAction` overloads are private. `PostAPIAction` is commit-oriented and its own TODO warns that ordinary user events can interleave with API actions and tangle commit lifetimes. See [tool_manager.h public methods](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/tool/tool_manager.h#L146-L303) and [private dispatch helpers](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/tool/tool_manager.h#L572-L580).
+- The editor frame owns that manager through `TOOLS_HOLDER::GetToolManager()`; `EDA_BASE_FRAME` inherits `TOOLS_HOLDER`. See [tools_holder.h](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/tool/tools_holder.h#L41-L53) and [eda_base_frame.h](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/eda_base_frame.h#L143-L145).
+
+The native return values are not a suitable extension completion contract either. In the name-based `TOOL_MANAGER::doRunAction` overload, KiCad returns false when `FindAction()` cannot resolve the name, but after a name match it calls the typed overload and discards that overload's bool before returning true. The typed overload itself returns true immediately during shutdown, false when the event is blocked, the immediate `processEvent` result for synchronous execution, and leaves its result false for deferred posting; `PostEvent` can also silently drop a blocked event. The public `PostAction(const TOOL_ACTION&)` overload is void. See [tool_manager.cpp](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/tool/tool_manager.cpp#L298-L407) and [tool_manager.h](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/tool/tool_manager.h#L230-L284). Thus a name-based bool is effectively an action-name lookup/acceptance signal, not proof the event was queued, processed or completed. A future host service needs its own explicit lifecycle/result record rather than forwarding these booleans.
+
+This creates a concrete KiCad-side implementation seam: the existing KIFACE implementations already obtain the primary `SCH_EDIT_FRAME` / `PCB_EDIT_FRAME` and forward `HandleApiRequest` to that frame. A future KiCad-owned frame service can resolve a typed request there and invoke the frame's `TOOL_MANAGER` itself. The current KIFACE method remains face-scoped, string-based and synchronous; it does not carry an explicit frame identity or perform GUI-thread marshaling. Do not infer a multi-project, thread or shutdown guarantee from the existing primary-frame lookup.
+
+A safe action-dispatch service should therefore:
+
+1. Accept a versioned typed request DTO containing an explicit action identifier and one of a closed set of parameter variants. It must not accept arbitrary protobuf `Any`, arbitrary action names, or caller-defined C++ type names.
+2. Resolve an explicit allowlist of action IDs and exact parameter schemas inside the owning editor frame; reject unknown actions or mismatched payload variants before calling `RunAction` / `PostAction`.
+3. Validate the frame/document identity, live editor state, GUI thread, busy/modal/reentrancy state and shutdown lifetime before dispatch.
+4. Distinguish `recognized`, `queued/dispatched`, and `completed` outcomes. A `PostAction` return is not proof that the operation completed or succeeded; return a bounded typed result/error record after the handler's actual outcome is known.
+5. Define immediate versus queued execution and commit/event ordering. Do not expose `TOOL_MANAGER*`, `TOOL_ACTION*`, `ki::any`, `COMMIT*` or native tool pointers through the KUA C ABI.
+6. Keep toolbar/control state changes inside the KiCad-owned frame service; action registry metadata alone is not a toolbar API.
+
+This is an upstream integration proposal, not an implemented KUA capability. Until KiCad provides and validates this contract, root issue #3's typed action execution and toolbar bridge remain open.
+
 ## 4. Integration choices
 
 ### Option A — narrowly wrap only an existing internal request
@@ -126,8 +149,7 @@ Symbol Editor save/open/revert, arbitrary document mutations, project settings, 
 
 ## 6. Explicit status
 
-- A virtual request-forwarding slot exists in the later KiCad source revision and PR #149 adds forwarding in KUA's production KIFACE proxy; it is not in the current main source baseline.
-- The new slot is not the general KIAPI registry and is not a GUI-thread dispatcher.
-- Only a very small internal cross-face request allow-list is reachable through Eeschema/PCB today.
-- No KUA C ABI wrapper, live request test or successful exact-source runtime acceptance is claimed.
-- The generic frame/document/Symbol Editor service remains an upstream KiCad dependency.
+- The `KIFACE::HandleApiRequest` forwarding slot is present in the accepted KiCad source pin and KUA's merged production adapter. Exact-source run [#51764848557](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557) validates the paired production modules, live editors, diagnostics and graceful shutdown; it did not send a request through `KIWAY::ProcessApiRequest`.
+- The slot is not the general KIAPI registry, does not select an arbitrary live frame, and is not a GUI-thread dispatcher. Only a small internal cross-face allow-list is reachable through Eeschema/PCB today.
+- No KUA C ABI wrapper or functional live request test is claimed. The frame-owned typed action-dispatch bridge described above is not implemented.
+- The generic frame/document/Symbol Editor service and the typed action/toolbar dispatch contract remain upstream KiCad dependencies.
