@@ -273,3 +273,14 @@ The required KiCad-owned service remains a GUI-thread, frame-owned operation tha
 The acceptance proof remains a paired live Eeschema test which switches between repeated instances sharing one screen (including nested paths), verifies the active full KIID path, rejects malformed/stale/cross-document paths, preserves selection/document-modified state, and survives frame close, extension unload and KIFACE shutdown. Windows/macOS production-proxy validation is also required.
 
 No KUA sheet-navigation API, runtime behavior, source pin or root checklist item changes in this audit.
+
+
+## 9. Latest upstream-master re-verification — `d51e9b1` (2026-12-25)
+
+The navigation boundary was rechecked after the preceding `f1071ac` audit. The accepted KUA production/runtime source pin remains [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23); the latest KiCad source-mirror master is [`d51e9b12d9b4faa595033c7013ee7b1300b05f2f`](https://github.com/KiCad/kicad-source-mirror/tree/d51e9b12d9b4faa595033c7013ee7b1300b05f2f).
+
+The [complete upstream compare](https://github.com/KiCad/kicad-source-mirror/compare/f1071ac5732b8f95982ed0d2360ede483bc5fa6c...d51e9b12d9b4faa595033c7013ee7b1300b05f2f) contains two commits and 27 changed paths. The Eeschema paths touched in that interval are limited to library/symbol field tables, `SCH_FIELD`, the fields grid, and the schematic Properties panel. The interval does **not** change the navigation/dispatch files that establish the boundary above: `eeschema/api/api_handler_sch.cpp`, `eeschema/cross-probing.cpp`, `eeschema/tools/sch_navigate_tool.cpp`, `eeschema/sch_edit_frame.cpp`, `common/kiway.cpp`, `include/kiway.h`, `include/tool/tool_manager.h`, or `common/tool/tool_manager.cpp`.
+
+Therefore the `f1071ac` findings remain current at upstream master `d51e9b1`: KIAPI exact-path focus still belongs to the separate API-server registry; the in-process Eeschema KIFACE hook still lacks a path-only navigation operation; and legacy mail remains filename-first. A KiCad-owned, frame-scoped, GUI-thread service that accepts a full canonical KIID path and invokes the native `SCH_ACTIONS::changeSheet` transaction remains the required upstream integration point.
+
+This is source-only re-verification. It does not change the accepted production pin, add a KUA navigation API, provide live-editor evidence, or close the root/consumer navigation acceptance gate.
