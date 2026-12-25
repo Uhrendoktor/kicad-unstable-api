@@ -2339,8 +2339,8 @@ typedef struct KUA_DockingApi
      * when the valid manager has no pane for the supplied window handle, and -1 for a direction outside
      * KUA_AuiDirection, negative layer/row/position values, nonzero layer/row/position for KUA_AUI_CENTER, an invalid
      * manager/window handle, or a GUI-thread violation.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_set_dock_location)(uint64_t manager, uint64_t window, uint32_t direction, int32_t layer,
                                              int32_t row, int32_t position);
 } KUA_DockingApi;
