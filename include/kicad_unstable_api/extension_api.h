@@ -39,102 +39,108 @@ extern "C" {
         uint64_t editor_window;
     } KUA_EditorContext;
 
-/**
- * @brief Void callback used for menu commands and work queued with post_to_gui.
- * @details Use when the host must notify extension code without a return decision. The host catches C++ exceptions;
- * callbacks execute on the editor GUI thread.
- * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
- * @return No value.
- */
-typedef void (*KUA_GuiCallback)(void* user_data);
-/**
- * @brief Receives shown, hidden and destroying notifications for native editor windows.
- * @details Use after ui_window_observe when an extension needs to track editor-created dialogs or child windows.
- * Invoked synchronously on the GUI thread; keep it short and do not retain the callback-scoped handle for DESTROYING.
- * @param window Opaque handle for the window generating the notification.
- * @param event_kind KUA_UiWindowEventKind value describing the lifecycle event.
- * @param user_data Extension-owned context pointer supplied to ui_window_observe.
- * @return No value.
- */
-typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
-                                          void* user_data);
-/**
- * @brief Callback for coalesced native selection-snapshot changes on an editor frame.
- * @param editor_frame Opaque KUA editor-frame handle; valid while the frame is alive.
- * @param event_kind The KUA_UI_SELECTION_CHANGED value.
- * @param selection_count Current native selection count sampled on the GUI thread after a selected item or the
- * primary selected item changes.
- * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
- */
-typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,
-                                             void* user_data);
-/* property_name is UTF-8 data valid only for the duration of this GUI-thread callback. */
-/**
- * @brief Receives non-vetoable notification events from a native PropertyGrid.
- * @details Use with ui_property_grid_bind_event to react to selection, value, page, label or column events. Runs
- * synchronously on the GUI thread; property_name is callback-scoped UTF-8.
- * @param grid Opaque handle to the emitting PropertyGrid.
- * @param event_kind KUA_UiPropertyGridEventKind value identifying the event.
- * @param property_name UTF-8 property name valid only for this callback; may be empty when the event has no property.
- * @param user_data Extension-owned context pointer supplied when subscribing.
- * @return No value.
- * @example examples/c/property-grid-profile/property_grid_profile.c
- */
-typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_kind,
-                                                const char* property_name, void* user_data);
-/*
- * Called synchronously before a user edit is committed. Both strings are
- * callback-scoped UTF-8. Return 1 to accept the pending value; any other
- * return value vetoes the change.
- */
-/**
- * @brief Decides whether a pending PropertyGrid edit is accepted.
- * @details Use with ui_property_grid_bind_changing_event to validate user edits before KiCad commits them. Runs
- * synchronously on the GUI thread; both strings are callback-scoped UTF-8. Return exactly 1 to accept; any other value
- * or a thrown exception vetoes the edit.
- * @param grid Opaque handle to the emitting PropertyGrid.
- * @param property_name UTF-8 name of the property being edited.
- * @param proposed_value UTF-8 text representation of the pending value.
- * @param user_data Extension-owned context pointer supplied when subscribing.
- * @return Exactly 1 to accept the edit; all other values veto it.
- * @example examples/c/property-grid-profile/property_grid_profile.c
- */
-typedef int32_t (*KUA_UiPropertyGridChangingCallback)(
-    uint64_t grid, const char* property_name, const char* proposed_value,
-    void* user_data);
+    /**
+     * @brief Void callback used for menu commands and work queued with post_to_gui.
+     * @details Use when the host must notify extension code without a return decision. The host catches C++ exceptions;
+     * callbacks execute on the editor GUI thread.
+     * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
+     * @return No value.
+     * @example examples/c/gui-dispatch/gui_dispatch.c
+     */
+    typedef void (*KUA_GuiCallback)(void* user_data);
+    /**
+     * @brief Receives shown, hidden and destroying notifications for native editor windows.
+     * @details Use after ui_window_observe when an extension needs to track editor-created dialogs or child windows.
+     * Invoked synchronously on the GUI thread; keep it short and do not retain the callback-scoped handle for
+     * DESTROYING.
+     * @param window Opaque handle for the window generating the notification.
+     * @param event_kind KUA_UiWindowEventKind value describing the lifecycle event.
+     * @param user_data Extension-owned context pointer supplied to ui_window_observe.
+     * @return No value.
+     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     */
+    typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind, void* user_data);
+    /**
+     * @brief Callback for coalesced native selection-snapshot changes on an editor frame.
+     * @details Invoked synchronously on the GUI thread when the 100 ms sampled selection snapshot changes. Multiple
+     * changes inside one sampling interval may coalesce; this is not a TOOL_MANAGER message subscription.
+     * @param editor_frame Opaque KUA editor-frame handle; valid while the frame is alive.
+     * @param event_kind The KUA_UI_SELECTION_CHANGED value.
+     * @param selection_count Current native selection count sampled on the GUI thread after a selected item or the
+     * primary selected item changes.
+     * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
+     * @return No value.
+     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     */
+    typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,
+                                                 void* user_data);
+    /* property_name is UTF-8 data valid only for the duration of this GUI-thread callback. */
+    /**
+     * @brief Receives non-vetoable notification events from a native PropertyGrid.
+     * @details Use with ui_property_grid_bind_event to react to selection, value, page, label or column events. Runs
+     * synchronously on the GUI thread; property_name is callback-scoped UTF-8.
+     * @param grid Opaque handle to the emitting PropertyGrid.
+     * @param event_kind KUA_UiPropertyGridEventKind value identifying the event.
+     * @param property_name UTF-8 property name valid only for this callback; may be empty when the event has no
+     * property.
+     * @param user_data Extension-owned context pointer supplied when subscribing.
+     * @return No value.
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
+    typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_kind, const char* property_name,
+                                                    void* user_data);
+    /*
+     * Called synchronously before a user edit is committed. Both strings are
+     * callback-scoped UTF-8. Return 1 to accept the pending value; any other
+     * return value vetoes the change.
+     */
+    /**
+     * @brief Decides whether a pending PropertyGrid edit is accepted.
+     * @details Use with ui_property_grid_bind_changing_event to validate user edits before KiCad commits them. Runs
+     * synchronously on the GUI thread; both strings are callback-scoped UTF-8. Return exactly 1 to accept; any other
+     * value or a thrown exception vetoes the edit.
+     * @param grid Opaque handle to the emitting PropertyGrid.
+     * @param property_name UTF-8 name of the property being edited.
+     * @param proposed_value UTF-8 text representation of the pending value.
+     * @param user_data Extension-owned context pointer supplied when subscribing.
+     * @return Exactly 1 to accept the edit; all other values veto it.
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
+    typedef int32_t (*KUA_UiPropertyGridChangingCallback)(uint64_t grid, const char* property_name,
+                                                          const char* proposed_value, void* user_data);
 
-/** @brief Notification kinds emitted by the native Properties wxPropertyGrid.
- * @see examples/c/property-grid-profile/property_grid_profile.c
- */
-typedef enum KUA_UiPropertyGridEventKind
-{
-    /** @brief A property was selected. */
-    KUA_UI_PROPERTY_GRID_SELECTED = 1,
-    /** @brief A property value changed. */
-    KUA_UI_PROPERTY_GRID_CHANGED = 2,
-    /** @brief A property was highlighted. */
-    KUA_UI_PROPERTY_GRID_HIGHLIGHTED = 3,
-    /** @brief The user right-clicked a property. */
-    KUA_UI_PROPERTY_GRID_RIGHT_CLICK = 4,
-    /** @brief The property grid's page changed. */
-    KUA_UI_PROPERTY_GRID_PAGE_CHANGED = 5,
-    /** @brief A property category/item was collapsed. */
-    KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED = 6,
-    /** @brief A property category/item was expanded. */
-    KUA_UI_PROPERTY_GRID_ITEM_EXPANDED = 7,
-    /** @brief The user double-clicked a property. */
-    KUA_UI_PROPERTY_GRID_DOUBLE_CLICK = 8,
-    /** @brief Inline property-label editing is beginning. */
-    KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN = 9,
-    /** @brief Inline property-label editing is ending. */
-    KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING = 10,
-    /** @brief A property-grid column drag is beginning. */
-    KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG = 11,
-    /** @brief A property-grid column is being dragged. */
-    KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING = 12,
-    /** @brief A property-grid column drag has ended. */
-    KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG = 13
-} KUA_UiPropertyGridEventKind;
+    /** @brief Notification kinds emitted by the native Properties wxPropertyGrid.
+     * @see examples/c/property-grid-profile/property_grid_profile.c
+     */
+    typedef enum KUA_UiPropertyGridEventKind
+    {
+        /** @brief A property was selected. */
+        KUA_UI_PROPERTY_GRID_SELECTED = 1,
+        /** @brief A property value changed. */
+        KUA_UI_PROPERTY_GRID_CHANGED = 2,
+        /** @brief A property was highlighted. */
+        KUA_UI_PROPERTY_GRID_HIGHLIGHTED = 3,
+        /** @brief The user right-clicked a property. */
+        KUA_UI_PROPERTY_GRID_RIGHT_CLICK = 4,
+        /** @brief The property grid's page changed. */
+        KUA_UI_PROPERTY_GRID_PAGE_CHANGED = 5,
+        /** @brief A property category/item was collapsed. */
+        KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED = 6,
+        /** @brief A property category/item was expanded. */
+        KUA_UI_PROPERTY_GRID_ITEM_EXPANDED = 7,
+        /** @brief The user double-clicked a property. */
+        KUA_UI_PROPERTY_GRID_DOUBLE_CLICK = 8,
+        /** @brief Inline property-label editing is beginning. */
+        KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN = 9,
+        /** @brief Inline property-label editing is ending. */
+        KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING = 10,
+        /** @brief A property-grid column drag is beginning. */
+        KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG = 11,
+        /** @brief A property-grid column is being dragged. */
+        KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING = 12,
+        /** @brief A property-grid column drag has ended. */
+        KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG = 13
+    } KUA_UiPropertyGridEventKind;
 
 /** @brief Supported native wxWidgets window/control classes accepted by ui_window_create. */
 typedef enum KUA_UiWindowKind
@@ -287,6 +293,7 @@ typedef struct KUA_UiCanvasInputEvent
  * @param event Borrowed coordinate/input snapshot valid only for this callback.
  * @param user_data Extension-owned context supplied when subscribing.
  * @return Exactly 1 to consume the event; all other values pass it through to normal KiCad processing.
+ * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
  */
 typedef int32_t (*KUA_UiCanvasInputCallback)(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
                                              void* user_data);
@@ -3441,6 +3448,7 @@ typedef struct KUA_ExtensionApi
  * entry point, logs the failure and rejects/unloads the candidate module.
  * @param requested_abi ABI version requested by the host loader.
  * @return Pointer to a static extension descriptor, or NULL for an unsupported ABI.
+ * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
  */
 typedef const KUA_ExtensionApi* (*KUA_GetExtensionApi)(uint32_t requested_abi);
 
