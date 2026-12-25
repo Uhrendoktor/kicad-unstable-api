@@ -424,6 +424,43 @@ is a source-only audit, not a KUA operation or runtime acceptance. PR-event run
 passed Ubuntu, Windows, macOS and Sway; exact-source/standalone-format skipped.
 
 Current main after these integrations is
-`d5539d79889a77defb77fc4c975a2844f7b25c1e`; post-merge run
-[#51838514034](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51838514034)
+`1a0ec938a1f0fdef05bba3b678297677f6488dcf`; post-merge run
+[#51845033710](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51845033710)
 passed Ubuntu, Windows, macOS, Sway and cleanup.
+
+## C++ selection mutators and borrowed-window handle example (#296)
+
+PR [#296](https://github.com/Uhrendoktor/kicad-unstable-api/pull/296) merged as
+[`1a0ec93`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/1a0ec938a1f0fdef05bba3b678297677f6488dcf).
+It adds `examples/cpp/selection-window-api`, which demonstrates the two selection
+mutators using a copied full item identity and round-trips an extension-owned
+`wxWindow*` through `ui_window_get_handle`/`ui_window_get_native_window`. The
+sample keeps the editor root borrowed, tracks its owned child panel with
+`wxWeakRef`, and invalidates local state on frame destruction.
+
+The exact-source PR run
+[#51842162595](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51842162595)
+completed successfully against the pinned KiCad nightly
+`984d9ebb915cfca766b15527c391174a8afaab23` and matching wxWidgets 3.4.0:
+- The exact-source CMake graph generated the selection/window target using the
+  exported wx build metadata.
+- `[100%] Built target kua_cpp_selection_window_api` was recorded in the job log.
+- The focused `test_example_builds_against_exact_source_wx_configuration_when_available`
+  passed, and the complete Python suite reported **260 tests passed**.
+- The same run compiled both production KIFACE proxies and completed the generic
+  real Eeschema/PCB smoke, native diagnostics, graceful KIFACE shutdown and
+  artifact upload.
+
+The sample module itself was **not** staged or loaded in the live Eeschema/PCB
+smoke; the artifact contains the generic smoke extension only. Therefore this
+proves exact-source compilation and the generic host smoke, not interactive
+acceptance of the new selection/window sample. Root issue #3 remains 67/75
+checked with eight native/platform gates open; consumer issue #31 remains
+33/59 checked with 26 open.
+
+An independent source scan of all eight public capability tables now confirms
+**188/188 operation-level `@example` or `@see` links**. The final three links
+cover `ui_selection_set_item_selected`, `ui_selection_clear` and
+`ui_window_get_handle`; this documentation inventory does not imply that every
+public type/field has complete Doxygen prose or that the native APIs are
+accepted for every use.
