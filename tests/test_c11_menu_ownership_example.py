@@ -65,6 +65,32 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("!host->menus->ui_menu_append_submenu", source)
         self.assertIn("!host->menus->ui_menu_insert_submenu", source)
 
+    def test_temporary_menu_probe_failure_cleanup_detaches_before_destroy(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        helper = re.search(
+            r"static void cleanup_append_probe\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\n\\}",
+            source,
+        )
+        self.assertIsNotNone(helper, "The temporary append probe must have dedicated failure cleanup.")
+        helper_body = helper.group(1)
+        self.assertIn("ui_menu_bar_remove(menu_bar, menu_bar_index) != 1", helper_body)
+        self.assertIn("return;", helper_body)
+        self.assertIn("ui_menu_destroy(menu)", helper_body)
+
+        count_position = source.index("append_probe_index = menu_bar_count;")
+        append_position = source.index("ui_menu_bar_append(menu_bar, append_probe_menu", count_position)
+        remove_position = source.index("ui_menu_bar_remove(menu_bar, (uint32_t)append_probe_index)", append_position)
+        self.assertLess(count_position, append_position)
+        self.assertLess(append_position, remove_position)
+
+        failure_position = source.index("failed:", remove_position)
+        cleanup_position = source.index(
+            "cleanup_append_probe(menu_bar, append_probe_menu, (uint32_t)append_probe_index, append_probe_attached)",
+            failure_position,
+        )
+        stop_position = source.index("stop_watch(watch)", cleanup_position)
+        self.assertLess(cleanup_position, stop_position)
+
     def test_example_readme_describes_the_ownership_round_trip(self) -> None:
         readme = README.read_text(encoding="utf-8")
         self.assertIn("temporary item deletion", readme)
