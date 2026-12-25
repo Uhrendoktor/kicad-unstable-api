@@ -189,6 +189,36 @@ semantics, GUI-thread requirements and handle ownership.
 
 Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*` address; copy its editor kind or KUA window handle if needed. The context exposes no KiCad object pointers. C++ extensions may obtain the borrowed editor `wxWindow*` through the Windows capability; it remains valid only until the native window is destroyed. The host descriptor and capability tables are stable for the loaded process lifetime, but normal UI functions are disabled during shutdown. The PropertyGrid unbind function is the documented teardown exception.
 
+### C++ wxWidgets child-window lifetime
+
+The C++ wxWidgets example demonstrates the parent/child lifetime contract with
+one panel per editor root. It stores a `kua::borrowed_wx_window` plus
+`wxWeakRef` objects for the native parent, panel, button and label; it does not
+retain strong native pointers or delete the borrowed parent. The parent owns
+the child panel and its controls.
+
+Bind handlers to the button, panel destroy event and parent destroy event, and
+unbind each handler before the associated extension state is released. Destroy
+events bubble from children, so a parent handler must compare
+`wxWindowDestroyEvent::GetWindow()` with the exact parent it observes. On the
+parent event, the KUA borrowed handle has already been revoked by the host;
+calling `borrowed_wx_window::get()` must return `nullptr`. Keep per-parent
+state until that event even if the child panel is destroyed first.
+
+The same per-panel cleanup helper is used by the extension's `shutdown`
+callback and by a controlled live-editor fallback probe. The probe creates a
+hidden child window beneath the borrowed editor parent, leaves a panel and its
+handlers active, then invokes the helper while the host parent is still live.
+It requires all handlers to be unbound, the extension panel's destruction to
+be requested, the borrowed host parent to remain alive, and the per-parent
+state to be removed. This exercises the fallback cleanup path without leaving
+a hidden top-level window that would prevent KiCad's last-window-close event.
+At actual KIFACE shutdown, the diagnostic separately records the number of
+remaining panels before cleanup and the state count after cleanup; it does not
+report a post-clear zero as proof of the fallback. The exact-source integration
+loads the C++ example in Eeschema, its Symbol Editor and PCB Editor, dispatches
+a button event, then requires stale parent handles, the live fallback probe,
+and graceful editor exit.
 ## Threading and callbacks
 
 - Treat all functions that create, inspect or mutate wxWidgets/KiCad UI as GUI-thread-only.

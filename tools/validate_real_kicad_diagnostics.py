@@ -412,7 +412,69 @@ def _validate_symbol_editor(lines: list[str]) -> list[str]:
     ]
 
 
-def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
+def _validate_cpp_wx_parent_lifecycle(editor: str, editor_kind: int, lines: list[str]) -> list[str]:
+    created = _require_record(
+        editor, lines, f"cpp-wx-panel-created|editor={editor_kind}|",
+        "C++ wxWidgets panel creation",
+    )
+    _require_fields(
+        editor, "C++ wxWidgets panel creation", created,
+        ("parent=1", "panel=1", "button=1", "button_clicks=1", "handler_bound=1"),
+    )
+
+    clicks = _require_record(
+        editor, lines, f"cpp-wx-button-clicked|editor={editor_kind}|",
+        "C++ wxWidgets button callback",
+    )
+    _require_fields(editor, "C++ wxWidgets button callback", clicks, ("clicks=1", "label_updated=1"))
+
+    destroyed = _require_record(
+        editor, lines, f"cpp-wx-parent-destroyed|editor={editor_kind}|",
+        "C++ wxWidgets borrowed-parent destruction",
+    )
+    _require_fields(
+        editor, "C++ wxWidgets parent destruction", destroyed,
+        ("borrowed_parent_stale=1", "parent_handler_revoked=1", "panel_handler_revoked=1",
+         "button_handler_revoked=1", "panel_destroy_seen=1", "state_removed=1"),
+    )
+    return [
+        f"PASS {editor} C++ wxWidgets panel/button lifecycle: {created[-1]}",
+        f"PASS {editor} C++ wxWidgets borrowed-parent teardown: {destroyed[-1]}",
+    ]
+
+
+def _validate_cpp_wx_shutdown_fallback_probe(editor: str, editor_kind: int, lines: list[str]) -> str:
+    probe = _require_record(
+        editor, lines, f"cpp-wx-shutdown-fallback-probe|editor={editor_kind}|",
+        "C++ wxWidgets live shutdown-fallback cleanup probe",
+    )
+    _require_fields(
+        editor, "C++ wxWidgets shutdown fallback probe", probe,
+        ("probe_panels_before=1", "parent_handler_revoked=1", "panel_handler_revoked=1",
+         "button_handler_revoked=1", "panel_destroy_requested=1", "borrowed_parent_alive=1",
+         "state_removed=1"),
+    )
+    return f"PASS {editor} C++ wxWidgets live shutdown fallback probe: {probe[-1]}"
+
+
+def _validate_cpp_wx_shutdown(editor: str, lines: list[str]) -> str:
+    shutdown = _require_record(
+        editor, lines, "cpp-wx-shutdown|editor=0|",
+        "C++ wxWidgets extension shutdown cleanup",
+    )
+    _require_fields(
+        editor, "C++ wxWidgets shutdown", shutdown,
+        ("active_panels_before_shutdown=0", "active_panels_after_shutdown=0",
+         "parent_handlers_revoked=0", "panel_handlers_revoked=0",
+         "button_handlers_revoked=0", "panels_destroy_requested=0"),
+    )
+    return f"PASS {editor} C++ wxWidgets extension shutdown: {shutdown[-1]}"
+
+
+def validate_diagnostics(
+    diagnostics_dir: Path,
+    require_cpp_wx_lifecycle: bool = False,
+) -> list[str]:
     """Validate both primary editor logs and Eeschema's Symbol Editor player."""
     results: list[str] = []
     for editor, editor_kind in (("eeschema", 1), ("pcbnew", 2)):
@@ -421,18 +483,32 @@ def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
             raise DiagnosticsValidationError(f"Missing editor diagnostics: {path}")
         lines = path.read_text(errors="replace").splitlines()
         results.extend(_validate_editor(editor, editor_kind, lines))
+        if require_cpp_wx_lifecycle:
+            results.extend(_validate_cpp_wx_parent_lifecycle(editor, editor_kind, lines))
+            results.append(_validate_cpp_wx_shutdown_fallback_probe(editor, editor_kind, lines))
+            results.append(_validate_cpp_wx_shutdown(editor, lines))
         if editor == "eeschema":
             results.extend(_validate_symbol_editor(lines))
+            if require_cpp_wx_lifecycle:
+                results.extend(_validate_cpp_wx_parent_lifecycle(editor, 3, lines))
     return results
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("diagnostics_dir", type=Path)
+    parser.add_argument(
+        "--require-cpp-wx-lifecycle",
+        action="store_true",
+        help="Require the live C++ wxWidgets example's panel, button, parent-destroy and shutdown diagnostics.",
+    )
     args = parser.parse_args(argv)
 
     try:
-        for message in validate_diagnostics(args.diagnostics_dir):
+        for message in validate_diagnostics(
+            args.diagnostics_dir,
+            require_cpp_wx_lifecycle=args.require_cpp_wx_lifecycle,
+        ):
             print(message)
     except (OSError, DiagnosticsValidationError) as error:
         print(f"diagnostic validation failed: {error}", file=sys.stderr)
