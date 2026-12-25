@@ -45,6 +45,7 @@ extern "C" {
  * callbacks execute on the editor GUI thread.
  * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
  * @return No value.
+ * @example examples/c/gui-dispatch/gui_dispatch.c
  */
 typedef void (*KUA_GuiCallback)(void* user_data);
 /**
@@ -55,6 +56,7 @@ typedef void (*KUA_GuiCallback)(void* user_data);
  * @param event_kind KUA_UiWindowEventKind value describing the lifecycle event.
  * @param user_data Extension-owned context pointer supplied to ui_window_observe.
  * @return No value.
+ * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
  */
 typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
                                           void* user_data);
@@ -65,6 +67,8 @@ typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
  * @param selection_count Current native selection count sampled on the GUI thread after a selected item or the
  * primary selected item changes.
  * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
+ * @return No value.
+ * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
  */
 typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,
                                              void* user_data);
@@ -287,6 +291,7 @@ typedef struct KUA_UiCanvasInputEvent
  * @param event Borrowed coordinate/input snapshot valid only for this callback.
  * @param user_data Extension-owned context supplied when subscribing.
  * @return Exactly 1 to consume the event; all other values pass it through to normal KiCad processing.
+ * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
  */
 typedef int32_t (*KUA_UiCanvasInputCallback)(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
                                              void* user_data);
@@ -3441,6 +3446,7 @@ typedef struct KUA_ExtensionApi
  * entry point, logs the failure and rejects/unloads the candidate module.
  * @param requested_abi ABI version requested by the host loader.
  * @return Pointer to a static extension descriptor, or NULL for an unsupported ABI.
+ * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
  */
 typedef const KUA_ExtensionApi* (*KUA_GetExtensionApi)(uint32_t requested_abi);
 
