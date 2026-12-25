@@ -69,6 +69,12 @@ def _cmake_path(value: str, base_directory: Path) -> str:
     return str(path.resolve())
 
 
+def _cmake_path_list(value: str, base_directory: Path) -> str:
+    """Normalize a semicolon-separated CMake list of paths without collapsing it to one path."""
+    entries = [item for item in value.split(";") if item]
+    return ";".join(_cmake_path(item, base_directory) for item in entries)
+
+
 def build_probe_command(
     cmake_executable: str,
     cache: dict[str, str],
@@ -104,18 +110,24 @@ def build_probe_command(
     if generator_toolset:
         command.extend(["-T", generator_toolset])
 
+    path_keys = {
+        "CMAKE_CXX_COMPILER", "CMAKE_MAKE_PROGRAM", "CMAKE_TOOLCHAIN_FILE",
+        "CMAKE_SYSROOT", "CMAKE_GENERATOR_INSTANCE", "VCPKG_ROOT",
+        "VCPKG_INSTALLED_DIR", "VCPKG_MANIFEST_DIR", "VCPKG_CHAINLOAD_TOOLCHAIN_FILE",
+        "wxWidgets_ROOT_DIR", "wxWidgets_LIB_DIR", "WX_ROOT_DIR", "WX_LIB_DIR",
+    }
+    path_list_keys = {
+        "CMAKE_PREFIX_PATH", "CMAKE_FIND_ROOT_PATH", "VCPKG_OVERLAY_PORTS",
+        "VCPKG_OVERLAY_TRIPLETS",
+    }
     for key in CACHE_KEYS:
         value = cache.get(key)
         if not value:
             continue
-        if key in {"CMAKE_CXX_COMPILER", "CMAKE_MAKE_PROGRAM", "CMAKE_TOOLCHAIN_FILE",
-                   "CMAKE_SYSROOT", "CMAKE_PREFIX_PATH", "CMAKE_FIND_ROOT_PATH",
-                   "CMAKE_GENERATOR_INSTANCE", "VCPKG_ROOT", "VCPKG_INSTALLED_DIR",
-                   "VCPKG_MANIFEST_DIR", "VCPKG_CHAINLOAD_TOOLCHAIN_FILE",
-                   "wxWidgets_ROOT_DIR", "wxWidgets_LIB_DIR", "WX_ROOT_DIR", "WX_LIB_DIR"}:
-            # Paths in CMakeCache are generally absolute; normalize relative entries
-            # against the original build directory so the probe selects the same files.
+        if key in path_keys:
             value = _cmake_path(value, cache_directory)
+        elif key in path_list_keys:
+            value = _cmake_path_list(value, cache_directory)
         command.append(f"-D{key}={value}")
 
     return command
