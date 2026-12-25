@@ -105,6 +105,28 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("cleanup_append_probe_menu(", failure)
         self.assertLess(failure.index("cleanup_append_probe_menu"), failure.index("stop_watch("))
 
+    def test_temporary_menu_bar_append_is_tracked_before_failure_cleanup(self) -> None:
+        created = function_body(EXAMPLE.read_text(encoding="utf-8"), "on_editor_window_created")
+        detach = function_body(EXAMPLE.read_text(encoding="utf-8"), "detach_and_destroy_menu")
+        stop_watch = function_body(EXAMPLE.read_text(encoding="utf-8"), "stop_watch")
+
+        append = created.index("ui_menu_bar_append(menu_bar, menu")
+        self.assertLess(created.index("ui_window_observe"), append)
+        self.assertLess(created.index("watch->menu_bar = menu_bar"), append)
+        self.assertLess(created.index("watch->menu = menu"), append)
+        self.assertLess(created.index("watch->menu_bar_index = menu_bar_count"), append)
+        self.assertLess(created.index("watch->menu_attached = 1", append), created.index("ui_menu_bar_remove", append))
+        self.assertLess(created.index("ui_menu_bar_remove", append), created.index("ui_menu_destroy", append))
+        self.assertIn("watch->menu_bar_index >= 0", detach)
+        self.assertIn(
+            "ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)watch->menu_bar_index) == watch->menu",
+            detach,
+        )
+
+        retained = stop_watch.index("if (watch->menu != 0)")
+        self.assertLess(stop_watch.index("return;", retained), stop_watch.index("ui_window_unobserve"))
+        self.assertLess(stop_watch.index("return;", retained), stop_watch.index("clear_watch(watch)"))
+
     def test_example_readme_describes_the_ownership_round_trip(self) -> None:
         readme = README.read_text(encoding="utf-8")
         self.assertIn("temporary item deletion", readme)
