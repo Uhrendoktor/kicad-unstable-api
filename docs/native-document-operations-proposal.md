@@ -325,7 +325,7 @@ This source-only re-verification does not close the root #3 document/commit gate
 
 ## Latest KiCad master delta — field URL resolution (2026-12-25)
 
-The latest KiCad source mirror is [`e3efa3e925e51ac46897204142e0c7146b124539`](https://github.com/KiCad/kicad-source-mirror/commit/e3efa3e925e51ac46897204142e0c7146b124539), parent [`f1071ac5732b8f95982ed0d2360ede483bc5fa6c`](https://github.com/KiCad/kicad-source-mirror/commit/f1071ac5732b8f95982ed0d2360ede483bc5fa6c). The upstream compare contains 25 changed files, all in field, grid, properties-panel and URL-opening UI code ([compare](https://github.com/KiCad/kicad-source-mirror/compare/f1071ac5732b8f95982ed0d2360ede483bc5fa6c...e3efa3e925e51ac46897204142e0c7146b124539)). It does not change a KIAPI protobuf schema, editor API-handler registration, `KIFACE::HandleApiRequest`, or the KIFACE internal request allow-list.
+The latest KiCad source mirror is [`e3efa3e925e51ac46897204142e0c7146b124539`](https://github.com/KiCad/kicad-source-mirror/commit/e3efa3e925e51ac46897204142e0c7146b124539), parent [`f1071ac5732b8f95982ed0d2360ede483bc5fa6c`](https://github.com/KiCad/kicad-source-mirror/commit/f1071ac5732b8f95982ed0d2360ede483bc5fa6c). The upstream compare contains 26 changed files, all in field, grid, properties-panel and URL-opening UI code ([compare](https://github.com/KiCad/kicad-source-mirror/compare/f1071ac5732b8f95982ed0d2360ede483bc5fa6c...e3efa3e925e51ac46897204142e0c7146b124539)). It does not change a KIAPI protobuf schema, editor API-handler registration, `KIFACE::HandleApiRequest`, or the KIFACE internal request allow-list.
 
 ### UI URL-opening semantics
 
@@ -346,3 +346,13 @@ Keep two representations distinct:
 - A URI-opening operation intentionally requests the resolved URI for the current editor context. That is a different behavior and would need an explicit KUA contract for context, missing variables and resolution failures.
 
 Accordingly, the new upstream resolver does not invalidate a raw stored-value contract, nor does it mean KUA now exposes resolved field text. No KUA ABI, handler-dispatch or native transaction implementation is added here, and no root #3 / consumer #31 implementation checkbox is changed. This is source-only re-verification, not live-editor acceptance evidence.
+
+## PCB commit boundary unchanged by the latest master field-URL delta (2026-12-25)
+
+The previous PCB-specific transaction audit is pinned to KiCad source mirror `f1071ac5732b8f95982ed0d2360ede483bc5fa6c`, where `BOARD_COMMIT::Push()` became responsible for removing empty member-dependent board generators as part of the native transaction. The exact upstream comparison from that revision to current master `e3efa3e925e51ac46897204142e0c7146b124539` is one commit and 26 changed files.
+
+All 26 paths are in field text, fields tables, property-grid editors, properties panels and URL-opening UI. The delta does **not** include `pcbnew/board_commit.cpp`, `qa/tests/pcbnew/test_board_commit.cpp`, a KIFACE interface or an API handler/registry file. Therefore the latest master does not alter the `BOARD_COMMIT::Push()` generator-cleanup behavior or the two native QA cases recorded in the preceding PCB transaction audit.
+
+The integration boundary remains the same: `BOARD_COMMIT` is an editor-owned C++ implementation detail, and its push path includes native board and selection bookkeeping. A KUA extension still needs a KiCad-owned in-process frame/document transaction service; it must not construct `BOARD_COMMIT`, stage native item pointers or reimplement generator cleanup.
+
+This check is source-only. The accepted production pin remains `984d9ebb915cfca766b15527c391174a8afaab23`; it does not claim that KUA has built or live-tested `e3efa3e`, add a KUA transaction API, or change any root/consumer acceptance checkbox.

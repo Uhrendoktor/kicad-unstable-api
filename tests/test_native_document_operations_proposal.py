@@ -17,8 +17,21 @@ class NativeDocumentOperationsProposalTests(unittest.TestCase):
     def test_latest_field_url_audit_is_pinned_to_current_master(self) -> None:
         self.assertIn("e3efa3e925e51ac46897204142e0c7146b124539", self.document)
         self.assertIn("f1071ac5732b8f95982ed0d2360ede483bc5fa6c", self.document)
-        self.assertIn("25 changed files", self.document)
+        self.assertIn("26 changed files", self.document)
         self.assertIn("source-only re-verification", self.document)
+
+    def test_latest_field_url_delta_does_not_change_the_pcb_commit_boundary(self) -> None:
+        for phrase in (
+            "PCB commit boundary unchanged by the latest master field-URL delta",
+            "The exact upstream comparison from that revision to current master",
+            "one commit and 26 changed files",
+            "does **not** include `pcbnew/board_commit.cpp`",
+            "`qa/tests/pcbnew/test_board_commit.cpp`",
+            "`BOARD_COMMIT::Push()` generator-cleanup behavior",
+            "does not claim that KUA has built or live-tested `e3efa3e`",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.document)
 
     def test_uri_resolution_is_described_as_ui_action_behavior(self) -> None:
         for phrase in (
