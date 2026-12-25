@@ -200,6 +200,13 @@ def export_config_from_cmake(
     cache = base.read_cmake_cache(cmake_cache_path)
     if platform.system() != "Windows" or cache.get("CMAKE_SYSTEM_NAME") != "Windows":
         raise ConfigError("The native CMake wx metadata exporter must run in the target Windows/MSVC environment")
+    configured_source = cache.get("CMAKE_HOME_DIRECTORY")
+    if not configured_source or Path(configured_source).resolve() != kicad_source_directory.resolve():
+        raise ConfigError("The supplied KiCad source directory does not match CMAKE_HOME_DIRECTORY in the build cache")
+    if compile_commands_path.resolve().parent != cmake_cache_path.resolve().parent:
+        raise ConfigError("compile_commands.json and CMakeCache.txt must belong to the same KiCad build directory")
+    if not compile_commands_path.is_file():
+        raise ConfigError(f"compile database does not exist: {compile_commands_path}")
     if not cache.get("CMAKE_BUILD_TYPE"):
         raise ConfigError("KiCad CMake cache has no CMAKE_BUILD_TYPE; export from a single-config exact build")
     if not (kicad_source_directory / "cmake" / "FindwxWidgets.cmake").is_file():
