@@ -26,7 +26,7 @@ The documentation map maintains the [current validation levels and platform supp
 The [C11 action inventory example](../../examples/c/action-inventory/README.md) demonstrates
 read-only enumeration of native action descriptors through the Editor capability. It does not
 dispatch commands or mutate native toolbars. The [C11 sheet-path example](../../examples/c/schematic-sheet-paths/README.md)
-demonstrates count plus indexed path lookup and retains no sheet pointers or durable indexes.
+demonstrates count plus indexed path lookup and retains no sheet pointers or durable indexes. The [C11 GAL overlay and view example](../../examples/c/graphics-overlay-view/README.md) demonstrates transient frame-scoped overlays, camera/viewport state, coordinate transforms and drawing primitives. Layer visibility changes are opt-in because the API cannot snapshot and restore arbitrary existing layer state; exact visible/topmost item picking remains a separate capability gap.
 
 The [C11 AUI pane profile example](../../examples/c/aui-pane-profile/README.md) demonstrates how an extension can add and configure its own panes through the editor frame's existing AUI manager. It covers copied pane-state/details snapshots, docking and size changes, same-manager perspective round-trips, native presets and caller-owned icons. AUI layout is shared frame state: do not persist or replay a full manager perspective across unrelated KiCad frames/builds, never uninitialize the borrowed manager, and detach extension-owned panes before destroying their windows.
 
