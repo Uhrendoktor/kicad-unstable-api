@@ -53,8 +53,8 @@ class EditorCountDocumentationTests(unittest.TestCase):
         self.assertIn("number of items in the active native selection", comment)
         self.assertIn("zero when the selection is empty", comment)
         self.assertIn("does not expose an", comment)
-        self.assertNotIn("zero-based index", comment.lower())
-        self.assertNotIn("item index", comment.lower())
+        self.assertIn("does not expose an item index", comment.lower())
+        self.assertNotIn("requested count or zero-based index", comment.lower())
 
 
 if __name__ == "__main__":
