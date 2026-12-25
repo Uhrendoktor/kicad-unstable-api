@@ -148,7 +148,7 @@ static void finish_deferred_reset(void* user_data)
 {
     MenuPresentationWatch* watch = (MenuPresentationWatch*)user_data;
 
-    if (!watch || !watch->active || watch->popup_active || !watch->reset_pending || !g_host)
+    if (!watch)
         return;
 
     watch->deferred_reset_queued = 0;
@@ -156,6 +156,9 @@ static void finish_deferred_reset(void* user_data)
         clear_watch(watch);
         return;
     }
+
+    if (watch->popup_active || !watch->reset_pending || !g_host)
+        return;
 
     watch->reset_pending = 0;
     if (!stop_watch(watch)) {
