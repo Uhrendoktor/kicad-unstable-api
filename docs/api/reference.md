@@ -267,7 +267,7 @@ Host logging and the only supported cross-thread entry to GUI work.
 | Function | Contract |
 |---|---|
 | `host->core->log` | Write a diagnostic message to the host log. |
-| `host->dispatch->post_to_gui` | Queue a callback for the editor GUI thread; returns 1 when queued and 0 when rejected. |
+| `host->dispatch->post_to_gui` | Queue a deferred callback for the editor GUI thread; 1 means queued, not completed. The host does not own `user_data` and may suppress a pending callback when shutdown begins; see the [GUI dispatch C11 example](../../examples/c/gui-dispatch/README.md). |
 
 ### GAL overlays
 
