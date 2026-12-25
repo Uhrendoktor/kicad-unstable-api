@@ -365,3 +365,19 @@ The upstream compare from f1071ac to d51e9b is one new commit and one changed pa
 This means the existing native transaction cleanup now also covers a PCB via-stack generator whose final member via is deleted. It does not add a new transaction API, expose `BOARD_COMMIT` across a module boundary, or alter the documented need for a KiCad-owned in-process frame/document transaction service.
 
 The change does not touch the KIAPI board command schema, `API_HANDLER_BOARD`, `KIWAY`, or KUA ABI/runtime. This is source-only re-verification at upstream master d51e9b, not an exact-source KUA build or live-editor test of that revision; root #3 and consumer #31 transaction/commit acceptance remain open.
+
+## Latest PCB transaction / commit-boundary re-verification — b720909 (2026-12-25)
+
+The accepted KUA production/runtime pin remains 984d9ebb915cfca766b15527c391174a8afaab23. The current KiCad source-mirror master is b720909b6cf1e733af35e37b4d6fc0b513bb8731. The [upstream compare from the preceding transaction audit at d51e9b1](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...b720909b6cf1e733af35e37b4d6fc0b513bb8731) contains **10 commits / 22 changed paths**.
+
+This delta adds the typed PCB CheckItemCollisions board-API operation and its DRC/model-geometry path, changes PCB connected-item / DRC R-tree support, fixes DRC exclusion-marker restoration in pcbnew/pcb_marker.cpp, and updates PCB calculator, toolbar and 3D-preview behavior. It does **not** change pcbnew/board_commit.cpp, qa/tests/pcbnew/test_board_commit.cpp, or pcbnew/generators/pcb_via_stack.h. In particular, it does not change the native BOARD_COMMIT::Push() generator cleanup introduced at f1071ac or the PCB_VIA_STACK::RequiresMembers() override verified at d51e9b1. The native board-commit QA cases for empty and partially emptied member-dependent generators remain unchanged.
+
+### Collision query remains separate from the transaction service
+
+The new CheckItemCollisions request is dispatched by the process-wide board API-server handler and performs a DRC/model geometry query; it is not a BOARD_COMMIT operation, a PCB KIFACE in-process transaction endpoint or a value API for staging/committing extension-owned facade objects. The pcbnew/api, DRC-provider and marker changes do not add an editor/document transaction service or alter the commit/push boundary.
+
+### KUA integration consequence
+
+The upstream transaction boundary remains unchanged: BOARD_COMMIT owns native board and selection bookkeeping, including removal of member-dependent generators whose members are deleted. The extension still needs a KiCad-owned, frame/document-scoped in-process service that performs the native transaction on the owning editor/tool context and returns bounded values. KUA must not construct BOARD_COMMIT, retain native board/item pointers, stage native objects directly or duplicate the generator-cleanup/selection state machine.
+
+This is source-only re-verification. It does not claim that KUA has built or live-tested KiCad master b720909; the accepted production pin remains 984d9ebb. It adds no KUA API or runtime behavior and changes no root #3 or consumer #31 acceptance checkbox. PCB commit/undo and native move handoff requirements remain open.
