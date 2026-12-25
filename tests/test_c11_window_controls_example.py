@@ -92,7 +92,15 @@ class C11WindowControlsExampleTests(unittest.TestCase):
         self.assertIn("SOURCES window_controls.c", example_cmake)
         self.assertIn('extension-id = "org.kicad-unstable-api.window-controls-example"', manifest)
         self.assertIn("[Native window controls](c/window-controls/README.md)", readme)
-        self.assertIn("all ten C11 example subprojects", readme)
+        subprojects = [
+            line.strip()[len("add_subdirectory("):].split(")", 1)[0]
+            for line in cmake.splitlines()
+            if line.strip().startswith("add_subdirectory(")
+        ]
+        self.assertIn(f"all {len(subprojects)} C11 example subprojects", readme)
+        self.assertIn(f"the {len(subprojects)} focused examples", readme)
+        for subproject in subprojects:
+            self.assertIn(f"(c/{subproject}/README.md)", readme)
         self.assertTrue((EXAMPLE_DIR / "README.md").is_file())
 
 

@@ -81,7 +81,15 @@ class C11NotebookPagesExampleTests(unittest.TestCase):
         self.assertIn("SOURCES notebook_pages.c", example_cmake)
         self.assertIn('extension-id = "org.kicad-unstable-api.notebook-pages-example"', manifest)
         self.assertIn("[Notebook pages](c/notebook-pages/README.md)", readme)
-        self.assertIn("all ten C11 example subprojects", readme)
+        subprojects = [
+            line.strip()[len("add_subdirectory("):].split(")", 1)[0]
+            for line in cmake.splitlines()
+            if line.strip().startswith("add_subdirectory(")
+        ]
+        self.assertIn(f"all {len(subprojects)} C11 example subprojects", readme)
+        self.assertIn(f"the {len(subprojects)} focused examples", readme)
+        for subproject in subprojects:
+            self.assertIn(f"(c/{subproject}/README.md)", readme)
         self.assertTrue((EXAMPLE_DIR / "README.md").is_file())
 
 
