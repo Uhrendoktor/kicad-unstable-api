@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HEADER = ROOT / "include" / "kicad_unstable_api" / "extension_api.h"
 REFERENCE = ROOT / "docs" / "api" / "reference.md"
 GUIDE = ROOT / "docs" / "api" / "README.md"
+CATALOG = ROOT / "docs" / "api-capability-catalog.md"
 EXAMPLE = ROOT / "examples" / "c" / "window-hierarchy-inspector"
 SOURCE = EXAMPLE / "window_hierarchy_inspector.c"
 README = EXAMPLE / "README.md"
@@ -61,6 +62,7 @@ class SymbolEditorOpenExampleTests(unittest.TestCase):
         readme = README.read_text(encoding="utf-8").lower()
         reference = REFERENCE.read_text(encoding="utf-8")
         guide = GUIDE.read_text(encoding="utf-8").lower()
+        catalog = CATALOG.read_text(encoding="utf-8")
         for phrase in ("does not load", "select", "save", "library symbol"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, readme)
@@ -68,6 +70,8 @@ class SymbolEditorOpenExampleTests(unittest.TestCase):
         self.assertIn("does not load or select a library symbol", reference)
         self.assertIn("ui_symbol_editor_open", guide)
         self.assertIn("does not load or select a library symbol", guide)
+        self.assertIn("[C11 window hierarchy inspector](../examples/c/window-hierarchy-inspector/README.md)", catalog)
+        self.assertIn("it does not load or edit a library symbol", catalog)
 
     def test_source_has_no_native_symbol_or_wx_type_dependency(self) -> None:
         source = SOURCE.read_text(encoding="utf-8")
