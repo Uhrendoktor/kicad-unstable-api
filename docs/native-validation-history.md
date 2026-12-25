@@ -464,3 +464,34 @@ cover `ui_selection_set_item_selected`, `ui_selection_clear` and
 `ui_window_get_handle`; this documentation inventory does not imply that every
 public type/field has complete Doxygen prose or that the native APIs are
 accepted for every use.
+
+## Native preview renderer and ownership boundary — current KiCad master (`d51e9b`)
+
+PR [#297](https://github.com/Uhrendoktor/kicad-unstable-api/pull/297) merged as
+[`3594e50`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/3594e5077c64306fb72ccc83af33c64290a89d2b).
+It refreshes [the native preview renderer proposal](native-preview-renderer-proposal.md)
+to KiCad source mirror master `d51e9b12d9b4faa595033c7013ee7b1300b05f2f`.
+The accepted production source pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`; no KUA source pin changed.
+
+The audit records 69 commits / 191 changed files between the accepted production pin
+and current master, and three commits / 33 changed files since the preceding
+`0ddb26684c89ade26b0667bcb0920ddc01bd20d7` audit. The newest commit after
+`e3efa3e` changes only `pcbnew/generators/pcb_via_stack.h`; no preview-related
+widget, panel, renderer, KIFACE factory or CMake source path changes in the
+three-commit delta.
+
+The only exported preview C++ seam remains `FOOTPRINT_PREVIEW_PANEL_BASE`.
+It exposes native C++/wx/KiCad types and is not an extension ABI; a KUA adapter
+must keep it inside the exact-build host and expose only opaque handles and
+copied values. Symbol and schematic preview widgets remain internal to Eeschema
+and require a KiCad-owned factory/service. This is a source-only boundary audit
+for consumer issue #31 section 2; no KUA preview API, ABI, runtime behavior or
+root #3 / consumer #31 acceptance checkbox changes.
+
+PR-event run [#51847855288](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51847855288)
+passed Ubuntu, Windows, macOS and Sway. Exact-source and standalone formatter
+checks skipped because this PR changed only the audit document and its regression
+test. Post-merge main run [#51848062214](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51848062214)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+and standalone formatting checks skipped for this documentation/test-only PR.
