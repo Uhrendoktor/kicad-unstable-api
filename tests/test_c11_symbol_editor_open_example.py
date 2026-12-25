@@ -53,6 +53,9 @@ class SymbolEditorOpenExampleTests(unittest.TestCase):
             rf"option\({OPTION}[\s\S]*?OFF\)",
         )
         self.assertIn(f"target_compile_definitions(kua_window_hierarchy_inspector PRIVATE {OPTION}=1)", cmake)
+        self.assertIn("add_library(kua_window_hierarchy_symbol_editor_compile_check OBJECT", cmake)
+        self.assertIn("add_dependencies(kua_window_hierarchy_symbol_editor_compile_check kua_window_hierarchy_inspector)", cmake)
+        self.assertIn(f"{OPTION}=1", cmake[cmake.index("add_library(kua_window_hierarchy_symbol_editor_compile_check"):])
 
     def test_documentation_does_not_claim_symbol_content_load_or_save(self) -> None:
         readme = README.read_text(encoding="utf-8").lower()
