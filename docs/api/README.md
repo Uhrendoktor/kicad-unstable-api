@@ -197,7 +197,7 @@ Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*`
 ## Threading and callbacks
 
 - Treat all functions that create, inspect or mutate wxWidgets/KiCad UI as GUI-thread-only.
-- From a worker thread, use `post_to_gui(callback, user_data)`; the callback is deferred with wxWidgets `CallAfter`. It returns 1 when queued and 0 when rejected. A queued callback may be dropped once shutdown starts.
+- From a worker thread, use `post_to_gui(callback, user_data)`; the callback is deferred with wxWidgets `CallAfter`. It returns 1 when queued and 0 when rejected. A queued callback may be dropped once shutdown starts. The [C11 GUI dispatch example](../../examples/c/gui-dispatch/README.md) shows the queue/result ordering with static callback state.
 - `post_to_gui` does not copy or own `user_data`; keep it alive until the callback runs or until your shutdown logic has made it irrelevant.
 - Window, menu, PropertyGrid and canvas input callbacks are synchronous on the GUI thread. Return promptly; do not block the editor.
 - `ui_canvas_input_subscribe` observes only native events targeted at the registered GAL canvas or its child windows. Its borrowed event snapshot includes screen pixels, canvas-client pixels, world-space IU, modifiers and key/wheel data. Return exactly `1` to consume the native event; every other result lets KiCad process it normally. Multiple matching callbacks run in token order, and any one may consume the event.
