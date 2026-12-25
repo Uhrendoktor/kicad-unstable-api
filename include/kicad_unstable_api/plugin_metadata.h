@@ -20,8 +20,24 @@
 
 /**
  * @brief Define the native module entry point and descriptor with a custom initializer.
- * @details Use once in one source file per module. Optional lifecycle callbacks may be 0.
- * The plugin ID is taken from the generated KUA_PLUGIN_EXTENSION_ID.
+ * @details Expands to one static `KUA_ExtensionApi` descriptor and the exported
+ * `KUA_GetExtension(uint32_t)` entry point. Use once in one source file per module.
+ * The plugin ID is taken from the generated `KUA_PLUGIN_EXTENSION_ID`.
+ * @param INITIALIZE Required function matching the `KUA_ExtensionApi.initialize`
+ * signature. It receives the process-lifetime host table and returns nonzero to
+ * accept the module or zero to reject it.
+ * @param EDITOR_WINDOW_CREATED Optional editor-ready callback matching the
+ * `on_editor_window_created` signature. It runs synchronously on the GUI thread
+ * after initial editor UI setup and receives a callback-scoped context pointer.
+ * Pass `0` when unused.
+ * @param EDITOR_RESET Optional editor-reset callback matching the
+ * `on_editor_reset` signature. It runs synchronously on the GUI thread; pass
+ * `0` when unused.
+ * @param SHUTDOWN Optional teardown callback matching the `shutdown` signature.
+ * It runs during host shutdown after normal callbacks are disabled; pass `0`
+ * when unused.
+ * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 #define KUA_DEFINE_PLUGIN_WITH_INIT(INITIALIZE, EDITOR_WINDOW_CREATED, EDITOR_RESET, SHUTDOWN)                         \
     static const KUA_ExtensionApi kua_plugin_extension_api = {KUA_EXTENSION_ABI_V1,                                    \
@@ -37,9 +53,22 @@
 
 /**
  * @brief Define a native plugin whose initialization always succeeds.
- * @details Use once in one source file per module. Supply optional editor-ready,
- * editor-reset and shutdown callbacks; pass 0 for callbacks you do not need.
- * Use KUA_DEFINE_PLUGIN_WITH_INIT when initialization must inspect the host API.
+ * @details Expands to the same exported module descriptor as
+ * `KUA_DEFINE_PLUGIN_WITH_INIT`, but supplies a default initializer that
+ * ignores the host pointer and always returns nonzero. Use once in one source
+ * file per module. Choose `KUA_DEFINE_PLUGIN_WITH_INIT` when initialization
+ * must inspect host capabilities or may reject the module.
+ * @param EDITOR_WINDOW_CREATED Optional editor-ready callback matching the
+ * `on_editor_window_created` signature. It runs synchronously on the GUI thread
+ * after initial editor UI setup and receives a callback-scoped context pointer.
+ * Pass `0` when unused.
+ * @param EDITOR_RESET Optional editor-reset callback matching the
+ * `on_editor_reset` signature. It runs synchronously on the GUI thread; pass
+ * `0` when unused.
+ * @param SHUTDOWN Optional teardown callback matching the `shutdown` signature.
+ * It runs during host shutdown after normal callbacks are disabled; pass `0`
+ * when unused.
+ * @example tests/native/test_plugin_macro.c
  */
 #define KUA_DEFINE_PLUGIN(EDITOR_WINDOW_CREATED, EDITOR_RESET, SHUTDOWN)                                               \
     static int32_t kua_plugin_default_initialize(const KUA_HostApi* host)                                              \
