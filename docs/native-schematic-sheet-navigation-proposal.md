@@ -273,3 +273,30 @@ The required KiCad-owned service remains a GUI-thread, frame-owned operation tha
 The acceptance proof remains a paired live Eeschema test which switches between repeated instances sharing one screen (including nested paths), verifies the active full KIID path, rejects malformed/stale/cross-document paths, preserves selection/document-modified state, and survives frame close, extension unload and KIFACE shutdown. Windows/macOS production-proxy validation is also required.
 
 No KUA sheet-navigation API, runtime behavior, source pin or root checklist item changes in this audit.
+
+
+## 9. Current upstream-master re-verification — d51e9b (2026-12-25)
+
+The previous sheet-navigation audit ended at upstream master **f1071ac5732b8f95982ed0d2360ede483bc5fa6c**. The current KiCad source mirror master is **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**. The accepted production/runtime pin used by KUA's exact-source validation remains **984d9ebb915cfca766b15527c391174a8afaab23**; this section is upstream-source re-verification only.
+
+The compare from **f1071ac** to **d51e9b** contains **two commits and 27 changed paths**:
+
+- **e3efa3e925e51ac46897204142e0c7146b124539** — resolves text variables when field URLs are opened. The changed code is in field-table/property-panel presentation and SCH/PCB field URL resolution.
+- **d51e9b12d9b4faa595033c7013ee7b1300b05f2f** — removes a PCB microvia stack generator when its last via is deleted; the delta adds the corresponding generator member requirement.
+
+None of the 27 changed paths is a schematic navigation/API route. In particular, the delta does **not** touch:
+
+- `api/proto/schematic/schematic_commands.proto` or `api/proto/schematic/schematic_types.proto`;
+- `api/proto/common/commands/editor_commands.proto`;
+- `eeschema/api/api_handler_sch.cpp` or `eeschema/api/api_sch_utils.cpp`;
+- `common/kiway.cpp` or `eeschema/cross-probing.cpp`;
+- a schematic `SCH_ACTIONS::changeSheet` handler or a new in-process Eeschema request route.
+
+The exact-path focus and navigation evidence recorded in section 8 therefore remains current at **d51e9b**:
+
+1. KIAPI `GetSchematicHierarchy` reports full ordered `KIID_PATH` sheet instances, while `FocusOnItems` changes to the requested sheet only when at least one valid item on that path is supplied, then zoom-fits the item bounds.
+2. Both typed KIAPI handlers remain on the separate socket/server `API_HANDLER_SCH` registry. The in-process `HandleInternalApiRequest` path remains limited to `GenerateNetlistRequest`; `KIWAY::ProcessApiRequest` still forwards to the narrow KIFACE hook rather than dispatching through the general typed handler registry.
+3. Legacy `MAIL_SCH_NAVIGATE_TO_SHEET` remains filename-first and ambiguous for repeated instances sharing a screen.
+4. KUA sheet-path enumeration remains read-only. There is still no KUA path-only setter that supports empty sheets without changing selection or zoom.
+
+**Disposition unchanged:** a KiCad-owned, frame-scoped, GUI-thread in-process service accepting a document identity and full canonical `KIID_PATH`, resolving against the owning live hierarchy and invoking native `SCH_ACTIONS::changeSheet` is still required. The capability gate remains open. This source audit does not change the production pin, KUA runtime, root #3 or consumer #31 checklist state, and does not claim that KUA has built or live-tested KiCad master `d51e9b`.
