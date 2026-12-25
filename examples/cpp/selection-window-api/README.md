@@ -21,9 +21,12 @@ selection semantics. Use `ui_selection_observe` when a coalesced selection
 snapshot is needed.
 
 The editor root is always borrowed through `kua::editor_window`. The hidden
-probe panel is extension-owned and is destroyed during editor reset. The
-extension observes the borrowed root only to invalidate local state when the
-frame begins destruction; it never destroys or retains ownership of the root.
+probe panel is extension-owned and is destroyed during editor reset or module
+shutdown. The host revokes KUA registrations before the shutdown callback;
+that callback uses wxWidgets only to destroy its own panel and clear local
+state. The extension observes the borrowed root only to invalidate local state
+when the frame begins destruction; it never destroys or retains ownership of
+the root.
 
 The sample uses wxWidgets directly only for its own hidden child panel and the
 C++ pointer bridge. It does not include KiCad C++ implementation headers or
