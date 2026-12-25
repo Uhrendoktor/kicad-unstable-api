@@ -59,16 +59,25 @@ The proxy source overrides all KIFACE slots in the inspected source revision. Th
 
 ## What CI proves
 
-The cross-platform unit test compiles the production `KIFACE_PROXY` adapter against a narrow test-only projection of KiCad's KIFACE signatures. It does not build a separate fake KUA proxy or stand-in native API implementation. On Windows, macOS and Linux it tests:
-- forwarding every KIFACE virtual slot through the production adapter implementation;
-- propagating original-module load and `OnKifaceStart` failures;
-- forwarding lifecycle callbacks and preserving their KiCad context/arguments;
-- notifying the extension runtime only after successful native startup and non-null frame creation;
-- compiling the public extension C ABI header as C and checking its append-only layout;
-- Python install/restore transaction checks against a temporary fake KiCad plugin directory, including hash verification, rollback refusal and deferred installation.
+The [documentation map](README.md#validation-and-support-boundaries) separates portable CI,
+exact-source production checks and full platform-production acceptance. These levels are not
+interchangeable:
 
-The pinned Linux production workflow configures the matching KiCad source/build, compiles both production KIFACE proxies against real editor compile flags, builds the matching Eeschema and PCB Editor executables, and runs a reversible Xvfb smoke. A representative successful run is [48652965868](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/48652965868). It exercised document/view/selection, native wx windows and controls, notebook and sizer operations, AUI pane state and lifecycle, menu insertion/dispatch/unbinding, and Properties-grid typed values and changing-event callbacks. Both editors exited normally through KiCad OnExit/OnKifaceEnd, stale handles were rejected, and the original KIFACE modules were restored. This is historical validation evidence, not a claim that the linked run is the latest result. The live smoke proves API calls and graceful shutdown, not pixel-level rendering or full input pass-through.
+- **Portable cross-platform checks** exercise the production `KIFACE_PROXY` forwarding adapter
+  against a narrow test-only projection of KiCad's KIFACE signatures, the public C ABI layout,
+  the native module loader, unit tests and Python install/restore transactions. They do not build
+  and load the complete production proxy inside KiCad on Windows or macOS.
+- **Exact-source Linux checks** compile both complete KIFACE proxies against the matching pinned
+  KiCad production headers and editor build flags, then run reversible Eeschema and PCB Editor
+  smoke tests with diagnostics and graceful-shutdown checks. Dated run evidence is kept in the
+  [native validation history](native-validation-history.md). The live smoke proves the exercised
+  API paths and lifecycle behavior; it does not prove pixel-level GAL rendering or full native
+  input pass-through.
+- **Windows/macOS production acceptance** still requires native-toolchain production builds,
+  module loading in both real editors, runtime diagnostics and platform-specific signing/load
+  checks. See the [native cross-platform validation proposal](native-cross-platform-validation-proposal.md).
 
-The live smoke does not provide pixel-level GAL rendering or full input pass-through proof. macOS Gatekeeper and Windows vendor signature-verification builds remain untested.
-
-The current Windows/macOS production-proxy validation gap, native build strategy, platform import/load checks and exact acceptance matrix are documented in [the native cross-platform validation proposal](native-cross-platform-validation-proposal.md).
+Do not infer full Windows/macOS production support from a passing portable adapter matrix. The
+[native-loader workflow](../.github/workflows/native-loader.yml) is the canonical CI definition;
+use its latest runs and the validation-history links for current evidence rather than treating an
+older run ID in this mechanics guide as the latest result.
