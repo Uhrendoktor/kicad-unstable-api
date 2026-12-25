@@ -2947,6 +2947,7 @@ typedef struct KUA_GraphicsApi
      * current KUA_EditorContext.
      * @return Nonzero overlay handle on success, or zero when the handle is
      * invalid or the overlay cannot be created.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     uint64_t (*overlay_create)(uint64_t editor_window_handle);
     /**
@@ -2956,6 +2957,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_destroy)(uint64_t overlay);
     /**
@@ -2965,6 +2967,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_clear)(uint64_t overlay);
     /**
@@ -2986,6 +2989,7 @@ typedef struct KUA_GraphicsApi
      * unless this operation documents a stricter convention.
      * @return Returns `1` after applying the style and refreshing the canvas; returns `-1` for a negative line width,
      * an RGBA component outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_set_style)(uint64_t overlay, double stroke_r, double stroke_g, double stroke_b, double stroke_a,
                                  double fill_r, double fill_g, double fill_b, double fill_a, double line_width,
@@ -3001,6 +3005,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_line)(uint64_t overlay, double x1, double y1, double x2, double y2);
     /**
@@ -3012,6 +3017,7 @@ typedef struct KUA_GraphicsApi
      * @param radius Non-negative radius in KiCad world coordinates (IU).
      * @return Returns `1` after adding the circle and refreshing the canvas; returns `-1` for a negative radius or an
      * unresolved overlay/canvas. It never returns `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
     /**
@@ -3025,6 +3031,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_rectangle)(uint64_t overlay, double x1, double y1, double x2, double y2);
     /**
@@ -3043,6 +3050,7 @@ typedef struct KUA_GraphicsApi
      * this function.
      * @return Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers,
      * non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_world)(uint64_t editor_frame, int32_t absolute, double screen_x, double screen_y,
                                 double* world_x, double* world_y);
@@ -3062,6 +3070,7 @@ typedef struct KUA_GraphicsApi
      * function.
      * @return Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers,
      * non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute, double world_x, double world_y,
                                  double* screen_x, double* screen_y);
@@ -3072,6 +3081,7 @@ typedef struct KUA_GraphicsApi
      * @param scale Required output pointer receiving the native GAL VIEW scale factor.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
      * non-finite native results.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_scale)(uint64_t editor_frame, double* scale);
     /**
@@ -3082,6 +3092,7 @@ typedef struct KUA_GraphicsApi
      * @param center_y Required output pointer receiving this native coordinate or dimension.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
      * non-finite native results.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_center)(uint64_t editor_frame, double* center_x, double* center_y);
     /**
@@ -3092,6 +3103,7 @@ typedef struct KUA_GraphicsApi
      * @param height Required output pointer receiving the resulting height in screen pixels.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
      * non-finite native results.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_screen_pixel_size)(uint64_t editor_frame, int32_t* width, int32_t* height);
     /**
@@ -3104,6 +3116,7 @@ typedef struct KUA_GraphicsApi
      * @param bottom Required output pointer receiving this native coordinate or dimension.
      * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
      * non-finite native results.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_viewport)(uint64_t editor_frame, double* left, double* top, double* right, double* bottom);
     /**
@@ -3113,6 +3126,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_refresh)(uint64_t editor_frame);
     /**
@@ -3126,6 +3140,7 @@ typedef struct KUA_GraphicsApi
      * @param width Stroke width in IU; it must be finite and non-negative.
      * @return Returns `1` after drawing and refreshing; returns `-1` for non-finite coordinates/width, negative width,
      * or an unresolved overlay/canvas. It never returns `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_segment)(uint64_t overlay, double x1, double y1, double x2, double y2, double width);
     /**
@@ -3141,6 +3156,7 @@ typedef struct KUA_GraphicsApi
      * @param end_degrees Angle in degrees.
      * @return Returns `1` after drawing and refreshing; returns `-1` for non-finite center/radius/angles, negative
      * radius, or an unresolved overlay/canvas. It never returns `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_arc)(uint64_t overlay, double center_x, double center_y, double radius, double start_degrees,
                            double end_degrees);
@@ -3154,6 +3170,7 @@ typedef struct KUA_GraphicsApi
      * maximum.
      * @return Returns `1` after drawing and refreshing; returns `-1` for a null point array, fewer than 3 or more than
      * 4096 points, non-finite coordinates, or an unresolved overlay/canvas. It never returns `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_polygon)(uint64_t overlay, const double* xy_pairs, uint32_t point_count);
     /**
@@ -3166,6 +3183,7 @@ typedef struct KUA_GraphicsApi
      * maximum.
      * @return Returns `1` after drawing and refreshing; returns `-1` for a null point array, fewer than 2 or more than
      * 4096 points, non-finite coordinates, or an unresolved overlay/canvas. It never returns `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_polyline)(uint64_t overlay, const double* xy_pairs, uint32_t point_count);
     /**
@@ -3180,6 +3198,7 @@ typedef struct KUA_GraphicsApi
      * @param glyph_height Positive glyph height in native GAL glyph-size units.
      * @return Returns `1` after drawing and refreshing; returns `-1` for null text, text longer than 4096 bytes, a
      * non-finite angle, non-positive glyph dimensions, or an unresolved overlay/canvas. It never returns `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_bitmap_text)(uint64_t overlay, const char* utf8_text, int32_t x, int32_t y, double angle_degrees,
                                    int32_t glyph_width, int32_t glyph_height);
@@ -3193,6 +3212,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_layer_visible)(uint64_t editor_frame, int32_t layer, int32_t visible);
     /**
@@ -3205,6 +3225,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_layer_display_only)(uint64_t editor_frame, int32_t layer, int32_t display_only);
     /**
@@ -3215,6 +3236,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_scale)(uint64_t editor_frame, double scale);
     /**
@@ -3228,6 +3250,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_center)(uint64_t editor_frame, double center_x, double center_y);
     /**
@@ -3247,6 +3270,7 @@ typedef struct KUA_GraphicsApi
      * @return Returns 1 after fitting and refreshing the view; returns -1 for non-finite or degenerate bounds,
      * a margin outside [0, 0.5), an unavailable frame/view/canvas, a non-positive canvas size, or a GUI-thread
      * violation. This member does not use 0.
+     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_fit_bounds)(uint64_t editor_frame, double left, double top, double right, double bottom,
                                   double margin_fraction);
