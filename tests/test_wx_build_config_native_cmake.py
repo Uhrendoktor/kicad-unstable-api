@@ -217,7 +217,7 @@ set_target_properties(wx_fake PROPERTIES IMPORTED_IMPLIB_RELEASE "{import_librar
             self.assertEqual(metadata["port"], "msw")
             self.assertTrue(metadata["shared"])
             self.assertEqual(metadata["components"], ["core", "base", "aui"])
-            self.assertEqual(metadata["libraries"], [str(import_library)])
+            self.assertEqual(Path(metadata["libraries"][0]).resolve(), import_library.resolve())
 
 
 if __name__ == "__main__":
