@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = ROOT / "include" / "kicad_unstable_api" / "kua.hpp"
+API_HEADER = ROOT / "include" / "kicad_unstable_api" / "extension_api.h"
 EXAMPLE = ROOT / "examples" / "cpp" / "wx_panel_extension.cpp"
 EXAMPLE_CMAKE = ROOT / "examples" / "cpp" / "CMakeLists.txt"
 ROOT_CMAKE = ROOT / "CMakeLists.txt"
@@ -111,6 +112,59 @@ class CppSdkDocumentationTests(unittest.TestCase):
         self.assertIn("add_test(NAME cpp_sdk_borrowed_window COMMAND kua_cpp_sdk_test)", root_cmake)
         self.assertIn("add_subdirectory(examples/cpp)", root_cmake)
         self.assertIn("if(KUA_SMOKE_WITH_WX)", root_cmake)
+
+
+    def test_cpp_example_demonstrates_editor_selection_symbol_and_window_handle_operations(self) -> None:
+        api = API_HEADER.read_text(encoding="utf-8")
+        example_source = EXAMPLE.read_text(encoding="utf-8")
+        operations = {
+            "KUA_EditorApi": (
+                "ui_selection_set_item_selected",
+                "ui_selection_clear",
+                "ui_symbol_editor_open",
+            ),
+            "KUA_WindowsApi": ("ui_window_get_handle",),
+        }
+
+        for table_name, names in operations.items():
+            table_match = re.search(
+                rf"typedef struct {table_name}\\s*\\{{([\\s\\S]*?)\\}}\\s*{table_name}\\s*;",
+                api,
+            )
+            self.assertIsNotNone(table_match, f"Missing {table_name}")
+            table = table_match.group(1)
+            for name in names:
+                with self.subTest(operation=name):
+                    operation = re.search(
+                        rf"\\(\\s*\\*{re.escape(name)}\\s*\\)\\s*\\(",
+                        table,
+                    )
+                    self.assertIsNotNone(operation, f"Missing capability operation: {name}")
+                    prefix = table[: operation.start()].rstrip()
+                    self.assertTrue(prefix.endswith("*/"), f"{name} must have an immediate Doxygen block")
+                    comment_start = prefix.rfind("/**")
+                    self.assertGreaterEqual(comment_start, 0)
+                    self.assertIn(
+                        "@example examples/cpp/wx_panel_extension.cpp",
+                        prefix[comment_start:],
+                    )
+
+        for snippet in (
+            "ui_window_get_handle(native_parent)",
+            "ui_selection_set_item_selected(",
+            "ui_selection_clear(",
+            "ui_symbol_editor_open(",
+            "selection_matches_snapshot(",
+            "restore_selection(",
+            "ui_document_is_modified(",
+            "parent_handle != context->editor_window",
+        ):
+            with self.subTest(contract=snippet):
+                self.assertIn(snippet, example_source)
+
+        self.assertIn("context->editor_kind == KUA_EDITOR_SCHEMATIC", example_source)
+        self.assertIn("Round-trip current selection", example_source)
+        self.assertIn("Open / focus Symbol Editor", example_source)
 
 
 if __name__ == "__main__":
