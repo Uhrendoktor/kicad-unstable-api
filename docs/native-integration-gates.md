@@ -33,7 +33,7 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 
 As of this audit, these open PRs are owner-controlled work and must remain separate from unrelated changes:
 
-- [PR #138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138): a narrow raw-field reader for selected built-in Eeschema symbol / PCB footprint fields. It is not complete custom-field enumeration, substituted instance values, or a generic field/property model.
+- [PR #138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138): a narrow raw-field reader for specific built-in field kinds on placed Eeschema symbols / PCB footprints. It is not complete custom-field enumeration, substituted instance values, or a generic field/property model.
 - [PR #139 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139): a narrow read-only net-class settings snapshot. It does not expose assignments, inherited/effective values, general project settings or mutations.
 - [PR #145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145): a single-net highlight/clear slice. Its live paired-editor acceptance remains the gate described above.
 
