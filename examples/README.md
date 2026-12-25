@@ -16,8 +16,9 @@ These projects are buildable examples for the fixed-layout KUA ABI v1. They are 
 | [Schematic sheet paths](c/schematic-sheet-paths/README.md) | Enumerating native Eeschema sheet-instance paths, including repeated instances sharing a screen. | Returns a current indexed snapshot; indexes are not durable and the example does not switch sheets. |
 | [Native window hierarchy inspector](c/window-hierarchy-inspector/README.md) | Read-only enumeration of editor top-level windows and their direct children, with copied class names and geometry. | Uses bounded output arrays and does not modify, own or retain native windows. |
 | [GUI-thread dispatch](c/gui-dispatch/README.md) | Deferred C11 callback delivery through `KUA_DispatchApi.post_to_gui`, with queued-versus-completed diagnostics. | Queue acceptance is not completion; the host does not own `user_data` and may suppress delivery during shutdown. |
+| [Native window controls](c/window-controls/README.md) | Creates an editor-parented C11 panel, places text/checkbox/choice controls and reads copied values back. | Uses opaque KUA handles and copied UTF-8 data; owns only its child panel and destroys it during cleanup. |
 
-The minimal client source is `c/capability_extension.c`; the seven focused examples are CMake subprojects under `c/`.
+The minimal client source is `c/capability_extension.c`; the eight focused examples are CMake subprojects under `c/`.
 
 ### C++ and wxWidgets example
 
@@ -34,7 +35,7 @@ cmake -S examples/c -B build/examples-c -DCMAKE_BUILD_TYPE=Release
 cmake --build build/examples-c --config Release --parallel
 ```
 
-This configures the minimal capability client and all seven C11 example subprojects. Each standalone subproject can also be configured separately; use the build commands in that example's README.
+This configures the minimal capability client and all eight C11 example subprojects. Each standalone subproject can also be configured separately; use the build commands in that example's README.
 
 CMake copies each source `kua-plugin.toml` into the target's build directory and places the native module under its build-tree `native/extensions/` directory. The manifest uses an extensionless module path; the Python manifest reader adds the current platform suffix. The C projects use `kua_add_extension` and generate their plugin identity header from the copied manifest.
 

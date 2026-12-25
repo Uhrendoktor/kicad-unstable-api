@@ -28,3 +28,5 @@ add_subdirectory(schematic-sheet-paths)
 add_subdirectory(window-hierarchy-inspector)
 
 add_subdirectory(gui-dispatch)
+
+add_subdirectory(window-controls)
