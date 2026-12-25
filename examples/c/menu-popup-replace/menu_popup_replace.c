@@ -13,6 +13,7 @@ typedef struct MenuPresentationWatch
     int menu_attached;
     int popup_active;
     int reset_pending;
+    int deferred_reset_queued;
     uint32_t editor_kind;
     uint64_t editor_frame;
     uint64_t menu_bar;
@@ -42,7 +43,7 @@ static void clear_watch(MenuPresentationWatch* watch)
 static MenuPresentationWatch* allocate_watch(void)
 {
     for (uint32_t i = 0; i < KUA_MENU_WATCH_LIMIT; ++i) {
-        if (!g_watches[i].active && g_watches[i].editor_frame == 0)
+        if (!g_watches[i].active && g_watches[i].editor_frame == 0 && !g_watches[i].deferred_reset_queued)
             return &g_watches[i];
     }
 
@@ -150,6 +151,12 @@ static void finish_deferred_reset(void* user_data)
     if (!watch || !watch->active || watch->popup_active || !watch->reset_pending || !g_host)
         return;
 
+    watch->deferred_reset_queued = 0;
+    if (!watch->active) {
+        clear_watch(watch);
+        return;
+    }
+
     watch->reset_pending = 0;
     if (!stop_watch(watch)) {
         if (watch->active)
@@ -199,6 +206,9 @@ static void show_popup_menu(void* user_data)
             g_host->dispatch->post_to_gui(finish_deferred_reset, watch) != 1) {
             log_message(2, "menu-popup-replace: could not queue deferred reset cleanup");
         }
+        else {
+            watch->deferred_reset_queued = 1;
+        }
         return;
     }
 
@@ -216,8 +226,12 @@ static void on_window_event(uint64_t window, uint32_t event_kind, void* user_dat
         window != watch->editor_frame || event_kind != KUA_UI_WINDOW_DESTROYING)
         return;
 
-    /* The host revokes the frame-scoped menu/window handles as the root is destroyed. */
-    clear_watch(watch);
+    /* The host revokes frame-scoped handles; reserve the slot until a queued reset callback is consumed. */
+    {
+        const int deferred_reset_queued = watch->deferred_reset_queued;
+        clear_watch(watch);
+        watch->deferred_reset_queued = deferred_reset_queued;
+    }
 }
 
 static int32_t initialize(const KUA_HostApi* host)
