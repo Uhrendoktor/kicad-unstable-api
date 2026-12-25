@@ -34,8 +34,10 @@ class WxBuildConfigIntegrationTests(unittest.TestCase):
 
         self.assertIn("kua_apply_wx_build_config(kua_cpp_wxwidgets_example", example)
         self.assertNotIn("find_package(wxWidgets", example)
-        self.assertIn("wxMAJOR_VERSION", source)
-        self.assertIn("KUA_EXPECTED_WX_PORT_GTK", source)
+        self.assertNotIn("wx/version.h", source)
+        self.assertNotIn("KUA_EXPECTED_WX_", source)
+        self.assertNotIn("KUA_EXPECTED_WX_", helper)
+        self.assertIn("set(_definitions ${_wx_definitions} ${_abi_definitions})", helper)
 
     def test_exact_editor_workflow_exports_and_supplies_metadata(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "native-loader.yml").read_text(encoding="utf-8")
