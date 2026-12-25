@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against main `bb8385c78a8a577dc59da06ca6ace4cdc4ef0077` on 2026-12-25. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `3d724c0636b41df2275c12481861a892b3a81d9e` on 2026-12-25. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `bb8385c78a8a577dc59da06ca6ace4cdc4ef0077` (2026-12-25). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `3d724c0636b41df2275c12481861a892b3a81d9e` (2026-12-25). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -45,6 +45,13 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 
 **Integration order:** #195 retains shared runner ownership. #201's contract repair and acceptance precede #138's built-in-field append, which precedes #145's cross-probe append. #223's live module proof is sequenced through #195. #139 is not a competing merge path.
 
+**Documentation/example work in progress:**
+
+| PR | Current head / base | State and remaining gate |
+|---|---|---|
+| [#296 — C++ selection mutators and borrowed-window handle example](https://github.com/Uhrendoktor/kicad-unstable-api/pull/296) | `31c3e200df98b667f1e341600dd2b803b30bd641` / `bb8385c78a8a577dc59da06ca6ace4cdc4ef0077`; **11 ahead / 1 behind** current main | Adds a buildable C++ example and declaration-level `@example` links for the three operations still unlinked on main: `ui_selection_set_item_selected`, `ui_selection_clear`, and `ui_window_get_handle`. The latest PR-event run [#51839896736](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51839896736) fails the pinned clang-format changed-range gate in `selection_window_api.cpp`; the Ubuntu/Windows/macOS jobs stop before build/Python tests, while Sway passes. The formatting preview is [artifact #17869670821](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51839666054/artifacts/17869670821). Apply pinned formatting and rerun the full PR matrix. The public header overlaps #201: preserve its short-name output-buffer no-write sentinel and explicit zero-result/no-write Doxygen/reference contract. The three links remain provisional and are not counted on main until this PR merges. |
+
+**Current documentation coverage:** the merged public header has **188 capability operations / 185 operation-level example links / 3 missing**. The remaining links are the three operations in #296 above. See [Issue #117 per-table recount #8075059101](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117#issuecomment-8075059101).
 ## Recent merged example, lifecycle and audit work (main bb8385c)
 
 - [#276](https://github.com/Uhrendoktor/kicad-unstable-api/pull/276) merged the indexed menu append/insert/delete example coverage; [#280](https://github.com/Uhrendoktor/kicad-unstable-api/pull/280) repaired temporary append-probe failure cleanup. [#283](https://github.com/Uhrendoktor/kicad-unstable-api/pull/283) completed the C11 menu replace/popup example and links, bringing Menus to 29/29 operation-level examples. Its nested popup lifecycle was subsequently corrected by [#287](https://github.com/Uhrendoktor/kicad-unstable-api/pull/287).
