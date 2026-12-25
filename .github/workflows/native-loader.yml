@@ -113,8 +113,8 @@ jobs:
     container: ubuntu:26.04
     timeout-minutes: 60
     env:
-      KICAD_SOURCE_SHA: ea19b03c2acbd0505452302c6ec01b94c9a28b89
-      KICAD_NIGHTLY_PACKAGE_VERSION: 202612231648+ea19b03c2a~194~ubuntu26.04.1
+      KICAD_SOURCE_SHA: 984d9ebb915cfca766b15527c391174a8afaab23
+      KICAD_NIGHTLY_PACKAGE_VERSION: 202612241626+984d9ebb91~194~ubuntu26.04.1
     steps:
       - uses: actions/checkout@v4
 
@@ -186,7 +186,7 @@ jobs:
           test "$package_name" = "kicad-nightly"
           test "$package_arch" = "amd64"
           case "$package_version" in
-            *ea19b03c2a*) ;;
+            *984d9ebb91*) ;;
             *)
               echo "::error::Downloaded KiCad package does not match the pinned source SHA prefix."
               exit 1
@@ -343,6 +343,34 @@ jobs:
           printf 'Eeschema runtime: %s\n' "$eeschema_bin"
           printf 'PCB Editor runtime: %s\n' "$pcbnew_bin"
           printf 'Pinned GAL library: %s\n' "$gal_lib"
+
+      - name: Verify original KIFACE wxWidgets imports against the packaged runtime
+        run: |
+          set -eu
+          wx_runtime_libraries="$(ldconfig -p | awk '$1 ~ /^libwx.*3[.]4/ {print $NF}' | sort -u)"
+          test -n "$wx_runtime_libraries"
+          for module in \
+            "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" \
+            "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface"; do
+            test -f "$module"
+            required="$(nm -D -C --undefined-only "$module" | grep 'wxEvtHandler::WXReservedEvtHandler1(void*)' || true)"
+            if [ -n "$required" ]; then
+              provider=false
+              for library in $wx_runtime_libraries; do
+                if nm -D -C --defined-only "$library" | grep -q 'wxEvtHandler::WXReservedEvtHandler1(void*)'; then
+                  provider=true
+                  break
+                fi
+              done
+              if [ "$provider" != true ]; then
+                echo "::error::$(basename "$module") imports wxEvtHandler::WXReservedEvtHandler1(void*), but no wxWidgets 3.4 runtime library exports it."
+                echo "This is an ABI mismatch inside the packaged KiCad editor/KIFACE pair, before KUA is loaded."
+                printf '%s\\n' "$required"
+                exit 1
+              fi
+            fi
+            echo "Verified original $(basename "$module") wxWidgets reserved-virtual import."
+          done
 
       - name: Preserve original Eeschema KIFACE for stack symbolication
         run: |
