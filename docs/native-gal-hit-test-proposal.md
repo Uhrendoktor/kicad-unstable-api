@@ -239,12 +239,12 @@ The compare does **not** change `common/view/view.cpp`, `include/view/view.h`, `
 The new command is a document/model collision query, not an interactive hit-test:
 
 - Its request contains board identity, proposed or existing item descriptions, clearance, board layers and optional target item UUIDs. It has no cursor/screen point, view handle, viewport or GAL layer-item query input.
-- The handler resolves model items and computes effective geometric shapes, using DRC geometry enumeration and `DRC_RTREE`; it does not ask `KIGFX::VIEW::Query()` for point candidates or apply renderer draw order.
+- The handler resolves model items and computes effective geometric shapes, using `DRC_PROVIDER::ForEachGeometryItem()` for board-geometry enumeration and `DRC_RTREE`; it does not ask `KIGFX::VIEW::Query()` for point candidates or apply renderer draw order.
 - `DRC_PROVIDER::IsGeometryItem()` is a DRC geometry type-eligibility predicate. It does not expose a GAL item's rendered visibility, clipping state or painter-order key.
 - The handler's explicit-target path skips a `PCB_FIELD` whose model-level `PCB_FIELD::IsVisible()` reports false. That narrow text-field rule is not an accessor for the private `VIEW_ITEM_DATA::HIDDEN` bit set by `VIEW::Hide()`, and it is not a combined predicate for whether an item contributes pixels in the current viewport.
 - The collision position and actual shape distance are geometric collision results, not the topmost item at a mouse location.
 
-The new API therefore adds useful board collision/DRC behavior but no reusable GAL hit-test service. The previous visibility and ordering findings remain unchanged: the ordinary `HIDDEN` flag is still private to view implementation state, and same-layer painter/draw-priority order is not exposed as a stable per-item sort key in `VIEW::Query()`.
+The new API therefore adds useful board collision/DRC behavior but does not provide a reusable GAL hit-test service. The previous visibility and ordering findings remain unchanged: the ordinary `HIDDEN` flag is still private to view implementation state, and same-layer painter/draw-priority order is not exposed as a stable per-item sort key in `VIEW::Query()`.
 
 ### 5.2 Updated disposition
 
