@@ -211,3 +211,14 @@ Run the exact-source production KIFACE build and live Eeschema/PCB smoke, plus t
 - Native action execution: **not implemented**; a KiCad-owned exported/virtual dispatch service is still required.
 - Toolbar lookup/mutation: **not implemented**; not covered by the KIFACE descriptor list alone.
 - PCB interactive move: **native KIAPI request exists** (`InteractiveMoveItems`) and owns the PCB native move/commit flow, but KUA has no in-process wrapper. Eeschema move/commit handoff still requires a KiCad-owned document-scoped service.
+
+
+## Candidate-source re-verification (2026-12-25)
+
+The action boundary was rechecked against candidate KiCad source [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23), now pinned by KUA PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149).
+
+- `KIFACE::GetActions()` remains a virtual descriptor-discovery seam ([`include/kiway.h`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/kiway.h#L261-L262)); `KIFACE_BASE::GetActions()` still appends `ACTION_MANAGER::GetActionList()` ([`include/kiface_base.h`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/kiface_base.h#L115-L119)). This does not grant extension ownership of `TOOL_ACTION*` or `ACTION_MANAGER*`; copy only the metadata that is safe to read at the exact pinned boundary.
+- `TOOL_MANAGER::PostAPIAction()` remains inline but calls `doRunAction()` ([`include/tool/tool_manager.h`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/tool/tool_manager.h#L279-L285)). The implementation remains in `common/tool/tool_manager.cpp` ([string-action overload](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/tool/tool_manager.cpp#L298-L314), [typed-action overload](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/tool/tool_manager.cpp#L337-L357)), not an exported KIFACE dispatch service for a separately loaded KUA module.
+- The new `KIFACE::HandleApiRequest()` / `KIWAY::ProcessApiRequest()` virtual route does not call `ACTION_MANAGER` or `TOOL_MANAGER`; it does not add parameter schemas, action invocation or transaction ownership. It therefore does not change the dispatch conclusion above.
+
+This re-verification is source-level only. A KiCad-owned action-dispatch service and separate document-scoped interactive move/commit service remain required; no action execution capability is claimed in KUA.

@@ -138,3 +138,14 @@ All paths below refer to KiCad source mirror revision `b7066f886375b186ca8fa469d
 - [Eeschema current sheet access](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_edit_frame.h#L468-L486) and [sheet UUID-path access](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_sheet_path.h#L410-L430)
 - [KUA's validated editor-view resolver and document identity helper](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/editor_api.cpp)
 - [KUA's current public C ABI](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/include/kicad_unstable_api/extension_api.h)
+
+
+## Candidate-source re-verification (2026-12-25)
+
+The hit-test boundary was rechecked against candidate KiCad source [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23), now pinned by KUA PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149).
+
+- [`VIEW::Query()`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/view/view.cpp#L745-L773) queries the per-layer item indexes and visits visible, non-display-only layers in reverse layer-render order, so higher layers are considered first. Its result is a `VIEW_ITEM*` and layer pair; it does not return a stable painter-order index for items within the same layer.
+- [`VIEW::IsVisible()`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/view/view.cpp#L2614-L2619) checks the view's private `VISIBLE` registration flag. This is distinct from an editor item's semantic hidden state. For example, [`SCH_PIN::IsVisible()`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/sch_pin.cpp#L669-L680) resolves a separate per-pin `m_hidden` override or the library pin's visibility. Other item kinds have their own visibility semantics.
+- The new KIFACE `HandleApiRequest()` route does not add a renderer hit-test or expose the GAL/VIEW painter stack.
+
+Therefore the existing KUA unique-candidate query remains an approximate geometry/selection aid, not an authoritative visible/topmost item hit test. The complete API still needs a KiCad-owned query that combines per-item visibility, view/layer visibility, and the actual same-layer rendering order before KUA can claim the root hit-test requirement. No root checklist item is satisfied by this source audit.
