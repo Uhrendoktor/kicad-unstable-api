@@ -29,8 +29,8 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
     document_path_length =
         g_host->editor->ui_document_get_path(editor_frame, document_path, (uint32_t)sizeof(document_path));
     if (document_path_length >= 0 && (size_t)document_path_length < sizeof(document_path)) {
-        (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u path=%s",
-                       (unsigned int)editor_kind, document_path);
+        (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u path=%s", (unsigned int)editor_kind,
+                       document_path);
         log_message(1, message);
     } else if (document_path_length >= 0) {
         log_message(2, "document-snapshot: active document path was truncated");
@@ -42,8 +42,8 @@ static void inspect_sheet_paths(uint64_t editor_frame, uint32_t editor_kind)
 
     document_modified = g_host->editor->ui_document_is_modified(editor_frame);
     if (document_modified >= 0) {
-        (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u modified=%d",
-                       (unsigned int)editor_kind, (int)document_modified);
+        (void)snprintf(message, sizeof(message), "document-snapshot: editor=%u modified=%d", (unsigned int)editor_kind,
+                       (int)document_modified);
         log_message(1, message);
     } else {
         (void)snprintf(message, sizeof(message), "document-snapshot: modified-state query failed (result=%d)",
