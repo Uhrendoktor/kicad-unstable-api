@@ -59,5 +59,26 @@ class NativeCrossProbeProposalTests(unittest.TestCase):
         self.assertIn("PR #145", self.document)
 
 
+    def test_current_master_delta_leaves_cross_probe_routes_unchanged(self) -> None:
+        latest = self.document.split(
+            "## Current upstream-master re-verification — d51e9b", 1
+        )[1]
+
+        for phrase in (
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "f1071ac5732b8f95982ed0d2360ede483bc5fa6c",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "two commits / 27 changed paths",
+            "e3efa3e925e51ac46897204142e0c7146b124539",
+            "None of those changed paths includes the cross-probe protobuf schema",
+            "HighlightNetsResponse.status",
+            "CPS_DISABLED",
+            "net_name(0)",
+            "leaves root #3 and consumer #31 cross-probe capability items unchecked",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
+
 if __name__ == "__main__":
     unittest.main()
