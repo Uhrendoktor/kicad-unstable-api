@@ -293,16 +293,15 @@ static int initialize(const KUA_HostApi* host)
     if (!host->core || !host->core->log || !host->windows || !host->windows->ui_window_observe ||
         !host->windows->ui_window_unobserve || !host->menus || !host->menus->ui_menu_bar_get ||
         !host->menus->ui_menu_create || !host->menus->ui_menu_append || !host->menus->ui_menu_bar_append ||
-        !host->menus->ui_menu_bar_insert ||
-        !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
-        !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
-        !host->menus->ui_menu_unbind || !host->menus->ui_menu_delete || !host->menus->ui_menu_get_item_count ||
-        !host->menus->ui_menu_get_item_details || !host->menus->ui_menu_insert ||
-        !host->menus->ui_menu_insert_separator || !host->menus->ui_menu_append_separator ||
-        !host->menus->ui_menu_enable || !host->menus->ui_menu_is_enabled || !host->menus->ui_menu_check ||
-        !host->menus->ui_menu_is_checked || !host->menus->ui_menu_set_label || !host->menus->ui_menu_get_label ||
-        !host->menus->ui_menu_append_submenu || !host->menus->ui_menu_insert_submenu ||
-        !host->menus->ui_menu_bar_set_label ||
+        !host->menus->ui_menu_bar_insert || !host->menus->ui_menu_bar_get_menu_count ||
+        !host->menus->ui_menu_bar_get_menu || !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy ||
+        !host->menus->ui_menu_bind || !host->menus->ui_menu_unbind || !host->menus->ui_menu_delete ||
+        !host->menus->ui_menu_get_item_count || !host->menus->ui_menu_get_item_details ||
+        !host->menus->ui_menu_insert || !host->menus->ui_menu_insert_separator ||
+        !host->menus->ui_menu_append_separator || !host->menus->ui_menu_enable || !host->menus->ui_menu_is_enabled ||
+        !host->menus->ui_menu_check || !host->menus->ui_menu_is_checked || !host->menus->ui_menu_set_label ||
+        !host->menus->ui_menu_get_label || !host->menus->ui_menu_append_submenu ||
+        !host->menus->ui_menu_insert_submenu || !host->menus->ui_menu_bar_set_label ||
         !host->menus->ui_menu_bar_get_label || !host->editor || !host->editor->ui_selection_get_count ||
         !host->editor->ui_selection_get_item_identity || !host->editor->ui_document_focus_item ||
         !host->editor->ui_document_focus_items) {
