@@ -75,6 +75,25 @@ class NativeWxBuildConfigTests(unittest.TestCase):
                         "cmake", cache, root / "compile_commands.json", source, root / "out.json"
                     )
 
+    def test_exporter_rejects_a_different_source_tree_from_the_build_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source = root / "requested-source"
+            source.mkdir()
+            other_source = root / "different-source"
+            cache = root / "CMakeCache.txt"
+            cache.write_text(
+                "CMAKE_CXX_COMPILER:FILEPATH=cl.exe\n"
+                "CMAKE_SYSTEM_NAME:STRING=Windows\n"
+                f"CMAKE_HOME_DIRECTORY:INTERNAL={other_source}\n",
+                encoding="utf-8",
+            )
+            with mock.patch.object(native.platform, "system", return_value="Windows"):
+                with self.assertRaisesRegex(native.ConfigError, "does not match CMAKE_HOME_DIRECTORY"):
+                    native.export_config_from_cmake(
+                        "cmake", cache, root / "compile_commands.json", source, root / "out.json"
+                    )
+
     def test_export_records_cmake_resolved_mswwx_inputs(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -97,6 +116,7 @@ class NativeWxBuildConfigTests(unittest.TestCase):
                 "CMAKE_CXX_COMPILER_VERSION:STRING=19.43.34809\n"
                 "CMAKE_SYSTEM_NAME:STRING=Windows\n"
                 "CMAKE_SYSTEM_PROCESSOR:STRING=AMD64\n"
+                f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\n"
                 "CMAKE_GENERATOR:INTERNAL=Ninja\n"
                 "CMAKE_BUILD_TYPE:STRING=Release\n"
                 f"wxWidgets_ROOT_DIR:PATH={root / 'wx'}\n"
