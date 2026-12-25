@@ -211,3 +211,20 @@ This is a **source-only delta check**, not a KUA production build or live
 Eeschema/PCB test. The accepted KUA production pin remains
 `984d9ebb915cfca766b15527c391174a8afaab23`. No KUA ABI implementation,
 capability status or root acceptance item changes as a result.
+
+## Current upstream-master re-verification — d51e9b (2026-12-25)
+
+The preceding cross-probe source audit covered upstream master **f1071ac5732b8f95982ed0d2360ede483bc5fa6c**. Current master is **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**; KUA's accepted production/runtime pin remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The compare from f1071ac to d51e9b contains **two commits / 27 changed paths**: the field-URL presentation change at commit e3efa3e925e51ac46897204142e0c7146b124539 and the PCB via-stack member-requirement change at d51e9b. None of those changed paths includes the cross-probe protobuf schema, Eeschema/PCB sender or receiver, standalone cross-probe client, KIWAY mail transport, or the API handler route.
+
+The section above therefore remains current at d51e9b:
+
+- The standalone client still observes the outer API envelope, not necessarily the nested `HighlightNetsResponse.status`; a successful outer response does not prove that the editor applied the requested highlight.
+- The project-manager `KIWAY::ExpressMail` path remains normally synchronous for same-thread sends, but the receiving Eeschema/PCB mail handlers discard their typed `m_apiHandler->Handle(request)` result. There is no sender-visible acknowledgement of `CPS_DISABLED`, missing nets or application failure.
+- The Eeschema receiver still reads only `net_name(0)`, while PCB Editor iterates repeated net names. Eeschema's sender can populate multiple names, so the receiving asymmetry remains material.
+- The standalone socket/client route remains a separate transport with its own lifetime and shutdown considerations; it does not become an in-process KUA API.
+
+No cross-probe sender/receiver, `HighlightNets` schema, `CROSS_PROBE_CLIENT`, `KIWAY::ExpressMail` or relevant API-handler file changed in this delta. The active #145 implementation branch remains owner-controlled and is not modified here.
+
+This is a source-only current-master check. It changes no KUA ABI/runtime, does not claim live Eeschema/PCB acceptance at d51e9b, and leaves root #3 and consumer #31 cross-probe capability items unchecked.
