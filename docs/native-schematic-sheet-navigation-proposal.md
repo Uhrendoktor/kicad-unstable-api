@@ -32,6 +32,34 @@ The accepted source also clarifies which frame method is, and is not, the comple
 - [SCH_EDIT_FRAME::DisplayCurrentSheet()](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/sch_edit_frame.cpp#L2578-L2607) cancels/clears again, installs the target screen on the frame, updates sheet numbering, resets tools with TOOL_BASE::MODEL_RELOAD, updates sheet/symbol references, retests dangling ends and refreshes the operating-point display. The rest of the method refreshes selection-tool visibility/highlighting and the canvas.
 - [SCH_EDIT_FRAME::SetCurrentSheet()](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/sch_edit_frame.cpp#L1193-L1210) is a narrower method: when the path differs it clears focus, assigns the path, updates sheet numbering and calls GetCanvas()->DisplaySheet(). It does not save zoom, update Back/Forward history, cancel the active tool, clear selection or reset tools. It is not a substitute for the navigation action.
 
+### Safe use of the existing native action requires a synchronous path pointer
+
+The accepted source exposes a useful implementation detail for the KiCad-side bridge. The native cross-probing code already dispatches the full resolved path through the navigation action:
+
+- [`SCH_NAVIGATE_TOOL::ChangeSheet()`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/tools/sch_navigate_tool.cpp#L236-L244) reads its event parameter as `SCH_SHEET_PATH*` and immediately calls the private `changeSheet(*path)`.
+- [`SCH_EDITOR_CONTROL::FindSymbolAndItem()`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/cross-probing.cpp#L64-L151) invokes `RunAction<SCH_SHEET_PATH*>(SCH_ACTIONS::changeSheet, sheetWithSymbolFound)` with a path owned by its live hierarchy result.
+- [`TOOL_MANAGER::RunAction(const TOOL_ACTION&, T)`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/tool/tool_manager.h#L162-L180) stores the exact typed parameter in `ki::any` and calls the immediate dispatcher. [The dispatcher](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/tool/tool_manager.cpp#L337-L407) invokes `processEvent(event)` synchronously when `aNow` is true; only the deferred branch calls `PostEvent(event)`.
+
+This means a KiCad-owned Eeschema bridge can resolve a full path into a local `std::optional<SCH_SHEET_PATH>`, then pass the address of that live value to the same native action synchronously:
+
+```cpp
+std::optional<SCH_SHEET_PATH> target = hierarchy.GetSheetPathByKIIDPath(targetPath);
+if (!target)
+    return SHEET_NAVIGATION_RESULT::NOT_FOUND;
+
+if (frame->GetCurrentSheet().Path() == targetPath)
+    return SHEET_NAVIGATION_RESULT::ALREADY_CURRENT;
+
+frame->GetToolManager()->RunAction<SCH_SHEET_PATH*>(SCH_ACTIONS::changeSheet, &*target);
+
+if (frame->GetCurrentSheet().Path() != targetPath)
+    return SHEET_NAVIGATION_RESULT::DISPATCH_FAILED;
+
+return SHEET_NAVIGATION_RESULT::CHANGED;
+```
+
+This is an implementation sketch for code compiled inside the Eeschema module, not code KUA may call directly. The `SCH_SHEET_PATH*` is a borrowed event parameter: it must remain alive through the synchronous `RunAction` call. Do **not** substitute `PostAction`, a deferred action, or a queued `PostEvent`; those can outlive the local path object. Do not rely on the RunAction bool alone as proof of navigation: the bridge must read back the active full path after dispatch, because the bool is an event-handling result rather than the typed `SHEET_NAVIGATION_RESULT` contract proposed for KUA. The bridge must also enforce the owning GUI thread and reject stale/closing frames before reaching the tool manager.
+
 This distinction matters to the bridge contract: resolve the caller's full KIID path inside Eeschema, then invoke the existing native SCH_ACTIONS::changeSheet route (or a KiCad-owned helper that preserves the same sequence). Calling the frame setter alone, or assigning SCHEMATIC::CurrentSheet() directly, would leave part of the native transition semantics behind.
 
 Thus the accepted production revision does not remove the upstream requirement. KiCad should accept a canonical full `KIID_PATH` (or equivalent value-only path descriptor), resolve it inside Eeschema with `SCH_SHEET_LIST::GetSheetPathByKIIDPath()`, and then invoke the existing native `SCH_ACTIONS::changeSheet` path. Extending the current filename-only mail command without preserving instance identity, or exposing `SCH_SHEET_PATH*` across the KIFACE boundary, would not meet the requirement.
@@ -96,7 +124,8 @@ enum class SHEET_NAVIGATION_RESULT
     CHANGED,
     ALREADY_CURRENT,
     NOT_FOUND,
-    INVALID_CONTEXT
+    INVALID_CONTEXT,
+    DISPATCH_FAILED
 };
 
 virtual SHEET_NAVIGATION_RESULT NavigateToSheetPath(
@@ -156,7 +185,7 @@ Run the exact-source production KIFACE build and live Eeschema/PCB smoke, plus t
 
 ## Pinned source references
 
-All KiCad source references below refer to `b7066f886375b186ca8fa469de3a6382f6bba400`.
+The source references in the original audit list below refer to `b7066f886375b186ca8fa469de3a6382f6bba400`. The accepted-source re-verification and synchronous action-parameter lifetime section above are pinned to `984d9ebb915cfca766b15527c391174a8afaab23`.
 
 - [KIID path representation and parsing](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/kiid.h#L173-L213)
 - [Schematic hierarchy and current-path getter/setter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/schematic.h#L182-L206) and [current-path setter](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/schematic.h#L399-L409)
