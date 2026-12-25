@@ -95,11 +95,9 @@ bool get_first_selection_identity(SelectionWindowWatch* watch, SelectionIdentity
         return false;
 
     const int32_t result = g_host->editor->ui_selection_get_item_identity(
-        watch->editor_frame, 0,
-        identity->item_uuid,  sizeof(identity->item_uuid),
-        identity->item_class, sizeof(identity->item_class),
-        identity->document_uuid, sizeof(identity->document_uuid),
-        identity->sheet_path, sizeof(identity->sheet_path));
+        watch->editor_frame, 0, identity->item_uuid, sizeof(identity->item_uuid), identity->item_class,
+        sizeof(identity->item_class), identity->document_uuid, sizeof(identity->document_uuid), identity->sheet_path,
+        sizeof(identity->sheet_path));
 
     return result == 1;
 }
@@ -158,8 +156,8 @@ void clear_selection(void* user_data)
         return;
     }
 
-    const int32_t result = g_host->editor->ui_selection_clear(
-        watch->editor_frame, identity.document_uuid, identity.sheet_path);
+    const int32_t result =
+        g_host->editor->ui_selection_clear(watch->editor_frame, identity.document_uuid, identity.sheet_path);
     log_result("ui_selection_clear", result);
 }
 
@@ -175,8 +173,7 @@ bool detach_and_destroy_menu(SelectionWindowWatch* watch)
 
         bool found = false;
         for (int32_t index = 0; index < count; ++index) {
-            if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, static_cast<uint32_t>(index)) ==
-                watch->menu) {
+            if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, static_cast<uint32_t>(index)) == watch->menu) {
                 if (g_host->menus->ui_menu_bar_remove(watch->menu_bar, static_cast<uint32_t>(index)) != 1)
                     return false;
 
@@ -242,8 +239,7 @@ bool stop_watch(SelectionWindowWatch* watch)
 void on_window_event(uint64_t window, uint32_t event_kind, void* user_data)
 {
     auto* watch = static_cast<SelectionWindowWatch*>(user_data);
-    if (!watch || !watch->active || window != watch->editor_frame ||
-        event_kind != KUA_UI_WINDOW_DESTROYING)
+    if (!watch || !watch->active || window != watch->editor_frame || event_kind != KUA_UI_WINDOW_DESTROYING)
         return;
 
     clear_watch(watch);
@@ -256,28 +252,17 @@ void on_window_event(uint64_t window, uint32_t event_kind, void* user_data)
  */
 int32_t initialize(const KUA_HostApi* host)
 {
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 ||
-        !host->core || !host->core->log ||
-        !host->editor || !host->windows || !host->menus)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->editor ||
+        !host->windows || !host->menus)
         return 0;
 
-    if (!host->editor->ui_selection_get_count ||
-        !host->editor->ui_selection_get_item_identity ||
-        !host->editor->ui_selection_set_item_selected ||
-        !host->editor->ui_selection_clear ||
-        !host->windows->ui_window_get_handle ||
-        !host->windows->ui_window_get_native_window ||
-        !host->windows->ui_window_observe ||
-        !host->windows->ui_window_unobserve ||
-        !host->menus->ui_menu_bar_get ||
-        !host->menus->ui_menu_create ||
-        !host->menus->ui_menu_append ||
-        !host->menus->ui_menu_bar_append ||
-        !host->menus->ui_menu_bar_get_menu_count ||
-        !host->menus->ui_menu_bar_get_menu ||
-        !host->menus->ui_menu_bar_remove ||
-        !host->menus->ui_menu_destroy ||
-        !host->menus->ui_menu_bind ||
+    if (!host->editor->ui_selection_get_count || !host->editor->ui_selection_get_item_identity ||
+        !host->editor->ui_selection_set_item_selected || !host->editor->ui_selection_clear ||
+        !host->windows->ui_window_get_handle || !host->windows->ui_window_get_native_window ||
+        !host->windows->ui_window_observe || !host->windows->ui_window_unobserve || !host->menus->ui_menu_bar_get ||
+        !host->menus->ui_menu_create || !host->menus->ui_menu_append || !host->menus->ui_menu_bar_append ||
+        !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
+        !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
         !host->menus->ui_menu_unbind)
         return 0;
 
@@ -320,8 +305,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
     watch->editor_kind = context->editor_kind;
     watch->editor_frame = context->editor_window;
 
-    watch->window_observer = g_host->windows->ui_window_observe(
-        watch->editor_frame, on_window_event, watch);
+    watch->window_observer = g_host->windows->ui_window_observe(watch->editor_frame, on_window_event, watch);
     if (!watch->window_observer)
         goto failed;
 
@@ -336,8 +320,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
         watch->probe_panel = probe;
 
         const uint64_t probe_handle = g_host->windows->ui_window_get_handle(probe);
-        auto* round_trip = static_cast<wxWindow*>(
-            g_host->windows->ui_window_get_native_window(probe_handle));
+        auto* round_trip = static_cast<wxWindow*>(g_host->windows->ui_window_get_native_window(probe_handle));
 
         if (!probe_handle || round_trip != probe) {
             log_message(2, "selection-window-api: borrowed wxWindow pointer round-trip failed");
@@ -355,27 +338,26 @@ void on_editor_window_created(const KUA_EditorContext* context)
     if (!watch->menu)
         goto failed;
 
-    if (g_host->menus->ui_menu_append(
-            watch->menu, kMenuIdReselect, "Reselect first selected item",
-            "Deselect and reselect the first current selection item", KUA_UI_MENU_NORMAL) != 1)
+    if (g_host->menus->ui_menu_append(watch->menu, kMenuIdReselect, "Reselect first selected item",
+                                      "Deselect and reselect the first current selection item",
+                                      KUA_UI_MENU_NORMAL) != 1)
         goto failed;
 
-    if (g_host->menus->ui_menu_append(
-            watch->menu, kMenuIdClear, "Clear current selection",
-            "Clear selection using copied document and sheet identity", KUA_UI_MENU_NORMAL) != 1)
+    if (g_host->menus->ui_menu_append(watch->menu, kMenuIdClear, "Clear current selection",
+                                      "Clear selection using copied document and sheet identity",
+                                      KUA_UI_MENU_NORMAL) != 1)
         goto failed;
 
     if (g_host->menus->ui_menu_bar_append(watch->menu_bar, watch->menu, "KUA Selection APIs") != 1)
         goto failed;
     watch->menu_attached = true;
 
-    watch->reselect_binding = g_host->menus->ui_menu_bind(
-        watch->editor_frame, kMenuIdReselect, reselect_first_item, watch);
+    watch->reselect_binding =
+        g_host->menus->ui_menu_bind(watch->editor_frame, kMenuIdReselect, reselect_first_item, watch);
     if (!watch->reselect_binding)
         goto failed;
 
-    watch->clear_binding = g_host->menus->ui_menu_bind(
-        watch->editor_frame, kMenuIdClear, clear_selection, watch);
+    watch->clear_binding = g_host->menus->ui_menu_bind(watch->editor_frame, kMenuIdClear, clear_selection, watch);
     if (!watch->clear_binding)
         goto failed;
 
