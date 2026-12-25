@@ -116,7 +116,7 @@ Required live-editor proof in Eeschema:
 4. Verify that the operation does not change the document modified state, active sheet path, selection or viewport.
 5. Verify invalid/stale/foreign handles, wrong-thread calls, undersized output buffers and malformed internal responses leave all caller outputs unchanged.
 6. Close/reset the editor and repeat the call; it must reject the stale handle without calling the original KIFACE.
-7. Run the same proxy build and smoke in Eeschema and PCB Editor, and require normal KIFACE shutdown.
+7. Build both production proxies. Execute this Eeschema-only operation in Eeschema; in PCB Editor verify it returns the documented editor-inapplicable result without changing outputs. Require normal KIFACE shutdown in both editors.
 
 **Falsifier:** if a valid active Eeschema document request reaches the primary KIFACE but the internal handler returns false or a non-`AS_OK` status for a fixture that the native netlist command can process, this hook is not a viable first slice for that request. Do not compensate by bypassing document validation or calling the private handler directly.
 
