@@ -1,13 +1,15 @@
-# Historical native validation evidence
+# Native validation history and current evidence
 
-This document preserves early pull-request-level validation narratives for the native window,
-notebook, AUI and menu binding slices. It is intentionally separate from
-[the current API capability catalogue](api-capability-catalog.md), which is the source of truth
-for what is currently implemented and the latest validation status.
+This document records dated validation evidence for KUA's native API. The opening entries preserve
+early pull-request-level narratives for the window, notebook, AUI and menu binding slices; later
+sections record subsequent production-build and live-editor results, including current accepted
+regressions and outstanding probes.
 
-The runs listed below are historical evidence from the original implementation PRs. Later PRs
-extended those capabilities; consult the capability catalogue and its linked current PR/run
-evidence before treating any historical entry as the latest status.
+It is an evidence archive, not the source of truth for implementation status. Use the
+[API capability catalogue](api-capability-catalog.md) for the latest status of each operation and
+the [native integration gates](native-integration-gates.md) for remaining acceptance boundaries.
+For any capability, consult its linked current PR and workflow run rather than relying on an
+older validation entry.
 
 ### PR #8 exact-build live-editor evidence
 
