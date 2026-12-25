@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import os
 import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from .manifest import PluginManifestError, read_plugin_manifest
+from .manifest import PluginManifestError, platform_extension_suffix, read_plugin_manifest
 
 
 class PluginInstallError(RuntimeError):
@@ -111,15 +110,6 @@ class PluginBundle:
     def module_sources(self) -> dict[str, Path]:
         """Return extension files keyed by their destination filename."""
         return {module.filename: module.source for module in self.modules}
-
-
-def platform_extension_suffix() -> str:
-    """Return the native module suffix for the current Python platform."""
-    if os.name == "nt":
-        return ".dll"
-    if sys.platform == "darwin":
-        return ".dylib"
-    return ".so"
 
 
 def load_plugin_bundle(

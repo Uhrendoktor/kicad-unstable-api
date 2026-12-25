@@ -101,9 +101,11 @@ kua_add_extension(example_kua_extension SOURCES example_kua_extension.c)
 
 By default, the module is written to `native/extensions/`. The loader searches
 for extensions in `kicad-unstable-api/extensions` beside the proxy module.
-Use `.dll` on Windows, `.dylib` on macOS and `.so` on Linux. The manifest's
-`extension-modules` entry must point to the built file. Only test against a
-disposable KiCad installation; KIFACE replacement is experimental and reversible.
+Write the manifest's `extension-modules` entry without a filename suffix; the
+manifest reader appends `.dll` on Windows, `.dylib` on macOS, or `.so` on Linux.
+An explicit suffix is preserved and must match the current platform. Only test
+against a disposable KiCad installation; KIFACE replacement is experimental
+and reversible.
 
 ## One plugin identity for Python and C
 
