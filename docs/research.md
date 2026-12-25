@@ -1,6 +1,10 @@
 # KiCad native extension research
 
-Research baseline: KiCad source mirror commit b7066f886375b186ca8fa469de3a6382f6bba400 (verified 2026-11-23). The complete `struct KIFACE` declaration block is byte-for-byte identical to the earlier baseline 2313f118a23a3e3bf4fd04e3625f190f4531a02d: the destructor and all 16 virtual methods remain in the same order. The CI ABI-order guard fetches this immutable header revision and verifies the test-only KIFACE signature projection, production adapter overrides, and direct adapter test dispatch coverage. Re-check against the exact KiCad build before distributing a proxy.
+**Research baseline:** KiCad source mirror commit `b7066f886375b186ca8fa469de3a6382f6bba400` (verified 2026-11-23). This is a historical source/feasibility snapshot, not an audit of the currently pinned KiCad build or the current implementation/acceptance status.
+
+The complete `struct KIFACE` declaration block was byte-for-byte identical between this revision and the earlier baseline `2313f118a23a3e3bf4fd04e3625f190f4531a02d`: the destructor and all 16 virtual methods were in the same order. The **current** CI ABI-order guard independently fetches the pinned KiCad header at `984d9ebb915cfca766b15527c391174a8afaab23` and verifies the test-only KIFACE signature projection, production adapter overrides, and direct adapter test dispatch coverage. Re-check against the exact KiCad build before distributing a proxy.
+
+For current implementation status, use the [capability catalogue](api-capability-catalog.md); for remaining acceptance gates, use [outstanding native integration gates](native-integration-gates.md). Dated production-build and live-editor results are in the [native validation history](native-validation-history.md), while the [cross-platform validation proposal](native-cross-platform-validation-proposal.md) documents the current KiCad source pin and the outstanding native Windows/macOS production checks.
 
 
 ## 1. The existing editor-module loader is the bootstrap
@@ -154,9 +158,11 @@ Sources:
 - https://github.com/KiCad/kicad-source-mirror/blob/2313f118a23a3e3bf4fd04e3625f190f4531a02d/common/kiway.cpp
 - https://github.com/KiCad/kicad-source-mirror/blob/2313f118a23a3e3bf4fd04e3625f190f4531a02d/CMakeLists.txt
 
-## 7. Proof boundary
+## 7. Historical proof boundary at the research baseline (2026-11-23)
 
-The CI fixture in this repository validates:
+The following lists describe the scope of the initial CI fixture at this research snapshot. They are historical context, not statements about current CI coverage or today's remaining acceptance gates. Later production/live-editor validation is recorded in the [native validation history](native-validation-history.md); the [capability catalogue](api-capability-catalog.md) and [native integration gates](native-integration-gates.md) are authoritative for current status.
+
+At that snapshot, the CI fixture validated:
 - dynamic loading of a proxy module on Windows, macOS and Linux;
 - dynamic loading of the preserved original module from beside the proxy;
 - resolution of the original KIFACE_1 symbol from the original module handle;
@@ -164,7 +170,7 @@ The CI fixture in this repository validates:
 - native extension discovery and lifecycle callbacks;
 - reversible installer backup and restore using temporary test installation directories.
 
-It does not yet validate:
+At that snapshot, it did not yet validate:
 - ABI compatibility with an official KiCad 11 binary;
 - actual editor frame discovery;
 - actual GAL overlay rendering;
@@ -173,4 +179,4 @@ It does not yet validate:
 - actual Eeschema cursor-attached move/commit behavior;
 - macOS Gatekeeper behavior of a modified KiCad.app.
 
-Those are explicit next-stage integration tests, not implied by the KIFACE adapter unit suite.
+Those items described explicit next-stage integration tests at the time; do not infer that they are all still outstanding, or that a portable KIFACE adapter pass proves them. Consult the current integration gates and dated validation evidence linked above.

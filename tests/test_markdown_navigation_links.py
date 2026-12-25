@@ -15,6 +15,7 @@ LINK_AUDIT_PAGES = (
     Path("docs/native-integration-gates.md"),
     Path("docs/api/README.md"),
     Path("docs/platform-loader.md"),
+    Path("docs/research.md"),
 )
 MARKDOWN_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(\s*(?:<([^>]+)>|([^\s)]+))")
 
@@ -30,7 +31,7 @@ def local_markdown_targets(markdown: str):
 
 
 class MarkdownNavigationLinkTests(unittest.TestCase):
-    def test_selected_documentation_pages_have_valid_local_targets(self) -> None:
+    def test_selected_documentation_and_research_pages_have_valid_local_targets(self) -> None:
         root = ROOT.resolve()
         for source in LINK_AUDIT_PAGES:
             markdown = (ROOT / source).read_text(encoding="utf-8")
