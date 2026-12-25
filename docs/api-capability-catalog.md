@@ -549,6 +549,8 @@ Expose existing EDA_DRAW_PANEL_GAL, VIEW and VIEW_OVERLAY:
 - `View.SetLayerVisible/SetLayerDisplayOnly`
 - `Canvas.SubscribeInput/UnsubscribeInput(frame, callback, user_data)` — opt in to pointer enter/leave/move, mouse buttons/double-click/wheel and key down/up/char events on the native canvas subtree.
 
+The buildable [C11 GAL overlay and view example](../examples/c/graphics-overlay-view/README.md) exercises transient overlay creation/cleanup, drawing primitives, coordinate transforms and camera/viewport reads plus fit/restore. Layer visibility/display-only setters are opt-in because the API has no getter to snapshot and restore arbitrary existing layer state. The example is not an authoritative pixel-visible/topmost item hit-test; that boundary remains separate below.
+
 KUA overlay geometry uses KiCad internal units (IU). The `ui_view_to_world` and
 `ui_view_to_screen` calls convert between screen-space pixels and world-space IU using the
 registered editor-frame handle returned by `ui_window_get_handle`. Set `absolute=1` for points
