@@ -121,7 +121,19 @@ A headless test runner may use platform-specific UI automation to trigger startu
 
 **Completion boundary:** this proposal records a falsifiable implementation and acceptance path. It does not mark Windows or macOS production support as implemented.
 
-## 7. Source evidence
+## 7. Latest upstream master re-verification — `c00f0ef`
+
+**Current KiCad source-mirror master:** `c00f0efac3309830e4c27f9150dc68a0b7f4dbe6` (2026-12-25). This audit does not change the accepted KUA production source pin `984d9ebb915cfca766b15527c391174a8afaab23`. Compared with the preceding source-audit revision `d51e9b12d9b4faa595033c7013ee7b1300b05f2f`, the upstream delta is **five commits / 14 changed paths**. These changes add PCB API collision-check messages/handlers and supporting geometry/tests. They do not change `.gitlab/Windows-CI.yml`, `.gitlab/macOS-CI.yml`, `cmake/FindwxWidgets.cmake`, `cmake/InstallSteps/SignMacOS.cmake`, `common/kiway.cpp`, `eeschema/CMakeLists.txt`, or `common/gal/CMakeLists.txt`.
+
+One target-source change is relevant when using newer upstream source: `pcbnew/CMakeLists.txt` adds `pcbnew/api/api_handler_board_collisions.cpp` to `PCBNEW_CLASS_SRCS`. This expands the PCB editor's compiled source set; it does not change the KIFACE module form, output suffix, or native runner/toolchain contract. A build against current master must compile that source in the selected native environment. The audit is not a build result.
+
+There is also a specific MSVC source-history caveat within the larger post-pin delta. KiCad commit [`d25fdca`](https://github.com/KiCad/kicad-source-mirror/commit/d25fdca5c4fb20501475e7c2564c1023f33c1771), titled *Attempt to fix MSVC build*, adds an explicit `#include <footprint.h>` to `pcbnew/api/footprint_context.cpp`. That commit is **after** the accepted KUA production pin `984d9ebb915cfca766b15527c391174a8afaab23`. Its narrow patch is evidence of an MSVC-specific include-visibility issue in the newer source history, not proof that every build at the older pin fails. A native Windows build at the accepted pin must compile this translation unit and establish the result. Do not silently apply the later source change while claiming that the built editor corresponds to `984d9e`; any source-pin update or compatibility backport must be reflected in the editor binary, KUA proxy build, compile database, and provenance record together.
+
+**Platform conclusion:** the five commits since `d51e9b` do not alter the documented Windows/MSVC/vcpkg or macOS/AppleClang runner/toolchain/signing boundaries. The full native Windows/macOS production-proxy build, binary audit, editor load, live smoke and lifecycle checks remain outstanding. Neither this source comparison nor the post-pin MSVC include change is native platform acceptance evidence.
+
+Reproducible references: [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...c00f0efac3309830e4c27f9150dc68a0b7f4dbe6), [current PCB source list](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/CMakeLists.txt), [MSVC include change](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/api/footprint_context.cpp), [Windows CI](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/.gitlab/Windows-CI.yml), [macOS CI](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/.gitlab/macOS-CI.yml), [native wxWidgets finder](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/cmake/FindwxWidgets.cmake), and [macOS signing implementation](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/cmake/InstallSteps/SignMacOS.cmake).
+
+## 8. Source evidence
 
 The primary references are pinned so the claims above can be reproduced:
 
