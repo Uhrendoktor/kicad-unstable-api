@@ -86,8 +86,8 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             (source / "cmake" / "FindwxWidgets.cmake").write_text("", encoding="utf-8")
             cache = root / "CMakeCache.txt"
             cache.write_text(
-                f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\\n"
-                "CMAKE_SYSTEM_NAME:STRING=Windows\\n"
+                f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\n"
+                "CMAKE_SYSTEM_NAME:STRING=Windows\n"
                 "CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022\\n"
                 "CMAKE_BUILD_TYPE:STRING=Release\\n",
                 encoding="utf-8",
