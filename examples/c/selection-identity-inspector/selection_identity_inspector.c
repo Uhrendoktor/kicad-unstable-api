@@ -180,19 +180,17 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
 
         const int32_t document_class_length = g_host->editor->ui_document_get_item_class(
             watch->editor_frame, item_document_uuid, sheet_path, item_uuid, NULL, 0);
-        const int32_t document_class_read = g_host->editor->ui_document_get_item_class(
-            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, document_item_class,
-            (uint32_t)sizeof(document_item_class));
-        const int document_class_matches =
-            document_class_length >= 0 && document_class_read == document_class_length &&
-            (uint32_t)document_class_read < sizeof(document_item_class) &&
-            strcmp(document_item_class, item_class) == 0;
+        const int32_t document_class_read =
+            g_host->editor->ui_document_get_item_class(watch->editor_frame, item_document_uuid, sheet_path, item_uuid,
+                                                       document_item_class, (uint32_t)sizeof(document_item_class));
+        const int document_class_matches = document_class_length >= 0 && document_class_read == document_class_length &&
+                                           (uint32_t)document_class_read < sizeof(document_item_class) &&
+                                           strcmp(document_item_class, item_class) == 0;
 
         if (document_class_matches) {
             (void)snprintf(message, sizeof(message),
                            "document-class: editor=%u item=%s class=%s bytes=%d matches-selection-class=1",
-                           (unsigned int)watch->editor_kind, item_uuid, document_item_class,
-                           (int)document_class_read);
+                           (unsigned int)watch->editor_kind, item_uuid, document_item_class, (int)document_class_read);
             log_message(1, message);
         } else {
             (void)snprintf(message, sizeof(message),
