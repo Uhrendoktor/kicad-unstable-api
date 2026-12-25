@@ -58,17 +58,47 @@ foreach(_library IN LISTS wxWidgets_LIBRARIES)
 
         string(TOUPPER "${CMAKE_BUILD_TYPE}" _build_config)
         set(_resolved_location "")
-        foreach(_property IN ITEMS
-                "IMPORTED_IMPLIB_${_build_config}"
-                "IMPORTED_LOCATION_${_build_config}"
-                "IMPORTED_IMPLIB"
-                "IMPORTED_LOCATION")
-            get_target_property(_candidate "${_library}" "${_property}")
-            if(_candidate AND NOT _candidate MATCHES "-NOTFOUND$")
-                set(_resolved_location "${_candidate}")
+
+        # Respect imported-target configuration remapping (for example
+        # Release -> RelWithDebInfo) before falling back to standard configs.
+        get_target_property(_mapped_configs "${_library}" "MAP_IMPORTED_CONFIG_${_build_config}")
+        if(_mapped_configs AND NOT _mapped_configs MATCHES "-NOTFOUND$")
+            set(_config_candidates ${_mapped_configs})
+        else()
+            set(_config_candidates "${_build_config}")
+            get_target_property(_available_configs "${_library}" IMPORTED_CONFIGURATIONS)
+            if(_available_configs AND NOT _available_configs MATCHES "-NOTFOUND$")
+                list(APPEND _config_candidates ${_available_configs})
+            endif()
+            list(APPEND _config_candidates NOCONFIG)
+        endif()
+        list(REMOVE_DUPLICATES _config_candidates)
+
+        foreach(_config IN LISTS _config_candidates)
+            string(TOUPPER "${_config}" _config_upper)
+            foreach(_property IN ITEMS
+                    "IMPORTED_IMPLIB_${_config_upper}"
+                    "IMPORTED_LOCATION_${_config_upper}")
+                get_target_property(_candidate "${_library}" "${_property}")
+                if(_candidate AND NOT _candidate MATCHES "-NOTFOUND$")
+                    set(_resolved_location "${_candidate}")
+                    break()
+                endif()
+            endforeach()
+            if(_resolved_location)
                 break()
             endif()
         endforeach()
+
+        if(NOT _resolved_location)
+            foreach(_property IN ITEMS "IMPORTED_IMPLIB" "IMPORTED_LOCATION")
+                get_target_property(_candidate "${_library}" "${_property}")
+                if(_candidate AND NOT _candidate MATCHES "-NOTFOUND$")
+                    set(_resolved_location "${_candidate}")
+                    break()
+                endif()
+            endforeach()
+        endif()
 
         if(NOT _resolved_location)
             message(FATAL_ERROR "Could not resolve imported wxWidgets dependency '${_library}' to an import library or location.")
