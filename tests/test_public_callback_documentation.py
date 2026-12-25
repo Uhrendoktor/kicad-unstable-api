@@ -50,8 +50,8 @@ CALLBACKS = {
 }
 
 CALLBACK_RE = re.compile(
-    r"typedef\\s+(.+?)\\s*\\(\\s*\\*(KUA_[A-Za-z0-9_]+)\\s*\\)\\s*"
-    r"\\(([\\s\\S]*?)\\)\\s*;"
+    r"typedef\s+(.+?)\s*\(\s*\*(KUA_[A-Za-z0-9_]+)\s*\)\s*"
+    r"\(([\s\S]*?)\)\s*;"
 )
 
 
@@ -72,7 +72,7 @@ def callback_parameter_names(parameter_text: str) -> list[str]:
 
     names = []
     for parameter in parameter_text.split(","):
-        match = re.search(r"([A-Za-z_]\\w*)\\s*$", parameter.strip())
+        match = re.search(r"([A-Za-z_]\w*)\s*$", parameter.strip())
         if match is None:
             raise AssertionError(f"Could not identify callback parameter in {parameter!r}")
         names.append(match.group(1))
@@ -95,10 +95,10 @@ class PublicCallbackDocumentationTests(unittest.TestCase):
                 self.assertIn("@brief", comment)
                 self.assertIn("@details", comment)
                 self.assertEqual(
-                    re.findall(r"@param\\s+([A-Za-z_]\\w*)", comment),
+                    re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
                     expected_params,
                 )
-                return_match = re.search(r"@return\\s+([^\\n]+)", comment)
+                return_match = re.search(r"@return\s+([^\n]+)", comment)
                 self.assertIsNotNone(return_match, "Callback return behavior is undocumented")
                 self.assertTrue(return_match.group(1).strip())
                 if return_type.strip() == "void":
