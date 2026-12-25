@@ -3240,8 +3240,9 @@ typedef struct KUA_GraphicsApi
      * @param display_only Boolean flag encoded as exactly `0` (normal layer rendering) or `1` (display this layer
      * only). Other values are rejected.
      * @return Returns `1` after calling the native setter and requesting a canvas refresh, including when KiCad ignores
-     * an unknown GAL layer ID. Returns `-1` when `display_only` is not `0` or `1`, the frame/view/canvas is unavailable,
-     * or the call is outside the permitted GUI-thread/lifecycle window. This member does not use `0`.
+     * an unknown GAL layer ID. Returns `-1` when `display_only` is not `0` or `1`, the
+     * frame/view/canvas is unavailable, or the call is outside the permitted GUI-thread/lifecycle window. This member
+     * does not use `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_layer_display_only)(uint64_t editor_frame, int32_t layer, int32_t display_only);
