@@ -236,3 +236,38 @@ The owner has since rebased the follow-up onto current `main` (`e3614aa83ca5f68c
 PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) remains a separate C++ wxWidgets lifecycle test. Its branch still carries the older KiCad `ea19b03c` / wxWidgets 3.2 workflow pin and needs to rebase onto the accepted current main toolchain before its live lifecycle run is meaningful. The separate KIFACE-shutdown fallback path also needs a controlled test with a live parent/panel; the post-clear `active_panels=0` field alone does not prove that fallback path executed.
 
 **Current conclusion:** The wxWidgets 3.4 AUI DEFAULT-after-CENTER implementation is accepted for the pinned Linux production runtime: both live editors, diagnostics and graceful KIFACE shutdown passed on the exact candidate package/source. This does not close the separate native Windows/macOS full production-proxy build/load/signing gate, nor the other outstanding KiCad binding capabilities tracked in root issue #3.
+
+
+## Shared-screen item resolver and explicit AUI geometry regression — final current-main acceptance (2026-12-25)
+
+### Full KIID_PATH document-item resolver
+
+PR [#143](https://github.com/Uhrendoktor/kicad-unstable-api/pull/143) merged as [`6df0fafdfd9b199b79a00ce5ad900227b13c97b0`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/6df0fafdfd9b199b79a00ce5ad900227b13c97b0). Exact-source run [#51767922684](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51767922684) passed on the pinned KiCad `984d9ebb915cfca766b15527c391174a8afaab23` / wxWidgets 3.4.0 build.
+
+The seven-path shared-screen fixture exercises the new KUA resolver itself, not only the independent upstream navigation control. It reports:
+- `path_count=7`, `shared_child_paths=2`, `nested_child_paths=4`;
+- `shared_screen=1`, `symbol=1`, `non_active_path=1`;
+- `class=1`, `bounds=1` for the same symbol UUID queried through two distinct nested paths to one shared `SCH_SCREEN`;
+- `not_found=1`, `invalid_path=1`, `read_only=1`.
+
+The exact run passed Eeschema and PCB Editor smoke, diagnostics and graceful KIFACE shutdown, plus the Ubuntu/Windows/macOS adapter/ABI/installer matrix and Sway integration. Artifact [#17842323951](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51767922684/artifacts/17842323951) contains the live path-control diagnostics. This closes the arbitrary-sheet-path item class/bounds lookup acceptance; explicit sheet navigation remains a separate unimplemented capability.
+
+### AUI post-Update geometry assertion
+
+PR [#172](https://github.com/Uhrendoktor/kicad-unstable-api/pull/172) merged as [`26d08809a18660bc3dbb50b50322d9ee6822ad83`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/26d08809a18660bc3dbb50b50322d9ee6822ad83). Exact-source run [#51768647880](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51768647880) on the rebased current-main head passed in both editors. The test verifies both the four DEFAULT flags and that the post-Update center direction/layer/row/position exactly equal the CENTER-before snapshot:
+- CENTER-before: `0,0,1,0,4,0,0,1`;
+- DEFAULT-after manager Update: `0,1,1,1,4,0,0,1`;
+- native CENTER and DEFAULT operation/update/details/state reads all returned success; `default=1`, `advanced=1`, `aui_ops=1`.
+
+This is test-only hardening on top of the accepted PR #149 implementation. It passed paired Eeschema/PCB smoke, native diagnostics and graceful KIFACE shutdown, and the complete portable validation matrix.
+
+### C++ wxWidgets parent lifecycle — still pending
+
+PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) now uses the current KiCad/wxWidgets 3.4 build baseline, but exact run [#51770257276](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51770257276) is terminal failure at the live C++ smoke-extension build (step 19). Matching wxWidgets 3.4 setup, source metadata, original KIFACE preflight, both production proxy builds and wx3.2-only import rejection all passed. Compilation then failed in `examples/cpp/wx_panel_extension.cpp:288`: `std::unordered_map::erase(iterator)` returns an iterator, but the code compares it with integer `1`. No live-editor lifecycle test ran in this attempt.
+
+Before retry acceptance, the live-parent fallback probe must also:
+- report the actual bool result of `wxWindow::Destroy()` rather than unconditionally incrementing the “destroy requested” success field;
+- retain a `wxWeakRef<wxPanel>` and verify it becomes null after wx processes the deferred destroy on the GUI thread;
+- keep the synthetic fallback parent liveness check distinct from the actual KUA-borrowed editor parent.
+
+The portable adapter/ABI/installer and Sway jobs passed; this does not compensate for the failed C++ smoke-extension compilation or missing live lifecycle evidence.
