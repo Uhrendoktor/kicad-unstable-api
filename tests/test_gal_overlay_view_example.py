@@ -68,7 +68,7 @@ class GalOverlayViewExampleTests(unittest.TestCase):
         for name in GRAPHICS_OPERATIONS:
             with self.subTest(operation=name):
                 operation = re.search(
-                    rf"\(\s*\*{re.escape(name)}\s*\)\s*\(",
+                    rf"\b(?:uint64_t|int32_t)\s*\(\s*\*{re.escape(name)}\s*\)\s*\(",
                     table,
                 )
                 self.assertIsNotNone(operation, f"{name} must remain a graphics capability-table operation.")
