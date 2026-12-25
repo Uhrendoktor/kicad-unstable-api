@@ -13,7 +13,7 @@ status inventory.
 | Understand what KUA is and its safety/compatibility limits | [Project overview](../README.md) |
 | Write a native C11 extension | [Native extension developer guide](api/README.md), then the [C API reference](api/reference.md) |
 | Build a working extension example | [Examples guide](../examples/README.md) |
-| Use C++ and wxWidgets for extension-owned UI | [C++/wxWidgets section of the developer guide](api/README.md#c-and-wxwidgets) and the [C++ example](../examples/cpp/README.md) |
+| Use C++ and wxWidgets for extension-owned UI | [C++/wxWidgets section of the developer guide](api/README.md#c-and-wxwidgets) and the [C++ example source](../examples/cpp/wx_panel_extension.cpp) |
 | Integrate a Python IPC add-on with native extension deployment | [Python plugin bootstrap](api/python-plugin-bootstrap.md) |
 | Build, install, diagnose or roll back the KIFACE proxy | [Platform and loader mechanics](platform-loader.md) |
 | Check whether a capability is implemented and what evidence exists | [API capability catalogue](api-capability-catalog.md) and [validation history](native-validation-history.md) |
