@@ -8,7 +8,7 @@ These projects are buildable examples for the fixed-layout KUA ABI v1. They are 
 
 | Example | What it demonstrates | Important boundary |
 |---|---|---|
-| [Minimal capability client](c/README.md) | Extension initialization, ABI/capability checks, editor lifecycle callback and native window-class query. | Logs a copied class name; it does not retain KiCad or wxWidgets pointers. |
+| [Minimal capability client](c/capability_extension.c) | Extension initialization, ABI/capability checks, editor lifecycle callback and native window-class query. | Logs a copied class name; it does not retain KiCad or wxWidgets pointers. |
 | [Action inventory](c/action-inventory/README.md) | Read-only enumeration of copied native action descriptors in Eeschema and PCB Editor. | Does not execute actions, mutate toolbars or expose `TOOL_ACTION*`. |
 | [Canvas candidate inspector](c/canvas-candidate-inspector/README.md) | Native canvas pointer-move subscription and unique geometric-candidate query. | A geometric candidate is not guaranteed to be the pixel-visible/topmost item or an authoritative hover identity. |
 | [Selection framing](c/selection-framing/README.md) | A native menu command that frames the union of selected-item bounds using `ui_document_focus_items`. | Changes the editor view only; it does not change selection, document state, sheet or undo history. |
