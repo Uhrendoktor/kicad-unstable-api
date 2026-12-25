@@ -28,6 +28,28 @@ def normalized_comment(comment: str) -> str:
     return " ".join(line.strip().removeprefix("*").strip() for line in comment.splitlines())
 
 
+def function_body(source: str, name: str) -> str:
+    """Return one static C function body, including nested blocks."""
+    match = re.search(rf"static\\s+[A-Za-z_][A-Za-z0-9_]*\\s+{re.escape(name)}\\s*\\(", source)
+    if match is None:
+        raise AssertionError(f"Missing function: {name}")
+
+    opening = source.find("{", match.end())
+    if opening < 0:
+        raise AssertionError(f"Missing function body: {name}")
+
+    depth = 0
+    for index in range(opening, len(source)):
+        if source[index] == "{":
+            depth += 1
+        elif source[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return source[opening + 1:index]
+
+    raise AssertionError(f"Unterminated function body: {name}")
+
+
 class C11MenuPopupReplaceExampleTests(unittest.TestCase):
     def test_menu_operations_link_to_the_buildable_example(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
@@ -70,6 +92,49 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
         self.assertIn("window_observer = g_host->windows->ui_window_observe", source)
         self.assertIn("watch->detached_menu = replacement_menu", source)
         self.assertIn("show_popup_menu", source)
+
+    def test_popup_reset_is_deferred_until_nested_loop_and_callback_unwind(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        popup = function_body(source, "show_popup_menu")
+        reset = function_body(source, "on_editor_reset")
+        stop = function_body(source, "stop_watch")
+        initialize = function_body(source, "initialize")
+        finish = function_body(source, "finish_deferred_reset")
+
+        popup_call = popup.index("ui_menu_popup(")
+        active_guard = popup.index("if (!watch->active || watch->popup_menu != popup_menu)", popup_call)
+        destroy = popup.index("ui_menu_destroy(watch->popup_menu)", active_guard)
+        self.assertLess(popup.index("watch->popup_menu = popup_menu"), popup_call)
+        self.assertLess(popup.index("watch->popup_active = 1"), popup_call)
+        self.assertLess(popup_call, active_guard)
+        self.assertLess(active_guard, destroy)
+
+        self.assertIn("watch->popup_active", reset)
+        self.assertIn("watch->reset_pending = 1", reset)
+        self.assertIn("continue;", reset)
+        self.assertNotIn("stop_watch(watch)", reset[reset.index("if (watch->popup_active)") : reset.index("continue;") + len("continue;")])
+
+        self.assertIn("watch->popup_active", stop)
+        self.assertIn("watch->popup_menu", stop)
+        self.assertIn("ui_menu_destroy(watch->popup_menu)", stop)
+        self.assertIn("watch->popup_active = 0", popup)
+        self.assertIn("post_to_gui(finish_deferred_reset, watch)", popup)
+        self.assertIn("cleanup_queued", popup)
+        self.assertIn("!host->dispatch || !host->dispatch->post_to_gui", initialize)
+        self.assertIn("if (!watch->active", finish)
+        self.assertIn("if (!watch->reset_pending)", finish)
+        self.assertIn("stop_watch(watch)", finish)
+
+    def test_frame_destroy_invalidates_popup_without_post_return_ui_calls(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        popup = function_body(source, "show_popup_menu")
+        destroying = function_body(source, "on_window_event")
+        self.assertIn("clear_watch(watch)", destroying)
+
+        popup_return = popup.index("ui_menu_popup(")
+        active_guard = popup.index("if (!watch->active || watch->popup_menu != popup_menu)", popup_return)
+        self.assertLess(popup_return, active_guard)
+        self.assertNotIn("ui_menu_destroy", popup[active_guard : popup.index("watch->popup_active = 0", active_guard)])
 
     def test_failure_and_lifecycle_cleanup_are_documented(self) -> None:
         source = EXAMPLE.read_text(encoding="utf-8")
