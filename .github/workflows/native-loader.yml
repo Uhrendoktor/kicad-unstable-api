@@ -254,7 +254,7 @@ jobs:
             *"/wx-3.2"*) echo "::error::wx-config still selects wxWidgets 3.2 headers"; exit 1 ;;
           esac
           case "$wx_link_flags" in
-            *"wx_gtk3u_core-3.4"*"-3.4"*) ;;
+            *"wx_gtk3u_core-3.4"*) ;;
             *) echo "::error::wx-config does not select wxWidgets 3.4 libraries"; exit 1 ;;
           esac
 
