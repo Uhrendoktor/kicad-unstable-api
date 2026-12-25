@@ -148,3 +148,14 @@ For later selection sync, add fixtures containing a schematic symbol/instance, a
 - Native one-net highlight/clear transport: source audit complete; **KUA C ABI not yet implemented**.
 - Native cross-probe selection synchronization: source routes exist; **KUA wrapper not yet implemented**.
 - Selection mapping should remain separate from local KUA selection mutation and requires a real two-editor acceptance fixture.
+
+
+## Candidate-source re-verification (2026-12-25)
+
+The native cross-probe route was rechecked against candidate KiCad source [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23), now pinned by KUA PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149).
+
+- The `HighlightNets` protobuf moved from `api/proto/common/commands/cross_probe_commands.proto` / `kiapi::common::commands` in the earlier pin to [`api/proto/internal/cross_probe_commands.proto`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/api/proto/internal/cross_probe_commands.proto#L20-L24), package `kiapi.internal`. The `HighlightNets` payload remains a repeated UTF-8 `net_name` field at [lines 107–110](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/api/proto/internal/cross_probe_commands.proto#L107-L110). A KUA implementation synced to this pin must use the new generated header and namespace; this is a KiCad source/protobuf move, not a C ABI change.
+- Eeschema still chooses the native standalone `CROSS_PROBE_CLIENT::SendToFrame()` route or packs the same request and calls `KIWAY::ExpressMail(..., MAIL_CROSS_PROBE, ...)` in project mode ([`eeschema/cross-probing.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/cross-probing.cpp#L406-L418)). PCB Editor makes the symmetric choice ([`pcbnew/cross-probing.cpp`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/cross-probing.cpp#L583-L596)).
+- The new KIFACE `HandleApiRequest()` hook is not this cross-probe transport; the native highlight path remains a typed `HighlightNets` value on the dedicated IPC/KIWAY service. The empty-net clear convention and the project-mode fire-and-forget delivery guarantee remain as described above.
+
+The source route remains suitable for the existing narrowly scoped single-net highlight/clear C ABI proposal, provided it stays inside the KUA host and reports dispatch rather than remote acknowledgement. The implementation and paired live-editor acceptance in PR #145 remain pending; this note does not mark the capability implemented.
