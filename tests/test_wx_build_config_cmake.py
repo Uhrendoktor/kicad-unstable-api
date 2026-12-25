@@ -31,11 +31,14 @@ class WxBuildConfigIntegrationTests(unittest.TestCase):
     def test_cpp_example_uses_metadata_instead_of_system_discovery(self) -> None:
         example = (ROOT / "examples" / "cpp" / "CMakeLists.txt").read_text(encoding="utf-8")
         source = (ROOT / "examples" / "cpp" / "wx_panel_extension.cpp").read_text(encoding="utf-8")
+        helper = (ROOT / "cmake" / "KuaExtension.cmake").read_text(encoding="utf-8")
 
         self.assertIn("kua_apply_wx_build_config(kua_cpp_wxwidgets_example", example)
         self.assertNotIn("find_package(wxWidgets", example)
-        self.assertIn("wxMAJOR_VERSION", source)
-        self.assertIn("KUA_EXPECTED_WX_PORT_GTK", source)
+        self.assertNotIn("wx/version.h", source)
+        self.assertNotIn("KUA_EXPECTED_WX_", source)
+        self.assertNotIn("KUA_EXPECTED_WX_", helper)
+        self.assertIn("set(_definitions ${_wx_definitions} ${_abi_definitions})", helper)
 
     def test_exact_editor_workflow_exports_and_supplies_metadata(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "native-loader.yml").read_text(encoding="utf-8")
