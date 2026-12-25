@@ -583,36 +583,38 @@ const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& 
 bool resolve_document_sheet_context(EDA_DRAW_FRAME* draw_frame, const std::string& document_uuid,
                                     const char* sheet_path, SCH_SCREEN** screen_out, SCH_SHEET** sheet_out)
 {
-    if (!draw_frame || document_uuid.empty() || !sheet_path || sheet_path[0] == '\0' || !screen_out || !sheet_out)
+    const auto fail = [](int stage) {
+        std::fprintf(stderr, "KUA_SHEET_QUERY_RESOLVER|stage=%d\\n", stage);
         return false;
+    };
+
+    if (!draw_frame || document_uuid.empty() || !sheet_path || sheet_path[0] == '\\0' || !screen_out || !sheet_out)
+        return fail(1);
 
     auto* active_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
     auto* schematic = active_screen ? static_cast<SCHEMATIC*>(active_screen->GetParent()) : nullptr;
     if (!schematic)
-        return false;
+        return fail(2);
 
     const SCH_SHEET_PATH& current_path = schematic->CurrentSheet();
     if (current_path.empty())
-        return false;
+        return fail(3);
 
     SCH_SHEET* root_sheet = current_path.at(0);
     if (!root_sheet || root_sheet->m_Uuid.AsStdString() != document_uuid)
-        return false;
+        return fail(4);
 
     const wxString requested_text = wxString::FromUTF8(sheet_path);
     const KIID_PATH requested_path(requested_text);
     if (wx_string_to_utf8(requested_path.AsString()) != sheet_path ||
         !schematic_path_belongs_to_document(requested_path, document_uuid))
-        return false;
+        return fail(5);
 
     SCH_SCREEN* resolved_screen = root_sheet->GetScreen();
     SCH_SHEET* resolved_sheet = root_sheet;
     if (!resolved_screen)
-        return false;
+        return fail(6);
 
-    // Follow the exact UUID components through the native sheet-symbol graph.
-    // Reject the same direct-file recursion and active-screen cycles as the
-    // document path enumerator, while allowing different paths to share screens.
     std::unordered_set<SCH_SCREEN*> active_screens;
     active_screens.insert(resolved_screen);
 
@@ -627,16 +629,16 @@ bool resolve_document_sheet_context(EDA_DRAW_FRAME* draw_frame, const std::strin
         }
 
         if (!child_sheet)
-            return false;
+            return fail(7);
 
         const SCH_FIELD* child_file_field = FindField(child_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
         const SCH_FIELD* parent_file_field = FindField(resolved_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
         if (child_file_field && parent_file_field && child_file_field->GetText() == parent_file_field->GetText())
-            return false;
+            return fail(8);
 
         SCH_SCREEN* child_screen = child_sheet->GetScreen();
         if (!child_screen || !active_screens.insert(child_screen).second)
-            return false;
+            return fail(9);
 
         resolved_sheet = child_sheet;
         resolved_screen = child_screen;
@@ -644,6 +646,7 @@ bool resolve_document_sheet_context(EDA_DRAW_FRAME* draw_frame, const std::strin
 
     *screen_out = resolved_screen;
     *sheet_out = resolved_sheet;
+    std::fprintf(stderr, "KUA_SHEET_QUERY_RESOLVER|stage=success|depth=%zu\\n", requested_path.size());
     return true;
 }
 #endif
