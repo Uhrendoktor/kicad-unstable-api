@@ -168,25 +168,46 @@ The fluent-setter workaround in [PR #163](https://github.com/Uhrendoktor/kicad-u
 
 Because the Eeschema AUI group fails first, the smoke harness stops before the remaining editor run and later diagnostic/graceful-shutdown validation. Do not claim paired Eeschema/PCB full smoke or graceful KIFACE shutdown from this run.
 
-### Instrumented rerun
+### Instrumented exact-source result — native no-op confirmed (2026-12-25)
 
-On 2026-12-25 the owner pushed instrumentation-only changes to PR #149 head `3b117b9f6badeb669bc6a65033c5327390d1bdf6`. The smoke record now captures:
+The owner pushed the AUI diagnostic instrumentation on PR #149 and advanced the exact-source pin. The latest owner head is `cbd6c2fe5ae965856902952f07a4e909f2318bca`; its exact-source run is [#51760727107](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51760727107).
 
-- CENTER and DEFAULT operation/update/read return values;
-- CENTER pane toolbar/caption/border/close flags and dock coordinates before DEFAULT;
-- DEFAULT pane toolbar/caption/border/close flags and dock coordinates after update/read.
+The following gates passed on that exact head before live smoke:
 
-The first PR-event run on that head is [#51760474543](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51760474543). At the 2026-12-25 09:09 UTC snapshot:
-- the pinned changed-line formatter gate failed on Ubuntu, Windows and macOS;
-- Sway graceful-close passed;
-- the exact-source job was still installing Linux prerequisites and had not yet reached the wx build or instrumented AUI test.
+- Ubuntu, Windows and macOS KIFACE adapter/ABI/installer matrix; Sway graceful-close integration.
+- Matching PPA wxWidgets 3.4.0 development packages built and installed alongside the pinned KiCad nightly runtime.
+- Exact KiCad source metadata configure; wx exporter unit tests; exported version/header/library checks.
+- Original packaged Eeschema/PCB KIFACE symbol preflight.
+- Both production KUA proxy builds; no wxWidgets 3.2-only `WXReservedEvtHandler1` import in the proxies.
+- Live smoke extension build and dynamic dependency assertion for wxWidgets 3.4.
 
-The failed formatter checks prevent interpreting this as a completed PR validation. The exact-source result on head `3b117b9f...` must be read only after that job reaches a terminal state. Do not transplant a speculative DEFAULT-pane workaround or relax the assertion until the instrumented values identify which layer failed.
+Eeschema then started, KUA initialized, and the upstream issue10926 shared-screen control exposed all seven expected sheet-instance paths. The subsequent document/selection, canvas, view navigation, menu, PropertyGrid and modal-properties groups passed, including `selection_mutation=1`; that value is a passing subtest.
+
+The instrumented AUI output was:
+
+```text
+aui_center_rc=1,1,1,1
+aui_default_rc=1,1,1,1
+aui_center_before=0,0,1,0,4,0,0,1
+aui_default_after=0,0,1,0,4,0,0,1
+default=0
+advanced=0
+```
+
+The two return-code tuples each represent pane operation, manager update and details read for the respective step; all calls returned success. The pane-details tuple is `is_toolbar, caption_visible, pane_border, close_button, direction, layer, row, position`. Thus the values before and after DEFAULT are identical: toolbar=false, caption_visible=false, pane_border=true, close_button=false, center direction, coordinates (0,0,1). The expected DEFAULT caption and close-button flags were not applied.
+
+**This confirms a native wxWidgets 3.4 `DefaultPane()` no-op on a position-1 center pane.** It is not a KUA pane-lookup, manager-update or snapshot-read failure. The source explanation above is now backed by direct before/after state. The earlier hypothesis that the position-1 state was merely a clue is superseded by this instrumented result.
+
+The run is terminal failure at the Eeschema AUI assertion. The smoke harness therefore did not proceed to PCB Editor; the diagnostic validator and graceful KIFACE shutdown steps were skipped. Do not claim paired Eeschema/PCB runtime acceptance or lifecycle/shutdown acceptance from this run.
+
+The retained [diagnostic artifact #17840206445](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51760727107/artifacts/17840206445) contains the proxy modules and AUI/runtime diagnostics. The original KiCad modules were restored after the failed Eeschema smoke.
 
 ### Candidate workaround status and merge gates
 
-PR [#163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) contains a candidate that applies the public wxAuiPaneInfo fluent setters to reproduce the DEFAULT flags while preserving the manager-normalized center coordinates. Its adapter/ABI and Sway checks passed, but its exact-source job was skipped; it has **not** been validated against the wxWidgets 3.4 live editor. Treat it as a candidate, not an accepted fix.
+PR [#163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) contains a candidate that applies the public wxAuiPaneInfo fluent setters to reproduce the DEFAULT flags while preserving the manager-normalized center coordinates. Its adapter/ABI and Sway checks passed, but its exact-source job was skipped; it has **not** been validated against the wxWidgets 3.4 live editor. The wxWidgets 3.4 source audit above shows those fluent setters use the same guarded `SetFlag()/IsValid()` path and therefore cannot bypass the invalid position-1 center-pane state observed in the instrumented run. Treat PR #163 as an unproven candidate, not an accepted fix for this failure.
+
+The source-supported next experiment is the temporary-coordinate sequence described above: save the center pane's dock coordinates, temporarily set them to (0,0,0), call native `DefaultPane()`, restore the saved coordinates, call manager `Update()`, and compare the final flags and geometry. This is not yet implemented or live-tested. If pursued, the exact smoke must demonstrate the expected DEFAULT flags after manager Update on both Eeschema and PCB Editor.
 
 PR [#144](https://github.com/Uhrendoktor/kicad-unstable-api/pull/144) shares the same exact-source smoke harness and remains gated behind #149. Its earlier failed live run did not exercise the C++ parent-lifecycle acceptance because it stopped before KUA initialization under the old wx build/runtime mismatch; the current AUI failure still prevents the later paired lifecycle and shutdown gates from being accepted.
 
-**Current conclusion:** wxWidgets 3.4 build/runtime alignment and the shared-screen sheet-path control have passed on the candidate pin. The AUI DEFAULT-after-CENTER behavior, subsequent PCB smoke, diagnostic validation and graceful KIFACE shutdown remain unaccepted. No related root capability should be marked complete from this partial run.
+**Current conclusion:** wxWidgets 3.4 build/runtime alignment, production proxy compilation, smoke-extension linking and the shared-screen sheet-path control have passed on the candidate pin. The AUI DEFAULT-after-CENTER failure is now localized to native `DefaultPane()` no-op semantics for a position-1 center pane. The temporary-coordinate experiment is not yet implemented or validated. PCB smoke, diagnostic validation and graceful KIFACE shutdown remain unaccepted. No related root capability should be marked complete from this partial run.
