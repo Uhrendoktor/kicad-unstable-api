@@ -1038,3 +1038,34 @@ against that parent is #195 36/76, #201 62/77, #223 1/56, #138 32/164,
 #145 3/160 and #139 85/164 (ahead/behind). Root issue #3 remains 67/75
 checked (8 open), and consumer issue #31 remains 33/59 checked
 (26 open). No KUA API/runtime or root/consumer acceptance checkbox changed.
+
+
+## Native GAL layer-ID contract correction — PR #327 — 2026-12-25
+
+PR [#327](https://github.com/Uhrendoktor/kicad-unstable-api/pull/327)
+merged as
+[`3ca33ab`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/3ca33ab282d18df54912081185d466975f06234f).
+It corrects the Doxygen and API-reference contract for
+`ui_view_set_layer_visible` and `ui_view_set_layer_display_only`:
+`layer` is a native GAL layer ID passed unchanged to
+`KIGFX::VIEW::SetLayerVisible` / `SetLayerDisplayOnly`, not an AUI docking
+layer index. The Boolean argument is exactly `0` or `1`; KiCad ignores
+unknown native layer IDs. The reference now describes the native setter's
+refresh and return semantics, and a focused regression checks both operation
+contracts, adapter forwarding and reference rows.
+
+Final PR-event run
+[#51866882164](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51866882164)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51867060182](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867060182)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+smoke and standalone formatting skipped because this change is documentation
+and regression coverage only. No runtime, ABI layout or acceptance checkbox
+changed.
+
+The supervisor integration index is refreshed against exact main parent
+`3ca33ab282d18df54912081185d466975f06234f`. Owner-controlled PR divergence
+against that parent is #195 36/77, #201 62/78, #223 1/57, #138 32/165,
+#145 3/161 and #139 85/165 (ahead/behind). Root issue #3 remains 67/75
+checked (8 open), and consumer issue #31 remains 33/59 checked
+(26 open). No KUA capability or acceptance checkbox changed.
