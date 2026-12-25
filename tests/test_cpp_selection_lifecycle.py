@@ -1,0 +1,141 @@
+"""Tests for the live C++ selection-subscription lifecycle validator."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.validate_cpp_selection_lifecycle import (
+    SelectionLifecycleValidationError,
+    validate_diagnostics,
+    validate_editor_process_log,
+)
+
+
+def event(name: str, editor_kind: int, frame: int, token: int, *, count: int = -1,
+          callbacks: int = 0, after: int = 0, unsubscribed: int = 0, result: int = 1) -> str:
+    return (
+        "[kicad-unstable-api:1] KUA_CPP_SELECTION|"
+        f"event={name}|editor_kind={editor_kind}|frame={frame}|observer_token={token}|"
+        f"selection_count={count}|callbacks={callbacks}|callbacks_after_unsubscribe={after}|"
+        f"unsubscribed={unsubscribed}|result={result}"
+    )
+
+
+def valid_process_log(editor_kind: int) -> str:
+    frame = 1000 + editor_kind
+    token = 2000 + editor_kind
+    records = [
+        event("initialized", editor_kind, 0, 0),
+        event("subscribed", editor_kind, frame, token),
+        event("callback", editor_kind, frame, token, count=2, callbacks=1),
+        event("unsubscribed", editor_kind, frame, token, count=2, callbacks=1,
+              unsubscribed=1),
+        event("shutdown", editor_kind, frame, token, callbacks=1, unsubscribed=1),
+    ]
+    return "\n".join(records) + "\n"
+
+
+class CppSelectionLifecycleValidationTests(unittest.TestCase):
+    def test_both_primary_editor_process_logs_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "eeschema-process.log").write_text(valid_process_log(1), encoding="utf-8")
+            (directory / "pcbnew-process.log").write_text(valid_process_log(2), encoding="utf-8")
+            validate_diagnostics(directory)
+
+    def test_rejects_missing_process_log(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "eeschema-process.log").write_text(valid_process_log(1), encoding="utf-8")
+            with self.assertRaisesRegex(SelectionLifecycleValidationError, "Missing pcbnew"):
+                validate_diagnostics(directory)
+
+    def test_rejects_module_that_was_not_loaded(self) -> None:
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "was not loaded"):
+            validate_editor_process_log("eeschema", 1, "KiCad started without the C++ RAII extension.")
+
+    def test_rejects_missing_selection_callback(self) -> None:
+        log = valid_process_log(1).replace(
+            event("callback", 1, 1001, 2001, count=2, callbacks=1) + "\n", ""
+        )
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "callback"):
+            validate_editor_process_log("eeschema", 1, log)
+
+    def test_rejects_failed_unsubscription(self) -> None:
+        log = valid_process_log(1).replace(
+            event("unsubscribed", 1, 1001, 2001, count=2, callbacks=1, unsubscribed=1),
+            event("unsubscribed", 1, 1001, 2001, count=2, callbacks=1, unsubscribed=0, result=0),
+        )
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "failed to unregister"):
+            validate_editor_process_log("eeschema", 1, log)
+
+    def test_rejects_callback_after_unsubscribe(self) -> None:
+        records = valid_process_log(1).replace(
+            event("shutdown", 1, 1001, 2001, callbacks=1, unsubscribed=1),
+            event("callback-after-unsubscribe", 1, 1001, 2001, callbacks=1, after=1, unsubscribed=1, result=0)
+            + "\n" + event("shutdown", 1, 1001, 2001, callbacks=1, after=1, unsubscribed=1, result=1),
+        )
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "callback-after-unsubscribe"):
+            validate_editor_process_log("eeschema", 1, records)
+
+    def test_rejects_callback_token_mismatch(self) -> None:
+        log = valid_process_log(1).replace(
+            event("callback", 1, 1001, 2001, count=2, callbacks=1),
+            event("callback", 1, 1001, 2999, count=2, callbacks=1),
+        )
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "callback token differs"):
+            validate_editor_process_log("eeschema", 1, log)
+
+    def test_rejects_unsubscribe_frame_mismatch(self) -> None:
+        log = valid_process_log(1).replace(
+            event("unsubscribed", 1, 1001, 2001, count=2, callbacks=1, unsubscribed=1),
+            event("unsubscribed", 1, 1999, 2001, count=2, callbacks=1, unsubscribed=1),
+        )
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "unsubscription record refers to a different"):
+            validate_editor_process_log("eeschema", 1, log)
+
+    def test_rejects_unsubscribe_callback_count_mismatch(self) -> None:
+        log = valid_process_log(1).replace(
+            event("unsubscribed", 1, 1001, 2001, count=2, callbacks=1, unsubscribed=1),
+            event("unsubscribed", 1, 1001, 2001, count=2, callbacks=2, unsubscribed=1),
+        )
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "unsubscription callback count differs"):
+            validate_editor_process_log("eeschema", 1, log)
+
+    def test_rejects_shutdown_token_mismatch(self) -> None:
+        log = valid_process_log(1).replace(
+            event("shutdown", 1, 1001, 2001, callbacks=1, unsubscribed=1),
+            event("shutdown", 1, 1001, 2999, callbacks=1, unsubscribed=1),
+        )
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "shutdown token differs"):
+            validate_editor_process_log("eeschema", 1, log)
+
+    def test_rejects_shutdown_before_unsubscription(self) -> None:
+        records = [
+            event("initialized", 1, 0, 0),
+            event("subscribed", 1, 1001, 2001),
+            event("callback", 1, 1001, 2001, count=2, callbacks=1),
+            event("shutdown", 1, 1001, 2001, callbacks=1, unsubscribed=1),
+            event("unsubscribed", 1, 1001, 2001, count=2, callbacks=1, unsubscribed=1),
+        ]
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "out of order"):
+            validate_editor_process_log("eeschema", 1, "\n".join(records))
+
+    def test_rejects_shutdown_callback_count_drift(self) -> None:
+        log = valid_process_log(1).replace(
+            event("shutdown", 1, 1001, 2001, callbacks=1, unsubscribed=1),
+            event("shutdown", 1, 1001, 2001, callbacks=2, unsubscribed=1),
+        )
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "callback count changed"):
+            validate_editor_process_log("eeschema", 1, log)
+
+
+if __name__ == "__main__":
+    unittest.main()
