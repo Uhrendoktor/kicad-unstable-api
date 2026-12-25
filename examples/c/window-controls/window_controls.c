@@ -33,10 +33,8 @@ static void log_message(int32_t level, const char* message)
 static int32_t set_geometry(uint64_t window, int32_t x, int32_t y, int32_t width, int32_t height)
 {
     const KUA_WindowsApi* api = g_state.host->windows;
-    return api->ui_window_set_position(window, x, y) == 1 &&
-                   api->ui_window_set_size(window, width, height) == 1
-               ? 1
-               : 0;
+    return api->ui_window_set_position(window, x, y) == 1 && api->ui_window_set_size(window, width, height) == 1 ? 1
+                                                                                                                 : 0;
 }
 
 static void destroy_panel(void)
@@ -56,11 +54,10 @@ static int32_t initialize(const KUA_HostApi* host)
     const KUA_WindowsApi* api = host->windows;
     if (!api->ui_window_create || !api->ui_window_destroy || !api->ui_window_show || !api->ui_window_set_text ||
         !api->ui_text_ctrl_set_value || !api->ui_text_ctrl_get_value || !api->ui_check_box_set_value ||
-        !api->ui_check_box_get_value || !api->ui_choice_append || !api->ui_choice_clear ||
-        !api->ui_choice_get_count || !api->ui_choice_set_selection || !api->ui_choice_get_selection ||
-        !api->ui_choice_get_string_selection || !api->ui_window_enable || !api->ui_window_raise ||
-        !api->ui_window_set_focus || !api->ui_window_set_size || !api->ui_window_get_size ||
-        !api->ui_window_set_position || !api->ui_window_get_position)
+        !api->ui_check_box_get_value || !api->ui_choice_append || !api->ui_choice_clear || !api->ui_choice_get_count ||
+        !api->ui_choice_set_selection || !api->ui_choice_get_selection || !api->ui_choice_get_string_selection ||
+        !api->ui_window_enable || !api->ui_window_raise || !api->ui_window_set_focus || !api->ui_window_set_size ||
+        !api->ui_window_get_size || !api->ui_window_set_position || !api->ui_window_get_position)
         return 0;
 
     g_state.host = host;
@@ -104,10 +101,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (!title || !text || !check || !choice)
         goto failed;
 
-    if (api->ui_window_set_text(title, "C11 native window/control API") != 1 ||
-        !set_geometry(title, 12, 12, 344, 24) ||
-        !set_geometry(text, 12, 46, 344, 28) ||
-        !set_geometry(check, 12, 84, 344, 28) ||
+    if (api->ui_window_set_text(title, "C11 native window/control API") != 1 || !set_geometry(title, 12, 12, 344, 24) ||
+        !set_geometry(text, 12, 46, 344, 28) || !set_geometry(check, 12, 84, 344, 28) ||
         !set_geometry(choice, 12, 122, 344, 28))
         goto failed;
 
@@ -142,9 +137,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     (void)snprintf(message, sizeof(message),
                    "window-controls: ready|editor=%u|panel=%llu|position=%d,%d|size=%d,%d|text=%s|checked=%d|"
                    "choice_count=%d|choice_selection=%d|choice=%s",
-                   (unsigned int)g_state.editor_kind, (unsigned long long)g_state.panel, (int)x, (int)y,
-                   (int)width, (int)height, text_value, (int)checked, (int)choice_count, (int)choice_selection,
-                   choice_value);
+                   (unsigned int)g_state.editor_kind, (unsigned long long)g_state.panel, (int)x, (int)y, (int)width,
+                   (int)height, text_value, (int)checked, (int)choice_count, (int)choice_selection, choice_value);
     log_message(1, message);
     return;
 
