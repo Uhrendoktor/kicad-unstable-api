@@ -501,8 +501,8 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->editor->ui_schematic_get_current_sheet_path` | Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length query. Returns `-1` for invalid buffers/handles, non-schematic editors, missing or ambiguous sheet-instance paths, or a wrong-thread call. |
 | `host->editor->ui_schematic_get_sheet_path_count` | Return the count of full Eeschema sheet-instance paths beneath the active root schematic; this is a fresh read-only snapshot and does not switch sheets. |
 | `host->editor->ui_schematic_get_sheet_path_at` | Copy one full KIID path by zero-based snapshot index; supports a required-length query and bounded UTF-8 copy, returns 0 without writes for an out-of-range index, and -1 for invalid scope/inputs/thread. |
-| `host->editor->ui_board_get_item_counts` | Copy PCB footprint, track-item, drawing and zone counts; Eeschema returns -1. |
-| `host->editor->ui_selection_get_count` | Return the active native selection count. |
+| `host->editor->ui_board_get_item_counts` | Copy four distinct 64-bit PCB collection counts; Eeschema and invalid calls return -1 without modifying outputs. |
+| `host->editor->ui_selection_get_count` | Return the number of selected items (zero when empty; -1 when the active selection context is unavailable). |
 | `host->editor->ui_selection_get_item_identity` | Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path. |
 | `host->editor->ui_selection_get_item_bounds` | Copy the selected item's native bounding box in world-space IU; distinguish items without a valid geometry box from a zero-area box through the `has_bounds` output. |
 | `host->editor->ui_selection_set_item_selected` | Set or clear one native item using its UUID, root document UUID and (in Eeschema) the full currently active sheet-instance path; on an empty PCB board the root BOARD UUID is also accepted. Update native selected flags, selection-group membership and GAL highlight visibility without dispatching TOOL_MANAGER item-selection events. |
