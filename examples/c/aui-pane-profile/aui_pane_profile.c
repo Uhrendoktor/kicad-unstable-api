@@ -45,8 +45,7 @@ static int require_one(const char* operation, int32_t result)
     if (result == 1)
         return 1;
 
-    (void)snprintf(message, sizeof(message), "aui-pane-profile: %s returned %d (expected 1)",
-                   operation, (int)result);
+    (void)snprintf(message, sizeof(message), "aui-pane-profile: %s returned %d (expected 1)", operation, (int)result);
     log_message(3, message);
     return 0;
 }
@@ -125,14 +124,12 @@ static int create_panel_label(uint64_t panel, const char* text)
     if (!label)
         return 0;
 
-    return windows->ui_window_set_position(label, 12, 12) == 1 &&
-                   windows->ui_window_set_size(label, 280, 24) == 1
-               ? 1
-               : 0;
+    return windows->ui_window_set_position(label, 12, 12) == 1 && windows->ui_window_set_size(label, 280, 24) == 1 ? 1
+                                                                                                                   : 0;
 }
 
-static int read_caption(const KUA_DockingApi* docking, uint64_t manager, uint64_t panel,
-                        char* buffer, uint32_t capacity)
+static int read_caption(const KUA_DockingApi* docking, uint64_t manager, uint64_t panel, char* buffer,
+                        uint32_t capacity)
 {
     const int32_t length = docking->ui_aui_pane_get_caption(manager, panel, buffer, capacity);
     return length >= 0 && buffer && capacity > 0 && memchr(buffer, '\0', capacity) != NULL;
@@ -161,17 +158,12 @@ static int inspect_pane(AuiProfileState* state)
     int32_t primary_found = 0;
     int32_t secondary_found = 0;
     int32_t i;
-    const uint8_t icon_rgba[16] = {
-        40, 120, 220, 255, 40, 180, 120, 255,
-        220, 140, 40, 255, 220, 60, 120, 180
-    };
-    const uint32_t mutable_flags =
-        KUA_AUI_CLOSE_BUTTON | KUA_AUI_PIN_BUTTON | KUA_AUI_CAPTION_VISIBLE |
-        KUA_AUI_PANE_BORDER | KUA_AUI_MOVABLE | KUA_AUI_RESIZABLE |
-        KUA_AUI_FLOATABLE | KUA_AUI_DOCKABLE | KUA_AUI_MAXIMIZE_BUTTON |
-        KUA_AUI_MINIMIZE_BUTTON | KUA_AUI_GRIPPER | KUA_AUI_GRIPPER_TOP |
-        KUA_AUI_TOP_DOCKABLE | KUA_AUI_BOTTOM_DOCKABLE |
-        KUA_AUI_LEFT_DOCKABLE | KUA_AUI_RIGHT_DOCKABLE;
+    const uint8_t icon_rgba[16] = {40, 120, 220, 255, 40, 180, 120, 255, 220, 140, 40, 255, 220, 60, 120, 180};
+    const uint32_t mutable_flags = KUA_AUI_CLOSE_BUTTON | KUA_AUI_PIN_BUTTON | KUA_AUI_CAPTION_VISIBLE |
+                                   KUA_AUI_PANE_BORDER | KUA_AUI_MOVABLE | KUA_AUI_RESIZABLE | KUA_AUI_FLOATABLE |
+                                   KUA_AUI_DOCKABLE | KUA_AUI_MAXIMIZE_BUTTON | KUA_AUI_MINIMIZE_BUTTON |
+                                   KUA_AUI_GRIPPER | KUA_AUI_GRIPPER_TOP | KUA_AUI_TOP_DOCKABLE |
+                                   KUA_AUI_BOTTOM_DOCKABLE | KUA_AUI_LEFT_DOCKABLE | KUA_AUI_RIGHT_DOCKABLE;
 
     pane_count = api->ui_aui_get_pane_count(state->manager);
     if (pane_count < 2)
@@ -188,8 +180,8 @@ static int inspect_pane(AuiProfileState* state)
             secondary_found = 1;
     }
 
-    if (!primary_found || !secondary_found ||
-        api->ui_aui_get_pane_window(state->manager, (uint32_t)pane_count) != 0 || enumerated < 2)
+    if (!primary_found || !secondary_found || api->ui_aui_get_pane_window(state->manager, (uint32_t)pane_count) != 0 ||
+        enumerated < 2)
         return 0;
 
     if (!require_one("ui_aui_get_pane_state(primary)",
@@ -200,63 +192,55 @@ static int inspect_pane(AuiProfileState* state)
         secondary_state.is_ok != 1)
         return 0;
 
-    if (!require_one("ui_aui_pane_show(hide)",
-                     api->ui_aui_pane_show(state->manager, state->primary_panel, 0)) ||
+    if (!require_one("ui_aui_pane_show(hide)", api->ui_aui_pane_show(state->manager, state->primary_panel, 0)) ||
         !require_one("ui_aui_update(hide)", api->ui_aui_update(state->manager)) ||
         !require_one("ui_aui_get_pane_state(hidden)",
                      api->ui_aui_get_pane_state(state->manager, state->primary_panel, &pane_state)) ||
         pane_state.is_shown != 0)
         return 0;
 
-    if (!require_one("ui_aui_pane_show(show)",
-                     api->ui_aui_pane_show(state->manager, state->primary_panel, 1)) ||
+    if (!require_one("ui_aui_pane_show(show)", api->ui_aui_pane_show(state->manager, state->primary_panel, 1)) ||
         !require_one("ui_aui_update(show)", api->ui_aui_update(state->manager)) ||
         !require_one("ui_aui_get_pane_state(shown)",
                      api->ui_aui_get_pane_state(state->manager, state->primary_panel, &pane_state)) ||
         pane_state.is_shown != 1)
         return 0;
 
-    if (!require_one("ui_aui_pane_set_caption",
-                     api->ui_aui_pane_set_caption(state->manager, state->primary_panel,
-                                                  "KUA AUI profile (caption updated)")) ||
+    if (!require_one("ui_aui_pane_set_caption", api->ui_aui_pane_set_caption(state->manager, state->primary_panel,
+                                                                             "KUA AUI profile (caption updated)")) ||
         !read_caption(api, state->manager, state->primary_panel, caption, sizeof(caption)) ||
         strcmp(caption, "KUA AUI profile (caption updated)") != 0)
         return 0;
 
     if (!require_one("ui_aui_pane_set_sizes",
-                     api->ui_aui_pane_set_sizes(state->manager, state->primary_panel,
-                                                320, 220, 160, 120, 800, 600)) ||
+                     api->ui_aui_pane_set_sizes(state->manager, state->primary_panel, 320, 220, 160, 120, 800, 600)) ||
         !require_one("ui_aui_pane_set_floating_geometry",
-                     api->ui_aui_pane_set_floating_geometry(state->manager, state->primary_panel,
-                                                            40, 50, 720, 480)) ||
+                     api->ui_aui_pane_set_floating_geometry(state->manager, state->primary_panel, 40, 50, 720, 480)) ||
         !require_one("ui_aui_pane_set_flags",
-                     api->ui_aui_pane_set_flags(state->manager, state->primary_panel,
-                                                mutable_flags, mutable_flags)) ||
+                     api->ui_aui_pane_set_flags(state->manager, state->primary_panel, mutable_flags, mutable_flags)) ||
         !require_one("ui_aui_pane_get_details",
                      api->ui_aui_pane_get_details(state->manager, state->primary_panel, &details)))
         return 0;
 
-    if (details.best_width != 320 || details.best_height != 220 ||
-        details.min_width != 160 || details.min_height != 120 ||
-        details.max_width != 800 || details.max_height != 600 ||
-        details.floating_x != 40 || details.floating_y != 50 ||
-        details.floating_width != 720 || details.floating_height != 480 ||
-        details.close_button != 1 || details.caption_visible != 1 || details.pane_border != 1 ||
-        details.maximize_button != 1 || details.pin_button != 1 || details.has_gripper != 1)
+    if (details.best_width != 320 || details.best_height != 220 || details.min_width != 160 ||
+        details.min_height != 120 || details.max_width != 800 || details.max_height != 600 ||
+        details.floating_x != 40 || details.floating_y != 50 || details.floating_width != 720 ||
+        details.floating_height != 480 || details.close_button != 1 || details.caption_visible != 1 ||
+        details.pane_border != 1 || details.maximize_button != 1 || details.pin_button != 1 || details.has_gripper != 1)
         return 0;
 
-    if (!require_one("ui_aui_pane_set_dock_location(bottom)",
-                     api->ui_aui_pane_set_dock_location(state->manager, state->primary_panel,
-                                                        KUA_AUI_BOTTOM, 2, 0, 0)) ||
+    if (!require_one(
+            "ui_aui_pane_set_dock_location(bottom)",
+            api->ui_aui_pane_set_dock_location(state->manager, state->primary_panel, KUA_AUI_BOTTOM, 2, 0, 0)) ||
         !require_one("ui_aui_update(bottom)", api->ui_aui_update(state->manager)) ||
         !require_one("ui_aui_get_pane_state(bottom)",
                      api->ui_aui_get_pane_state(state->manager, state->primary_panel, &pane_state)) ||
         pane_state.direction != KUA_AUI_BOTTOM || pane_state.layer != 2)
         return 0;
 
-    if (!require_one("ui_aui_pane_set_dock_location(right)",
-                     api->ui_aui_pane_set_dock_location(state->manager, state->primary_panel,
-                                                        KUA_AUI_RIGHT, 1, 0, 0)) ||
+    if (!require_one(
+            "ui_aui_pane_set_dock_location(right)",
+            api->ui_aui_pane_set_dock_location(state->manager, state->primary_panel, KUA_AUI_RIGHT, 1, 0, 0)) ||
         !require_one("ui_aui_update(right)", api->ui_aui_update(state->manager)))
         return 0;
 
@@ -264,8 +248,8 @@ static int inspect_pane(AuiProfileState* state)
     if (pane_info_required <= 0 || (uint32_t)pane_info_required >= sizeof(pane_info))
         return 0;
 
-    if (api->ui_aui_save_pane_info(state->manager, state->primary_panel,
-                                   pane_info, sizeof(pane_info)) != pane_info_required ||
+    if (api->ui_aui_save_pane_info(state->manager, state->primary_panel, pane_info, sizeof(pane_info)) !=
+            pane_info_required ||
         strlen(pane_info) != (size_t)pane_info_required ||
         !require_one("ui_aui_pane_set_caption(temporary)",
                      api->ui_aui_pane_set_caption(state->manager, state->primary_panel, "Temporary")) ||
@@ -275,28 +259,24 @@ static int inspect_pane(AuiProfileState* state)
         strcmp(caption, "KUA AUI profile (caption updated)") != 0)
         return 0;
 
-    if (!require_one("ui_aui_maximize_pane",
-                     api->ui_aui_maximize_pane(state->manager, state->primary_panel)) ||
+    if (!require_one("ui_aui_maximize_pane", api->ui_aui_maximize_pane(state->manager, state->primary_panel)) ||
         !require_one("ui_aui_pane_get_details(maximized)",
                      api->ui_aui_pane_get_details(state->manager, state->primary_panel, &maximized_details)) ||
         maximized_details.is_maximized != 1 ||
-        !require_one("ui_aui_restore_pane",
-                     api->ui_aui_restore_pane(state->manager, state->primary_panel)) ||
+        !require_one("ui_aui_restore_pane", api->ui_aui_restore_pane(state->manager, state->primary_panel)) ||
         !require_one("ui_aui_pane_get_details(restored)",
                      api->ui_aui_pane_get_details(state->manager, state->primary_panel, &restored_details)) ||
         restored_details.is_maximized != 0 ||
-        !require_one("ui_aui_maximize_pane(second)",
-                     api->ui_aui_maximize_pane(state->manager, state->primary_panel)) ||
-        !require_one("ui_aui_restore_maximized_pane",
-                     api->ui_aui_restore_maximized_pane(state->manager)) ||
+        !require_one("ui_aui_maximize_pane(second)", api->ui_aui_maximize_pane(state->manager, state->primary_panel)) ||
+        !require_one("ui_aui_restore_maximized_pane", api->ui_aui_restore_maximized_pane(state->manager)) ||
         !require_one("ui_aui_pane_get_details(restore maximized)",
                      api->ui_aui_pane_get_details(state->manager, state->primary_panel, &final_details)) ||
         final_details.is_maximized != 0)
         return 0;
 
-    if (!require_one("ui_aui_pane_apply_preset(toolbar)",
-                     api->ui_aui_pane_apply_preset(state->manager, state->primary_panel,
-                                                   KUA_AUI_PANE_PRESET_TOOLBAR)) ||
+    if (!require_one(
+            "ui_aui_pane_apply_preset(toolbar)",
+            api->ui_aui_pane_apply_preset(state->manager, state->primary_panel, KUA_AUI_PANE_PRESET_TOOLBAR)) ||
         !require_one("ui_aui_update(toolbar)", api->ui_aui_update(state->manager)) ||
         !require_one("ui_aui_pane_get_details(toolbar)",
                      api->ui_aui_pane_get_details(state->manager, state->primary_panel, &toolbar_details)) ||
@@ -304,40 +284,37 @@ static int inspect_pane(AuiProfileState* state)
         return 0;
 
     /* wxAuiPaneInfo::DefaultPane() preserves its existing toolbar bit. */
-    if (!require_one("ui_aui_pane_apply_preset(default)",
-                     api->ui_aui_pane_apply_preset(state->manager, state->primary_panel,
-                                                   KUA_AUI_PANE_PRESET_DEFAULT)) ||
+    if (!require_one(
+            "ui_aui_pane_apply_preset(default)",
+            api->ui_aui_pane_apply_preset(state->manager, state->primary_panel, KUA_AUI_PANE_PRESET_DEFAULT)) ||
         !require_one("ui_aui_update(default)", api->ui_aui_update(state->manager)))
         return 0;
 
     if (!require_one("ui_aui_pane_apply_preset(center)",
-                     api->ui_aui_pane_apply_preset(state->manager, state->primary_panel,
-                                                   KUA_AUI_PANE_PRESET_CENTER)) ||
+                     api->ui_aui_pane_apply_preset(state->manager, state->primary_panel, KUA_AUI_PANE_PRESET_CENTER)) ||
         !require_one("ui_aui_update(center)", api->ui_aui_update(state->manager)) ||
         !require_one("ui_aui_pane_get_details(center)",
                      api->ui_aui_pane_get_details(state->manager, state->primary_panel, &center_details)) ||
         center_details.is_toolbar != 0)
         return 0;
 
-    if (!require_one("ui_aui_pane_apply_preset(default after center)",
-                     api->ui_aui_pane_apply_preset(state->manager, state->primary_panel,
-                                                   KUA_AUI_PANE_PRESET_DEFAULT)) ||
+    if (!require_one(
+            "ui_aui_pane_apply_preset(default after center)",
+            api->ui_aui_pane_apply_preset(state->manager, state->primary_panel, KUA_AUI_PANE_PRESET_DEFAULT)) ||
         !require_one("ui_aui_update(default after center)", api->ui_aui_update(state->manager)) ||
-        !require_one("ui_aui_pane_set_dock_location(restore right)",
-                     api->ui_aui_pane_set_dock_location(state->manager, state->primary_panel,
-                                                        KUA_AUI_RIGHT, 1, 0, 0)) ||
+        !require_one(
+            "ui_aui_pane_set_dock_location(restore right)",
+            api->ui_aui_pane_set_dock_location(state->manager, state->primary_panel, KUA_AUI_RIGHT, 1, 0, 0)) ||
         !require_one("ui_aui_update(restore right)", api->ui_aui_update(state->manager)))
         return 0;
 
-    if (!require_one("ui_aui_pane_set_icon",
-                     api->ui_aui_pane_set_icon(state->manager, state->primary_panel,
-                                               icon_rgba, 2, 2, sizeof(icon_rgba))) ||
+    if (!require_one("ui_aui_pane_set_icon", api->ui_aui_pane_set_icon(state->manager, state->primary_panel, icon_rgba,
+                                                                       2, 2, sizeof(icon_rgba))) ||
         !require_one("ui_aui_update(icon)", api->ui_aui_update(state->manager)) ||
         !require_one("ui_aui_pane_get_details(icon)",
                      api->ui_aui_pane_get_details(state->manager, state->primary_panel, &icon_details)) ||
         icon_details.has_icon != 1 ||
-        !require_one("ui_aui_pane_clear_icon",
-                     api->ui_aui_pane_clear_icon(state->manager, state->primary_panel)) ||
+        !require_one("ui_aui_pane_clear_icon", api->ui_aui_pane_clear_icon(state->manager, state->primary_panel)) ||
         !require_one("ui_aui_update(clear icon)", api->ui_aui_update(state->manager)) ||
         !require_one("ui_aui_pane_get_details(no icon)",
                      api->ui_aui_pane_get_details(state->manager, state->primary_panel, &no_icon_details)) ||
@@ -348,8 +325,7 @@ static int inspect_pane(AuiProfileState* state)
     if (perspective_required <= 0 || (uint32_t)perspective_required >= sizeof(perspective) ||
         api->ui_aui_save_perspective(state->manager, perspective, sizeof(perspective)) != perspective_required ||
         strlen(perspective) != (size_t)perspective_required ||
-        !require_one("ui_aui_load_perspective",
-                     api->ui_aui_load_perspective(state->manager, perspective, 1)))
+        !require_one("ui_aui_load_perspective", api->ui_aui_load_perspective(state->manager, perspective, 1)))
         return 0;
 
     return 1;
@@ -383,10 +359,8 @@ static void inspect_aui_editor(const KUA_EditorContext* context)
         goto failed;
     }
 
-    state->primary_panel =
-        windows->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1, NULL, 0);
-    state->secondary_panel =
-        windows->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1, NULL, 0);
+    state->primary_panel = windows->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1, NULL, 0);
+    state->secondary_panel = windows->ui_window_create(context->editor_window, KUA_UI_WINDOW_PANEL, -1, NULL, 0);
     if (!state->primary_panel || !state->secondary_panel ||
         !create_panel_label(state->primary_panel, "Extension-owned native AUI pane (primary)") ||
         !create_panel_label(state->secondary_panel, "Extension-owned inserted pane"))
@@ -402,21 +376,16 @@ static void inspect_aui_editor(const KUA_EditorContext* context)
     options.best_height = 220;
     options.min_width = 160;
     options.min_height = 120;
-    options.flags = KUA_AUI_CLOSE_BUTTON | KUA_AUI_PIN_BUTTON | KUA_AUI_CAPTION_VISIBLE |
-                    KUA_AUI_PANE_BORDER | KUA_AUI_MOVABLE | KUA_AUI_RESIZABLE |
-                    KUA_AUI_FLOATABLE | KUA_AUI_DOCKABLE | KUA_AUI_MAXIMIZE_BUTTON |
-                    KUA_AUI_MINIMIZE_BUTTON | KUA_AUI_GRIPPER | KUA_AUI_GRIPPER_TOP |
-                    KUA_AUI_TOP_DOCKABLE | KUA_AUI_BOTTOM_DOCKABLE |
-                    KUA_AUI_LEFT_DOCKABLE | KUA_AUI_RIGHT_DOCKABLE;
+    options.flags = KUA_AUI_CLOSE_BUTTON | KUA_AUI_PIN_BUTTON | KUA_AUI_CAPTION_VISIBLE | KUA_AUI_PANE_BORDER |
+                    KUA_AUI_MOVABLE | KUA_AUI_RESIZABLE | KUA_AUI_FLOATABLE | KUA_AUI_DOCKABLE |
+                    KUA_AUI_MAXIMIZE_BUTTON | KUA_AUI_MINIMIZE_BUTTON | KUA_AUI_GRIPPER | KUA_AUI_GRIPPER_TOP |
+                    KUA_AUI_TOP_DOCKABLE | KUA_AUI_BOTTOM_DOCKABLE | KUA_AUI_LEFT_DOCKABLE | KUA_AUI_RIGHT_DOCKABLE;
 
-    if (!require_one("ui_aui_add_pane",
-                     docking->ui_aui_add_pane(state->manager, state->primary_panel, &options)) ||
+    if (!require_one("ui_aui_add_pane", docking->ui_aui_add_pane(state->manager, state->primary_panel, &options)) ||
         !require_one("ui_aui_update(add primary)", docking->ui_aui_update(state->manager)) ||
-        !require_one("ui_aui_insert_pane",
-                     docking->ui_aui_insert_pane(state->manager, state->secondary_panel,
-                                                 state->primary_panel, KUA_AUI_INSERT_ROW)) ||
-        !require_one("ui_aui_update(insert secondary)", docking->ui_aui_update(state->manager)) ||
-        !inspect_pane(state))
+        !require_one("ui_aui_insert_pane", docking->ui_aui_insert_pane(state->manager, state->secondary_panel,
+                                                                       state->primary_panel, KUA_AUI_INSERT_ROW)) ||
+        !require_one("ui_aui_update(insert secondary)", docking->ui_aui_update(state->manager)) || !inspect_pane(state))
         goto failed;
 
     /* The second pane demonstrated relative insertion; remove it from the manager now. */
@@ -439,19 +408,19 @@ failed:
 
 static int32_t initialize(const KUA_HostApi* host)
 {
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log ||
-        !host->windows || !host->docking)
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->windows ||
+        !host->docking)
         return 0;
 
-#define KUA_REQUIRE_DOCKING_API(member) \
-    do {                                 \
-        if (!host->docking->member)      \
-            return 0;                    \
+#define KUA_REQUIRE_DOCKING_API(member)                                                                                \
+    do {                                                                                                               \
+        if (!host->docking->member)                                                                                    \
+            return 0;                                                                                                  \
     } while (0)
-#define KUA_REQUIRE_WINDOW_API(member) \
-    do {                               \
-        if (!host->windows->member)     \
-            return 0;                  \
+#define KUA_REQUIRE_WINDOW_API(member)                                                                                 \
+    do {                                                                                                               \
+        if (!host->windows->member)                                                                                    \
+            return 0;                                                                                                  \
     } while (0)
 
     KUA_REQUIRE_DOCKING_API(ui_aui_get_manager);
@@ -492,10 +461,7 @@ static int32_t initialize(const KUA_HostApi* host)
     return 1;
 }
 
-static void on_editor_window_created(const KUA_EditorContext* context)
-{
-    inspect_aui_editor(context);
-}
+static void on_editor_window_created(const KUA_EditorContext* context) { inspect_aui_editor(context); }
 
 static void on_editor_reset(uint32_t editor_kind)
 {

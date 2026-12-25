@@ -470,8 +470,8 @@ enum
  * @brief Input options for adding an existing native window to a wxAuiManager.
  * @details Use when an extension contributes a dockable panel or toolbar. Pass a fully initialized KUA_AuiPaneOptions
  * value; strings are UTF-8 and are consumed during the call.
-  * @see examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+ * @see examples/c/aui-pane-profile/aui_pane_profile.c
+ */
 typedef struct KUA_AuiPaneOptions
 {
     /** @brief UTF-8 unique pane name within the AUI manager; used to identify serialized pane state. */
@@ -518,8 +518,8 @@ typedef enum KUA_AuiInsertLevel
  * @brief Basic value snapshot of a native AUI pane's state and docking position.
  * @details Use after pane creation or docking changes to inspect visibility, docking mode, flags and location without
  * exposing wxAuiPaneInfo storage. The getter writes the complete fixed v1 state structure.
-  * @see examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+ * @see examples/c/aui-pane-profile/aui_pane_profile.c
+ */
 typedef struct KUA_AuiPaneState
 {
     /** @brief 1 when wxAuiPaneInfo represents a valid managed pane; otherwise 0. */
@@ -557,8 +557,8 @@ typedef struct KUA_AuiPaneState
  * @brief Extended value snapshot of AUI pane sizing, floating geometry and presentation flags.
  * @details Use when restoring or displaying detailed pane configuration. The fixed v1 structure contains all fields
  * returned by this getter.
-  * @see examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+ * @see examples/c/aui-pane-profile/aui_pane_profile.c
+ */
 typedef struct KUA_AuiPaneDetails
 {
     /** @brief Preferred pane width in pixels; use -1 together with best_height=-1 for wxDefaultSize. */
@@ -1999,8 +1999,8 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     uint64_t (*ui_aui_get_manager)(uint64_t window);
     /**
      * @brief Add an existing window as a pane using a size-versioned options struct.
@@ -2011,8 +2011,8 @@ typedef struct KUA_DockingApi
      * @param options Required input KUA_AuiPaneOptions structure; pass a fully initialized KUA_AuiPaneOptions value.
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::AddPane() returns false, and `-1`
      * for invalid arguments, handles, indices, native object types, or calling-thread violations.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_add_pane)(uint64_t manager, uint64_t window, const KUA_AuiPaneOptions* options);
     /**
      * @brief Detach a pane from the AUI manager.
@@ -2022,8 +2022,8 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::DetachPane() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_detach_pane)(uint64_t manager, uint64_t window);
     /**
      * @brief Apply pending AUI layout changes.
@@ -2032,8 +2032,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_update)(uint64_t manager);
     /**
      * @brief Copy the basic pane state into a size-versioned value struct.
@@ -2045,8 +2045,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has
      * no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread
      * violation.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_get_pane_state)(uint64_t manager, uint64_t window, KUA_AuiPaneState* state);
     /**
      * @brief Insert a window relative to another pane at pane/row/dock level.
@@ -2059,8 +2059,8 @@ typedef struct KUA_DockingApi
      * @param insert_level Insertion mode from KUA_AuiInsertLevel (pane, row or dock).
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::InsertPane() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_insert_pane)(uint64_t manager, uint64_t window,
                                   uint64_t insert_location_window, uint32_t insert_level);
     /**
@@ -2074,8 +2074,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_show)(uint64_t manager, uint64_t window, int32_t shown);
     /**
      * @brief Return required UTF-8 byte length and copy the serialized manager perspective when a buffer is supplied.
@@ -2087,8 +2087,8 @@ typedef struct KUA_DockingApi
      * writes a C string.
      * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
      * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_save_perspective)(uint64_t manager, char* buffer, uint32_t capacity);
     /**
      * @brief Load a serialized manager perspective and optionally call Update.
@@ -2099,8 +2099,8 @@ typedef struct KUA_DockingApi
      * operation documents a stricter convention.
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::LoadPerspective() returns false,
      * and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_load_perspective)(uint64_t manager,
                                        const char* perspective, int32_t update);
     /**
@@ -2109,8 +2109,8 @@ typedef struct KUA_DockingApi
      * belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
      * represented.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_get_pane_count)(uint64_t manager);
     /**
      * @brief Return a borrowed window handle for a pane by current manager index.
@@ -2119,8 +2119,8 @@ typedef struct KUA_DockingApi
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     uint64_t (*ui_aui_get_pane_window)(uint64_t manager, uint32_t index);
     /**
      * @brief Copy extended pane sizing, floating geometry and button/flag state.
@@ -2132,8 +2132,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has
      * no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread
      * violation.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_get_details)(uint64_t manager, uint64_t window, KUA_AuiPaneDetails* details);
     /**
      * @brief Return required UTF-8 byte length and copy a truncated caption when a buffer is supplied.
@@ -2147,8 +2147,8 @@ typedef struct KUA_DockingApi
      * writes a C string.
      * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
      * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_get_caption)(uint64_t manager, uint64_t window, char* buffer, uint32_t capacity);
     /**
      * @brief Set a pane caption.
@@ -2160,8 +2160,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after changing the caption, `0` when the manager has no pane for the supplied window handle,
      * and `-1` for a null caption, caption longer than 4096 bytes, invalid manager/window handle, or GUI-thread
      * violation.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_set_caption)(uint64_t manager, uint64_t window, const char* caption);
     /**
      * @brief Set best/minimum/maximum size pairs; (-1,-1) means native default size.
@@ -2184,8 +2184,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after applying best/minimum/maximum sizes, `0` when the manager has no pane for the supplied
      * window handle, and `-1` unless each size pair is `(-1,-1)` or non-negative and the minimum does not exceed the
      * maximum.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_set_sizes)(uint64_t manager, uint64_t window, int32_t best_width, int32_t best_height,
                                      int32_t min_width, int32_t min_height, int32_t max_width, int32_t max_height);
     /**
@@ -2201,8 +2201,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after applying floating geometry, `0` when the manager has no pane for the supplied window
      * handle, and `-1` unless width/height are both `(-1,-1)` or both non-negative, or when the manager/window handle
      * is invalid.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_set_floating_geometry)(uint64_t manager, uint64_t window, int32_t x, int32_t y, int32_t width,
                                                  int32_t height);
     /**
@@ -2216,8 +2216,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after applying the selected pane flags, `0` when the manager has no pane for the supplied
      * window handle, and `-1` when the flag mask contains unknown bits, values contain bits outside the mask, or the
      * manager/window handle is invalid.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_set_flags)(uint64_t manager, uint64_t window, uint32_t flag_mask, uint32_t flag_values);
     /**
      * @brief Return required UTF-8 byte length and copy one pane's serialized state.
@@ -2231,8 +2231,8 @@ typedef struct KUA_DockingApi
      * writes a C string.
      * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
      * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_save_pane_info)(uint64_t manager, uint64_t window, char* buffer, uint32_t capacity);
     /**
      * @brief Load serialized state for one pane while preserving its live window pointer.
@@ -2244,8 +2244,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after validating and applying the pane snapshot, `0` when the valid manager has no pane for
      * the supplied window handle, and `-1` for null/empty/over-16-KiB or structurally incomplete serialized data,
      * invalid manager/window handles, a mismatched native pane/window, an invalid candidate, or a pane-name collision.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_load_pane_info)(uint64_t manager, uint64_t window, const char* serialized_info);
     /**
      * @brief Maximize a pane and apply the manager update.
@@ -2255,8 +2255,8 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Returns `1` after maximizing the managed pane and updating the manager, `0` when the valid manager has no
      * pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
     /**
      * @brief Restore one pane from its maximized state.
@@ -2266,8 +2266,8 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Returns `1` after restoring the managed pane and updating the manager, `0` when the valid manager has no
      * pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
     /**
      * @brief Restore the currently maximized pane.
@@ -2276,8 +2276,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_restore_maximized_pane)(uint64_t manager);
     /**
      * @brief Apply a named KUA pane preset.
@@ -2288,8 +2288,8 @@ typedef struct KUA_DockingApi
      * @param preset Preset value from KUA_AuiPanePreset.
      * @return Returns `1` after applying the requested preset, `0` when the manager has no pane for the supplied window
      * handle, and `-1` for a preset outside the declared preset range or invalid manager/window handle.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_apply_preset)(uint64_t manager, uint64_t window, uint32_t preset);
     /**
      * @brief Copy an RGBA8 icon into native pane state; caller memory is not retained.
@@ -2305,8 +2305,8 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after copying the RGBA icon into pane state, `0` when the valid manager has no pane for the
      * supplied window handle, and `-1` for null pixels, zero or greater-than-256 dimensions, a byte count other than
      * `width * height * 4`, or invalid manager/window handles.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_set_icon)(uint64_t manager, uint64_t window, const uint8_t* rgba_pixels, uint32_t width,
                                     uint32_t height, uint32_t byte_count);
     /**
@@ -2317,8 +2317,8 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Returns `1` after clearing the pane icon, `0` when the valid manager has no pane for the supplied window
      * handle, and `-1` when the manager/window pair cannot be resolved.
-          * @example examples/c/aui-pane-profile/aui_pane_profile.c
-*/
+     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     */
     int32_t (*ui_aui_pane_clear_icon)(uint64_t manager, uint64_t window);
     /**
      * @brief Set an existing pane's native dock direction, layer, row and position.
