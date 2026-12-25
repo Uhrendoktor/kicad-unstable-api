@@ -696,20 +696,6 @@ typedef struct KUA_NetClassProperties
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
  */
-
-/**
- * @brief Editor capability table for ABI v1.
- * @details This table is host-owned, immutable and valid for the loaded
- * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
- * when the capability is unavailable.
- */
-
-/**
- * @brief Editor capability table for ABI v1.
- * @details This table is host-owned, immutable and valid for the loaded
- * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
- * when the capability is unavailable.
- */
 typedef struct KUA_EditorApi
 {
     /**
