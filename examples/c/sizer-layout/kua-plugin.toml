@@ -1,0 +1,9 @@
+[project]
+name = "kua-sizer-layout-example"
+version = "0.1.0"
+
+[tool.kicad-unstable-api]
+manifest-version = 1
+extension-id = "org.kicad-unstable-api.sizer-layout-example"
+kua-version = "0.1.0"
+extension-modules = ["native/extensions/kua_sizer_layout_example"]

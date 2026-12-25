@@ -32,3 +32,5 @@ add_subdirectory(gui-dispatch)
 add_subdirectory(window-controls)
 
 add_subdirectory(notebook-pages)
+
+add_subdirectory(sizer-layout)
