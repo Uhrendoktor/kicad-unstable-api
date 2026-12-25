@@ -300,12 +300,12 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | `host->windows->ui_window_create` | Create a supported native child window using a `KUA_UiWindowKind`; the returned handle inherits the parent's editor scope. `id == -1` selects `wxID_ANY`. The `style` value is consumed only by dialog, frame and notebook constructors. |
 | `host->windows->ui_window_destroy` | Request native destruction and invalidate KUA handles for the destroyed window tree. |
 | `host->windows->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
-| `host->windows->ui_window_get_children` | Enumerate current child windows; returns the total count and writes up to `capacity` handles. |
-| `host->windows->ui_window_get_class_name` | Copy the native wxWidgets runtime class name into a bounded UTF-8 buffer. |
+| `host->windows->ui_window_get_children` | Enumerate direct child windows of a registered parent; returns the total count and writes up to `capacity` opaque handles. The window hierarchy example shows bounded enumeration. |
+| `host->windows->ui_window_get_class_name` | Copy the native wxWidgets runtime class name into a bounded UTF-8 buffer; see the [minimal client](../../examples/c/capability_extension.c) and [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_window_set_text` | Set a top-level window title or a child window label. |
 | `host->windows->ui_window_set_sizer` | Returns `1` after installing the sizer (also when it is already the window's root sizer); returns `-1` for invalid handles, a sizer already parented or owned by another window, a sizer-tree cycle, or a sizer containing a window outside the target window's descendant tree. It never returns `0`. |
 | `host->windows->ui_window_layout` | Run native wxWindow layout. |
-| `host->windows->ui_window_get_top_level_windows` | Enumerate top-level windows associated with an editor frame; returns the total count and writes up to `capacity` handles. |
+| `host->windows->ui_window_get_top_level_windows` | Enumerate top-level windows associated with an editor frame; returns the total count and writes up to `capacity` opaque handles. The [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md) demonstrates bounded enumeration. |
 | `host->windows->ui_window_observe` | Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame. |
 | `host->windows->ui_window_unobserve` | Remove a window lifecycle observer token. |
 | `host->windows->ui_text_ctrl_set_value` | Set the wxTextCtrl text value. |
@@ -322,9 +322,9 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | `host->windows->ui_window_raise` | Raise the native wxWindow above sibling windows. |
 | `host->windows->ui_window_set_focus` | Set native keyboard focus to the wxWindow. |
 | `host->windows->ui_window_set_size` | Set the native wxWindow size in pixels; negative dimensions are rejected. |
-| `host->windows->ui_window_get_size` | Read the native wxWindow size in pixels into two required output pointers. |
+| `host->windows->ui_window_get_size` | Copy a native wxWindow's width and height in screen pixels into two required output pointers; the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md) logs the copied values. |
 | `host->windows->ui_window_set_position` | Move the native wxWindow to the supplied position in its parent's coordinate system. |
-| `host->windows->ui_window_get_position` | Read the native wxWindow position in its parent's coordinate system into two required output pointers. |
+| `host->windows->ui_window_get_position` | Copy a native wxWindow's position in its parent's coordinate system, in pixels, into two required output pointers; demonstrated by the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 
 ### Sizers
 
