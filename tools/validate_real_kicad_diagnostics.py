@@ -451,8 +451,8 @@ def _validate_cpp_wx_shutdown_fallback_probe(editor: str, editor_kind: int, line
     _require_fields(
         editor, "C++ wxWidgets shutdown fallback probe", probe,
         ("probe_panels_before=1", "parent_handler_revoked=1", "panel_handler_revoked=1",
-         "button_handler_revoked=1", "panel_destroy_requested=1", "borrowed_parent_alive=1",
-         "state_removed=1"),
+         "button_handler_revoked=1", "panel_destroy_requested=1", "panel_destroyed=1",
+         "borrowed_parent_alive=1", "borrowed_parent_alive_after=1", "state_removed=1"),
     )
     return f"PASS {editor} C++ wxWidgets live shutdown fallback probe: {probe[-1]}"
 
