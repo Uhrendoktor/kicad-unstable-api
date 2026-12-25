@@ -20,8 +20,6 @@
 #include <wx/weakref.h>
 #include <wx/window.h>
 
-
-
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
