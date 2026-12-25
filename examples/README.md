@@ -55,7 +55,7 @@ CMake copies each source `kua-plugin.toml` into the target's build directory and
 - [wxWidgets panel extension](cpp/wx_panel_extension.cpp) — a borrowed-parent lifecycle sample using the C++ wrapper.
 - [Selection mutators and borrowed-window handle bridge](cpp/selection-window-api/README.md) — demonstrates selection state operations and conversion from an extension-owned wxWindow pointer to a KUA handle.
 
-## Build the C++/wxWidgets examples
+## Build the C++/wxWidgets example
 
 Do not pass hand-picked `wxWidgets_ROOT_DIR`, include or library paths. The CMake project uses `KUA_WX_BUILD_CONFIG`, a machine-local metadata file exported from the exact KiCad build. It records the actual wxWidgets configuration and C++ compiler inputs and rejects mismatches before compiling the extension.
 
@@ -70,7 +70,7 @@ python tools/export_wx_build_config.py \
   --output "$PWD/build/kua-wx-build-config.json"
 ```
 
-The `wx-config` executable, CMake cache and compile database must all describe the same KiCad build and wxWidgets installation. Then configure and build both examples:
+The `wx-config` executable, CMake cache and compile database must all describe the same KiCad build and wxWidgets installation. Then configure and build the example:
 
 ```sh
 cmake -S examples/cpp -B build/examples-cpp \
