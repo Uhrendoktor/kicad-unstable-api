@@ -25,6 +25,14 @@ attached menus, borrowed menus and submenus are not passed to
 `ui_menu_popup`. The call runs on the GUI thread and enters wxWidgets'
 native popup loop. Dismissing the popup returns control to the extension.
 
+If editor reset is delivered inside that nested loop, the extension marks
+cleanup pending instead of destroying the menu whose command callback is still
+active. Once the popup returns, it queues teardown through
+`KUA_DispatchApi::post_to_gui`; the queued callback runs after the command
+callback unwinds. If the editor root emits `DESTROYING` first, the observer
+only invalidates local state and the returning popup callback makes no further
+KUA UI calls.
+
 The sample uses no KiCad C++ or wxWidgets types, no native pointers and no
 direct KiCad implementation symbols.
 
