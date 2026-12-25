@@ -211,13 +211,16 @@ The same per-panel cleanup helper is used by the extension's `shutdown`
 callback and by a controlled live-editor fallback probe. The probe creates a
 hidden child window beneath the borrowed editor parent, leaves a panel and its
 handlers active, then invokes the helper while the host parent is still live.
-It requires all handlers to be unbound, the extension panel's destruction to
-be requested, the borrowed host parent to remain alive, and the per-parent
-state to be removed. This exercises the fallback cleanup path without leaving
-a hidden top-level window that would prevent KiCad's last-window-close event.
-At actual KIFACE shutdown, the diagnostic separately records the number of
-remaining panels before cleanup and the state count after cleanup; it does not
-report a post-clear zero as proof of the fallback. The exact-source integration
+It requires all handlers to be unbound, the native `Destroy()` call to
+return true, and the extension panel's `wxWeakRef` to become null on a later
+GUI timer turn while the borrowed host parent remains alive. It separately
+records removal of the per-parent extension state; that map removal is not
+treated as proof of native window destruction. This exercises the fallback
+cleanup path without leaving a hidden top-level window that would prevent
+KiCad's last-window-close event. At actual KIFACE shutdown, the diagnostic
+separately records the number of remaining panels before cleanup and the
+state count after cleanup; it does not report a post-clear zero as proof of
+the fallback. The exact-source integration
 loads the C++ example in Eeschema, its Symbol Editor and PCB Editor, dispatches
 a button event, then requires stale parent handles, the live fallback probe,
 and graceful editor exit.
