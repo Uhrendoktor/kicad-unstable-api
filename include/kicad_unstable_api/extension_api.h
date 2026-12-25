@@ -634,7 +634,8 @@ typedef struct KUA_CoreApi
      * @param level Host diagnostic severity level.
      * @param message Diagnostic message written to the host log.
      * @return No value.
-     */
+      * @example examples/c/action-inventory/action_inventory.c
+ */
     void (*log)(int32_t level, const char* message);
 } KUA_CoreApi;
 
@@ -717,7 +718,8 @@ typedef struct KUA_EditorApi
      * live and belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
      * represented.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_selection_get_count)(uint64_t editor_frame);
     /**
      * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
@@ -744,7 +746,8 @@ typedef struct KUA_EditorApi
      * @return Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output
      * buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic
      * sheet-instance path. This member does not use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_selection_get_item_identity)(uint64_t editor_frame, uint32_t index, char* item_uuid,
                                               uint32_t item_uuid_capacity, char* item_class,
                                               uint32_t item_class_capacity, char* document_uuid,
@@ -769,14 +772,16 @@ typedef struct KUA_EditorApi
      * frame close and destruction also revoke the token.
      * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
      * or a call off the GUI thread.
-     */
+      * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+ */
     uint64_t (*ui_selection_observe)(uint64_t editor_frame, KUA_UiSelectionEventCallback callback, void* user_data);
     /**
      * @brief Remove a native selection observer token.
      * @param observer_token Live token returned by ui_selection_observe().
      * @return Returns 1 when the observer is removed; returns -1 for an unknown/stale token or a call off the GUI
      * thread. It never returns 0.
-     */
+      * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+ */
     int32_t (*ui_selection_unobserve)(uint64_t observer_token);
     /**
      * @brief Return the root UUID of the active editor document, independent of selection.
@@ -792,7 +797,8 @@ typedef struct KUA_EditorApi
      * @return Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length
      * query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns -1 for an invalid
      * frame, unavailable document UUID, a null buffer with nonzero capacity, or a calling-thread violation.
-     */
+      * @example examples/c/schematic-sheet-paths/sheet_paths.c
+ */
     int32_t (*ui_document_get_identity)(uint64_t editor_frame, char* document_uuid, uint32_t capacity);
     /**
      * @brief Copy the native bounding box of one selected item in world-space internal units (IU).
@@ -812,7 +818,8 @@ typedef struct KUA_EditorApi
      * coordinates; items without an initialized native bounding box receive has_bounds=0 and zero coordinates.
      * Returns -1 for invalid arguments, editor/selection handles, an invalid index/item, overlapping output storage,
      * or a calling-thread violation. No output is modified on failure.
-     */
+      * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+ */
     int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index, int32_t* has_bounds, double* left,
                                             double* top, double* right, double* bottom);
     /**
@@ -902,7 +909,8 @@ typedef struct KUA_EditorApi
      * when any well-formed item UUID is not found or any item has no usable non-degenerate bounds; returns -1 for
      * invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a
      * calling-thread violation.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_document_focus_items)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                        const char* const* item_uuids, uint32_t item_count, double margin_fraction);
     /**
@@ -1121,7 +1129,8 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-     */
+      * @example examples/c/capability_extension.c
+ */
     int32_t (*ui_window_get_class_name)(uint64_t window, char* buffer, uint32_t capacity);
     /**
      * @brief Set a top-level window title or a child window label.
@@ -1285,7 +1294,8 @@ typedef struct KUA_WindowsApi
      * @param user_data Extension-owned context pointer passed unchanged to window lifecycle notifications. Keep it
      * alive until the observer is removed or its editor frame is destroyed; notifications may occur repeatedly.
      * @return Nonzero observer token on success; zero when the frame or callback is invalid.
-     */
+      * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+ */
     uint64_t (*ui_window_observe)(uint64_t editor_frame, KUA_UiWindowEventCallback callback, void* user_data);
     /**
      * @brief Remove a window lifecycle observer token.
@@ -1294,7 +1304,8 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     */
+      * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+ */
     int32_t (*ui_window_unobserve)(uint64_t observer);
     /**
      * @brief Set the wxTextCtrl text value.
@@ -1518,7 +1529,8 @@ typedef struct KUA_MenusApi
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     uint64_t (*ui_menu_bar_get)(uint64_t frame);
     /**
      * @brief Create a detached KUA-owned wxMenu.
@@ -1526,7 +1538,8 @@ typedef struct KUA_MenusApi
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     uint64_t (*ui_menu_create)(uint64_t frame);
     /**
      * @brief Append a normal, check or radio menu item.
@@ -1540,7 +1553,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_append)(uint64_t menu, int32_t id, const char* label, const char* help, uint32_t kind);
     /**
      * @brief Delete a menu item by command ID; submenu handles are detached back to the caller when supported.
@@ -1561,7 +1575,8 @@ typedef struct KUA_MenusApi
      * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenuBar::Append() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_bar_append)(uint64_t menu_bar, uint64_t menu, const char* title);
     /**
      * @brief Detach a menu from a menu bar and return its handle to caller ownership.
@@ -1571,7 +1586,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the native operation succeeds, `0` when wxMenuBar::Remove(index) returns no detached
      * wxMenu (for example, the index is not populated), and `-1` for invalid arguments, handles, indices, native object
      * types, or calling-thread violations.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_bar_remove)(uint64_t menu_bar, uint32_t index);
     /**
      * @brief Bind a command ID to a callback and return an unbind token.
@@ -1583,7 +1599,8 @@ typedef struct KUA_MenusApi
      * @param user_data Extension-owned context pointer passed unchanged to each menu-command callback. Keep it alive
      * until the binding is unbound or its owning editor frame is destroyed; the callback may run more than once.
      * @return Nonzero binding token on success; zero when the frame, command binding or callback is invalid.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     uint64_t (*ui_menu_bind)(uint64_t frame, int32_t id, KUA_GuiCallback callback, void* user_data);
     /**
      * @brief Remove a menu command callback binding.
@@ -1592,7 +1609,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_unbind)(uint64_t binding);
     /**
      * @brief Return the number of menus in a menu bar.
@@ -1600,7 +1618,8 @@ typedef struct KUA_MenusApi
      * belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
      * represented.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_bar_get_menu_count)(uint64_t menu_bar);
     /**
      * @brief Return the menu handle at a menu-bar index.
@@ -1609,7 +1628,8 @@ typedef struct KUA_MenusApi
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     uint64_t (*ui_menu_bar_get_menu)(uint64_t menu_bar, uint32_t index);
     /**
      * @brief Insert a detached menu into a menu bar and transfer ownership to the bar.
@@ -1764,7 +1784,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_destroy)(uint64_t menu);
     /**
      * @brief Attach a detached submenu to a parent menu and transfer ownership.
@@ -3066,7 +3087,8 @@ typedef struct KUA_GraphicsApi
      * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
      * @return Nonzero subscription token on success; returns 0 for a null callback, invalid/stale/non-primary frame,
      * unavailable canvas/view or a call off the GUI thread.
-     */
+      * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+ */
     uint64_t (*ui_canvas_input_subscribe)(uint64_t editor_frame, KUA_UiCanvasInputCallback callback, void* user_data);
     /**
      * @brief Remove a native canvas input subscription.
@@ -3076,7 +3098,8 @@ typedef struct KUA_GraphicsApi
      * @param subscription Nonzero token returned by ui_canvas_input_subscribe.
      * @return Returns 1 when the subscription is removed; returns -1 for an unknown/stale token or a call off the
      * GUI thread. This member does not use 0.
-     */
+      * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+ */
     int32_t (*ui_canvas_input_unsubscribe)(uint64_t subscription);
     /**
      * @brief Query whether one unique native model item geometrically matches a GAL-world point.
