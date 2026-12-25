@@ -52,6 +52,7 @@ namespace
 const KUA_HostApi* g_host{};
 bool g_lifecycle_smoke_enabled{};
 bool g_shutdown_fallback_probe_done{};
+int32_t g_fallback_probe_records_completed{};
 
 struct PanelState;
 struct FallbackDestroyVerifier;
@@ -187,6 +188,10 @@ struct FallbackDestroyVerifier final : wxTimer
                       borrowed_parent_alive_after ? 1 : 0, state_removed ? 1 : 0, poll_attempts);
         write_record("cpp-wx-shutdown-fallback-probe", editor_kind, details);
         record_written = true;
+        if (counts.parent_handlers_revoked == 1 && counts.panel_handlers_revoked == 1 &&
+            counts.button_handlers_revoked == 1 && counts.panels_destroy_requested == 1 && panel_destroyed &&
+            borrowed_parent_alive_before && borrowed_parent_alive_after && state_removed)
+            ++g_fallback_probe_records_completed;
         Stop();
     }
 
@@ -328,10 +333,9 @@ void run_shutdown_fallback_probe(const KUA_EditorContext* context, wxWindow* nat
     button->Bind(wxEVT_BUTTON, &PanelState::on_button, state.get());
 
     const wxWeakRef<wxPanel> weak_probe_panel = state->panel;
-    wxWindow* host_parent = state->borrowed_parent.get();
-    const wxWeakRef<wxWindow> weak_host_parent(host_parent);
+    const wxWeakRef<wxWindow> weak_host_parent(state->borrowed_parent.get());
+    const bool borrowed_parent_alive_before = weak_host_parent.get() != nullptr;
     const CleanupCounts counts = cleanup_panel_state(state);
-    const bool borrowed_parent_alive_before = host_parent != nullptr;
     const auto found = g_panels.find(probe_parent);
     const bool state_removed = found != g_panels.end();
     if (state_removed)
@@ -432,19 +436,22 @@ void shutdown()
 
     g_panels.clear();
     const size_t active_panels_after_shutdown = g_panels.size();
+    const int32_t fallback_probe_records_completed = g_fallback_probe_records_completed;
     for (const auto& verifier : g_fallback_verifiers)
         verifier->Stop();
     g_fallback_verifiers.clear();
     g_lifecycle_smoke_enabled = false;
     g_host = nullptr;
 
-    char details[256]{};
+    char details[320]{};
     std::snprintf(details, sizeof(details),
                   "active_panels_before_shutdown=%zu|active_panels_after_shutdown=%zu|"
                   "parent_handlers_revoked=%d|panel_handlers_revoked=%d|"
-                  "button_handlers_revoked=%d|panels_destroy_requested=%d",
+                  "button_handlers_revoked=%d|panels_destroy_requested=%d|"
+                  "fallback_probe_records_completed=%d",
                   active_panels_before_shutdown, active_panels_after_shutdown, total.parent_handlers_revoked,
-                  total.panel_handlers_revoked, total.button_handlers_revoked, total.panels_destroy_requested);
+                  total.panel_handlers_revoked, total.button_handlers_revoked, total.panels_destroy_requested,
+                  fallback_probe_records_completed);
     write_record("cpp-wx-shutdown", KUA_EDITOR_UNKNOWN, details);
 }
 
