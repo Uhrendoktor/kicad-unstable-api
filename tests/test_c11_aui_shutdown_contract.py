@@ -13,7 +13,7 @@ SOURCE = ROOT / "examples" / "c" / "aui-pane-profile" / "aui_pane_profile.c"
 
 def function_body(source: str, name: str) -> str:
     """Return one static C function body, including nested blocks."""
-    match = re.search(rf"static\\s+[A-Za-z_][A-Za-z0-9_]*\\s+{re.escape(name)}\\s*\\(", source)
+    match = re.search(rf"static\s+[A-Za-z_][A-Za-z0-9_]*\s+{re.escape(name)}\s*\(", source)
     if match is None:
         raise AssertionError(f"Missing function: {name}")
 
@@ -43,13 +43,13 @@ class AuiShutdownContractTests(unittest.TestCase):
         self.assertIn("memset(g_states", shutdown)
         self.assertIn("g_host = NULL", shutdown)
         self.assertNotIn("destroy_state(", shutdown)
-        self.assertNotRegex(shutdown, r"->ui_[A-Za-z0-9_]+\\s*\\(")
+        self.assertNotRegex(shutdown, r"->ui_[A-Za-z0-9_]+\s*\(")
 
     def test_frame_destroy_observer_only_invalidates_local_state(self) -> None:
         callback = function_body(self.source, "on_editor_frame_event")
         self.assertIn("KUA_UI_WINDOW_DESTROYING", callback)
         self.assertIn("memset(state", callback)
-        self.assertNotRegex(callback, r"->ui_[A-Za-z0-9_]+\\s*\\(")
+        self.assertNotRegex(callback, r"->ui_[A-Za-z0-9_]+\s*\(")
 
     def test_native_pane_cleanup_runs_from_editor_reset_before_window_destroy(self) -> None:
         reset = function_body(self.source, "on_editor_reset")
