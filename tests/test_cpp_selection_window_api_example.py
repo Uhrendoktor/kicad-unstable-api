@@ -63,6 +63,9 @@ class CppSelectionWindowApiExampleTests(unittest.TestCase):
         self.assertIn("ui_window_unobserve", source)
         self.assertIn("detach_and_destroy_menu", source)
         self.assertIn("KUA_UI_WINDOW_DESTROYING", source)
+        shutdown = source[source.index("void shutdown_extension()") :]
+        self.assertIn("watch.probe_panel.get()", shutdown)
+        self.assertIn("probe->Destroy()", shutdown)
         self.assertIn("shutdown_extension", source)
 
     def test_example_builds_against_exact_source_wx_configuration_when_available(self) -> None:
