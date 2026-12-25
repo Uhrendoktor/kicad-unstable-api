@@ -549,5 +549,45 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn(phrase.lower(), (example_readme + guide + catalogue).lower())
 
 
+    def test_every_capability_parameter_and_return_has_nonempty_documentation(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        tag_pattern = re.compile(
+            r"(?m)^\s*\*\s*@(brief|param\s+[A-Za-z_]\w*|return)\b([^\r\n]*)"
+        )
+
+        for type_name in CAPABILITY_TABLES:
+            body = typedef_struct_body(source, type_name)
+            for declaration in FUNCTION_RE.finditer(body):
+                field = declaration.group(1)
+                comment = preceding_doxygen_comment(body, declaration.start())
+                tags = list(tag_pattern.finditer(comment))
+                for index, tag in enumerate(tags):
+                    tag_name, first_line = tag.groups()
+                    if tag_name.startswith("param "):
+                        parameter_name = tag_name.split(None, 1)[1]
+                        payload = re.sub(
+                            rf"^\s*{re.escape(parameter_name)}\b", "", first_line, count=1
+                        )
+                    else:
+                        parameter_name = None
+                        payload = first_line
+
+                    end = tags[index + 1].start() if index + 1 < len(tags) else comment.rfind("*/")
+                    if end < 0:
+                        end = len(comment)
+                    continuation = comment[tag.end():end]
+                    explanation = (payload + continuation).replace("*/", " ")
+                    explanation = re.sub(r"(?m)^\s*\*\s?", " ", explanation)
+                    explanation = " ".join(explanation.split())
+
+                    label = f"{tag_name}"
+                    with self.subTest(table=type_name, function=field, tag=label):
+                        self.assertRegex(
+                            explanation,
+                            r"[A-Za-z0-9]",
+                            f"{type_name}.{field} has an empty @{label} explanation",
+                        )
+
+
 if __name__ == "__main__":
     unittest.main()
