@@ -1055,7 +1055,7 @@ typedef struct KUA_WindowsApi
      * @param window_handle Live KUA window handle belonging to this editor.
      * @return Borrowed wxWindow pointer, or NULL for an invalid/stale handle
      * or a call from the wrong thread.
-      * @example examples/cpp/wx_panel_extension.cpp
+     * @example examples/cpp/wx_panel_extension.cpp
      */
     void* (*ui_window_get_native_window)(uint64_t window_handle);
     /**
