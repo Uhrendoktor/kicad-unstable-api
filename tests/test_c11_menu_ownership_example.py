@@ -68,7 +68,7 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
     def test_temporary_menu_probe_failure_cleanup_detaches_before_destroy(self) -> None:
         source = EXAMPLE.read_text(encoding="utf-8")
         helper = re.search(
-            r"static void cleanup_append_probe\\([^)]*\\)\\s*\\{([\\s\\S]*?)\\n\\}",
+            r"static void cleanup_append_probe\([^)]*\)\s*\{([\s\S]*?)\n\}",
             source,
         )
         self.assertIsNotNone(helper, "The temporary append probe must have dedicated failure cleanup.")
