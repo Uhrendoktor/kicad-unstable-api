@@ -347,7 +347,7 @@ callbacks for that window, because a member-owned manager may already have been 
 `wxEVT_DESTROY` is emitted. Plugins create their own wxPanel/window, add it to the existing manager
 and choose pane settings. Never call UnInit on KiCad's manager.
 
-The buildable [C11 AUI pane profile example](../examples/c/aui-pane-profile/README.md) exercises these operations using only opaque KUA handles and copied pane values. Its perspective round-trip saves and reloads state immediately on the same manager; it is not a persisted workspace format. The sample owns its child panels but borrows the frame's manager, never calls `UnInit`, and detaches the temporary pane before destroying its panel.
+The buildable [C11 AUI pane profile example](../examples/c/aui-pane-profile/README.md) exercises these operations using opaque KUA handles and copied pane values. Its perspective round-trip saves and reloads state immediately on the same manager; it is not a persisted workspace format. The sample owns its child panels but borrows the frame's manager and never calls `UnInit`. On normal editor reset it detaches and destroys both owned panes while KUA UI calls remain enabled; a root-frame `DESTROYING` callback only invalidates local state, and final extension shutdown performs local bookkeeping only because normal GUI callbacks have already been disabled.
 
 ## 7. Existing Properties panel and property-grid operations
 
