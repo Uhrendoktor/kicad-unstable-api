@@ -72,9 +72,10 @@ class PluginMetadataDocumentationTests(unittest.TestCase):
             re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
             ["EDITOR_WINDOW_CREATED", "EDITOR_RESET", "SHUTDOWN"],
         )
-        for phrase in ("always succeeds", "pass 0", "KUA_DEFINE_PLUGIN_WITH_INIT"):
+        for phrase in ("always succeeds", "KUA_DEFINE_PLUGIN_WITH_INIT", "when unused"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase.lower(), comment.lower())
+        self.assertGreaterEqual(comment.count("`0`"), 3)
 
         self.assertIn("@example tests/native/test_plugin_macro.c", comment)
         c_test = C_MACRO_TEST.read_text(encoding="utf-8")
