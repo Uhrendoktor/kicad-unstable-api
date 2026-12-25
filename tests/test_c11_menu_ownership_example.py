@@ -87,23 +87,43 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("!host->menus->ui_menu_append_submenu", source)
         self.assertIn("!host->menus->ui_menu_insert_submenu", source)
 
-    def test_temporary_menu_bar_append_is_cleaned_on_failure(self) -> None:
+    def test_temporary_menu_bar_append_is_tracked_and_cleaned_on_failure(self) -> None:
         source = EXAMPLE.read_text(encoding="utf-8")
-        cleanup = function_body(source, "cleanup_append_probe_menu")
         created = function_body(source, "on_editor_window_created")
+        cleanup = function_body(source, "detach_and_destroy_menu")
+        stop_watch = function_body(source, "stop_watch")
+        window_event = function_body(source, "on_window_event")
 
-        self.assertIn("ui_menu_bar_get_menu(menu_bar, menu_index)", cleanup)
-        self.assertIn("ui_menu_bar_remove(menu_bar, menu_index) != 1", cleanup)
-        self.assertLess(cleanup.index("ui_menu_bar_remove"), cleanup.index("ui_menu_destroy"))
-        self.assertLess(
-            created.index("ui_menu_bar_get_menu_count(menu_bar)"),
-            created.index("ui_menu_bar_append("),
+        observer = created.index("ui_window_observe(frame, on_window_event, watch)")
+        menu_create = created.index("append_probe_menu = g_host->menus->ui_menu_create(frame)")
+        append = created.index("ui_menu_bar_append(menu_bar, append_probe_menu")
+        remove = created.index("ui_menu_bar_remove(menu_bar, (uint32_t)append_probe_index)")
+        destroy = created.index("ui_menu_destroy(append_probe_menu)")
+
+        self.assertLess(observer, menu_create)
+        self.assertLess(created.index("watch->menu_bar = menu_bar"), append)
+        self.assertLess(created.index("watch->menu = append_probe_menu"), append)
+        self.assertLess(created.index("watch->menu_bar_index = append_probe_index"), append)
+        self.assertLess(append, remove)
+        self.assertLess(remove, destroy)
+        self.assertLess(created.index("watch->menu_attached = 1", append), remove)
+        self.assertLess(created.index("watch->menu_attached = 0", remove), destroy)
+
+        self.assertIn("watch->menu_bar_index >= 0", cleanup)
+        self.assertIn(
+            "ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)watch->menu_bar_index) == watch->menu",
+            cleanup,
         )
-        self.assertIn("append_probe_attached = 1", created)
-        self.assertIn("append_probe_attached = 0", created)
-        failure = created[created.rfind("failed:"):]
-        self.assertIn("cleanup_append_probe_menu(", failure)
-        self.assertLess(failure.index("cleanup_append_probe_menu"), failure.index("stop_watch("))
+        self.assertIn(
+            "ui_menu_bar_remove(watch->menu_bar, (uint32_t)watch->menu_bar_index)",
+            cleanup,
+        )
+        self.assertIn("ui_menu_destroy(watch->menu) == 1", cleanup)
+
+        retained_owner = stop_watch.index("if (watch->menu != 0)")
+        self.assertLess(stop_watch.index("return;", retained_owner), stop_watch.index("clear_watch(watch);"))
+        self.assertLess(stop_watch.index("return;", retained_owner), stop_watch.index("ui_window_unobserve"))
+        self.assertIn("clear_watch(watch);", window_event)
 
     def test_example_readme_describes_the_ownership_round_trip(self) -> None:
         readme = README.read_text(encoding="utf-8")
