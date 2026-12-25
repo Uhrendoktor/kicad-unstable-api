@@ -618,10 +618,10 @@ class ApiDocumentationTests(unittest.TestCase):
                 self.assertIn(f"view->{native_setter}(layer,", implementation)
                 self.assertIn("KiCad intentionally ignores unknown layer IDs in this void setter.", implementation)
                 index_line = next(line for line in reference.splitlines() if f"host->graphics->{field}" in line)
-                self.assertIn("native GAL layer", index_line)
-                self.assertIn("not an AUI docking layer", index_line)
+                self.assertIn("native GAL setter", index_line)
                 self.assertIn("unknown GAL layer ID is ignored", index_line)
 
+        self.assertIn("not AUI docking layer indexes", reference)
         self.assertIn(
             "KUA does not export a separate layer-ID enum",
             reference,
