@@ -44,9 +44,10 @@ class C11GuiDispatchExampleTests(unittest.TestCase):
             re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
             ["callback", "user_data"],
         )
-        self.assertIn("not invoked inline", comment)
-        self.assertIn("does not copy or own user_data", comment)
-        self.assertIn("there is no cancellation token", comment)
+        normalized_comment = " ".join(comment.split())
+        self.assertIn("not invoked inline", normalized_comment)
+        self.assertIn("does not copy or own user_data", normalized_comment)
+        self.assertIn("there is no cancellation token", normalized_comment)
 
     def test_example_keeps_queued_user_data_valid_until_module_teardown(self) -> None:
         source = EXAMPLE.read_text(encoding="utf-8")
