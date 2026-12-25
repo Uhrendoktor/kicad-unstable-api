@@ -47,12 +47,12 @@ class MenuDocumentationExampleTests(unittest.TestCase):
         self.assertTrue(README.is_file())
 
         for operation in DOCUMENTED_MENU_OPERATIONS:
-            declaration = re.search(r"\\(\\s*\\*" + re.escape(operation) + r"\\s*\\)", header)
+            declaration = re.search(r"\(\s*\*" + re.escape(operation) + r"\s*\)", header)
             self.assertIsNotNone(declaration, f"Missing menu operation declaration: {operation}")
             comment = preceding_doxygen_comment(header, declaration.start())
             with self.subTest(operation=operation):
                 self.assertIn(f"@example {EXAMPLE_PATH}", comment)
-                self.assertRegex(example, rf"\\b{re.escape(operation)}\\s*\\(")
+                self.assertRegex(example, rf"\b{re.escape(operation)}\s*\(")
 
     def test_readme_describes_the_additional_menu_contracts(self) -> None:
         readme = README.read_text(encoding="utf-8")

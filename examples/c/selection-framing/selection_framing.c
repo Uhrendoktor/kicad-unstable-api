@@ -98,14 +98,18 @@ static void stop_watch(SelectionFocusWatch* watch)
 
 static int add_menu_api_examples(SelectionFocusWatch* watch)
 {
-    const int32_t check_command_id = watch->command_id + 0x100;
-    const int32_t submenu_command_id = watch->command_id + 0x101;
-    const int32_t submenu_item_id = watch->command_id + 0x102;
+    int32_t check_command_id;
+    int32_t submenu_command_id;
+    int32_t submenu_item_id;
     char item_label[64] = {0};
     uint64_t submenu;
 
     if (!watch || !g_host || watch->menu == 0)
         return 0;
+
+    check_command_id = watch->command_id + 0x100;
+    submenu_command_id = watch->command_id + 0x101;
+    submenu_item_id = watch->command_id + 0x102;
 
     if (g_host->menus->ui_menu_insert(watch->menu, 1, check_command_id, "Show focus hints",
                                       "Enable or disable focus-hint display", KUA_UI_MENU_CHECK) != 1)
