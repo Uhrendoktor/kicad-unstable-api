@@ -50,11 +50,11 @@ class EditorCountDocumentationTests(unittest.TestCase):
 
     def test_selection_count_is_a_count_not_an_item_index(self) -> None:
         comment = editor_member_comment("ui_selection_get_count")
-        self.assertIn("number of items in the active native selection", comment)
-        self.assertIn("zero when the selection is empty", comment)
-        self.assertIn("does not expose an", comment)
-        self.assertIn("does not expose an item index", comment.lower())
-        self.assertNotIn("requested count or zero-based index", comment.lower())
+        normalized = " ".join(comment.lower().replace("*", " ").split())
+        self.assertIn("number of items in the active native selection", normalized)
+        self.assertIn("zero when the selection is empty", normalized)
+        self.assertIn("does not expose an item index", normalized)
+        self.assertNotIn("requested count or zero-based index", normalized)
 
 
 if __name__ == "__main__":
