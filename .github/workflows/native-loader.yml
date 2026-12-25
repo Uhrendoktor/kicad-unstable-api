@@ -503,6 +503,34 @@ jobs:
 
           "$RUNNER_TEMP/kua-venv/bin/python" tests/wayland_sway_smoke.py
 
+  cancel-unapproved-cleanup:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, '[safety-stop-cleanup]')
+    name: Cancel unauthorized retention cleanup
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Cancel the destructive cleanup run
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const run_id = 51702133485;
+            try {
+              await github.rest.actions.cancelWorkflowRun({ owner, repo, run_id });
+              core.notice(`Cancellation requested for unapproved cleanup run ${run_id}.`);
+            } catch (error) {
+              if (error.status === 404 || error.status === 409) {
+                const { data } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id });
+                if (data.status !== 'completed') throw error;
+                core.notice(`Cleanup run ${run_id} was already terminal: ${data.conclusion}.`);
+              } else {
+                throw error;
+              }
+            }
+
   prune-merged-branches:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     name: Prune merged source branches
