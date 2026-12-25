@@ -119,7 +119,7 @@ def make_editor_log(editor: str, kind: int) -> str:
     records.append(
         "cpp-wx-shutdown|editor=0|active_panels_before_shutdown=0|active_panels_after_shutdown=0|"
         "parent_handlers_revoked=0|panel_handlers_revoked=0|button_handlers_revoked=0|"
-        "panels_destroy_requested=0"
+        "panels_destroy_requested=0|fallback_probe_records_completed=1"
     )
     return "\n".join(records) + "\n"
 
@@ -223,6 +223,15 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         )
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "borrowed_parent_alive_after=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_shutdown_before_fallback_probe_record(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "fallback_probe_records_completed=1", "fallback_probe_records_completed=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "fallback_probe_records_completed=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_cpp_wx_shutdown_with_live_panels(self) -> None:
