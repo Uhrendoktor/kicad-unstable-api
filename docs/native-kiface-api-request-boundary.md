@@ -1,11 +1,10 @@
 # KIFACE internal API-request hook: exact boundary and KUA rules
 
-**Status:** source audit and integration guidance only. This document does not add a C ABI operation, change the production proxy, or claim that KUA can currently dispatch KIAPI requests.
-**Audited source:** KiCad source mirror commit [`ea19b03c2acbd0505452302c6ec01b94c9a28b89`](https://github.com/KiCad/kicad-source-mirror/tree/ea19b03c2acbd0505452302c6ec01b94c9a28b89).
-**Baseline distinction:** KUA main currently pins an earlier KiCad source revision that does not contain `KIFACE::HandleApiRequest`. PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149) proposes the later source pin and forwards the virtual, but it remains unmerged; its exact-source smoke has not passed the live-editor startup gate. Treat this later-source hook as an architectural seam under evaluation, not a supported current KUA capability.
+**Status:** current-source audit and integration guidance only. The production KUA adapter forwards the KiCad virtual, but KUA does not expose a generic KIAPI request C ABI or claim that this private internal route has been functionally exercised.
+**Audited source:** accepted KiCad production source mirror commit [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23).
+**Runtime context:** PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149) merged the current production source pin and the KUA KIFACE adapter forwarding slot. Exact-source run [#51764848557](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557) passed matching wxWidgets 3.4 package/runtime checks, both production proxy builds, paired Eeschema/PCB live smoke, diagnostics and graceful KIFACE shutdown. That acceptance validates the production module/build/lifecycle path; it does **not** show a call through `KIWAY::ProcessApiRequest` or prove that this private cross-face request route is a general extension API.
 
-**Candidate-source re-verification (2026-12-25):** The call path below was rechecked against KiCad source `984d9ebb915cfca766b15527c391174a8afaab23`, now pinned by PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149). I compared `include/kiway.h`, `common/kiway.cpp`, the Eeschema and PCB KIFACE implementations, both editor-frame forwarding methods, and both internal API handlers with the earlier `ea19b03c2acbd0505452302c6ec01b94c9a28b89` revision used for the line references below. The virtual call, primary-frame/headless fallback, internal request allow-lists, lack of GUI-thread marshalling, and absence of live Symbol Editor routing are materially unchanged; some Eeschema source line numbers moved. The candidate-source comparison confirms the architectural boundary only. PR #149's exact-source runtime validation remains pending, so it does not make this request route an accepted KUA capability.
-
+**Current-source re-verification (2026-12-25):** The call path below was rechecked directly against the accepted source pin. The virtual call, primary-frame/headless fallback, internal request allow-lists, lack of GUI-thread marshalling, and absence of live Symbol Editor routing remain as described. The production adapter forwarding is visible in [`src/kiface_adapter.cpp`](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/src/kiface_adapter.cpp#L143-L145). This runtime/build acceptance does not upgrade the internal route into a KUA capability or prove that any `HandleApiRequest` payload was exercised.
 ## Executive summary
 
 The new virtual is a real synchronous KIFACE-to-KIFACE route. It does **not** invoke the general `KICAD_API_SERVER::m_handlers` registry, and it is not a replacement for a frame/document-scoped extension dispatch service.
@@ -27,41 +26,41 @@ On the audited source revision:
 All links below are pinned to the audited KiCad source commit above.
 
 1. The KIFACE interface declares a default-false virtual:
-   [`include/kiway.h#L318-L322`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/include/kiway.h#L318-L322).
+   [`include/kiway.h#L318-L322`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/kiway.h#L318-L322).
 
 2. `KIWAY::ProcessApiRequest` selects `KiFACE(aFace)` and directly invokes `kiface->HandleApiRequest(aRequest, aResponse)`:
-   [`common/kiway.cpp#L860-L865`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/common/kiway.cpp#L860-L865).
+   [`common/kiway.cpp#L860-L865`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/kiway.cpp#L860-L865).
    This is a synchronous virtual call, not a request posted to the wx event loop.
 
 3. Eeschema's KIFACE implementation first asks KIWAY for the primary `FRAME_SCH` player. If present, it calls that frame's `HandleApiRequest`; otherwise it falls back to `m_openHandler`, the headless schematic-document handler:
-   [`eeschema/eeschema.cpp#L1426-L1438`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/eeschema/eeschema.cpp#L1426-L1438).
+   [`eeschema/eeschema.cpp#L1426-L1438`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/eeschema.cpp#L1426-L1438).
 
 4. PCBNew does the equivalent for the primary `FRAME_PCB_EDITOR` player or its single headless board handler:
-   [`pcbnew/pcbnew.cpp#L1081-L1093`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/pcbnew/pcbnew.cpp#L1081-L1093).
+   [`pcbnew/pcbnew.cpp#L1081-L1093`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/pcbnew.cpp#L1081-L1093).
 
 5. The frame methods only forward to their own `m_apiHandler->HandleInternalApiRequest`:
-   [Eeschema frame](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/eeschema/sch_edit_frame.cpp#L1443-L1449) · [PCB frame](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/pcbnew/pcb_edit_frame.cpp#L2482-L2488).
+   [Eeschema frame](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/sch_edit_frame.cpp#L1443-L1449) · [PCB frame](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/pcb_edit_frame.cpp#L2482-L2488).
 
 6. Those frame-owned internal handlers unpack only the following request types:
-   - [Eeschema](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/eeschema/api/api_handler_sch.cpp#L214-L273): `kiapi.internal.GenerateNetlistRequest`.
-   - [PCB Editor](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/pcbnew/api/api_handler_pcb.cpp#L252-L340): `kiapi.internal.GenerateNetlistRequest` and `kiapi.internal.RelinkFootprintsRequest`.
+   - [Eeschema](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/api/api_handler_sch.cpp#L214-L273): `kiapi.internal.GenerateNetlistRequest`.
+   - [PCB Editor](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/api/api_handler_pcb.cpp#L252-L340): `kiapi.internal.GenerateNetlistRequest` and `kiapi.internal.RelinkFootprintsRequest`.
 
-   The request definitions are in [`api/proto/internal/annotation.proto`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/api/proto/internal/annotation.proto). The file explicitly labels these as private cross-editor messages that do not follow API stability guarantees.
+   The request definitions are in [`api/proto/internal/annotation.proto`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/api/proto/internal/annotation.proto). The file explicitly labels these as private cross-editor messages that do not follow API stability guarantees.
 
 ## 2. This is not the socket server's handler registry
 
 The generic API server has a different execution path:
 
 1. Its socket/server-thread callback checks readiness and queues a wx command event:
-   [`common/api/api_server.cpp#L242-L268`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/common/api/api_server.cpp#L242-L268).
+   [`common/api/api_server.cpp#L242-L268`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_server.cpp#L242-L268).
 2. The wx event is handled on the main thread and calls `handleApiRequestString`.
 3. That method parses the envelope and iterates its own private `m_handlers` set, calling `API_HANDLER::Handle`:
-   [`common/api/api_server.cpp#L271-L360`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/common/api/api_server.cpp#L271-L360).
+   [`common/api/api_server.cpp#L271-L360`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/api/api_server.cpp#L271-L360).
 
 `KIWAY::ProcessApiRequest` does not call `KICAD_API_SERVER::handleApiRequestString`, does not iterate `m_handlers`, and does not inherit the socket server's queue-to-main-thread behavior. Exported `KICAD_API_SERVER` / `API_HANDLER` types and the existence of this registry do not make the registry available through the KIFACE virtual.
 
 The serialized envelope is protobuf `ApiRequest` with a `google.protobuf.Any` message and an `ApiResponse` with status plus an optional `Any` response:
-[`api/proto/common/envelope.proto`](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/api/proto/common/envelope.proto).
+[`api/proto/common/envelope.proto`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/api/proto/common/envelope.proto).
 The envelope has no explicit request-protocol version field. The internal annotation messages are explicitly unstable. Do not pass an arbitrary protobuf `Any` supplied by an extension through this hook.
 
 ## 3. Routing, thread, lifetime and result semantics
@@ -108,7 +107,7 @@ The KUA C ABI should then add named operations in small groups. It should not be
 
 ## 5. First bounded slice and falsifiable acceptance
 
-The smallest useful candidate on the existing hook is a netlist retrieval operation for the active schematic, backed internally by `GenerateNetlistRequest`. The native handler validates the document and busy/commit state, then calls `GenerateSchematicNetlist`, which rebuilds the in-memory connectivity cache before formatting the netlist ([source](https://github.com/KiCad/kicad-source-mirror/blob/ea19b03c2acbd0505452302c6ec01b94c9a28b89/eeschema/api/api_sch_annotation.cpp#L71-L80)). The proposed C ABI can promise not to commit or mark the document modified; it should not describe the native implementation as a pure const read because it refreshes derived connectivity. This candidate is not implemented by KUA and must be rejected if the native handler's document/GUI-thread assumptions cannot be met through the host's current editor handle.
+The smallest useful candidate on the existing hook is a netlist retrieval operation for the active schematic, backed internally by `GenerateNetlistRequest`. The native handler validates the document and busy/commit state, then calls `GenerateSchematicNetlist`, which rebuilds the in-memory connectivity cache before formatting the netlist ([source](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/api/api_sch_annotation.cpp#L71-L80)). The proposed C ABI can promise not to commit or mark the document modified; it should not describe the native implementation as a pure const read because it refreshes derived connectivity. This candidate is not implemented by KUA and must be rejected if the native handler's document/GUI-thread assumptions cannot be met through the host's current editor handle.
 
 Required live-editor proof in Eeschema:
 
