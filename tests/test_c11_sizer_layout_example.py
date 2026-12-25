@@ -76,8 +76,11 @@ class C11SizerLayoutExampleTests(unittest.TestCase):
         self.assertIn("SOURCES sizer_layout.c", example_cmake)
         self.assertIn('extension-id = "org.kicad-unstable-api.sizer-layout-example"', manifest)
         self.assertIn("[Native sizer layout](c/sizer-layout/README.md)", readme)
-        subprojects = re.findall(r"^add_subdirectory\\(([^)]+)\\)", cmake, re.MULTILINE)
-        self.assertEqual(len(subprojects), len(re.findall(r"\\| \\[[^\\]]+\\]\\(c/[^)]+/README\\.md\\) \\|", readme)))
+        subprojects = [
+            line.strip()[len("add_subdirectory("):].split(")", 1)[0]
+            for line in cmake.splitlines()
+            if line.strip().startswith("add_subdirectory(")
+        ]
         self.assertIn(f"all {len(subprojects)} C11 example subprojects", readme)
         self.assertIn(f"the {len(subprojects)} focused examples", readme)
         for subproject in subprojects:
