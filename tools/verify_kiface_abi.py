@@ -9,6 +9,8 @@ from __future__ import annotations
 import argparse
 import re
 import sys
+import time
+from urllib.error import HTTPError, URLError
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -108,6 +110,33 @@ def verify(kicad_header: str) -> str:
     )
 
 
+MAX_FETCH_ATTEMPTS = 4
+RETRYABLE_HTTP_CODES = frozenset({429, 500, 502, 503, 504})
+
+
+def fetch_kicad_header(url: str = KICAD_HEADER_URL) -> str:
+    """Fetch the pinned source header, retrying transient network/server failures.
+
+    The guard runs in parallel on several CI platforms. A temporary GitHub
+    429/5xx response must not turn a valid ABI check into a spurious red build.
+    HTTP 4xx responses other than 429 remain fatal.
+    """
+    for attempt in range(MAX_FETCH_ATTEMPTS):
+        try:
+            with urlopen(url, timeout=30) as response:
+                return response.read().decode("utf-8")
+        except HTTPError as error:
+            if error.code not in RETRYABLE_HTTP_CODES or attempt + 1 == MAX_FETCH_ATTEMPTS:
+                raise
+        except (URLError, TimeoutError, ConnectionError):
+            if attempt + 1 == MAX_FETCH_ATTEMPTS:
+                raise
+
+        time.sleep(0.5 * (2**attempt))
+
+    raise RuntimeError("Pinned KiCad header fetch exhausted retries unexpectedly")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -121,8 +150,7 @@ def main() -> int:
         if args.kiway_header:
             header = args.kiway_header.read_text(encoding="utf-8")
         else:
-            with urlopen(KICAD_HEADER_URL, timeout=30) as response:
-                header = response.read().decode("utf-8")
+            header = fetch_kicad_header()
         print(verify(header))
     except (OSError, UnicodeError, ValueError) as error:
         print(f"KIFACE ABI guard failed: {error}", file=sys.stderr)
