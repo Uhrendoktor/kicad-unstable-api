@@ -30,7 +30,7 @@ def normalized_comment(comment: str) -> str:
 
 def function_body(source: str, name: str) -> str:
     """Return one static C function body, including nested blocks."""
-    match = re.search(rf"static\\s+[A-Za-z_][A-Za-z0-9_]*\\s+{re.escape(name)}\\s*\\(", source)
+    match = re.search(rf"static\s+[A-Za-z_][A-Za-z0-9_]*\s+{re.escape(name)}\s*\(", source)
     if match is None:
         raise AssertionError(f"Missing function: {name}")
 
@@ -118,7 +118,10 @@ class C11MenuPopupReplaceExampleTests(unittest.TestCase):
         self.assertIn("watch->popup_menu", stop)
         self.assertIn("ui_menu_destroy(watch->popup_menu)", stop)
         self.assertIn("watch->popup_active = 0", popup)
-        self.assertIn("post_to_gui(finish_deferred_reset, watch)", popup)
+        queue_position = popup.index("post_to_gui(finish_deferred_reset, watch)")
+        self.assertGreater(queue_position, popup_call)
+        self.assertGreater(queue_position, popup.index("watch->popup_active = 0", popup_call))
+        self.assertLess(destroy, queue_position)
         self.assertIn("cleanup_queued", popup)
         self.assertIn("!host->dispatch || !host->dispatch->post_to_gui", initialize)
         self.assertIn("if (!watch->active", finish)
