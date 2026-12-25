@@ -369,8 +369,7 @@ static void inspect_aui_editor(const KUA_EditorContext* context)
 
     docking = g_host->docking;
     windows = g_host->windows;
-    state->window_observer =
-        windows->ui_window_observe(context->editor_window, on_editor_frame_event, state);
+    state->window_observer = windows->ui_window_observe(context->editor_window, on_editor_frame_event, state);
     if (!state->window_observer) {
         log_message(2, "aui-pane-profile: could not observe editor-frame destruction");
         (void)memset(state, 0, sizeof(*state));
@@ -422,7 +421,8 @@ static void inspect_aui_editor(const KUA_EditorContext* context)
 
     state->secondary_panel = 0;
     state->active = 1;
-    log_message(1, "aui-pane-profile: native pane operations demonstrated; primary pane remains until editor reset/frame teardown");
+    log_message(1,
+                "aui-pane-profile: native pane operations demonstrated; primary pane remains until editor reset/frame teardown");
     return;
 
 failed:
