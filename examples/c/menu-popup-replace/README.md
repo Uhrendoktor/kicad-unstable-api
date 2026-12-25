@@ -25,6 +25,14 @@ attached menus, borrowed menus and submenus are not passed to
 `ui_menu_popup`. The call runs on the GUI thread and enters wxWidgets'
 native popup loop. Dismissing the popup returns control to the extension.
 
+The popup handle is tracked in the frame-scoped watch while that nested loop
+is active. If editor reset arrives inside the loop, cleanup is deferred until
+the popup call returns. If the root frame is destroyed while the popup is
+open, the destruction observer invalidates the watch and the returning
+callback makes no further KUA UI calls with the revoked handle. A generation
+counter prevents that returning callback from acting on a watch slot reused
+by a later editor.
+
 The sample uses no KiCad C++ or wxWidgets types, no native pointers and no
 direct KiCad implementation symbols.
 
