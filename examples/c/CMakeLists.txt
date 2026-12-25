@@ -21,6 +21,8 @@ add_subdirectory(graphics-overlay-view)
 
 add_subdirectory(selection-framing)
 
+add_subdirectory(menu-popup-replace)
+
 add_subdirectory(selection-identity-inspector)
 
 add_subdirectory(action-inventory)
