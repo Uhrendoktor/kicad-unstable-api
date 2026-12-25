@@ -1,0 +1,59 @@
+"""Regression checks for the native document-operations source audit."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROPOSAL = ROOT / "docs" / "native-document-operations-proposal.md"
+
+
+class NativeDocumentOperationsProposalTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.document = PROPOSAL.read_text(encoding="utf-8")
+
+    def test_latest_field_url_audit_is_pinned_to_current_master(self) -> None:
+        self.assertIn("e3efa3e925e51ac46897204142e0c7146b124539", self.document)
+        self.assertIn("f1071ac5732b8f95982ed0d2360ede483bc5fa6c", self.document)
+        self.assertIn("25 changed files", self.document)
+        self.assertIn("source-only re-verification", self.document)
+
+    def test_uri_resolution_is_described_as_ui_action_behavior(self) -> None:
+        for phrase in (
+            "SCH_FIELD::ResolveUri()",
+            "FinalizeTextVarExpansion(..., FOR_URI)",
+            "PCB_FIELD::ResolveText(..., FOR_URI)",
+            "FIELDS_TABLE_DATA_MODEL_BASE::GetResolvedValue()",
+            "GetShownText(FOR_URI)",
+            "presentation/action-layer correction",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.document)
+
+    def test_raw_field_snapshots_remain_distinct_from_resolved_uris(self) -> None:
+        for phrase in (
+            "raw built-in-field snapshot",
+            "EDA_TEXT::GetText()",
+            "must not silently apply sheet-instance substitutions",
+            "URI-opening operation",
+            "KUA now exposes resolved field text",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.document)
+
+    def test_source_audit_does_not_claim_a_new_kua_api_or_acceptance(self) -> None:
+        for phrase in (
+            "does not change a KIAPI protobuf schema",
+            "does not widen the in-process dispatch route",
+            "No KUA ABI, handler-dispatch or native transaction implementation is added",
+            "no root #3 / consumer #31 implementation checkbox is changed",
+            "not live-editor acceptance evidence",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.document)
+
+
+if __name__ == "__main__":
+    unittest.main()
