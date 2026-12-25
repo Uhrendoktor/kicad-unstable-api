@@ -102,5 +102,53 @@ class NativeGalHitTestProposalTests(unittest.TestCase):
                 self.assertIn(phrase, self.latest)
 
 
+
+
+    def test_latest_upstream_master_delta_does_not_change_gal_hit_testing(self) -> None:
+        latest = self.document.split(
+            "## 6. Latest upstream-master re-verification — `b720909`", 1
+        )[1]
+
+        for phrase in (
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "five commits / eight changed paths",
+            "3d-viewer/3d_rendering/opengl/create_scene.cpp",
+            "utils/preview_handlers/kicad_3d_model_preview_handler/kicad_3d_preview_handler.cpp",
+            "pcb_calculator/calculator_panels/panel_pth_size.cpp",
+            "pcbnew/toolbars_pcb_editor.cpp",
+            "pcbnew/pcb_marker.cpp",
+            "qa/tests/pcbnew/drc/test_drc_unconnected_items_exclusion_loss.cpp",
+            "common/view/view.cpp",
+            "include/view/view.h",
+            "include/view/view_item.h",
+            "GAL renderer/draw-priority code",
+            "Eeschema/PCB selection collectors",
+            "complete protobuf `items()` list",
+            "SetItems(ids)",
+            "more than four item IDs",
+            "not view visibility, clipping, point-hit geometry, or painter order",
+            "does not add access to the private `VIEW_ITEM_DATA::HIDDEN` state",
+            "does not change the accepted production pin, KUA ABI/runtime",
+            "does not claim that KUA has built or live-tested KiCad master `b720909`",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
+    def test_latest_hit_test_audit_keeps_topmost_picking_gate_open(self) -> None:
+        latest = self.document.split(
+            "## 6. Latest upstream-master re-verification — `b720909`", 1
+        )[1]
+        for phrase in (
+            "actual per-item visibility",
+            "layer visibility",
+            "clipping/viewport visibility",
+            "exact painter ordering",
+            "root #3 / consumer #31 hit-testing acceptance state",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
+
 if __name__ == "__main__":
     unittest.main()
