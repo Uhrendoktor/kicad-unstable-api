@@ -1,0 +1,177 @@
+name: One-shot Actions run cleanup — keep at most 10
+
+on:
+  push:
+    branches:
+      - maintenance/actions-retention-10m-20261225
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Keep the newest nine runs plus this cleanup run
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const currentRunId = Number(context.runId);
+            const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+            const newestFirst = (a, b) =>
+              Date.parse(b.created_at) - Date.parse(a.created_at) || Number(b.id) - Number(a.id);
+
+            async function apiCall(label, operation) {
+              let retries = 0;
+              while (true) {
+                try {
+                  return await operation();
+                } catch (error) {
+                  const status = error.status || (error.response && error.response.status);
+                  const headers = (error.response && error.response.headers) || {};
+                  const message = String(error.message || "");
+                  const remaining = headers["x-ratelimit-remaining"];
+                  const isRateLimit =
+                    (status === 403 || status === 429) &&
+                    (headers["retry-after"] || String(remaining) === "0" || /rate limit/i.test(message));
+                  if (!isRateLimit || retries >= 50) throw error;
+                  retries += 1;
+                  const retryAfter = Number(headers["retry-after"] || 0);
+                  const resetAt = Number(headers["x-ratelimit-reset"] || 0);
+                  let delay = 60000;
+                  if (retryAfter > 0) delay = retryAfter * 1000 + 1500;
+                  else if (resetAt > 0) delay = Math.max(1500, resetAt * 1000 - Date.now() + 2000);
+                  core.warning(label + ": rate limit reached; retry " + retries + " after " + Math.ceil(delay / 1000) + "s");
+                  await sleep(delay);
+                }
+              }
+            }
+
+            async function listAllRuns() {
+              const all = [];
+              let page = 1;
+              let expected = null;
+              while (true) {
+                const response = await apiCall("List workflow runs page " + page, () =>
+                  github.rest.actions.listWorkflowRunsForRepo({ owner, repo, per_page: 100, page })
+                );
+                if (expected === null) expected = response.data.total_count;
+                const rows = response.data.workflow_runs || [];
+                all.push(...rows);
+                if (rows.length === 0 || all.length >= expected) break;
+                page += 1;
+              }
+              return all.sort(newestFirst);
+            }
+
+            function keepIdsFor(runs) {
+              const external = runs.filter(run => Number(run.id) !== currentRunId).sort(newestFirst);
+              const keep = new Set(external.slice(0, 9).map(run => Number(run.id)));
+              keep.add(currentRunId);
+              return keep;
+            }
+
+            async function waitUntilCompleted(runId) {
+              for (let attempt = 0; attempt < 120; attempt += 1) {
+                const response = await apiCall("Check run " + runId, () =>
+                  github.rest.actions.getWorkflowRun({ owner, repo, run_id: runId })
+                );
+                if (response.data.status === "completed") return;
+                await sleep(5000);
+              }
+              throw new Error("Run " + runId + " did not reach completed status after cancellation.");
+            }
+
+            async function deleteRun(run) {
+              for (let attempt = 0; attempt < 5; attempt += 1) {
+                try {
+                  await apiCall("Delete run " + run.id, () =>
+                    github.rest.actions.deleteWorkflowRun({ owner, repo, run_id: run.id })
+                  );
+                  return "deleted";
+                } catch (error) {
+                  const status = error.status || (error.response && error.response.status);
+                  if (status === 404) return "already absent";
+                  if (status === 422) {
+                    const latest = await apiCall("Recheck run " + run.id, () =>
+                      github.rest.actions.getWorkflowRun({ owner, repo, run_id: run.id })
+                    );
+                    if (latest.data.status !== "completed") {
+                      await apiCall("Cancel run " + run.id, () =>
+                        github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id })
+                      );
+                      await waitUntilCompleted(run.id);
+                      continue;
+                    }
+                  }
+                  throw error;
+                }
+              }
+              throw new Error("Could not delete workflow run " + run.id + " after retries.");
+            }
+
+            const quotaResponse = await apiCall("Read API quota", () => github.rest.rateLimit.get());
+            const coreQuota = quotaResponse.data.resources.core;
+            const delayMs = coreQuota.limit <= 1000 ? 3800 : 900;
+            core.info("Initial API core quota: " + coreQuota.remaining + "/" + coreQuota.limit);
+            core.info("Throttle between deletions: " + delayMs + "ms.");
+
+            let totalDeleted = 0;
+            let totalAlreadyAbsent = 0;
+            let finalRuns = [];
+
+            for (let pass = 1; pass <= 3; pass += 1) {
+              const runs = await listAllRuns();
+              const keep = keepIdsFor(runs);
+              const targets = runs
+                .filter(run => !keep.has(Number(run.id)))
+                .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || Number(a.id) - Number(b.id));
+
+              core.info("Pass " + pass + ": " + runs.length + " runs found; retaining " + keep.size + "; removing " + targets.length + ".");
+
+              if (targets.length === 0) {
+                finalRuns = runs;
+                break;
+              }
+
+              const activeTargets = targets.filter(run => run.status !== "completed");
+              for (const run of activeTargets) {
+                core.warning("Cancelling non-terminal run outside retention window: " + run.id + " (" + run.status + ")");
+                await apiCall("Cancel run " + run.id, () =>
+                  github.rest.actions.cancelWorkflowRun({ owner, repo, run_id: run.id })
+                );
+                await waitUntilCompleted(run.id);
+              }
+
+              for (let index = 0; index < targets.length; index += 1) {
+                const run = targets[index];
+                const outcome = await deleteRun(run);
+                if (outcome === "deleted") totalDeleted += 1;
+                else totalAlreadyAbsent += 1;
+                if ((index + 1) % 50 === 0 || index + 1 === targets.length) {
+                  core.info("Progress: " + (index + 1) + "/" + targets.length + " processed in pass " + pass +
+                    "; deleted " + totalDeleted + "; already absent " + totalAlreadyAbsent + ".");
+                }
+                await sleep(delayMs);
+              }
+            }
+
+            finalRuns = await listAllRuns();
+            core.info("FINAL VERIFIED RUN COUNT: " + finalRuns.length);
+            core.info("Deleted: " + totalDeleted + "; already absent: " + totalAlreadyAbsent + ".");
+            core.info("Retained runs: " + JSON.stringify(finalRuns.map(run => ({
+              id: run.id,
+              created_at: run.created_at,
+              status: run.status,
+              name: run.name,
+              display_title: run.display_title
+            }))));
+            if (finalRuns.length > 10) {
+              core.setFailed("Retention cap not met: " + finalRuns.length + " workflow runs remain.");
+            } else {
+              core.info("SUCCESS: repository now has at most 10 workflow runs, including this cleanup run.");
+            }
