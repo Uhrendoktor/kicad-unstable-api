@@ -69,5 +69,70 @@ class NativeToolDispatchProposalTests(unittest.TestCase):
                 self.assertIn(phrase, self.latest)
 
 
+    def test_current_master_pcb_collision_api_is_not_a_kua_dispatch_service(self) -> None:
+        current = self.document.split(
+            "## 9. Current KiCad master re-verification — PCB collision query API (c00f0ef, 2026-12-25)", 1
+        )[1]
+
+        for phrase in (
+            "c00f0efac3309830e4c27f9150dc68a0b7f4dbe6",
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "five commits / 14 changed paths",
+            "CheckItemCollisions",
+            "API_HANDLER_BOARD",
+            "API_HANDLER_PCB",
+            "Pgm().GetApiServer()",
+            "HandleInternalApiRequest()",
+            "GenerateNetlistRequest",
+            "RelinkFootprintsRequest",
+            "not in this internal allow-list",
+            "cannot be treated as a KUA extension call",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+    def test_collision_query_is_document_geometry_not_rendered_gal_picking(self) -> None:
+        current = self.document.split(
+            "## 9. Current KiCad master re-verification — PCB collision query API (c00f0ef, 2026-12-25)", 1
+        )[1]
+
+        for phrase in (
+            "DRC_PROVIDER::IsGeometryItem()",
+            "DRC_PROVIDER::ForEachGeometryItem()",
+            "DRC_RTREE",
+            "GetEffectiveShape()",
+            "has no cursor/screen point",
+            "viewport or GAL layer-item query input",
+            "No painter-order key is returned.",
+            "VIEW_ITEM_DATA::HIDDEN",
+            "PCB_FIELD::IsVisible()",
+            "not the topmost object at a mouse location",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+    def test_collision_result_shape_and_candidate_nonmutation_are_documented(self) -> None:
+        current = self.document.split(
+            "## 9. Current KiCad master re-verification — PCB collision query API (c00f0ef, 2026-12-25)", 1
+        )[1]
+
+        for phrase in (
+            "google.protobuf.Any",
+            "at least one board layer",
+            "optional list of target KIIDs",
+            "actual geometric distance",
+            "corresponding position",
+            "not against one another",
+            "non-mutation for proposed candidates/new nets",
+            "invisible-field filtering",
+            "does not change KUA ABI/runtime",
+            "root #3 / consumer #31 acceptance state",
+            "does not claim that KUA has built or live-tested that upstream revision",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+
 if __name__ == "__main__":
     unittest.main()
