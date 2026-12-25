@@ -71,9 +71,6 @@ void write_record(const char* name, uint32_t editor_kind, const char* details = 
     }
 }
 
-
-
-
 std::shared_ptr<PanelState> retain_state(PanelState* raw_state);
 
 struct PanelState
@@ -162,11 +159,10 @@ CleanupCounts cleanup_panel_state(const std::shared_ptr<PanelState>& state)
 
 struct FallbackDestroyVerifier final : wxTimer
 {
-    FallbackDestroyVerifier(wxWeakRef<wxPanel> panel_ref, wxWeakRef<wxWindow> host_parent_ref,
-                            uint32_t editor, const CleanupCounts& cleanup, bool host_parent_alive_before,
-                            bool state_was_removed)
-        : panel(std::move(panel_ref)), host_parent(std::move(host_parent_ref)), editor_kind(editor),
-          counts(cleanup), borrowed_parent_alive_before(host_parent_alive_before), state_removed(state_was_removed)
+    FallbackDestroyVerifier(wxWeakRef<wxPanel> panel_ref, wxWeakRef<wxWindow> host_parent_ref, uint32_t editor,
+                            const CleanupCounts& cleanup, bool host_parent_alive_before, bool state_was_removed)
+        : panel(std::move(panel_ref)), host_parent(std::move(host_parent_ref)), editor_kind(editor), counts(cleanup),
+          borrowed_parent_alive_before(host_parent_alive_before), state_removed(state_was_removed)
     {}
 
     void Notify() override
@@ -187,9 +183,8 @@ struct FallbackDestroyVerifier final : wxTimer
                       "button_handler_revoked=%d|panel_destroy_requested=%d|panel_destroyed=%d|"
                       "borrowed_parent_alive=%d|borrowed_parent_alive_after=%d|state_removed=%d|poll_attempts=%d",
                       counts.parent_handlers_revoked, counts.panel_handlers_revoked, counts.button_handlers_revoked,
-                      counts.panels_destroy_requested, panel_destroyed ? 1 : 0,
-                      borrowed_parent_alive_before ? 1 : 0, borrowed_parent_alive_after ? 1 : 0,
-                      state_removed ? 1 : 0, poll_attempts);
+                      counts.panels_destroy_requested, panel_destroyed ? 1 : 0, borrowed_parent_alive_before ? 1 : 0,
+                      borrowed_parent_alive_after ? 1 : 0, state_removed ? 1 : 0, poll_attempts);
         write_record("cpp-wx-shutdown-fallback-probe", editor_kind, details);
         record_written = true;
         Stop();
@@ -204,7 +199,6 @@ struct FallbackDestroyVerifier final : wxTimer
     int poll_attempts{};
     bool record_written{};
 };
-
 
 std::shared_ptr<PanelState> retain_state(PanelState* raw_state)
 {
@@ -343,9 +337,8 @@ void run_shutdown_fallback_probe(const KUA_EditorContext* context, wxWindow* nat
     if (state_removed)
         g_panels.erase(found);
 
-    auto verifier = std::make_shared<FallbackDestroyVerifier>(
-        weak_probe_panel, weak_host_parent, context->editor_kind, counts,
-        borrowed_parent_alive_before, state_removed);
+    auto verifier = std::make_shared<FallbackDestroyVerifier>(weak_probe_panel, weak_host_parent, context->editor_kind,
+                                                              counts, borrowed_parent_alive_before, state_removed);
     g_fallback_verifiers.push_back(verifier);
     // The timer polls on later GUI turns; the panel's weak reference must go
     // null before this fallback result can be accepted by the diagnostics gate.
