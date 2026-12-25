@@ -309,15 +309,15 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | `host->windows->ui_window_observe` | Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame. |
 | `host->windows->ui_window_unobserve` | Remove a window lifecycle observer token. |
 | `host->windows->ui_text_ctrl_set_value` | Set the wxTextCtrl text value. |
-| `host->windows->ui_text_ctrl_get_value` | Copy the wxTextCtrl text value to a bounded UTF-8 buffer; returns 1 on success and -1 for an invalid buffer/handle/type. |
+| `host->windows->ui_text_ctrl_get_value` | Copy the current wxTextCtrl text to a bounded UTF-8 buffer; see the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_check_box_set_value` | Set the checkbox state; any nonzero value means checked. |
-| `host->windows->ui_check_box_get_value` | Return 1 when checked, 0 when unchecked, and -1 for an invalid handle/type. |
+| `host->windows->ui_check_box_get_value` | Return 1 when checked, 0 when unchecked, and -1 for an invalid handle/type; demonstrated by the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_choice_append` | Append an item to a wxChoice; returns 1 on success and -1 on failure. |
 | `host->windows->ui_choice_clear` | Remove all items from a wxChoice. |
-| `host->windows->ui_choice_get_count` | Return the item count, or -1 for an invalid handle/type or count overflow. |
+| `host->windows->ui_choice_get_count` | Return the number of items in the wxChoice (zero when empty); see the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_choice_set_selection` | Select an item by index; `-1` (`wxNOT_FOUND`) clears the selection. |
-| `host->windows->ui_choice_get_selection` | Return the selected item index; `-1` means no selection or invalid handle/type. |
-| `host->windows->ui_choice_get_string_selection` | Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string. |
+| `host->windows->ui_choice_get_selection` | Return the selected zero-based item index; `-1` means no selection or invalid handle/type. |
+| `host->windows->ui_choice_get_string_selection` | Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string. See the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_window_enable` | Enable or disable the native wxWindow. |
 | `host->windows->ui_window_raise` | Raise the native wxWindow above sibling windows. |
 | `host->windows->ui_window_set_focus` | Set native keyboard focus to the wxWindow. |
@@ -344,11 +344,11 @@ Notebook page handles are borrowed from the native notebook after lookup. `remov
 | `host->windows->ui_notebook_add_page` | Append a live direct child window from the same editor frame to a `wxNotebook`; the page handle remains valid. |
 | `host->windows->ui_notebook_insert_page` | Insert a live direct child window from the same editor frame at an index from zero through the current page count. |
 | `host->windows->ui_notebook_remove_page` | Detach a page without destroying the native window or invalidating its KUA handle. |
-| `host->windows->ui_notebook_get_page_count` | Return the current page count. |
+| `host->windows->ui_notebook_get_page_count` | Return the number of notebook pages (zero when empty); see the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_notebook_set_selection` | Select a page by index. |
-| `host->windows->ui_notebook_get_page_text` | Copy a page label into a bounded UTF-8 buffer. |
+| `host->windows->ui_notebook_get_page_text` | Copy a notebook page label into a bounded UTF-8 buffer; demonstrated by the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_notebook_get_page` | Return a borrowed opaque handle for a page window by index. |
-| `host->windows->ui_notebook_get_selection` | Return the current page index or wxNOT_FOUND. |
+| `host->windows->ui_notebook_get_selection` | Return the selected zero-based page index, or `-1` when none is selected; see the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_notebook_set_page_text` | Change a page label. |
 | `host->windows->ui_notebook_delete_page` | Delete a page and destroy its native window; the normal window-destroy hook invalidates its KUA handles. |
 
