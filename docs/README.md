@@ -24,7 +24,7 @@ status inventory.
 - [Native extension developer guide](api/README.md) — ABI v1 usage, initialization and shutdown, extension identity, CMake integration, C11 examples, direct wxWidgets use and the companion Python deployment helper.
 - [Complete host API reference](api/reference.md) — the public capability-table function index, structures, enums, parameter/return contracts and cross-links to examples.
 - [C11 and C++/wxWidgets examples](../examples/README.md) — example catalogue and build instructions.
-- [C++/wxWidgets sample](../examples/cpp/README.md) — a native C++ extension using the borrowed wxWindow helper and KiCad's wxWidgets build configuration.
+- [C++/wxWidgets sample source](../examples/cpp/wx_panel_extension.cpp) — a native C++ extension using the borrowed wxWindow helper and KiCad's wxWidgets build configuration, with build guidance in the [examples guide](../examples/README.md).
 - [Python IPC plugin bootstrap](api/python-plugin-bootstrap.md) — process-safe registration/unregistration and native module deployment for a separate Python add-on.
 
 The public [C ABI header](../include/kicad_unstable_api/extension_api.h) is
