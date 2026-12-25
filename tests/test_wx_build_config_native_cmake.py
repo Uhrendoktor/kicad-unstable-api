@@ -86,14 +86,14 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             (source / "cmake" / "FindwxWidgets.cmake").write_text("", encoding="utf-8")
             cache = root / "CMakeCache.txt"
             cache.write_text(
-                f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\\n"
-                "CMAKE_SYSTEM_NAME:STRING=Windows\\n"
-                "CMAKE_GENERATOR:INTERNAL=Ninja\\n"
-                "CMAKE_BUILD_TYPE:STRING=Release\\n"
-                "CMAKE_CXX_COMPILER:FILEPATH=cl.exe\\n"
-                f"wxWidgets_ROOT_DIR:PATH={root / 'wx'}\\n"
-                f"wxWidgets_LIB_DIR:PATH={root / 'wx' / 'lib'}\\n"
-                "wxWidgets_CONFIGURATION:STRING=mswu\\n",
+                f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\n"
+                "CMAKE_SYSTEM_NAME:STRING=Windows\n"
+                "CMAKE_GENERATOR:INTERNAL=Ninja\n"
+                "CMAKE_BUILD_TYPE:STRING=Release\n"
+                "CMAKE_CXX_COMPILER:FILEPATH=cl.exe\n"
+                f"wxWidgets_ROOT_DIR:PATH={root / 'wx'}\n"
+                f"wxWidgets_LIB_DIR:PATH={root / 'wx' / 'lib'}\n"
+                "wxWidgets_CONFIGURATION:STRING=mswu\n",
                 encoding="utf-8",
             )
             compile_database = root / "compile_commands.json"
@@ -127,7 +127,7 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             cache.write_text(
                 f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\n"
                 "CMAKE_SYSTEM_NAME:STRING=Windows\n"
-                "CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022\\n"
+                "CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022\n"
                 "CMAKE_BUILD_TYPE:STRING=Release\\n",
                 encoding="utf-8",
             )
