@@ -3411,6 +3411,7 @@ typedef struct KUA_ExtensionApi
      * @param host Process-lifetime host function table. The host supplies the complete fixed layout selected by
      * abi_version.
      * @return Nonzero to accept initialization; zero to reject and unload the candidate module.
+          * @example examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*initialize)(const KUA_HostApi* host);
     /**
@@ -3421,6 +3422,7 @@ typedef struct KUA_ExtensionApi
      * @param context Borrowed KUA_EditorContext snapshot for the newly created editor frame; do not retain the pointer
      * or native pointers inside it.
      * @return No value. Exceptions are contained and logged by the host.
+          * @example examples/c/sizer-layout/sizer_layout.c
      */
     void (*on_editor_window_created)(const KUA_EditorContext* context);
     /**
@@ -3429,6 +3431,7 @@ typedef struct KUA_ExtensionApi
      * a reset. Called synchronously on the GUI thread.
      * @param editor_kind Editor identifier from KUA_EditorKind for the editor being reset.
      * @return No value. Exceptions are contained and logged by the host.
+          * @example examples/c/sizer-layout/sizer_layout.c
      */
     void (*on_editor_reset)(uint32_t editor_kind);
     /**
@@ -3437,6 +3440,7 @@ typedef struct KUA_ExtensionApi
      * initialization order after normal host callbacks have been disabled and overlays destroyed. PropertyGrid unbind
      * remains available on the GUI thread during teardown; other UI operations should not be attempted.
      * @return No value. Exceptions are contained and logged so remaining extensions can shut down.
+          * @example examples/c/sizer-layout/sizer_layout.c
      */
     void (*shutdown)(void);
 } KUA_ExtensionApi;
