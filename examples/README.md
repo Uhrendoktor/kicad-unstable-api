@@ -28,9 +28,14 @@ The minimal client source is `c/capability_extension.c`; the 14 focused examples
 
 ### C++ and wxWidgets example
 
-[The wxWidgets panel extension](cpp/wx_panel_extension.cpp) demonstrates the C++ helper in `include/kicad_unstable_api/kua.hpp`: it resolves a borrowed editor `wxWindow*` from a KUA handle, parents an extension-owned dialog to it and uses wxWidgets directly for controls, sizers and events.
+Two C++ projects are built with the exact wxWidgets metadata exported from the target KiCad build:
 
-The helper does not own, delete or extend the parent window's lifetime. The example does not include KiCad C++ headers or link KiCad implementation libraries. Use the wxWidgets runtime already loaded by KiCad; do not bundle a second copy.
+- [The wxWidgets panel extension](cpp/wx_panel_extension.cpp) demonstrates the borrowed editor parent helper and wxWidgets-owned child dialog/control lifecycle.
+- [The selection mutators and borrowed-window handle example](cpp/selection-window-api/README.md) demonstrates document-scoped selection mutators and the C++ wxWindow-pointer-to-KUA-handle round-trip.
+
+The wxWidgets panel extension resolves a borrowed editor `wxWindow*` from a KUA handle and parents an extension-owned dialog to it. The selection/window API example demonstrates the reverse conversion for an extension-owned child window, together with the document-scoped selection mutators.
+
+Both examples leave the editor root borrowed and never destroy it. They do not include KiCad C++ implementation headers or link KiCad implementation libraries. Use the wxWidgets runtime already loaded by KiCad; do not bundle a second copy.
 
 ## Build the C11 examples
 
@@ -45,7 +50,12 @@ This configures the minimal capability client and all 14 C11 example subprojects
 
 CMake copies each source `kua-plugin.toml` into the target's build directory and places the native module under its build-tree `native/extensions/` directory. The manifest uses an extensionless module path; the Python manifest reader adds the current platform suffix. The C projects use `kua_add_extension` and generate their plugin identity header from the copied manifest.
 
-## Build the C++/wxWidgets example
+## C++ examples
+
+- [wxWidgets panel extension](cpp/wx_panel_extension.cpp) — a borrowed-parent lifecycle sample using the C++ wrapper.
+- [Selection mutators and borrowed-window handle bridge](cpp/selection-window-api/README.md) — demonstrates selection state operations and conversion from an extension-owned wxWindow pointer to a KUA handle.
+
+## Build the C++/wxWidgets examples
 
 Do not pass hand-picked `wxWidgets_ROOT_DIR`, include or library paths. The CMake project uses `KUA_WX_BUILD_CONFIG`, a machine-local metadata file exported from the exact KiCad build. It records the actual wxWidgets configuration and C++ compiler inputs and rejects mismatches before compiling the extension.
 
@@ -60,12 +70,12 @@ python tools/export_wx_build_config.py \
   --output "$PWD/build/kua-wx-build-config.json"
 ```
 
-The `wx-config` executable, CMake cache and compile database must all describe the same KiCad build and wxWidgets installation. Then configure and build the example:
+The `wx-config` executable, CMake cache and compile database must all describe the same KiCad build and wxWidgets installation. Then configure and build both examples:
 
 ```sh
 cmake -S examples/cpp -B build/examples-cpp \
   -DKUA_WX_BUILD_CONFIG="$PWD/build/kua-wx-build-config.json"
-cmake --build build/examples-cpp --target kua_cpp_wxwidgets_example \
+cmake --build build/examples-cpp --target kua_cpp_wxwidgets_example kua_cpp_selection_window_api \
   --config Release --parallel
 ```
 
