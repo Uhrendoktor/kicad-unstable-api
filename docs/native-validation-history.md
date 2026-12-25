@@ -673,3 +673,62 @@ comparisons were refreshed as #195 36/59, #201 62/60, #223 1/39, #138
 32/147, #145 3/143 and #139 85/147 (ahead/behind). The library-browser
 provider requirement remains consumer scope #31 section 2, not a root #3
 capability operation.
+
+
+## Current-master GAL/collision and Windows/macOS source audits — 2026-12-25
+
+PR [#310](https://github.com/Uhrendoktor/kicad-unstable-api/pull/310) merged as
+[`2330ededff0ab6977a5683fcb1041138fb67e289`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/2330ededff0ab6977a5683fcb1041138fb67e289).
+It refreshes the GAL hit-test proposal against KiCad source-mirror master
+`c00f0efac3309830e4c27f9150dc68a0b7f4dbe6`, five commits / 14 changed paths
+after `d51e9b`. The upstream delta adds `CheckItemCollisions` plus DRC geometry
+classification/enumeration in PCB API code; it does not change GAL view,
+renderer or point-selection sources. The new command has no cursor/screen
+point or viewport context. Its model-level `PCB_FIELD::IsVisible()` filter
+does not reveal private `VIEW_ITEM_DATA::HIDDEN` state, clipping/viewport
+visibility or same-layer painter order. The GAL hit-test service therefore
+remains a KiCad-owned upstream dependency; no KUA operation or runtime
+capability is added.
+
+PR-event run
+[#51860345046](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860345046)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51860489255](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860489255)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+smoke and standalone formatting skipped because this was a docs/test-only
+change.
+
+PR [#311](https://github.com/Uhrendoktor/kicad-unstable-api/pull/311) merged
+as [`c4f84dab4a646464c251ce778878131cbd6cece3`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/c4f84dab4a646464c251ce778878131cbd6cece3).
+It refreshes the Windows/macOS production-validation audit against the same
+KiCad master `c00f0ef`, while preserving the accepted KUA production/runtime
+pin `984d9ebb915cfca766b15527c391174a8afaab23`. The five-commit/14-path
+delta adds the PCB collision translation unit to the PCB target but does not
+change Windows/macOS CI runner definitions, wxWidgets finding, signing,
+KIFACE routing or the Eeschema/GAL CMake target boundaries. It also records
+the post-pin MSVC fix adding `#include <footprint.h>` to
+`pcbnew/api/footprint_context.cpp`; a build at the older accepted pin must
+test that translation unit without silently mixing in later upstream source.
+The full Windows/macOS native production-proxy build, binary audit, editor
+load and live smoke remain outstanding; the source audit is not platform
+acceptance.
+
+PR-event run
+[#51860479284](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860479284)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51860646282](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860646282)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source smoke and
+standalone formatting skipped by docs/test-only scope.
+
+## Supervisor integration-index refresh against main c4f84da — 2026-12-25
+
+The integration index was refreshed from main `978536f` to
+`c4f84dab4a646464c251ce778878131cbd6cece3`, recording PRs #310 and #311
+and recalculating the six owner-controlled PR divergence counts. This update
+changes documentation only; it does not alter ABI/runtime or any acceptance
+checkbox. Root issue #3 remains 67/75 checked (8 open), and consumer issue
+#31 remains 33/59 checked (26 open).
+
+Owner PR ahead/behind counts against main `c4f84da` are: #195 36/63,
+#201 62/64, #223 1/43, #138 32/151, #145 3/147 and #139 85/151. Their
+branches and the shared native-loader workflow remain owner-controlled.
