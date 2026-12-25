@@ -27,9 +27,9 @@ The minimal client source is `c/capability_extension.c`; the 13 focused examples
 
 ### C++ and wxWidgets example
 
-[The wxWidgets panel extension](cpp/wx_panel_extension.cpp) demonstrates the C++ helper in `include/kicad_unstable_api/kua.hpp`: it resolves a borrowed editor `wxWindow*` from a KUA handle, parents an extension-owned dialog to it and uses wxWidgets directly for controls, sizers and events.
+[The wxWidgets panel extension](cpp/wx_panel_extension.cpp) demonstrates the C++ helper in `include/kicad_unstable_api/kua.hpp`: it resolves a borrowed editor `wxWindow*` from a KUA handle, then round-trips that parent pointer through `ui_window_get_handle`. Its buttons demonstrate a reversible selection set/clear round-trip and, in Eeschema, opening/reusing the native Symbol Editor through an opaque KUA handle.
 
-The helper does not own, delete or extend the parent window's lifetime. The example does not include KiCad C++ headers or link KiCad implementation libraries. Use the wxWidgets runtime already loaded by KiCad; do not bundle a second copy.
+The selection example uses copied UUID/document/sheet identities, restores the original selected items and verifies that the document-modified state is unchanged. These low-level selection calls do not dispatch normal `TOOL_MANAGER` selection events or preserve hover state; this is a contract demonstration, not a native selection tool. The example does not include KiCad C++ headers or link KiCad implementation libraries. Use the wxWidgets runtime already loaded by KiCad; do not bundle a second copy.
 
 ## Build the C11 examples
 
