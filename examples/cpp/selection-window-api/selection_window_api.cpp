@@ -388,8 +388,15 @@ void on_editor_reset(uint32_t editor_kind)
  */
 void shutdown_extension()
 {
-    for (auto& watch : g_watches)
+    for (auto& watch : g_watches) {
+        if (wxPanel* probe = watch.probe_panel.get()) {
+            probe->Destroy();
+            watch.probe_panel = nullptr;
+        }
+
         clear_watch(&watch);
+    }
+
     g_host = nullptr;
 }
 
