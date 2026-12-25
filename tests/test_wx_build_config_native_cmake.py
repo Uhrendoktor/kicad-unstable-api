@@ -92,16 +92,16 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             (source / "cmake" / "FindwxWidgets.cmake").write_text("# pinned finder", encoding="utf-8")
             cache = root / "CMakeCache.txt"
             cache.write_text(
-                f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\\n"
-                "CMAKE_CXX_COMPILER_ID:STRING=MSVC\\n"
-                "CMAKE_CXX_COMPILER_VERSION:STRING=19.43.34809\\n"
-                "CMAKE_SYSTEM_NAME:STRING=Windows\\n"
-                "CMAKE_SYSTEM_PROCESSOR:STRING=AMD64\\n"
-                "CMAKE_GENERATOR:INTERNAL=Ninja\\n"
-                "CMAKE_BUILD_TYPE:STRING=Release\\n"
-                f"wxWidgets_ROOT_DIR:PATH={root / 'wx'}\\n"
-                f"wxWidgets_LIB_DIR:PATH={root / 'wx' / 'lib'}\\n"
-                "wxWidgets_CONFIGURATION:STRING=mswu\\n",
+                f"CMAKE_CXX_COMPILER:FILEPATH={compiler}\n"
+                "CMAKE_CXX_COMPILER_ID:STRING=MSVC\n"
+                "CMAKE_CXX_COMPILER_VERSION:STRING=19.43.34809\n"
+                "CMAKE_SYSTEM_NAME:STRING=Windows\n"
+                "CMAKE_SYSTEM_PROCESSOR:STRING=AMD64\n"
+                "CMAKE_GENERATOR:INTERNAL=Ninja\n"
+                "CMAKE_BUILD_TYPE:STRING=Release\n"
+                f"wxWidgets_ROOT_DIR:PATH={root / 'wx'}\n"
+                f"wxWidgets_LIB_DIR:PATH={root / 'wx' / 'lib'}\n"
+                "wxWidgets_CONFIGURATION:STRING=mswu\n",
                 encoding="utf-8",
             )
             compile_database = root / "compile_commands.json"
@@ -211,7 +211,7 @@ set_target_properties(wx_fake PROPERTIES IMPORTED_IMPLIB_RELEASE "{import_librar
                 "-DCMAKE_BUILD_TYPE=Release",
             ]
             result = subprocess.run(command, capture_output=True, text=True, check=False)
-            self.assertEqual(result.returncode, 0, result.stdout + "\\n" + result.stderr)
+            self.assertEqual(result.returncode, 0, result.stdout + "\n" + result.stderr)
             metadata = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(metadata["version"], "3.4.0")
             self.assertEqual(metadata["port"], "msw")
