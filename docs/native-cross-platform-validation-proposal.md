@@ -109,3 +109,13 @@ A headless test runner may use platform-specific UI automation to trigger startu
 - PR #149 currently owns the pinned Linux source/package/wx runtime repair and KIFACE virtual-forwarding change. Do not modify its `.github/workflows/native-loader.yml`, adapter or shared proxy-build files while that PR is active. The native Windows/macOS work should be a separate, non-overlapping implementation slice after the platform matrix above is accepted.
 
 **Completion boundary:** this proposal records a falsifiable implementation and acceptance path. It does not mark Windows or macOS production support as implemented.
+
+## 7. Source evidence
+
+The primary references are pinned so the claims above can be reproduced:
+
+- [KiCad Windows CI](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/.gitlab/Windows-CI.yml) and [KiCad macOS CI](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/.gitlab/macOS-CI.yml): native runners, MSVC/vcpkg, Ninja and macOS toolchain configuration.
+- [KiCad top-level CMake](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/CMakeLists.txt): compile database export and platform-specific KIFACE suffix.
+- [Eeschema KIFACE target](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/CMakeLists.txt), [PCB KIFACE target](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/CMakeLists.txt), and [shared GAL target](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/gal/CMakeLists.txt).
+- [KiCad macOS signing implementation](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/cmake/InstallSteps/SignMacOS.cmake) and [KIFACE code-sign verification gate](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/common/kiway.cpp).
+- KUA [cross-platform workflow](https://github.com/Uhrendoktor/kicad-unstable-api/blob/55cae148f76dceda73511d4dc91eb3f5fe12eb2b/.github/workflows/native-loader.yml), [Linux-only proxy builder](https://github.com/Uhrendoktor/kicad-unstable-api/blob/55cae148f76dceda73511d4dc91eb3f5fe12eb2b/tools/build_real_kicad_proxy.py), [Linux-only smoke runner](https://github.com/Uhrendoktor/kicad-unstable-api/blob/55cae148f76dceda73511d4dc91eb3f5fe12eb2b/tools/smoke_real_kicad.py), [wx metadata exporter](https://github.com/Uhrendoktor/kicad-unstable-api/blob/55cae148f76dceda73511d4dc91eb3f5fe12eb2b/tools/export_wx_build_config.py), and [wx CMake consumer](https://github.com/Uhrendoktor/kicad-unstable-api/blob/55cae148f76dceda73511d4dc91eb3f5fe12eb2b/cmake/KuaExtension.cmake).
