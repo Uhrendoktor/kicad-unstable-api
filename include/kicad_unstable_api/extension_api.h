@@ -62,6 +62,8 @@ typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind,
                                           void* user_data);
 /**
  * @brief Callback for coalesced native selection-snapshot changes on an editor frame.
+ * @details Invoked synchronously on the GUI thread when the 100 ms sampled selection snapshot changes. Multiple
+ * changes inside one sampling interval may coalesce; this is not a TOOL_MANAGER message subscription.
  * @param editor_frame Opaque KUA editor-frame handle; valid while the frame is alive.
  * @param event_kind The KUA_UI_SELECTION_CHANGED value.
  * @param selection_count Current native selection count sampled on the GUI thread after a selected item or the
