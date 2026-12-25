@@ -8,43 +8,7 @@ The current prototype exposes existing KiCad and wxWidgets behavior through `KUA
 in-process C ABI consumed by native extension modules loaded into KiCad. The target architecture keeps
 KiCad C++ integration for volatile/internal functionality inside the per-build KUA host adapter.
 Extension modules use KUA capabilities by default. Direct dependencies are exceptional and limited to
-documented, exported, low-churn public APIs with deliberate exact-build coupling. C++ extensions may use wxWidgets directly for
-plugin-owned UI, using a borrowed editor `wxWindow*` and the matching wxWidgets binary configuration.
-They do not receive KiCad C++ object pointers or a KUA copy of wxWidgets. This catalogue describes the
-native-to-KUA mapping; an eventual out-of-process transport and typed conversion layer are separate future work.
-
-KUA does not implement Blocks, JLCPCB or Clippy features, workflows, business logic, metadata
-schemas or plugin UI.
-
-```
-Native extension module (inside KiCad)
-  owns: windows, layout, pages, menus, panes, metadata, workflows,
-        persistence, event interpretation and business logic
-             |
-             | KUA_HostApi calls + opaque native handles (in process)
-             v
-KUA native bindings
-  owns: ABI validation, handle lifetime, GUI-thread dispatch,
-        conversion at the native boundary and version-specific invocation
-             |
-             v
-Existing KiCad / wxWidgets
-  wxWindow / wxDialog / wxFrame / wxNotebook / wxMenu / wxAuiManager
-  wxPropertyGrid / wxSizer / TOOL_MANAGER / ACTION_MANAGER
-  SCH_COMMIT / BOARD_COMMIT / GAL / VIEW / VIEW_OVERLAY / libraries
-```
-
-Each KUA call should map to an existing native method/event or a mechanical sequence needed to
-invoke it. Plugins decide what to create, when to show it, what it means and how to persist it.
-
-## Status vocabulary
-
-| Label | Meaning |
-|---|---|
-| Implemented | Present in this prototype and exercised by tests/live smoke. |
-| Native behavior exists | KiCad/wxWidgets implements it; KUA needs a binding. |
-| Binding gap | Existing behavior is not yet reachable through the exposed native extension ABI. |
-| Native extension point absent | No corresponding native container/hook exists in the inspected target. |
+documented, exported, low-churn public APIs with deliberate exact-build coupling. C++ extensions may usRevalidation on KiCad `984d9ebb915cfca766b15527c391174a8afaab23` first exposed a wxWidgets 3.4 native `DefaultPane()` no-op after `CenterPane()` in [run #51760727107](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51760727107); the instrumented tuple remained `0,0,1,0,4,0,0,1`. The owner corrected this in merged [PR #149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149) by normalizing center dock coordinates only for the native `DefaultPane()` call and restoring the saved coordinates. Exact-source Eeschema/PCB smoke passed in [run #51764848557](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764848557), with both editors reporting `aui_center_before=0,0,1,0,4,0,0,1`, `aui_default_after=0,1,1,1,4,0,0,1`, `default=1`, and `advanced=1`. This demonstrates the expected DEFAULT flags and preserved center geometry after manager update. Both native diagnostics validation and graceful KIFACE shutdown passed; the post-merge push run [#51764840764](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51764840764) was also successful. [PR #172](https://github.com/Uhrendoktor/kicad-unstable-api/pull/172) carries an additional assertion that enforces the final geometry equality after update; it remains a separate owner-controlled test follow-up. This acceptance is Linux exact-production validation only and does not satisfy the outstanding Windows/macOS production proxy build/load/signing gate. See the [dated validation record](native-validation-history.md) for the diagnostic output and remaining platform boundaries.n the inspected target. |
 | Unverified | Needs exact-build or real-editor testing. |
 
 ## 1. Binding requirements
