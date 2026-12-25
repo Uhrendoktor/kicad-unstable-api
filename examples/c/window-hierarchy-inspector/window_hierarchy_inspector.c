@@ -2,10 +2,13 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 
 #define KUA_TOP_LEVEL_WINDOW_CAPACITY 32u
 #define KUA_CHILD_WINDOW_CAPACITY 48u
 #define KUA_WINDOW_CLASS_CAPACITY 128u
+#define KUA_CONTROL_TEXT_CAPACITY 160u
+#define KUA_NOTEBOOK_PAGE_SAMPLE_LIMIT 12u
 
 static const KUA_HostApi* g_host;
 
@@ -13,6 +16,63 @@ static void log_message(int32_t level, const char* message)
 {
     if (g_host && g_host->core && g_host->core->log && message)
         g_host->core->log(level, message);
+}
+
+static void inspect_control_state(uint64_t handle, const char* class_name)
+{
+    char value[KUA_CONTROL_TEXT_CAPACITY] = {0};
+    char message[320];
+
+    if (strstr(class_name, "wxNotebook") != NULL) {
+        const int32_t page_count = g_host->windows->ui_notebook_get_page_count(handle);
+        const int32_t selected_page = g_host->windows->ui_notebook_get_selection(handle);
+
+        (void)snprintf(message, sizeof(message), "window-control: class=%s notebook_pages=%d selected_page=%d",
+                       class_name, (int)page_count, (int)selected_page);
+        log_message(page_count >= 0 ? 1 : 2, message);
+
+        if (page_count < 0)
+            return;
+
+        uint32_t page_limit = (uint32_t)page_count;
+        if (page_limit > KUA_NOTEBOOK_PAGE_SAMPLE_LIMIT)
+            page_limit = KUA_NOTEBOOK_PAGE_SAMPLE_LIMIT;
+
+        for (uint32_t page = 0; page < page_limit; ++page) {
+            value[0] = '\0';
+            const int32_t text_result = g_host->windows->ui_notebook_get_page_text(
+                handle, page, value, (uint32_t)sizeof(value));
+            (void)snprintf(message, sizeof(message), "window-control: notebook_page=%u label=%s result=%d",
+                           (unsigned int)page, text_result == 1 ? value : "(unavailable)", (int)text_result);
+            log_message(text_result == 1 ? 1 : 2, message);
+        }
+
+        if ((uint32_t)page_count > KUA_NOTEBOOK_PAGE_SAMPLE_LIMIT)
+            log_message(1, "window-control: notebook page labels truncated at the configured sample limit");
+    } else if (strstr(class_name, "wxChoice") != NULL) {
+        const int32_t item_count = g_host->windows->ui_choice_get_count(handle);
+        const int32_t selection = g_host->windows->ui_choice_get_selection(handle);
+        value[0] = '\0';
+        const int32_t text_result =
+            g_host->windows->ui_choice_get_string_selection(handle, value, (uint32_t)sizeof(value));
+
+        (void)snprintf(message, sizeof(message),
+                       "window-control: class=%s choice_items=%d selection=%d selected_text=%s text_result=%d",
+                       class_name, (int)item_count, (int)selection, text_result == 1 ? value : "(unavailable)",
+                       (int)text_result);
+        log_message(item_count >= 0 && text_result == 1 ? 1 : 2, message);
+    } else if (strstr(class_name, "wxTextCtrl") != NULL) {
+        value[0] = '\0';
+        const int32_t text_result =
+            g_host->windows->ui_text_ctrl_get_value(handle, value, (uint32_t)sizeof(value));
+        (void)snprintf(message, sizeof(message), "window-control: class=%s text=%s result=%d", class_name,
+                       text_result == 1 ? value : "(unavailable)", (int)text_result);
+        log_message(text_result == 1 ? 1 : 2, message);
+    } else if (strstr(class_name, "wxCheckBox") != NULL) {
+        const int32_t checked = g_host->windows->ui_check_box_get_value(handle);
+        (void)snprintf(message, sizeof(message), "window-control: class=%s checked=%d", class_name, (int)checked);
+        log_message(checked >= 0 ? 1 : 2, message);
+    }
 }
 
 static void inspect_window(uint64_t handle, const char* relation, uint32_t index, uint32_t depth)
@@ -35,6 +95,9 @@ static void inspect_window(uint64_t handle, const char* relation, uint32_t index
                    class_result == 1 ? class_name : "(unavailable)", (int)x, (int)y, (int)position_result, (int)width,
                    (int)height, (int)size_result, (int)class_result);
     log_message(class_result == 1 && size_result == 1 && position_result == 1 ? 1 : 2, message);
+
+    if (class_result == 1)
+        inspect_control_state(handle, class_name);
 }
 
 static void inspect_editor_windows(uint64_t editor_frame, uint32_t editor_kind)
@@ -100,7 +163,11 @@ static int initialize(const KUA_HostApi* host)
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->windows ||
         !host->windows->ui_window_get_top_level_windows || !host->windows->ui_window_get_children ||
         !host->windows->ui_window_get_class_name || !host->windows->ui_window_get_size ||
-        !host->windows->ui_window_get_position)
+        !host->windows->ui_window_get_position || !host->windows->ui_notebook_get_page_count ||
+        !host->windows->ui_notebook_get_selection || !host->windows->ui_notebook_get_page_text ||
+        !host->windows->ui_text_ctrl_get_value || !host->windows->ui_check_box_get_value ||
+        !host->windows->ui_choice_get_count || !host->windows->ui_choice_get_selection ||
+        !host->windows->ui_choice_get_string_selection)
         return 0;
 
     g_host = host;
