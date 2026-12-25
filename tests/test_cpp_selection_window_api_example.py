@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -62,6 +64,32 @@ class CppSelectionWindowApiExampleTests(unittest.TestCase):
         self.assertIn("detach_and_destroy_menu", source)
         self.assertIn("KUA_UI_WINDOW_DESTROYING", source)
         self.assertIn("shutdown_extension", source)
+
+    def test_example_builds_against_exact_source_wx_configuration_when_available(self) -> None:
+        build_dir = ROOT / "build" / "smoke-extension"
+        build_cache = build_dir / "CMakeCache.txt"
+        wx_config = ROOT / ".cache" / "kicad-build" / "kua-wx-build-config.json"
+
+        if not build_cache.is_file() or not wx_config.is_file():
+            self.skipTest("Exact-source KiCad/wxWidgets build tree is not available in this CI job.")
+
+        cmake = shutil.which("cmake")
+        self.assertIsNotNone(cmake, "CMake must be available in the exact-source validation job.")
+        subprocess.run(
+            [
+                cmake,
+                "--build",
+                str(build_dir),
+                "--target",
+                "kua_cpp_selection_window_api",
+                "--config",
+                "Release",
+                "--parallel",
+            ],
+            cwd=ROOT,
+            check=True,
+            timeout=240,
+        )
 
     def test_cmake_manifest_and_example_index_are_registered(self) -> None:
         root_cmake = CMAKE_ROOT.read_text(encoding="utf-8")
