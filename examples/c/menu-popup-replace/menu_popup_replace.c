@@ -10,12 +10,16 @@
 typedef struct MenuPresentationWatch
 {
     int active;
+    uint64_t generation;
     int menu_attached;
     uint32_t editor_kind;
     uint64_t editor_frame;
     uint64_t menu_bar;
     uint64_t menu;
     uint64_t detached_menu;
+    uint64_t popup_menu;
+    int popup_active;
+    int reset_pending;
     uint64_t menu_binding;
     uint64_t window_observer;
     int32_t command_id;
@@ -32,8 +36,15 @@ static void log_message(int32_t level, const char* message)
 
 static void clear_watch(MenuPresentationWatch* watch)
 {
-    if (watch)
-        memset(watch, 0, sizeof(*watch));
+    uint64_t generation;
+
+    if (!watch)
+        return;
+
+    /* Keep a generation across slot reuse so an old nested callback cannot act on a new watch. */
+    generation = watch->generation;
+    memset(watch, 0, sizeof(*watch));
+    watch->generation = generation;
 }
 
 static MenuPresentationWatch* allocate_watch(void)
@@ -60,6 +71,18 @@ static int destroy_detached_menu(MenuPresentationWatch* watch)
     }
 
     watch->detached_menu = 0;
+    return 1;
+}
+
+static int destroy_popup_menu(MenuPresentationWatch* watch)
+{
+    if (!watch || !g_host || watch->popup_menu == 0)
+        return 1;
+
+    if (g_host->menus->ui_menu_destroy(watch->popup_menu) != 1)
+        return 0;
+
+    watch->popup_menu = 0;
     return 1;
 }
 
@@ -101,6 +124,15 @@ static int stop_watch(MenuPresentationWatch* watch)
     if (!watch || !g_host)
         return 0;
 
+    /* A reset may be delivered inside the native popup's nested event loop. */
+    if (watch->popup_active) {
+        watch->reset_pending = 1;
+        return 0;
+    }
+
+    if (!destroy_popup_menu(watch))
+        return 0;
+
     if (watch->menu_binding) {
         if (g_host->menus->ui_menu_unbind(watch->menu_binding) != 1)
             return 0;
@@ -124,6 +156,7 @@ static void show_popup_menu(void* user_data)
 {
     MenuPresentationWatch* watch = (MenuPresentationWatch*)user_data;
     uint64_t popup_menu;
+    uint64_t watch_generation;
     int32_t append_result;
     int32_t popup_result;
     int32_t destroy_result;
@@ -132,6 +165,7 @@ static void show_popup_menu(void* user_data)
     if (!watch || !watch->active || !g_host || !watch->editor_frame)
         return;
 
+    watch_generation = watch->generation;
     popup_menu = g_host->menus->ui_menu_create(watch->editor_frame);
     if (!popup_menu) {
         log_message(2, "menu-popup-replace: could not create detached popup menu");
@@ -146,9 +180,28 @@ static void show_popup_menu(void* user_data)
         return;
     }
 
+    /* Track the frame-scoped popup handle before entering wxWidgets' nested event loop. */
+    watch->popup_menu = popup_menu;
+    watch->popup_active = 1;
+
     /* The editor root is a borrowed KUA window handle from KUA_EditorContext. */
     popup_result = g_host->menus->ui_menu_popup(watch->editor_frame, popup_menu, -1, -1);
-    destroy_result = g_host->menus->ui_menu_destroy(popup_menu);
+
+    /*
+     * A root-frame DESTROYING event clears the watch and revokes frame-scoped handles.
+     * The slot may even have been reused while the nested loop was running.
+     */
+    if (!watch->active || watch->generation != watch_generation || watch->popup_menu != popup_menu)
+        return;
+
+    watch->popup_active = 0;
+    if (watch->reset_pending) {
+        if (!stop_watch(watch))
+            log_message(2, "menu-popup-replace: deferred reset cleanup remains pending");
+        return;
+    }
+
+    destroy_result = destroy_popup_menu(watch);
 
     (void)snprintf(message, sizeof(message), "menu-popup-replace: popup_result=%d detached_menu_destroy=%d",
                    (int)popup_result, (int)destroy_result);
@@ -215,6 +268,9 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     }
 
     clear_watch(watch);
+    ++watch->generation;
+    if (watch->generation == 0)
+        ++watch->generation;
     watch->active = 1;
     watch->editor_kind = context->editor_kind;
     watch->editor_frame = context->editor_window;
@@ -304,7 +360,17 @@ static void on_editor_reset(uint32_t editor_kind)
 {
     for (uint32_t i = 0; i < KUA_MENU_WATCH_LIMIT; ++i) {
         MenuPresentationWatch* watch = &g_watches[i];
-        if (watch->active && watch->editor_kind == editor_kind && !stop_watch(watch))
+
+        if (!watch->active || watch->editor_kind != editor_kind)
+            continue;
+
+        if (watch->popup_active) {
+            watch->reset_pending = 1;
+            log_message(2, "menu-popup-replace: editor reset deferred until the popup returns");
+            continue;
+        }
+
+        if (!stop_watch(watch))
             log_message(2, "menu-popup-replace: editor reset cleanup will retry at frame destruction");
     }
 }
