@@ -78,8 +78,8 @@ typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t eve
  * @param property_name UTF-8 property name valid only for this callback; may be empty when the event has no property.
  * @param user_data Extension-owned context pointer supplied when subscribing.
  * @return No value.
-  * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+ * @example examples/c/property-grid-profile/property_grid_profile.c
+ */
 typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_kind,
                                                 const char* property_name, void* user_data);
 /*
@@ -97,14 +97,15 @@ typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_ki
  * @param proposed_value UTF-8 text representation of the pending value.
  * @param user_data Extension-owned context pointer supplied when subscribing.
  * @return Exactly 1 to accept the edit; all other values veto it.
-  * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+ * @example examples/c/property-grid-profile/property_grid_profile.c
+ */
 typedef int32_t (*KUA_UiPropertyGridChangingCallback)(
     uint64_t grid, const char* property_name, const char* proposed_value,
     void* user_data);
 
-/** @brief Notification kinds emitted by the native Properties wxPropertyGrid.  * @see examples/c/property-grid-profile/property_grid_profile.c
-*/
+/** @brief Notification kinds emitted by the native Properties wxPropertyGrid.
+ * @see examples/c/property-grid-profile/property_grid_profile.c
+ */
 typedef enum KUA_UiPropertyGridEventKind
 {
     /** @brief A property was selected. */
@@ -2317,8 +2318,8 @@ typedef struct KUA_PropertiesApi
      * live and belong to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     uint64_t (*ui_properties_get_panel)(uint64_t editor_frame);
     /**
      * @brief Return the borrowed wxPropertyGrid handle contained by a Properties panel.
@@ -2326,8 +2327,8 @@ typedef struct KUA_PropertiesApi
      * must be live and belong to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     uint64_t (*ui_properties_get_grid)(uint64_t properties_panel);
     /**
      * @brief Append a string property.
@@ -2340,8 +2341,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_string)(uint64_t grid, const char* label, const char* name, const char* value);
     /**
      * @brief Append a Boolean property.
@@ -2354,8 +2355,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_bool)(uint64_t grid, const char* label, const char* name, int32_t value);
     /**
      * @brief Append an integer property after checking the native long range.
@@ -2368,8 +2369,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_int)(uint64_t grid, const char* label, const char* name, int64_t value);
     /**
      * @brief Append a finite floating-point property.
@@ -2382,8 +2383,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_float)(uint64_t grid, const char* label, const char* name, double value);
     /**
      * @brief Set a property's string value.
@@ -2395,8 +2396,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_string)(uint64_t grid, const char* name, const char* value);
     /**
      * @brief Copy the property's displayed value to a bounded UTF-8 buffer.
@@ -2411,8 +2412,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_string)(uint64_t grid, const char* name, char* buffer, uint32_t capacity);
     /**
      * @brief Delete a property row; returns 0 when the named property is absent.
@@ -2422,8 +2423,8 @@ typedef struct KUA_PropertiesApi
      * resource.
      * @return Returns `1` when the named property is deleted, `0` when the property name is valid but no such property
      * exists, and `-1` for invalid arguments, grid handles, or calling-thread violations.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_delete)(uint64_t grid, const char* name);
     /**
      * @brief Set a Boolean property; returns 0 if the native property type is not Boolean.
@@ -2435,8 +2436,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_bool)(uint64_t grid, const char* name, int32_t value);
     /**
      * @brief Read a Boolean property; returns 0 if the native property type is not Boolean.
@@ -2447,8 +2448,8 @@ typedef struct KUA_PropertiesApi
      * @param value Required output pointer receiving the Boolean property as `0` or `1`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_bool)(uint64_t grid, const char* name, int32_t* value);
     /**
      * @brief Set an integer property within the native long range; returns 0 on type mismatch.
@@ -2460,8 +2461,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_int)(uint64_t grid, const char* name, int64_t value);
     /**
      * @brief Read an integer property; returns 0 on type mismatch.
@@ -2472,8 +2473,8 @@ typedef struct KUA_PropertiesApi
      * @param value Required output pointer receiving the integer property as `int64_t`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_int)(uint64_t grid, const char* name, int64_t* value);
     /**
      * @brief Set a finite floating-point property; returns 0 on type mismatch.
@@ -2485,8 +2486,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_float)(uint64_t grid, const char* name, double value);
     /**
      * @brief Read a floating-point property; returns 0 on type mismatch.
@@ -2497,8 +2498,8 @@ typedef struct KUA_PropertiesApi
      * @param value Required output pointer receiving the floating-point property as `double`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_float)(uint64_t grid, const char* name, double* value);
     /**
      * @brief Set a property's display label.
@@ -2510,8 +2511,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_label)(uint64_t grid, const char* name, const char* label);
     /**
      * @brief Copy a property's display label to a bounded UTF-8 buffer.
@@ -2526,8 +2527,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_label)(uint64_t grid, const char* name, char* buffer, uint32_t capacity);
     /**
      * @brief Set a property's help string.
@@ -2539,8 +2540,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_help)(uint64_t grid, const char* name, const char* help);
     /**
      * @brief Copy a property's help string to a bounded UTF-8 buffer.
@@ -2555,8 +2556,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_help)(uint64_t grid, const char* name, char* buffer, uint32_t capacity);
     /**
      * @brief Set a string-valued wxVariant attribute.
@@ -2569,8 +2570,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_attribute_string)(uint64_t grid, const char* name, const char* attribute,
                                                      const char* value);
     /**
@@ -2587,8 +2588,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_attribute_string)(uint64_t grid, const char* name, const char* attribute,
                                                      char* buffer, uint32_t capacity);
     /**
@@ -2602,8 +2603,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_attribute_bool)(uint64_t grid, const char* name, const char* attribute,
                                                    int32_t value);
     /**
@@ -2617,8 +2618,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_attribute_bool)(uint64_t grid, const char* name, const char* attribute,
                                                    int32_t* value);
     /**
@@ -2632,8 +2633,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_attribute_int)(uint64_t grid, const char* name, const char* attribute,
                                                   int64_t value);
     /**
@@ -2647,8 +2648,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_attribute_int)(uint64_t grid, const char* name, const char* attribute,
                                                   int64_t* value);
     /**
@@ -2662,8 +2663,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_set_attribute_float)(uint64_t grid, const char* name, const char* attribute,
                                                     double value);
     /**
@@ -2677,8 +2678,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_attribute_float)(uint64_t grid, const char* name, const char* attribute,
                                                     double* value);
     /**
@@ -2691,8 +2692,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_clear_attribute)(uint64_t grid, const char* name, const char* attribute);
     /**
      * @brief Append a category row.
@@ -2704,8 +2705,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the category row is appended and resolves as a category; returns `-1` for a null label,
      * null/empty name, invalid grid handle, duplicate property name, or a result that is not a category. It never
      * returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_category)(uint64_t grid, const char* label, const char* name);
     /**
      * @brief Append a string property under an existing category.
@@ -2719,8 +2720,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after appending under the named category; returns `-1` for null/empty category or property
      * name, null label/value, invalid grid, missing/non-category parent, duplicate property name, or a failed native
      * append. It never returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_string_in_category)(uint64_t grid, const char* category, const char* label,
                                                           const char* name, const char* value);
     /**
@@ -2735,8 +2736,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after appending under the named category; returns `-1` for null/empty category or property
      * name, null label, invalid grid, missing/non-category parent, duplicate property name, or a failed native append.
      * It never returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_bool_in_category)(uint64_t grid, const char* category, const char* label,
                                                         const char* name, int32_t value);
     /**
@@ -2751,8 +2752,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after appending under the named category; returns `-1` when the value is outside the
      * platform's native `long` range, category/name/label is invalid, the parent is missing/not a category, the
      * property name already exists, or the native append fails. It never returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_int_in_category)(uint64_t grid, const char* category, const char* label,
                                                        const char* name, int64_t value);
     /**
@@ -2767,8 +2768,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after appending under the named category; returns `-1` for a non-finite value, invalid
      * category/name/label/grid, missing/non-category parent, duplicate property name, or failed native append. It never
      * returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_append_float_in_category)(uint64_t grid, const char* category, const char* label,
                                                          const char* name, double value);
     /**
@@ -2782,8 +2783,8 @@ typedef struct KUA_PropertiesApi
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` after inserting before the named sibling; returns `-1` for invalid strings/grid, missing
      * anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_insert_string_before)(uint64_t grid, const char* before_name, const char* label,
                                                      const char* name, const char* value);
     /**
@@ -2797,8 +2798,8 @@ typedef struct KUA_PropertiesApi
      * @param value Boolean property value; zero means false and any nonzero value means true.
      * @return Returns `1` after inserting before the named sibling; returns `-1` for invalid names/label/grid, missing
      * anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_insert_bool_before)(uint64_t grid, const char* before_name, const char* label,
                                                    const char* name, int32_t value);
     /**
@@ -2813,8 +2814,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after inserting before the named sibling; returns `-1` for an integer outside the platform's
      * native `long` range, invalid names/label/grid, missing anchor, anchor without a parent, duplicate property name,
      * or failed native insertion. It never returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_insert_int_before)(uint64_t grid, const char* before_name, const char* label,
                                                   const char* name, int64_t value);
     /**
@@ -2829,8 +2830,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after inserting before the named sibling; returns `-1` for a non-finite value, invalid
      * names/label/grid, missing anchor, an anchor without a parent, duplicate property name, or failed native
      * insertion. It never returns `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_insert_float_before)(uint64_t grid, const char* before_name, const char* label,
                                                     const char* name, double value);
     /**
@@ -2841,8 +2842,8 @@ typedef struct KUA_PropertiesApi
      * resource.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
      * represented.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_get_property_index)(uint64_t grid, const char* name);
     /**
      * @brief Subscribe to a supported notification-only wxPropertyGrid event.
@@ -2856,8 +2857,8 @@ typedef struct KUA_PropertiesApi
      * once.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     uint64_t (*ui_property_grid_bind_event)(uint64_t grid, uint32_t event_kind,
                                             KUA_UiPropertyGridEventCallback callback, void* user_data);
     /**
@@ -2867,8 +2868,8 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     int32_t (*ui_property_grid_unbind_event)(uint64_t binding);
     /**
      * @brief Subscribe to vetoable pre-change events; callback must return exactly 1 to accept.
@@ -2881,8 +2882,8 @@ typedef struct KUA_PropertiesApi
      * once.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-      * @example examples/c/property-grid-profile/property_grid_profile.c
-*/
+     * @example examples/c/property-grid-profile/property_grid_profile.c
+     */
     uint64_t (*ui_property_grid_bind_changing_event)(uint64_t grid, KUA_UiPropertyGridChangingCallback callback,
                                                      void* user_data);
 } KUA_PropertiesApi;
