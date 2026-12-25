@@ -311,7 +311,8 @@ void on_editor_window_created(const KUA_EditorContext* context)
                       wxALL, 12);
     panel_layout->Add(new wxStaticText(
                           panel, wxID_ANY,
-                          "Use the selection round-trip only while the editor is idle; it does not dispatch TOOL_MANAGER events."),
+                          "Use the selection round-trip only while the editor is idle; it does not dispatch "
+                          "TOOL_MANAGER events."),
                       0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
 
     auto* button = new wxButton(panel, wxID_ANY, "Click");
