@@ -23,6 +23,17 @@ The candidate source still exposes only the filename-based mail operation for th
 - The receiver does invoke the native [`SCH_ACTIONS::changeSheet` action](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/tools/sch_navigate_tool.cpp#L309-L322), which cancels interactive work, clears selection, preserves outgoing zoom, updates navigation history and delegates to the frame's display transition. The missing behavior is exact path identity at the receiving boundary, not the native screen-change transaction.
 - The new [`KIFACE::HandleApiRequest` virtual](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/kiway.h#L320-L324) does not by itself add a sheet-navigation request; the candidate Eeschema internal handler allow-list remains the narrow one described in [the request-boundary audit](native-kiface-api-request-boundary.md).
 
+
+#### Exact native transition sequence in candidate source 984d9ebb
+
+The current candidate source also clarifies which frame method is, and is not, the complete navigation transaction:
+
+- [SCH_NAVIGATE_TOOL::changeSheet()](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/tools/sch_navigate_tool.cpp#L309-L322) runs cancelInteractive and selectionClear, saves the outgoing screen's current zoom, pushes the target path into navigation history, clears focus, assigns the target through SCHEMATIC::SetCurrentSheet(), and calls SCH_EDIT_FRAME::DisplayCurrentSheet().
+- [SCH_EDIT_FRAME::DisplayCurrentSheet()](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/sch_edit_frame.cpp#L2578-L2607) cancels/clears again, installs the target screen on the frame, updates sheet numbering, resets tools with TOOL_BASE::MODEL_RELOAD, updates sheet/symbol references, retests dangling ends and refreshes the operating-point display. The rest of the method refreshes selection-tool visibility/highlighting and the canvas.
+- [SCH_EDIT_FRAME::SetCurrentSheet()](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/sch_edit_frame.cpp#L1193-L1210) is a narrower method: when the path differs it clears focus, assigns the path, updates sheet numbering and calls GetCanvas()->DisplaySheet(). It does not save zoom, update Back/Forward history, cancel the active tool, clear selection or reset tools. It is not a substitute for the navigation action.
+
+This distinction matters to the bridge contract: resolve the caller's full KIID path inside Eeschema, then invoke the existing native SCH_ACTIONS::changeSheet route (or a KiCad-owned helper that preserves the same sequence). Calling the frame setter alone, or assigning SCHEMATIC::CurrentSheet() directly, would leave part of the native transition semantics behind.
+
 Thus this candidate revision does not remove the upstream requirement. KiCad should accept a canonical full `KIID_PATH` (or equivalent value-only path descriptor), resolve it inside Eeschema with `SCH_SHEET_LIST::GetSheetPathByKIIDPath()`, and then invoke the existing native `SCH_ACTIONS::changeSheet` path. Extending the current filename-only mail command without preserving instance identity, or exposing `SCH_SHEET_PATH*` across the KIFACE boundary, would not meet the requirement.
 
 This is source-level confirmation only; PR #149's exact-source runtime validation remains pending.
