@@ -895,6 +895,8 @@ typedef struct KUA_EditorApi
      * @return Returns 1 after fitting and refreshing the view; returns 0 when a well-formed item UUID is not found
      * or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched
      * document or sheet, an unavailable frame/view/canvas, or a calling-thread violation.
+
+     * @example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_document_focus_item)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                       const char* item_uuid, double margin_fraction);
