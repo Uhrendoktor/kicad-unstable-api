@@ -16,8 +16,12 @@ typedef struct MenuPresentationWatch
     uint64_t menu_bar;
     uint64_t menu;
     uint64_t detached_menu;
+    uint64_t popup_menu;
     uint64_t menu_binding;
     uint64_t window_observer;
+    int popup_active;
+    int reset_pending;
+    int cleanup_queued;
     int32_t command_id;
 } MenuPresentationWatch;
 
@@ -101,6 +105,17 @@ static int stop_watch(MenuPresentationWatch* watch)
     if (!watch || !g_host)
         return 0;
 
+    if (watch->popup_active) {
+        watch->reset_pending = 1;
+        return 0;
+    }
+
+    if (watch->popup_menu) {
+        if (g_host->menus->ui_menu_destroy(watch->popup_menu) != 1)
+            return 0;
+        watch->popup_menu = 0;
+    }
+
     if (watch->menu_binding) {
         if (g_host->menus->ui_menu_unbind(watch->menu_binding) != 1)
             return 0;
@@ -120,6 +135,26 @@ static int stop_watch(MenuPresentationWatch* watch)
     return 1;
 }
 
+static void finish_deferred_reset(void* user_data)
+{
+    MenuPresentationWatch* watch = (MenuPresentationWatch*)user_data;
+
+    if (!watch || watch < g_watches || watch >= g_watches + KUA_MENU_WATCH_LIMIT || !watch->active || !g_host)
+        return;
+
+    watch->cleanup_queued = 0;
+    if (watch->popup_active) {
+        watch->reset_pending = 1;
+        return;
+    }
+
+    if (!watch->reset_pending)
+        return;
+
+    if (!stop_watch(watch))
+        log_message(2, "menu-popup-replace: deferred reset cleanup remains pending until frame destruction");
+}
+
 static void show_popup_menu(void* user_data)
 {
     MenuPresentationWatch* watch = (MenuPresentationWatch*)user_data;
@@ -127,9 +162,10 @@ static void show_popup_menu(void* user_data)
     int32_t append_result;
     int32_t popup_result;
     int32_t destroy_result;
-    char message[192];
+    int32_t queue_result = 1;
+    char message[224];
 
-    if (!watch || !watch->active || !g_host || !watch->editor_frame)
+    if (!watch || !watch->active || !g_host || !watch->editor_frame || watch->popup_active || watch->popup_menu)
         return;
 
     popup_menu = g_host->menus->ui_menu_create(watch->editor_frame);
@@ -138,17 +174,47 @@ static void show_popup_menu(void* user_data)
         return;
     }
 
+    watch->popup_menu = popup_menu;
     append_result = g_host->menus->ui_menu_append(popup_menu, watch->command_id + 1, "Popup command",
                                                   "Dismiss this native popup menu", KUA_UI_MENU_NORMAL);
     if (append_result != 1) {
-        (void)g_host->menus->ui_menu_destroy(popup_menu);
+        destroy_result = g_host->menus->ui_menu_destroy(popup_menu);
+        if (destroy_result == 1)
+            watch->popup_menu = 0;
         log_message(2, "menu-popup-replace: could not add popup menu item");
         return;
     }
 
-    /* The editor root is a borrowed KUA window handle from KUA_EditorContext. */
+    /* The editor root is borrowed; PopupMenu runs a nested GUI event loop. */
+    watch->popup_active = 1;
     popup_result = g_host->menus->ui_menu_popup(watch->editor_frame, popup_menu, -1, -1);
-    destroy_result = g_host->menus->ui_menu_destroy(popup_menu);
+
+    /* DESTROYING revokes frame-scoped handles and clears the watch during the nested loop. */
+    if (!watch->active || watch->popup_menu != popup_menu)
+        return;
+
+    watch->popup_active = 0;
+    destroy_result = g_host->menus->ui_menu_destroy(watch->popup_menu);
+    if (destroy_result == 1)
+        watch->popup_menu = 0;
+
+    /*
+     * A reset delivered by the nested loop must not tear down the trigger menu while this
+     * command callback is still on the stack. Queue cleanup now, after PopupMenu returned;
+     * the queued callback cannot run inline and is delivered after this callback unwinds.
+     */
+    if (watch->reset_pending && !watch->cleanup_queued) {
+        watch->cleanup_queued = 1;
+        if (!g_host->dispatch || !g_host->dispatch->post_to_gui)
+            queue_result = 0;
+        else
+            queue_result = g_host->dispatch->post_to_gui(finish_deferred_reset, watch);
+
+        if (queue_result != 1) {
+            watch->cleanup_queued = 0;
+            log_message(2, "menu-popup-replace: deferred reset cleanup could not be queued; frame destruction will revoke handles");
+        }
+    }
 
     (void)snprintf(message, sizeof(message), "menu-popup-replace: popup_result=%d detached_menu_destroy=%d",
                    (int)popup_result, (int)destroy_result);
@@ -170,7 +236,7 @@ static void on_window_event(uint64_t window, uint32_t event_kind, void* user_dat
 static int32_t initialize(const KUA_HostApi* host)
 {
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->menus ||
-        !host->windows)
+        !host->windows || !host->dispatch || !host->dispatch->post_to_gui)
         return 0;
 
     if (!host->menus->ui_menu_bar_get || !host->menus->ui_menu_create || !host->menus->ui_menu_append ||
@@ -304,8 +370,16 @@ static void on_editor_reset(uint32_t editor_kind)
 {
     for (uint32_t i = 0; i < KUA_MENU_WATCH_LIMIT; ++i) {
         MenuPresentationWatch* watch = &g_watches[i];
-        if (watch->active && watch->editor_kind == editor_kind && !stop_watch(watch))
-            log_message(2, "menu-popup-replace: editor reset cleanup will retry at frame destruction");
+            if (watch->active && watch->editor_kind == editor_kind) {
+            if (watch->popup_active) {
+                watch->reset_pending = 1;
+                log_message(1, "menu-popup-replace: editor reset deferred until the active popup returns");
+                continue;
+            }
+
+            if (!stop_watch(watch))
+                log_message(2, "menu-popup-replace: editor reset cleanup will retry at frame destruction");
+        }
     }
 }
 
