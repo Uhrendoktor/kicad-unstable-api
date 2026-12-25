@@ -271,7 +271,7 @@ Host logging and the only supported cross-thread entry to GUI work.
 
 ### GAL overlays
 
-Overlays are transient and owned by a native `KIGFX::VIEW`. Coordinates are KiCad world coordinates in internal units (IU), not screen pixels. Overlay handles are tied to the originating editor frame and are removed automatically on frame close.
+Overlays are transient and owned by a native `KIGFX::VIEW`. Coordinates are KiCad world coordinates in internal units (IU), not screen pixels. Overlay handles are tied to the originating editor frame and are removed automatically on frame close. The buildable [C11 GAL overlay and view example](../../examples/c/graphics-overlay-view/README.md) exercises the drawing primitives and the view-state/coordinate APIs in Eeschema and PCB Editor.
 
 | Function | Contract |
 |---|---|

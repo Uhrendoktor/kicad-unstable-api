@@ -11,6 +11,7 @@ These projects are buildable examples for the fixed-layout KUA ABI v1. They are 
 | [Minimal capability client](c/capability_extension.c) | Extension initialization, ABI/capability checks, editor lifecycle callback and native window-class query. | Logs a copied class name; it does not retain KiCad or wxWidgets pointers. |
 | [Action inventory](c/action-inventory/README.md) | Read-only enumeration of copied native action descriptors in Eeschema and PCB Editor. | Does not execute actions, mutate toolbars or expose `TOOL_ACTION*`. |
 | [Canvas candidate inspector](c/canvas-candidate-inspector/README.md) | Native canvas pointer-move subscription and unique geometric-candidate query. | A geometric candidate is not guaranteed to be the pixel-visible/topmost item or an authoritative hover identity. |
+| [GAL overlay and view](c/graphics-overlay-view/README.md) | Draws transient GAL geometry and exercises viewport, camera and coordinate-transform operations in Eeschema and PCB Editor. | Layer visibility changes are opt-in; the sample restores the original camera after its fit/scale demonstration. |
 | [Selection framing](c/selection-framing/README.md) | A native menu command that frames the union of selected-item bounds using `ui_document_focus_items`. | Changes the editor view only; it does not change selection, document state, sheet or undo history. |
 | [Selection identity inspector](c/selection-identity-inspector/README.md) | Coalesced selection-change observation, copied item/document/sheet identity, document-scoped item-class lookup and bounds. | Snapshot notifications can coalesce changes; identity lookups use copied UUID/path values and expose no native item pointers. |
 | [Schematic sheet paths](c/schematic-sheet-paths/README.md) | Enumerating native Eeschema sheet-instance paths, including repeated instances sharing a screen. | Returns a current indexed snapshot; indexes are not durable and the example does not switch sheets. |
@@ -22,7 +23,7 @@ These projects are buildable examples for the fixed-layout KUA ABI v1. They are 
 | [PropertyGrid profile](c/property-grid-profile/README.md) | Builds a typed profile with PropertyGrid categories, values, attributes, row insertion/deletion and vetoable changes. | Uses opaque KUA handles and copied UTF-8 data; owns only its rows and event tokens in the native Properties panel. |
 | [AUI pane profile](c/aui-pane-profile/README.md) | Creates two native dockable panes and demonstrates pane state, docking positions, sizes, flags, serialization, presets, icons and cleanup. | Uses the frame's existing AUI manager; persists no pane state and detaches extension-owned windows before destruction. |
 
-The minimal client source is `c/capability_extension.c`; the 12 focused examples are CMake subprojects under `c/`.
+The minimal client source is `c/capability_extension.c`; the 13 focused examples are CMake subprojects under `c/`.
 
 ### C++ and wxWidgets example
 
@@ -39,7 +40,7 @@ cmake -S examples/c -B build/examples-c -DCMAKE_BUILD_TYPE=Release
 cmake --build build/examples-c --config Release --parallel
 ```
 
-This configures the minimal capability client and all 12 C11 example subprojects. Each standalone subproject can also be configured separately; use the build commands in that example's README.
+This configures the minimal capability client and all 13 C11 example subprojects. Each standalone subproject can also be configured separately; use the build commands in that example's README.
 
 CMake copies each source `kua-plugin.toml` into the target's build directory and places the native module under its build-tree `native/extensions/` directory. The manifest uses an extensionless module path; the Python manifest reader adds the current platform suffix. The C projects use `kua_add_extension` and generate their plugin identity header from the copied manifest.
 
