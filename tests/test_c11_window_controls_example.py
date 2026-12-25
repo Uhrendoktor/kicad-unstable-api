@@ -92,7 +92,7 @@ class C11WindowControlsExampleTests(unittest.TestCase):
         self.assertIn("SOURCES window_controls.c", example_cmake)
         self.assertIn('extension-id = "org.kicad-unstable-api.window-controls-example"', manifest)
         self.assertIn("[Native window controls](c/window-controls/README.md)", readme)
-        self.assertIn("all eight C11 example subprojects", readme)
+        self.assertIn("all nine C11 example subprojects", readme)
         self.assertTrue((EXAMPLE_DIR / "README.md").is_file())
 
 

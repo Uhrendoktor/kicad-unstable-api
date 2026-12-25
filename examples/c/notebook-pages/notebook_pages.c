@@ -146,4 +146,4 @@ static void shutdown_extension(void)
     g_state.host = NULL;
 }
 
-KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, shutdown_extension);
+KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, shutdown_extension)
