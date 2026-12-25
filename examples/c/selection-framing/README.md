@@ -9,8 +9,9 @@ world-space bounds into the editor's GAL viewport.
 The sample:
 
 - uses copied selection identity values and opaque frame/menu/observer handles;
-- verifies the menu's item count and reads back its first item's command ID, kind,
-  enabled/checked/submenu state, label and help text through bounded output buffers;
+- verifies the original command's menu-item snapshot, then demonstrates indexed item insertion,
+  check/enable state, bounded label read-back, separators and an owned submenu;
+- changes and reads back the attached menu-bar title through bounded UTF-8 output;
 - requires all selected items to belong to the same root document and active
   Eeschema sheet instance (PCB uses an empty sheet path);
 - uses single-item focus for one selected item, and the 1–256 item limit and all-or-nothing resolution behavior for multi-item focus;

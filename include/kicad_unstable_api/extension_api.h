@@ -1686,7 +1686,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_bar_set_label)(uint64_t menu_bar, uint32_t index,
                                      const char* title);
     /**
@@ -1701,7 +1702,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_bar_get_label)(uint64_t menu_bar, uint32_t index,
                                      char* buffer, uint32_t capacity);
     /**
@@ -1725,7 +1727,8 @@ typedef struct KUA_MenusApi
      * KUA_UiSizerKind).
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Insert() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_insert)(uint64_t menu, uint32_t index, int32_t id,
                               const char* label, const char* help, uint32_t kind);
     /**
@@ -1734,7 +1737,8 @@ typedef struct KUA_MenusApi
      * the same editor context as the other handles in this call.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::AppendSeparator() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_append_separator)(uint64_t menu);
     /**
      * @brief Insert a separator at an index.
@@ -1743,7 +1747,8 @@ typedef struct KUA_MenusApi
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::InsertSeparator() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_insert_separator)(uint64_t menu, uint32_t index);
     /**
      * @brief Enable or disable an item by command ID.
@@ -1755,7 +1760,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_enable)(uint64_t menu, int32_t id, int32_t enabled);
     /**
      * @brief Set the checked state of a checkable item.
@@ -1766,7 +1772,8 @@ typedef struct KUA_MenusApi
      * this operation documents a stricter convention.
      * @return Returns `1` when the item's checked state matches the requested value after the call, `0` when it does
      * not, and `-1` for an invalid menu, missing/non-checkable item, or calling-thread violation.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_check)(uint64_t menu, int32_t id, int32_t checked);
     /**
      * @brief Query whether a menu item is enabled.
@@ -1775,7 +1782,8 @@ typedef struct KUA_MenusApi
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @return Returns `1` when the item is enabled, `0` when it is disabled, and `-1` when the menu handle is invalid,
      * the item ID is absent, or the call is made from the wrong thread.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_is_enabled)(uint64_t menu, int32_t id);
     /**
      * @brief Query whether a checkable menu item is checked.
@@ -1784,7 +1792,8 @@ typedef struct KUA_MenusApi
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
      * @return Returns `1` when checked, `0` when unchecked, and `-1` when the menu/item is invalid or the item is not
      * checkable.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_is_checked)(uint64_t menu, int32_t id);
     /**
      * @brief Change an item's label by command ID.
@@ -1795,7 +1804,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_set_label)(uint64_t menu, int32_t id, const char* label);
     /**
      * @brief Copy an item's label into a bounded UTF-8 buffer.
@@ -1809,7 +1819,8 @@ typedef struct KUA_MenusApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_get_label)(uint64_t menu, int32_t id,
                                  char* buffer, uint32_t capacity);
     /**
@@ -1832,7 +1843,8 @@ typedef struct KUA_MenusApi
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1`
      * for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     */
+      * @example examples/c/selection-framing/selection_framing.c
+ */
     int32_t (*ui_menu_append_submenu)(uint64_t parent_menu, uint64_t submenu, int32_t id, const char* label,
                                       const char* help);
     /**
