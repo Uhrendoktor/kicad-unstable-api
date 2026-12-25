@@ -66,7 +66,7 @@ class NativeCrossPlatformValidationProposalTests(unittest.TestCase):
             "editor load",
             "live smoke",
             "lifecycle checks remain outstanding",
-            "does not change the accepted source pin",
+            "does not change the accepted KUA production source pin",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.latest)
