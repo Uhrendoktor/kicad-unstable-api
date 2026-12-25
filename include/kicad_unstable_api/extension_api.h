@@ -1244,6 +1244,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when wxNotebook::AddPage() succeeds and `0` when it returns false; returns `-1` for
      * invalid notebook/page handles or types, different editor frames, a page that is not a direct notebook child,
      * a null label, or a call off the GUI thread.
+     * @example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_add_page)(uint64_t notebook, uint64_t page,
                                     const char* label, int32_t select);
@@ -1259,6 +1260,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when wxNotebook::InsertPage() succeeds and `0` when it returns false; returns `-1` for
      * invalid notebook/page handles or types, different editor frames, an index greater than page_count, a page that
      * is not a direct notebook child, a null label, or a call off the GUI thread.
+     * @example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_insert_page)(uint64_t notebook, uint32_t index, uint64_t page,
                                        const char* label, int32_t select);
@@ -1269,6 +1271,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when wxNotebook::RemovePage() succeeds and the page remains alive, and `0` when the native
      * call returns false; returns `-1` for an invalid notebook handle/type, an index outside the current page range,
      * or a call off the GUI thread.
+     * @example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_remove_page)(uint64_t notebook, uint32_t index);
     /**
@@ -1278,6 +1281,7 @@ typedef struct KUA_WindowsApi
      * @return Returns the number of pages in the notebook (zero when empty); returns `-1` when the handle is invalid or
      * does not resolve to a wxNotebook.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_get_page_count)(uint64_t notebook);
     /**
@@ -1288,6 +1292,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
+     * @example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_set_selection)(uint64_t notebook, int32_t index);
     /**
@@ -1303,6 +1308,7 @@ typedef struct KUA_WindowsApi
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_get_page_text)(uint64_t notebook, uint32_t index,
                                          char* buffer, uint32_t capacity);
@@ -1543,6 +1549,7 @@ typedef struct KUA_WindowsApi
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
+     * @example examples/c/notebook-pages/notebook_pages.c
      */
     uint64_t (*ui_notebook_get_page)(uint64_t notebook, uint32_t index);
     /**
@@ -1552,6 +1559,7 @@ typedef struct KUA_WindowsApi
      * @return Returns the selected zero-based page index; returns `wxNOT_FOUND` (`-1`) when no page is selected or the
      * handle is invalid/not a wxNotebook.
      * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     * @see examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_get_selection)(uint64_t notebook);
     /**
@@ -1562,6 +1570,7 @@ typedef struct KUA_WindowsApi
      * @param text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxNotebook::SetPageText() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_set_page_text)(uint64_t notebook, uint32_t index, const char* text);
     /**
@@ -1571,6 +1580,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when wxNotebook::DeletePage() succeeds and the page's window-destroy hook invalidates its
      * KUA handles, and `0` when the native call returns false; returns `-1` for an invalid notebook handle/type, an
      * index outside the current page range, or a call off the GUI thread.
+     * @example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_delete_page)(uint64_t notebook, uint32_t index);
 } KUA_WindowsApi;
