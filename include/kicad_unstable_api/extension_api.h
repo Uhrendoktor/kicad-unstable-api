@@ -251,8 +251,6 @@ typedef enum KUA_UiCanvasInputButton
  */
 typedef struct KUA_UiCanvasInputEvent
 {
-    /** @brief Size in bytes of this event snapshot. */
-
     /** @brief KUA_UiCanvasInputEventKind value identifying the native event. */
     uint32_t event_kind;
     /** @brief Bitwise OR of KUA_UiCanvasInputModifier values active for the event. */
