@@ -549,6 +549,9 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
 
     const int32_t default_read =
         default_update > 0 ? state.host->docking->ui_aui_pane_get_details(manager, insert_panel, &default_details) : -1;
+    KUA_AuiPaneState default_state{};
+    const int32_t default_state_read =
+        default_read > 0 ? state.host->docking->ui_aui_get_pane_state(manager, insert_panel, &default_state) : -1;
     const bool default_preset_ok = default_read > 0 && default_details.is_toolbar == 0 &&
                                    default_details.caption_visible == 1 && default_details.pane_border == 1 &&
                                    default_details.close_button == 1;
@@ -610,12 +613,15 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
         state.host->docking->ui_aui_pane_set_flags(manager, insert_panel, KUA_AUI_CLOSE_BUTTON, KUA_AUI_PIN_BUTTON) ==
             -1 &&
         pane_presets_icons_invalids_ok;
-    char pane_config_details[1024]{};
+    char pane_config_details[2048]{};
     std::snprintf(pane_config_details, sizeof(pane_config_details),
                   "caption=%d|sizes=%d|floating=%d|flags=%d|snapshot=%d|compat=%d|toolbar=%d|"
                   "redock=%d|redock_invalids=%d|redock_restore=%d|redock_center=%d|"
                   "redock_float=%d|redock_float_restore=%d|"
                   "default_preserves_toolbar=%d|center=%d|default=%d|maximize=%d|restore=%d|"
+                  "aui_center_rc=%d,%d,%d,%d|aui_default_rc=%d,%d,%d,%d|"
+                  "aui_center_before=%d,%d,%d,%d,%d,%d,%d,%d|"
+                  "aui_default_after=%d,%d,%d,%d,%d,%d,%d,%d|"
                   "icon_set=%d|icon_clear=%d|advanced=%d|advanced_invalids=%d|"
                   "serialization_invalids=%d|invalids=%d",
                   pane_caption_ok ? 1 : 0, pane_sizes_set > 0 ? 1 : 0, pane_floating_geometry_set > 0 ? 1 : 0,
@@ -623,7 +629,13 @@ AuiSmokeResult run_aui_smoke(SmokeRuntime& state, const KUA_EditorContext* conte
                   toolbar_preset_ok ? 1 : 0, pane_redock_ok ? 1 : 0, pane_redock_invalids_ok ? 1 : 0,
                   pane_redock_restored_ok ? 1 : 0, pane_redock_center_ok ? 1 : 0, pane_redock_float_ok ? 1 : 0,
                   pane_redock_float_restored_ok ? 1 : 0, default_preserves_toolbar_ok ? 1 : 0, center_preset_ok ? 1 : 0,
-                  default_preset_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, icon_set_ok ? 1 : 0,
+                  default_preset_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, pane_maximize_ok ? 1 : 0, center_preset,
+                  center_update, center_read, center_details_read, default_preset, default_update, default_read,
+                  default_state_read, center_details.is_toolbar, center_details.caption_visible,
+                  center_details.pane_border, center_details.close_button, center_state.direction, center_state.layer,
+                  center_state.row, center_state.position, default_details.is_toolbar, default_details.caption_visible,
+                  default_details.pane_border, default_details.close_button, default_state.direction,
+                  default_state.layer, default_state.row, default_state.position, icon_set_ok ? 1 : 0,
                   icon_clear_ok ? 1 : 0, pane_advanced_ok ? 1 : 0, pane_presets_icons_invalids_ok ? 1 : 0,
                   pane_advanced_invalids_ok ? 1 : 0, pane_config_invalids_ok ? 1 : 0);
     record(pane_config_ok && pane_config_invalids_ok && pane_redock_invalids_ok && pane_redock_center_ok &&

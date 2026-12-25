@@ -111,10 +111,10 @@ jobs:
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
-      KICAD_SOURCE_SHA: b7066f886375b186ca8fa469de3a6382f6bba400
-      KICAD_NIGHTLY_PACKAGE_VERSION: 202611231147+b7066f8863~190~ubuntu26.04.1
+      KICAD_SOURCE_SHA: 984d9ebb915cfca766b15527c391174a8afaab23
+      KICAD_NIGHTLY_PACKAGE_VERSION: 202612241626+984d9ebb91~194~ubuntu26.04.1
     steps:
       - uses: actions/checkout@v4
 
@@ -129,10 +129,9 @@ jobs:
         run: |
           set -eu
           packages="
-            ca-certificates curl build-essential cmake ninja-build git
+            ca-certificates curl software-properties-common build-essential cmake ninja-build git
             gettext pkg-config glslang-tools libbz2-dev libcairo2-dev libglu1-mesa-dev
-            libgl1-mesa-dev libglew-dev libx11-dev libwxgtk3.2-dev
-            libwxgtk-webview3.2-dev mesa-common-dev python3-dev libboost-locale-dev
+            libgl1-mesa-dev libglew-dev libx11-dev mesa-common-dev python3-dev libboost-locale-dev
             libglm-dev libcurl4-openssl-dev libgtk-3-dev libngspice0-dev ngspice-dev
             libocct-modeling-algorithms-dev libocct-modeling-data-dev
             libocct-data-exchange-dev libocct-visualization-dev
@@ -168,6 +167,14 @@ jobs:
             "after dpkg recovery and package-index refresh"
           exit 1
 
+      - name: Enable official KiCad nightly PPA for runtime dependencies
+        timeout-minutes: 4
+        run: |
+          set -eu
+          add-apt-repository --yes --enable-source ppa:kicad/kicad-dev-nightly
+          timeout 210s apt-get -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30 -o Acquire::Retries=2 update
+
       - name: Fetch and install exact pinned KiCad nightly binary package
         run: |
           package="kicad-nightly_${KICAD_NIGHTLY_PACKAGE_VERSION}_amd64.deb"
@@ -179,7 +186,7 @@ jobs:
           test "$package_name" = "kicad-nightly"
           test "$package_arch" = "amd64"
           case "$package_version" in
-            *b7066f8863*) ;;
+            *984d9ebb91*) ;;
             *)
               echo "::error::Downloaded KiCad package does not match the pinned source SHA prefix."
               exit 1
@@ -190,6 +197,66 @@ jobs:
           installed_version="$(dpkg-query -W -f='${Version}' kicad-nightly)"
           test "$installed_version" = "$package_version"
           echo "Installed KiCad nightly package: $installed_version"
+
+      - name: Build matching wxWidgets 3.4 development packages from the KiCad PPA source
+        timeout-minutes: 35
+        run: |
+          set -eu
+          wx_source_version="3.4.0+dfsg-2~kicad26.04.1"
+          runtime_version="$(dpkg-query -W -f='${Version}' libwxgtk3.4-0)"
+          test "$runtime_version" = "$wx_source_version"
+
+          export DEB_BUILD_OPTIONS=nocheck
+          apt-get build-dep -y "wxwidgets3.4=$wx_source_version"
+
+          work_dir="$GITHUB_WORKSPACE/.cache/wxwidgets3.4"
+          mkdir -p "$work_dir"
+          cd "$work_dir"
+          apt-get source "wxwidgets3.4=$wx_source_version"
+          source_dir="$(find "$work_dir" -mindepth 1 -maxdepth 1 -type d -name 'wxwidgets3.4-*' -print -quit)"
+          test -n "$source_dir"
+          cd "$source_dir"
+          dpkg-buildpackage -b -us -uc -j2
+
+          headers_deb="$(find "$work_dir" -maxdepth 1 -type f -name "wx3.4-headers_${wx_source_version}_all.deb" -print -quit)"
+          gtk_dev_deb="$(find "$work_dir" -maxdepth 1 -type f -name "libwxgtk3.4-dev_${wx_source_version}_amd64.deb" -print -quit)"
+          webview_dev_deb="$(find "$work_dir" -maxdepth 1 -type f -name "libwxgtk-webview3.4-dev_${wx_source_version}_amd64.deb" -print -quit)"
+          test -n "$headers_deb"
+          test -n "$gtk_dev_deb"
+          test -n "$webview_dev_deb"
+          for package in "$headers_deb" "$gtk_dev_deb" "$webview_dev_deb"; do
+            test "$(dpkg-deb --field "$package" Version)" = "$wx_source_version"
+          done
+
+          DEBIAN_FRONTEND=noninteractive apt-get remove -y \
+            libwxgtk3.2-dev libwxgtk-webview3.2-dev
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            "$headers_deb" "$gtk_dev_deb" "$webview_dev_deb"
+
+          wx_config="$(command -v wx-config)"
+          wx_version="$("$wx_config" --version)"
+          wx_config_flavour="$("$wx_config" --selected-config)"
+          wx_cxxflags="$("$wx_config" --cxxflags)"
+          wx_link_flags="$("$wx_config" --libs core,base,aui)"
+          printf 'wx-config: %s (%s)\n' "$wx_version" "$wx_config_flavour"
+          printf 'wx cxxflags: %s\n' "$wx_cxxflags"
+          printf 'wx link flags: %s\n' "$wx_link_flags"
+          test "$wx_version" = "3.4.0"
+          case "$wx_config_flavour" in
+            *gtk3*unicode*3.4*) ;;
+            *) echo "::error::Unexpected wxWidgets configuration: $wx_config_flavour"; exit 1 ;;
+          esac
+          case "$wx_cxxflags" in
+            *"/wx-3.4"*) ;;
+            *) echo "::error::wx-config does not select wxWidgets 3.4 headers"; exit 1 ;;
+          esac
+          case "$wx_cxxflags" in
+            *"/wx-3.2"*) echo "::error::wx-config still selects wxWidgets 3.2 headers"; exit 1 ;;
+          esac
+          case "$wx_link_flags" in
+            *"wx_gtk3u_core-3.4"*) ;;
+            *) echo "::error::wx-config does not select wxWidgets 3.4 libraries"; exit 1 ;;
+          esac
 
       - name: Fetch exact KiCad source for matching headers and generated build metadata
         run: |
@@ -224,6 +291,32 @@ jobs:
             --compile-commands .cache/kicad-build/compile_commands.json \
             --output .cache/kicad-build/kua-wx-build-config.json
 
+      - name: Assert exported wxWidgets metadata matches the nightly runtime ABI
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          path = Path(".cache/kicad-build/kua-wx-build-config.json")
+          metadata = json.loads(path.read_text(encoding="utf-8"))
+          wx = metadata["wxwidgets"]
+          if wx["version"] != "3.4.0":
+              raise SystemExit(f"Expected wxWidgets 3.4.0, got {wx['version']}")
+          includes = wx["include_dirs"]
+          if not any("/wx-3.4" in item for item in includes):
+              raise SystemExit(f"wxWidgets 3.4 include root is missing: {includes}")
+          if any("/wx-3.2" in item for item in includes):
+              raise SystemExit(f"Stale wxWidgets 3.2 include root remains: {includes}")
+          libraries = wx["libraries"]
+          if not any("wx_gtk3u_core-3.4" in item for item in libraries):
+              raise SystemExit(f"wxWidgets 3.4 core library is missing: {libraries}")
+          if any("-3.2" in item for item in libraries):
+              raise SystemExit(f"Stale wxWidgets 3.2 library remains: {libraries}")
+          print(f"Verified wxWidgets {wx['version']} ({wx['configuration']})")
+          print(f"Verified include roots: {includes}")
+          print(f"Verified libraries: {libraries}")
+          PY
+
       - name: Locate exact nightly editor binaries, original KIFACE modules and GAL library
         run: |
           set -eu
@@ -251,6 +344,34 @@ jobs:
           printf 'PCB Editor runtime: %s\n' "$pcbnew_bin"
           printf 'Pinned GAL library: %s\n' "$gal_lib"
 
+      - name: Verify original KIFACE wxWidgets imports against the packaged runtime
+        run: |
+          set -eu
+          wx_runtime_libraries="$(ldconfig -p | awk '$1 ~ /^libwx.*3[.]4/ {print $NF}' | sort -u)"
+          test -n "$wx_runtime_libraries"
+          for module in \
+            "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" \
+            "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface"; do
+            test -f "$module"
+            required="$(nm -D -C --undefined-only "$module" | grep 'wxEvtHandler::WXReservedEvtHandler1(void*)' || true)"
+            if [ -n "$required" ]; then
+              provider=false
+              for library in $wx_runtime_libraries; do
+                if nm -D -C --defined-only "$library" | grep -q 'wxEvtHandler::WXReservedEvtHandler1(void*)'; then
+                  provider=true
+                  break
+                fi
+              done
+              if [ "$provider" != true ]; then
+                echo "::error::$(basename "$module") imports wxEvtHandler::WXReservedEvtHandler1(void*), but no wxWidgets 3.4 runtime library exports it."
+                echo "This is an ABI mismatch inside the packaged KiCad editor/KIFACE pair, before KUA is loaded."
+                printf '%s\\n' "$required"
+                exit 1
+              fi
+            fi
+            echo "Verified original $(basename "$module") wxWidgets reserved-virtual import."
+          done
+
       - name: Preserve original Eeschema KIFACE for stack symbolication
         run: |
           set -eu
@@ -267,6 +388,19 @@ jobs:
             --kicad-build .cache/kicad-build \
             --output-dir build/real-kicad
           echo "Production proxy compilation seconds: $(($(date +%s) - start))"
+
+      - name: Reject wxWidgets 3.2-only imports in the production KIFACE proxies
+        run: |
+          set -eu
+          for editor in eeschema pcbnew; do
+            module="build/real-kicad/_${editor}.kiface"
+            test -f "$module"
+            if nm -D --undefined-only "$module" | c++filt | grep -q 'wxEvtHandler::WXReservedEvtHandler1'; then
+              echo "::error::${module} still imports the wxWidgets 3.2-only reserved virtual."
+              exit 1
+            fi
+            echo "Verified ${module} has no wxWidgets 3.2-only reserved virtual import."
+          done
 
       - name: Build live-editor GAL smoke extension
         run: |
@@ -347,6 +481,22 @@ jobs:
           "$RUNNER_TEMP/kua-venv/bin/python" -m pip install .
           "$RUNNER_TEMP/kua-venv/bin/python" -m unittest discover -s tests -p "test_*.py" -v
           echo "Smoke extension and ABI test compilation seconds: $(($(date +%s) - start))"
+
+      - name: Assert smoke extension links to the wxWidgets 3.4 runtime
+        run: |
+          set -eu
+          module="build/smoke-extension/kua_real_smoke_extension.so"
+          test -f "$module"
+          needed="$(readelf -d "$module" | grep 'NEEDED')"
+          printf '%s\n' "$needed"
+          if printf '%s\n' "$needed" | grep -Eq 'libwx_.*-3[.]2[.]so'; then
+            echo "::error::Smoke extension still links against wxWidgets 3.2."
+            exit 1
+          fi
+          if ! printf '%s\n' "$needed" | grep -Eq 'libwx_.*-3[.]4[.]so'; then
+            echo "::error::Smoke extension has no wxWidgets 3.4 runtime dependency."
+            exit 1
+          fi
 
       # Exercise native APIs and graceful KIFACE teardown in both real editors.
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
