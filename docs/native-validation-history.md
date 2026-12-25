@@ -142,6 +142,30 @@ The original aggregate smoke result did not record the individual return codes o
 
 An important API detail: `wxAuiPaneInfo::DefaultPane()` returns a `wxAuiPaneInfo&`, not a success boolean. KUA's wrapper return value indicates that it resolved the pane and called the method; it does not prove that wx accepted or applied the default state.
 
+
+### wxWidgets 3.4 source mechanics and the discriminating experiment
+
+The public wxWidgets 3.4.0 sources explain why a center pane whose manager-normalized position is 1 is a special case:
+
+- `wxAuiPaneInfo::Center()` sets center direction and resets layer/row/position to (0,0,0): [`framemanager.h`](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/include/wx/aui/framemanager.h#L261-L266).
+- `wxAuiPaneInfo::Layer()`, `Row()` and `Position()` directly assign the dock coordinates: [`framemanager.h`](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/include/wx/aui/framemanager.h#L275-L277).
+- In 3.4, `wxAuiPaneInfo::IsValid()` requires a center pane to have layer=0, row=0 and position=0: [`framemanager.cpp`](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/src/aui/framemanager.cpp#L620-L642). This is stricter than the 3.2.6 implementation, which only checks toolbar validity: [wxWidgets 3.2.6 source](https://github.com/wxWidgets/wxWidgets/blob/v3.2.6/src/aui/framemanager.cpp#L578-L585).
+- `wxAuiPaneInfo::DefaultPane()` copies the current pane, adds the default flags, and commits the copy only if `test.IsValid()` succeeds: [`framemanager.h`](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/include/wx/aui/framemanager.h#L320-L330).
+- Each fluent flag setter uses the same guarded `SetFlag()` path, so calling `TopDockable()`, `CaptionVisible()`, `PaneBorder()`, `CloseButton()` and similar setters does not bypass the center-pane validity requirement: [`framemanager.h`](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/include/wx/aui/framemanager.h#L290-L318).
+- `wxAuiManager::Update()` calls `LayoutAll()`; for non-fixed docks, layout assigns the pane position ordinal from its order in that dock: [layout assignment](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/src/aui/framemanager.cpp#L3045-L3055), [Update call](https://github.com/wxWidgets/wxWidgets/blob/v3.4.0/src/aui/framemanager.cpp#L3306-L3316).
+
+This makes the following a **source-supported experiment**, not an accepted implementation fix:
+
+1. Capture the pane's current flags and dock coordinates.
+2. Only when its direction is center, save its coordinates and temporarily set layer/row/position to (0,0,0) using the direct coordinate setters.
+3. Call native `DefaultPane()` once.
+4. Restore the saved layer/row/position using the direct coordinate setters, without manually writing the wx flag bitmask.
+5. Call `wxAuiManager::Update()`, then read the native pane state and KUA copied details again.
+
+The test must prove that the DEFAULT flags (toolbar=false, caption=true, border=true, close=true) are present **after** manager Update and that the final center geometry matches the expected manager-normalized dock position. Because Update can reassign the position ordinal, a successful pre-update DefaultPane call is not sufficient. Compare native state and KUA details to separate a native no-op from a getter/snapshot mismatch.
+
+The fluent-setter workaround in [PR #163](https://github.com/Uhrendoktor/kicad-unstable-api/pull/163) does not bypass the `IsValid()` guard for this observed position-1 center-pane state. It remains a candidate only if the instrumented exact run proves otherwise; do not merge it based on API shape or adapter tests. The temporary-coordinate sequence above must likewise be live-tested on both Eeschema and PCB Editor before altering the acceptance claim.
+
 Because the Eeschema AUI group fails first, the smoke harness stops before the remaining editor run and later diagnostic/graceful-shutdown validation. Do not claim paired Eeschema/PCB full smoke or graceful KIFACE shutdown from this run.
 
 ### Instrumented rerun
