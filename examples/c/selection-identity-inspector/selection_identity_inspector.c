@@ -69,8 +69,9 @@ static int initialize(const KUA_HostApi* host)
     if (!host->core || !host->core->log || !host->windows || !host->windows->ui_window_observe ||
         !host->windows->ui_window_unobserve || !host->editor || !host->editor->ui_document_get_identity ||
         !host->editor->ui_selection_get_count || !host->editor->ui_selection_get_item_identity ||
-        !host->editor->ui_selection_get_item_bounds || !host->editor->ui_document_get_item_bounds ||
-        !host->editor->ui_selection_observe || !host->editor->ui_selection_unobserve) {
+        !host->editor->ui_selection_get_item_bounds || !host->editor->ui_document_get_item_class ||
+        !host->editor->ui_document_get_item_bounds || !host->editor->ui_selection_observe ||
+        !host->editor->ui_selection_unobserve) {
         return 0;
     }
 
@@ -147,6 +148,7 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
         char item_uuid[KUA_UUID_CAPACITY] = {0};
         char item_class[KUA_CLASS_CAPACITY] = {0};
         char item_document_uuid[KUA_UUID_CAPACITY] = {0};
+        char document_item_class[KUA_CLASS_CAPACITY] = {0};
         char sheet_path[KUA_SHEET_PATH_CAPACITY] = {0};
         int32_t has_bounds = 0;
         double left = 0.0;
@@ -174,6 +176,30 @@ static void report_selection(SelectionWatch* watch, int32_t notified_count)
                            (unsigned int)watch->editor_kind, (int)index);
             log_message(3, message);
             continue;
+        }
+
+        const int32_t document_class_length = g_host->editor->ui_document_get_item_class(
+            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, NULL, 0);
+        const int32_t document_class_read = g_host->editor->ui_document_get_item_class(
+            watch->editor_frame, item_document_uuid, sheet_path, item_uuid, document_item_class,
+            (uint32_t)sizeof(document_item_class));
+        const int document_class_matches =
+            document_class_length >= 0 && document_class_read == document_class_length &&
+            (uint32_t)document_class_read < sizeof(document_item_class) &&
+            strcmp(document_item_class, item_class) == 0;
+
+        if (document_class_matches) {
+            (void)snprintf(message, sizeof(message),
+                           "document-class: editor=%u item=%s class=%s bytes=%d matches-selection-class=1",
+                           (unsigned int)watch->editor_kind, item_uuid, document_item_class,
+                           (int)document_class_read);
+            log_message(1, message);
+        } else {
+            (void)snprintf(message, sizeof(message),
+                           "document-class: editor=%u item=%s result=%d length=%d matches-selection-class=0",
+                           (unsigned int)watch->editor_kind, item_uuid, (int)document_class_read,
+                           (int)document_class_length);
+            log_message(2, message);
         }
 
         bounds_result = g_host->editor->ui_selection_get_item_bounds(watch->editor_frame, (uint32_t)index, &has_bounds,
