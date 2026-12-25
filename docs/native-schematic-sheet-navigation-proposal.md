@@ -12,6 +12,21 @@ The pinned source identifies the correct native sequence in `SCH_NAVIGATE_TOOL::
 
 The safe implementation therefore needs a KiCad-owned, per-build navigation bridge that accepts a copied `KIID_PATH`, resolves it to a real `SCH_SHEET_PATH` inside Eeschema, and performs the complete native navigation transaction. KUA can then expose a small document-scoped C function that accepts only the root document UUID and the target path string. Do not write to `SCHEMATIC::CurrentSheet()` directly and stop there, and do not synthesize private TOOL_MANAGER or wx menu events from KUA.
 
+### Candidate-source re-verification (2026-12-25)
+
+The navigation boundary was rechecked against candidate KiCad source commit [`984d9ebb915cfca766b15527c391174a8afaab23`](https://github.com/KiCad/kicad-source-mirror/tree/984d9ebb915cfca766b15527c391174a8afaab23), now pinned by KUA PR [#149](https://github.com/Uhrendoktor/kicad-unstable-api/pull/149).
+
+The candidate source still exposes only the filename-based mail operation for this scenario:
+- [`MAIL_SCH_NAVIGATE_TO_SHEET`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/mail_type.h#L58) is explicitly documented as navigation by filename.
+- [Project Manager sender](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/kicad/kicad_manager_frame.cpp#L1944-L1948) puts `fullFileName` in the mail payload.
+- [Eeschema receiver](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/cross-probing.cpp#L730-L748) interprets that payload as a filename, scans `m_schematic->Hierarchy()`, and chooses the first path whose last screen has that filename. If two sheet instances share the same screen/file, this request cannot select the second instance deterministically.
+- The receiver does invoke the native [`SCH_ACTIONS::changeSheet` action](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/tools/sch_navigate_tool.cpp#L309-L322), which cancels interactive work, clears selection, preserves outgoing zoom, updates navigation history and delegates to the frame's display transition. The missing behavior is exact path identity at the receiving boundary, not the native screen-change transaction.
+- The new [`KIFACE::HandleApiRequest` virtual](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/include/kiway.h#L320-L324) does not by itself add a sheet-navigation request; the candidate Eeschema internal handler allow-list remains the narrow one described in [the request-boundary audit](native-kiface-api-request-boundary.md).
+
+Thus this candidate revision does not remove the upstream requirement. KiCad should accept a canonical full `KIID_PATH` (or equivalent value-only path descriptor), resolve it inside Eeschema with `SCH_SHEET_LIST::GetSheetPathByKIIDPath()`, and then invoke the existing native `SCH_ACTIONS::changeSheet` path. Extending the current filename-only mail command without preserving instance identity, or exposing `SCH_SHEET_PATH*` across the KIFACE boundary, would not meet the requirement.
+
+This is source-level confirmation only; PR #149's exact-source runtime validation remains pending.
+
 ## 1. KIID path identity is an instance path, not a file path
 
 The pinned [`SCH_SHEET_PATH` documentation](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/sch_sheet_path.h#L192-L228) describes a hierarchical path as a sequence of sheet-instance UUIDs:
