@@ -732,3 +732,27 @@ checkbox. Root issue #3 remains 67/75 checked (8 open), and consumer issue
 Owner PR ahead/behind counts against main `c4f84da` are: #195 36/63,
 #201 62/64, #223 1/43, #138 32/151, #145 3/147 and #139 85/151. Their
 branches and the shared native-loader workflow remain owner-controlled.
+
+
+## Canvas-event Doxygen comment cleanup (#309) — 2026-12-25
+
+PR [#309](https://github.com/Uhrendoktor/kicad-unstable-api/pull/309)
+merged as
+[`982cfcb`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/982cfcbda824635993ef5adafe66877a681d86ac).
+It removed an orphaned Doxygen block that described a nonexistent
+`KUA_UiCanvasInputEvent::size` member and added
+`tests/test_canvas_input_event_documentation.py`. The regression verifies the
+12 actual event-snapshot fields, declaration order, and one directly attached
+Doxygen `@brief` comment per field. No field, struct size, layout, or ABI
+member was added or changed.
+
+Final PR-event run
+[#51860251617](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860251617)
+passed Ubuntu, Windows, macOS and Sway; the desktop suites passed 282 Python
+tests with one pre-existing skip. The subsequent successful mainline run
+[#51860489255](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51860489255)
+is a descendant containing the #309 merge (and the following #310 source
+audit merge); it passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup.
+Exact-source and standalone-formatting jobs were skipped for these docs/test-only
+changes. This improves header-documentation correctness without changing the
+public API/ABI, runtime behavior, or any root #3 / consumer #31 acceptance gate.
