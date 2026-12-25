@@ -22,6 +22,9 @@ typedef struct SelectionFocusWatch
     uint64_t menu;
     uint64_t menu_binding;
     uint64_t window_observer;
+    uint64_t append_probe_menu;
+    uint32_t append_probe_index;
+    int append_probe_attached;
     int32_t command_id;
 } SelectionFocusWatch;
 
@@ -80,18 +83,71 @@ static void detach_and_destroy_menu(SelectionFocusWatch* watch)
     }
 }
 
+static int cleanup_append_probe_menu(SelectionFocusWatch* watch)
+{
+    int32_t count;
+    int32_t index;
+    int found = 0;
+
+    if (!watch || watch->append_probe_menu == 0)
+        return 1;
+
+    if (watch->append_probe_attached) {
+        count = g_host->menus->ui_menu_bar_get_menu_count(watch->menu_bar);
+        if (count < 0) {
+            /* The append index is stable during the synchronous install callback. */
+            if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, watch->append_probe_index) !=
+                watch->append_probe_menu)
+                return 0;
+
+            if (g_host->menus->ui_menu_bar_remove(watch->menu_bar, watch->append_probe_index) != 1)
+                return 0;
+        } else {
+            for (index = 0; index < count; ++index) {
+                if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) ==
+                    watch->append_probe_menu) {
+                    found = 1;
+                    if (g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)index) != 1)
+                        return 0;
+                    break;
+                }
+            }
+
+            if (!found)
+                return 0;
+        }
+
+        watch->append_probe_attached = 0;
+    }
+
+    if (g_host->menus->ui_menu_destroy(watch->append_probe_menu) != 1)
+        return 0;
+
+    watch->append_probe_menu = 0;
+    watch->append_probe_index = 0;
+    return 1;
+}
+
 static void stop_watch(SelectionFocusWatch* watch)
 {
     if (!watch)
         return;
 
-    if (g_host && watch->menu_binding)
+    if (g_host && watch->menu_binding) {
         (void)g_host->menus->ui_menu_unbind(watch->menu_binding);
+        watch->menu_binding = 0;
+    }
 
     detach_and_destroy_menu(watch);
 
-    if (g_host && watch->window_observer)
+    /* Keep the watch (and DESTROYING observer, when installed) until this menu is reclaimed. */
+    if (!cleanup_append_probe_menu(watch))
+        return;
+
+    if (g_host && watch->window_observer) {
         (void)g_host->windows->ui_window_unobserve(watch->window_observer);
+        watch->window_observer = 0;
+    }
 
     clear_watch(watch);
 }
@@ -328,8 +384,9 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     int32_t menu_item_checked;
     int32_t menu_item_has_submenu;
     int32_t menu_bar_count;
-    uint64_t append_probe_menu;
+    int32_t append_probe_index;
     int32_t append_probe_removed;
+    uint64_t append_probe_menu;
     char menu_item_label[128];
     char menu_item_help[256];
     char menu_bar_title[64];
@@ -365,20 +422,33 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (menu_bar == 0)
         goto failed;
 
+    watch->menu_bar = menu_bar;
+    append_probe_index = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
+    if (append_probe_index < 0)
+        goto failed;
+
     append_probe_menu = g_host->menus->ui_menu_create(frame);
     if (append_probe_menu == 0)
         goto failed;
-    if (g_host->menus->ui_menu_bar_append(menu_bar, append_probe_menu, "Temporary append ownership probe") != 1) {
-        (void)g_host->menus->ui_menu_destroy(append_probe_menu);
+
+    /* Track the original handle before transferring ownership to wxMenuBar. */
+    watch->append_probe_menu = append_probe_menu;
+    watch->append_probe_index = (uint32_t)append_probe_index;
+    if (g_host->menus->ui_menu_bar_append(menu_bar, append_probe_menu, "Temporary append ownership probe") != 1)
         goto failed;
-    }
-    menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
-    if (menu_bar_count <= 0)
+    watch->append_probe_attached = 1;
+
+    /* The append is synchronous on the GUI thread, so its original count is its tail index. */
+    append_probe_removed =
+        g_host->menus->ui_menu_bar_remove(menu_bar, watch->append_probe_index);
+    if (append_probe_removed != 1)
         goto failed;
-    /* Remove returns a status; the detached menu retains its existing opaque handle. */
-    append_probe_removed = g_host->menus->ui_menu_bar_remove(menu_bar, (uint32_t)(menu_bar_count - 1));
-    if (append_probe_removed != 1 || g_host->menus->ui_menu_destroy(append_probe_menu) != 1)
+
+    watch->append_probe_attached = 0;
+    if (g_host->menus->ui_menu_destroy(append_probe_menu) != 1)
         goto failed;
+    watch->append_probe_menu = 0;
+    watch->append_probe_index = 0;
 
     menu = g_host->menus->ui_menu_create(frame);
     if (menu == 0)
