@@ -25,7 +25,7 @@ class NativeDocumentOperationsProposalTests(unittest.TestCase):
             "SCH_FIELD::ResolveUri()",
             "FinalizeTextVarExpansion(..., FOR_URI)",
             "PCB_FIELD::ResolveText(..., FOR_URI)",
-            "GetResolvedValue",
+            "FIELDS_TABLE_DATA_MODEL_BASE::GetResolvedValue()",
             "GetShownText(FOR_URI)",
             "presentation/action-layer correction",
         ):
@@ -38,7 +38,7 @@ class NativeDocumentOperationsProposalTests(unittest.TestCase):
             "EDA_TEXT::GetText()",
             "must not silently apply sheet-instance substitutions",
             "URI-opening operation",
-            "does not mean KUA now exposes resolved field text",
+            "KUA now exposes resolved field text",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.document)
