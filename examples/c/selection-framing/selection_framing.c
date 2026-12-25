@@ -19,6 +19,7 @@ typedef struct SelectionFocusWatch
     uint32_t editor_kind;
     uint64_t editor_frame;
     uint64_t menu_bar;
+    int32_t menu_bar_index;
     uint64_t menu;
     uint64_t menu_binding;
     uint64_t window_observer;
@@ -36,8 +37,10 @@ static void log_message(int32_t level, const char* message)
 
 static void clear_watch(SelectionFocusWatch* watch)
 {
-    if (watch)
+    if (watch) {
         memset(watch, 0, sizeof(*watch));
+        watch->menu_bar_index = -1;
+    }
 }
 
 static SelectionFocusWatch* allocate_watch(void)
@@ -56,6 +59,7 @@ static void detach_and_destroy_menu(SelectionFocusWatch* watch)
 {
     int32_t count;
     int32_t index;
+    int32_t found_index = -1;
     int detached = 0;
 
     if (!watch || !g_host || watch->menu == 0)
@@ -63,20 +67,36 @@ static void detach_and_destroy_menu(SelectionFocusWatch* watch)
 
     if (watch->menu_attached) {
         count = g_host->menus->ui_menu_bar_get_menu_count(watch->menu_bar);
-        for (index = 0; index < count; ++index) {
-            if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) == watch->menu) {
-                detached = g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)index) == 1;
-                break;
+        if (count >= 0) {
+            for (index = 0; index < count; ++index) {
+                if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) == watch->menu) {
+                    found_index = index;
+                    break;
+                }
             }
+
+            /* A successful enumeration that no longer contains this handle means it is detached. */
+            detached = found_index < 0;
+            if (found_index >= 0)
+                detached = g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)found_index) == 1;
+        }
+
+        /*
+         * If count enumeration or its first remove failed, use the index recorded before ownership transfer.
+         * Verify the exact opaque handle at that index before removing so unrelated menu entries are preserved.
+         */
+        if (!detached && watch->menu_bar_index >= 0 &&
+            g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)watch->menu_bar_index) == watch->menu) {
+            detached = g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)watch->menu_bar_index) == 1;
         }
     } else {
         detached = 1;
     }
 
-    if (detached) {
-        (void)g_host->menus->ui_menu_destroy(watch->menu);
+    if (detached && g_host->menus->ui_menu_destroy(watch->menu) == 1) {
         watch->menu = 0;
         watch->menu_attached = 0;
+        watch->menu_bar_index = -1;
     }
 }
 
@@ -85,13 +105,25 @@ static void stop_watch(SelectionFocusWatch* watch)
     if (!watch)
         return;
 
-    if (g_host && watch->menu_binding)
+    if (g_host && watch->menu_binding) {
         (void)g_host->menus->ui_menu_unbind(watch->menu_binding);
+        watch->menu_binding = 0;
+    }
 
     detach_and_destroy_menu(watch);
 
-    if (g_host && watch->window_observer)
+    if (watch->menu != 0) {
+        /*
+         * Do not discard the opaque owner record after a failed detach/destroy. Keep the
+         * frame observer active so DESTROYING can clear local state, and let a later reset retry.
+         */
+        return;
+    }
+
+    if (g_host && watch->window_observer) {
         (void)g_host->windows->ui_window_unobserve(watch->window_observer);
+        watch->window_observer = 0;
+    }
 
     clear_watch(watch);
 }
@@ -312,21 +344,6 @@ static int initialize(const KUA_HostApi* host)
     return 1;
 }
 
-static void cleanup_append_probe_menu(uint64_t menu_bar, uint64_t menu, uint32_t menu_index, int attached)
-{
-    if (!g_host || !g_host->menus || menu == 0)
-        return;
-
-    if (attached) {
-        /* The append callback is synchronous; its pre-append count remains this menu's index. */
-        if (g_host->menus->ui_menu_bar_get_menu(menu_bar, menu_index) != menu ||
-            g_host->menus->ui_menu_bar_remove(menu_bar, menu_index) != 1)
-            return;
-    }
-
-    (void)g_host->menus->ui_menu_destroy(menu);
-}
-
 static void on_editor_window_created(const KUA_EditorContext* context)
 {
     SelectionFocusWatch* watch;
@@ -343,9 +360,8 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     int32_t menu_item_checked;
     int32_t menu_item_has_submenu;
     int32_t menu_bar_count;
-    uint64_t append_probe_menu = 0;
-    uint32_t append_probe_index = 0;
-    int append_probe_attached = 0;
+    uint64_t append_probe_menu;
+    int32_t append_probe_index;
     int32_t append_probe_removed;
     char menu_item_label[128];
     char menu_item_help[256];
@@ -378,34 +394,48 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     watch->editor_frame = frame;
     watch->command_id = KUA_PRIVATE_COMMAND_BASE + (int32_t)(watch - g_watches);
 
+    /*
+     * Register frame destruction observation before creating or transferring any menu ownership.
+     * If setup cleanup cannot detach/destroy a temporary menu, DESTROYING must still release local state.
+     */
+    observer = g_host->windows->ui_window_observe(frame, on_window_event, watch);
+    if (observer == 0)
+        goto failed;
+    watch->window_observer = observer;
+
     menu_bar = g_host->menus->ui_menu_bar_get(frame);
     if (menu_bar == 0)
         goto failed;
+    watch->menu_bar = menu_bar;
 
-    menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
-    if (menu_bar_count < 0)
+    append_probe_index = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
+    if (append_probe_index < 0)
         goto failed;
-    append_probe_index = (uint32_t)menu_bar_count;
+
     append_probe_menu = g_host->menus->ui_menu_create(frame);
     if (append_probe_menu == 0)
         goto failed;
+    watch->menu = append_probe_menu;
+    watch->menu_bar_index = append_probe_index;
+
     if (g_host->menus->ui_menu_bar_append(menu_bar, append_probe_menu, "Temporary append ownership probe") != 1)
         goto failed;
-    append_probe_attached = 1;
-    /* Remove returns a status; the detached menu retains its existing opaque handle. */
-    append_probe_removed = g_host->menus->ui_menu_bar_remove(menu_bar, append_probe_index);
+    watch->menu_attached = 1;
+
+    /* Remove returns a status; on failure stop_watch retries against the tracked handle and index. */
+    append_probe_removed = g_host->menus->ui_menu_bar_remove(menu_bar, (uint32_t)append_probe_index);
     if (append_probe_removed != 1)
         goto failed;
-    append_probe_attached = 0;
+    watch->menu_attached = 0;
+
     if (g_host->menus->ui_menu_destroy(append_probe_menu) != 1)
         goto failed;
-    append_probe_menu = 0;
+    watch->menu = 0;
+    watch->menu_bar_index = -1;
 
     menu = g_host->menus->ui_menu_create(frame);
     if (menu == 0)
         goto failed;
-
-    watch->menu_bar = menu_bar;
     watch->menu = menu;
 
     if (g_host->menus->ui_menu_append(menu, watch->command_id, "Frame selected items",
@@ -434,16 +464,17 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
 
     menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
-    if (menu_bar_count < 0 || g_host->menus->ui_menu_bar_insert(menu_bar, (uint32_t)menu_bar_count, menu, "KUA") != 1)
+    if (menu_bar_count < 0)
+        goto failed;
+    watch->menu_bar_index = menu_bar_count;
+    if (g_host->menus->ui_menu_bar_insert(menu_bar, (uint32_t)watch->menu_bar_index, menu, "KUA") != 1)
         goto failed;
     watch->menu_attached = 1;
 
-    menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
-    if (menu_bar_count <= 0 ||
-        g_host->menus->ui_menu_bar_set_label(menu_bar, (uint32_t)(menu_bar_count - 1), "KUA View") != 1)
+    if (g_host->menus->ui_menu_bar_set_label(menu_bar, (uint32_t)watch->menu_bar_index, "KUA View") != 1)
         goto failed;
     menu_bar_title[0] = '\0';
-    if (g_host->menus->ui_menu_bar_get_label(menu_bar, (uint32_t)(menu_bar_count - 1), menu_bar_title,
+    if (g_host->menus->ui_menu_bar_get_label(menu_bar, (uint32_t)watch->menu_bar_index, menu_bar_title,
                                              (uint32_t)sizeof(menu_bar_title)) != 1 ||
         strcmp(menu_bar_title, "KUA View") != 0)
         goto failed;
@@ -453,19 +484,12 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         goto failed;
     watch->menu_binding = binding;
 
-    observer = g_host->windows->ui_window_observe(frame, on_window_event, watch);
-    if (observer == 0)
-        goto failed;
-    watch->window_observer = observer;
-
     (void)snprintf(message, sizeof(message), "selection-framing: installed KUA View menu in editor=%u frame=%llu",
                    (unsigned int)watch->editor_kind, (unsigned long long)watch->editor_frame);
     log_message(1, message);
     return;
 
 failed:
-    if (append_probe_menu != 0)
-        cleanup_append_probe_menu(menu_bar, append_probe_menu, append_probe_index, append_probe_attached);
     stop_watch(watch);
     log_message(3, "selection-framing: could not install the Frame selected items menu");
 }
