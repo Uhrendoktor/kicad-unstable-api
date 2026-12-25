@@ -1190,6 +1190,7 @@ typedef struct KUA_WindowsApi
      * @return Returns a nonzero opaque handle when a valid sizer is created and registered; returns `0` off the GUI
      * thread, for an unknown kind, an invalid box orientation, negative flex-grid dimensions/gaps, both flex-grid
      * dimensions being zero, or registration failure.
+     * @example examples/c/sizer-layout/sizer_layout.c
      */
     uint64_t (*ui_sizer_create)(uint32_t kind, int32_t orientation,
                                 int32_t rows, int32_t cols, int32_t vgap, int32_t hgap);
@@ -1209,6 +1210,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles,
      * unsupported child kinds, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a
      * cycle, negative `proportion` or `border`, or a call off the GUI thread. It never returns `0`.
+     * @example examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*ui_sizer_add)(uint64_t sizer, uint64_t child, int32_t proportion,
                             int32_t flags, int32_t border);
@@ -1223,6 +1225,7 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` after installing the sizer (also when it is already the window's root sizer); returns `-1`
      * for invalid handles, a sizer already parented or owned by another window, a sizer-tree cycle, or a sizer
      * containing a window outside the target window's descendant tree. It never returns `0`.
+     * @example examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*ui_window_set_sizer)(uint64_t window, uint64_t sizer);
     /**
@@ -1231,6 +1234,7 @@ typedef struct KUA_WindowsApi
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the native operation succeeds, `0` when wxWindow::Layout() returns false for the valid
      * window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
+     * @example examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*ui_window_layout)(uint64_t window);
     /**
@@ -1504,6 +1508,7 @@ typedef struct KUA_WindowsApi
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
      * @example examples/c/window-controls/window_controls.c
+     * @see examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
     /**
@@ -1528,6 +1533,7 @@ typedef struct KUA_WindowsApi
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
      * @example examples/c/window-controls/window_controls.c
+     * @see examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
     /**
