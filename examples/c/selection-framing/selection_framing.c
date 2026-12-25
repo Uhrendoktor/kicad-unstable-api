@@ -374,7 +374,7 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (menu_bar_count <= 0 ||
         g_host->menus->ui_menu_bar_set_label(menu_bar, (uint32_t)(menu_bar_count - 1), "KUA View") != 1)
         goto failed;
-    menu_bar_title[0] = '\\0';
+    menu_bar_title[0] = '\0';
     if (g_host->menus->ui_menu_bar_get_label(menu_bar, (uint32_t)(menu_bar_count - 1), menu_bar_title,
                                              (uint32_t)sizeof(menu_bar_title)) != 1 ||
         strcmp(menu_bar_title, "KUA View") != 0)
