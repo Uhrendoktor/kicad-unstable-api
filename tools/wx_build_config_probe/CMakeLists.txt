@@ -17,7 +17,7 @@ if(NOT KUA_WX_COMPONENTS)
 endif()
 
 list(PREPEND CMAKE_MODULE_PATH "${KUA_KICAD_CMAKE_MODULE_PATH}")
-find_package(wxWidgets REQUIRED COMPONENTS ${KUA_WX_COMPONENTS})
+find_package(wxWidgets REQUIRED MODULE COMPONENTS ${KUA_WX_COMPONENTS})
 
 if(NOT wxWidgets_INCLUDE_DIRS OR NOT wxWidgets_LIBRARIES OR NOT wxWidgets_VERSION_STRING)
     message(FATAL_ERROR "KiCad FindwxWidgets returned incomplete configuration metadata.")
