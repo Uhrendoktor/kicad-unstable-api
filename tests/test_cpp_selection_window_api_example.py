@@ -67,6 +67,7 @@ class CppSelectionWindowApiExampleTests(unittest.TestCase):
         root_cmake = CMAKE_ROOT.read_text(encoding="utf-8")
         project_cmake = CMAKE.read_text(encoding="utf-8")
         readme = (ROOT / "examples" / "README.md").read_text(encoding="utf-8")
+        example_readme = README.read_text(encoding="utf-8")
         manifest = (ROOT / "examples" / "cpp" / "selection-window-api" / "kua-plugin.toml").read_text(
             encoding="utf-8"
         )
@@ -74,6 +75,8 @@ class CppSelectionWindowApiExampleTests(unittest.TestCase):
         self.assertIn("kua_cpp_selection_window_api", project_cmake)
         self.assertIn("native/extensions/kua_cpp_selection_window_api", manifest)
         self.assertIn("selection-window-api/README.md", readme)
+        self.assertIn("## Build the C++/wxWidgets examples", readme)
+        self.assertIn("../../README.md#build-the-cwxwidgets-examples", example_readme)
 
 
 if __name__ == "__main__":
