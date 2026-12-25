@@ -128,9 +128,12 @@ class NativeWxBuildConfigTests(unittest.TestCase):
                 f"CMAKE_HOME_DIRECTORY:INTERNAL={source}\n"
                 "CMAKE_SYSTEM_NAME:STRING=Windows\n"
                 "CMAKE_GENERATOR:INTERNAL=Visual Studio 17 2022\n"
-                "CMAKE_BUILD_TYPE:STRING=Release\\n",
+                "CMAKE_BUILD_TYPE:STRING=Release\n"
+                "CMAKE_CXX_COMPILER:FILEPATH=cl.exe\n",
                 encoding="utf-8",
             )
+            compile_database = root / "compile_commands.json"
+            compile_database.write_text("[]", encoding="utf-8")
             with mock.patch.object(native.platform, "system", return_value="Windows"):
                 with self.assertRaisesRegex(native.ConfigError, "single-config Ninja"):
                     native.export_config_from_cmake(
@@ -256,7 +259,7 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), metadata)
 
     @unittest.skipUnless(shutil.which("cmake"), "CMake is required for the native wx metadata probe test")
-    def test_cmake_probe_writes_valid_metadata_from_a_native_style_finder(self) -> None:
+    def test_cmake_probe_resolves_selected_vcpkg_triplet_linkage(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             fake_kicad_cmake = root / "fake-kicad-cmake"
@@ -285,6 +288,25 @@ set_target_properties(wx_fake PROPERTIES
 )
 '''
             (fake_kicad_cmake / "FindwxWidgets.cmake").write_text(finder, encoding="utf-8")
+
+            vcpkg_root = root / "vcpkg"
+            default_triplets = vcpkg_root / "triplets"
+            default_triplets.mkdir(parents=True)
+            (default_triplets / "x64-windows.cmake").write_text(
+                "set(VCPKG_LIBRARY_LINKAGE dynamic)\n", encoding="utf-8"
+            )
+            overlay = root / "overlay-triplets"
+            overlay.mkdir()
+            # Match KiCad's custom triplet: an overlay wrapper that includes
+            # the standard x64-windows triplet from the selected Vcpkg root.
+            (overlay / "x64-windows.cmake").write_text(
+                'include("${VCPKG_ROOT_DIR}/triplets/x64-windows.cmake")\n',
+                encoding="utf-8",
+            )
+            (overlay / "x64-windows-static.cmake").write_text(
+                "set(VCPKG_LIBRARY_LINKAGE static)\n", encoding="utf-8"
+            )
+
             output = root / "wx.json"
             build = root / "build"
             command = [
@@ -295,9 +317,11 @@ set_target_properties(wx_fake PROPERTIES
                 "-DKUA_WX_METADATA_OUTPUT=" + str(output),
                 "-DKUA_WX_COMPONENTS=core;base;aui",
                 "-DKUA_WX_TEST_ALLOW_NON_WINDOWS=ON",
-                "-DBUILD_SHARED_LIBS=ON",
                 "-DVCPKG_TOOLCHAIN=ON",
                 "-DVCPKG_TARGET_TRIPLET=x64-windows",
+                "-DVCPKG_ROOT_DIR=" + str(vcpkg_root),
+                "-DVCPKG_OVERLAY_TRIPLETS=" + str(overlay),
+                "-DBUILD_SHARED_LIBS=OFF",
                 "-DCMAKE_BUILD_TYPE=Release",
             ]
             result = subprocess.run(command, capture_output=True, text=True, check=False)
@@ -305,32 +329,46 @@ set_target_properties(wx_fake PROPERTIES
             metadata = json.loads(output.read_text(encoding="utf-8"))
             self.assertEqual(metadata["version"], "3.4.0")
             self.assertEqual(metadata["port"], "msw")
+            # The selected overlay includes the base x64-windows triplet, whose
+            # explicit dynamic linkage wins over the unrelated build flag.
             self.assertTrue(metadata["shared"])
             self.assertEqual(metadata["components"], ["core", "base", "aui"])
             self.assertEqual(Path(metadata["libraries"][0]).resolve(), import_library.resolve())
 
-            # The parent build's BUILD_SHARED_LIBS flag alone is insufficient:
-            # explicitly static and custom triplets must fail closed.
-            for triplet_name in ("x64-windows-static", "custom-windows"):
-                static_build = root / f"build-{triplet_name}"
-                static_output = root / f"{triplet_name}.json"
-                static_command = list(command)
-                static_command[static_command.index("-B") + 1] = str(static_build)
-                for index, value in enumerate(static_command):
-                    if value.startswith("-DKUA_WX_METADATA_OUTPUT="):
-                        static_command[index] = "-DKUA_WX_METADATA_OUTPUT=" + str(static_output)
-                    elif value == "-DVCPKG_TARGET_TRIPLET=x64-windows":
-                        static_command[index] = "-DVCPKG_TARGET_TRIPLET=" + triplet_name
+            static_command = list(command)
+            static_build = root / "build-static"
+            static_output = root / "wx-static.json"
+            static_command[static_command.index("-B") + 1] = str(static_build)
+            static_command[static_command.index("-DBUILD_SHARED_LIBS=OFF")] = "-DBUILD_SHARED_LIBS=ON"
+            for index, value in enumerate(static_command):
+                if value.startswith("-DKUA_WX_METADATA_OUTPUT="):
+                    static_command[index] = "-DKUA_WX_METADATA_OUTPUT=" + str(static_output)
+                elif value == "-DVCPKG_TARGET_TRIPLET=x64-windows":
+                    static_command[index] = "-DVCPKG_TARGET_TRIPLET=x64-windows-static"
+            static_result = subprocess.run(
+                static_command, capture_output=True, text=True, check=False
+            )
+            self.assertEqual(
+                static_result.returncode, 0,
+                static_result.stdout + "\n" + static_result.stderr,
+            )
+            static_metadata = json.loads(static_output.read_text(encoding="utf-8"))
+            # A static triplet remains static even when BUILD_SHARED_LIBS is ON.
+            self.assertFalse(static_metadata["shared"])
 
-                static_result = subprocess.run(
-                    static_command, capture_output=True, text=True, check=False
-                )
-                self.assertEqual(
-                    static_result.returncode, 0,
-                    static_result.stdout + "\\n" + static_result.stderr,
-                )
-                static_metadata = json.loads(static_output.read_text(encoding="utf-8"))
-                self.assertFalse(static_metadata["shared"], triplet_name)
+            unknown_command = list(command)
+            unknown_command[unknown_command.index("-B") + 1] = str(root / "build-unknown")
+            for index, value in enumerate(unknown_command):
+                if value.startswith("-DKUA_WX_METADATA_OUTPUT="):
+                    unknown_command[index] = "-DKUA_WX_METADATA_OUTPUT=" + str(root / "unknown.json")
+                elif value == "-DVCPKG_TARGET_TRIPLET=x64-windows":
+                    unknown_command[index] = "-DVCPKG_TARGET_TRIPLET=custom-windows"
+            unknown_result = subprocess.run(
+                unknown_command, capture_output=True, text=True, check=False
+            )
+            self.assertNotEqual(unknown_result.returncode, 0)
+            self.assertIn("Could not resolve selected Vcpkg triplet", unknown_result.stderr)
+
 
 
 if __name__ == "__main__":

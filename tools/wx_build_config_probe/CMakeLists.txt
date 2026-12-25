@@ -134,19 +134,72 @@ if(CMAKE_BUILD_TYPE STREQUAL "Debug")
     set(_debug true)
 endif()
 
-# KiCad's finder normally signals shared wx through WXUSINGDLL or a *_dll
-# library directory. Its vcpkg branch intentionally uses the generic lib path.
-# Recognize only the standard dynamic Windows triplets; static or custom
-# triplets remain false unless the finder provides an independent positive signal.
-set(_shared false)
+# The native KiCad finder signals DLL linkage through WXUSINGDLL or a *_dll
+# library directory when it can identify that layout directly. Vcpkg uses a
+# generic lib path, so read the selected triplet and its include chain instead
+# of guessing from BUILD_SHARED_LIBS or the triplet name.
+set(_shared_signal false)
 if("WXUSINGDLL" IN_LIST wxWidgets_DEFINITIONS)
-    set(_shared true)
+    set(_shared_signal true)
 elseif(DEFINED WX_LIB_DIR AND WX_LIB_DIR MATCHES "[dD][lL][lL]")
-    set(_shared true)
-elseif(VCPKG_TOOLCHAIN)
-    if(VCPKG_TARGET_TRIPLET MATCHES "^(x64|x86|arm64|arm64ec)-windows$")
-        set(_shared true)
+    set(_shared_signal true)
+endif()
+
+set(_shared false)
+if(VCPKG_TOOLCHAIN)
+    if(NOT VCPKG_TARGET_TRIPLET)
+        message(FATAL_ERROR "Vcpkg wx linkage cannot be determined without VCPKG_TARGET_TRIPLET.")
     endif()
+
+    if(NOT VCPKG_ROOT_DIR AND VCPKG_ROOT)
+        set(VCPKG_ROOT_DIR "${VCPKG_ROOT}")
+    endif()
+
+    set(_triplet_file "")
+    foreach(_overlay_dir IN LISTS VCPKG_OVERLAY_TRIPLETS)
+        if(EXISTS "${_overlay_dir}/${VCPKG_TARGET_TRIPLET}.cmake")
+            set(_triplet_file "${_overlay_dir}/${VCPKG_TARGET_TRIPLET}.cmake")
+            break()
+        endif()
+    endforeach()
+
+    if(NOT _triplet_file AND VCPKG_ROOT_DIR)
+        foreach(_triplet_dir IN ITEMS
+                "${VCPKG_ROOT_DIR}/triplets"
+                "${VCPKG_ROOT_DIR}/triplets/community")
+            if(EXISTS "${_triplet_dir}/${VCPKG_TARGET_TRIPLET}.cmake")
+                set(_triplet_file "${_triplet_dir}/${VCPKG_TARGET_TRIPLET}.cmake")
+                break()
+            endif()
+        endforeach()
+    endif()
+
+    if(NOT _triplet_file)
+        message(FATAL_ERROR
+            "Could not resolve selected Vcpkg triplet '${VCPKG_TARGET_TRIPLET}' from its overlays or Vcpkg root.")
+    endif()
+
+    # Clear inherited/cache values so only the selected triplet's assignments
+    # (including an explicitly included base triplet) determine linkage.
+    unset(VCPKG_LIBRARY_LINKAGE)
+    unset(VCPKG_LIBRARY_LINKAGE CACHE)
+    include("${_triplet_file}")
+
+    if(VCPKG_LIBRARY_LINKAGE STREQUAL "dynamic")
+        set(_shared true)
+    elseif(VCPKG_LIBRARY_LINKAGE STREQUAL "static")
+        set(_shared false)
+    else()
+        message(FATAL_ERROR
+            "Selected Vcpkg triplet '${VCPKG_TARGET_TRIPLET}' did not set VCPKG_LIBRARY_LINKAGE to dynamic or static.")
+    endif()
+
+    if(_shared_signal AND NOT _shared)
+        message(FATAL_ERROR
+            "KiCad's wx finder indicates DLL linkage but the selected Vcpkg triplet declares static linkage.")
+    endif()
+elseif(_shared_signal)
+    set(_shared true)
 endif()
 
 set(_definitions ${wxWidgets_DEFINITIONS})
