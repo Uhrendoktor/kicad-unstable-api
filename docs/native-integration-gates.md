@@ -2,7 +2,7 @@
 
 **Status:** supervisor integration index, refreshed 2026-12-25 14:25 CET after the latest PR #195 owner push. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `9a96bdfae7e0d0cd74cba24f728ecefef47f9024` (2026-12-25 12:50 UTC). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `1a0763bddd488fa0332ab6ac7aa5f86c72b70826` (2026-12-25 12:56 UTC). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
