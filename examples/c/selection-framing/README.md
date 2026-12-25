@@ -10,7 +10,8 @@ The sample:
 
 - uses copied selection identity values and opaque frame/menu/observer handles;
 - verifies the original command's menu-item snapshot, then demonstrates indexed item insertion,
-  check/enable state, bounded label read-back, separators and an owned submenu;
+  check/enable state, bounded label read-back, separators, temporary item deletion and indexed submenu insertion;
+- inserts the KUA menu-bar entry at the current end index, exercising native indexed insertion without changing its visible order;
 - changes and reads back the attached menu-bar title through bounded UTF-8 output;
 - requires all selected items to belong to the same root document and active
   Eeschema sheet instance (PCB uses an empty sheet path);
@@ -20,6 +21,8 @@ The sample:
   view operation;
 - removes its menu binding and detaches/destroys its menu on editor reset, and
   forgets frame-scoped state when the primary editor frame begins destruction.
+
+The example inserts a temporary command item and immediately deletes it, so the delete operation is covered without leaving an extra visible entry. The submenu is inserted at the current item count and the menu-bar entry is inserted at the current menu count, preserving append order while demonstrating indexed ownership transfer.
 
 The menu snapshot is read-only and describes the extension-owned command
 after creation; it does not expose a native `wxMenuItem*` or submenu pointer.

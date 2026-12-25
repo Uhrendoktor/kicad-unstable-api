@@ -101,6 +101,7 @@ static int add_menu_api_examples(SelectionFocusWatch* watch)
     int32_t check_command_id;
     int32_t submenu_command_id;
     int32_t submenu_item_id;
+    int32_t delete_command_id;
     char item_label[64] = {0};
     uint64_t submenu;
 
@@ -133,6 +134,13 @@ static int add_menu_api_examples(SelectionFocusWatch* watch)
         g_host->menus->ui_menu_append_separator(watch->menu) != 1)
         return 0;
 
+    delete_command_id = watch->command_id + 0x103;
+    if (g_host->menus->ui_menu_append(watch->menu, delete_command_id, "Temporary example item",
+                                      "Inserted and removed to demonstrate native item deletion",
+                                      KUA_UI_MENU_NORMAL) != 1 ||
+        g_host->menus->ui_menu_delete(watch->menu, delete_command_id) != 1)
+        return 0;
+
     submenu = g_host->menus->ui_menu_create(watch->editor_frame);
     if (submenu == 0)
         return 0;
@@ -143,10 +151,14 @@ static int add_menu_api_examples(SelectionFocusWatch* watch)
         return 0;
     }
 
-    if (g_host->menus->ui_menu_append_submenu(watch->menu, submenu, submenu_item_id, "More",
-                                              "Additional example commands") != 1) {
-        (void)g_host->menus->ui_menu_destroy(submenu);
-        return 0;
+    {
+        const int32_t submenu_index = g_host->menus->ui_menu_get_item_count(watch->menu);
+        if (submenu_index < 0 ||
+            g_host->menus->ui_menu_insert_submenu(watch->menu, (uint32_t)submenu_index, submenu, submenu_item_id,
+                                                  "More", "Additional example commands") != 1) {
+            (void)g_host->menus->ui_menu_destroy(submenu);
+            return 0;
+        }
     }
 
     return 1;
@@ -264,15 +276,15 @@ static int initialize(const KUA_HostApi* host)
 
     if (!host->core || !host->core->log || !host->windows || !host->windows->ui_window_observe ||
         !host->windows->ui_window_unobserve || !host->menus || !host->menus->ui_menu_bar_get ||
-        !host->menus->ui_menu_create || !host->menus->ui_menu_append || !host->menus->ui_menu_bar_append ||
+        !host->menus->ui_menu_create || !host->menus->ui_menu_append || !host->menus->ui_menu_bar_insert ||
         !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
         !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
-        !host->menus->ui_menu_unbind || !host->menus->ui_menu_get_item_count ||
+        !host->menus->ui_menu_unbind || !host->menus->ui_menu_delete || !host->menus->ui_menu_get_item_count ||
         !host->menus->ui_menu_get_item_details || !host->menus->ui_menu_insert ||
         !host->menus->ui_menu_insert_separator || !host->menus->ui_menu_append_separator ||
         !host->menus->ui_menu_enable || !host->menus->ui_menu_is_enabled || !host->menus->ui_menu_check ||
         !host->menus->ui_menu_is_checked || !host->menus->ui_menu_set_label || !host->menus->ui_menu_get_label ||
-        !host->menus->ui_menu_append_submenu || !host->menus->ui_menu_bar_set_label ||
+        !host->menus->ui_menu_insert_submenu || !host->menus->ui_menu_bar_set_label ||
         !host->menus->ui_menu_bar_get_label || !host->editor || !host->editor->ui_selection_get_count ||
         !host->editor->ui_selection_get_item_identity || !host->editor->ui_document_focus_item ||
         !host->editor->ui_document_focus_items) {
@@ -366,7 +378,9 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     if (!add_menu_api_examples(watch))
         goto failed;
 
-    if (g_host->menus->ui_menu_bar_append(menu_bar, menu, "KUA") != 1)
+    menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
+    if (menu_bar_count < 0 ||
+        g_host->menus->ui_menu_bar_insert(menu_bar, (uint32_t)menu_bar_count, menu, "KUA") != 1)
         goto failed;
     watch->menu_attached = 1;
 
