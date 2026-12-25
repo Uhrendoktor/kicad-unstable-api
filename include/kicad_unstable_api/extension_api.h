@@ -918,21 +918,24 @@ typedef struct KUA_EditorApi
                                        const char* const* item_uuids, uint32_t item_count, double margin_fraction);
     /**
      * @brief Copy the native runtime class name for a UUID-resolved document item.
-     * @details Resolves the item in the live board or active schematic screen and returns only its copied class name.
-     * Eeschema requires the exact full KIID path of the currently displayed sheet instance; PCB Editor requires an
-     * empty sheet_path. The function does not change selection, the active view or document-modified state. A null
-     * buffer with zero capacity is a valid length query; a supplied buffer is NUL-terminated and truncated to capacity
-     * minus one. No native item pointer or class object crosses the C ABI.
+     * @details Resolves the item in the live board or in the native SCH_SCREEN reached by the supplied full
+     * Eeschema sheet-instance path beneath the active root schematic. The requested sheet need not be the currently
+     * displayed sheet; distinct paths remain independently addressable when they share one screen
+     * (SCH_SCREEN). PCB Editor requires an empty sheet_path. The function does not switch sheets or change selection,
+     * view or document-modified state. A null buffer with zero capacity is a valid length query; a supplied buffer is
+     * NUL-terminated and truncated to capacity minus one. No native item pointer or class object crosses the C ABI.
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
      * @param document_uuid Root schematic/board UUID returned by ui_document_get_identity().
-     * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
-     * @param item_uuid KIID of an item in the supplied document and active sheet.
+     * @param sheet_path Full KIID path of any loaded sheet instance beneath the active Eeschema root; pass an empty
+     * string in PCB Editor.
+     * @param item_uuid KIID of an item on the sheet instance identified by sheet_path, or on the PCB board.
      * @param buffer Optional UTF-8 output buffer; pass null only when capacity is zero.
      * @param capacity Output buffer capacity in bytes, including the terminating NUL.
      * @return Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length
      * query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns 0 when a well-formed
-     * UUID is not found in the active document/sheet, without modifying the buffer. Returns -1 for invalid
-     * arguments/UUID/buffer, a mismatched document or sheet, an unavailable frame, or a calling-thread violation.
+     * UUID is not found on the supplied sheet path, without modifying the buffer. Returns -1 for invalid
+     * arguments/UUID/buffer, a mismatched document, a malformed or non-existent sheet path beneath that root,
+     * an unavailable frame, or a calling-thread violation.
      */
     int32_t (*ui_document_get_item_class)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                           const char* item_uuid, char* buffer, uint32_t capacity);
@@ -975,9 +978,12 @@ typedef struct KUA_EditorApi
                                         uint32_t action_group_capacity);
     /**
      * @brief Copy one native document item's bounding box by UUID, independent of selection.
-     * @details Resolves item_uuid within the active document and sheet identified by document_uuid and sheet_path.
-     * The function returns only scalar world-space IU values; it never exposes or retains a KiCad item pointer and
-     * does not change selection, viewport, document content or undo state. A found item returns 1 even when its
+     * @details Resolves item_uuid within the active document and the native SCH_SCREEN reached by the supplied
+     * full Eeschema sheet-instance path beneath the active root schematic. The requested sheet need not be the
+     * currently displayed sheet; distinct paths remain independently addressable when they share one screen
+     * (SCH_SCREEN). PCB Editor requires an empty sheet_path. The function returns only scalar world-space IU values; it
+     * never exposes or retains a KiCad item pointer and does not switch sheets or change selection, viewport, document
+     * content or undo state. A found item returns 1 even when its
      * native BOX2I is not initialized: has_bounds is then 0 and all four coordinates are written as zero. When
      * geometry is available, has_bounds is 1 and the four coordinates are copied from GetBoundingBox(). A
      * well-formed UUID not found in the active scope returns 0 without modifying any output. The output ranges must
@@ -985,17 +991,18 @@ typedef struct KUA_EditorApi
      * thread.
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
      * @param document_uuid Root schematic or board UUID for the document being queried.
-     * @param sheet_path Full active Eeschema sheet-instance path, or an empty string for PCB Editor.
-     * @param item_uuid Native item's KIID string to resolve within the active document/sheet.
+     * @param sheet_path Full KIID path of any loaded sheet instance beneath the active Eeschema root, or an empty
+     * string for PCB Editor.
+     * @param item_uuid Native item's KIID string to resolve on the supplied sheet instance or PCB board.
      * @param has_bounds Receives 1 when the item has an initialized native bounding box, otherwise 0.
      * @param left Receives the native bounding-box left edge in world-space IU, or zero when has_bounds is 0.
      * @param top Receives the native bounding-box top edge in world-space IU, or zero when has_bounds is 0.
      * @param right Receives the native bounding-box right edge in world-space IU, or zero when has_bounds is 0.
      * @param bottom Receives the native bounding-box bottom edge in world-space IU, or zero when has_bounds is 0.
-     * @return Returns 1 when a well-formed UUID resolves in the matching active document/sheet, writing
+     * @return Returns 1 when a well-formed UUID resolves in the matching document and supplied sheet path, writing
      * has_bounds and all four world-space IU coordinates; a missing/uninitialized BOX2I is represented by
      * has_bounds=0 and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs.
-     * Returns -1 for null/invalid arguments, malformed UUID, foreign document/sheet, invalid frame, overlapping
+     * Returns -1 for null/invalid arguments, malformed UUID, foreign document or sheet path, invalid frame, overlapping
      * output storage, or a calling-thread violation; no output is modified on error.
      * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
@@ -1006,10 +1013,10 @@ typedef struct KUA_EditorApi
      * @brief Count the full Eeschema sheet-instance paths beneath the active root schematic.
      * @details Reconstructs the flattened path snapshot from native SCH_SCREEN/SCH_SHEET instance records. It visits
      * child sheet symbols in KiCad's SCH_SCREEN::GetSheets() X/Y/UUID order and sorts by native page-number ordering,
-     * preserving distinct paths when several sheet instances share one SCH_SCREEN. Internal SCHEMATIC::Hierarchy()
-     * and SCH_SHEET_LIST methods are not exported across the KIFACE boundary and are not called. This is a read-only
-     * snapshot: it does not switch the active sheet or modify document, view or selection state. The root document
-     * UUID must match the active schematic. Eeschema only; PCB Editor returns -1.
+     * preserving distinct paths when several sheet instances share one screen (SCH_SCREEN). Internal
+     * SCHEMATIC::Hierarchy() and SCH_SHEET_LIST methods are not exported across the KIFACE boundary and are not called.
+     * This is a read-only snapshot: it does not switch the active sheet or modify document, view or selection state.
+     * The root document UUID must match the active schematic. Eeschema only; PCB Editor returns -1.
      * @param editor_frame Live primary Eeschema frame handle.
      * @param document_uuid Root schematic UUID returned by ui_document_get_identity.
      * @param count Required output pointer receiving the number of full sheet-instance paths; untouched on error.
