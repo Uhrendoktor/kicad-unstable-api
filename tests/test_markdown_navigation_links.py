@@ -1,4 +1,4 @@
-"""Keep the project and documentation navigation indexes free of broken local links."""
+"""Keep central documentation pages and operator guides free of broken local links."""
 
 from __future__ import annotations
 
@@ -9,11 +9,12 @@ from urllib.parse import unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[1]
-NAVIGATION_PAGES = (
+LINK_AUDIT_PAGES = (
     Path("README.md"),
     Path("docs/README.md"),
     Path("docs/native-integration-gates.md"),
     Path("docs/api/README.md"),
+    Path("docs/platform-loader.md"),
 )
 MARKDOWN_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(\s*(?:<([^>]+)>|([^\s)]+))")
 
@@ -29,9 +30,9 @@ def local_markdown_targets(markdown: str):
 
 
 class MarkdownNavigationLinkTests(unittest.TestCase):
-    def test_project_and_documentation_indexes_have_valid_local_targets(self) -> None:
+    def test_selected_documentation_pages_have_valid_local_targets(self) -> None:
         root = ROOT.resolve()
-        for source in NAVIGATION_PAGES:
+        for source in LINK_AUDIT_PAGES:
             markdown = (ROOT / source).read_text(encoding="utf-8")
             for target, relative_path in local_markdown_targets(markdown):
                 with self.subTest(source=source.as_posix(), target=target):
