@@ -145,38 +145,55 @@ class ApiDocumentationTests(unittest.TestCase):
         self.assertIn(f"**Current surface:** {count} capability operations", reference)
         self.assertIn(f"documentation inventory covers {count} capability operations", guide.lower())
 
-    def test_new_document_and_canvas_operations_link_buildable_examples(self) -> None:
+    def test_c_examples_link_every_operation_they_demonstrate(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
+        cmake = (ROOT / "examples" / "c" / "CMakeLists.txt").read_text(encoding="utf-8")
         examples = {
-            ("KUA_EditorApi", "ui_document_get_item_bounds"): (
-                "examples/c/selection-identity-inspector/selection_identity_inspector.c",
-            ),
-            ("KUA_GraphicsApi", "ui_canvas_query_unique_item_candidate"): (
-                "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
-            ),
-            ("KUA_EditorApi", "ui_action_get_count"): (
-                "examples/c/action-inventory/action_inventory.c",
-            ),
-            ("KUA_EditorApi", "ui_action_get_descriptor"): (
-                "examples/c/action-inventory/action_inventory.c",
-            ),
-            ("KUA_EditorApi", "ui_schematic_get_sheet_path_count"): (
-                "examples/c/schematic-sheet-paths/sheet_paths.c",
-            ),
-            ("KUA_EditorApi", "ui_schematic_get_sheet_path_at"): (
-                "examples/c/schematic-sheet-paths/sheet_paths.c",
-            ),
+            ("KUA_CoreApi", "log"): "examples/c/action-inventory/action_inventory.c",
+            ("KUA_EditorApi", "ui_action_get_count"): "examples/c/action-inventory/action_inventory.c",
+            ("KUA_EditorApi", "ui_action_get_descriptor"): "examples/c/action-inventory/action_inventory.c",
+            ("KUA_GraphicsApi", "ui_canvas_input_unsubscribe"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
+            ("KUA_WindowsApi", "ui_window_unobserve"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
+            ("KUA_GraphicsApi", "ui_canvas_query_unique_item_candidate"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
+            ("KUA_WindowsApi", "ui_window_observe"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
+            ("KUA_GraphicsApi", "ui_canvas_input_subscribe"): "examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c",
+            ("KUA_WindowsApi", "ui_window_get_class_name"): "examples/c/capability_extension.c",
+            ("KUA_EditorApi", "ui_document_get_identity"): "examples/c/schematic-sheet-paths/sheet_paths.c",
+            ("KUA_EditorApi", "ui_schematic_get_sheet_path_count"): "examples/c/schematic-sheet-paths/sheet_paths.c",
+            ("KUA_EditorApi", "ui_schematic_get_sheet_path_at"): "examples/c/schematic-sheet-paths/sheet_paths.c",
+            ("KUA_MenusApi", "ui_menu_bar_get_menu_count"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_bar_get_menu"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_bar_remove"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_destroy"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_unbind"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_EditorApi", "ui_selection_get_count"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_EditorApi", "ui_selection_get_item_identity"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_EditorApi", "ui_document_focus_items"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_bar_get"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_create"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_append"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_bar_append"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_MenusApi", "ui_menu_bind"): "examples/c/selection-framing/selection_framing.c",
+            ("KUA_EditorApi", "ui_selection_unobserve"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
+            ("KUA_EditorApi", "ui_selection_get_item_bounds"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
+            ("KUA_EditorApi", "ui_document_get_item_bounds"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
+            ("KUA_EditorApi", "ui_selection_observe"): "examples/c/selection-identity-inspector/selection_identity_inspector.c",
         }
-        for (table, field), (example_path,) in examples.items():
+        for (table, field), example_path in examples.items():
             body = typedef_struct_body(source, table)
             declaration = next((match for match in FUNCTION_RE.finditer(body) if match.group(1) == field), None)
             self.assertIsNotNone(declaration, f"Missing {table}.{field}")
             comment = preceding_doxygen_comment(body, declaration.start())
             example = ROOT / example_path
+            parts = Path(example_path).parts
             with self.subTest(operation=field):
                 self.assertIn(f"@example {example_path}", comment)
                 self.assertTrue(example.is_file())
-                self.assertIn(field, example.read_text(encoding="utf-8"))
+                self.assertRegex(example.read_text(encoding="utf-8"), rf"\\b{re.escape(field)}\\s*\\(")
+                if len(parts) == 3:
+                    self.assertIn(f"SOURCES {parts[-1]}", cmake)
+                else:
+                    self.assertIn(f"add_subdirectory({parts[2]})", cmake)
 
     def test_c_examples_use_fixed_capability_context_and_are_built(self) -> None:
         cmake = (ROOT / "examples" / "c" / "CMakeLists.txt").read_text(encoding="utf-8")
