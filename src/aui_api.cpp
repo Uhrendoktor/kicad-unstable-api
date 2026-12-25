@@ -435,7 +435,21 @@ int32_t ui_aui_pane_apply_preset(uint64_t manager_handle, uint64_t window_handle
     switch (preset)
     {
     case KUA_AUI_PANE_PRESET_DEFAULT:
-        pane->DefaultPane();
+        // wxWidgets 3.4 adds a center-pane position invariant to IsValid().
+        // DefaultPane() validates a copy and therefore rejects a center pane
+        // normalized to a nonzero position by wxAuiManager::Update(). Apply
+        // the same additive default flags through their public setters so the
+        // existing dock coordinates and unrelated pane state are preserved.
+        pane->TopDockable()
+             .BottomDockable()
+             .LeftDockable()
+             .RightDockable()
+             .Floatable()
+             .Movable()
+             .Resizable()
+             .CaptionVisible()
+             .PaneBorder()
+             .CloseButton();
         break;
     case KUA_AUI_PANE_PRESET_TOOLBAR:
         pane->ToolbarPane();
