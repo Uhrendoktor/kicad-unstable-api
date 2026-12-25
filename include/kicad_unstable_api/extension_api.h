@@ -873,6 +873,7 @@ typedef struct KUA_EditorApi
      * @return Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found,
      * and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable
      * editor view, or a calling-thread violation.
+     * @example examples/cpp/wx_panel_extension.cpp
      */
     int32_t (*ui_selection_set_item_selected)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                               const char* item_uuid, int32_t selected);
@@ -889,6 +890,7 @@ typedef struct KUA_EditorApi
      * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
      * @return Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched
      * document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation.
+     * @example examples/cpp/wx_panel_extension.cpp
      */
     int32_t (*ui_selection_clear)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path);
     /**
@@ -902,6 +904,7 @@ typedef struct KUA_EditorApi
      * @return Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary
      * Eeschema frame; repeated calls in that project return the same handle. Returns 0 for PCB Editor,
      * invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread.
+     * @example examples/cpp/wx_panel_extension.cpp
      */
     uint64_t (*ui_symbol_editor_open)(uint64_t eeschema_frame);
     /**
@@ -1114,6 +1117,7 @@ typedef struct KUA_WindowsApi
      * KUA.
      * @return Nonzero opaque handle on success; zero for an unknown/foreign
      * window, a stale pointer, or a call from the wrong thread.
+     * @example examples/cpp/wx_panel_extension.cpp
      */
     uint64_t (*ui_window_get_handle)(void* borrowed_native_window);
     /**
