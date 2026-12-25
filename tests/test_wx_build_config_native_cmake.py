@@ -245,6 +245,29 @@ set_target_properties(wx_fake PROPERTIES IMPORTED_IMPLIB_RELEASE "{import_librar
             self.assertEqual(metadata["components"], ["core", "base", "aui"])
             self.assertEqual(Path(metadata["libraries"][0]).resolve(), import_library.resolve())
 
+            # The parent build's BUILD_SHARED_LIBS flag alone is insufficient:
+            # explicitly static and custom triplets must fail closed.
+            for triplet_name in ("x64-windows-static", "custom-windows"):
+                static_build = root / f"build-{triplet_name}"
+                static_output = root / f"{triplet_name}.json"
+                static_command = list(command)
+                static_command[static_command.index("-B") + 1] = str(static_build)
+                for index, value in enumerate(static_command):
+                    if value.startswith("-DKUA_WX_METADATA_OUTPUT="):
+                        static_command[index] = "-DKUA_WX_METADATA_OUTPUT=" + str(static_output)
+                    elif value == "-DVCPKG_TARGET_TRIPLET=x64-windows":
+                        static_command[index] = "-DVCPKG_TARGET_TRIPLET=" + triplet_name
+
+                static_result = subprocess.run(
+                    static_command, capture_output=True, text=True, check=False
+                )
+                self.assertEqual(
+                    static_result.returncode, 0,
+                    static_result.stdout + "\\n" + static_result.stderr,
+                )
+                static_metadata = json.loads(static_output.read_text(encoding="utf-8"))
+                self.assertFalse(static_metadata["shared"], triplet_name)
+
 
 if __name__ == "__main__":
     unittest.main()
