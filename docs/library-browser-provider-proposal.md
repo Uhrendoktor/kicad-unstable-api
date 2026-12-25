@@ -225,3 +225,34 @@ The exported `LIBRARY_MANAGER_ADAPTER` is documented as the interface used by Ki
 The current master adds useful library-table management and configured-`LIB_ID` placement operations, but does not change the provider gap. KiCad still needs to own the authoritative provider registry, chooser/search/tree presentation, preview and action lifecycle, and multi-provider/project/editor cleanup contract. KUA can bridge that service through opaque handles and copied values once a supported native contract exists; it must not pretend that editing a library-table row or implementing an IO plugin is equivalent to registering a third-party browser provider.
 
 No KUA provider API, runtime behavior, source pin or root checklist item changes in this audit.
+
+
+## 9. Current KiCad master re-verification — d51e9b (2026-12-25)
+
+The previous library-browser source audit ended at **0ddb26684c89ade26b0667bcb0920ddc01bd20d7**. Current KiCad source mirror master is **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**. The accepted production/runtime source pin used by KUA exact-source validation remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The upstream compare from 0ddb266 to d51e9b is **three commits / 33 changed paths**: tuning-pattern generator cleanup in PCB transactions, field URL resolution in UI/property presentation, and the PCB via-stack generator's member requirement. **None of the changed paths touches the native library-browser/provider boundary.** Specifically unchanged are:
+
+- `include/lib_tree_item.h`, `include/lib_tree_model_adapter.h`, `include/widgets/lib_tree.h`, and `common/lib_tree_model_adapter.cpp`;
+- `common/api/api_handler_libraries.cpp` and `api/proto/common/commands/library_commands.proto`;
+- the Eeschema symbol chooser/tree/preview implementation sources and their CMake source-list entries;
+- the common design-block chooser/tree adapter and the PCB footprint chooser/tree source-list entries.
+
+### 9.1 Library API handler registration remains unchanged
+
+Current `API_HANDLER_LIBRARIES` registration still includes `GetLibraryItems`, `GetLibraryStatuses`, `ReloadLibrary` and `GetItemsFromLibrary`; the `DESIGN_BLOCK` dispatcher additionally registers `LoadAllLibraries`, `GetLibraryTable`, `AddLibraryTableEntry`, `UpdateLibraryTableEntry`, `DeleteLibraryTableEntry` and `CreateLibrary`.
+
+The protobuf file still declares a `SearchLibraries` message, but current `api_handler_libraries.cpp` has **no `registerHandler<SearchLibraries>`** and no corresponding handler implementation. A message declaration alone is not a callable native command.
+
+The table-management operations still modify KiCad's configured global/project library-table rows, save those tables and reload their configured scopes. The existing `GetLibraryItems` / `GetItemsFromLibrary` routes still query/load content through KiCad's configured native library adapters. They do not accept extension-owned result records or register an arbitrary provider with the native tree/chooser.
+
+### 9.2 Export and provider-lifetime boundary remains unchanged
+
+- `LIB_TREE_ITEM` remains explicitly `APIEXPORT`, but is a native C++ metadata mix-in whose virtual methods expose `LIB_ID`, `wxString`, `std::map` and `std::vector<SEARCH_TERM>`. It does not own registration, model lifetime or provider unregistration.
+- `LIB_TREE_MODEL_ADAPTER`, `LIB_TREE`, `PANEL_SYMBOL_CHOOSER`, `SYMBOL_TREE_MODEL_ADAPTER`, `PANEL_FOOTPRINT_CHOOSER` and the design-block tree/chooser remain implementation classes without an extension-facing provider callback table.
+- KiCad's hidden C++ visibility and the placement of these implementations in `common` or editor KIFACE targets continue to make a source header insufficient evidence of an independently loadable extension ABI.
+- The separate exported footprint preview base remains a native C++ preview seam, not a generic provider registration route. The current delta introduces no additional preview/provider factory.
+
+The earlier recommendation is unchanged: KiCad must own the authoritative provider registry, search/tree presentation, preview and action lifecycle, and multi-provider/project/editor cleanup. KUA may bridge that service through opaque handles and copied values only after a stable KiCad-owned provider contract exists. Do not equate native library-table CRUD, native IO-format plugins or configured-`LIB_ID` placement with plugin-supplied browser-provider registration.
+
+This is source-only re-verification. It does not change the accepted production pin, KUA ABI/runtime, or root #3 / consumer #31 acceptance state. The native library-browser/provider capability remains unimplemented; no claim is made that KUA has built or live-tested KiCad master `d51e9b`.
