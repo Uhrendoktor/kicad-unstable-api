@@ -102,6 +102,25 @@ def make_editor_log(editor: str, kind: int) -> str:
         f"shutdown|editor={kind}|attached_stale=-1|detached_stale=-1|"
         "property_grid_event_owner_cleanup=1|submenu_stale=-1|selection_observer_cleanup=1",
     ]
+    for lifecycle_kind in ((1, 3) if editor == "eeschema" else (kind,)):
+        records.extend([
+            f"cpp-wx-panel-created|editor={lifecycle_kind}|parent=1|panel=1|button=1|button_clicks=1|handler_bound=1",
+            f"cpp-wx-button-clicked|editor={lifecycle_kind}|clicks=1|label_updated=1",
+            f"cpp-wx-parent-destroyed|editor={lifecycle_kind}|borrowed_parent_stale=1|"
+            "parent_handler_revoked=1|panel_handler_revoked=1|button_handler_revoked=1|"
+            "panel_destroy_seen=1|state_removed=1",
+        ])
+    records.append(
+        f"cpp-wx-shutdown-fallback-probe|editor={kind}|probe_panels_before=1|"
+        "parent_handler_revoked=1|panel_handler_revoked=1|button_handler_revoked=1|"
+        "panel_destroy_requested=1|panel_destroyed=1|borrowed_parent_alive=1|"
+        "borrowed_parent_alive_after=1|state_removed=1|poll_attempts=1"
+    )
+    records.append(
+        "cpp-wx-shutdown|editor=0|active_panels_before_shutdown=0|active_panels_after_shutdown=0|"
+        "parent_handlers_revoked=0|panel_handlers_revoked=0|button_handlers_revoked=0|"
+        "panels_destroy_requested=0"
+    )
     return "\n".join(records) + "\n"
 
 
@@ -126,6 +145,94 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+    def test_accepts_cpp_wx_parent_and_shutdown_lifecycle(self) -> None:
+        results = validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+        self.assertTrue(any("C++ wxWidgets borrowed-parent teardown" in line for line in results))
+        self.assertTrue(any("C++ wxWidgets extension shutdown" in line for line in results))
+        self.assertTrue(any("C++ wxWidgets live shutdown fallback probe" in line for line in results))
+
+    def test_rejects_cpp_wx_parent_handle_that_is_not_stale(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "borrowed_parent_stale=1", "borrowed_parent_stale=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "borrowed_parent_stale=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_parent_that_did_not_observe_panel_destruction(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "panel_destroy_seen=1", "panel_destroy_seen=0", 1
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "panel_destroy_seen=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_parent_that_did_not_revoke_its_destroy_handler(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "parent_handler_revoked=1", "parent_handler_revoked=0", 1
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "parent_handler_revoked=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_parent_that_did_not_revoke_child_handlers(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "button_handler_revoked=1", "button_handler_revoked=0", 1
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "button_handler_revoked=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_missing_cpp_wx_shutdown_fallback_probe(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "cpp-wx-shutdown-fallback-probe|editor=2|probe_panels_before=1|",
+            "cpp-wx-shutdown-fallback-missing|editor=2|probe_panels_before=1|",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "shutdown-fallback cleanup probe"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_shutdown_fallback_when_destroy_was_not_accepted(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "panel_destroy_requested=1", "panel_destroy_requested=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "panel_destroy_requested=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_shutdown_fallback_before_deferred_destroy_completed(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "panel_destroyed=1", "panel_destroyed=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "panel_destroyed=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_fallback_when_borrowed_parent_dies_before_child(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "borrowed_parent_alive_after=1", "borrowed_parent_alive_after=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "borrowed_parent_alive_after=1"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_shutdown_with_live_panels(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "active_panels_before_shutdown=0", "active_panels_before_shutdown=1"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "active_panels_before_shutdown=0"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
