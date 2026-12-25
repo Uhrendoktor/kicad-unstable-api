@@ -645,7 +645,7 @@ change was made to address the transient 503. Post-merge main run
 passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source and standalone
 formatting jobs skipped by the docs/test-only scope.
 
-This audit remains consumer scope #31 section 2, not a root #3 capability
+This audit remains consumer scope #31 section 7, not a root #3 capability
 gate. It adds no KUA operation/ABI/runtime and changes no root or consumer
 acceptance checkbox. Current main is
 `815cf276368de17b5817e23595b93bf0308033fb`.
@@ -671,7 +671,7 @@ Current main after the refresh is
 `978536ff881356981b790ea0026b462138f4e5a2`. Open owner implementation
 comparisons were refreshed as #195 36/59, #201 62/60, #223 1/39, #138
 32/147, #145 3/143 and #139 85/147 (ahead/behind). The library-browser
-provider requirement remains consumer scope #31 section 2, not a root #3
+provider requirement remains consumer scope #31 section 7, not a root #3
 capability operation.
 
 
@@ -838,3 +838,106 @@ for every public C and C++ declaration remains open in Issue #117.
 Root issue #3 remains **67/75 checked (8 open)**; consumer issue #31 remains
 **33/59 checked (26 open)**. These documentation/test-only merges change no
 native capability or acceptance checkbox.
+
+
+## Lifecycle descriptor examples and library-provider history reference correction — 2026-12-25
+
+PR [#319](https://github.com/Uhrendoktor/kicad-unstable-api/pull/319)
+merged its index refresh against main `f7d180b`, recording PRs #314–#316,
+refreshing the six owner-controlled PR divergence counts and correcting the
+current library-browser status row and source-proposal link to consumer issue
+#31 section 7. The preview-renderer link remains correctly at section 2.
+Two older validation-history paragraphs in the #306 audit and #307 index
+refresh still contained the wrong section number; those historical references
+are corrected in this update as well.
+
+PR [#320](https://github.com/Uhrendoktor/kicad-unstable-api/pull/320)
+merged as
+[`24b7fff`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/24b7fff3858145cda224371a2d4b4a311615cb4f).
+It adds buildable-example links to the four `KUA_ExtensionApi` lifecycle
+callback fields (initialize, editor-window-created, editor-reset and shutdown)
+and a regression test for callback names, return types, parameter ordering,
+Doxygen contracts, example implementation and CMake registration. It changes
+documentation and tests only; no ABI layout or runtime code changed. Final
+PR-event run
+[#51862363505](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51862363505)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51862554702](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51862554702)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+smoke and standalone formatting skipped for this docs/test-only change.
+
+The current integration index baseline and owner-PR divergence counts are
+refreshed against main
+`a009e04be567860d310803251b3c120d3fa387ea`: #195 36/70, #201 62/71,
+#223 1/50, #138 32/158, #145 3/154 and #139 85/158 (ahead/behind). Root issue
+#3 remains 67/75 checked (8 open), and consumer issue #31 remains 33/59 checked
+(26 open). No native capability, ABI/runtime or acceptance checkbox changes.
+
+
+## PCB collision API-server boundary and current-main integration refresh — 2026-12-25
+
+PR [#321](https://github.com/Uhrendoktor/kicad-unstable-api/pull/321) merged as
+[`a009e04`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/a009e04be567860d310803251b3c120d3fa387ea).
+It carries forward the PCB `CheckItemCollisions` source audit originally
+proposed on PR #317, which was closed without merge after the owner moved the
+work to #321. The audit is against KiCad source mirror master
+`c00f0efac3309830e4c27f9150dc68a0b7f4dbe6`, while the accepted KUA
+production/runtime pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The typed command is registered on KiCad's board API-server handler map and
+uses DRC/model geometry (`DRC_PROVIDER`, `GetEffectiveShape`, `DRC_RTREE`).
+It is not registered in the PCB KIFACE in-process allow-list, which still
+handles only `GenerateNetlistRequest` and `RelinkFootprintsRequest`. Its
+collision distance/position is not cursor-point picking, rendered visibility,
+viewport clipping or painter-order/topmost identity. This is source-only:
+it adds no KUA operation, ABI/runtime or root/consumer acceptance.
+
+PR-event run
+[#51862709884](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51862709884)
+passed Sway; the platform adapter/ABI, exact-source and standalone-format jobs
+were skipped by the docs/test-only scope. Post-merge main run
+[#51863087979](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51863087979)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+smoke and standalone formatting skipped for this docs/test-only merge.
+
+Current main after the audit is
+`a009e04be567860d310803251b3c120d3fa387ea`. Owner-controlled implementation
+branch divergence against this main is #195 36/70, #201 62/71, #223 1/50,
+#138 32/158, #145 3/154 and #139 85/158 (ahead/behind). Root issue #3 remains
+67/75 checked (8 open); consumer issue #31 remains 33/59 checked (26 open).
+No API, ABI/runtime or capability acceptance checkbox changed.
+
+
+## DRC exclusion-marker source refresh and latest-main integration baseline — 2026-12-25
+
+PR [#323](https://github.com/Uhrendoktor/kicad-unstable-api/pull/323)
+merged as
+[`36ea52b`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/36ea52b7d351a1f2db2255968e4efe33252168a5).
+It re-verifies the native collision-query/action-dispatch source boundary from
+KiCad master `c00f0ef` to `b720909` (five commits / nine changed paths).
+The relevant DRC fix changes `PCB_MARKER::FromProto()` to restore every
+repeated associated item UUID rather than reading only four fixed fields;
+regression coverage verifies markers with more than four associations.
+
+The intervening upstream changes do not modify the `CheckItemCollisions`
+request/protobuf or handler, DRC geometry provider/R-tree, PCB KIFACE internal
+allow-list, GAL renderer/visibility or point-selection collectors. The typed
+collision query remains on the board API-server route, not a KUA extension
+entry point; it still does not expose cursor-point picking, viewport visibility
+or painter-order/topmost identity. This is a source-only audit, not a KUA
+runtime change or live test of the newer KiCad revision.
+
+Final PR-event run
+[#51863618505](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51863618505)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51863860181](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51863860181)
+passed Ubuntu, Windows, macOS, Sway and branch cleanup. Exact-source smoke and
+standalone formatting skipped by docs/test-only scope.
+
+Current main after the source audit is
+`36ea52b7d351a1f2db2255968e4efe33252168a5`. Updated owner-controlled
+implementation branch divergence is #195 36/71, #201 62/72, #223 1/51,
+#138 32/159, #145 3/155 and #139 85/159 (ahead/behind). Root issue #3 remains
+67/75 checked (8 open), and consumer issue #31 remains 33/59 checked
+(26 open). No KUA capability or acceptance checkbox changed.
