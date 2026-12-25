@@ -44,7 +44,7 @@ class C11GuiDispatchExampleTests(unittest.TestCase):
             re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
             ["callback", "user_data"],
         )
-        normalized_comment = " ".join(comment.split())
+        normalized_comment = " ".join(line.strip().removeprefix("*").strip() for line in comment.splitlines())
         self.assertIn("not invoked inline", normalized_comment)
         self.assertIn("does not copy or own user_data", normalized_comment)
         self.assertIn("there is no cancellation token", normalized_comment)
