@@ -100,8 +100,8 @@ bool restore_selection(uint64_t editor_frame, const std::string& document_uuid, 
     return restored;
 }
 
-bool selection_matches_snapshot(uint64_t editor_frame, const std::string& document_uuid,
-                                const std::string& sheet_path, const std::vector<SelectedItemIdentity>& items)
+bool selection_matches_snapshot(uint64_t editor_frame, const std::string& document_uuid, const std::string& sheet_path,
+                                const std::vector<SelectedItemIdentity>& items)
 {
     if (!g_host || !g_host->editor ||
         g_host->editor->ui_selection_get_count(editor_frame) != static_cast<int32_t>(items.size()))
@@ -309,11 +309,11 @@ void on_editor_window_created(const KUA_EditorContext* context)
 
     panel_layout->Add(new wxStaticText(panel, wxID_ANY, "This panel and its controls use wxWidgets directly."), 0,
                       wxALL, 12);
-    panel_layout->Add(new wxStaticText(
-                          panel, wxID_ANY,
-                          "Use the selection round-trip only while the editor is idle; it does not dispatch "
-                          "TOOL_MANAGER events."),
-                      0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
+    panel_layout->Add(
+        new wxStaticText(panel, wxID_ANY,
+                         "Use the selection round-trip only while the editor is idle; it does not dispatch "
+                         "TOOL_MANAGER events."),
+        0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
 
     auto* button = new wxButton(panel, wxID_ANY, "Click");
     panel_layout->Add(button, 0, wxLEFT | wxRIGHT | wxBOTTOM, 8);
