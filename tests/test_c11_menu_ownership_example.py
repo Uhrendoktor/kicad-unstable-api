@@ -124,6 +124,8 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertLess(stop_watch.index("return;", retained_owner), stop_watch.index("clear_watch(watch);"))
         self.assertLess(stop_watch.index("return;", retained_owner), stop_watch.index("ui_window_unobserve"))
         self.assertIn("clear_watch(watch);", window_event)
+        failed = created[created.rfind("failed:"):]
+        self.assertIn("stop_watch(watch);", failed)
 
     def test_example_readme_describes_the_ownership_round_trip(self) -> None:
         readme = README.read_text(encoding="utf-8")
@@ -132,6 +134,8 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("indexed submenu insertion", readme)
         self.assertIn("indexed insertion without changing its visible order", readme)
         self.assertIn("menu-bar append ownership", readme)
+        self.assertIn("frame-destruction observer is already active", readme)
+        self.assertIn("teardown retries against that tracked handle", readme)
 
 
 if __name__ == "__main__":
