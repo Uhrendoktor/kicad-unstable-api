@@ -519,7 +519,7 @@ jobs:
             --shutdown-timeout 45
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
-        run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics
+        run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics --require-cpp-wx-lifecycle
 
       - name: Symbolicate Eeschema load-progress stack
         if: always()
