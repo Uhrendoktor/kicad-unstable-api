@@ -175,6 +175,7 @@ class ApiDocumentationTests(unittest.TestCase):
         source = HEADER.read_text(encoding="utf-8")
         cmake = (ROOT / "examples" / "c" / "CMakeLists.txt").read_text(encoding="utf-8")
         examples = {
+            ("KUA_DispatchApi", "post_to_gui"): "examples/c/gui-dispatch/gui_dispatch.c",
             ("KUA_CoreApi", "log"): "examples/c/action-inventory/action_inventory.c",
             ("KUA_EditorApi", "ui_action_get_count"): "examples/c/action-inventory/action_inventory.c",
             ("KUA_EditorApi", "ui_action_get_descriptor"): "examples/c/action-inventory/action_inventory.c",
@@ -247,6 +248,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "action-inventory",
             "schematic-sheet-paths",
             "window-hierarchy-inspector",
+            "gui-dispatch",
         ):
             source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
             with self.subTest(example=example):
@@ -283,6 +285,14 @@ class ApiDocumentationTests(unittest.TestCase):
                         self.assertNotIn(mutator, source)
                     self.assertNotIn("ui_window_destroy", source)
                     self.assertNotIn("ui_window_show", source)
+                if example == "gui-dispatch":
+                    self.assertIn("post_to_gui", source)
+                    self.assertIn("KUA_GuiCallback", source)
+                    self.assertIn("callback-queued", source)
+                    self.assertIn("callback-ran", source)
+                    self.assertIn("static DeferredDispatchState", source)
+                    self.assertNotIn("malloc(", source)
+                    self.assertNotIn("thrd_create", source)
 
     def test_editor_context_contains_only_kua_identity(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
