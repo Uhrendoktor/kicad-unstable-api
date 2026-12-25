@@ -65,6 +65,36 @@ class C11MenuOwnershipExampleTests(unittest.TestCase):
         self.assertIn("!host->menus->ui_menu_append_submenu", source)
         self.assertIn("!host->menus->ui_menu_insert_submenu", source)
 
+    def test_temporary_menu_append_is_tracked_before_failure_cleanup(self) -> None:
+        source = EXAMPLE.read_text(encoding="utf-8")
+        created = source.index("static void on_editor_window_created")
+        reset = source.index("static void on_editor_reset", created)
+        create_path = source[created:reset]
+
+        append = create_path.index("ui_menu_bar_append(menu_bar, append_probe_menu")
+        self.assertLess(create_path.index("watch->menu_bar = menu_bar"), append)
+        self.assertLess(create_path.index("watch->menu = append_probe_menu"), append)
+        self.assertLess(create_path.index("watch->menu_bar_index = append_probe_index"), append)
+        self.assertLess(create_path.index("watch->menu_attached = 1", append), create_path.index("ui_menu_bar_remove", append))
+        self.assertIn("ui_menu_bar_remove(menu_bar, (uint32_t)append_probe_index)", create_path)
+        self.assertIn("if (append_probe_removed != 1)\n        goto failed;", create_path)
+        self.assertLess(create_path.index("watch->menu_attached = 0", append), create_path.index("ui_menu_destroy(append_probe_menu)", append))
+
+        cleanup_start = source.index("static void detach_and_destroy_menu")
+        cleanup_end = source.index("static void stop_watch", cleanup_start)
+        cleanup = source[cleanup_start:cleanup_end]
+        self.assertIn("watch->menu_bar_index >= 0", cleanup)
+        self.assertIn(
+            "ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)watch->menu_bar_index) == watch->menu",
+            cleanup,
+        )
+        self.assertIn(
+            "ui_menu_bar_remove(watch->menu_bar, (uint32_t)watch->menu_bar_index)",
+            cleanup,
+        )
+        self.assertIn("ui_menu_destroy(watch->menu) == 1", cleanup)
+        self.assertIn("stop_watch(watch);", create_path)
+
     def test_example_readme_describes_the_ownership_round_trip(self) -> None:
         readme = README.read_text(encoding="utf-8")
         self.assertIn("temporary item deletion", readme)
