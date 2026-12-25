@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import unittest
 from pathlib import Path
 
@@ -13,10 +12,10 @@ HEADER = ROOT / "include" / "kicad_unstable_api" / "extension_api.h"
 
 def editor_member_comment(member: str) -> str:
     source = HEADER.read_text(encoding="utf-8")
-    match = re.search(r"typedef struct KUA_EditorApi\\s*\\{(.*?)\\} KUA_EditorApi;", source, re.DOTALL)
-    if match is None:
-        raise AssertionError("Missing KUA_EditorApi")
-    body = match.group(1)
+    table_start = source.index("typedef struct KUA_EditorApi")
+    body_start = source.index("{", table_start) + 1
+    body_end = source.index("} KUA_EditorApi;", body_start)
+    body = source[body_start:body_end]
     declaration = body.find(f"(*{member})")
     if declaration < 0:
         raise AssertionError(f"Missing KUA_EditorApi.{member}")
@@ -46,7 +45,7 @@ class EditorCountDocumentationTests(unittest.TestCase):
 
         example = (ROOT / "examples" / "c" / "capability_extension.c").read_text(encoding="utf-8")
         cmake = (ROOT / "examples" / "c" / "CMakeLists.txt").read_text(encoding="utf-8")
-        self.assertRegex(example, r"ui_board_get_item_counts\\s*\\(")
+        self.assertIn("ui_board_get_item_counts(", example)
         self.assertIn("SOURCES capability_extension.c", cmake)
 
     def test_selection_count_is_a_count_not_an_item_index(self) -> None:
@@ -54,7 +53,8 @@ class EditorCountDocumentationTests(unittest.TestCase):
         self.assertIn("number of items in the active native selection", comment)
         self.assertIn("zero when the selection is empty", comment)
         self.assertIn("does not expose an", comment)
-        self.assertNotRegex(comment.lower(), r"zero-based index|item index")
+        self.assertNotIn("zero-based index", comment.lower())
+        self.assertNotIn("item index", comment.lower())
 
 
 if __name__ == "__main__":
