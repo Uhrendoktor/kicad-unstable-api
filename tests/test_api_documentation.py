@@ -265,6 +265,32 @@ class ApiDocumentationTests(unittest.TestCase):
             ("KUA_PropertiesApi", "ui_property_grid_bind_event"): "examples/c/property-grid-profile/property_grid_profile.c",
             ("KUA_PropertiesApi", "ui_property_grid_unbind_event"): "examples/c/property-grid-profile/property_grid_profile.c",
             ("KUA_PropertiesApi", "ui_property_grid_bind_changing_event"): "examples/c/property-grid-profile/property_grid_profile.c",
+            ("KUA_DockingApi", "ui_aui_get_manager"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_add_pane"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_detach_pane"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_update"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_get_pane_state"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_insert_pane"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_show"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_save_perspective"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_load_perspective"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_get_pane_count"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_get_pane_window"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_get_details"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_get_caption"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_set_caption"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_set_sizes"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_set_floating_geometry"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_set_flags"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_save_pane_info"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_load_pane_info"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_maximize_pane"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_restore_pane"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_restore_maximized_pane"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_apply_preset"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_set_icon"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_clear_icon"): "examples/c/aui-pane-profile/aui_pane_profile.c",
+            ("KUA_DockingApi", "ui_aui_pane_set_dock_location"): "examples/c/aui-pane-profile/aui_pane_profile.c",
         }
         for (table, field), example_path in examples.items():
             body = typedef_struct_body(source, table)
@@ -292,6 +318,7 @@ class ApiDocumentationTests(unittest.TestCase):
             "schematic-sheet-paths",
             "window-hierarchy-inspector",
             "property-grid-profile",
+            "aui-pane-profile",
         ):
             source = next((ROOT / "examples" / "c" / example).glob("*.c")).read_text(encoding="utf-8")
             with self.subTest(example=example):
@@ -309,6 +336,18 @@ class ApiDocumentationTests(unittest.TestCase):
                     self.assertIn("ui_schematic_get_sheet_path_at", source)
                     self.assertIn("ui_document_get_identity", source)
                     self.assertNotIn("SCHEMATIC*", source)
+                if example == "aui-pane-profile":
+                    self.assertIn("ui_aui_get_manager", source)
+                    self.assertIn("ui_aui_add_pane", source)
+                    self.assertIn("ui_aui_insert_pane", source)
+                    self.assertIn("ui_aui_load_perspective", source)
+                    self.assertIn("ui_aui_pane_set_icon", source)
+                    self.assertIn("ui_aui_detach_pane", source)
+                    self.assertIn("ui_aui_restore_maximized_pane", source)
+                    self.assertNotIn("wxAuiManager*", source)
+                    self.assertNotIn("wxAuiPaneInfo*", source)
+                    self.assertNotIn("wxWindow*", source)
+                    self.assertNotIn("KUA_AUI_DESTROY_ON_CLOSE", source)
                 if example == "property-grid-profile":
                     self.assertIn("ui_properties_get_panel", source)
                     self.assertIn("ui_properties_get_grid", source)

@@ -36,3 +36,5 @@ add_subdirectory(notebook-pages)
 add_subdirectory(sizer-layout)
 
 add_subdirectory(property-grid-profile)
+
+add_subdirectory(aui-pane-profile)
