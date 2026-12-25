@@ -645,7 +645,7 @@ change was made to address the transient 503. Post-merge main run
 passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source and standalone
 formatting jobs skipped by the docs/test-only scope.
 
-This audit remains consumer scope #31 section 2, not a root #3 capability
+This audit remains consumer scope #31 section 7, not a root #3 capability
 gate. It adds no KUA operation/ABI/runtime and changes no root or consumer
 acceptance checkbox. Current main is
 `815cf276368de17b5817e23595b93bf0308033fb`.
@@ -671,7 +671,7 @@ Current main after the refresh is
 `978536ff881356981b790ea0026b462138f4e5a2`. Open owner implementation
 comparisons were refreshed as #195 36/59, #201 62/60, #223 1/39, #138
 32/147, #145 3/143 and #139 85/147 (ahead/behind). The library-browser
-provider requirement remains consumer scope #31 section 2, not a root #3
+provider requirement remains consumer scope #31 section 7, not a root #3
 capability operation.
 
 
@@ -756,3 +756,52 @@ audit merge); it passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup.
 Exact-source and standalone-formatting jobs were skipped for these docs/test-only
 changes. This improves header-documentation correctness without changing the
 public API/ABI, runtime behavior, or any root #3 / consumer #31 acceptance gate.
+
+
+## Callback and public ABI documentation guards; consumer section-reference correction — 2026-12-25
+
+PR [#314](https://github.com/Uhrendoktor/kicad-unstable-api/pull/314) merged as
+[`88a8baa`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/88a8baa33927b8719a0954a30903ba9720875ecf).
+It completes direct Doxygen contracts for the seven public callback typedefs,
+including parameter names/order, callback behavior, the `void` selection
+callback return contract, coalesced selection-snapshot timing, and example
+links. Its final-head run
+[#51861169265](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861169265)
+passed Ubuntu, Windows, macOS and Sway. Exact-source smoke and the standalone
+formatter were skipped by the documentation-only scope.
+
+PR [#315](https://github.com/Uhrendoktor/kicad-unstable-api/pull/315) merged as
+[`30fd9a6`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/30fd9a6161cab72440850ad22070cff200a9cd55).
+It carried forward the #309 canvas-event header-comment validation record and
+corrected the library-browser/provider cross-reference in the integration
+index from consumer issue #31 section 2 to **section 7**. The earlier #306
+library-browser audit and #307 index-refresh paragraphs above are also corrected
+here to section 7. Section 2 remains the native preview-renderer scope; those
+preview references are intentionally unchanged.
+
+PR [#316](https://github.com/Uhrendoktor/kicad-unstable-api/pull/316) merged as
+[`f7d180b`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/f7d180bd392af152a5c501d845956a32f356bd32).
+It adds regression coverage for Doxygen `@brief` presence on 16 public C ABI
+struct types and 94 fixed-layout data fields, 16 named enums and 80 values,
+one anonymous AUI flag enum and 18 values, and the public ABI/export macros.
+The comments were already present; this protects coverage against regressions
+and does not prove that the separate detailed-prose requirement is complete.
+Final-head PR-event run
+[#51861660907](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861660907)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51861851868](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51861851868)
+passed Ubuntu, Windows, macOS, Sway and cleanup; exact-source smoke and the
+standalone formatter were skipped by the test-only scope.
+
+This update corrects the #306 library-browser audit and #307 index-refresh
+cross-references from consumer issue #31 section 2 to section 7. Preview-renderer
+references to section 2 remain correct. Root issue #3 remains 67/75 checked
+(8 open), and consumer issue #31 remains 33/59 checked (26 open); no native
+API, ABI/runtime or acceptance checkbox changed.
+
+Current main after these integrations is
+`f7d180bd392af152a5c501d845956a32f356bd32`. The current integration index
+baseline and owner-PR divergence counts are refreshed against that commit:
+#195 36/67, #201 62/68, #223 1/47, #138 32/155, #145 3/151 and #139 85/155
+(ahead/behind). Those feature branches and the shared native-loader workflow
+remain owner-controlled.
