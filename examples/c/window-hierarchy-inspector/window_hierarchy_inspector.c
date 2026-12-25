@@ -40,8 +40,8 @@ static void inspect_control_state(uint64_t handle, const char* class_name)
 
         for (uint32_t page = 0; page < page_limit; ++page) {
             value[0] = '\0';
-            const int32_t text_result = g_host->windows->ui_notebook_get_page_text(
-                handle, page, value, (uint32_t)sizeof(value));
+            const int32_t text_result =
+                g_host->windows->ui_notebook_get_page_text(handle, page, value, (uint32_t)sizeof(value));
             (void)snprintf(message, sizeof(message), "window-control: notebook_page=%u label=%s result=%d",
                            (unsigned int)page, text_result == 1 ? value : "(unavailable)", (int)text_result);
             log_message(text_result == 1 ? 1 : 2, message);
@@ -63,8 +63,7 @@ static void inspect_control_state(uint64_t handle, const char* class_name)
         log_message(item_count >= 0 && text_result == 1 ? 1 : 2, message);
     } else if (strstr(class_name, "wxTextCtrl") != NULL) {
         value[0] = '\0';
-        const int32_t text_result =
-            g_host->windows->ui_text_ctrl_get_value(handle, value, (uint32_t)sizeof(value));
+        const int32_t text_result = g_host->windows->ui_text_ctrl_get_value(handle, value, (uint32_t)sizeof(value));
         (void)snprintf(message, sizeof(message), "window-control: class=%s text=%s result=%d", class_name,
                        text_result == 1 ? value : "(unavailable)", (int)text_result);
         log_message(text_result == 1 ? 1 : 2, message);
