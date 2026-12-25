@@ -1,0 +1,9 @@
+[project]
+name = "kua-project-netclass-inspector"
+version = "0.1.0"
+
+[tool.kicad-unstable-api]
+manifest-version = 1
+extension-id = "org.kicad-unstable-api.project-netclass-inspector"
+kua-version = "0.1.0"
+extension-modules = ["native/extensions/kua_project_netclass_inspector"]
