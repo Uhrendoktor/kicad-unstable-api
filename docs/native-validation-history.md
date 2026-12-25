@@ -493,5 +493,5 @@ PR-event run [#51847855288](https://github.com/Uhrendoktor/kicad-unstable-api/ac
 passed Ubuntu, Windows, macOS and Sway. Exact-source and standalone formatter
 checks skipped because this PR changed only the audit document and its regression
 test. Post-merge main run [#51848062214](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51848062214)
-was still running when this history entry was written; check its terminal result
-before describing main validation as complete.
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+and standalone formatting checks skipped for this documentation/test-only PR.

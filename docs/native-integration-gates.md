@@ -32,7 +32,7 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 
 ## Active narrow implementation slices
 
-**Audit starting point:** main `1a0ec938a1f0fdef05bba3b678297677f6488dcf` (2026-12-25). Every open-PR result below is head-specific; successful checks on an older head do not validate a stale or subsequently changed branch. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
+**Audit starting point:** main `3594e5077c64306fb72ccc83af33c64290a89d2b` (2026-12-25). Every open-PR result below is head-specific; successful checks on an older head do not validate a stale or subsequently changed branch. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
 
 | PR | Current head / base | State and remaining gate |
 |---|---|---|
