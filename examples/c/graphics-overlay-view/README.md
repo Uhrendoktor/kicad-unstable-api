@@ -1,3 +1,5 @@
+@page example_c_graphics_overlay_view C11 GAL overlay and view example
+
 # C11 GAL overlay and view example
 
 This C11 extension runs in primary Eeschema and PCB Editor windows. It reads
