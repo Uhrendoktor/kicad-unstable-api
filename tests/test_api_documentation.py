@@ -758,7 +758,7 @@ class ApiDocumentationTests(unittest.TestCase):
             ),
             "ui_view_get_viewport": (
                 ("KIGFX::VIEW::GetViewport()", "left, top, right and bottom", "world-space internal units (IU)",
-                 "pairwise distinct", "right >= left", "bottom >= top", "No output is written on",
+                 "distinct from all other output pointers", "right >= left", "bottom >= top", "No output is written on",
                  "failure"),
                 ("left == top", "view->GetViewport()", "r < l", "b < t",
                  "*left = l;", "*top = t;", "*right = r;", "*bottom = b;"),
