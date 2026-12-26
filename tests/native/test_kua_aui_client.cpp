@@ -107,7 +107,6 @@ std::int32_t fake_pane_details(std::uint64_t manager, std::uint64_t window, KUA_
     return g_pane_details_result;
 }
 
-
 std::int32_t g_caption_get_result{10};
 std::int32_t g_caption_set_result{1};
 std::int32_t g_sizes_result{1};
@@ -264,7 +263,6 @@ int main()
     if (!pane || pane->value() != window_value || g_last_manager != manager_value || g_last_index != 1)
         return 14;
 
-
     // Snapshot getters keep caller outputs unchanged unless the native call succeeds.
     KUA_AuiPaneState state{};
     state.is_ok = 77;
@@ -274,9 +272,9 @@ int main()
     details.has_icon = 7;
 
     if (client.pane_state(*manager, *pane, state) != aui_operation_result::error ||
-        client.pane_details(*manager, *pane, details) != aui_operation_result::error ||
-        state.is_ok != 77 || state.layer != 99 || details.best_width != 88 || details.has_icon != 7 ||
-        g_pane_state_calls != 0 || g_pane_details_calls != 0)
+        client.pane_details(*manager, *pane, details) != aui_operation_result::error || state.is_ok != 77 ||
+        state.layer != 99 || details.best_width != 88 || details.has_icon != 7 || g_pane_state_calls != 0 ||
+        g_pane_details_calls != 0)
         return 49;
 
     docking.ui_aui_get_pane_state = fake_pane_state;
@@ -299,23 +297,23 @@ int main()
     g_pane_state_value.row = 3;
     g_pane_state_value.position = 4;
     g_pane_state_result = 1;
-    if (client.pane_state(*manager, *pane, state) != aui_operation_result::applied ||
-        g_last_manager != manager_value || g_last_window != window_value || state.is_ok != 1 ||
-        state.is_shown != 1 || state.is_docked != 1 || state.direction != KUA_AUI_RIGHT ||
-        state.layer != 2 || state.row != 3 || state.position != 4 || g_pane_state_calls != 1)
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::applied || g_last_manager != manager_value ||
+        g_last_window != window_value || state.is_ok != 1 || state.is_shown != 1 || state.is_docked != 1 ||
+        state.direction != KUA_AUI_RIGHT || state.layer != 2 || state.row != 3 || state.position != 4 ||
+        g_pane_state_calls != 1)
         return 51;
 
     g_pane_state_result = 0;
-    if (client.pane_state(*manager, *pane, state) != aui_operation_result::not_applied ||
-        state.is_ok != 1 || state.layer != 2 || g_pane_state_calls != 2)
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::not_applied || state.is_ok != 1 ||
+        state.layer != 2 || g_pane_state_calls != 2)
         return 52;
     g_pane_state_result = -1;
-    if (client.pane_state(*manager, *pane, state) != aui_operation_result::error ||
-        state.is_ok != 1 || state.layer != 2)
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::error || state.is_ok != 1 ||
+        state.layer != 2)
         return 53;
     g_pane_state_result = 2;
-    if (client.pane_state(*manager, *pane, state) != aui_operation_result::error ||
-        state.is_ok != 1 || state.layer != 2 || g_pane_state_calls != 4)
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::error || state.is_ok != 1 ||
+        state.layer != 2 || g_pane_state_calls != 4)
         return 54;
 
     g_pane_details_value.best_width = 640;
@@ -349,12 +347,12 @@ int main()
         details.best_width != 640 || details.has_icon != 1 || g_pane_details_calls != 2)
         return 56;
     g_pane_details_result = -1;
-    if (client.pane_details(*manager, *pane, details) != aui_operation_result::error ||
-        details.best_width != 640 || details.has_icon != 1)
+    if (client.pane_details(*manager, *pane, details) != aui_operation_result::error || details.best_width != 640 ||
+        details.has_icon != 1)
         return 57;
     g_pane_details_result = 2;
-    if (client.pane_details(*manager, *pane, details) != aui_operation_result::error ||
-        details.best_width != 640 || details.has_icon != 1 || g_pane_details_calls != 4)
+    if (client.pane_details(*manager, *pane, details) != aui_operation_result::error || details.best_width != 640 ||
+        details.has_icon != 1 || g_pane_details_calls != 4)
         return 58;
 
     KUA_AuiPaneOptions options{};

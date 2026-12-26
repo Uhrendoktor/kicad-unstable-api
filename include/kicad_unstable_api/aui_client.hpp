@@ -142,7 +142,6 @@ class aui_client final
         return window_handle(token);
     }
 
-
     /**
      * @brief Copy the basic docking state of a managed pane into a caller-owned snapshot.
      *
@@ -162,8 +161,8 @@ class aui_client final
             return aui_operation_result::error;
 
         KUA_AuiPaneState snapshot{};
-        const aui_operation_result result =
-            detail::map_aui_operation_result(m_docking->ui_aui_get_pane_state(manager.value(), window.value(), &snapshot));
+        const aui_operation_result result = detail::map_aui_operation_result(
+            m_docking->ui_aui_get_pane_state(manager.value(), window.value(), &snapshot));
         if (result == aui_operation_result::applied)
             state = snapshot;
 
@@ -179,7 +178,8 @@ class aui_client final
      * @return applied when the snapshot is copied, not_applied when the valid manager has no pane for window, or error
      * when the capability/function/handle is unavailable or the host rejects the operation.
      * @details KUA_AuiPaneDetails is the fixed v1 value snapshot. The wrapper receives into a temporary and leaves
-     * details unchanged for not_applied/error results. Native GUI-thread and editor-context validation remain host-owned.
+     * details unchanged for not_applied/error results. Native GUI-thread and editor-context validation remain
+     * host-owned.
      * @see KUA_DockingApi::ui_aui_pane_get_details
      */
     [[nodiscard]] aui_operation_result pane_details(aui_manager_handle manager, window_handle window,
