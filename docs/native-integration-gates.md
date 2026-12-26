@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `fed48710a143b357651b5d185dbd3a245a2778b0` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `64ea62e377a7319ae2bdb65eb7ba35adb40f9a25` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `fed48710a143b357651b5d185dbd3a245a2778b0` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `64ea62e377a7319ae2bdb65eb7ba35adb40f9a25` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -33,7 +33,7 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 
 ## Active narrow implementation slices
 
-**Audit starting point:** main `fed48710a143b357651b5d185dbd3a245a2778b0` (2026-12-26). Every open-PR result below is head-specific; successful checks on an older head do not validate a stale or subsequently changed branch. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
+**Audit starting point:** main `64ea62e377a7319ae2bdb65eb7ba35adb40f9a25` (2026-12-26). Every open-PR result below is head-specific; successful checks on an older head do not validate a stale or subsequently changed branch. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
 
 | PR | Current head / original merge base | State and remaining gate |
 |---|---|---|
@@ -450,23 +450,33 @@ upstream source boundary is audited through KiCad master
 
   | PR | Ahead / behind | Current disposition |
   |---|---:|---|
-  | [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 92** | Owns the shared loader/runner; final-head lifecycle and #223 live-module proof remain. |
-  | [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 93** | Net-class snapshots; short-buffer no-write sentinel and final-head acceptance remain. |
-  | [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 72** | Live module/manifest, deterministic callback and self-unsubscribe proof remain sequenced through #195. |
-  | [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 180** | Downstream of #201; full-path/field parity and current-head acceptance remain. |
-  | [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 176** | Downstream of #201 then #138; stale base, protobuf namespace port, paired smoke/format repairs and final-head acceptance remain. |
-  | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 180** | Superseded duplicate of #201; do not merge. |
+  | [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 94** | Owns the shared loader/runner; final-head lifecycle and #223 live-module proof remain. |
+  | [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 95** | Net-class snapshots; short-buffer no-write sentinel and final-head acceptance remain. |
+  | [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 74** | Live module/manifest, deterministic callback and self-unsubscribe proof remain sequenced through #195. |
+  | [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 182** | Downstream of #201; full-path/field parity and current-head acceptance remain. |
+  | [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 178** | Downstream of #201 then #138; stale base, protobuf namespace port, paired smoke/format repairs and final-head acceptance remain. |
+  | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 182** | Superseded duplicate of #201; do not merge. |
 
 - [PR #336 — reject non-finite GAL overlay inputs](https://github.com/Uhrendoktor/kicad-unstable-api/pull/336)
-  is an active supervisor hardening change, not a new capability. Its
-  final-head Ubuntu/Windows/macOS formatter, adapter/ABI/installer matrix and
-  Sway checks pass on head `f6a9ac3a7046bc8c3b444946df0b20283af58d0c`.
-  Exact-source validation [#51869469087](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869469087)
-  has passed the official PPA and exact KiCad nightly package installation,
-  and is still building the matching wxWidgets 3.4 development package.
-  Production proxy compilation, Eeschema/PCB live smoke, diagnostics and
-  graceful KIFACE shutdown have not yet run; this change is not accepted
-  until that exact-head job reaches terminal success.
+  remains an open owner-controlled hardening change, not a new capability.
+  Its final-head Ubuntu/Windows/macOS formatter, adapter/ABI/installer matrix
+  and Sway checks pass on head `f6a9ac3a7046bc8c3b444946df0b20283af58d0c`.
+  Exact-source run [#51869469087](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869469087)
+  reached terminal success on that same head. Both production KIFACE proxies
+  compiled against the pinned KiCad/wxWidgets 3.4 runtime; the wxWidgets 3.2
+  import rejection passed; the live GAL smoke extension built and linked to
+  wxWidgets 3.4. Real Eeschema and PCB Editor smoke injected NaN, positive
+  infinity and negative infinity into every affected overlay style and
+  geometry parameter. The overlay checks passed in both editors, whose
+  aggregate canvas-input result was `canvas_input=1`; native diagnostics,
+  normal OnExit/OnKifaceEnd, graceful KIFACE shutdown, symbolication,
+  artifact upload and cleanup also passed. Artifact
+  [17882093930](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869469087).
+  Against current main `64ea62e`, this PR head is 4 commits ahead / 8 behind
+  its merge base `cac6e1a`. The exact-source result validates only
+  `f6a9ac3`; the owner must rebase and rerun the full platform matrix and
+  exact-source smoke on the final head before merge. No acceptance checkbox
+  or KUA API/runtime capability changed.
 - The active narrow-implementation table above is the current-head snapshot;
   the tables retained in the historical #335/#340 sections and prior
   #341/#342 continuations are explicitly historical checkpoints.
