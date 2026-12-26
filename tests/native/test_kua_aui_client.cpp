@@ -1,6 +1,7 @@
 #include <kicad_unstable_api/aui_client.hpp>
 
 #include <cstdint>
+#include <cstring>
 
 namespace
 {
@@ -78,6 +79,117 @@ std::int32_t fake_update(std::uint64_t manager)
     g_last_manager = manager;
     return g_update_result;
 }
+
+std::int32_t g_pane_state_result{1};
+std::int32_t g_pane_details_result{1};
+std::uint32_t g_pane_state_calls{};
+std::uint32_t g_pane_details_calls{};
+KUA_AuiPaneState g_pane_state_value{};
+KUA_AuiPaneDetails g_pane_details_value{};
+
+std::int32_t fake_pane_state(std::uint64_t manager, std::uint64_t window, KUA_AuiPaneState* state)
+{
+    ++g_pane_state_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    if (g_pane_state_result == 1 && state)
+        *state = g_pane_state_value;
+    return g_pane_state_result;
+}
+
+std::int32_t fake_pane_details(std::uint64_t manager, std::uint64_t window, KUA_AuiPaneDetails* details)
+{
+    ++g_pane_details_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    if (g_pane_details_result == 1 && details)
+        *details = g_pane_details_value;
+    return g_pane_details_result;
+}
+
+std::int32_t g_caption_get_result{10};
+std::int32_t g_caption_set_result{1};
+std::int32_t g_sizes_result{1};
+std::int32_t g_floating_result{1};
+std::int32_t g_flags_result{1};
+std::uint32_t g_caption_get_calls{};
+std::uint32_t g_caption_set_calls{};
+std::uint32_t g_sizes_calls{};
+std::uint32_t g_floating_calls{};
+std::uint32_t g_flags_calls{};
+char* g_caption_buffer{};
+std::uint32_t g_caption_capacity{};
+const char* g_caption_input{};
+std::int32_t g_best_width{}, g_best_height{}, g_min_width{}, g_min_height{}, g_max_width{}, g_max_height{};
+std::int32_t g_floating_x{}, g_floating_y{}, g_floating_width{}, g_floating_height{};
+std::uint32_t g_flag_mask{}, g_flag_values{};
+
+std::int32_t fake_get_caption(std::uint64_t manager, std::uint64_t window, char* buffer, std::uint32_t capacity)
+{
+    ++g_caption_get_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_caption_buffer = buffer;
+    g_caption_capacity = capacity;
+    if (g_caption_get_result < 0)
+        return g_caption_get_result;
+    if (buffer && capacity > 0) {
+        constexpr char caption[] = "Pane title";
+        const std::uint32_t length = static_cast<std::uint32_t>(sizeof(caption) - 1);
+        const std::uint32_t copied = capacity - 1 < length ? capacity - 1 : length;
+        std::memcpy(buffer, caption, copied);
+        buffer[copied] = '\0';
+    }
+    return g_caption_get_result;
+}
+
+std::int32_t fake_set_caption(std::uint64_t manager, std::uint64_t window, const char* caption)
+{
+    ++g_caption_set_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_caption_input = caption;
+    return g_caption_set_result;
+}
+
+std::int32_t fake_set_sizes(std::uint64_t manager, std::uint64_t window, std::int32_t best_width,
+                            std::int32_t best_height, std::int32_t min_width, std::int32_t min_height,
+                            std::int32_t max_width, std::int32_t max_height)
+{
+    ++g_sizes_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_best_width = best_width;
+    g_best_height = best_height;
+    g_min_width = min_width;
+    g_min_height = min_height;
+    g_max_width = max_width;
+    g_max_height = max_height;
+    return g_sizes_result;
+}
+
+std::int32_t fake_set_floating(std::uint64_t manager, std::uint64_t window, std::int32_t x, std::int32_t y,
+                               std::int32_t width, std::int32_t height)
+{
+    ++g_floating_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_floating_x = x;
+    g_floating_y = y;
+    g_floating_width = width;
+    g_floating_height = height;
+    return g_floating_result;
+}
+
+std::int32_t fake_set_flags(std::uint64_t manager, std::uint64_t window, std::uint32_t mask, std::uint32_t values)
+{
+    ++g_flags_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_flag_mask = mask;
+    g_flag_values = values;
+    return g_flags_result;
+}
 } // namespace
 
 int main()
@@ -151,6 +263,98 @@ int main()
     if (!pane || pane->value() != window_value || g_last_manager != manager_value || g_last_index != 1)
         return 14;
 
+    // Snapshot getters keep caller outputs unchanged unless the native call succeeds.
+    KUA_AuiPaneState state{};
+    state.is_ok = 77;
+    state.layer = 99;
+    KUA_AuiPaneDetails details{};
+    details.best_width = 88;
+    details.has_icon = 7;
+
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::error ||
+        client.pane_details(*manager, *pane, details) != aui_operation_result::error || state.is_ok != 77 ||
+        state.layer != 99 || details.best_width != 88 || details.has_icon != 7 || g_pane_state_calls != 0 ||
+        g_pane_details_calls != 0)
+        return 49;
+
+    docking.ui_aui_get_pane_state = fake_pane_state;
+    docking.ui_aui_pane_get_details = fake_pane_details;
+
+    if (client.pane_state(aui_manager_handle{}, *pane, state) != aui_operation_result::error ||
+        client.pane_state(*manager, window_handle{}, state) != aui_operation_result::error ||
+        client.pane_details(aui_manager_handle{}, *pane, details) != aui_operation_result::error ||
+        client.pane_details(*manager, window_handle{}, details) != aui_operation_result::error ||
+        g_pane_state_calls != 0 || g_pane_details_calls != 0)
+        return 50;
+
+    g_pane_state_value.is_ok = 1;
+    g_pane_state_value.is_shown = 1;
+    g_pane_state_value.is_docked = 1;
+    g_pane_state_value.is_floating = 0;
+    g_pane_state_value.is_movable = 1;
+    g_pane_state_value.direction = KUA_AUI_RIGHT;
+    g_pane_state_value.layer = 2;
+    g_pane_state_value.row = 3;
+    g_pane_state_value.position = 4;
+    g_pane_state_result = 1;
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::applied || g_last_manager != manager_value ||
+        g_last_window != window_value || state.is_ok != 1 || state.is_shown != 1 || state.is_docked != 1 ||
+        state.direction != KUA_AUI_RIGHT || state.layer != 2 || state.row != 3 || state.position != 4 ||
+        g_pane_state_calls != 1)
+        return 51;
+
+    g_pane_state_result = 0;
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::not_applied || state.is_ok != 1 ||
+        state.layer != 2 || g_pane_state_calls != 2)
+        return 52;
+    g_pane_state_result = -1;
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::error || state.is_ok != 1 ||
+        state.layer != 2)
+        return 53;
+    g_pane_state_result = 2;
+    if (client.pane_state(*manager, *pane, state) != aui_operation_result::error || state.is_ok != 1 ||
+        state.layer != 2 || g_pane_state_calls != 4)
+        return 54;
+
+    g_pane_details_value.best_width = 640;
+    g_pane_details_value.best_height = 480;
+    g_pane_details_value.min_width = 320;
+    g_pane_details_value.min_height = 200;
+    g_pane_details_value.max_width = 900;
+    g_pane_details_value.max_height = 700;
+    g_pane_details_value.floating_x = -20;
+    g_pane_details_value.floating_y = 35;
+    g_pane_details_value.floating_width = 800;
+    g_pane_details_value.floating_height = 600;
+    g_pane_details_value.is_maximized = 1;
+    g_pane_details_value.caption_visible = 1;
+    g_pane_details_value.has_gripper = 1;
+    g_pane_details_value.close_button = 1;
+    g_pane_details_value.pin_button = 1;
+    g_pane_details_value.has_icon = 1;
+    g_pane_details_result = 1;
+    if (client.pane_details(*manager, *pane, details) != aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value || details.best_width != 640 ||
+        details.best_height != 480 || details.min_width != 320 || details.min_height != 200 ||
+        details.max_width != 900 || details.max_height != 700 || details.floating_x != -20 ||
+        details.floating_y != 35 || details.floating_width != 800 || details.floating_height != 600 ||
+        details.is_maximized != 1 || details.caption_visible != 1 || details.has_gripper != 1 ||
+        details.close_button != 1 || details.pin_button != 1 || details.has_icon != 1 || g_pane_details_calls != 1)
+        return 55;
+
+    g_pane_details_result = 0;
+    if (client.pane_details(*manager, *pane, details) != aui_operation_result::not_applied ||
+        details.best_width != 640 || details.has_icon != 1 || g_pane_details_calls != 2)
+        return 56;
+    g_pane_details_result = -1;
+    if (client.pane_details(*manager, *pane, details) != aui_operation_result::error || details.best_width != 640 ||
+        details.has_icon != 1)
+        return 57;
+    g_pane_details_result = 2;
+    if (client.pane_details(*manager, *pane, details) != aui_operation_result::error || details.best_width != 640 ||
+        details.has_icon != 1 || g_pane_details_calls != 4)
+        return 58;
+
     KUA_AuiPaneOptions options{};
     options.name = "KUA_Test";
     options.caption = "KUA Test";
@@ -210,10 +414,103 @@ int main()
         client.update(aui_manager_handle{}) != aui_operation_result::error || g_update_calls != 3)
         return 28;
 
+    // New pane text/configuration wrappers preserve native 1/0/-1 and caption length-query semantics.
+    if (client.pane_caption(*manager, *pane, nullptr, 1) != -1 ||
+        client.set_pane_caption(aui_manager_handle{}, *pane, "Caption") != aui_operation_result::error ||
+        client.set_pane_sizes(*manager, window_handle{}, 10, 10, -1, -1, -1, -1) != aui_operation_result::error ||
+        client.set_floating_geometry(*manager, window_handle{}, 1, 2, -1, -1) != aui_operation_result::error ||
+        client.set_pane_flags(*manager, window_handle{}, 1, 1) != aui_operation_result::error)
+        return 29;
+
+    docking.ui_aui_pane_get_caption = fake_get_caption;
+    docking.ui_aui_pane_set_caption = fake_set_caption;
+    docking.ui_aui_pane_set_sizes = fake_set_sizes;
+    docking.ui_aui_pane_set_floating_geometry = fake_set_floating;
+    docking.ui_aui_pane_set_flags = fake_set_flags;
+
+    if (client.pane_caption(aui_manager_handle{}, *pane, nullptr, 0) != -1 || g_caption_get_calls != 0)
+        return 30;
+    if (client.pane_caption(*manager, *pane, nullptr, 0) != 10 || g_last_manager != manager_value ||
+        g_last_window != window_value || g_caption_buffer != nullptr || g_caption_capacity != 0)
+        return 31;
+    char caption[32]{};
+    if (client.pane_caption(*manager, *pane, caption, sizeof(caption)) != 10 ||
+        std::strcmp(caption, "Pane title") != 0 || g_caption_buffer != caption || g_caption_capacity != sizeof(caption))
+        return 32;
+    char short_caption[5]{};
+    if (client.pane_caption(*manager, *pane, short_caption, sizeof(short_caption)) != 10 ||
+        std::strcmp(short_caption, "Pane") != 0)
+        return 33;
+    g_caption_get_result = -1;
+    if (client.pane_caption(*manager, *pane, caption, sizeof(caption)) != -1 || g_caption_get_calls != 4)
+        return 34;
+
+    if (client.set_pane_caption(*manager, *pane, nullptr) != aui_operation_result::error || g_caption_set_calls != 0)
+        return 35;
+    g_caption_set_result = 1;
+    if (client.set_pane_caption(*manager, *pane, "Properties") != aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value ||
+        std::strcmp(g_caption_input, "Properties") != 0)
+        return 36;
+    g_caption_set_result = 0;
+    if (client.set_pane_caption(*manager, *pane, "Properties") != aui_operation_result::not_applied)
+        return 37;
+    g_caption_set_result = -1;
+    if (client.set_pane_caption(*manager, *pane, "Properties") != aui_operation_result::error ||
+        g_caption_set_calls != 3)
+        return 38;
+
+    if (client.set_pane_sizes(*manager, *pane, 640, 480, 320, 200, 900, 700) != aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value || g_best_width != 640 ||
+        g_best_height != 480 || g_min_width != 320 || g_min_height != 200 || g_max_width != 900 || g_max_height != 700)
+        return 39;
+    g_sizes_result = 0;
+    if (client.set_pane_sizes(*manager, *pane, -1, -1, -1, -1, -1, -1) != aui_operation_result::not_applied)
+        return 40;
+    g_sizes_result = -1;
+    if (client.set_pane_sizes(*manager, *pane, 1, 1, 2, 2, 1, 1) != aui_operation_result::error || g_sizes_calls != 3)
+        return 41;
+
+    if (client.set_floating_geometry(*manager, *pane, -20, 35, 800, 600) != aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value || g_floating_x != -20 || g_floating_y != 35 ||
+        g_floating_width != 800 || g_floating_height != 600)
+        return 42;
+    g_floating_result = 0;
+    if (client.set_floating_geometry(*manager, *pane, 0, 0, -1, -1) != aui_operation_result::not_applied)
+        return 43;
+    g_floating_result = -1;
+    if (client.set_floating_geometry(*manager, *pane, 0, 0, -1, 10) != aui_operation_result::error ||
+        g_floating_calls != 3)
+        return 44;
+
+    if (client.set_pane_flags(*manager, *pane, 0x03u, 0x01u) != aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value || g_flag_mask != 0x03u ||
+        g_flag_values != 0x01u)
+        return 45;
+    g_flags_result = 0;
+    if (client.set_pane_flags(*manager, *pane, 0x03u, 0x02u) != aui_operation_result::not_applied)
+        return 46;
+    g_flags_result = -1;
+    if (client.set_pane_flags(*manager, *pane, 0x01u, 0x02u) != aui_operation_result::error || g_flags_calls != 3)
+        return 47;
+
     host.abi_version = 0;
     aui_client wrong_version(&host);
-    if (wrong_version.available() || wrong_version.manager_for(window_handle(5)).has_value())
-        return 27;
+    char wrong_caption[8]{};
+    KUA_AuiPaneState wrong_state{};
+    wrong_state.is_ok = 91;
+    KUA_AuiPaneDetails wrong_details{};
+    wrong_details.best_width = 92;
+    if (wrong_version.available() || wrong_version.manager_for(window_handle(5)).has_value() ||
+        wrong_version.pane_caption(*manager, *pane, wrong_caption, sizeof(wrong_caption)) != -1 ||
+        wrong_version.pane_state(*manager, *pane, wrong_state) != aui_operation_result::error ||
+        wrong_version.pane_details(*manager, *pane, wrong_details) != aui_operation_result::error ||
+        wrong_state.is_ok != 91 || wrong_details.best_width != 92 ||
+        wrong_version.set_pane_caption(*manager, *pane, "Caption") != aui_operation_result::error ||
+        wrong_version.set_pane_sizes(*manager, *pane, 1, 1, 1, 1, 1, 1) != aui_operation_result::error ||
+        wrong_version.set_floating_geometry(*manager, *pane, 0, 0, -1, -1) != aui_operation_result::error ||
+        wrong_version.set_pane_flags(*manager, *pane, 1, 1) != aui_operation_result::error)
+        return 48;
 
     return 0;
 }

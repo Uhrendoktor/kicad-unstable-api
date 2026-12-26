@@ -143,6 +143,61 @@ class aui_client final
     }
 
     /**
+     * @brief Copy the basic docking state of a managed pane into a caller-owned snapshot.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param state Caller-owned writable KUA_AuiPaneState output; updated only when the operation is applied.
+     * @return applied when the snapshot is copied, not_applied when the valid manager has no pane for window, or error
+     * when the capability/function/handle is unavailable or the host rejects the operation.
+     * @details KUA_AuiPaneState is the fixed v1 value snapshot. The wrapper receives into a temporary and leaves
+     * state unchanged for not_applied/error results. Native GUI-thread and editor-context validation remain host-owned.
+     * @see KUA_DockingApi::ui_aui_get_pane_state
+     */
+    [[nodiscard]] aui_operation_result pane_state(aui_manager_handle manager, window_handle window,
+                                                  KUA_AuiPaneState& state) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_get_pane_state || !manager || !window)
+            return aui_operation_result::error;
+
+        KUA_AuiPaneState snapshot{};
+        const aui_operation_result result = detail::map_aui_operation_result(
+            m_docking->ui_aui_get_pane_state(manager.value(), window.value(), &snapshot));
+        if (result == aui_operation_result::applied)
+            state = snapshot;
+
+        return result;
+    }
+
+    /**
+     * @brief Copy extended sizing, floating geometry and presentation flags for a managed pane.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param details Caller-owned writable KUA_AuiPaneDetails output; updated only when the operation is applied.
+     * @return applied when the snapshot is copied, not_applied when the valid manager has no pane for window, or error
+     * when the capability/function/handle is unavailable or the host rejects the operation.
+     * @details KUA_AuiPaneDetails is the fixed v1 value snapshot. The wrapper receives into a temporary and leaves
+     * details unchanged for not_applied/error results. Native GUI-thread and editor-context validation remain
+     * host-owned.
+     * @see KUA_DockingApi::ui_aui_pane_get_details
+     */
+    [[nodiscard]] aui_operation_result pane_details(aui_manager_handle manager, window_handle window,
+                                                    KUA_AuiPaneDetails& details) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_get_details || !manager || !window)
+            return aui_operation_result::error;
+
+        KUA_AuiPaneDetails snapshot{};
+        const aui_operation_result result = detail::map_aui_operation_result(
+            m_docking->ui_aui_pane_get_details(manager.value(), window.value(), &snapshot));
+        if (result == aui_operation_result::applied)
+            details = snapshot;
+
+        return result;
+    }
+
+    /**
      * @brief Add an existing KUA window as a pane using a fully initialized value struct.
      *
      * @param manager Live AUI manager token.
@@ -218,6 +273,128 @@ class aui_client final
             return aui_operation_result::error;
 
         return detail::map_aui_success_or_error(m_docking->ui_aui_update(manager.value()));
+    }
+
+    /**
+     * @brief Query or copy the UTF-8 caption of a managed pane.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param buffer Caller-owned output buffer, or null for a length query when capacity is zero.
+     * @param capacity Buffer size in bytes, including the terminating NUL when a buffer is supplied.
+     * @return Required UTF-8 byte length excluding NUL, or -1 when the capability/function/handle/arguments are
+     * invalid or the host rejects the operation. A null buffer with zero capacity is a valid length query; a supplied
+     * non-empty buffer is NUL-terminated and may contain a truncated prefix.
+     * @details The client does not allocate or retain output storage. Native editor and GUI-thread validation remain
+     * host responsibilities.
+     * @see KUA_DockingApi::ui_aui_pane_get_caption
+     */
+    [[nodiscard]] std::int32_t pane_caption(aui_manager_handle manager, window_handle window, char* buffer,
+                                            std::uint32_t capacity) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_get_caption || !manager || !window || (!buffer && capacity != 0))
+            return -1;
+
+        return m_docking->ui_aui_pane_get_caption(manager.value(), window.value(), buffer, capacity);
+    }
+
+    /**
+     * @brief Change a managed pane's caption.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param caption NUL-terminated UTF-8 text consumed during this call; must not be null and may not exceed 4096
+     * bytes.
+     * @return applied on success, not_applied when the manager has no pane for window, or error when the capability,
+     * function, handle or caption is invalid or the host rejects the call.
+     * @details The host does not retain the input buffer and enforces GUI-thread use.
+     * @see KUA_DockingApi::ui_aui_pane_set_caption
+     */
+    [[nodiscard]] aui_operation_result set_pane_caption(aui_manager_handle manager, window_handle window,
+                                                        const char* caption) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_set_caption || !manager || !window || !caption)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(
+            m_docking->ui_aui_pane_set_caption(manager.value(), window.value(), caption));
+    }
+
+    /**
+     * @brief Set a pane's best, minimum and maximum size pairs.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param best_width Best width in screen pixels; pair with best_height. Use (-1,-1) for the native default.
+     * @param best_height Best height in screen pixels; pair with best_width.
+     * @param min_width Minimum width in screen pixels; pair with min_height. Use (-1,-1) for the native default.
+     * @param min_height Minimum height in screen pixels; pair with min_width.
+     * @param max_width Maximum width in screen pixels; pair with max_height. Use (-1,-1) for the native default.
+     * @param max_height Maximum height in screen pixels; pair with max_width.
+     * @return applied on success, not_applied when the manager has no pane for window, or error for invalid size pairs,
+     * minimum greater than maximum, invalid handles or host rejection.
+     * @details Each size pair must be (-1,-1) or contain non-negative values; minimum must not exceed maximum.
+     * @see KUA_DockingApi::ui_aui_pane_set_sizes
+     */
+    [[nodiscard]] aui_operation_result set_pane_sizes(aui_manager_handle manager, window_handle window,
+                                                      std::int32_t best_width, std::int32_t best_height,
+                                                      std::int32_t min_width, std::int32_t min_height,
+                                                      std::int32_t max_width, std::int32_t max_height) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_set_sizes || !manager || !window)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(m_docking->ui_aui_pane_set_sizes(
+            manager.value(), window.value(), best_width, best_height, min_width, min_height, max_width, max_height));
+    }
+
+    /**
+     * @brief Set floating screen position and size for a managed pane.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param x Floating frame X coordinate in screen pixels.
+     * @param y Floating frame Y coordinate in screen pixels.
+     * @param width Floating frame width in screen pixels; pair with height. Use (-1,-1) for native default size.
+     * @param height Floating frame height in screen pixels; pair with width.
+     * @return applied on success, not_applied when the manager has no pane for window, or error when the size pair,
+     * handle, function or host operation is invalid.
+     * @details Width and height must either both be -1 or both be non-negative. Position values are forwarded
+     * unchanged.
+     * @see KUA_DockingApi::ui_aui_pane_set_floating_geometry
+     */
+    [[nodiscard]] aui_operation_result set_floating_geometry(aui_manager_handle manager, window_handle window,
+                                                             std::int32_t x, std::int32_t y, std::int32_t width,
+                                                             std::int32_t height) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_set_floating_geometry || !manager || !window)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(
+            m_docking->ui_aui_pane_set_floating_geometry(manager.value(), window.value(), x, y, width, height));
+    }
+
+    /**
+     * @brief Apply selected AUI pane flags from a mask/value pair.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param flag_mask Bit mask selecting which KUA_AUI_* flags to change.
+     * @param flag_values New values for selected flags; every set value bit must also appear in flag_mask.
+     * @return applied on success, not_applied when the manager has no pane for window, or error for unknown mask bits,
+     * values outside the mask, invalid handles or host rejection.
+     * @details Unselected native flags are left unchanged. This exposes the fixed ABI mask/value contract and adds no
+     * C++ flag registry or native state.
+     * @see KUA_DockingApi::ui_aui_pane_set_flags
+     */
+    [[nodiscard]] aui_operation_result set_pane_flags(aui_manager_handle manager, window_handle window,
+                                                      std::uint32_t flag_mask, std::uint32_t flag_values) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_set_flags || !manager || !window)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(
+            m_docking->ui_aui_pane_set_flags(manager.value(), window.value(), flag_mask, flag_values));
     }
 
   private:
