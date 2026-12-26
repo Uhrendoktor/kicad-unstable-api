@@ -433,6 +433,7 @@ int main()
         client.destroy_overlay(overlay_handle{}) != graphics_operation_result::error)
         return 15;
 
+    g_result = 1;
     g_view_result = 1;
     const auto world = client.view_to_world(kua::editor_frame_handle(7), screen_point{3.0, 4.0}, false);
     if (!world || world->x != 6.0 || world->y != 8.0 || g_absolute != 0)
