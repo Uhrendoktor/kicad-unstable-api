@@ -59,8 +59,8 @@ void fake_core_log(std::int32_t level, const char* message)
     g_log_messages.emplace_back(level, message ? message : "");
 }
 
-std::uint64_t fake_window_create(std::uint64_t parent, std::uint32_t kind, std::int32_t id,
-                                  const char* text, std::int32_t style)
+std::uint64_t fake_window_create(std::uint64_t parent, std::uint32_t kind, std::int32_t id, const char* text,
+                                 std::int32_t style)
 {
     if (std::this_thread::get_id() != g_gui_thread || !text || (parent != 101 && parent != 202))
         return 0;
@@ -326,20 +326,18 @@ void verify_example_plugins()
     require(action_surface == sheet_surface,
             "the two plugin subinterpreters expose different generated KUA SDK surfaces");
 
-    using sdk_window_result =
-        std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t>;
-    const auto action_windows =
-        runtime.call<sdk_window_result>(kActionPluginId, "sdk_window_operations");
-    require(action_windows == sdk_window_result{true, true, 1101, 1, 0, 1, 1, -1},
+    using sdk_window_result = std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t,
+                                        std::int32_t, bool>;
+    const auto action_windows = runtime.call<sdk_window_result>(kActionPluginId, "sdk_window_operations");
+    require(action_windows == sdk_window_result{true, true, 1101, 1, 0, 1, 1, -1, true},
             "action-inventory Python window client returned incorrect handles or operation results");
     require(g_window_parent == 101 && g_window_kind == KUA_UI_WINDOW_PANEL && g_window_id == -1 &&
                 g_window_style == 23 && g_window_create_text == "Python-created KUA child" &&
                 g_window_set_text == "Updated Python child",
             "action-inventory Python window client did not forward its native construction/text values");
 
-    const auto sheet_windows =
-        runtime.call<sdk_window_result>(kSheetPluginId, "sdk_window_operations");
-    require(sheet_windows == sdk_window_result{true, true, 1202, 1, 0, 1, 1, -1},
+    const auto sheet_windows = runtime.call<sdk_window_result>(kSheetPluginId, "sdk_window_operations");
+    require(sheet_windows == sdk_window_result{true, true, 1202, 1, 0, 1, 1, -1, true},
             "schematic-sheet-paths Python window client returned incorrect handles or operation results");
     require(g_window_parent == 202 && g_window_kind == KUA_UI_WINDOW_PANEL && g_window_id == -1 &&
                 g_window_style == 23 && g_window_create_text == "Python-created KUA child" &&

@@ -42,9 +42,8 @@ PYBIND11_MODULE(kua_action_inventory, module, py::multiple_interpreters::per_int
     module.def("sdk_generated_surface_parity", [](const std::string& stub_path) {
         return py::module_::import("sdk_smoke").attr("generated_surface_parity")(stub_path);
     });
-    module.def("sdk_window_operations", []() {
-        return py::module_::import("sdk_smoke").attr("sdk_window_operations")();
-    });
+    module.def("sdk_window_operations",
+               []() { return py::module_::import("sdk_smoke").attr("sdk_window_operations")(); });
     module.def("sdk_log", [](std::int32_t level, const std::string& message) {
         py::module_::import("sdk_smoke").attr("log")(level, message);
     });

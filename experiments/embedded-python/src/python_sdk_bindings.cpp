@@ -16,6 +16,8 @@ namespace kua
 namespace python_sdk
 {
 
+WindowHandle::WindowHandle() noexcept : m_value(0) {}
+
 WindowHandle::WindowHandle(std::uint64_t value) noexcept : m_value(value) {}
 
 std::uint64_t WindowHandle::value() const noexcept { return m_value; }
@@ -142,8 +144,8 @@ WindowClient::WindowClient(const KUA_WindowsApi* api) noexcept : m_api(api) {}
 
 bool WindowClient::available() const noexcept { return m_api != nullptr; }
 
-WindowCreateResult WindowClient::create(WindowHandle parent, WindowKind kind, std::int32_t id,
-                                        const std::string& text, std::int32_t style) const
+WindowCreateResult WindowClient::create(WindowHandle parent, WindowKind kind, std::int32_t id, const std::string& text,
+                                        std::int32_t style) const
 {
     if (!m_api || !m_api->ui_window_create || !parent.is_nonzero())
         return WindowCreateResult{false, WindowHandle{}};

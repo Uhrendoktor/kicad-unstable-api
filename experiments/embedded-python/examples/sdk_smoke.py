@@ -382,6 +382,17 @@ def sdk_documentation():
 
 def sdk_window_operations():
     client = kua.host.window()
+    empty_handle = kua.WindowHandle()
+    rejected_empty_parent = client.create(
+        empty_handle,
+        kua.WindowKind.panel,
+        -1,
+        "must not create",
+        23,
+    )
+    if empty_handle.value() != 0 or empty_handle.is_nonzero() or rejected_empty_parent.has_window:
+        raise AssertionError("an empty WindowHandle must remain zero and cannot create native controls")
+
     created = client.create(
         kua.current_editor.window(),
         kua.WindowKind.panel,
@@ -406,4 +417,5 @@ def sdk_window_operations():
         changed_text,
         destroyed,
         stale_show,
+        empty_handle.value() == 0 and not empty_handle.is_nonzero() and not rejected_empty_parent.has_window,
     )

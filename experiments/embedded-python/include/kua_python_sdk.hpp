@@ -42,13 +42,18 @@ enum class EditorKind : std::uint32_t
 /**
  * @brief A typed view of an opaque editor-scoped KUA window token.
  *
- * Python cannot construct a WindowHandle from an arbitrary integer. The token
- * is not a native pointer and each host operation validates its owner/liveness.
+ * Python can construct only an empty zero-valued handle; construction from an
+ * arbitrary numeric token remains private. The token is not a native pointer
+ * and each host operation validates its owner/liveness.
  */
 class WindowHandle final
 {
   public:
+    /** @brief Construct an empty zero-valued handle; it cannot refer to a native window. */
+    WindowHandle() noexcept;
+
     WindowHandle(const WindowHandle&) = default;
+    WindowHandle& operator=(const WindowHandle&) = default;
 
     /** @brief Return the opaque numeric token; this is never a native pointer. */
     std::uint64_t value() const noexcept;
@@ -57,7 +62,7 @@ class WindowHandle final
     bool is_nonzero() const noexcept;
 
   private:
-    explicit WindowHandle(std::uint64_t value = 0) noexcept;
+    explicit WindowHandle(std::uint64_t value) noexcept;
     friend class EditorContext;
     friend struct WindowCreateResult;
     friend class WindowClient;
@@ -273,8 +278,8 @@ class WindowClient final
      * @return WindowCreateResult with has_window true and an opaque token on success.
      * @details GUI-thread-only. The host retains no reference to the input string.
      */
-    WindowCreateResult create(WindowHandle parent, WindowKind kind, std::int32_t id,
-                              const std::string& text, std::int32_t style) const;
+    WindowCreateResult create(WindowHandle parent, WindowKind kind, std::int32_t id, const std::string& text,
+                              std::int32_t style) const;
 
     /**
      * @brief Show or hide a live native window.

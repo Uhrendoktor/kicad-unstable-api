@@ -85,7 +85,9 @@ if child.has_window:
 
 `EditorContext` and `WindowHandle` are copied value wrappers. A handle is an
 opaque editor-scoped token, not a native pointer and not a lifetime guarantee.
-The host checks its liveness whenever a C ABI operation is called.
+Python may construct `WindowHandle()` only as an empty zero-valued sentinel;
+constructing a handle from an arbitrary numeric token is not exposed. The host
+checks handle liveness whenever a C ABI operation is called.
 
 `kua.host.window()` is a narrow client for KUA-owned child controls. Its
 `create()` method accepts only the documented `WindowKind` values and returns
