@@ -187,9 +187,11 @@ def _read_probe_metadata(cache_path: Path) -> dict[str, Any]:
         "include_dirs": items("INCLUDE_DIRS"),
         "compile_definitions": items("COMPILE_DEFINITIONS"),
         "compile_options": items("COMPILE_OPTIONS"),
+        "raw_cxxflags": required("RAW_CXXFLAGS"),
         "library_dirs": items("LIBRARY_DIRS"),
         "libraries": items("LIBRARIES"),
         "link_options": items("LINK_OPTIONS"),
+        "raw_link_flags": required("RAW_LINK_FLAGS"),
     }
 
 
@@ -205,9 +207,11 @@ def _validate_probe_metadata(metadata: dict[str, Any]) -> None:
         "include_dirs": list,
         "compile_definitions": list,
         "compile_options": list,
+        "raw_cxxflags": str,
         "library_dirs": list,
         "libraries": list,
         "link_options": list,
+        "raw_link_flags": str,
     }
     for key, expected_type in required.items():
         value = metadata.get(key)
@@ -348,11 +352,7 @@ def export_config_from_cmake(
 
     metadata: dict[str, Any] = {
         "schema_version": 1,
-        "wxwidgets": {
-            **wx,
-            "raw_cxxflags": "",
-            "raw_link_flags": ";".join(str(item) for item in wx["libraries"]),
-        },
+        "wxwidgets": wx,
         "toolchain": compiler,
         "provenance": {
             "wx_config": None,
