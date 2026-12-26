@@ -481,12 +481,11 @@ class KuaWindowEventFilter final : public wxEventFilter
         if (event_kind == KUA_UI_WINDOW_SHOWN)
             ensure_canvas_input_binding_for_window(window);
 
-        std::vector<WindowObserverEntry> observers;
+        std::vector<uint64_t> observers;
         observers.reserve(g_window_observers.size());
         for (const auto& [handle, observer] : g_window_observers) {
-            (void)handle;
             if (window_belongs_to_editor(window, observer.frame))
-                observers.push_back(observer);
+                observers.push_back(handle);
         }
 
         // wxWidgets is still traversing this window's destroy-event handlers.
@@ -500,7 +499,13 @@ class KuaWindowEventFilter final : public wxEventFilter
         if (destroying)
             invalidate_ui_owner_handles(window);
 
-        for (const WindowObserverEntry& observer : observers) {
+        // An earlier callback can remove itself or another observer and free
+        // its user_data. Recheck each token and retain no map references across callbacks.
+        for (const uint64_t token : observers) {
+            const auto current = g_window_observers.find(token);
+            if (current == g_window_observers.end())
+                continue;
+            const WindowObserverEntry observer = current->second;
             const uint64_t window_handle =
                 destroying ? register_ui_handle(window, UiHandleKind::Window, observer.frame, window)
                            : register_ui_window(window, observer.frame);
@@ -2093,24 +2098,21 @@ void log_message(int level, const char* message)
     std::fflush(stderr);
 }
 
-struct DeferredCall
-{
-    KUA_GuiCallback callback{};
-    void* user_data{};
-};
-
 int post_to_gui(KUA_GuiCallback callback, void* user_data)
 {
     if (!callback || !wxTheApp || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
         return 0;
 
-    auto* deferred = new DeferredCall{callback, user_data};
-    wxTheApp->CallAfter([deferred]() {
-        if (g_gui_callbacks_enabled.load(std::memory_order_acquire))
-            kua::proxy_internal::detail::invoke_extension_callback("post_to_gui", deferred->callback,
-                                                                   deferred->user_data);
-        delete deferred;
-    });
+    // wx owns the closure even if shutdown discards the queued event.
+    // The extension still owns user_data until delivery or shutdown.
+    try {
+        wxTheApp->CallAfter([callback, user_data]() {
+            if (g_gui_callbacks_enabled.load(std::memory_order_acquire))
+                kua::proxy_internal::detail::invoke_extension_callback("post_to_gui", callback, user_data);
+        });
+    } catch (...) {
+        return 0;
+    }
     return 1;
 }
 
