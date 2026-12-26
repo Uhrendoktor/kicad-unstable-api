@@ -270,12 +270,14 @@ int main()
         g_last_handle != grid_value || std::strcmp(g_last_label, "Text") != 0 ||
         std::strcmp(g_last_name, "Name") != 0 || std::strcmp(g_last_text, "Value") != 0)
         return 9;
-    if (client.append_bool(*grid, "Enabled", "enabled", true) != property_operation_result::applied || g_last_bool != 1)
+    if (client.append_bool(*grid, "Enabled", "enabled", true) != property_operation_result::applied ||
+        g_last_bool != 1)
         return 10;
     if (client.append_bool(*grid, "Enabled", "enabled", false) != property_operation_result::applied ||
         g_last_bool != 0)
         return 11;
-    if (client.append_int(*grid, "Count", "count", INT64_C(0x1020304050607080)) != property_operation_result::applied ||
+    if (client.append_int(*grid, "Count", "count", INT64_C(0x1020304050607080)) !=
+        property_operation_result::applied ||
         g_last_int != INT64_C(0x1020304050607080))
         return 12;
     if (client.append_float(*grid, "Rate", "rate", 2.5) != property_operation_result::applied || g_last_float != 2.5)
