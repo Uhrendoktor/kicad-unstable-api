@@ -72,9 +72,12 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 The Python unit suite focuses on behavioral, integration, fixture-integrity, and
 tooling tests. It deliberately does not parse implementation or public-header
-source text to assert code fragments or documentation layout. Native API and
-lifecycle behavior is validated by compiled C/C++ tests and CTest targets,
-including **tests/native/test_c11_sample_lifecycle.cpp**.
+source text to assert code fragments or documentation layout. The public API
+documentation contract is validated separately from generated Doxygen XML by
+**tools/check_public_api_doxygen_xml.py**; it checks callable parameters and
+returns, public type/callback inventories, canonical examples, and API-reference
+index consistency. Native API and lifecycle behavior is validated by compiled
+C/C++ tests and CTest targets, including **tests/native/test_c11_sample_lifecycle.cpp**.
 
 Validation evidence has distinct levels. Do not treat them as interchangeable:
 
