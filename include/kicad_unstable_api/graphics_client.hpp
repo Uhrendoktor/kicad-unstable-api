@@ -28,6 +28,7 @@
  * A `graphics_client` borrows the immutable Graphics table from the
  * process-lifetime `KUA_HostApi` descriptor. The descriptor and table must
  * outlive the client. An `overlay_handle` is a host token scoped to one live
+ * The client caches only the borrowed table pointer, not editor or view state.
  * editor frame, not ownership of a KiCad canvas or view. Destroy overlays
  * explicitly on the GUI thread before their editor closes. The host validates
  * stale/foreign tokens and editor context for every call. The client does not
