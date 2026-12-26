@@ -57,6 +57,8 @@ def _normalize_type_text(value):
     result = result.replace("std::int32_t", "int").replace("std::uint32_t", "int")
     result = result.replace("std::uint64_t", "int").replace("std::size_t", "int")
     result = "".join(result.split())
+    if result.startswith("tuple["):
+        result = "Tuple[" + result[len("tuple[") :]
     # pybind11 advertises the integer caster's accepted Python protocols;
     # the generated public stub intentionally exposes the value type as int.
     if result == "SupportsInt|SupportsIndex":
