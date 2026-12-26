@@ -156,11 +156,10 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     auto matches_raw_field = [&](uint32_t kind, bool expected_found, const std::string& expected) {
         int32_t found = -1;
         char value[4096]{};
-        const int32_t length = native_item_found
-                                   ? state.host->editor->ui_document_get_builtin_field_value(
-                                         frame, document_uuid, sheet_path, item_uuid.c_str(), kind, &found,
-                                         value, sizeof(value))
-                                   : -1;
+        const int32_t length = native_item_found ? state.host->editor->ui_document_get_builtin_field_value(
+                                                       frame, document_uuid, sheet_path, item_uuid.c_str(), kind,
+                                                       &found, value, sizeof(value))
+                                                 : -1;
         return expected_found && found == 1 && length == static_cast<int32_t>(expected.size()) &&
                std::string(value) == expected;
     };
@@ -286,17 +285,16 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                       "native_match=%d|truncation=%d|reference=%d|datasheet=%d|description=%d|footprint_scope=%d|"
                       "missing_item=%d|invalids=%d|"
                       "wrong_scope=%d|wrong_document=%d|overlap=%d|no_side_effects=%d",
-                      native_match ? 1 : 0, truncation_ok ? 1 : 0, reference_match ? 1 : 0,
-                      datasheet_match ? 1 : 0, description_match ? 1 : 0, footprint_field_scope_ok ? 1 : 0,
-                      missing_item_ok ? 1 : 0, invalids_ok ? 1 : 0,
-                      wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0, no_side_effects ? 1 : 0);
+                      native_match ? 1 : 0, truncation_ok ? 1 : 0, reference_match ? 1 : 0, datasheet_match ? 1 : 0,
+                      description_match ? 1 : 0, footprint_field_scope_ok ? 1 : 0, missing_item_ok ? 1 : 0,
+                      invalids_ok ? 1 : 0, wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0,
+                      no_side_effects ? 1 : 0);
     }
 
     record(result ? "document-builtin-field-ready" : "document-builtin-field-failed",
            context ? context->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN), diagnostic ? diagnostic : "");
     return result;
 }
-
 
 #if defined(KUA_SMOKE_WITH_WX) && !defined(KUA_BUILD_EDITOR_PCB)
 namespace

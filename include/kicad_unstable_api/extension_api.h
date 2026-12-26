@@ -1462,10 +1462,10 @@ typedef struct KUA_EditorApi
      * Value, Datasheet and Description are supported on both item types. Footprint is supported only on SCH_SYMBOL:
      * KiCad stores a PCB footprint's library identifier as separate footprint metadata, not as a PCB_FIELD, so that
      * kind returns 0 with field_found=0 for PCB items. Custom user fields and non-symbol/non-footprint items are not
-     * exposed by this initial API. A supported field returns its required UTF-8 byte length excluding NUL and sets field_found=1;
-     * a missing item, unsupported item type, or absent built-in field returns 0 with field_found=0 and leaves buffer
-     * untouched. An empty field returns 0 with field_found=1. A supplied buffer is NUL-terminated and truncated
-     * to capacity-1; a NULL buffer with zero capacity is a valid length query. All errors return -1 without
+     * exposed by this initial API. A supported field returns its required UTF-8 byte length excluding NUL and sets
+     * field_found=1; a missing item, unsupported item type, or absent built-in field returns 0 with field_found=0 and
+     * leaves buffer untouched. An empty field returns 0 with field_found=1. A supplied buffer is NUL-terminated and
+     * truncated to capacity-1; a NULL buffer with zero capacity is a valid length query. All errors return -1 without
      * modifying outputs. field_found and the buffer range must not overlap. Calls are synchronous on the owning
      * editor GUI thread; the function does not change document, selection, view or undo state.
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
