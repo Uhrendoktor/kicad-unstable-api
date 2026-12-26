@@ -27,6 +27,7 @@
 /**
  * @file capability_extension.c
  * @brief Minimal C11 client using the fixed-layout KUA capability ABI v1.
+ * @details This sample demonstrates only public value/pointer contracts and editor callbacks.
  *
  * Build this example with examples/c/CMakeLists.txt.
  */
