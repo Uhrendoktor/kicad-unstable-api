@@ -641,8 +641,9 @@ def _validate_macro_inventory(header_path: Path, expected: set[str], root: Path)
             raise ApiDocumentationError(f"{name}: missing immediately preceding Doxygen comment")
         docs = _parse_doxygen(comment)
         _validate_brief(docs, name)
+        raw_parameters = match.group("parameters") or ""
         parameters = tuple(
-            item.strip() for item in (match.group("parameters") or "").split(",") if item.strip()
+            item.strip() for item in raw_parameters.strip("()").split(",") if item.strip()
         )
         documented = tuple(parameter for parameter, _ in docs.parameters)
         if documented != parameters:
