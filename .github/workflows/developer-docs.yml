@@ -4,12 +4,13 @@ on:
   pull_request:
     paths:
       - ".github/workflows/developer-docs.yml"
-      - "index.md"
       - "README.md"
+      - "AGENTS.md"
       - "docs/**"
       - "examples/**"
       - "include/kicad_unstable_api/**"
-      - "cmake/KuaExtension.cmake"
+      - "src/kiface_proxy.cpp"
+      - "src/extension_runtime.cpp"
       - "kicad_unstable_api/manifest.py"
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
@@ -19,12 +20,13 @@ on:
       - main
     paths:
       - ".github/workflows/developer-docs.yml"
-      - "index.md"
       - "README.md"
+      - "AGENTS.md"
       - "docs/**"
       - "examples/**"
       - "include/kicad_unstable_api/**"
-      - "cmake/KuaExtension.cmake"
+      - "src/kiface_proxy.cpp"
+      - "src/extension_runtime.cpp"
       - "kicad_unstable_api/manifest.py"
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
@@ -35,12 +37,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: plugin-developer-docs-\${{ github.ref }}
+  group: plugin-developer-docs-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    name: Build and validate plugin developer docs
+    name: Build and validate source-comment documentation
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -72,12 +74,11 @@ jobs:
       - name: Install API documentation validator dependencies
         run: python -m pip install -r docs/requirements.txt
 
-      - name: Validate public C and C++ API documentation contracts
+      - name: Validate source-authored C and C++ API contracts
         run: |
           python tools/validate_public_api_docs.py
           PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
           python tools/generate_doxygen_field_docs.py build/plugin-api-fields.dox
-          sed -n '1,18p' build/plugin-api-fields.dox
 
       - name: Generate the Doxygen developer site
         run: |
@@ -85,13 +86,12 @@ jobs:
           echo "Doxygen diagnostics:"
           cat build/plugin-docs/doxygen-warnings.log || true
 
-      - name: Verify Rustdoc-style type, member, relationship and guide pages
+      - name: Verify Rustdoc-style type, member, group and example pages
         shell: bash
         run: |
           set -euo pipefail
-          set -x
           site="build/plugin-docs/html"
-          echo "Generated Doxygen site tree:"
+          echo "Generated source-comment site tree:"
           find "$site" -maxdepth 2 -type f | sort | sed -n '1,260p'
 
           require_file() {
@@ -111,7 +111,7 @@ jobs:
             fi
           }
 
-          # Rustdoc-like entry points and type/member indexes.
+          # Main page, source-authored guides and type/member indexes.
           require_file "$site/index.html"
           require_file "$site/pages.html"
           require_file "$site/annotated.html"
@@ -127,39 +127,49 @@ jobs:
           require_file "$site/group__kua__cap__editor.html"
           require_file "$site/group__kua__cap__windows.html"
 
-          # Root descriptor, capability member pages and C++ helper.
+          # Root descriptor, all capability member pages and C++ helper.
           require_file "$site/structKUA__HostApi.html"
+          require_file "$site/structKUA__CoreApi.html"
+          require_file "$site/structKUA__DispatchApi.html"
           require_file "$site/structKUA__EditorApi.html"
           require_file "$site/structKUA__WindowsApi.html"
+          require_file "$site/structKUA__MenusApi.html"
+          require_file "$site/structKUA__DockingApi.html"
+          require_file "$site/structKUA__PropertiesApi.html"
+          require_file "$site/structKUA__GraphicsApi.html"
           require_file "$site/classkua_1_1borrowed__wx__window.html"
 
-          # Responsive theme assets and client-side symbol search.
+          # Doxygen Awesome responsive assets and generated symbol search.
           require_file "$site/doxygen-awesome.css"
           require_file "$site/doxygen-awesome-sidebar-only.css"
           require_file "$site/doxygen-custom.css"
           require_file "$site/search/search.js"
           require_file "$site/search/searchdata.js"
 
+          # Key relationships and field/member summaries generated from source.
           require_text "KUA_EditorApi" "$site/structKUA__HostApi.html"
           require_text "ui_selection_observe" "$site/structKUA__EditorApi.html"
           require_text "ui_window_get_native_window" "$site/structKUA__WindowsApi.html"
           require_text "Capability tables" "$site/group__kua__capabilities.html"
+          require_text "KUA_WindowsApi" "$site/classkua_1_1borrowed__wx__window.html"
 
-          # Explicitly named Markdown pages form the guide tree.
-          require_file "$site/documentation_map.html"
-          require_file "$site/native_extension_guide.html"
-          require_file "$site/native_extension_examples.html"
-          require_file "$site/plugin_manifest.html"
-          require_file "$site/python_plugin_bootstrap.html"
-          require_file "$site/host_api_reference.html"
-          require_file "$site/validation_scope.html"
-          require_file "$site/platform_loader.html"
+          # All public-facing pages are source-comment pages or source examples.
+          require_file "$site/kua_behavior_contract.html"
+          require_file "$site/kua_native_extension_guide.html"
+          require_file "$site/kua_plugin_manifest.html"
+          require_file "$site/kua_python_plugin_bootstrap.html"
+          require_file "$site/kua_platform_loader.html"
+          require_file "$site/kua_validation_scope.html"
+          require_file "$site/kua_examples.html"
+          require_file "$site/example_c_action_inventory.html"
           require_file "$site/example_c_selection_identity_inspector.html"
-          require_text "Minimal manifest" "$site/plugin_manifest.html"
-          require_text "Selection identity inspector" "$site/example_c_selection_identity_inspector.html"
+          require_file "$site/example_cpp_selection_window_api.html"
 
+          require_text "Buildable C11 and C++" "$site/kua_examples.html"
+          require_text "native module" "$site/kua_plugin_manifest.html"
+          require_text "post_to_gui" "$site/kua_behavior_contract.html"
 
-      - name: Upload plugin developer documentation
+      - name: Upload source-comment documentation
         if: always()
         uses: actions/upload-artifact@v4
         with:
