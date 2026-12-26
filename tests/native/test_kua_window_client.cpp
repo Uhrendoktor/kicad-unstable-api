@@ -348,8 +348,8 @@ int main()
     std::int32_t initial_x = 303;
     std::int32_t initial_y = 404;
     if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
-        client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error ||
-        initial_width != 101 || initial_height != 202 || initial_x != 303 || initial_y != 404)
+        client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_width != 101 ||
+        initial_height != 202 || initial_x != 303 || initial_y != 404)
         return 51;
 
     windows.ui_window_get_size = fake_get_size;
@@ -360,15 +360,15 @@ int main()
         client.get_size(*child, &initial_width, nullptr) != window_operation_result::error ||
         client.get_position(window_handle{}, &initial_x, &initial_y) != window_operation_result::error ||
         client.get_position(*child, nullptr, &initial_y) != window_operation_result::error ||
-        client.get_position(*child, &initial_x, nullptr) != window_operation_result::error ||
-        g_get_size_calls != 0 || g_get_position_calls != 0)
+        client.get_position(*child, &initial_x, nullptr) != window_operation_result::error || g_get_size_calls != 0 ||
+        g_get_position_calls != 0)
         return 52;
 
     if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::applied ||
         initial_width != 640 || initial_height != 480 || g_last_window != created_token || g_get_size_calls != 1)
         return 53;
-    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::applied ||
-        initial_x != 17 || initial_y != 29 || g_last_window != created_token || g_get_position_calls != 1)
+    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::applied || initial_x != 17 ||
+        initial_y != 29 || g_last_window != created_token || g_get_position_calls != 1)
         return 54;
 
     initial_width = 505;
@@ -390,12 +390,12 @@ int main()
     initial_x = 808;
     initial_y = 909;
     g_get_position_result = -1;
-    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error ||
-        initial_x != 808 || initial_y != 909)
+    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_x != 808 ||
+        initial_y != 909)
         return 58;
     g_get_position_result = 0;
-    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error ||
-        initial_x != 808 || initial_y != 909 || g_get_position_calls != 3)
+    if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_x != 808 ||
+        initial_y != 909 || g_get_position_calls != 3)
         return 59;
     g_get_position_result = 1;
     std::int32_t aliased_position = 1001;

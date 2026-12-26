@@ -324,7 +324,6 @@ class window_client final
                                                                                  : window_operation_result::error;
     }
 
-
     /**
      * @brief Read a native window size in screen pixels.
      *
@@ -338,7 +337,7 @@ class window_client final
      * @see KUA_WindowsApi::ui_window_get_size
      */
     [[nodiscard]] window_operation_result get_size(window_handle window, std::int32_t* width,
-                                                    std::int32_t* height) const noexcept
+                                                   std::int32_t* height) const noexcept
     {
         if (!m_windows || !m_windows->ui_window_get_size || !window || !width || !height)
             return window_operation_result::error;
@@ -369,7 +368,6 @@ class window_client final
                                                                             : window_operation_result::error;
     }
 
-
     /**
      * @brief Read a native window position in its parent's coordinate system.
      *
@@ -383,7 +381,7 @@ class window_client final
      * @see KUA_WindowsApi::ui_window_get_position
      */
     [[nodiscard]] window_operation_result get_position(window_handle window, std::int32_t* x,
-                                                        std::int32_t* y) const noexcept
+                                                       std::int32_t* y) const noexcept
     {
         if (!m_windows || !m_windows->ui_window_get_position || !window || !x || !y)
             return window_operation_result::error;
