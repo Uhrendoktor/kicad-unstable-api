@@ -57,7 +57,8 @@ std::int32_t fake_overlay_set_style(std::uint64_t overlay, double sr, double sg,
 {
     ++g_calls;
     g_last_handle = overlay;
-    const double values[]{sr, sg, sb, sa, fr, fg, fb, fa, width, static_cast<double>(stroke), static_cast<double>(fill)};
+    const double values[]{
+        sr, sg, sb, sa, fr, fg, fb, fa, width, static_cast<double>(stroke), static_cast<double>(fill)};
     for (std::size_t i = 0; i < 11; ++i)
         g_values[i] = values[i];
     return g_result;
@@ -140,7 +141,7 @@ std::int32_t fake_overlay_polyline(std::uint64_t overlay, const double* xy_pairs
 }
 
 std::int32_t fake_overlay_bitmap_text(std::uint64_t overlay, const char* text, std::int32_t x, std::int32_t y,
-                                     double angle, std::int32_t glyph_width, std::int32_t glyph_height)
+                                      double angle, std::int32_t glyph_width, std::int32_t glyph_height)
 {
     ++g_calls;
     g_last_handle = overlay;
@@ -266,7 +267,8 @@ std::int32_t fake_view_set_center(std::uint64_t frame, double x, double y)
     return g_result;
 }
 
-std::int32_t fake_view_fit_bounds(std::uint64_t frame, double left, double top, double right, double bottom, double margin)
+std::int32_t fake_view_fit_bounds(std::uint64_t frame, double left, double top, double right, double bottom,
+                                  double margin)
 {
     ++g_calls;
     g_last_frame = frame;
@@ -342,8 +344,8 @@ int main()
     if (!overlay || overlay->value() != overlay_value)
         return 6;
 
-    if (client.set_style(*overlay, rgba_color{1.0, 0.5, 0.0, 1.0}, rgba_color{0.1, 0.2, 0.3, 0.4}, 2.5, true,
-                         false) != graphics_operation_result::applied ||
+    if (client.set_style(*overlay, rgba_color{1.0, 0.5, 0.0, 1.0}, rgba_color{0.1, 0.2, 0.3, 0.4}, 2.5, true, false) !=
+        graphics_operation_result::applied ||
         g_values[0] != 1.0 || g_values[8] != 2.5 || g_values[9] != 1.0 || g_values[10] != 0.0)
         return 7;
     const std::uint32_t before_invalid_style = g_calls;
@@ -358,8 +360,7 @@ int main()
     if (client.line(*overlay, world_point{std::numeric_limits<double>::quiet_NaN(), 0.0}, world_point{}) !=
         graphics_operation_result::error)
         return 10;
-    if (client.circle(*overlay, world_point{5.0, 6.0}, 7.0) != graphics_operation_result::applied ||
-        g_values[2] != 7.0)
+    if (client.circle(*overlay, world_point{5.0, 6.0}, 7.0) != graphics_operation_result::applied || g_values[2] != 7.0)
         return 11;
     if (client.circle(*overlay, world_point{}, -1.0) != graphics_operation_result::error)
         return 12;
@@ -386,8 +387,7 @@ int main()
         g_values[0] != 1.0 || g_values[1] != 2.0 || g_values[4] != 5.0 || g_values[5] != 6.0)
         return 29;
     const std::vector<world_point> too_few_polygon{{1.0, 2.0}, {3.0, 4.0}};
-    const std::vector<world_point> bad_polygon{{1.0, 2.0}, {std::numeric_limits<double>::quiet_NaN(), 4.0},
-                                               {5.0, 6.0}};
+    const std::vector<world_point> bad_polygon{{1.0, 2.0}, {std::numeric_limits<double>::quiet_NaN(), 4.0}, {5.0, 6.0}};
     if (client.polygon(*overlay, too_few_polygon) != graphics_operation_result::error ||
         client.polygon(*overlay, bad_polygon) != graphics_operation_result::error)
         return 30;
@@ -399,8 +399,7 @@ int main()
     const std::vector<world_point> too_few_polyline{{1.0, 2.0}};
     if (client.polyline(*overlay, too_few_polyline) != graphics_operation_result::error)
         return 32;
-    const std::vector<world_point> bad_polyline{{1.0, 2.0},
-                                                {std::numeric_limits<double>::quiet_NaN(), 4.0}};
+    const std::vector<world_point> bad_polyline{{1.0, 2.0}, {std::numeric_limits<double>::quiet_NaN(), 4.0}};
     if (client.polyline(*overlay, bad_polyline) != graphics_operation_result::error)
         return 36;
     const std::vector<world_point> too_many_points(4097);
@@ -408,16 +407,14 @@ int main()
         client.polyline(*overlay, too_many_points) != graphics_operation_result::error)
         return 37;
 
-    if (client.bitmap_text(*overlay, "Graphics", 100, -200, 45.0, 12, 16) !=
-            graphics_operation_result::applied ||
+    if (client.bitmap_text(*overlay, "Graphics", 100, -200, 45.0, 12, 16) != graphics_operation_result::applied ||
         std::strcmp(g_last_bitmap_text, "Graphics") != 0 || g_last_text_x != 100 || g_last_text_y != -200 ||
         g_last_text_angle != 45.0 || g_last_glyph_width != 12 || g_last_glyph_height != 16)
         return 38;
     const std::string long_bitmap_text(4097, 'x');
     const std::uint32_t before_invalid_bitmap_text = g_calls;
     if (client.bitmap_text(*overlay, nullptr, 0, 0, 0.0, 12, 16) != graphics_operation_result::error ||
-        client.bitmap_text(*overlay, long_bitmap_text.c_str(), 0, 0, 0.0, 12, 16) !=
-            graphics_operation_result::error ||
+        client.bitmap_text(*overlay, long_bitmap_text.c_str(), 0, 0, 0.0, 12, 16) != graphics_operation_result::error ||
         client.bitmap_text(*overlay, "x", 0, 0, std::numeric_limits<double>::quiet_NaN(), 12, 16) !=
             graphics_operation_result::error ||
         client.bitmap_text(*overlay, "x", 0, 0, 0.0, 0, 16) != graphics_operation_result::error ||
@@ -456,8 +453,8 @@ int main()
     const auto center = client.view_center(kua::editor_frame_handle(7));
     const auto size = client.screen_size(kua::editor_frame_handle(7));
     const auto viewport = client.viewport(kua::editor_frame_handle(7));
-    if (!scale || *scale != 0.25 || !center || center->x != 100.0 || center->y != 200.0 || !size ||
-        size->width != 0 || size->height != 800 || !viewport || viewport->left != -100.0 || viewport->bottom != 200.0)
+    if (!scale || *scale != 0.25 || !center || center->x != 100.0 || center->y != 200.0 || !size || size->width != 0 ||
+        size->height != 800 || !viewport || viewport->left != -100.0 || viewport->bottom != 200.0)
         return 19;
     g_invalid_viewport_output = true;
     if (client.viewport(kua::editor_frame_handle(7)).has_value())
@@ -488,7 +485,8 @@ int main()
 
     host.abi_version = 0;
     graphics_client wrong_version(&host);
-    if (wrong_version.available() || wrong_version.refresh(kua::editor_frame_handle(7)) != graphics_operation_result::error)
+    if (wrong_version.available() ||
+        wrong_version.refresh(kua::editor_frame_handle(7)) != graphics_operation_result::error)
         return 22;
 
     return 0;
