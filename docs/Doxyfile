@@ -21,7 +21,7 @@ INPUT_ENCODING         = UTF-8
 FILE_PATTERNS          = *.md *.h *.hpp
 RECURSIVE              = YES
 EXAMPLE_PATH           = ..
-EXAMPLE_RECURSIVE      = YES
+EXAMPLE_RECURSIVE      = NO
 USE_MDFILE_AS_MAINPAGE = ../index.md
 
 GENERATE_HTML          = NO
