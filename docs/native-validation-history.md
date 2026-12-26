@@ -1177,3 +1177,92 @@ passed Ubuntu, Windows, macOS and Sway. Post-merge main run
 passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
 smoke and standalone formatting were skipped for this docs/test-only change.
 No KUA ABI/runtime capability or root/consumer acceptance checkbox changed.
+
+
+## GAL view snapshot semantic contracts — PR #333 — 2026-12-26
+
+PR [#333](https://github.com/Uhrendoktor/kicad-unstable-api/pull/333) merged as
+`7e0a58c` (commit `7e0a58c8c16bfaf2c4c185794baeda62fc007c4c`).
+It documents five existing read-only GAL view operations: `ui_view_get_scale`,
+`ui_view_get_center`, `ui_view_get_screen_pixel_size`, `ui_view_get_viewport`
+and `ui_view_refresh`. The updated contracts specify native value units/accessors,
+output-pointer distinctness and no-write-on-failure, finite/ordered native values,
+primary-editor/GUI-thread scope, and that refresh requests a repaint without
+mutating document, camera, layer, selection or undo state. This is Doxygen,
+reference and regression coverage only.
+
+Final-head PR run
+[#51868563080](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868563080)
+passed Ubuntu, Windows, macOS and Sway. Descendant main run
+[#51868839470](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868839470)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source smoke and
+standalone formatting were skipped for the docs/test-only change. No KUA
+runtime or acceptance checkbox changed.
+
+## Capability catalogue and integration-index synchronization — PR #335 — 2026-12-26
+
+PR [#335](https://github.com/Uhrendoktor/kicad-unstable-api/pull/335) merged as
+`cab51c9` (commit `cab51c9febc891f8ea3d2fe886c2b56fbb6f5de4`).
+It corrected the capability catalogue's GAL layer argument contract to native
+GAL layer IDs (not AUI docking indexes), carried forward the #330 preview
+boundary audit, refreshed the integration gate/history against main
+`66fe0d5`, and recalculated six owner-PR divergence counts. It adds regression
+assertions for the catalogue layer-ID and preview boundary text; no ABI/runtime
+or acceptance state changed.
+
+Final-head PR run
+[#51868551340](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868551340)
+passed Ubuntu, Windows, macOS and Sway. Its immediate main run was cancelled
+by a subsequent push; descendant main run
+[#51868839470](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868839470)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source smoke and
+standalone formatting were skipped for docs/test-only scope.
+
+## Symbol Editor current-master dispatch re-verification — PR #337 — 2026-12-26
+
+PR [#337](https://github.com/Uhrendoktor/kicad-unstable-api/pull/337) merged as
+`d9cbd9a` (commit `d9cbd9a014a076190637ec9d689b66b119101867`).
+The source compare from KiCad master `e3efa3e` to `b720909` is 11 commits /
+23 paths. The Symbol Editor frame implementation, typed symbol handler,
+command schema, API-server headers/implementation and KIWAY route are
+unchanged. `eeschema.cpp` changed elsewhere, but `IFACE::HandleApiRequest()`
+remains byte-identical and still targets the primary `FRAME_SCH` / open-handler
+path, not the live Symbol Editor player. `OpenLibraryItem` still has no
+explicit target-player identity. A KiCad-owned player-scoped GUI-thread
+in-process service remains required; no KUA API/runtime or acceptance change.
+
+Final-head PR run
+[#51868689103](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868689103)
+passed Ubuntu, Windows, macOS and Sway. Descendant main run
+[#51868839470](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868839470)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source smoke and
+standalone formatting were skipped by docs/test-only path filters.
+
+## Sheet-navigation latest-master re-verification — PR #338 — 2026-12-26
+
+PR [#338](https://github.com/Uhrendoktor/kicad-unstable-api/pull/338) merged as
+`cac6e1a` (commit `cac6e1aab2a37d978e0adfc87db428bfcdfa8e86`).
+It compares KiCad master `f1071ac` to `b720909` (12 commits / 49 paths).
+The Eeschema changes in this interval are field/Properties UI work; none of
+the changed paths touches sheet navigation, KIAPI/KIFACE/KIWAY routing or
+TOOL_MANAGER navigation. `FocusOnItems` still requires a valid item and
+zoom-fits its bounds. The in-process hook still lacks a full-path/empty-sheet
+navigation bridge, while `MAIL_SCH_NAVIGATE_TO_SHEET` remains filename-first
+and ambiguous for repeated instances. Source-only; no KUA API/runtime or
+navigation acceptance changed.
+
+Final-head PR run
+[#51868774525](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868774525)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51869011259](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869011259)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source smoke and
+standalone formatting were skipped for the docs/test-only update.
+
+## Supervisor integration-index refresh — main cac6e1a — 2026-12-26
+
+The index now identifies exact main baseline
+`cac6e1aab2a37d978e0adfc87db428bfcdfa8e86`, records the #333/#335/#337/#338
+source/documentation updates, refreshes the Symbol Editor and sheet-navigation
+gate rows, and recomputes owner-controlled implementation-PR divergence.
+Root #3 remains 67/75 checked (8 open); consumer #31 remains 33/59 checked
+(26 open). No implementation capability or acceptance checkbox changed.
