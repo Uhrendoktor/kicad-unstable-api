@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+HEADER = ROOT / "include" / "kicad_unstable_api" / "aui_client.hpp"
+
+
+class AuiClientDocumentationTests(unittest.TestCase):
+    def _doxygen_comment_before(self, source: str, declaration: str) -> str:
+        offset = source.index(declaration)
+        comment_start = source.rfind("/**", 0, offset)
+        self.assertGreaterEqual(comment_start, 0, f"{declaration} needs a Doxygen comment")
+        comment_end = source.find("*/", comment_start)
+        self.assertGreater(comment_end, comment_start)
+        between = source[comment_end + 2:offset].replace("[[nodiscard]]", "")
+        self.assertEqual(between.strip(), "")
+        return source[comment_start:comment_end + 2]
+
+    def test_pane_configuration_methods_have_doxygen_and_abi_links(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        abi_members = {
+            "std::int32_t pane_caption(": "ui_aui_pane_get_caption",
+            "aui_operation_result set_pane_caption(": "ui_aui_pane_set_caption",
+            "aui_operation_result set_pane_sizes(": "ui_aui_pane_set_sizes",
+            "aui_operation_result set_floating_geometry(": "ui_aui_pane_set_floating_geometry",
+            "aui_operation_result set_pane_flags(": "ui_aui_pane_set_flags",
+        }
+        for declaration, member in abi_members.items():
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("@brief", comment, declaration)
+            self.assertIn("@param manager ", comment, declaration)
+            self.assertIn("@param window ", comment, declaration)
+            self.assertIn("@return", comment, declaration)
+            self.assertIn(f"@see KUA_DockingApi::{member}", comment, declaration)
+
+    def test_pane_caption_buffer_and_utf8_length_semantics(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        comment = self._doxygen_comment_before(source, "std::int32_t pane_caption(")
+        self.assertIn("@param buffer ", comment)
+        self.assertIn("@param capacity ", comment)
+        self.assertIn("length query", comment)
+        self.assertIn("truncated prefix", comment)
+        self.assertIn("caller-owned", comment.casefold())
+
+    def test_size_geometry_and_flag_validation_are_explicit(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        sizes = self._doxygen_comment_before(source, "aui_operation_result set_pane_sizes(")
+        self.assertIn("(-1,-1)", sizes)
+        self.assertIn("minimum", sizes)
+        self.assertIn("maximum", sizes)
+        for parameter in ("best_width", "best_height", "min_width", "min_height", "max_width", "max_height"):
+            self.assertIn(f"@param {parameter} ", sizes)
+
+        floating = self._doxygen_comment_before(source, "aui_operation_result set_floating_geometry(")
+        self.assertIn("(-1,-1)", floating)
+        for parameter in ("x", "y", "width", "height"):
+            self.assertIn(f"@param {parameter} ", floating)
+        flags = self._doxygen_comment_before(source, "aui_operation_result set_pane_flags(")
+        self.assertIn("flag_mask", flags)
+        self.assertIn("flag_values", flags)
+        self.assertIn("@param flag_mask ", flags)
+        self.assertIn("@param flag_values ", flags)
+
+
+if __name__ == "__main__":
+    unittest.main()
