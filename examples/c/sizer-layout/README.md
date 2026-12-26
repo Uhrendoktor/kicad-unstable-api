@@ -1,3 +1,5 @@
+@page example_c_sizer_layout Native sizer layout (C11)
+
 # Native sizer layout (C11)
 
 This sample creates an editor-parented panel, a static-text control and a
