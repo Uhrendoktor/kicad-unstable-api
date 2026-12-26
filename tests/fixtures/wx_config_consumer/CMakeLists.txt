@@ -53,97 +53,39 @@ if(MSVC)
     set(_expected_wx_compile_options "/W3")
     set(_expected_runtime_abi_options "/EHsc")
     set(_expected_wx_link_options "/WX")
-    set(_compile_options_json "[\"/W3\"]")
-    set(_abi_options_json "[\"/EHsc\"]")
-    set(_link_options_json "[\"/WX\"]")
 elseif(APPLE)
     set(_wx_port "osx_cocoa")
     set(_expected_wx_compile_options "-Wall")
     set(_expected_runtime_abi_options "-fno-exceptions")
     set(_expected_wx_link_options "-Wl,-undefined,error")
-    set(_compile_options_json "[\"-Wall\"]")
-    set(_abi_options_json "[\"-fno-exceptions\"]")
-    set(_link_options_json "[\"-Wl,-undefined,error\"]")
 else()
     set(_wx_port "gtk3")
     set(_expected_wx_compile_options "-Wall")
     set(_expected_runtime_abi_options "-fno-exceptions")
     set(_expected_wx_link_options "-Wl,--no-undefined")
-    set(_compile_options_json "[\"-Wall\"]")
-    set(_abi_options_json "[\"-fno-exceptions\"]")
-    set(_link_options_json "[\"-Wl,--no-undefined\"]")
 endif()
 
-file(TO_CMAKE_PATH "${CMAKE_CXX_COMPILER}" _compiler_json)
-file(TO_CMAKE_PATH "${_wx_include}" _include_json_path)
-file(TO_CMAKE_PATH "${_wx_lib}" _library_json_path)
 
-set(_schema_version 1)
-set(_compiler_id "${CMAKE_CXX_COMPILER_ID}")
-set(_compiler_path "${_compiler_json}")
-set(_metadata_system "${CMAKE_SYSTEM_NAME}")
-set(_metadata_processor "${CMAKE_SYSTEM_PROCESSOR}")
-set(_metadata_build_type "${CMAKE_BUILD_TYPE}")
-set(_metadata_shared true)
-set(_metadata_port "${_wx_port}")
-set(_metadata_include_dirs "[\"${_include_json_path}\"]")
-set(_metadata_libraries "[\"kua_wx_metadata_runtime\"]")
+# Expose CMake's compiler/toolchain and fixture inputs as ordinary cache
+# entries. The Python test uses json.dumps to create the metadata fixture.
+set(KUA_TEST_WX_PORT "${_wx_port}" CACHE INTERNAL "" FORCE)
+set(KUA_TEST_WX_INCLUDE_DIR "${_wx_include}" CACHE INTERNAL "" FORCE)
+set(KUA_TEST_WX_LIBRARY_DIR "${_wx_lib}" CACHE INTERNAL "" FORCE)
+set(KUA_TEST_WX_COMPILE_OPTIONS "${_expected_wx_compile_options}" CACHE INTERNAL "" FORCE)
+set(KUA_TEST_RUNTIME_ABI_OPTIONS "${_expected_runtime_abi_options}" CACHE INTERNAL "" FORCE)
+set(KUA_TEST_WX_LINK_OPTIONS "${_expected_wx_link_options}" CACHE INTERNAL "" FORCE)
 
-if(KUA_WX_TEST_FAILURE STREQUAL "schema")
-    set(_schema_version 99)
-elseif(KUA_WX_TEST_FAILURE STREQUAL "compiler_id")
-    set(_compiler_id "KUA_INVALID_COMPILER_ID")
-elseif(KUA_WX_TEST_FAILURE STREQUAL "compiler_path")
-    set(_compiler_path "${_compiler_json}.not-the-active-compiler")
-elseif(KUA_WX_TEST_FAILURE STREQUAL "system")
-    set(_metadata_system "KUA_INVALID_SYSTEM")
-elseif(KUA_WX_TEST_FAILURE STREQUAL "processor")
-    set(_metadata_processor "mips64")
-elseif(KUA_WX_TEST_FAILURE STREQUAL "port")
-    set(_metadata_port "unsupported-port")
-elseif(KUA_WX_TEST_FAILURE STREQUAL "static")
-    set(_metadata_shared false)
-elseif(KUA_WX_TEST_FAILURE STREQUAL "missing_include")
-    set(_metadata_include_dirs "[\"${_wx_root}/missing-include\"]")
-elseif(KUA_WX_TEST_FAILURE STREQUAL "no_include_dirs")
-    set(_metadata_include_dirs "[]")
-elseif(KUA_WX_TEST_FAILURE STREQUAL "no_libraries")
-    set(_metadata_libraries "[]")
+# The first configure pass discovers the active toolchain. Python writes the
+# metadata fixture using the standard JSON library, then reruns CMake with it.
+if(NOT KUA_WX_METADATA_FILE)
+    message(STATUS "Exported consumer fixture inputs to CMake cache; awaiting JSON metadata.")
+    return()
+endif()
+if(NOT EXISTS "${KUA_WX_METADATA_FILE}")
+    message(FATAL_ERROR "KUA_WX_METADATA_FILE does not exist: ${KUA_WX_METADATA_FILE}")
 endif()
 
-set(_metadata_template [=[
-{
-  "schema_version": @_schema_version@,
-  "toolchain": {
-    "compiler_id": "@_compiler_id@",
-    "compiler_version": "@CMAKE_CXX_COMPILER_VERSION@",
-    "system": "@_metadata_system@",
-    "processor": "@_metadata_processor@",
-    "build_type": "@_metadata_build_type@",
-    "compiler": "@_compiler_path@",
-    "compiler_target": "@CMAKE_CXX_COMPILER_TARGET@",
-    "runtime_abi_definitions": ["KUA_WX_RUNTIME_ABI=17"],
-    "runtime_abi_options": @_abi_options_json@
-  },
-  "wxwidgets": {
-    "version": "3.4.0",
-    "port": "@_metadata_port@",
-    "debug": false,
-    "shared": @_metadata_shared@,
-    "include_dirs": @_metadata_include_dirs@,
-    "compile_definitions": ["KUA_WX_METADATA_SHARED=1"],
-    "compile_options": @_compile_options_json@,
-    "library_dirs": ["@_library_json_path@"],
-    "libraries": @_metadata_libraries@,
-    "link_options": @_link_options_json@
-  }
-}
-]=])
-string(CONFIGURE "${_metadata_template}" _metadata_json @ONLY)
-set(_metadata_file "${CMAKE_CURRENT_BINARY_DIR}/kua-wx-build-config.json")
-file(WRITE "${_metadata_file}" "${_metadata_json}")
-
-kua_apply_wx_build_config(kua_wx_metadata_probe "${_metadata_file}")
+kua_apply_wx_build_config(kua_wx_metadata_probe "${KUA_WX_METADATA_FILE}")
 
 # A successful link alone would not prove the metadata option lists were applied.
 # Inspect the target properties so missing compile/ABI/link option forwarding fails.
