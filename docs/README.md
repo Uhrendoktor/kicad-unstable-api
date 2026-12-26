@@ -10,8 +10,9 @@ Use this page to navigate the KUA guides and API material. The [site home](../in
 | Define the identity shared by native C/C++ and Python | [Plugin manifest and CMake helper](api/plugin-manifest.md) |
 | Install or update a native module from a Python IPC add-on | [Python plugin bootstrap](api/python-plugin-bootstrap.md) |
 | Understand exact return values, handles, threading and operation limits | [Host API behavior reference](api/reference.md) |
-| Browse the public C declarations | [Generated C ABI reference](api/generated-c-abi.rst) |
-| Use the C++ borrowed-window convenience helper | [Generated C++ SDK reference](api/generated-cpp-sdk.rst) |
+| Browse the public C declarations | [C ABI header reference](extension__api_8h.html) |
+| Browse plugin metadata macros | [Plugin metadata header reference](plugin__metadata_8h.html) |
+| Use the C++ borrowed-window convenience helper | [C++ SDK header reference](kua_8hpp.html) |
 | Build a working sample | [Native extension examples](../examples/README.md) |
 | Install KUA safely and understand platform constraints | [Deployment and compatibility mechanics](platform-loader.md) |
 
@@ -21,8 +22,8 @@ Use this page to navigate the KUA guides and API material. The [site home](../in
 - [Manifest and native build](api/plugin-manifest.md) — canonical TOML schema, generated identity header, CMake integration and module output paths.
 - [Python IPC bootstrap](api/python-plugin-bootstrap.md) — safe KIFACE and extension-module installation transactions.
 - [Host API behavior reference](api/reference.md) — normative operation-level return, ownership, context, threading and side-effect semantics.
-- [Generated declarations](api/generated-c-abi.rst) — C structures, enums, callbacks and capability tables.
-- [Plugin macros](api/generated-plugin-metadata.rst) and [C++ helper declarations](api/generated-cpp-sdk.rst).
+- [Generated C declarations](extension__api_8h.html) — C structures, enums, callbacks and capability tables.
+- [Plugin macros](plugin__metadata_8h.html) and [C++ helper declarations](kua_8hpp.html).
 - [Validation scope](api/validation-scope.md) — current compatibility assumptions and what the CI/live-editor checks prove.
 
 The public [C ABI header](../include/kicad_unstable_api/extension_api.h) is authoritative for exact C signatures and fixed field order. The [C++ SDK header](../include/kicad_unstable_api/kua.hpp) is authoritative for its C++ declarations. The behavior reference and examples explain how to use those declarations; keep all three aligned when the public surface changes.
@@ -37,14 +38,15 @@ A passing portable CI matrix proves the KIFACE adapter, ABI layout, module loade
 
 ## Build the documentation site
 
-Install Python 3.12 or newer and Doxygen 1.9.2 or newer, then run these commands from the repository root:
+Install Python 3.12 or newer, Doxygen and Graphviz, then run these commands from the repository root:
 
-```sh
+\`\`\`sh
 python -m venv .venv-docs
 . .venv-docs/bin/activate
 python -m pip install -r docs/requirements.txt
-doxygen docs/Doxyfile
-sphinx-build -c docs -b html -W --keep-going . build/docs/html
-```
+git clone https://github.com/mosra/m.css.git build/m.css
+git -C build/m.css checkout 0a460a7a9973a41db48f735e7b49e4da9a876325
+python build/m.css/documentation/doxygen.py docs/mcss.conf.py
+\`\`\`
 
-Open `build/docs/html/index.html`. The same steps run in the repository's **Plugin developer documentation** GitHub Actions workflow, which uploads the generated site as a downloadable artifact.
+Open \`build/plugin-docs/html/index.html\`. The same steps run in the repository's **Plugin developer documentation** GitHub Actions workflow, which uploads the generated site as a downloadable artifact.
