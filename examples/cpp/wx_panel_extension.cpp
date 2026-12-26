@@ -155,4 +155,5 @@ PYBIND11_MODULE(kua_cpp_wxwidgets_example, module, py::multiple_interpreters::pe
     module.def("native_ui_owner", []() { return "C++/wxWidgets"; });
     module.def("native_operation", [](int value) { return value + 17; });
     module.def("next_counter", [counter]() { return ++(*counter); });
+    module.def("raise_error", []() -> std::int64_t { throw std::runtime_error("expected example plugin exception"); });
 }
