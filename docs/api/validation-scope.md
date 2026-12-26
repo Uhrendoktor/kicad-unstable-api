@@ -1,3 +1,5 @@
+@page validation_scope Validation and compatibility scope
+
 # Validation and compatibility scope
 
 KUA is an experimental native integration. A successful test at one layer does not prove behavior at another layer. Use this page to understand what the project currently validates before deciding whether a KUA operation is suitable for a plugin.
