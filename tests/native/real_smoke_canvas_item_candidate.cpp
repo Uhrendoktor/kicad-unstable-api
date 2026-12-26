@@ -78,14 +78,15 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 #if defined(KUA_SMOKE_WITH_WX)
     const kua::canvas_client candidate_client(state.host);
     const auto query_candidate =
-        [&candidate_client,
-         editor_frame](double world_x, double world_y, std::int32_t accuracy_iu, char* item_uuid,
-                       std::uint32_t item_uuid_capacity, char* item_class, std::uint32_t item_class_capacity,
-                       char* document_uuid, std::uint32_t document_uuid_capacity, char* sheet_path,
-                       std::uint32_t sheet_path_capacity, std::int32_t* view_layer, std::int32_t* has_bounds,
-                       double* left, double* top, double* right, double* bottom, std::uint32_t* candidate_count) {
+        [&candidate_client](std::uint64_t query_frame, double world_x, double world_y, std::int32_t accuracy_iu,
+                            char* item_uuid, std::uint32_t item_uuid_capacity, char* item_class,
+                            std::uint32_t item_class_capacity, char* document_uuid,
+                            std::uint32_t document_uuid_capacity, char* sheet_path,
+                            std::uint32_t sheet_path_capacity, std::int32_t* view_layer,
+                            std::int32_t* has_bounds, double* left, double* top, double* right, double* bottom,
+                            std::uint32_t* candidate_count) {
             return static_cast<std::int32_t>(candidate_client.query_unique_item_candidate(
-                kua::editor_frame_handle(editor_frame), world_x, world_y, accuracy_iu, item_uuid, item_uuid_capacity,
+                kua::editor_frame_handle(query_frame), world_x, world_y, accuracy_iu, item_uuid, item_uuid_capacity,
                 item_class, item_class_capacity, document_uuid, document_uuid_capacity, sheet_path, sheet_path_capacity,
                 view_layer, has_bounds, left, top, right, bottom, candidate_count));
         };
