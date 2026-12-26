@@ -1177,8 +1177,7 @@ void pause_selection_observers_for_frame(wxWindow* frame)
 
 void resume_selection_observers_for_frame(wxWindow* frame)
 {
-    if (!frame || frame->IsBeingDeleted() ||
-        !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+    if (!frame || frame->IsBeingDeleted() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
         return;
 
     std::unordered_set<uint64_t> editor_frames;
@@ -1192,8 +1191,8 @@ void resume_selection_observers_for_frame(wxWindow* frame)
     for (uint64_t editor_frame_handle : editor_frames) {
         // ensure_native_selection_observer restarts a paused timer from a fresh
         // snapshot, so changes during the close attempt are not replayed.
-        kua::proxy_internal::ensure_native_selection_observer(
-            draw_frame, editor_frame_handle, &dispatch_selection_observers);
+        kua::proxy_internal::ensure_native_selection_observer(draw_frame, editor_frame_handle,
+                                                              &dispatch_selection_observers);
     }
 }
 
