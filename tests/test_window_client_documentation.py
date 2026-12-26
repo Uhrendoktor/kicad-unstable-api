@@ -54,6 +54,45 @@ class WindowClientDocumentationTests(unittest.TestCase):
         self.assertIn("1/-1", size)
         self.assertIn("1/-1", position)
 
+    def test_text_control_and_checkbox_methods_preserve_native_contracts(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        abi_members = {
+            "window_operation_result set_text_control_value(": "ui_text_ctrl_set_value",
+            "window_operation_result get_text_control_value(": "ui_text_ctrl_get_value",
+            "window_operation_result set_check_box_value(": "ui_check_box_set_value",
+            "std::optional<bool> check_box_value(": "ui_check_box_get_value",
+        }
+        for declaration, member in abi_members.items():
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("@brief", comment, declaration)
+            self.assertIn("@return", comment, declaration)
+            self.assertIn("GUI-thread", comment, declaration)
+            self.assertIn(f"@see KUA_WindowsApi::{member}", comment, declaration)
+
+        set_text = self._doxygen_comment_before(source, "window_operation_result set_text_control_value(")
+        self.assertIn("@param text_ctrl ", set_text)
+        self.assertIn("@param value ", set_text)
+        self.assertIn("1/-1", set_text)
+
+        get_text = self._doxygen_comment_before(source, "window_operation_result get_text_control_value(")
+        self.assertIn("@param text_ctrl ", get_text)
+        self.assertIn("@param buffer ", get_text)
+        self.assertIn("@param capacity ", get_text)
+        self.assertIn("possibly truncated", get_text)
+        self.assertIn("does not provide a length-query form", get_text)
+        self.assertIn("1/-1", get_text)
+
+        set_check_box = self._doxygen_comment_before(source, "window_operation_result set_check_box_value(")
+        self.assertIn("@param check_box ", set_check_box)
+        self.assertIn("@param checked ", set_check_box)
+        self.assertIn("1/-1", set_check_box)
+
+        check_box = self._doxygen_comment_before(source, "std::optional<bool> check_box_value(")
+        normalized_check_box = check_box.casefold()
+        self.assertIn("@param check_box ", check_box)
+        self.assertIn("std::nullopt", check_box)
+        self.assertIn("true or false when the host returns 1 or 0 respectively", normalized_check_box)
+
 
 if __name__ == "__main__":
     unittest.main()

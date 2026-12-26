@@ -122,6 +122,7 @@ The public C ABI contract starts in [extension_api.h](include/kicad_unstable_api
 - [AUI client](include/kicad_unstable_api/aui_client.hpp)
 - [Properties client](include/kicad_unstable_api/properties_client.hpp)
 - [Canvas client](include/kicad_unstable_api/canvas_client.hpp)
+- [Graphics client](include/kicad_unstable_api/graphics_client.hpp)
 - [GUI callback adapter and typed Dispatch client](include/kicad_unstable_api/gui_callback_adapter.hpp)
 - [C++ convenience header](include/kicad_unstable_api/kua.hpp)
 
