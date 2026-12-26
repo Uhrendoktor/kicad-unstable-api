@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from kicad_unstable_api import _plugin_restart
+from kicad_unstable_api import _plugin_linux_window_control, _plugin_restart
 from kicad_unstable_api._plugin_process import HostProcessSet
 
 
