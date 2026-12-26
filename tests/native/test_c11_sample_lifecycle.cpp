@@ -23,20 +23,15 @@ int32_t g_notebook_page_count = 0;
 int32_t g_notebook_selection = 0;
 std::string g_notebook_page_text;
 
-#define CHECK(condition)                                                                                              \
-    do                                                                                                                \
-    {                                                                                                                 \
-        if (!(condition))                                                                                             \
-        {                                                                                                             \
-            std::fprintf(stderr, "check failed at %s:%d: %s\n", __FILE__, __LINE__, #condition);                      \
-            return __LINE__;                                                                                          \
-        }                                                                                                             \
+#define CHECK(condition)                                                                                               \
+    do {                                                                                                               \
+        if (!(condition)) {                                                                                            \
+            std::fprintf(stderr, "check failed at %s:%d: %s\n", __FILE__, __LINE__, #condition);                       \
+            return __LINE__;                                                                                           \
+        }                                                                                                              \
     } while (false)
 
-void record(const char* operation)
-{
-    g_calls.emplace_back(operation);
-}
+void record(const char* operation) { g_calls.emplace_back(operation); }
 
 void copy_utf8(char* destination, uint32_t capacity, const char* value)
 {
@@ -48,10 +43,7 @@ void copy_utf8(char* destination, uint32_t capacity, const char* value)
     destination[length] = '\0';
 }
 
-void host_log(int32_t, const char*)
-{
-    record("log");
-}
+void host_log(int32_t, const char*) { record("log"); }
 
 uint64_t window_observe(uint64_t editor_frame, KUA_UiWindowEventCallback callback, void* user_data)
 {
@@ -319,10 +311,7 @@ size_t find_call(const char* name)
     return found == g_calls.end() ? g_calls.size() : static_cast<size_t>(found - g_calls.begin());
 }
 
-int32_t count_call(const char* name)
-{
-    return static_cast<int32_t>(std::count(g_calls.begin(), g_calls.end(), name));
-}
+int32_t count_call(const char* name) { return static_cast<int32_t>(std::count(g_calls.begin(), g_calls.end(), name)); }
 
 } // namespace
 
