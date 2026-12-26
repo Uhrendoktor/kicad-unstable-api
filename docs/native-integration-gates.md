@@ -2540,9 +2540,12 @@ only for the revisions they actually validated.
 - **#445 typed Graphics C++ client** remains owner-controlled and
   unmergeable against current main; preserve its Canvas/Graphics generated
   page and client-test registrations during owner synchronization.
-- **#469 maintainer README consolidation** and **#470 capability-catalogue
-  update** are separate open documentation PRs. Their files do not overlap
-  this integration-gates ledger update; preserve those branches.
+- **#470 capability-catalogue update** merged as
+  `4d587a07087bcdde96ac76c1929165ad6b3ed0fd`. It records the already-merged
+  C++ Core client in the catalogue; it adds no host runtime operation.
+- **#469 maintainer README consolidation** remains an open documentation
+  PR. Its changed files do not overlap this integration-gates ledger update;
+  preserve that branch.
 - **#454/#465 CPython subinterpreter/runtime and Python SDK work** remain
   separate WIP proposals, not accepted native-binding slices.
 
