@@ -96,6 +96,40 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
                     header, {"KUA_EXTENSION_EXPORT"}, Path(temporary)
                 )
 
+    def test_conditional_export_macro_rejects_an_import_annotation_on_windows(self) -> None:
+        source = """\\
+/** @brief Export annotation for a native extension entry point. */
+#if defined(_WIN32)
+#  define KUA_EXTENSION_EXPORT __declspec(dllimport)
+#else
+#  define KUA_EXTENSION_EXPORT __attribute__((visibility("default")))
+#endif
+"""
+        with tempfile.TemporaryDirectory(prefix="kua-export-macro-windows-invalid-") as temporary:
+            header = Path(temporary) / "extension_api.h"
+            header.write_text(source, encoding="utf-8")
+            with self.assertRaisesRegex(ApiDocumentationError, "replacement values do not match"):
+                _validate_conditional_macro_inventory(
+                    header, {"KUA_EXTENSION_EXPORT"}, Path(temporary)
+                )
+
+    def test_conditional_export_macro_rejects_swapped_platform_replacements(self) -> None:
+        source = """\\
+/** @brief Export annotation for a native extension entry point. */
+#if defined(_WIN32)
+#  define KUA_EXTENSION_EXPORT __attribute__((visibility("default")))
+#else
+#  define KUA_EXTENSION_EXPORT __declspec(dllexport)
+#endif
+"""
+        with tempfile.TemporaryDirectory(prefix="kua-export-macro-swapped-") as temporary:
+            header = Path(temporary) / "extension_api.h"
+            header.write_text(source, encoding="utf-8")
+            with self.assertRaisesRegex(ApiDocumentationError, "replacement values do not match"):
+                _validate_conditional_macro_inventory(
+                    header, {"KUA_EXTENSION_EXPORT"}, Path(temporary)
+                )
+
     def test_conditional_export_macro_requires_comment_before_the_group(self) -> None:
         source = """\\
 /* Not a Doxygen contract comment. */
