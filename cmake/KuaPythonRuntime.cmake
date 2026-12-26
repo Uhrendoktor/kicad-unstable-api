@@ -56,7 +56,7 @@ function(kua_add_python_runtime)
         "${_kua_generated}")
     add_dependencies(kua_python_runtime kua_python_sdk_codegen)
     target_link_libraries(kua_python_runtime PUBLIC
-        pybind11::embed Threads::Threads ${CMAKE_DL_LIBS})
+        pybind11::embed Python3::Python Threads::Threads ${CMAKE_DL_LIBS})
     kua_enable_warnings(kua_python_runtime)
 
     set(_kua_runtime_output "${CMAKE_CURRENT_BINARY_DIR}")
