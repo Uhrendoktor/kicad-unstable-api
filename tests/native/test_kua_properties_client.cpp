@@ -112,6 +112,70 @@ std::int32_t fake_delete(std::uint64_t grid, const char* name)
     return g_delete_result;
 }
 
+
+std::int32_t g_label_set_result{1};
+std::int32_t g_label_get_result{1};
+std::int32_t g_help_set_result{1};
+std::int32_t g_help_get_result{1};
+std::uint32_t g_label_set_calls{};
+std::uint32_t g_label_get_calls{};
+std::uint32_t g_help_set_calls{};
+std::uint32_t g_help_get_calls{};
+const char* g_last_label_value{};
+const char* g_last_help_value{};
+char* g_label_buffer{};
+std::uint32_t g_label_capacity{};
+char* g_help_buffer{};
+std::uint32_t g_help_capacity{};
+
+std::int32_t fake_set_label(std::uint64_t grid, const char* name, const char* label)
+{
+    ++g_label_set_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_label_value = label;
+    return g_label_set_result;
+}
+
+std::int32_t fake_get_label(std::uint64_t grid, const char* name, char* buffer, std::uint32_t capacity)
+{
+    ++g_label_get_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_label_buffer = buffer;
+    g_label_capacity = capacity;
+    if (g_label_get_result == 1) {
+        constexpr char value[] = "Label text";
+        std::strncpy(buffer, value, capacity - 1);
+        buffer[capacity - 1] = '\0';
+    }
+    return g_label_get_result;
+}
+
+std::int32_t fake_set_help(std::uint64_t grid, const char* name, const char* help)
+{
+    ++g_help_set_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_help_value = help;
+    return g_help_set_result;
+}
+
+std::int32_t fake_get_help(std::uint64_t grid, const char* name, char* buffer, std::uint32_t capacity)
+{
+    ++g_help_get_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_help_buffer = buffer;
+    g_help_capacity = capacity;
+    if (g_help_get_result == 1) {
+        constexpr char value[] = "Help text";
+        std::strncpy(buffer, value, capacity - 1);
+        buffer[capacity - 1] = '\0';
+    }
+    return g_help_get_result;
+}
+
 std::int32_t fake_set_bool(std::uint64_t grid, const char* name, std::int32_t value)
 {
     g_last_handle = grid;
@@ -309,6 +373,93 @@ int main()
         return KUA_PROPERTIES_TEST_FAILURE(36);
     g_string_result = 1;
 
+
+    // Label/help setters are strict 1/-1 calls; getters use caller-owned bounded buffers.
+    if (client.set_label(property_grid_handle{}, "Name", "Label") != property_operation_result::error ||
+        client.set_label(*grid, nullptr, "Label") != property_operation_result::error ||
+        client.set_label(*grid, "Name", nullptr) != property_operation_result::error ||
+        client.get_label(*grid, "Name", nullptr, 8) != property_operation_result::error ||
+        client.get_label(*grid, "Name", text, 0) != property_operation_result::error ||
+        client.get_help(*grid, "Name", nullptr, 8) != property_operation_result::error ||
+        client.get_help(*grid, "Name", text, 0) != property_operation_result::error ||
+        client.set_help(property_grid_handle{}, "Name", "Help") != property_operation_result::error ||
+        client.set_help(*grid, nullptr, "Help") != property_operation_result::error ||
+        client.set_help(*grid, "Name", nullptr) != property_operation_result::error ||
+        g_label_set_calls != 0 || g_label_get_calls != 0 || g_help_set_calls != 0 || g_help_get_calls != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(40);
+
+    properties.ui_property_grid_set_label = fake_set_label;
+    properties.ui_property_grid_get_label = fake_get_label;
+    properties.ui_property_grid_set_help = fake_set_help;
+    properties.ui_property_grid_get_help = fake_get_help;
+
+    const char* display_label = "Interface";
+    g_label_set_result = 1;
+    if (client.set_label(*grid, "Name", display_label) != property_operation_result::applied ||
+        g_last_handle != grid_value || std::strcmp(g_last_name, "Name") != 0 ||
+        g_last_label_value != display_label)
+        return KUA_PROPERTIES_TEST_FAILURE(41);
+    g_label_set_result = 0;
+    if (client.set_label(*grid, "Name", display_label) != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(42);
+    g_label_set_result = -1;
+    if (client.set_label(*grid, "Name", display_label) != property_operation_result::error || g_label_set_calls != 3)
+        return KUA_PROPERTIES_TEST_FAILURE(43);
+
+    char label_buffer[32]{};
+    g_label_get_result = 1;
+    if (client.get_label(*grid, "Name", label_buffer, sizeof(label_buffer)) != property_operation_result::applied ||
+        std::strcmp(label_buffer, "Label text") != 0 || g_last_handle != grid_value ||
+        std::strcmp(g_last_name, "Name") != 0 || g_label_buffer != label_buffer ||
+        g_label_capacity != sizeof(label_buffer))
+        return KUA_PROPERTIES_TEST_FAILURE(44);
+    char short_label[6]{};
+    if (client.get_label(*grid, "Name", short_label, sizeof(short_label)) != property_operation_result::applied ||
+        std::strcmp(short_label, "Label") != 0 || g_label_capacity != sizeof(short_label))
+        return KUA_PROPERTIES_TEST_FAILURE(45);
+    std::strcpy(label_buffer, "keep");
+    g_label_get_result = 0;
+    if (client.get_label(*grid, "Name", label_buffer, sizeof(label_buffer)) != property_operation_result::error ||
+        std::strcmp(label_buffer, "keep") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(46);
+    g_label_get_result = -1;
+    if (client.get_label(*grid, "Name", label_buffer, sizeof(label_buffer)) != property_operation_result::error ||
+        std::strcmp(label_buffer, "keep") != 0 || g_label_get_calls != 4)
+        return KUA_PROPERTIES_TEST_FAILURE(47);
+
+    const char* help_text = "Choose a network adapter";
+    g_help_set_result = 1;
+    if (client.set_help(*grid, "Name", help_text) != property_operation_result::applied ||
+        g_last_handle != grid_value || std::strcmp(g_last_name, "Name") != 0 || g_last_help_value != help_text)
+        return KUA_PROPERTIES_TEST_FAILURE(48);
+    g_help_set_result = 0;
+    if (client.set_help(*grid, "Name", help_text) != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(49);
+    g_help_set_result = -1;
+    if (client.set_help(*grid, "Name", help_text) != property_operation_result::error || g_help_set_calls != 3)
+        return KUA_PROPERTIES_TEST_FAILURE(50);
+
+    char help_buffer[32]{};
+    g_help_get_result = 1;
+    if (client.get_help(*grid, "Name", help_buffer, sizeof(help_buffer)) != property_operation_result::applied ||
+        std::strcmp(help_buffer, "Help text") != 0 || g_last_handle != grid_value ||
+        std::strcmp(g_last_name, "Name") != 0 || g_help_buffer != help_buffer ||
+        g_help_capacity != sizeof(help_buffer))
+        return KUA_PROPERTIES_TEST_FAILURE(51);
+    char short_help[5]{};
+    if (client.get_help(*grid, "Name", short_help, sizeof(short_help)) != property_operation_result::applied ||
+        std::strcmp(short_help, "Help") != 0 || g_help_capacity != sizeof(short_help))
+        return KUA_PROPERTIES_TEST_FAILURE(52);
+    std::strcpy(help_buffer, "keep");
+    g_help_get_result = 0;
+    if (client.get_help(*grid, "Name", help_buffer, sizeof(help_buffer)) != property_operation_result::error ||
+        std::strcmp(help_buffer, "keep") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(53);
+    g_help_get_result = -1;
+    if (client.get_help(*grid, "Name", help_buffer, sizeof(help_buffer)) != property_operation_result::error ||
+        std::strcmp(help_buffer, "keep") != 0 || g_help_get_calls != 4)
+        return KUA_PROPERTIES_TEST_FAILURE(54);
+
     g_bool_result = 1;
     const auto bool_value = client.get_bool(*grid, "enabled");
     if (bool_value.status != property_operation_result::applied || !bool_value.value || !*bool_value.value)
@@ -398,8 +549,15 @@ int main()
 
     host.abi_version = 0;
     properties_client wrong_version(&host);
-    if (wrong_version.available() || wrong_version.panel_for(window_handle(7)).has_value())
-        return KUA_PROPERTIES_TEST_FAILURE(34);
+    char wrong_property_buffer[8]{};
+    if (wrong_version.available() || wrong_version.panel_for(window_handle(7)).has_value() ||
+        wrong_version.set_label(*grid, "Name", "Label") != property_operation_result::error ||
+        wrong_version.get_label(*grid, "Name", wrong_property_buffer, sizeof(wrong_property_buffer)) !=
+            property_operation_result::error ||
+        wrong_version.set_help(*grid, "Name", "Help") != property_operation_result::error ||
+        wrong_version.get_help(*grid, "Name", wrong_property_buffer, sizeof(wrong_property_buffer)) !=
+            property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(55);
 
     return 0;
 }
