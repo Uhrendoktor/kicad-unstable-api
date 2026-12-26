@@ -10,9 +10,9 @@ Use this page to navigate the KUA guides and API material. The [site home](../in
 | Define the identity shared by native C/C++ and Python | [Plugin manifest and CMake helper](api/plugin-manifest.md) |
 | Install or update a native module from a Python IPC add-on | [Python plugin bootstrap](api/python-plugin-bootstrap.md) |
 | Understand exact return values, handles, threading and operation limits | [Host API behavior reference](api/reference.md) |
-| Browse the public C declarations | [C ABI header reference](extension__api_8h.html) |
-| Browse plugin metadata macros | [Plugin metadata header reference](plugin__metadata_8h.html) |
-| Use the C++ borrowed-window convenience helper | [C++ SDK header reference](kua_8hpp.html) |
+| Browse the public C declarations | [C ABI header](../include/kicad_unstable_api/extension_api.h) |
+| Browse plugin metadata macros | [Plugin metadata header](../include/kicad_unstable_api/plugin_metadata.h) |
+| Use the C++ borrowed-window convenience helper | [C++ SDK header](../include/kicad_unstable_api/kua.hpp) |
 | Build a working sample | [Native extension examples](../examples/README.md) |
 | Install KUA safely and understand platform constraints | [Deployment and compatibility mechanics](platform-loader.md) |
 
@@ -22,8 +22,8 @@ Use this page to navigate the KUA guides and API material. The [site home](../in
 - [Manifest and native build](api/plugin-manifest.md) — canonical TOML schema, generated identity header, CMake integration and module output paths.
 - [Python IPC bootstrap](api/python-plugin-bootstrap.md) — safe KIFACE and extension-module installation transactions.
 - [Host API behavior reference](api/reference.md) — normative operation-level return, ownership, context, threading and side-effect semantics.
-- [Generated C declarations](extension__api_8h.html) — C structures, enums, callbacks and capability tables.
-- [Plugin macros](plugin__metadata_8h.html) and [C++ helper declarations](kua_8hpp.html).
+- [Generated C declarations](../include/kicad_unstable_api/extension_api.h) — C structures, enums, callbacks and capability tables.
+- [Plugin macros](../include/kicad_unstable_api/plugin_metadata.h) and [C++ helper declarations](../include/kicad_unstable_api/kua.hpp).
 - [Validation scope](api/validation-scope.md) — current compatibility assumptions and what the CI/live-editor checks prove.
 
 The public [C ABI header](../include/kicad_unstable_api/extension_api.h) is authoritative for exact C signatures and fixed field order. The [C++ SDK header](../include/kicad_unstable_api/kua.hpp) is authoritative for its C++ declarations. The behavior reference and examples explain how to use those declarations; keep all three aligned when the public surface changes.
