@@ -175,6 +175,7 @@ target_include_directories(kua_c11_aui_lifecycle_test PRIVATE include tests/nati
 add_test(NAME kua_c11_aui_lifecycle_test COMMAND kua_c11_aui_lifecycle_test)
 set_tests_properties(kua_c11_aui_lifecycle_test PROPERTIES TIMEOUT 20)
 
+# Compile and execute the sample's actual callbacks in the portable CTest matrix.
 # Exercise the GAL overlay/view C11 sample's actual drawing and cleanup callbacks.
 add_executable(kua_c11_graphics_overlay_view_test tests/native/test_c11_graphics_overlay_view_lifecycle.c)
 target_include_directories(kua_c11_graphics_overlay_view_test PRIVATE include tests/native/plugin_metadata)
