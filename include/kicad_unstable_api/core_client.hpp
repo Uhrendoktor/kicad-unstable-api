@@ -69,7 +69,6 @@
  * @see KUA_EditorApi
  * @see kua::editor_document_client
  * @see kua_typed_handles
- * @example tests/native/test_kua_core_client.cpp
  */
 
 namespace kua
