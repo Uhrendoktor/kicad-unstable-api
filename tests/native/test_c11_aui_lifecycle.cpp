@@ -124,16 +124,9 @@ size_t first_call(const char* name)
     return it == g_calls.end() ? g_calls.size() : static_cast<size_t>(it - g_calls.begin());
 }
 
-int32_t count_call(const char* name)
-{
-    return static_cast<int32_t>(std::count(g_calls.begin(), g_calls.end(), name));
-}
+int32_t count_call(const char* name) { return static_cast<int32_t>(std::count(g_calls.begin(), g_calls.end(), name)); }
 
-template <typename T>
-T unused()
-{
-    return reinterpret_cast<T>(&unused_api);
-}
+template <typename T> T unused() { return reinterpret_cast<T>(&unused_api); }
 
 void fill_docking_api(KUA_DockingApi& api)
 {
