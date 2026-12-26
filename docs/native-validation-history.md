@@ -292,7 +292,7 @@ and `window-controls` examples:
   normal callbacks have been disabled.
 
 The new
-[`tests/test_c11_sample_shutdown_lifecycle.py`](../tests/test_c11_sample_shutdown_lifecycle.py)
+`tests/test_c11_sample_shutdown_lifecycle.py` (retired source-inspection test; coverage is now compiled in `tests/native/test_c11_sample_lifecycle.cpp`)
 checks all three samples for this ordering, the reset/frame-destroy/shutdown
 split, observer registration before panel creation, and matching README
 lifecycle documentation.
