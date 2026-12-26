@@ -193,5 +193,11 @@ target_include_directories(kua_c11_menu_ownership_lifecycle_test PRIVATE include
 add_test(NAME kua_c11_menu_ownership_lifecycle_test COMMAND kua_c11_menu_ownership_lifecycle_test)
 set_tests_properties(kua_c11_menu_ownership_lifecycle_test PROPERTIES TIMEOUT 20)
 
+# Exercise the opt-in Symbol Editor open/reuse branch of the C11 window inspector.
+add_executable(kua_c11_symbol_editor_open_test tests/native/test_c11_symbol_editor_open.c)
+target_include_directories(kua_c11_symbol_editor_open_test PRIVATE include tests/native/plugin_metadata)
+add_test(NAME kua_c11_symbol_editor_open_test COMMAND kua_c11_symbol_editor_open_test)
+set_tests_properties(kua_c11_symbol_editor_open_test PROPERTIES TIMEOUT 20)
+
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
