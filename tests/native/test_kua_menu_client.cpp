@@ -16,7 +16,6 @@ std::int32_t g_last_y{};
 std::uint32_t g_last_kind{};
 const char* g_last_label{};
 const char* g_last_help{};
-const char* g_last_title{};
 KUA_GuiCallback g_last_callback{};
 void* g_last_user_data{};
 std::int32_t g_append_result{1};
