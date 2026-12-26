@@ -201,6 +201,22 @@ plugin_runtime::plugin_record& plugin_runtime::require_plugin(const std::string&
     return *it->second;
 }
 
+void plugin_runtime::with_interpreter_impl(
+    const std::string& extension_id,
+    const std::function<void(py::module_&)>& callback) const
+{
+    std::shared_lock lock(m_plugins_mutex);
+    plugin_record& plugin = require_plugin(extension_id);
+    py::subinterpreter_scoped_activate activate(plugin.interpreter);
+
+    try {
+        py::module_ module = py::module_::import(plugin.python_module.c_str());
+        callback(module);
+    } catch (const py::error_already_set& error) {
+        throw std::runtime_error("Python callback failed for plugin '" + extension_id + "': " + error.what());
+    }
+}
+
 void plugin_runtime::load_plugin(std::string extension_id,
                                  std::string python_module,
                                  const std::filesystem::path& native_module_path)
