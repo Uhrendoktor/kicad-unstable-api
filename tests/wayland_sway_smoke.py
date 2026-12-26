@@ -71,7 +71,7 @@ def _run_integration() -> None:
                         f"stdout={stdout!r}; stderr={stderr!r}"
                     )
                 try:
-                    windows = _plugin_restart._linux_sway_windows_by_pid(
+                    windows = _plugin_linux_window_control._linux_sway_windows_by_pid(
                         hosts,
                         executable=swaymsg,
                     )
