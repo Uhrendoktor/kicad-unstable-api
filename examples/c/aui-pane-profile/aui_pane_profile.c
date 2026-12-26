@@ -4,14 +4,13 @@
  * @brief Exercise wxAUI pane state and lifecycle through KUA_DockingApi.
  * 
  * The sample creates two extension-owned panes, changes docking positions
- * and sizes, inspects pane state, serializes and restores pane metadata,
- * applies presets and attaches icons. It uses the editor's existing AUI
- * manager and detaches extension-owned windows before destruction.
+ * and sizes, inspects pane state, serializes and restores metadata, applies
+ * presets and attaches icons. It uses the editor's existing AUI manager.
  * 
- * The example persists no user pane layout and never owns the AUI manager.
+ * The extension persists no user layout and detaches its windows before
+ * destroying them. It never owns the AUI manager.
  * 
  * @see KUA_DockingApi
- * @see KUA_HostApi::docking
  */
 /**
  * @file aui_pane_profile.c
