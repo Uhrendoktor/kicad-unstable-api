@@ -326,8 +326,8 @@ void verify_example_plugins()
     require(action_surface == sheet_surface,
             "the two plugin subinterpreters expose different generated KUA SDK surfaces");
 
-    using sdk_window_result = std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t,
-                                        std::int32_t, bool>;
+    using sdk_window_result = std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t,
+                                         std::int32_t, std::int32_t, bool>;
     const auto action_windows = runtime.call<sdk_window_result>(kActionPluginId, "sdk_window_operations");
     require(action_windows == sdk_window_result{true, true, 1101, 1, 0, 1, 1, -1, true},
             "action-inventory Python window client returned incorrect handles or operation results");
