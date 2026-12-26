@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROPOSAL = ROOT / "docs" / "native-selection-observer-close-veto-proposal.md"
+PROPOSAL = ROOT / "docs" / "native-integration-boundaries.md"
 
 
 class SelectionObserverCloseVetoProposalTests(unittest.TestCase):
