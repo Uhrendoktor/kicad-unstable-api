@@ -36,8 +36,7 @@ namespace kua
  * not add locking; do not invoke it concurrently or call take_exception()
  * from another thread.
  */
-template <typename Callable>
-class gui_callback_adapter final
+template <typename Callable> class gui_callback_adapter final
 {
     static_assert(std::is_invocable_v<Callable&>, "KUA GUI callback callable must be invocable with no arguments");
 
@@ -110,8 +109,7 @@ class gui_callback_adapter final
  * @return A stable-address adapter. Store the returned object in a variable
  * whose lifetime extends until callback unbinding or editor destruction.
  */
-template <typename Callable>
-[[nodiscard]] auto make_gui_callback_adapter(Callable&& callable)
+template <typename Callable> [[nodiscard]] auto make_gui_callback_adapter(Callable&& callable)
 {
     using callable_type = std::decay_t<Callable>;
     return gui_callback_adapter<callable_type>(std::forward<Callable>(callable));
