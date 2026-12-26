@@ -13,6 +13,7 @@ on:
       - "kicad_unstable_api/manifest.py"
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
+      - "tools/generate_doxygen_field_docs.py"
   push:
     branches:
       - main
@@ -74,6 +75,7 @@ jobs:
         run: |
           python tools/validate_public_api_docs.py
           PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
+          python tools/generate_doxygen_field_docs.py build/plugin-api-fields.dox
 
       - name: Generate the Doxygen developer site
         run: doxygen docs/Doxyfile
