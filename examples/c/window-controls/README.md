@@ -1,3 +1,5 @@
+@page example_c_window_controls C11 window controls example
+
 # Native window controls (C11)
 
 This sample demonstrates existing C ABI operations for native editor child
