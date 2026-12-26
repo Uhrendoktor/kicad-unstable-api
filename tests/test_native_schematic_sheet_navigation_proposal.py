@@ -166,5 +166,32 @@ class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, current)
 
+
+    def test_latest_master_delta_reaudit_preserves_exact_path_navigation_boundary(self) -> None:
+        current = self.document.split(
+            "## Current KiCad master delta re-audit — 2026-12-26", 1
+        )[1]
+
+        for phrase in (
+            "1ed62b5336bb1915348f6e3bf1c2b564a0921b46",
+            "c00f0efac3309830e4c27f9150dc68a0b7f4dbe6",
+            "23 commits and 45 changed paths",
+            "eeschema/sch_sheet.cpp",
+            "GetNoConnects()",
+            "exact pin/no-connect position",
+            "eeschema/tools/sch_navigate_tool.cpp",
+            "eeschema/sch_edit_frame.cpp",
+            "eeschema/cross-probing.cpp",
+            "common/kiway.cpp",
+            "include/kiway.h",
+            "include/kiface_base.h",
+            "filename-based legacy navigation mail",
+            "KIID_PATH",
+            "does not close the root #3 / consumer #31 navigation acceptance gate",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+
 if __name__ == "__main__":
     unittest.main()
