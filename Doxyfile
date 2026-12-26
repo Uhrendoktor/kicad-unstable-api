@@ -8,6 +8,8 @@ INPUT                  = include/kicad_unstable_api/extension_api.h \
                          include/kicad_unstable_api/kua.hpp \
                          include/kicad_unstable_api/plugin_metadata.h
 FILE_PATTERNS          = *.h
+EXTENSION_MAPPING      = h=C hpp=C++
+OPTIMIZE_OUTPUT_FOR_C  = YES
 RECURSIVE              = NO
 EXCLUDE                =
 EXCLUDE_PATTERNS       =
