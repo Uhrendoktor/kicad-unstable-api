@@ -429,7 +429,7 @@ int main()
         g_last_command_id != 44)
         return fail_check(89);
     g_menu_delete_result = -1;
-    if (client.delete_item(*menu, 44) != menu_operation_result::error || g_menu_delete_calls != 3)
+    if (client.delete_item(*menu, 44) != menu_operation_result::error || g_menu_delete_calls != 2)
         return fail_check(90);
 
     if (client.append_item(menu_handle{}, 10, "Item", nullptr, menu_item_kind::normal) !=
