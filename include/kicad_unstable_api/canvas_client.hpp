@@ -12,7 +12,6 @@
  * dispatch to the GUI thread, or promise pixel-visible/topmost picking.
  *
  * @see KUA_GraphicsApi
- * @example tests/native/test_kua_canvas_client.cpp
  */
 
 /**
