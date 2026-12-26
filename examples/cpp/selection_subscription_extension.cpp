@@ -77,14 +77,13 @@ void log_lifecycle_event(const char* event, std::uint32_t editor_kind, std::uint
         return;
 
     char message[384];
-    std::snprintf(message, sizeof(message),
-                  "KUA_CPP_SELECTION|event=%s|editor_kind=%u|frame=%llu|observer_token=%llu|selection_count=%d|"
-                  "callbacks=%d|callbacks_after_unsubscribe=%d|unsubscribed=%d|result=%d|host_revoked=%d",
-                  event ? event : "unknown", static_cast<unsigned>(editor_kind),
-                  static_cast<unsigned long long>(editor_frame), static_cast<unsigned long long>(observer_token),
-                  static_cast<int>(selection_count), static_cast<int>(callbacks),
-                  static_cast<int>(callbacks_after_unsubscribe), unsubscribed ? 1 : 0, result ? 1 : 0,
-                  host_revoked ? 1 : 0);
+    std::snprintf(
+        message, sizeof(message),
+        "KUA_CPP_SELECTION|event=%s|editor_kind=%u|frame=%llu|observer_token=%llu|selection_count=%d|"
+        "callbacks=%d|callbacks_after_unsubscribe=%d|unsubscribed=%d|result=%d|host_revoked=%d",
+        event ? event : "unknown", static_cast<unsigned>(editor_kind), static_cast<unsigned long long>(editor_frame),
+        static_cast<unsigned long long>(observer_token), static_cast<int>(selection_count), static_cast<int>(callbacks),
+        static_cast<int>(callbacks_after_unsubscribe), unsubscribed ? 1 : 0, result ? 1 : 0, host_revoked ? 1 : 0);
     g_host->core->log(1, message);
 }
 
