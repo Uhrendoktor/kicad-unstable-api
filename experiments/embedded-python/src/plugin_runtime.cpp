@@ -44,6 +44,30 @@ namespace
     return error.what();
 }
 
+[[nodiscard]] py::object import_native_extension(const std::string& module_name,
+                                                 const std::filesystem::path& module_path)
+{
+    const py::module_ machinery = py::module_::import("importlib.machinery");
+    const py::module_ utilities = py::module_::import("importlib.util");
+    const py::object loader = machinery.attr("ExtensionFileLoader")(module_name, module_path.string());
+    const py::object spec = utilities.attr("spec_from_loader")(module_name, loader);
+    if (spec.is_none())
+        throw std::runtime_error("CPython could not create an extension import spec for " + module_path.string());
+
+    const py::object module = utilities.attr("module_from_spec")(spec);
+    const py::dict modules = py::module_::import("sys").attr("modules").cast<py::dict>();
+    modules[py::str(module_name)] = module;
+
+    try {
+        loader.attr("exec_module")(module);
+    } catch (...) {
+        modules.attr("pop")(module_name, py::none());
+        throw;
+    }
+
+    return module;
+}
+
 [[nodiscard]] bool valid_python_identifier(const std::string& name)
 {
     if (name.empty() || !(std::isalpha(static_cast<unsigned char>(name.front())) || name.front() == '_'))
@@ -217,7 +241,7 @@ void plugin_runtime::load_plugin(std::string extension_id,
         py::subinterpreter_scoped_activate activate(interpreter);
         py::module_::import("sys").attr("path").attr("insert")(0, module_directory.string());
 
-        const py::module_ module = py::module_::import(python_module.c_str());
+        const py::object module = import_native_extension(python_module, std::filesystem::canonical(native_module_path));
         const std::string python_extension_id = module.attr("plugin_id")().cast<std::string>();
         if (python_extension_id != extension_id)
             throw std::runtime_error("Python module identity '" + python_extension_id +
