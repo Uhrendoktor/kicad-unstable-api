@@ -142,291 +142,292 @@ extern "C" {
         KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG = 13
     } KUA_UiPropertyGridEventKind;
 
-/** @brief Supported native wxWidgets window/control classes accepted by ui_window_create. */
-typedef enum KUA_UiWindowKind
-{
-    /** @brief wxPanel child container. */
-    KUA_UI_WINDOW_PANEL = 1,
-    /** @brief wxDialog top-level dialog window. */
-    KUA_UI_WINDOW_DIALOG = 2,
-    /** @brief wxFrame top-level frame window. */
-    KUA_UI_WINDOW_FRAME = 3,
-    /** @brief wxNotebook page container. */
-    KUA_UI_WINDOW_NOTEBOOK = 4,
-    /** @brief wxStaticText label control. */
-    KUA_UI_WINDOW_STATIC_TEXT = 5,
-    /** @brief wxButton push button. */
-    KUA_UI_WINDOW_BUTTON = 6,
-    /** @brief wxTextCtrl editable text control. */
-    KUA_UI_WINDOW_TEXT_CTRL = 7,
-    /** @brief wxCheckBox Boolean control. */
-    KUA_UI_WINDOW_CHECK_BOX = 8,
-    /** @brief wxChoice drop-down selection control. */
-    KUA_UI_WINDOW_CHOICE = 9
-} KUA_UiWindowKind;
+    /** @brief Supported native wxWidgets window/control classes accepted by ui_window_create. */
+    typedef enum KUA_UiWindowKind
+    {
+        /** @brief wxPanel child container. */
+        KUA_UI_WINDOW_PANEL = 1,
+        /** @brief wxDialog top-level dialog window. */
+        KUA_UI_WINDOW_DIALOG = 2,
+        /** @brief wxFrame top-level frame window. */
+        KUA_UI_WINDOW_FRAME = 3,
+        /** @brief wxNotebook page container. */
+        KUA_UI_WINDOW_NOTEBOOK = 4,
+        /** @brief wxStaticText label control. */
+        KUA_UI_WINDOW_STATIC_TEXT = 5,
+        /** @brief wxButton push button. */
+        KUA_UI_WINDOW_BUTTON = 6,
+        /** @brief wxTextCtrl editable text control. */
+        KUA_UI_WINDOW_TEXT_CTRL = 7,
+        /** @brief wxCheckBox Boolean control. */
+        KUA_UI_WINDOW_CHECK_BOX = 8,
+        /** @brief wxChoice drop-down selection control. */
+        KUA_UI_WINDOW_CHOICE = 9
+    } KUA_UiWindowKind;
 
 /*
  * Window notifications are delivered synchronously on the KiCad GUI thread.
  * The handle passed for DESTROYING is valid only during the callback.
  * Observers must return promptly and must not consume or replace wx events.
  */
-/** @brief Window lifecycle notifications delivered to ui_window_observe callbacks. */
-typedef enum KUA_UiWindowEventKind
-{
-    /** @brief Window became visible. */
-    KUA_UI_WINDOW_SHOWN = 1,
-    /** @brief Window became hidden. */
-    KUA_UI_WINDOW_HIDDEN = 2,
-    /** @brief Window destruction is beginning; its event handle is valid only during this callback. */
-    KUA_UI_WINDOW_DESTROYING = 3
-} KUA_UiWindowEventKind;
+    /** @brief Window lifecycle notifications delivered to ui_window_observe callbacks. */
+    typedef enum KUA_UiWindowEventKind
+    {
+        /** @brief Window became visible. */
+        KUA_UI_WINDOW_SHOWN = 1,
+        /** @brief Window became hidden. */
+        KUA_UI_WINDOW_HIDDEN = 2,
+        /** @brief Window destruction is beginning; its event handle is valid only during this callback. */
+        KUA_UI_WINDOW_DESTROYING = 3
+    } KUA_UiWindowEventKind;
 
-/**
- * @brief Native input event kinds observed on an editor's GAL canvas subtree.
- * @details Events are delivered synchronously before the target wxWidgets handler processes them. The callback may
- * consume an event explicitly; all other callback return values preserve normal KiCad event processing.
- */
-typedef enum KUA_UiCanvasInputEventKind
-{
-    /** @brief The pointer entered a canvas or one of its native child windows. */
-    KUA_UI_CANVAS_POINTER_ENTER = 1,
-    /** @brief The pointer left a canvas or one of its native child windows. */
-    KUA_UI_CANVAS_POINTER_LEAVE = 2,
-    /** @brief The pointer moved within a canvas or one of its native child windows. */
-    KUA_UI_CANVAS_POINTER_MOVE = 3,
-    /** @brief The left mouse button was pressed. */
-    KUA_UI_CANVAS_LEFT_DOWN = 4,
-    /** @brief The left mouse button was released. */
-    KUA_UI_CANVAS_LEFT_UP = 5,
-    /** @brief The native double-click event for the left mouse button. */
-    KUA_UI_CANVAS_LEFT_DOUBLE_CLICK = 6,
-    /** @brief The middle mouse button was pressed. */
-    KUA_UI_CANVAS_MIDDLE_DOWN = 7,
-    /** @brief The middle mouse button was released. */
-    KUA_UI_CANVAS_MIDDLE_UP = 8,
-    /** @brief The native double-click event for the middle mouse button. */
-    KUA_UI_CANVAS_MIDDLE_DOUBLE_CLICK = 9,
-    /** @brief The right mouse button was pressed. */
-    KUA_UI_CANVAS_RIGHT_DOWN = 10,
-    /** @brief The right mouse button was released. */
-    KUA_UI_CANVAS_RIGHT_UP = 11,
-    /** @brief The native double-click event for the right mouse button. */
-    KUA_UI_CANVAS_RIGHT_DOUBLE_CLICK = 12,
-    /** @brief The mouse wheel was rotated. */
-    KUA_UI_CANVAS_WHEEL = 13,
-    /** @brief A keyboard key was pressed. */
-    KUA_UI_CANVAS_KEY_DOWN = 14,
-    /** @brief A keyboard key was released. */
-    KUA_UI_CANVAS_KEY_UP = 15,
-    /** @brief A translated character event was received. */
-    KUA_UI_CANVAS_KEY_CHAR = 16,
-    /** @brief A character-hook event was received before normal key processing. */
-    KUA_UI_CANVAS_KEY_CHAR_HOOK = 17
-} KUA_UiCanvasInputEventKind;
+    /**
+     * @brief Native input event kinds observed on an editor's GAL canvas subtree.
+     * @details Events are delivered synchronously before the target wxWidgets handler processes them. The callback may
+     * consume an event explicitly; all other callback return values preserve normal KiCad event processing.
+     */
+    typedef enum KUA_UiCanvasInputEventKind
+    {
+        /** @brief The pointer entered a canvas or one of its native child windows. */
+        KUA_UI_CANVAS_POINTER_ENTER = 1,
+        /** @brief The pointer left a canvas or one of its native child windows. */
+        KUA_UI_CANVAS_POINTER_LEAVE = 2,
+        /** @brief The pointer moved within a canvas or one of its native child windows. */
+        KUA_UI_CANVAS_POINTER_MOVE = 3,
+        /** @brief The left mouse button was pressed. */
+        KUA_UI_CANVAS_LEFT_DOWN = 4,
+        /** @brief The left mouse button was released. */
+        KUA_UI_CANVAS_LEFT_UP = 5,
+        /** @brief The native double-click event for the left mouse button. */
+        KUA_UI_CANVAS_LEFT_DOUBLE_CLICK = 6,
+        /** @brief The middle mouse button was pressed. */
+        KUA_UI_CANVAS_MIDDLE_DOWN = 7,
+        /** @brief The middle mouse button was released. */
+        KUA_UI_CANVAS_MIDDLE_UP = 8,
+        /** @brief The native double-click event for the middle mouse button. */
+        KUA_UI_CANVAS_MIDDLE_DOUBLE_CLICK = 9,
+        /** @brief The right mouse button was pressed. */
+        KUA_UI_CANVAS_RIGHT_DOWN = 10,
+        /** @brief The right mouse button was released. */
+        KUA_UI_CANVAS_RIGHT_UP = 11,
+        /** @brief The native double-click event for the right mouse button. */
+        KUA_UI_CANVAS_RIGHT_DOUBLE_CLICK = 12,
+        /** @brief The mouse wheel was rotated. */
+        KUA_UI_CANVAS_WHEEL = 13,
+        /** @brief A keyboard key was pressed. */
+        KUA_UI_CANVAS_KEY_DOWN = 14,
+        /** @brief A keyboard key was released. */
+        KUA_UI_CANVAS_KEY_UP = 15,
+        /** @brief A translated character event was received. */
+        KUA_UI_CANVAS_KEY_CHAR = 16,
+        /** @brief A character-hook event was received before normal key processing. */
+        KUA_UI_CANVAS_KEY_CHAR_HOOK = 17
+    } KUA_UiCanvasInputEventKind;
 
-/** @brief Modifier flags carried by a native canvas input event. */
-typedef enum KUA_UiCanvasInputModifier
-{
-    /** @brief Shift was held while the event was generated. */
-    KUA_UI_CANVAS_MOD_SHIFT = 1u << 0,
-    /** @brief Control was held while the event was generated. */
-    KUA_UI_CANVAS_MOD_CONTROL = 1u << 1,
-    /** @brief Alt was held while the event was generated. */
-    KUA_UI_CANVAS_MOD_ALT = 1u << 2,
-    /** @brief Meta/Command was held while the event was generated. */
-    KUA_UI_CANVAS_MOD_META = 1u << 3
-} KUA_UiCanvasInputModifier;
+    /** @brief Modifier flags carried by a native canvas input event. */
+    typedef enum KUA_UiCanvasInputModifier
+    {
+        /** @brief Shift was held while the event was generated. */
+        KUA_UI_CANVAS_MOD_SHIFT = 1u << 0,
+        /** @brief Control was held while the event was generated. */
+        KUA_UI_CANVAS_MOD_CONTROL = 1u << 1,
+        /** @brief Alt was held while the event was generated. */
+        KUA_UI_CANVAS_MOD_ALT = 1u << 2,
+        /** @brief Meta/Command was held while the event was generated. */
+        KUA_UI_CANVAS_MOD_META = 1u << 3
+    } KUA_UiCanvasInputModifier;
 
-/** @brief Mouse-button state flags carried by a native canvas input event. */
-typedef enum KUA_UiCanvasInputButton
-{
-    /** @brief The left mouse button is down. */
-    KUA_UI_CANVAS_BUTTON_LEFT = 1u << 0,
-    /** @brief The middle mouse button is down. */
-    KUA_UI_CANVAS_BUTTON_MIDDLE = 1u << 1,
-    /** @brief The right mouse button is down. */
-    KUA_UI_CANVAS_BUTTON_RIGHT = 1u << 2
-} KUA_UiCanvasInputButton;
+    /** @brief Mouse-button state flags carried by a native canvas input event. */
+    typedef enum KUA_UiCanvasInputButton
+    {
+        /** @brief The left mouse button is down. */
+        KUA_UI_CANVAS_BUTTON_LEFT = 1u << 0,
+        /** @brief The middle mouse button is down. */
+        KUA_UI_CANVAS_BUTTON_MIDDLE = 1u << 1,
+        /** @brief The right mouse button is down. */
+        KUA_UI_CANVAS_BUTTON_RIGHT = 1u << 2
+    } KUA_UiCanvasInputButton;
 
-/**
- * @brief Copied coordinates and input state for one native canvas event.
- * @details The struct is owned by the host and valid only for the duration of the callback. screen_x/screen_y are
- * desktop screen pixels; canvas_x/canvas_y are client pixels relative to the owning GAL canvas; world_x/world_y are
- * KiCad world coordinates in internal units (IU). Keyboard events use the current pointer position for their
- * coordinate context. Button flags are populated for mouse events; key events report no mouse-button flags.
- */
-typedef struct KUA_UiCanvasInputEvent
-{
-    /** @brief KUA_UiCanvasInputEventKind value identifying the native event. */
-    uint32_t event_kind;
-    /** @brief Bitwise OR of KUA_UiCanvasInputModifier values active for the event. */
-    uint32_t modifiers;
-    /** @brief Bitwise OR of KUA_UiCanvasInputButton values currently down for a mouse event. */
-    uint32_t buttons;
-    /** @brief Desktop screen X coordinate in pixels. */
-    int32_t screen_x;
-    /** @brief Desktop screen Y coordinate in pixels. */
-    int32_t screen_y;
-    /** @brief X coordinate in pixels relative to the owning GAL canvas client area. */
-    int32_t canvas_x;
-    /** @brief Y coordinate in pixels relative to the owning GAL canvas client area. */
-    int32_t canvas_y;
-    /** @brief KiCad world-space X coordinate in internal units (IU). */
-    double world_x;
-    /** @brief KiCad world-space Y coordinate in internal units (IU). */
-    double world_y;
-    /** @brief Native wheel rotation for KUA_UI_CANVAS_WHEEL; otherwise zero. */
-    int32_t wheel_rotation;
-    /** @brief Native wheel delta for KUA_UI_CANVAS_WHEEL; otherwise zero. */
-    int32_t wheel_delta;
-    /** @brief wxWidgets key code for a keyboard event; otherwise zero. */
-    int32_t key_code;
-} KUA_UiCanvasInputEvent;
+    /**
+     * @brief Copied coordinates and input state for one native canvas event.
+     * @details The struct is owned by the host and valid only for the duration of the callback. screen_x/screen_y are
+     * desktop screen pixels; canvas_x/canvas_y are client pixels relative to the owning GAL canvas; world_x/world_y are
+     * KiCad world coordinates in internal units (IU). Keyboard events use the current pointer position for their
+     * coordinate context. Button flags are populated for mouse events; key events report no mouse-button flags.
+     */
+    typedef struct KUA_UiCanvasInputEvent
+    {
+        /** @brief KUA_UiCanvasInputEventKind value identifying the native event. */
+        uint32_t event_kind;
+        /** @brief Bitwise OR of KUA_UiCanvasInputModifier values active for the event. */
+        uint32_t modifiers;
+        /** @brief Bitwise OR of KUA_UiCanvasInputButton values currently down for a mouse event. */
+        uint32_t buttons;
+        /** @brief Desktop screen X coordinate in pixels. */
+        int32_t screen_x;
+        /** @brief Desktop screen Y coordinate in pixels. */
+        int32_t screen_y;
+        /** @brief X coordinate in pixels relative to the owning GAL canvas client area. */
+        int32_t canvas_x;
+        /** @brief Y coordinate in pixels relative to the owning GAL canvas client area. */
+        int32_t canvas_y;
+        /** @brief KiCad world-space X coordinate in internal units (IU). */
+        double world_x;
+        /** @brief KiCad world-space Y coordinate in internal units (IU). */
+        double world_y;
+        /** @brief Native wheel rotation for KUA_UI_CANVAS_WHEEL; otherwise zero. */
+        int32_t wheel_rotation;
+        /** @brief Native wheel delta for KUA_UI_CANVAS_WHEEL; otherwise zero. */
+        int32_t wheel_delta;
+        /** @brief wxWidgets key code for a keyboard event; otherwise zero. */
+        int32_t key_code;
+    } KUA_UiCanvasInputEvent;
 
-/**
- * @brief Receives a native event before KiCad's canvas child handler processes it.
- * @details Runs synchronously on the GUI thread. The event snapshot is borrowed and valid only until the callback
- * returns. Return exactly 1 to consume the native event; every other value allows normal wxWidgets/KiCad processing.
- * All subscriptions matching the same event are notified in token order; the event is consumed if any returns 1.
- * Keep the callback short and do not block the editor.
- * @param editor_frame Opaque handle for the primary editor frame that owns the canvas subscription.
- * @param event Borrowed coordinate/input snapshot valid only for this callback.
- * @param user_data Extension-owned context supplied when subscribing.
- * @return Exactly 1 to consume the event; all other values pass it through to normal KiCad processing.
- * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
- */
-typedef int32_t (*KUA_UiCanvasInputCallback)(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
-                                             void* user_data);
+    /**
+     * @brief Receives a native event before KiCad's canvas child handler processes it.
+     * @details Runs synchronously on the GUI thread. The event snapshot is borrowed and valid only until the callback
+     * returns. Return exactly 1 to consume the native event; every other value allows normal wxWidgets/KiCad
+     * processing. All subscriptions matching the same event are notified in token order; the event is consumed if any
+     * returns 1. Keep the callback short and do not block the editor.
+     * @param editor_frame Opaque handle for the primary editor frame that owns the canvas subscription.
+     * @param event Borrowed coordinate/input snapshot valid only for this callback.
+     * @param user_data Extension-owned context supplied when subscribing.
+     * @return Exactly 1 to consume the event; all other values pass it through to normal KiCad processing.
+     * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+     */
+    typedef int32_t (*KUA_UiCanvasInputCallback)(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
+                                                 void* user_data);
 
-/** @brief Coalesced changes to a native editor's selected-item identity snapshot. */
-typedef enum KUA_UiSelectionEventKind
-{
-    /** @brief The selected item set or native primary selected item changed since the previous sample. */
-    KUA_UI_SELECTION_CHANGED = 1
-} KUA_UiSelectionEventKind;
+    /** @brief Coalesced changes to a native editor's selected-item identity snapshot. */
+    typedef enum KUA_UiSelectionEventKind
+    {
+        /** @brief The selected item set or native primary selected item changed since the previous sample. */
+        KUA_UI_SELECTION_CHANGED = 1
+    } KUA_UiSelectionEventKind;
 
-/** @brief Native sizer layout types supported by ui_sizer_create. */
-typedef enum KUA_UiSizerKind
-{
-    /** @brief Box sizer; orientation selects horizontal or vertical layout. */
-    KUA_UI_SIZER_BOX = 1,
-    /** @brief Flexible grid sizer. */
-    KUA_UI_SIZER_FLEX_GRID = 2
-} KUA_UiSizerKind;
+    /** @brief Native sizer layout types supported by ui_sizer_create. */
+    typedef enum KUA_UiSizerKind
+    {
+        /** @brief Box sizer; orientation selects horizontal or vertical layout. */
+        KUA_UI_SIZER_BOX = 1,
+        /** @brief Flexible grid sizer. */
+        KUA_UI_SIZER_FLEX_GRID = 2
+    } KUA_UiSizerKind;
 
-/** @brief Native menu item styles accepted by menu append/insert operations. */
-typedef enum KUA_UiMenuItemKind
-{
-    /** @brief Ordinary command item. */
-    KUA_UI_MENU_NORMAL = 0,
-    /** @brief Checkable menu item. */
-    KUA_UI_MENU_CHECK = 1,
-    /** @brief Radio menu item. */
-    KUA_UI_MENU_RADIO = 2,
-    /** @brief Separator item; returned by ui_menu_get_item_details, not accepted by append/insert. */
-    KUA_UI_MENU_SEPARATOR = 3
-} KUA_UiMenuItemKind;
+    /** @brief Native menu item styles accepted by menu append/insert operations. */
+    typedef enum KUA_UiMenuItemKind
+    {
+        /** @brief Ordinary command item. */
+        KUA_UI_MENU_NORMAL = 0,
+        /** @brief Checkable menu item. */
+        KUA_UI_MENU_CHECK = 1,
+        /** @brief Radio menu item. */
+        KUA_UI_MENU_RADIO = 2,
+        /** @brief Separator item; returned by ui_menu_get_item_details, not accepted by append/insert. */
+        KUA_UI_MENU_SEPARATOR = 3
+    } KUA_UiMenuItemKind;
 
-/** @brief Native KiCad action scope values copied from TOOL_ACTION::GetScope(). */
-typedef enum KUA_UiActionScope
-{
-    /** @brief Action is available only in the owning tool's context. */
-    KUA_UI_ACTION_SCOPE_CONTEXT = 1,
-    /** @brief Action is available while its owning editor tools are active. */
-    KUA_UI_ACTION_SCOPE_ACTIVE = 2,
-    /** @brief Action has global editor scope. */
-    KUA_UI_ACTION_SCOPE_GLOBAL = 3
-} KUA_UiActionScope;
+    /** @brief Native KiCad action scope values copied from TOOL_ACTION::GetScope(). */
+    typedef enum KUA_UiActionScope
+    {
+        /** @brief Action is available only in the owning tool's context. */
+        KUA_UI_ACTION_SCOPE_CONTEXT = 1,
+        /** @brief Action is available while its owning editor tools are active. */
+        KUA_UI_ACTION_SCOPE_ACTIVE = 2,
+        /** @brief Action has global editor scope. */
+        KUA_UI_ACTION_SCOPE_GLOBAL = 3
+    } KUA_UiActionScope;
 
-/** @brief Bit mask values copied from TOOL_ACTION activation/notification flags. */
-typedef enum KUA_UiActionFlags
-{
-    /** @brief Action activates or switches to a tool. */
-    KUA_UI_ACTION_FLAG_ACTIVATION = 1u << 0,
-    /** @brief Action is a broadcast notification rather than an interactive command. */
-    KUA_UI_ACTION_FLAG_NOTIFICATION = 1u << 1
-} KUA_UiActionFlags;
+    /** @brief Bit mask values copied from TOOL_ACTION activation/notification flags. */
+    typedef enum KUA_UiActionFlags
+    {
+        /** @brief Action activates or switches to a tool. */
+        KUA_UI_ACTION_FLAG_ACTIVATION = 1u << 0,
+        /** @brief Action is a broadcast notification rather than an interactive command. */
+        KUA_UI_ACTION_FLAG_NOTIFICATION = 1u << 1
+    } KUA_UiActionFlags;
 
-/** @brief Bit mask values describing how an action is configured for native toolbars. */
-typedef enum KUA_UiActionToolbarState
-{
-    /** @brief Action is hidden from the toolbar. */
-    KUA_UI_ACTION_TOOLBAR_HIDDEN = 1u << 0,
-    /** @brief Action is displayed as a toggle button. */
-    KUA_UI_ACTION_TOOLBAR_TOGGLE = 1u << 1,
-    /** @brief Action can be cancelled by clicking its toolbar button again. */
-    KUA_UI_ACTION_TOOLBAR_CANCEL = 1u << 2
-} KUA_UiActionToolbarState;
+    /** @brief Bit mask values describing how an action is configured for native toolbars. */
+    typedef enum KUA_UiActionToolbarState
+    {
+        /** @brief Action is hidden from the toolbar. */
+        KUA_UI_ACTION_TOOLBAR_HIDDEN = 1u << 0,
+        /** @brief Action is displayed as a toggle button. */
+        KUA_UI_ACTION_TOOLBAR_TOGGLE = 1u << 1,
+        /** @brief Action can be cancelled by clicking its toolbar button again. */
+        KUA_UI_ACTION_TOOLBAR_CANCEL = 1u << 2
+    } KUA_UiActionToolbarState;
 
-/**
- * @brief Caller-sized snapshot of inline TOOL_ACTION metadata.
- * @details All fields are copied values. icon_id is the numeric KiCad BITMAPS identifier for this build; it is not
- * image data or a stable cross-version identifier. action_id may be negative when KiCad has not registered the action.
- * The action name and optional group name are returned separately as UTF-8 strings. Translated labels/descriptions,
- * arbitrary ki::any parameters, native action pointers and dispatch functions are deliberately not exposed.
- */
-typedef struct KUA_UiActionDescriptor
-{
-    /** @brief Native action scope from KUA_UiActionScope. */
-    uint32_t scope;
-    /** @brief KUA_UI_ACTION_FLAG_* bit mask. */
-    uint32_t flags;
-    /** @brief KUA_UI_ACTION_TOOLBAR_* bit mask. */
-    uint32_t toolbar_state;
-    /** @brief Numeric KiCad BITMAPS identifier, or zero when no icon is assigned. */
-    uint32_t icon_id;
-    /** @brief Native TOOL_ACTION identifier; may be negative before registration. */
-    int32_t action_id;
-    /** @brief Native UI command identifier returned by TOOL_ACTION::GetUIId(). */
-    int32_t ui_id;
-    /** @brief Nonzero when an explicit UI identifier was assigned. */
-    int32_t has_custom_ui_id;
-    /** @brief Default primary hotkey key code, or zero when none is configured. */
-    int32_t default_hotkey;
-    /** @brief Default alternate hotkey key code, or zero when none is configured. */
-    int32_t default_hotkey_alt;
-    /** @brief Current primary hotkey key code after user settings are applied. */
-    int32_t hotkey;
-    /** @brief Current alternate hotkey key code after user settings are applied. */
-    int32_t hotkey_alt;
-    /** @brief Reserved for append-only descriptor growth; returned as zero. */
-    uint32_t reserved[4];
-} KUA_UiActionDescriptor;
+    /**
+     * @brief Caller-sized snapshot of inline TOOL_ACTION metadata.
+     * @details All fields are copied values. icon_id is the numeric KiCad BITMAPS identifier for this build; it is not
+     * image data or a stable cross-version identifier. action_id may be negative when KiCad has not registered the
+     * action. The action name and optional group name are returned separately as UTF-8 strings. Translated
+     * labels/descriptions, arbitrary ki::any parameters, native action pointers and dispatch functions are deliberately
+     * not exposed.
+     */
+    typedef struct KUA_UiActionDescriptor
+    {
+        /** @brief Native action scope from KUA_UiActionScope. */
+        uint32_t scope;
+        /** @brief KUA_UI_ACTION_FLAG_* bit mask. */
+        uint32_t flags;
+        /** @brief KUA_UI_ACTION_TOOLBAR_* bit mask. */
+        uint32_t toolbar_state;
+        /** @brief Numeric KiCad BITMAPS identifier, or zero when no icon is assigned. */
+        uint32_t icon_id;
+        /** @brief Native TOOL_ACTION identifier; may be negative before registration. */
+        int32_t action_id;
+        /** @brief Native UI command identifier returned by TOOL_ACTION::GetUIId(). */
+        int32_t ui_id;
+        /** @brief Nonzero when an explicit UI identifier was assigned. */
+        int32_t has_custom_ui_id;
+        /** @brief Default primary hotkey key code, or zero when none is configured. */
+        int32_t default_hotkey;
+        /** @brief Default alternate hotkey key code, or zero when none is configured. */
+        int32_t default_hotkey_alt;
+        /** @brief Current primary hotkey key code after user settings are applied. */
+        int32_t hotkey;
+        /** @brief Current alternate hotkey key code after user settings are applied. */
+        int32_t hotkey_alt;
+        /** @brief Reserved for append-only descriptor growth; returned as zero. */
+        uint32_t reserved[4];
+    } KUA_UiActionDescriptor;
 
-/**
- * @brief Initial or reported wxAuiManager pane docking directions.
- * @see examples/c/aui-pane-profile/aui_pane_profile.c
- */
-typedef enum KUA_AuiDirection
-{
-    /** @brief Dock pane at the left side. */
-    KUA_AUI_LEFT = 0,
-    /** @brief Dock pane at the right side. */
-    KUA_AUI_RIGHT = 1,
-    /** @brief Dock pane at the top. */
-    KUA_AUI_TOP = 2,
-    /** @brief Dock pane at the bottom. */
-    KUA_AUI_BOTTOM = 3,
-    /** @brief Place pane in the central dock area. */
-    KUA_AUI_CENTER = 4,
-    /** @brief Place pane in a floating frame. */
-    KUA_AUI_FLOATING = 5
-} KUA_AuiDirection;
+    /**
+     * @brief Initial or reported wxAuiManager pane docking directions.
+     * @see examples/c/aui-pane-profile/aui_pane_profile.c
+     */
+    typedef enum KUA_AuiDirection
+    {
+        /** @brief Dock pane at the left side. */
+        KUA_AUI_LEFT = 0,
+        /** @brief Dock pane at the right side. */
+        KUA_AUI_RIGHT = 1,
+        /** @brief Dock pane at the top. */
+        KUA_AUI_TOP = 2,
+        /** @brief Dock pane at the bottom. */
+        KUA_AUI_BOTTOM = 3,
+        /** @brief Place pane in the central dock area. */
+        KUA_AUI_CENTER = 4,
+        /** @brief Place pane in a floating frame. */
+        KUA_AUI_FLOATING = 5
+    } KUA_AuiDirection;
 
-/**
- * @brief Convenience layouts accepted by ui_aui_pane_apply_preset.
- * @details Values are copied across the ABI; no wxAuiPaneInfo pointer is exposed.
- * @see examples/c/aui-pane-profile/aui_pane_profile.c
- */
-typedef enum KUA_AuiPanePreset
-{
-    /** @brief Reset the pane to the native default-pane layout. */
-    KUA_AUI_PANE_PRESET_DEFAULT = 0,
-    /** @brief Configure the pane as a toolbar. */
-    KUA_AUI_PANE_PRESET_TOOLBAR = 1,
-    /** @brief Configure the pane as the central pane. */
-    KUA_AUI_PANE_PRESET_CENTER = 2
-} KUA_AuiPanePreset;
+    /**
+     * @brief Convenience layouts accepted by ui_aui_pane_apply_preset.
+     * @details Values are copied across the ABI; no wxAuiPaneInfo pointer is exposed.
+     * @see examples/c/aui-pane-profile/aui_pane_profile.c
+     */
+    typedef enum KUA_AuiPanePreset
+    {
+        /** @brief Reset the pane to the native default-pane layout. */
+        KUA_AUI_PANE_PRESET_DEFAULT = 0,
+        /** @brief Configure the pane as a toolbar. */
+        KUA_AUI_PANE_PRESET_TOOLBAR = 1,
+        /** @brief Configure the pane as the central pane. */
+        KUA_AUI_PANE_PRESET_CENTER = 2
+    } KUA_AuiPanePreset;
 
 /**
  * @brief Bit mask values controlling native wxAuiPaneInfo buttons, borders, movement and docking behavior.
