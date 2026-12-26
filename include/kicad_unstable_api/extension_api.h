@@ -694,6 +694,37 @@ typedef struct KUA_DispatchApi
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
  */
+/**
+ * @brief Copied explicit electrical values from one project net class.
+ * @details The snapshot contains only nine PCB routing dimensions. It deliberately omits schematic wire/bus widths,
+ * descriptions, colours, line style, priority and all other NETCLASS metadata. Dimension values are raw internal units
+ * (IU), not inherited or resolved effective values. A value of -1 means the net class does not explicitly define that
+ * property. No KiCad NETCLASS pointer is exposed.
+ */
+typedef struct KUA_NetClassProperties
+{
+    /** @brief 1 for the project default class, otherwise 0. */
+    int32_t is_default;
+    /** @brief Explicit copper clearance in IU, or -1 when unspecified. */
+    int32_t clearance_iu;
+    /** @brief Explicit track width in IU, or -1 when unspecified. */
+    int32_t track_width_iu;
+    /** @brief Explicit via diameter in IU, or -1 when unspecified. */
+    int32_t via_diameter_iu;
+    /** @brief Explicit via drill diameter in IU, or -1 when unspecified. */
+    int32_t via_drill_iu;
+    /** @brief Explicit microvia diameter in IU, or -1 when unspecified. */
+    int32_t microvia_diameter_iu;
+    /** @brief Explicit microvia drill diameter in IU, or -1 when unspecified. */
+    int32_t microvia_drill_iu;
+    /** @brief Explicit differential-pair width in IU, or -1 when unspecified. */
+    int32_t diff_pair_width_iu;
+    /** @brief Explicit differential-pair gap in IU, or -1 when unspecified. */
+    int32_t diff_pair_gap_iu;
+    /** @brief Explicit differential-pair via gap in IU, or -1 when unspecified. */
+    int32_t diff_pair_via_gap_iu;
+} KUA_NetClassProperties;
+
 typedef struct KUA_EditorApi
 {
     /**
@@ -1087,6 +1118,46 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
                                               char* buffer, uint32_t capacity);
+    /**
+     * @brief Return the number of project net classes, including the default class.
+     * @details The snapshot is read from the project owned by this editor frame's KIWAY. Index zero is the default
+     * net class; remaining classes follow the native map's lexical name order. A null project or project without net
+     * settings returns zero. This applies to both primary Eeschema and PCB Editor frames.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @return Number of available project net classes, zero when no project net settings are loaded, or -1 for an
+     * invalid frame, unavailable KIWAY, missing default class or calling-thread violation.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_count)(uint64_t editor_frame);
+    /**
+     * @brief Copy one project net-class name to UTF-8.
+     * @details Index zero is the default net class; remaining classes follow the native map's lexical name order.
+     * A NULL buffer with zero capacity is a valid required-length query. A supplied buffer is written only when the
+     * complete UTF-8 name and terminating NUL fit; otherwise no byte is modified and the required length is returned.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param index Zero-based index returned by ui_project_get_net_class_count().
+     * @param buffer Optional UTF-8 output buffer; NULL is allowed only with capacity zero.
+     * @param capacity Buffer size in bytes including NUL.
+     * @return Required UTF-8 byte length excluding NUL, zero for an out-of-range index or unavailable project
+     * settings without modifying the buffer, or -1 for invalid arguments/frame/thread.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_name)(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity);
+    /**
+     * @brief Copy explicit electrical values from one project net class.
+     * @details Values are raw internal units (IU). Each -1 dimension means that the class does not explicitly set that
+     * value; no inheritance, net assignment, composite class or board-resolved value is calculated. Index zero is the
+     * default class; remaining classes follow native lexical name order. The output structure is copied only after all
+     * inputs and native objects have been resolved successfully.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param index Zero-based index returned by ui_project_get_net_class_count().
+     * @param properties Required output structure receiving copied scalar values.
+     * @return 1 on success, 0 for an out-of-range index or unavailable project settings without modifying properties,
+     * or -1 for a null output, invalid frame/KIWAY, missing default class or calling-thread violation.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_properties)(uint64_t editor_frame, uint32_t index,
+                                                   KUA_NetClassProperties* properties);
 } KUA_EditorApi;
 
 /**

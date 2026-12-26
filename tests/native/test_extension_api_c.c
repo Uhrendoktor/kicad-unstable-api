@@ -26,6 +26,19 @@ _Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count) >
 _Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at) >
                    offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count),
                "Indexed sheet path lookup must follow the count operation");
+_Static_assert(sizeof(KUA_NetClassProperties) == 10u * sizeof(int32_t),
+               "Net-class properties must remain a fixed ten-field scalar snapshot");
+_Static_assert(offsetof(KUA_NetClassProperties, diff_pair_via_gap_iu) == 9u * sizeof(int32_t),
+               "Net-class properties must preserve fixed field order");
+_Static_assert(offsetof(KUA_EditorApi, ui_project_get_net_class_count) >
+                   offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at),
+               "Project net-class operations must append after sheet-path snapshots");
+_Static_assert(offsetof(KUA_EditorApi, ui_project_get_net_class_name) >
+                   offsetof(KUA_EditorApi, ui_project_get_net_class_count),
+               "Project net-class name lookup must follow count");
+_Static_assert(offsetof(KUA_EditorApi, ui_project_get_net_class_properties) >
+                   offsetof(KUA_EditorApi, ui_project_get_net_class_name),
+               "Project net-class properties must follow name lookup");
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
