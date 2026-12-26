@@ -38,6 +38,7 @@ PYBIND11_MODULE(kua_action_inventory, module, py::multiple_interpreters::per_int
     module.def("sdk_editor_context", []() { return py::module_::import("sdk_smoke").attr("editor_context")(); });
     module.def("sdk_api_versions", []() { return py::module_::import("sdk_smoke").attr("api_versions")(); });
     module.def("sdk_host_metadata", []() { return py::module_::import("sdk_smoke").attr("host_metadata")(); });
+    module.def("sdk_documentation", []() { return py::module_::import("sdk_smoke").attr("sdk_documentation")(); });
     module.def("sdk_log", [](std::int32_t level, const std::string& message) {
         py::module_::import("sdk_smoke").attr("log")(level, message);
     });
