@@ -28,24 +28,15 @@ PYBIND11_MODULE(kua_schematic_sheet_paths, module, py::multiple_interpreters::pe
     module.def("set_counter", [counter](std::int64_t value) { *counter = value; });
     // These functions are deliberately implemented in the pure-Python fixture:
     // it imports the common built-in 'kua' module in this plugin interpreter.
-    module.def("sdk_document_path", []() {
-        return py::module_::import("sdk_smoke").attr("document_path")();
-    });
-    module.def("sdk_document_is_modified", []() {
-        return py::module_::import("sdk_smoke").attr("document_is_modified")();
-    });
-    module.def("sdk_editor_context", []() {
-        return py::module_::import("sdk_smoke").attr("editor_context")();
-    });
-    module.def("sdk_host_metadata", []() {
-        return py::module_::import("sdk_smoke").attr("host_metadata")();
-    });
+    module.def("sdk_document_path", []() { return py::module_::import("sdk_smoke").attr("document_path")(); });
+    module.def("sdk_document_is_modified",
+               []() { return py::module_::import("sdk_smoke").attr("document_is_modified")(); });
+    module.def("sdk_editor_context", []() { return py::module_::import("sdk_smoke").attr("editor_context")(); });
+    module.def("sdk_host_metadata", []() { return py::module_::import("sdk_smoke").attr("host_metadata")(); });
     module.def("sdk_log", [](std::int32_t level, const std::string& message) {
         py::module_::import("sdk_smoke").attr("log")(level, message);
     });
-    module.def("sdk_increment", []() {
-        return py::module_::import("sdk_smoke").attr("increment")();
-    });
+    module.def("sdk_increment", []() { return py::module_::import("sdk_smoke").attr("increment")(); });
     module.def("next_counter", [counter]() { return ++(*counter); });
     module.def("raise_error",
                []() -> std::int64_t { throw std::runtime_error("expected schematic-sheet-paths example exception"); });

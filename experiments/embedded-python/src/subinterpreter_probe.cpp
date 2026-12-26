@@ -45,7 +45,9 @@ void fake_core_log(std::int32_t level, const char* message)
 std::string fake_document_path(std::uint64_t editor_frame)
 {
     if (editor_frame == 101)
-        return "/project/action-" "\xCE\xA9" ".kicad_sch";
+        return "/project/action-"
+               "\xCE\xA9"
+               ".kicad_sch";
     if (editor_frame == 202)
         return "/project/board.kicad_pcb";
     return {};
@@ -180,21 +182,18 @@ void verify_example_plugins()
         runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kActionPluginId, "sdk_host_metadata");
     const auto sheet_metadata =
         runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kSheetPluginId, "sdk_host_metadata");
-    require(action_metadata ==
-                std::make_tuple(KUA_EXTENSION_ABI_V1, "embedded-python-sdk-action-host",
-                                static_cast<std::uint32_t>(KUA_EDITOR_SCHEMATIC)),
+    require(action_metadata == std::make_tuple(KUA_EXTENSION_ABI_V1, "embedded-python-sdk-action-host",
+                                               static_cast<std::uint32_t>(KUA_EDITOR_SCHEMATIC)),
             "action-inventory host metadata was not copied into its Python facade");
-    require(sheet_metadata ==
-                std::make_tuple(KUA_EXTENSION_ABI_V1, "embedded-python-sdk-sheet-host",
-                                static_cast<std::uint32_t>(KUA_EDITOR_PCB)),
+    require(sheet_metadata == std::make_tuple(KUA_EXTENSION_ABI_V1, "embedded-python-sdk-sheet-host",
+                                              static_cast<std::uint32_t>(KUA_EDITOR_PCB)),
             "schematic-sheet-paths host metadata leaked from another plugin");
 
-    const auto action_path =
-        runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "sdk_document_path");
-    const auto sheet_path =
-        runtime.call<std::pair<std::int32_t, std::string>>(kSheetPluginId, "sdk_document_path");
-    require(action_path == std::make_pair(static_cast<std::int32_t>(std::string("/project/action-\xCE\xA9.kicad_sch").size()),
-                                          std::string("/project/action-\xCE\xA9.kicad_sch")),
+    const auto action_path = runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "sdk_document_path");
+    const auto sheet_path = runtime.call<std::pair<std::int32_t, std::string>>(kSheetPluginId, "sdk_document_path");
+    require(action_path ==
+                std::make_pair(static_cast<std::int32_t>(std::string("/project/action-\xCE\xA9.kicad_sch").size()),
+                               std::string("/project/action-\xCE\xA9.kicad_sch")),
             "action-inventory Python SDK did not copy the UTF-8 document path or preserve its byte length");
     require(sheet_path == std::make_pair(static_cast<std::int32_t>(std::string("/project/board.kicad_pcb").size()),
                                          std::string("/project/board.kicad_pcb")),

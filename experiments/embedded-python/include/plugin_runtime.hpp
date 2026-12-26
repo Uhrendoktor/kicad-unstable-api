@@ -118,9 +118,7 @@ class plugin_runtime final
      * export KUA_GetExtension, has a different extension ID, is missing the
      * Python entry point, or its Python module reports a different plugin ID.
      */
-    void load_plugin(std::string extension_id,
-                     std::string python_module,
-                     const std::filesystem::path& native_module,
+    void load_plugin(std::string extension_id, std::string python_module, const std::filesystem::path& native_module,
                      const KUA_HostApi* host_api = nullptr);
 
     /**

@@ -140,11 +140,8 @@ class process_interpreter final
 
 struct plugin_runtime::plugin_record
 {
-    plugin_record(std::string identity,
-                  std::string import_name,
-                  kua::proxy_internal::NativeModule module,
-                  std::shared_ptr<python_sdk::host> host_client,
-                  py::subinterpreter subinterpreter)
+    plugin_record(std::string identity, std::string import_name, kua::proxy_internal::NativeModule module,
+                  std::shared_ptr<python_sdk::host> host_client, py::subinterpreter subinterpreter)
         : extension_id(std::move(identity)), python_module(std::move(import_name)), native_module(std::move(module)),
           host_client(std::move(host_client)), interpreter(std::move(subinterpreter))
     {}
@@ -225,10 +222,8 @@ void plugin_runtime::with_interpreter_impl(const std::string& extension_id,
     }
 }
 
-void plugin_runtime::load_plugin(std::string extension_id,
-                                 std::string python_module,
-                                 const std::filesystem::path& native_module_path,
-                                 const KUA_HostApi* host_api)
+void plugin_runtime::load_plugin(std::string extension_id, std::string python_module,
+                                 const std::filesystem::path& native_module_path, const KUA_HostApi* host_api)
 {
     require_owner_thread("load_plugin");
     if (extension_id.empty())
@@ -298,8 +293,8 @@ void plugin_runtime::load_plugin(std::string extension_id,
         throw std::runtime_error("Cannot import KUA Python plugin '" + extension_id + "': " + message);
     }
 
-    auto record = std::make_unique<plugin_record>(
-        extension_id, python_module, std::move(native), std::move(host_client), std::move(interpreter));
+    auto record = std::make_unique<plugin_record>(extension_id, python_module, std::move(native),
+                                                  std::move(host_client), std::move(interpreter));
     m_plugins.emplace(std::move(extension_id), std::move(record));
 }
 
@@ -315,8 +310,8 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
         py::module_ sdk = py::module_::import("kua");
         sdk.attr("current_editor") = py::cast(python_sdk::editor_context(context));
     } catch (const py::error_already_set& error) {
-        throw std::runtime_error("Cannot publish editor context to KUA Python plugin '" + extension_id + "': " +
-                                 error.what());
+        throw std::runtime_error("Cannot publish editor context to KUA Python plugin '" + extension_id +
+                                 "': " + error.what());
     }
 }
 

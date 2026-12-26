@@ -107,9 +107,8 @@ PYBIND11_EMBEDDED_MODULE(kua, module, py::multiple_interpreters::per_interpreter
                                "Opaque editor-scoped KUA token; never a native pointer.")
         .def_property_readonly("is_nonzero", &window_handle::is_nonzero)
         .def("__bool__", &window_handle::is_nonzero)
-        .def("__repr__", [](const window_handle& value) {
-            return "WindowHandle(" + std::to_string(value.value()) + ")";
-        });
+        .def("__repr__",
+             [](const window_handle& value) { return "WindowHandle(" + std::to_string(value.value()) + ")"; });
 
     py::class_<editor_context>(module, "EditorContext")
         .def_property_readonly("kind", &editor_context::kind)
