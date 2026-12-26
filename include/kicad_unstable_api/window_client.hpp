@@ -9,7 +9,7 @@
  * table or native windows, dispatch work to the GUI thread, or bypass the
  * host's thread, editor-ownership and stale-handle validation.
  *
- * @see docs/api/window-client.md
+ * @see KUA_WindowsApi
  * @example tests/native/test_kua_window_client.cpp
  */
 

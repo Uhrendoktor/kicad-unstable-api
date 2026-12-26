@@ -1,12 +1,5 @@
-# Public API reference — source entry point
+# Public API reference
 
-The authoritative C ABI declaration inventory and per-operation contracts live
-beside the declarations in
-[extension_api.h](../../include/kicad_unstable_api/extension_api.h).
-C++ convenience contracts live in their public headers under
-`include/kicad_unstable_api`.
+This legacy link is retained for issue and provenance compatibility. The authoritative C ABI declaration inventory and per-operation contracts live in [extension_api.h](../../include/kicad_unstable_api/extension_api.h). C++ convenience contracts live in their public headers under `include/kicad_unstable_api`.
 
-This stable path is retained for issue/provenance compatibility. Do not add a
-copied Markdown function index or a second API manual here. The generated
-developer reference is built from Doxygen source comments by
-`doxygen docs/Doxyfile`.
+Do not add copied Markdown signatures or a second API table here. The generated developer site is produced by the Doxygen workflow.

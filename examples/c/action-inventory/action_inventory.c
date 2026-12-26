@@ -1,3 +1,14 @@
+/**
+ * @page example_c_action_inventory C11 action inventory
+ *
+ * @brief Enumerate copied native action descriptors in the primary editors.
+ *
+ * This read-only sample queries action counts and copies descriptors for
+ * Eeschema and PCB Editor. It does not execute commands, mutate toolbars or
+ * expose native TOOL_ACTION pointers.
+ *
+ * @see KUA_EditorApi
+ */
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stddef.h>

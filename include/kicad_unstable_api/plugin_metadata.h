@@ -1,3 +1,60 @@
+/**
+ * @page kua_plugin_manifest Native plugin manifest and CMake integration
+ *
+ * @brief One TOML manifest defines a native extension's identity and binaries.
+ *
+ * The native extension and Python IPC add-on must use the same canonical
+ * extension ID. Put the manifest beside the plugin package root:
+ *
+ * @code{.toml}
+ * [project]
+ * name = "my-plugin"
+ * version = "1.4.0"
+ *
+ * [tool.kicad-unstable-api]
+ * manifest-version = 1
+ * extension-id = "org.example.my-plugin"
+ * kua-version = "0.1.0"
+ * extension-modules = ["native/my_plugin"]
+ * @endcode
+ *
+ * project.name and project.version are required non-empty strings.
+ * manifest-version must be the integer 1. extension-id is a stable,
+ * reverse-domain-style identity and is independent of the distribution name.
+ * extension-modules is a non-empty list of paths relative to the manifest.
+ * Paths must remain inside the plugin root; when a suffix is omitted, the
+ * current platform's native module suffix is selected. kua-version is optional
+ * metadata used by the Python registration transaction.
+ *
+ * @section kua_manifest_cmake Build the native module
+ *
+ * Include KuaExtension.cmake from the repository's CMake helper and call:
+ *
+ * @code{.cmake}
+ * include(path/to/KuaExtension.cmake)
+ *
+ * kua_add_extension(my_plugin
+ *     SOURCES src/my_plugin.c
+ *     # MANIFEST path/to/kua-plugin.toml  # optional
+ * )
+ * @endcode
+ *
+ * kua_add_extension() generates kua_plugin_metadata.h from the manifest and
+ * builds a platform-native module with the identity header on its include path.
+ * C11 is the default ABI language; C++17 is enabled for C++ sources.
+ *
+ * @section kua_manifest_entrypoint Export the entry point
+ *
+ * Use exactly one plugin-definition macro in one source file:
+ *
+ * - @ref KUA_DEFINE_PLUGIN_WITH_INIT when initialization must inspect host
+ *   capabilities or reject an incompatible module.
+ * - @ref KUA_DEFINE_PLUGIN when initialization always succeeds.
+ *
+ * @see KUA_ExtensionApi
+ * @see KUA_HostApi
+ */
+
 #ifndef KICAD_UNSTABLE_API_PLUGIN_METADATA_H
 #define KICAD_UNSTABLE_API_PLUGIN_METADATA_H
 

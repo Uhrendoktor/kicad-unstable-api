@@ -9,7 +9,7 @@
  * Exceptions thrown by the extension callable are caught before control
  * returns to the host and can be retrieved later with take_exception().
  *
- * @see docs/api/gui-callback-adapter.md
+ * @see KUA_GuiCallback
  * @example tests/native/test_kua_gui_callback_adapter.cpp
  */
 

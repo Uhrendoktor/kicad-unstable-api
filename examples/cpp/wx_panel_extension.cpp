@@ -1,4 +1,20 @@
 /**
+ * @page example_cpp_wx_panel_extension C++ wxWidgets panel extension
+ *
+ * @brief Parent extension-owned wxWidgets UI to a borrowed editor window.
+ *
+ * The extension obtains a temporary native parent pointer with
+ * kua::editor_window() and creates a plugin-owned dialog and controls.
+ * The editor window remains borrowed and must never be deleted or retained
+ * after its owner begins destruction.
+ *
+ * Compile with the wxWidgets headers, compiler configuration and binary
+ * runtime exported from the exact KiCad build.
+ *
+ * @see kua::borrowed_wx_window
+ * @see KUA_WindowsApi
+ */
+/**
  * @file wx_panel_extension.cpp
  * @brief Minimal C++17 extension using wxWidgets directly with a borrowed KUA parent.
  *
@@ -30,7 +46,7 @@ wxWeakRef<wxButton> g_button;
  *
  * @return No value.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 void on_button(wxCommandEvent& event)
 {
@@ -47,7 +63,7 @@ void on_button(wxCommandEvent& event)
  *
  * @return Nonzero to accept the extension; zero to reject it.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 int32_t initialize(const KUA_HostApi* host)
 {
@@ -67,7 +83,7 @@ int32_t initialize(const KUA_HostApi* host)
  *
  * @return No value. The callback is GUI-thread-only.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 void on_editor_window_created(const KUA_EditorContext* context)
 {
@@ -111,7 +127,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
  * @return No value. Native module code remains mapped after this callback;
  * the extension must still revoke callbacks and clear state.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 void shutdown()
 {
