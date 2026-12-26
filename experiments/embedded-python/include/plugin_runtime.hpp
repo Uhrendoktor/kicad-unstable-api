@@ -192,7 +192,7 @@ class plugin_runtime final
             if constexpr (std::is_void_v<Result>) {
                 module.attr(function_name.c_str())(std::forward<Args>(args)...);
             } else {
-                return module.attr(function_name.c_str())(std::forward<Args>(args)...).template cast<Result>();
+                return module.attr(function_name.c_str())(std::forward<Args>(args)...).cast<Result>();
             }
         };
 
