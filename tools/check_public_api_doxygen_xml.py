@@ -378,6 +378,7 @@ def main() -> int:
         if shutil.which(args.doxygen) is None:
             print(f"Doxygen executable not found: {args.doxygen}", file=sys.stderr)
             return 2
+        args.xml_dir.parent.mkdir(parents=True, exist_ok=True)
         completed = subprocess.run(
             [args.doxygen, str(DOXYFILE)],
             cwd=ROOT,
