@@ -2,7 +2,7 @@
 
 A research prototype for a cross-platform, in-process native extension runtime for KiCad.
 
-KUA exposes a versioned C-compatible function table (\`KUA_HostApi\`) to native extension modules loaded inside the editor process. It is not an external IPC/RPC server or client; wire transport and typed conversion remain separate future work.
+KUA exposes a versioned C-compatible function table (KUA_HostApi) to native extension modules loaded inside the editor process. It is not an external IPC/RPC server or client; wire transport and typed conversion remain separate future work.
 
 The goal is to expose narrow calls into existing KiCad and wxWidgets behavior—document/view access, selection, GAL overlays, windows, menus, docking, notebooks, and Properties-grid operations. Plugins retain their own UI, workflows, data models, persistence, and business logic.
 
@@ -23,7 +23,7 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 
 ## Documentation
 
-Start with the [KUA Plugin Developer Documentation](index.md). The site is generated directly from Doxygen comments in the public C and C++ headers and the existing Markdown guides. Doxygen extracts declarations, parameter and return documentation, examples, and cross-references; m.css supplies the responsive layout, navigation, and symbol search. There is no separate hand-maintained API declaration reference.
+Start with the [KUA Plugin Developer Documentation](index.md). The site is generated directly from Doxygen comments in the public C and C++ headers and the existing Markdown guides. Doxygen generates the type/member indexes, class and collaboration relationships, header references and searchable pages; Doxygen Awesome supplies responsive navigation, styling and automatic light/dark mode.
 
 Internal source audits, capability tracking and native integration proposals remain in the [maintainer documentation map](docs/maintainer-index.md), [capability catalogue](docs/api-capability-catalog.md) and [native integration gates](docs/native-integration-gates.md). The [public API documentation contract audit](docs/api/public-contract-inventory.md) checks Doxygen metadata and API-reference index coverage against the public C ABI.
 
