@@ -23,7 +23,7 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 
 ## Documentation
 
-Start with the [documentation map](docs/README.md), the canonical index for developer guides, API reference, examples, validation evidence, architecture records, and native integration proposals. The [capability catalogue](docs/api-capability-catalog.md) is the source of truth for implementation status; [outstanding native integration gates](docs/native-integration-gates.md) track open acceptance boundaries.
+Start with the [documentation map](docs/README.md), the canonical index for developer guides, API reference, examples, validation evidence, architecture records, and native integration proposals. The [capability catalogue](docs/api-capability-catalog.md) is the source of truth for implementation status; [outstanding native integration gates](docs/native-integration-gates.md) track open acceptance boundaries. The [public API documentation contract audit](docs/api/public-contract-inventory.md) checks Doxygen metadata and API-reference index coverage against the public C ABI.
 
 ## Build and test
 
