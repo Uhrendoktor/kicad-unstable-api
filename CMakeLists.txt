@@ -145,24 +145,28 @@ set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
 # Compile the three native C11 panel samples into isolated modules and exercise
 # their exported lifecycle callbacks against a deterministic fake KUA host.
 # This tests real compiled sample code without editing the shared live-KiCad runner.
-function(kua_add_c11_sample_lifecycle_test target sample_source)
+function(kua_add_c11_sample_lifecycle_test target sample_source sample_kind)
     add_executable(${target}
         tests/native/test_c11_sample_lifecycle.cpp
         ${sample_source})
     target_include_directories(${target} PRIVATE include tests/native/plugin_metadata)
+    target_compile_definitions(${target} PRIVATE KUA_C11_SAMPLE_LIFECYCLE_KIND=${sample_kind})
     add_test(NAME ${target} COMMAND ${target})
     set_tests_properties(${target} PROPERTIES TIMEOUT 20)
 endfunction()
 
 kua_add_c11_sample_lifecycle_test(
     kua_c11_sizer_lifecycle_test
-    examples/c/sizer-layout/sizer_layout.c)
+    examples/c/sizer-layout/sizer_layout.c
+    1)
 kua_add_c11_sample_lifecycle_test(
     kua_c11_notebook_lifecycle_test
-    examples/c/notebook-pages/notebook_pages.c)
+    examples/c/notebook-pages/notebook_pages.c
+    2)
 kua_add_c11_sample_lifecycle_test(
     kua_c11_window_controls_lifecycle_test
-    examples/c/window-controls/window_controls.c)
+    examples/c/window-controls/window_controls.c
+    3)
 
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
