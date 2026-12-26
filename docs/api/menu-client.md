@@ -46,3 +46,5 @@ if (popup) {
 ```
 
 The example assumes `command_count` remains alive while the callback is registered. Unbinding must occur on the host-permitted GUI thread; after the owning editor frame is destroyed, the host revokes its frame-owned binding. Do not use the token wrapper's destruction as an unbind operation.
+
+For C++ menu callbacks that must not unwind exceptions through the C ABI, see the [exception-contained GUI callback adapter](gui-callback-adapter.md).
