@@ -269,15 +269,15 @@ int main()
     char indexed_path[64]{};
     if (editor_client.sheet_path_at(frame, root_document_uuid, 1, indexed_path, sizeof(indexed_path)) != 11 ||
         std::strcmp(indexed_path, "/root/child") != 0 || g_editor_frame != frame.value() ||
-        g_editor_document_uuid != root_document_uuid || g_editor_index != 1 ||
-        g_editor_buffer != indexed_path || g_editor_capacity != sizeof(indexed_path))
+        g_editor_document_uuid != root_document_uuid || g_editor_index != 1 || g_editor_buffer != indexed_path ||
+        g_editor_capacity != sizeof(indexed_path))
         return 34;
-    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, nullptr, 0) != 11 ||
-        g_editor_buffer != nullptr || g_editor_capacity != 0)
+    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, nullptr, 0) != 11 || g_editor_buffer != nullptr ||
+        g_editor_capacity != 0)
         return 35;
     char short_indexed_path[5]{};
-    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, short_indexed_path,
-                                    sizeof(short_indexed_path)) != 11 ||
+    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, short_indexed_path, sizeof(short_indexed_path)) !=
+            11 ||
         std::strcmp(short_indexed_path, "/roo") != 0)
         return 36;
     char unchanged_indexed_path[] = "keep";
