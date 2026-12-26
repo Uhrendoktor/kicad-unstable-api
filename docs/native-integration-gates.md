@@ -955,3 +955,69 @@ This entry supersedes the older mainline checkpoints above. Current main is
   33/59 checked (26 open), and SDK issue #117 remains 14/35 checked
   (21 open). PR #381 changes documentation validation only; it adds no
   accepted KUA capability or issue acceptance checkbox.
+
+## Current mainline continuation — main 88a96c8 (2026-12-26)
+
+This entry supersedes the earlier mainline snapshots above. Current main is
+`88a96c8c26c5efdf70178f240de9e26725019e61`. The accepted production KiCad source pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`; the latest upstream master
+source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+
+- [PR #382](https://github.com/Uhrendoktor/kicad-unstable-api/pull/382)
+  merged as `65b049f`. It reverified the native integration boundaries from
+  KiCad source mirror `b720909` to `1ed62b5` (18 commits / 37 changed
+  paths). The upstream Eeschema group move/rotate/mirror and connectivity
+  changes do not add a KUA/KIFACE action-dispatch or document-transaction
+  service. Cross-probe transport/acknowledgement, GAL hidden-state/painter
+  ordering, and Windows/macOS production build/signing/proxy boundaries
+  remain unchanged. This is source-only re-verification, not new KUA
+  capability or production acceptance.
+
+- [PR #385](https://github.com/Uhrendoktor/kicad-unstable-api/pull/385)
+  merged as `88a96c8`, extending the pycparser AST-based public API
+  documentation validator restored by #381. The inventory now checks all
+  188 capability operations across eight tables and the reference function
+  index, plus 16 public structs / 94 data fields, 16 named enums and one
+  anonymous enum / 98 enumerators, seven callback typedefs, four lifecycle
+  callback fields, two plugin registration macros and one ABI-version macro.
+  Macro parsing handles function-like plugin macros and the object-like ABI
+  version define, associates each with its immediately preceding Doxygen
+  block, and validates parameter order and canonical example/see targets.
+  `docs/api/README.md` now describes the actual automated C coverage.
+  Final-head [#51933207941](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51933207941)
+  passed Ubuntu, Windows, macOS and Sway; the desktop Python suite passed
+  211 tests (one skipped). The post-merge main run
+  [#51933442229](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51933442229)
+  was still running when this index snapshot was prepared; verify its terminal
+  result before calling mainline CI complete. Exact-source live-editor and
+  changed-C/C++ formatter jobs were skipped by workflow conditions.
+  C++ SDK declaration-documentation coverage and semantic-depth validation
+  remain open in SDK issue #117; this validator is documentation coverage,
+  not proof that declarations are implemented or behave correctly.
+
+- PR #384 was closed unmerged as stale-base work; it contributed no code to
+  main. PR #385 is the current-main integration candidate that replaced it.
+
+- The earlier generated-Doxygen-XML prototype remains off-main and is not
+  needed for the merged C declaration coverage above. Its shared
+  `.github/workflows/native-loader.yml` changes remain unmerged; PR #195
+  continues to own the shared loader/runner. The C++ SDK docs and semantic
+  depth still need an explicit, reviewed approach.
+
+- Current owner-controlled implementation-branch divergence against exact
+  main `88a96c8c26c5efdf70178f240de9e26725019e61` is:
+
+  | PR | Ahead / behind | Current disposition |
+  |---|---:|---|
+  | [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 131** | Owns the shared loader/runner; final-head lifecycle and #223 live-module proof remain. |
+  | [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 132** | Net-class snapshots; short-buffer no-write sentinel and final-head acceptance remain. |
+  | [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 111** | Live module/manifest, deterministic callback and self-unsubscribe proof remain sequenced through #195. |
+  | [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 219** | Downstream of #201; full-path/field parity and current-head acceptance remain. |
+  | [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 215** | Downstream of #201 then #138; protobuf namespace port, paired smoke/format repairs and final-head acceptance remain. |
+  | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 219** | Superseded duplicate of #201; do not merge. |
+
+- Root issue #3 remains 67/75 checked (8 open), consumer issue #31 remains
+  33/59 checked (26 open), and SDK issue #117 remains 14/35 checked
+  (21 open). PRs #382 and #385 change source-boundary documentation and
+  documentation validation only; they add no accepted KUA capability or
+  issue acceptance checkbox.
