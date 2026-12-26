@@ -1541,13 +1541,13 @@ upstream source-mirror master remains
   passed Ubuntu, Windows, macOS and Sway.
 - Descendant-main push run
   [#51940184995](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51940184995)
-  validates the combined #408/#412/#411 tree at `de8a880`. At the time
-  this entry was prepared, attempt 2 had Ubuntu, macOS and Sway successful,
-  Windows still building, and the optional merged-branch cleanup cancelled.
-  The workflow was not yet terminal; do not call this post-merge success
-  until GitHub reports a terminal conclusion. Exact-source live-editor
-  smoke and the standalone formatting job were skipped by path conditions;
-  changed desktop files still passed the pinned formatter steps.
+  validates the combined #408/#412/#411 tree at `de8a880` and is terminal
+  **success on attempt 3**. Ubuntu, Windows, macOS, Sway and merged-branch
+  cleanup all passed. Attempts 1 and 2 were superseded amid overlapping
+  mainline activity; this final attempt supersedes the earlier cancelled
+  post-merge runs for #408, #410 and #412. Exact-source live-editor smoke
+  and the standalone formatting job were skipped by path conditions;
+  the desktop formatter-check steps passed.
 
 ### Current implementation handoffs
 
