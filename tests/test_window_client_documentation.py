@@ -129,6 +129,27 @@ class WindowClientDocumentationTests(unittest.TestCase):
         self.assertIn("empty string", string)
         self.assertIn("does not provide a length-query form", string)
 
+    def test_choice_strict_status_and_unavailable_selection_contracts(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        strict_methods = (
+            "window_operation_result append_choice_item(",
+            "window_operation_result clear_choice(",
+            "window_operation_result set_choice_selection(",
+            "window_operation_result get_choice_string_selection(",
+        )
+        for declaration in strict_methods:
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("1/-1", comment, declaration)
+
+        selection = self._doxygen_comment_before(source, "std::int32_t choice_selection(")
+        self.assertIn("or -1", selection)
+        self.assertIn("both when no item is selected", selection)
+        self.assertIn("invalid", selection)
+
+        count = self._doxygen_comment_before(source, "std::optional<std::uint32_t> choice_count(")
+        self.assertIn("zero is a valid count", count)
+        self.assertIn("std::nullopt", count)
+
 
 if __name__ == "__main__":
     unittest.main()
