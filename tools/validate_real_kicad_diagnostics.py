@@ -242,7 +242,9 @@ def _require_fields(
         )
 
 
-def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[str]:
+def _validate_editor(
+    editor: str, editor_kind: int, lines: list[str], *, allow_modal_skip: bool = False
+) -> list[str]:
     matching = _require_record(
         editor, lines, f"native-ui-ready|editor={editor_kind}|", "native UI readiness"
     )
@@ -288,23 +290,41 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
     )
     _require_fields(editor, "action descriptor", action_lines, ACTION_DESCRIPTOR_FIELDS)
 
-    modal_lines = _require_record(
-        editor,
-        lines,
-        f"modal-properties-ready|editor={editor_kind}|",
-        "real modal Properties dialog",
-    )
-    modal_line = modal_lines[-1]
-    modal_fields = _fields(modal_line)
-    missing_modal = [field for field in MODAL_PROPERTIES_FIELDS if field not in modal_fields]
-    if missing_modal:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties record lacks {', '.join(missing_modal)}"
-        )
+    modal_skip_prefix = f"modal-properties-skipped|editor={editor_kind}|"
+    modal_skip_lines = [line for line in lines if line.startswith(modal_skip_prefix)]
+    modal_ready_prefix = f"modal-properties-ready|editor={editor_kind}|"
+    modal_ready_lines = [line for line in lines if line.startswith(modal_ready_prefix)]
+    modal_skipped = False
 
-    modal_values = _key_values(modal_line)
-    try:
-        first_selection_count = int(modal_values["first_selection_count"])
+    if modal_skip_lines:
+        if not allow_modal_skip or editor != "pcbnew" or editor_kind != 2:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties skip is only permitted for paired PCB cross-probe smoke"
+            )
+        if len(modal_skip_lines) != 1 or modal_ready_lines:
+            raise DiagnosticsValidationError(f"{editor} has conflicting modal Properties evidence")
+        modal_skip_values = _key_values(modal_skip_lines[-1])
+        if modal_skip_values.get("reason") != "paired-cross-probe-pcb-foreground-conflict":
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties skip lacks reason=paired-cross-probe-pcb-foreground-conflict"
+            )
+        modal_skipped = True
+    else:
+        modal_lines = _require_record(
+            editor, lines, modal_ready_prefix, "real modal Properties dialog"
+        )
+        modal_line = modal_lines[-1]
+        modal_fields = _fields(modal_line)
+        missing_modal = [field for field in MODAL_PROPERTIES_FIELDS if field not in modal_fields]
+        if missing_modal:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties record lacks {', '.join(missing_modal)}"
+            )
+
+    if not modal_skipped:
+        modal_values = _key_values(modal_line)
+        try:
+            first_selection_count = int(modal_values["first_selection_count"])
         page_added = int(modal_values["page_added"])
         page_count_before = int(modal_values["page_count_before"])
         page_count_after = int(modal_values["page_count_after"])
@@ -317,24 +337,26 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
             f"{editor} modal Properties record contains invalid selection or notebook counts"
         ) from error
 
-    if first_selection_count != 1:
-        raise DiagnosticsValidationError(
+    if not modal_skipped:
+        if first_selection_count != 1:
+            raise DiagnosticsValidationError(
             f"{editor} first native click selected {first_selection_count} items; expected exactly one"
         )
-    if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
-        raise DiagnosticsValidationError(
-            f"{editor} wx did not report a valid native double-click time/distance threshold"
-        )
-    if callback_delta_ms < 0 or callback_delta_ms > system_dclick_ms:
-        raise DiagnosticsValidationError(
-            f"{editor} second platform click callback arrived outside wx double-click time "
-            f"(delta={callback_delta_ms} ms, threshold={system_dclick_ms} ms)"
-        )
-    if page_added <= 0 or page_count_before < 2 or page_count_after != page_count_before + 1:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties notebook page insertion was not observed "
-            f"(before={page_count_before}, added={page_added}, after={page_count_after})"
-        )
+    if not modal_skipped:
+        if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
+            raise DiagnosticsValidationError(
+                f"{editor} wx did not report a valid native double-click time/distance threshold"
+            )
+        if callback_delta_ms < 0 or callback_delta_ms > system_dclick_ms:
+            raise DiagnosticsValidationError(
+                f"{editor} second platform click callback arrived outside wx double-click time "
+                f"(delta={callback_delta_ms} ms, threshold={system_dclick_ms} ms)"
+            )
+        if page_added <= 0 or page_count_before < 2 or page_count_after != page_count_before + 1:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties notebook page insertion was not observed "
+                f"(before={page_count_before}, added={page_added}, after={page_count_after})"
+            )
 
     summary_lines = _require_record(
         editor,
@@ -524,7 +546,12 @@ def validate_diagnostics(diagnostics_dir: Path) -> list[str]:
         if not path.is_file():
             raise DiagnosticsValidationError(f"Missing editor diagnostics: {path}")
         lines = path.read_text(errors="replace").splitlines()
-        results.extend(_validate_editor(editor, editor_kind, lines))
+        results.extend(
+            _validate_editor(
+                editor, editor_kind, lines,
+                allow_modal_skip=paired_cross_probe and editor == "pcbnew",
+            )
+        )
         if paired_cross_probe:
             results.extend(_validate_cross_probe(editor, editor_kind, lines))
         if editor == "eeschema":
