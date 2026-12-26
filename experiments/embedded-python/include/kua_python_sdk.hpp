@@ -597,7 +597,7 @@ struct MenuBoolResult final
 };
 
 /**
- * @brief Read-only Python client for the existing KUA native Menus capability.
+ * @brief Read-only client for native menu snapshots from the KUA Menus capability.
  *
  * This first facade exposes menu-bar lookup, attached-menu lookup, counts,
  * copied UTF-8 titles/labels, and enabled/checked state. Handles are borrowed
