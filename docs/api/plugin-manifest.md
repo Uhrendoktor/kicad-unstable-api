@@ -1,3 +1,5 @@
+@page plugin_manifest Plugin manifest and native build
+
 # Plugin manifest and native build
 
 KUA uses one TOML manifest as the identity source for both the native extension and the Python IPC deployment helper. This keeps the extension ID consistent across languages and lets the installer safely identify the files owned by one plugin.
