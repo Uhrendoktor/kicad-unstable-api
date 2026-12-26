@@ -37,7 +37,8 @@ int main()
     });
     KUA_GuiCallback throwing_callback = throwing.callback();
 
-    // This call must return normally: the exception is caught inside the C callback trampoline.
+    // This call must return normally: the exception is caught inside the C callback
+    // trampoline.
     throwing_callback(throwing.user_data());
     if (throw_count != 1 || !throwing.has_exception())
         return 4;
@@ -57,7 +58,8 @@ int main()
     if (!caught_expected)
         return 7;
 
-    // When multiple invocations fail, the first pending exception is preserved until taken.
+    // When multiple invocations fail, the first pending exception is preserved until
+    // taken.
     throwing_callback(throwing.user_data());
     throwing_callback(throwing.user_data());
     if (throw_count != 3 || !throwing.has_exception())
