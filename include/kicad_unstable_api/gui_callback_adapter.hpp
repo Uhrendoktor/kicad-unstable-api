@@ -26,6 +26,8 @@ namespace kua
 /**
  * @brief Stable-address, exception-contained adapter for one no-argument C++ callable.
  * @ingroup kua_cpp_sdk
+ * @see KUA_GuiCallback
+ * @see KUA_DispatchApi
  *
  * @tparam Callable A callable invocable as `Callable&()`.
  *
