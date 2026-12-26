@@ -20,9 +20,9 @@ namespace
 {
 
 constexpr const char* kActionPluginId = "org.kicad-unstable-api.action-inventory";
-constexpr const char* kActionModuleName = "kua_py_action_inventory";
+constexpr const char* kActionModuleName = "kua_action_inventory";
 constexpr const char* kSheetPluginId = "org.kicad-unstable-api.schematic-sheet-paths";
-constexpr const char* kSheetModuleName = "kua_py_schematic_sheet_paths";
+constexpr const char* kSheetModuleName = "kua_schematic_sheet_paths";
 
 void require(bool condition, const std::string& message)
 {
