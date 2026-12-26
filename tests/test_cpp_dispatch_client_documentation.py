@@ -20,7 +20,8 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
         )
         comment_end = self.source.find("*/", comment_start)
         self.assertGreater(comment_end, comment_start)
-        self.assertEqual(self.source[comment_end + 2:offset].strip(), "")
+        between = self.source[comment_end + 2:offset].replace("[[nodiscard]]", "")
+        self.assertEqual(between.strip(), "")
         return self.source[comment_start:comment_end + 2]
 
     def test_public_dispatch_declarations_have_doxygen_briefs(self) -> None:
@@ -28,9 +29,9 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
             "enum class dispatch_result",
             "class dispatch_client final",
             "explicit dispatch_client(const KUA_HostApi* host) noexcept",
-            "bool available() const noexcept",
-            "dispatch_result post(KUA_GuiCallback callback, void* user_data) const noexcept",
-            "dispatch_result post(gui_callback_adapter<Callable>& callback) const noexcept",
+            "[[nodiscard]] bool available() const noexcept",
+            "[[nodiscard]] dispatch_result post(KUA_GuiCallback callback, void* user_data) const noexcept",
+            "template <typename Callable>\n    [[nodiscard]] dispatch_result post(gui_callback_adapter<Callable>& callback) const noexcept",
         )
         for declaration in declarations:
             with self.subTest(declaration=declaration):
