@@ -24,6 +24,8 @@ namespace kua
 
 /**
  * @brief Status interpretation for typed PropertyGrid operations.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_PropertiesApi
  *
  * @details Native 1 maps to applied, 0 to not_applied, and -1 or an
  * unexpected value to error. A zero result is operation-specific: it can
@@ -38,6 +40,7 @@ enum class property_operation_result : std::int32_t
 
 /**
  * @brief A typed read result that never exposes an output value on failure.
+ * @ingroup kua_cpp_sdk
  *
  * @tparam T The copied C++ value type.
  *
@@ -74,6 +77,9 @@ namespace detail
 /**
  * @brief Non-owning convenience client for KUA's Properties capability table.
  * @ingroup kua_cpp_sdk
+ * @see KUA_PropertiesApi
+ * @see property_grid_handle
+ * @see properties_panel_handle
  *
  * @details The client borrows the immutable KUA_PropertiesApi table from a
  * v1 KUA_HostApi. The host descriptor and table must outlive the client.
