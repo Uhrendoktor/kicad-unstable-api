@@ -2451,14 +2451,14 @@ No root, consumer or SDK acceptance checkbox is advanced by this refresh.
 
 
 
-## Supervisor continuation — current main 4d587a0 (2026-12-26)
+## Supervisor continuation — current main 749cb0b (2026-12-26)
 
 Current main is
-`4d587a07087bcdde96ac76c1929165ad6b3ed0fd`, following the #466 Dispatch
-client merge at `7512c943` and the #470 capability-catalogue update.
-This section supersedes earlier current-queue snapshots for the mainline
-head shown above. Historical PR heads and check identifiers remain evidence
-only for the revisions they actually validated.
+`749cb0b75050c3c19d7f125ed2f36a4b352286a4`, following the #466 Dispatch
+client merge, the #470 Core-client catalogue update and the #471 generated
+Dispatch-page assertion. This section supersedes earlier current-queue
+snapshots for the mainline head shown above. Historical PR heads and check
+identifiers remain evidence only for the revisions they actually validated.
 
 ### Newly merged SDK and lifecycle slices
 
@@ -2501,16 +2501,18 @@ only for the revisions they actually validated.
   strict Doxygen generation with warnings-as-errors, generated-page
   assertions and artifact upload
   [#17923675339](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976807519/artifacts/17923675339).
-- The first main Native push after #466,
-  [#51977311503](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977311503),
-  was cancelled on Windows. The subsequent main run on the current
-  `4d587a0` head,
+- The main Native push on `4d587a0`,
   [#51977440251](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977440251),
-  passed Ubuntu, Windows, macOS and Sway. Its exact-source KiCad job and
-  changed-C/C++ formatter job were skipped by path conditions; this is
-  portable/ABI validation, not a production-proxy live-editor pass. Later
-  push attempts were cancelled by newer main updates and are not counted.
-  The final PR-event matrix for #466 above is also green.
+  passed Ubuntu, Windows, macOS and Sway. Its exact-source KiCad and
+  changed-C/C++ formatter jobs were skipped by path conditions; this is
+  portable/ABI validation, not a production-proxy live-editor pass. The
+  later main push after #466 was cancelled on Windows in
+  [#51977311503](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977311503).
+  The current `749cb0b` main Native run
+  [#51977837554](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977837554)
+  is still in progress and must reach a terminal result before this head is
+  described as fully validated. The final PR-event matrix for #466 above
+  is green.
 
 ### Current owner-controlled implementation gates
 
@@ -2548,6 +2550,13 @@ only for the revisions they actually validated.
 - **#470 capability-catalogue update** merged as
   `4d587a07087bcdde96ac76c1929165ad6b3ed0fd`. It records the already-merged
   C++ Core client in the catalogue; it adds no host runtime operation.
+- **#471 generated C++ Dispatch page assertion** merged as
+  `749cb0b75050c3c19d7f125ed2f36a4b352286a4`. It extends the existing
+  Doxygen workflow to assert the `gui_callback_adapter.hpp` source page and
+  `kua_cpp_gui_dispatch.html` output, without changing runtime/API code.
+  Post-merge main Doxygen
+  [#51977837582](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977837582)
+  passed. The same head's Native push remains in progress as noted above.
 - **#469 maintainer README consolidation** remains an open documentation
   PR. Its changed files do not overlap this integration-gates ledger update;
   preserve that branch.
