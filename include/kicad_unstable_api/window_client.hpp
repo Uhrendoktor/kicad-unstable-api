@@ -290,7 +290,7 @@ class window_client final
      * @param choice Live editor-scoped KUA window handle for a wxChoice.
      * @return The item count, including zero for an empty choice; std::nullopt when the capability/function/handle is
      * unavailable, the native type is wrong, the count cannot be represented, or the host rejects the call.
-     * @details Zero is a valid count and is distinct from std::nullopt.
+     * @details Zero is a valid count and is distinct from std::nullopt. The host enforces GUI-thread use.
      * @see KUA_WindowsApi::ui_choice_get_count
      */
     [[nodiscard]] std::optional<std::uint32_t> choice_count(window_handle choice) const noexcept
