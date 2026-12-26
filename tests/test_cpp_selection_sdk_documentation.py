@@ -71,10 +71,24 @@ class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
     def test_native_close_attempt_pauses_and_resumes_existing_tokens(self) -> None:
         proxy = (ROOT / "src/kiface_proxy.cpp").read_text(encoding="utf-8")
         observer_api = (ROOT / "src/selection_observer_api.cpp").read_text(encoding="utf-8")
-        self.assertIn("pause_selection_observers_for_frame(window)", proxy)
-        self.assertIn("resume_selection_observers_for_frame(still_live)", proxy)
+        close_start = proxy.index("window->Bind(wxEVT_CLOSE_WINDOW")
+        close_end = proxy.index("KUA_EditorContext context", close_start)
+        close_handler = proxy[close_start:close_end]
+        self.assertIn("pause_selection_observers_for_frame(window)", close_handler)
+        self.assertIn("resume_selection_observers_for_frame(still_live)", close_handler)
+        self.assertNotIn("clear_selection_observers_for_frame(window)", close_handler)
+        self.assertIn("IsBeingDeleted()", close_handler)
         self.assertIn("pause_native_selection_observer", observer_api)
         self.assertIn("reset_snapshot(aFrame)", observer_api)
+
+    def test_exact_source_runner_builds_and_validates_the_second_module(self) -> None:
+        runner = (ROOT / "tools/smoke_real_kicad.py").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/native-loader.yml").read_text(encoding="utf-8")
+        self.assertIn("--cpp-selection-subscription-example-extension", runner)
+        self.assertIn("stage_cpp_selection_subscription_extension", runner)
+        self.assertIn("validate_selection_lifecycle(temp_root)", runner)
+        self.assertIn("kua_cpp_selection_subscription_example", workflow)
+        self.assertIn("tools/validate_cpp_selection_lifecycle.py", runner)
 
     def test_example_disarms_host_revoked_tokens_without_reusing_native_api(self) -> None:
         example = (ROOT / EXAMPLE).read_text(encoding="utf-8")
