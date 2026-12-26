@@ -163,12 +163,14 @@ host's GUI dispatch capability. The prototype does not yet bridge arbitrary
 Python callables to native event subscriptions or provide a general async
 callback scheduler.
 
-The existing native `kua::menu_client` query contract is also exercised
-independently of Python by the portable `cpp_sdk_menu_client` CTest case.
-It covers menu-bar and menu handles/counts, valid empty snapshots, bounded
+The native `kua::window_client` and `kua::menu_client` contracts are also
+exercised independently of Python by the portable `cpp_sdk_window_client`
+and `cpp_sdk_menu_client` CTest cases. They cover direct-child snapshots
+(including empty lists, count growth/retry, malformed tokens and invalid
+parents), menu-bar/menu handles and counts, valid empty snapshots, bounded
 UTF-8 title/label copies and truncation, enabled/checked false versus error,
 empty handles and unavailable ABI capabilities. The embedded-Python workflow
-builds and runs this native test once per operating system (Ubuntu, macOS
+builds and runs both native tests once per operating system (Ubuntu, macOS
 and Windows) on the CPython 3.13 matrix cells, alongside the full six-cell
 runtime matrix.
 

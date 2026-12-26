@@ -1,5 +1,6 @@
 #include <kicad_unstable_api/window_client.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -68,8 +69,10 @@ std::int32_t fake_get_children(std::uint64_t parent, std::uint64_t* handles, std
     if (parent != 7)
         return -1;
 
+    if (g_child_count_sequence.empty())
+        return -1;
     const auto sequence_index = std::min<std::size_t>(g_child_calls - 1, g_child_count_sequence.size() - 1);
-    const auto count = g_child_count_sequence.empty() ? std::int32_t{0} : g_child_count_sequence[sequence_index];
+    const auto count = g_child_count_sequence[sequence_index];
     if (count < 0)
         return count;
 
@@ -215,7 +218,8 @@ int main()
 
     host.abi_version = 0;
     window_client wrong_version(&host);
-    if (wrong_version.available() || wrong_version.show(*child, true) != window_operation_result::error)
+    if (wrong_version.available() || wrong_version.show(*child, true) != window_operation_result::error ||
+        wrong_version.children(window_handle(7)).has_value())
         return 19;
 
     return 0;
