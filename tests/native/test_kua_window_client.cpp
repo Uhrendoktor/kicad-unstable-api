@@ -54,6 +54,62 @@ std::int32_t fake_set_text(std::uint64_t window, const char* text)
     g_last_text = text;
     return g_text_result;
 }
+
+std::int32_t g_enable_result{1};
+std::int32_t g_raise_result{1};
+std::int32_t g_focus_result{1};
+std::int32_t g_size_result{1};
+std::int32_t g_position_result{1};
+std::int32_t g_last_enabled{};
+std::int32_t g_last_width{};
+std::int32_t g_last_height{};
+std::int32_t g_last_x{};
+std::int32_t g_last_y{};
+std::uint32_t g_enable_calls{};
+std::uint32_t g_raise_calls{};
+std::uint32_t g_focus_calls{};
+std::uint32_t g_size_calls{};
+std::uint32_t g_position_calls{};
+
+std::int32_t fake_enable(std::uint64_t window, std::int32_t enabled)
+{
+    ++g_enable_calls;
+    g_last_window = window;
+    g_last_enabled = enabled;
+    return g_enable_result;
+}
+
+std::int32_t fake_raise(std::uint64_t window)
+{
+    ++g_raise_calls;
+    g_last_window = window;
+    return g_raise_result;
+}
+
+std::int32_t fake_focus(std::uint64_t window)
+{
+    ++g_focus_calls;
+    g_last_window = window;
+    return g_focus_result;
+}
+
+std::int32_t fake_set_size(std::uint64_t window, std::int32_t width, std::int32_t height)
+{
+    ++g_size_calls;
+    g_last_window = window;
+    g_last_width = width;
+    g_last_height = height;
+    return g_size_result;
+}
+
+std::int32_t fake_set_position(std::uint64_t window, std::int32_t x, std::int32_t y)
+{
+    ++g_position_calls;
+    g_last_window = window;
+    g_last_x = x;
+    g_last_y = y;
+    return g_position_result;
+}
 } // namespace
 
 int main()
@@ -137,10 +193,73 @@ int main()
     if (client.set_text(*child, nullptr) != window_operation_result::error || g_text_calls != 2)
         return 18;
 
+
+    // The simple window controls preserve the C ABI's 1/-1 status and forward arguments unchanged.
+    if (client.enable(*child, true) != window_operation_result::error ||
+        client.raise(*child) != window_operation_result::error ||
+        client.set_focus(*child) != window_operation_result::error ||
+        client.set_size(*child, 400, 240) != window_operation_result::error ||
+        client.set_position(*child, 17, 29) != window_operation_result::error)
+        return 19;
+
+    windows.ui_window_enable = fake_enable;
+    windows.ui_window_raise = fake_raise;
+    windows.ui_window_set_focus = fake_focus;
+    windows.ui_window_set_size = fake_set_size;
+    windows.ui_window_set_position = fake_set_position;
+
+    if (client.enable(window_handle{}, true) != window_operation_result::error ||
+        client.raise(window_handle{}) != window_operation_result::error ||
+        client.set_focus(window_handle{}) != window_operation_result::error ||
+        client.set_size(window_handle{}, 400, 240) != window_operation_result::error ||
+        client.set_position(window_handle{}, 17, 29) != window_operation_result::error ||
+        g_enable_calls != 0 || g_raise_calls != 0 || g_focus_calls != 0 || g_size_calls != 0 ||
+        g_position_calls != 0)
+        return 20;
+
+    if (client.enable(*child, true) != window_operation_result::applied || g_last_window != created_token ||
+        g_last_enabled != 1)
+        return 21;
+    if (client.enable(*child, false) != window_operation_result::applied || g_last_enabled != 0 ||
+        g_enable_calls != 2)
+        return 22;
+    g_enable_result = 0;
+    if (client.enable(*child, true) != window_operation_result::error)
+        return 23;
+    g_enable_result = -1;
+    if (client.enable(*child, true) != window_operation_result::error || g_enable_calls != 4)
+        return 24;
+
+    if (client.raise(*child) != window_operation_result::applied || g_last_window != created_token)
+        return 25;
+    g_raise_result = -1;
+    if (client.raise(*child) != window_operation_result::error || g_raise_calls != 2)
+        return 26;
+
+    if (client.set_focus(*child) != window_operation_result::applied || g_last_window != created_token)
+        return 27;
+    g_focus_result = -1;
+    if (client.set_focus(*child) != window_operation_result::error || g_focus_calls != 2)
+        return 28;
+
+    if (client.set_size(*child, 400, 240) != window_operation_result::applied || g_last_window != created_token ||
+        g_last_width != 400 || g_last_height != 240)
+        return 29;
+    g_size_result = -1;
+    if (client.set_size(*child, 1, 2) != window_operation_result::error || g_size_calls != 2)
+        return 30;
+
+    if (client.set_position(*child, 17, 29) != window_operation_result::applied || g_last_window != created_token ||
+        g_last_x != 17 || g_last_y != 29)
+        return 31;
+    g_position_result = -1;
+    if (client.set_position(*child, -9, 8) != window_operation_result::error || g_position_calls != 2)
+        return 32;
+
     host.abi_version = 0;
     window_client wrong_version(&host);
     if (wrong_version.available() || wrong_version.show(*child, true) != window_operation_result::error)
-        return 19;
+        return 33;
 
     return 0;
 }
