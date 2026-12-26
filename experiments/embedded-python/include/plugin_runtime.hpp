@@ -13,6 +13,8 @@
  * @see experiments/embedded-python/src/plugin_runtime.cpp
  */
 
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <shared_mutex>
@@ -22,6 +24,8 @@
 
 namespace kua::embedded_python
 {
+
+class process_interpreter;
 
 /**
  * @brief Own a single process CPython runtime and independent Python plugin interpreters.
@@ -145,7 +149,7 @@ class plugin_runtime final
     [[nodiscard]] plugin_record& require_plugin(const std::string& extension_id) const;
 
     std::thread::id m_owner_thread;
-    std::unique_ptr<class process_interpreter> m_process_interpreter;
+    std::unique_ptr<process_interpreter> m_process_interpreter;
     mutable std::shared_mutex m_plugins_mutex;
     std::unordered_map<std::string, std::unique_ptr<plugin_record>> m_plugins;
 };
