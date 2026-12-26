@@ -86,8 +86,7 @@ std::int32_t fake_menu_bar_set_label(std::uint64_t menu_bar, std::uint32_t index
     return g_menu_bar_set_label_result;
 }
 
-std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer,
-                                     std::uint32_t capacity)
+std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer, std::uint32_t capacity)
 {
     ++g_menu_bar_get_label_calls;
     g_last_menu_bar = menu_bar;
@@ -375,8 +374,8 @@ int main()
     if (client.menu_bar_menu_at(kua::menu_bar_handle{}, 0) || g_menu_bar_get_menu_calls != 0)
         return fail_check(78);
     g_menu_bar_menu_token = 0;
-    if (client.menu_bar_menu_at(*menu_bar, 1) || g_last_menu_bar != menu_bar_value ||
-        g_last_menu_bar_index != 1 || g_menu_bar_get_menu_calls != 1)
+    if (client.menu_bar_menu_at(*menu_bar, 1) || g_last_menu_bar != menu_bar_value || g_last_menu_bar_index != 1 ||
+        g_menu_bar_get_menu_calls != 1)
         return fail_check(79);
     constexpr std::uint64_t attached_menu_value = UINT64_C(0x8877665544332212);
     g_menu_bar_menu_token = attached_menu_value;
