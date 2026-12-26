@@ -105,12 +105,28 @@ class FixtureTree final
     return policy == GilPolicy::own ? "per-interpreter GIL" : "shared GIL";
 }
 
+void verify_interpreter_search_path()
+{
+    const py::module_ sys = py::module_::import("sys");
+    const py::dict modules = sys.attr("modules").cast<py::dict>();
+    require(!modules.contains("site"), "subinterpreter unexpectedly imported site/sitecustomize");
+
+    const py::list search_paths = sys.attr("path").cast<py::list>();
+    for (const py::handle entry : search_paths)
+    {
+        const std::string path = py::str(entry).cast<std::string>();
+        require(path.find("site-packages") == std::string::npos,
+                "subinterpreter exposed an ambient site-packages directory: " + path);
+    }
+}
+
 [[nodiscard]] FixtureSnapshot inspect_fixture(py::subinterpreter& interpreter, const fs::path& import_root)
 {
     py::subinterpreter_scoped_activate active(interpreter);
 
     try
     {
+        verify_interpreter_search_path();
         py::module_::import("sys").attr("path").attr("insert")(0, import_root.string());
 
         const py::module_ fixture = py::module_::import("plugin_fixture");
