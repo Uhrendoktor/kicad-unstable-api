@@ -29,7 +29,7 @@ status inventory.
 - [C++/wxWidgets sample source](../examples/cpp/wx_panel_extension.cpp) — a native C++ extension using the borrowed wxWindow helper and KiCad's wxWidgets build configuration, with build guidance in the [examples guide](../examples/README.md).
 - [Python IPC plugin bootstrap](api/python-plugin-bootstrap.md) — process-safe registration/unregistration and native module deployment for a separate Python add-on.
 
-Generated declaration navigation is available directly in the developer site: [API capability groups](../modules.html), [all public types](../annotated.html), [all members](../functions.html), [class hierarchy](../hierarchy.html), [headers](../files.html), and the root [KUA_HostApi descriptor](../structKUA__HostApi.html). These pages are generated from the source comments; they do not duplicate signatures in manually maintained prose.
+Generated declaration navigation is available directly in the developer site: [Public API overview](../group__kua__public__api.html), [all public types](../annotated.html), [all members](../functions.html), [headers](../files.html), and the root [KUA_HostApi descriptor](../structKUA__HostApi.html). These pages are generated from the source comments; they do not duplicate signatures in manually maintained prose.
 
 The public [C ABI header](../include/kicad_unstable_api/extension_api.h) is
 the declaration-level contract. The reference and examples explain how to use
