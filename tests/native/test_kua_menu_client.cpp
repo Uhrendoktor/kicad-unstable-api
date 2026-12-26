@@ -81,10 +81,7 @@ std::int32_t fake_destroy(std::uint64_t menu)
     return g_destroy_result;
 }
 
-void fake_callback(void* user_data)
-{
-    g_last_user_data = user_data;
-}
+void fake_callback(void* user_data) { g_last_user_data = user_data; }
 } // namespace
 
 int main()
@@ -181,12 +178,12 @@ int main()
     if (client.popup(window_handle(7), *menu, -1, 0) != menu_operation_result::error || g_popup_calls != 0)
         return 19;
     g_popup_result = 1;
-    if (client.popup(window_handle(7), *menu, -1, -1) != menu_operation_result::applied ||
-        g_last_window != 7 || g_last_menu != menu_value || g_last_x != -1 || g_last_y != -1)
+    if (client.popup(window_handle(7), *menu, -1, -1) != menu_operation_result::applied || g_last_window != 7 ||
+        g_last_menu != menu_value || g_last_x != -1 || g_last_y != -1)
         return 20;
     g_popup_result = 0;
-    if (client.popup(window_handle(7), *menu, 10, 20) != menu_operation_result::not_applied ||
-        g_last_x != 10 || g_last_y != 20)
+    if (client.popup(window_handle(7), *menu, 10, 20) != menu_operation_result::not_applied || g_last_x != 10 ||
+        g_last_y != 20)
         return 21;
     g_popup_result = -1;
     if (client.popup(window_handle{}, *menu, 10, 20) != menu_operation_result::error ||
@@ -204,8 +201,7 @@ int main()
 
     host.abi_version = 0;
     menu_client wrong_version(&host);
-    if (wrong_version.available() ||
-        wrong_version.create(window_handle(7)).has_value() ||
+    if (wrong_version.available() || wrong_version.create(window_handle(7)).has_value() ||
         wrong_version.unbind(*binding) != menu_operation_result::error)
         return 26;
 
