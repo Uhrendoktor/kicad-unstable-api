@@ -30,10 +30,14 @@ subinterpreter.
 ## Python API currently exposed
 
 The runtime registers a built-in `kua` module independently in each
-subinterpreter. For a plugin loaded with a valid `KUA_HostApi`, it injects
-`kua.host`. Native editor lifecycle code can publish a copied
-`KUA_EditorContext` through `plugin_runtime::set_editor_context`, exposed as
-`kua.current_editor`.
+subinterpreter. `kua.API_VERSION` versions the Python binding surface
+independently from `kua.HOST_ABI_VERSION`, which identifies the underlying
+KUA C host ABI. Additive Python API changes keep the same API version; breaking
+Python surface changes require a version increment. The import name remains
+`kua` for the supported package line. For a plugin loaded with a valid
+`KUA_HostApi`, the runtime injects `kua.host`. Native editor lifecycle code
+can publish a copied `KUA_EditorContext` through
+`plugin_runtime::set_editor_context`, exposed as `kua.current_editor`.
 
 A Python plugin can then use:
 
