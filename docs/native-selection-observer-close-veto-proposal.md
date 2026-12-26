@@ -14,9 +14,9 @@ The KUA host deliberately invalidates selection-observer registrations at the be
 1. KUA's later-bound `Bind(wxEVT_CLOSE_WINDOW, ...)` handler runs before the earlier `EDA_BASE_FRAME::windowClosing()` handler.
 2. KUA erases the frame's selection-observer entries and releases the native selection timer, then calls `event.Skip()` so KiCad's earlier `Connect()` handler can decide the close.
 3. KiCad can veto the event and leave the frame alive. The KUA observer token has already been removed.
-4. The public window-observer API exposes only `SHOWN`, `HIDDEN` and `DESTROYING`. A vetoed close need not produce any of those notifications, so an extension cannot reliably know when to re-subscribe.
+4. The public window-observer API exposes only `SHOWN`, `HIDDEN` and `DESTROYING`. A vetoed close need not produce any of those notifications, so a C extension using the published callback surface cannot reliably know when to re-subscribe. A C++ extension can obtain a borrowed frame window; however, a direct wxWidgets workaround is not yet a supported or validated close-outcome mechanism, as detailed below.
 
-The current public selection contract says the observer is revoked when close begins even if the close is later vetoed, and a still-open frame must re-subscribe. The public callback surface does not provide the close-cancelled signal needed to do that. This is a contract/API seam, not merely an omitted branch in the #223 sample.
+The current public selection contract says the observer is revoked when close begins even if the close is later vetoed, and a still-open frame must re-subscribe. The public C ABI/window-observer callback surface does not provide the close-cancelled signal needed to do that. C++ extensions can obtain a borrowed `wxWindow*` and could investigate a direct wxWidgets event binding, but that is not currently a documented or validated close-outcome contract; see §2.1. This is a contract/API seam, not merely an omitted branch in the #223 sample.
 
 There is a second, related but distinct case at KIFACE shutdown: the host disables callbacks and clears the observer map before calling extension shutdown. A still-owned C++ RAII wrapper then holds a stale token; `reset()` correctly receives `-1`, even though the host has already revoked the native observer. The sample must not report this as an ordinary unsubscription failure.
 
@@ -65,6 +65,24 @@ The comment in the KUA handler says a vetoed close requires a fresh subscription
 - `KUA_UI_WINDOW_DESTROYING`.
 
 See the [public event enum](https://github.com/Uhrendoktor/kicad-unstable-api/blob/956855d0efb434eba7a5c603f00bcdbfd5976357/include/kicad_unstable_api/extension_api.h#L174-L182), [selection observer contract](https://github.com/Uhrendoktor/kicad-unstable-api/blob/956855d0efb434eba7a5c603f00bcdbfd5976357/include/kicad_unstable_api/extension_api.h#L796-L824), and [window observer API](https://github.com/Uhrendoktor/kicad-unstable-api/blob/956855d0efb434eba7a5c603f00bcdbfd5976357/include/kicad_unstable_api/extension_api.h#L1352-L1372). A vetoed close does not have to hide, show or destroy the frame. Those events cannot be used as a reliable close-cancelled signal.
+
+
+### 2.1 C++ extensions can access the borrowed wx window, but the recovery hook is unproven
+
+The C++ SDK exposes `kua::borrowed_wx_window::get()`, which returns a borrowed pointer to the editor-owned wx window. ADR 0001 allows direct wxWidgets use from C++ extensions for plugin-owned UI, including event binding; it does not expose KiCad C++ internals through the SDK. It also explicitly says not to use an extension-facing KiCad binding as a workaround for missing host integration seams.
+
+The borrowed-window wrapper is deliberately narrow: it resolves the KUA handle on each call, does not own or extend the native window's lifetime, and says the pointer may become unavailable after its native owner starts destruction. The API does not define the relative ordering of an extension-installed close handler against KUA's existing handler, how an extension can observe KiCad's final veto decision, or a safe post-dispatch point to inspect the frame without racing deferred destruction.
+
+Accordingly, do not claim that a C++ extension is technically unable to attach a wxWidgets handler. The precise current gap is that the public C ABI/window-observer callbacks have no close-outcome signal, while a direct borrowed-wx handler has not been proven to detect veto reliably or to re-subscribe without a lifetime race. Treat that route as an experiment requiring exact-build evidence, not as the supported fix and not as justification to bypass the host integration boundary.
+
+Before relying on a direct wx hook, a real KiCad / wxWidgets 3.4.0 test would need to prove:
+- actual event-handler ordering with KiCad's earlier `Connect()`, KUA's later `Bind()`, and the extension's binding;
+- detection of a close veto versus an accepted close, including nested modal loops and repeated attempts;
+- that any deferred/idle callback checks the borrowed frame safely and never dereferences it after native destruction begins;
+- correct re-subscription after veto, with no duplicate native timers or callbacks after accepted close.
+
+See the [C++ SDK interop contract](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/include/kicad_unstable_api/kua.hpp#L7-L80) and [ADR 0001](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/adr/0001-c11-capability-abi-native-cpp-sdk.md#2-allow-direct-wxwidgets-use-from-c-extensions).
+
 
 ## 3. Host shutdown is a separate revocation path
 
