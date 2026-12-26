@@ -22,7 +22,7 @@ def function_comment(header: str, field: str) -> str:
     prefix = header[: declaration.start()]
     comment_end = prefix.rfind("*/")
     comment_start = prefix.rfind("/**", 0, comment_end)
-    if comment_start < 0 or prefix[comment_end + 2 :].strip():
+    if comment_start < 0 or prefix[comment_end + 2 :].strip() != "int32_t":
         raise AssertionError(f"Missing Doxygen comment attached to {field}")
     return prefix[comment_start : comment_end + 2]
 
