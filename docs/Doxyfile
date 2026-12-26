@@ -4,28 +4,28 @@
 
 PROJECT_NAME           = "KiCad Unstable API"
 PROJECT_BRIEF          = "Native extension API for KiCad"
-OUTPUT_DIRECTORY       = ../build/plugin-docs
-INPUT                  = ../index.md \
-                         ../README.md \
-                         ../docs/README.md \
-                         ../docs/api/README.md \
-                         ../docs/api/plugin-manifest.md \
-                         ../docs/api/python-plugin-bootstrap.md \
-                         ../docs/api/reference.md \
-                         ../docs/api/validation-scope.md \
-                         ../docs/platform-loader.md \
-                         ../examples \
-                         ../include/kicad_unstable_api/extension_api.h \
-                         ../include/kicad_unstable_api/plugin_metadata.h \
-                         ../include/kicad_unstable_api/kua.hpp
+OUTPUT_DIRECTORY       = build/plugin-docs
+INPUT                  = index.md \
+                         README.md \
+                         docs/README.md \
+                         docs/api/README.md \
+                         docs/api/plugin-manifest.md \
+                         docs/api/python-plugin-bootstrap.md \
+                         docs/api/reference.md \
+                         docs/api/validation-scope.md \
+                         docs/platform-loader.md \
+                         examples \
+                         include/kicad_unstable_api/extension_api.h \
+                         include/kicad_unstable_api/plugin_metadata.h \
+                         include/kicad_unstable_api/kua.hpp
 INPUT_ENCODING         = UTF-8
 FILE_PATTERNS          = *.md *.h *.hpp
 RECURSIVE              = YES
-EXAMPLE_PATH           = ..
+EXAMPLE_PATH           = .
 EXAMPLE_RECURSIVE      = YES
 EXAMPLE_PATTERNS       = *.c *.cpp *.h *.hpp
-USE_MDFILE_AS_MAINPAGE = ../index.md
-LAYOUT_FILE            = DoxygenLayout.xml
+USE_MDFILE_AS_MAINPAGE = index.md
+LAYOUT_FILE            = docs/DoxygenLayout.xml
 
 # Generate one coherent HTML site: API declarations, class/type indexes, and guides.
 GENERATE_HTML          = YES
@@ -38,13 +38,12 @@ GENERATE_TREEVIEW      = YES
 FULL_SIDEBAR           = NO
 DISABLE_INDEX          = NO
 HTML_COLORSTYLE        = LIGHT
-HTML_EXTRA_STYLESHEET  = ../build/doxygen-awesome-css/doxygen-awesome.css \
-                         ../build/doxygen-awesome-css/doxygen-awesome-sidebar-only.css \
-                         doxygen-custom.css
+HTML_EXTRA_STYLESHEET  = build/doxygen-awesome-css/doxygen-awesome.css \
+                         build/doxygen-awesome-css/doxygen-awesome-sidebar-only.css \
+                         docs/doxygen-custom.css
 HTML_DYNAMIC_SECTIONS  = YES
 HTML_CODE_FOLDING      = YES
 HTML_COPY_CLIPBOARD    = YES
-HTML_TIMESTAMP         = NO
 SEARCHENGINE           = YES
 SERVER_BASED_SEARCH    = NO
 SHOW_FILES             = YES
@@ -79,7 +78,6 @@ COLLABORATION_GRAPH    = YES
 GROUP_GRAPHS           = YES
 UML_LOOK               = YES
 DOT_IMAGE_FORMAT       = svg
-DOT_TRANSPARENT        = YES
 INTERACTIVE_SVG        = YES
 DOT_GRAPH_MAX_NODES    = 50
 MAX_DOT_GRAPH_DEPTH    = 3
@@ -105,10 +103,10 @@ WARN_IF_DOC_ERROR      = YES
 WARN_IF_UNDOCUMENTED   = NO
 WARN_NO_PARAMDOC       = YES
 WARN_AS_ERROR          = NO
-WARN_LOGFILE           = ../build/plugin-docs/doxygen-warnings.log
+WARN_LOGFILE           = build/plugin-docs/doxygen-warnings.log
 
 QUIET                  = YES
 FULL_PATH_NAMES        = YES
-STRIP_FROM_PATH        = ../include
-STRIP_FROM_INC_PATH    = ../include
+STRIP_FROM_PATH        = include
+STRIP_FROM_INC_PATH    = include
 GENERATE_LEGEND        = YES
