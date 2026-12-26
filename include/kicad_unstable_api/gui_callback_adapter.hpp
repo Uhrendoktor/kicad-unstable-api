@@ -3,18 +3,50 @@
 
 /**
  * @file gui_callback_adapter.hpp
- * @brief Exception-contained adapter for C++ callables passed as KUA GUI callbacks.
+ * @brief Exception-contained C++ callbacks and typed deferred GUI dispatch.
  *
- * @details The adapter provides a C-compatible KUA_GuiCallback trampoline.
- * Exceptions thrown by the extension callable are caught before control
- * returns to the host and can be retrieved later with take_exception().
+ * @details gui_callback_adapter provides a C-compatible KUA_GuiCallback
+ * trampoline. dispatch_client queues that adapter through the worker-to-GUI
+ * KUA_DispatchApi capability. Queue acceptance is reported separately from
+ * callback completion, and callbacks are never invoked inline. The adapter
+ * is non-owning from the host's point of view: its stable address must remain
+ * valid until delivery or host shutdown has made further delivery impossible.
  *
  * @see KUA_GuiCallback
+ * @see KUA_DispatchApi
  * @example tests/native/test_kua_gui_callback_adapter.cpp
+ */
+
+/**
+ * @page kua_cpp_gui_dispatch C++ worker-to-GUI dispatch
+ * @brief Queue an exception-contained C++ callable on the editor GUI thread.
+ *
+ * Construct dispatch_client from the process-lifetime KUA_HostApi descriptor.
+ * It borrows the optional KUA_DispatchApi table selected by ABI v1. A
+ * dispatch_result::queued result means that the host accepted the callback
+ * into its event queue; it does not mean that the callback has run. A
+ * dispatch_result::rejected result means the host returned zero, while
+ * unavailable means that the v1 descriptor did not provide the callback.
+ *
+ * The overload taking gui_callback_adapter queues its stable C trampoline and
+ * the adapter's address as user_data. Keep that adapter alive and at the same
+ * address until it has run or shutdown has made further delivery impossible.
+ * The host does not copy, own or cancel extension user_data. A queued callback
+ * may be suppressed during shutdown and there is no cancellation token.
+ * Exceptions thrown by the callable are contained by the adapter and can be
+ * retrieved with take_exception() after callback delivery.
+ *
+ * @see KUA_DispatchApi
+ * @see KUA_GuiCallback
+ * @see kua::dispatch_client
+ * @see kua::dispatch_result
+ * @see gui_callback_adapter
+ * @see tests/native/test_kua_gui_callback_adapter.cpp
  */
 
 #include <kicad_unstable_api/extension_api.h>
 
+#include <cstdint>
 #include <exception>
 #include <functional>
 #include <type_traits>
@@ -114,6 +146,119 @@ template <typename Callable> [[nodiscard]] auto make_gui_callback_adapter(Callab
     using callable_type = std::decay_t<Callable>;
     return gui_callback_adapter<callable_type>(std::forward<Callable>(callable));
 }
+
+/**
+ * @brief Outcome of a request to queue work on the editor GUI thread.
+ *
+ * @details queued means the host accepted the callback, not that it has
+ * completed. rejected corresponds to the host's documented zero result.
+ * unavailable means the host descriptor or optional dispatch callback is
+ * absent. unexpected_status is a defensive result for a host callback that
+ * returns a value outside the documented zero/one range.
+ * @see KUA_DispatchApi::post_to_gui
+ * @see kua_cpp_gui_dispatch
+ */
+enum class dispatch_result : std::uint8_t
+{
+    /** @brief The host accepted the callback for later GUI-thread delivery. */
+    queued,
+    /** @brief The host rejected the callback and did not queue it. */
+    rejected,
+    /** @brief The ABI v1 host did not provide a usable dispatch callback. */
+    unavailable,
+    /** @brief The host returned a value other than the documented zero or one. */
+    unexpected_status
+};
+
+/**
+ * @brief Non-owning C++ client for deferred worker-to-GUI callback dispatch.
+ *
+ * @details The client borrows the immutable process-lifetime dispatch table
+ * from a v1 KUA_HostApi descriptor. It owns neither the table nor callback
+ * user_data. post() is asynchronous: success confirms queue acceptance only.
+ * A queued callback may be suppressed when GUI dispatch is disabled during
+ * shutdown; the API has no cancellation token. Keep callback state alive
+ * until delivery or until host shutdown makes further delivery impossible.
+ * @see KUA_DispatchApi
+ * @see kua_cpp_gui_dispatch
+ */
+class dispatch_client final
+{
+  public:
+    /**
+     * @brief Borrow the optional Dispatch capability from an ABI v1 host.
+     *
+     * @param host Process-lifetime host descriptor supplied to extension initialization.
+     * @details A null descriptor or a descriptor with an unsupported ABI
+     * version creates an unavailable client. The dispatch table itself is
+     * optional in ABI v1 and is not independently versioned.
+     * @see KUA_HostApi
+     */
+    explicit dispatch_client(const KUA_HostApi* host) noexcept
+        : m_dispatch(host && host->abi_version == KUA_EXTENSION_ABI_V1 ? host->dispatch : nullptr)
+    {}
+
+    /**
+     * @brief Test whether the host supplied the deferred dispatch callback.
+     *
+     * @return True when the borrowed table and post_to_gui function are both
+     * non-null; false when dispatch is unavailable.
+     * @see KUA_DispatchApi::post_to_gui
+     */
+    [[nodiscard]] bool available() const noexcept { return m_dispatch && m_dispatch->post_to_gui; }
+
+    /**
+     * @brief Queue a raw C-compatible callback for later GUI-thread delivery.
+     *
+     * @param callback Non-null KUA callback invoked asynchronously while host
+     * GUI dispatch remains enabled.
+     * @param user_data Extension-owned context pointer passed unchanged to
+     * the callback; the host never copies or owns it.
+     * @return queued when the host returns 1, rejected when it returns 0,
+     * unavailable when no dispatch callback is present, or unexpected_status
+     * for any other host result.
+     *
+     * @details The callback is not invoked inline. A queued result does not
+     * prove completion. Keep user_data alive until callback delivery or until
+     * shutdown has made further delivery impossible.
+     * @see KUA_DispatchApi::post_to_gui
+     */
+    [[nodiscard]] dispatch_result post(KUA_GuiCallback callback, void* user_data) const noexcept
+    {
+        if (!available())
+            return dispatch_result::unavailable;
+
+        const std::int32_t result = m_dispatch->post_to_gui(callback, user_data);
+        if (result == 1)
+            return dispatch_result::queued;
+        if (result == 0)
+            return dispatch_result::rejected;
+        return dispatch_result::unexpected_status;
+    }
+
+    /**
+     * @brief Queue an exception-contained C++ callback adapter.
+     *
+     * @tparam Callable Callable type stored by the adapter.
+     * @param callback Non-copyable, stable-address adapter that must outlive
+     * the queued callback or host revocation during shutdown.
+     * @return The same queue-acceptance outcomes as the raw callback overload.
+     *
+     * @details The adapter's C trampoline and its address are passed unchanged
+     * to the host. This overload does not transfer ownership or make the
+     * adapter movable. Retrieve any captured exception only after delivery.
+     * @see gui_callback_adapter
+     * @see KUA_DispatchApi::post_to_gui
+     */
+    template <typename Callable>
+    [[nodiscard]] dispatch_result post(gui_callback_adapter<Callable>& callback) const noexcept
+    {
+        return post(callback.callback(), callback.user_data());
+    }
+
+  private:
+    const KUA_DispatchApi* m_dispatch{};
+};
 
 } // namespace kua
 
