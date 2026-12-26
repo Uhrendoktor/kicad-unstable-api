@@ -475,8 +475,23 @@ int main(void)
     CHECK(count_calls(CALL_SCALE_SET) == 1);
     CHECK(count_calls(CALL_CENTER_SET) == 1);
     CHECK(count_calls(CALL_REFRESH) == 1);
+#if KUA_GRAPHICS_EXAMPLE_APPLY_LAYER_STATE
+    CHECK(count_calls(CALL_LAYER_VISIBLE) == 1);
+    CHECK(count_calls(CALL_LAYER_DISPLAY_ONLY) == 1);
+    {
+        const size_t visible_index = find_call(CALL_LAYER_VISIBLE, 0);
+        const size_t display_only_index = find_call(CALL_LAYER_DISPLAY_ONLY, 0);
+        CHECK(g_calls[visible_index].first == kEditorFrame);
+        CHECK(g_calls[visible_index].second == (uint64_t)(uint32_t)KUA_GRAPHICS_EXAMPLE_LAYER_ID);
+        CHECK(g_calls[visible_index].x == 1.0);
+        CHECK(g_calls[display_only_index].first == kEditorFrame);
+        CHECK(g_calls[display_only_index].second == (uint64_t)(uint32_t)KUA_GRAPHICS_EXAMPLE_LAYER_ID);
+        CHECK(g_calls[display_only_index].x == 0.0);
+    }
+#else
     CHECK(count_calls(CALL_LAYER_VISIBLE) == 0);
     CHECK(count_calls(CALL_LAYER_DISPLAY_ONLY) == 0);
+#endif
     fit_index = find_call(CALL_FIT_BOUNDS, 0);
     scale_index = find_call(CALL_SCALE_SET, 0);
     center_index = find_call(CALL_CENTER_SET, 0);
