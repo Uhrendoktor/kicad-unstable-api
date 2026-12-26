@@ -956,6 +956,37 @@ typedef struct KUA_DispatchApi
 } KUA_DispatchApi;
 
 /**
+ * @brief Copied explicit electrical values from one project net class.
+ * @details The snapshot contains only nine PCB routing dimensions. It deliberately omits schematic wire/bus widths,
+ * descriptions, colors, line style, priority and all other NETCLASS metadata. Dimension values are raw internal units
+ * (IU), not inherited or resolved effective values. A value of -1 means the net class does not explicitly define that
+ * property. No KiCad NETCLASS pointer is exposed.
+ */
+typedef struct KUA_NetClassProperties
+{
+    /** @brief 1 for the project default class, otherwise 0. */
+    int32_t is_default;
+    /** @brief Explicit copper clearance in IU, or -1 when unspecified. */
+    int32_t clearance_iu;
+    /** @brief Explicit track width in IU, or -1 when unspecified. */
+    int32_t track_width_iu;
+    /** @brief Explicit via diameter in IU, or -1 when unspecified. */
+    int32_t via_diameter_iu;
+    /** @brief Explicit via drill diameter in IU, or -1 when unspecified. */
+    int32_t via_drill_iu;
+    /** @brief Explicit microvia diameter in IU, or -1 when unspecified. */
+    int32_t microvia_diameter_iu;
+    /** @brief Explicit microvia drill diameter in IU, or -1 when unspecified. */
+    int32_t microvia_drill_iu;
+    /** @brief Explicit differential-pair width in IU, or -1 when unspecified. */
+    int32_t diff_pair_width_iu;
+    /** @brief Explicit differential-pair gap in IU, or -1 when unspecified. */
+    int32_t diff_pair_gap_iu;
+    /** @brief Explicit differential-pair via gap in IU, or -1 when unspecified. */
+    int32_t diff_pair_via_gap_iu;
+} KUA_NetClassProperties;
+
+/**
  * @brief Editor capability table for ABI v1.
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
@@ -1030,6 +1061,8 @@ typedef struct KUA_EditorApi
     int32_t (*ui_selection_get_count)(uint64_t editor_frame);
     /**
      * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
+     * @details The four caller-owned output buffer byte ranges must be pairwise non-overlapping. Every validation error
+     * leaves all four buffers unchanged; the function does not perform partial copies.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the editor's current native selection; the value must be less than the
@@ -1355,6 +1388,49 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
                                               char* buffer, uint32_t capacity);
+    /**
+     * @brief Return the number of project net classes, including the default class.
+     * @details The snapshot is read from the project owned by this editor frame's KIWAY.
+     * Index zero is the default net class; remaining classes follow the native map's
+     * lexical name order. A null project or project without net settings returns zero.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @return Number of available project net classes, zero when no project net settings
+     * are loaded, or -1 for an invalid frame, unavailable KIWAY, or calling-thread violation.
+     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_count)(uint64_t editor_frame);
+    /**
+     * @brief Copy one project net-class name to UTF-8.
+     * @details Index zero is the default net class; remaining classes follow the
+     * native map's lexical name order. A NULL buffer with zero capacity is a valid
+     * length query. A supplied buffer is NUL-terminated and receives a truncated
+     * prefix when capacity is nonzero.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param index Zero-based index returned by ui_project_get_net_class_count().
+     * @param buffer Optional UTF-8 output buffer; NULL is allowed only with capacity zero.
+     * @param capacity Buffer size in bytes including NUL.
+     * @return Required UTF-8 byte length excluding NUL, zero for an out-of-range
+     * index or unavailable project settings (leaving a supplied buffer unchanged), or -1
+     * for invalid arguments/frame/thread.
+     * @see examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_name)(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity);
+    /**
+     * @brief Copy explicit electrical values from one project net class.
+     * @details Values are raw internal units (IU). Each -1 dimension means that the
+     * class does not explicitly set that value; no inheritance, net assignment,
+     * composite class or board-resolved value is calculated. Index zero is the
+     * default class; remaining classes follow native lexical name order. The output
+     * struct is copied atomically and is not modified on failure.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param index Zero-based index returned by ui_project_get_net_class_count().
+     * @param properties Required output structure receiving copied scalar values.
+     * @return 1 on success, 0 for an out-of-range index or unavailable project settings,
+     * or -1 for a null output, invalid frame/KIWAY, or calling-thread violation.
+     * @see examples/c/project-netclass-inspector/project_netclass_inspector.c
+     */
+    int32_t (*ui_project_get_net_class_properties)(uint64_t editor_frame, uint32_t index,
+                                                   KUA_NetClassProperties* properties);
 } KUA_EditorApi;
 
 /**
@@ -3342,9 +3418,9 @@ typedef struct KUA_GraphicsApi
      * (IU). It is written only after the transform succeeds.
      * @param world_y Non-NULL output pointer receiving the transformed Y coordinate in KiCad world-space internal units
      * (IU). It is written only after the transform succeeds.
-     * @return Returns `1` after writing both world-coordinate outputs. Returns `-1` for a NULL output pointer,
-     * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
-     * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
+     * @return Returns `1` after writing both world-coordinate outputs. Returns `-1` for NULL or aliased output
+     * pointers, `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or
+     * a GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_world)(uint64_t editor_frame, int32_t absolute, double screen_x, double screen_y,
@@ -3361,9 +3437,9 @@ typedef struct KUA_GraphicsApi
      * written only after the transform succeeds.
      * @param screen_y Non-NULL output pointer receiving the transformed Y coordinate in canvas screen pixels. It is
      * written only after the transform succeeds.
-     * @return Returns `1` after writing both screen-coordinate outputs. Returns `-1` for a NULL output pointer,
-     * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
-     * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
+     * @return Returns `1` after writing both screen-coordinate outputs. Returns `-1` for NULL or aliased output
+     * pointers, `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or
+     * a GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute, double world_x, double world_y,
