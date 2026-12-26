@@ -161,7 +161,7 @@ class SymbolEditorDispatchAuditTests(unittest.TestCase):
             "FRAME_SCH_SYMBOL_EDITOR",
             "m_openSymbolHandler",
             "explicit target Symbol Editor/player identity",
-            "No KUA ABI/runtime",
+            "changes no KUA ABI/runtime",
             "does not close the root #3 / consumer #31 Symbol Editor dispatch gate",
         ):
             with self.subTest(phrase=phrase):
