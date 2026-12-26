@@ -40,8 +40,7 @@ namespace detail
 {
 [[nodiscard]] inline window_operation_result map_window_operation_result(std::int32_t result) noexcept
 {
-    switch (result)
-    {
+    switch (result) {
     case 1:
         return window_operation_result::applied;
     case 0:
@@ -98,7 +97,7 @@ class window_client final
      * live after a later native destruction. The host validates every use.
      */
     [[nodiscard]] std::optional<window_handle> create(window_handle parent, std::uint32_t kind, std::int32_t id,
-                                                       const char* text, std::int32_t style) const noexcept
+                                                      const char* text, std::int32_t style) const noexcept
     {
         if (!m_windows || !m_windows->ui_window_create || !parent)
             return std::nullopt;
