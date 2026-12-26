@@ -1,3 +1,4 @@
+/* Pinned clang-format pass requested by the PR source workflow. */
 /*
  * Compile the real menu-popup example into this harness and execute its
  * nested-popup reset and frame-destruction lifecycle against a fake host.
