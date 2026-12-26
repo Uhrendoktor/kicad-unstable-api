@@ -2,6 +2,9 @@ cmake_minimum_required(VERSION 3.20)
 project(kua_cpp_wxwidgets_example LANGUAGES CXX)
 
 include(../../cmake/KuaExtension.cmake)
+include(../../cmake/KuaPythonExtensions.cmake)
+
+kua_require_python_extension_build()
 
 # KUA_WX_BUILD_CONFIG points at metadata exported from the exact KiCad build.
 
