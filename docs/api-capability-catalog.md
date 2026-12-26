@@ -465,9 +465,12 @@ Remaining editor/document work:
   right, bottom)` independently copies the item's native `BOX2I` bounds in world-space IU; it does not require the
   item to be selected and does not change selection, view or document state. Uninitialized geometry is reported
   through `has_bounds=0` and zero coordinates. `ui_document_get_builtin_field_value(frame, document_uuid, sheet_path,
-  item_uuid, field_kind, field_found, buffer, capacity)` reads one of five KUA-owned built-in field kinds from a placed
-  `SCH_SYMBOL` or PCB `FOOTPRINT`, returning copied raw UTF-8 stored text and a separate found flag. It deliberately
-  does not invoke sheet-instance/variant-resolved getters or expose custom field names. **Native KIAPI read operations
+  item_uuid, field_kind, field_found, buffer, capacity)` reads Reference, Value, Datasheet, Description and
+  the schematic-only Footprint field from a placed `SCH_SYMBOL` or PCB `FOOTPRINT`, returning copied raw UTF-8
+  stored text and a separate found flag. Eeschema accepts only the current active sheet-instance path; non-active
+  paths are rejected by this initial API. PCB requires an empty sheet path. Empty but present fields return
+  `field_found=1` with length zero; missing fields return `field_found=0`. It deliberately does not invoke
+  sheet-instance/variant-resolved getters or expose custom field names. **Native KIAPI read operations
   already exist**: Eeschema and PCB handlers implement type-filtered `GetItems` and identity-based `GetItemsById`;
   Eeschema also returns a typed `GetSchematicHierarchy` response. KUA still lacks broad C DTO wrappers for those
   responses, and KIAPI's `google.protobuf.Any` item values do not constitute a generic field/property API. Arbitrary
