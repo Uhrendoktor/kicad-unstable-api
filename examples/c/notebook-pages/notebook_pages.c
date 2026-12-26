@@ -1,17 +1,16 @@
 /**
  * @page example_c_notebook_pages C11 notebook pages
  *
- * @brief Create a native notebook and manage its direct-child page windows.
+ * @brief Create a native notebook and manage its page windows.
  * 
- * The extension creates a notebook, inserts and appends pages, reads and
- * updates labels and selection, then demonstrates page detachment and
- * deletion. Notebook page windows must be direct notebook children.
+ * The extension inserts and appends pages, reads and updates labels and
+ * selection, then demonstrates page detachment and deletion. Page windows
+ * must be direct notebook children.
  * 
- * Removing a page preserves its window; deleting a page destroys the window
- * and invalidates the corresponding KUA handle.
+ * Removing a page preserves its window; deleting a page destroys it and
+ * invalidates the associated KUA handle.
  * 
  * @see KUA_WindowsApi
- * @see KUA_HostApi::windows
  */
 /**
  * @file notebook_pages.c
