@@ -1,0 +1,21 @@
+/* KUA documentation: keep the API reference legible and roomy. */
+html {
+    --content-maxwidth: 1180px;
+    --side-nav-fixed-width: 300px;
+    --spacing-large: 18px;
+}
+
+#projectbrief {
+    max-width: 54rem;
+}
+
+.memtitle,
+.memitem {
+    border-radius: 6px;
+}
+
+@media screen and (max-width: 767px) {
+    html {
+        --side-nav-fixed-width: 280px;
+    }
+}
