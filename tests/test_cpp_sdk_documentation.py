@@ -23,6 +23,15 @@ class CppSdkDocumentationTests(unittest.TestCase):
             {"classes": 1, "public_callables": 5},
         )
 
+    def test_borrowed_window_links_to_its_backing_windows_capability(self) -> None:
+        source = self.source.replace(
+            " * @see KUA_WindowsApi\\n",
+            "",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "missing @see KUA_WindowsApi"):
+            validate_cpp_sdk_source(source, ROOT)
+
     def test_missing_parameter_description_is_rejected(self) -> None:
         source = self.source.replace(
             "* @param window_handle Live KUA window handle representing a native\n"
