@@ -80,6 +80,16 @@ add_executable(kua_kiface_adapter_test
 target_include_directories(kua_kiface_adapter_test PRIVATE include src tests/native)
 target_compile_definitions(kua_kiface_adapter_test PRIVATE KUA_TEST_KIFACE_TYPES)
 
+# Exercise pointer-range overlap validation independently of wxWidgets and KiCad.
+# Linux/macOS compile this focused boundary test with AddressSanitizer and UBSan.
+add_executable(kua_output_range_overlap_test tests/native/test_output_range_overlap.cpp)
+target_include_directories(kua_output_range_overlap_test PRIVATE src)
+if((CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE) AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(kua_output_range_overlap_test PRIVATE
+        -fsanitize=address,undefined -fno-omit-frame-pointer)
+    target_link_options(kua_output_range_overlap_test PRIVATE -fsanitize=address,undefined)
+endif()
+
 # Compile the production dynamic-library loader independently of KiCad so
 # path resolution, symbol lookup and handle ownership are tested on each OS.
 add_library(kua_test_native_module MODULE tests/native/test_native_module.cpp)
@@ -111,7 +121,7 @@ target_include_directories(kua_plugin_macro_cpp_test PRIVATE
     tests/native/plugin_metadata include)
 
 if(MSVC)
-    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
+    foreach(target kua_kiface_adapter_test kua_output_range_overlap_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE /W4)
@@ -137,6 +147,9 @@ add_test(NAME extension_callback_exception_guard COMMAND kua_callback_guard_test
 
 add_test(NAME kiface_adapter_forwarding COMMAND kua_kiface_adapter_test)
 set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
+
+add_test(NAME output_range_overlap_boundary COMMAND kua_output_range_overlap_test)
+set_tests_properties(output_range_overlap_boundary PROPERTIES TIMEOUT 30)
 
 add_test(NAME native_module_loader COMMAND kua_module_loader_test $<TARGET_FILE:kua_test_native_module>)
 set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
