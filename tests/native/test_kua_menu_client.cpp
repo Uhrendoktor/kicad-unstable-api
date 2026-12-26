@@ -1,6 +1,7 @@
 #include <kicad_unstable_api/menu_client.hpp>
 
 #include <cstdint>
+#include <cstring>
 
 namespace
 {
@@ -79,6 +80,131 @@ std::int32_t fake_destroy(std::uint64_t menu)
     ++g_destroy_calls;
     g_last_menu = menu;
     return g_destroy_result;
+}
+
+std::int32_t g_item_count_result{3};
+std::int32_t g_enable_item_result{1};
+std::int32_t g_check_item_result{1};
+std::int32_t g_item_enabled_result{1};
+std::int32_t g_item_checked_result{1};
+std::int32_t g_set_item_label_result{1};
+std::int32_t g_get_item_label_result{1};
+std::int32_t g_append_separator_result{1};
+std::int32_t g_insert_separator_result{1};
+std::int32_t g_insert_item_result{1};
+std::uint32_t g_item_count_calls{};
+std::uint32_t g_enable_item_calls{};
+std::uint32_t g_check_item_calls{};
+std::uint32_t g_item_enabled_calls{};
+std::uint32_t g_item_checked_calls{};
+std::uint32_t g_set_item_label_calls{};
+std::uint32_t g_get_item_label_calls{};
+std::uint32_t g_append_separator_calls{};
+std::uint32_t g_insert_separator_calls{};
+std::uint32_t g_insert_item_calls{};
+std::int32_t g_last_item_id{};
+std::int32_t g_last_item_enabled{};
+std::int32_t g_last_item_checked{};
+std::uint32_t g_last_item_index{};
+char* g_last_label_buffer{};
+std::uint32_t g_last_label_capacity{};
+
+std::int32_t fake_item_count(std::uint64_t menu)
+{
+    ++g_item_count_calls;
+    g_last_menu = menu;
+    return g_item_count_result;
+}
+
+std::int32_t fake_enable_item(std::uint64_t menu, std::int32_t id, std::int32_t enabled)
+{
+    ++g_enable_item_calls;
+    g_last_menu = menu;
+    g_last_item_id = id;
+    g_last_item_enabled = enabled;
+    return g_enable_item_result;
+}
+
+std::int32_t fake_check_item(std::uint64_t menu, std::int32_t id, std::int32_t checked)
+{
+    ++g_check_item_calls;
+    g_last_menu = menu;
+    g_last_item_id = id;
+    g_last_item_checked = checked;
+    return g_check_item_result;
+}
+
+std::int32_t fake_item_enabled(std::uint64_t menu, std::int32_t id)
+{
+    ++g_item_enabled_calls;
+    g_last_menu = menu;
+    g_last_item_id = id;
+    return g_item_enabled_result;
+}
+
+std::int32_t fake_item_checked(std::uint64_t menu, std::int32_t id)
+{
+    ++g_item_checked_calls;
+    g_last_menu = menu;
+    g_last_item_id = id;
+    return g_item_checked_result;
+}
+
+std::int32_t fake_set_item_label(std::uint64_t menu, std::int32_t id, const char* label)
+{
+    ++g_set_item_label_calls;
+    g_last_menu = menu;
+    g_last_item_id = id;
+    g_last_label = label;
+    return g_set_item_label_result;
+}
+
+std::int32_t fake_get_item_label(std::uint64_t menu, std::int32_t id, char* buffer, std::uint32_t capacity)
+{
+    ++g_get_item_label_calls;
+    g_last_menu = menu;
+    g_last_item_id = id;
+    g_last_label_buffer = buffer;
+    g_last_label_capacity = capacity;
+    if (g_get_item_label_result != 1)
+        return g_get_item_label_result;
+    if (!buffer || capacity == 0)
+        return -1;
+
+    constexpr char label[] = "Open document";
+    const std::uint32_t length = static_cast<std::uint32_t>(sizeof(label) - 1);
+    const std::uint32_t copied = capacity - 1 < length ? capacity - 1 : length;
+    std::memcpy(buffer, label, copied);
+    buffer[copied] = '\0';
+    return 1;
+}
+
+std::int32_t fake_append_separator(std::uint64_t menu)
+{
+    ++g_append_separator_calls;
+    g_last_menu = menu;
+    return g_append_separator_result;
+}
+
+std::int32_t fake_insert_separator(std::uint64_t menu, std::uint32_t index)
+{
+    ++g_insert_separator_calls;
+    g_last_menu = menu;
+    g_last_item_index = index;
+    return g_insert_separator_result;
+}
+
+std::int32_t fake_insert_item(std::uint64_t menu, std::uint32_t index, std::int32_t id, const char* label,
+                              const char* help, std::uint32_t kind)
+{
+    ++g_insert_item_calls;
+    g_last_menu = menu;
+    g_last_item_index = index;
+    g_last_item_id = id;
+    g_last_label = label;
+    g_last_help = help;
+    g_last_kind = kind;
+    return g_insert_item_result;
 }
 
 void fake_callback(void* user_data) { g_last_user_data = user_data; }
@@ -199,11 +325,193 @@ int main()
     if (client.destroy_detached(menu_handle{}) != menu_operation_result::error || g_destroy_calls != 2)
         return 25;
 
+    // Missing menu-item operations fail without calling the host.
+    if (client.item_count(*menu).has_value() || client.append_separator(*menu) != menu_operation_result::error ||
+        client.insert_item(*menu, 0, 20, "Inserted", nullptr, menu_item_kind::normal) != menu_operation_result::error ||
+        client.insert_separator(*menu, 0) != menu_operation_result::error ||
+        client.enable_item(*menu, 44, true) != menu_operation_result::error ||
+        client.check_item(*menu, 44, true) != menu_operation_result::error ||
+        client.item_enabled(*menu, 44).has_value() || client.item_checked(*menu, 44).has_value() ||
+        client.set_item_label(*menu, 44, "Changed") != menu_operation_result::error ||
+        client.get_item_label(*menu, 44, nullptr, 0) != menu_operation_result::error)
+        return 27;
+
+    menus.ui_menu_get_item_count = fake_item_count;
+    menus.ui_menu_append_separator = fake_append_separator;
+    menus.ui_menu_insert = fake_insert_item;
+    menus.ui_menu_insert_separator = fake_insert_separator;
+    menus.ui_menu_enable = fake_enable_item;
+    menus.ui_menu_check = fake_check_item;
+    menus.ui_menu_is_enabled = fake_item_enabled;
+    menus.ui_menu_is_checked = fake_item_checked;
+    menus.ui_menu_set_label = fake_set_item_label;
+    menus.ui_menu_get_label = fake_get_item_label;
+
+    // Item count is an optional non-negative count; zero is a valid empty menu.
+    if (client.item_count(menu_handle{}) || g_item_count_calls != 0)
+        return 28;
+    if (client.item_count(*menu) != std::optional<std::uint32_t>{3} || g_last_menu != menu_value)
+        return 29;
+    g_item_count_result = 0;
+    if (client.item_count(*menu) != std::optional<std::uint32_t>{0})
+        return 30;
+    g_item_count_result = -1;
+    if (client.item_count(*menu).has_value() || g_item_count_calls != 3)
+        return 31;
+
+    if (client.append_separator(menu_handle{}) != menu_operation_result::error || g_append_separator_calls != 0)
+        return 32;
+    g_append_separator_result = 1;
+    if (client.append_separator(*menu) != menu_operation_result::applied || g_last_menu != menu_value)
+        return 33;
+    g_append_separator_result = 0;
+    if (client.append_separator(*menu) != menu_operation_result::not_applied)
+        return 34;
+    g_append_separator_result = -1;
+    if (client.append_separator(*menu) != menu_operation_result::error || g_append_separator_calls != 3)
+        return 35;
+
+    if (client.insert_separator(menu_handle{}, 2) != menu_operation_result::error || g_insert_separator_calls != 0)
+        return 36;
+    g_insert_separator_result = 1;
+    if (client.insert_separator(*menu, 2) != menu_operation_result::applied || g_last_item_index != 2)
+        return 37;
+    g_insert_separator_result = 0;
+    if (client.insert_separator(*menu, 1) != menu_operation_result::not_applied || g_last_item_index != 1)
+        return 38;
+    g_insert_separator_result = -1;
+    if (client.insert_separator(*menu, 0) != menu_operation_result::error || g_insert_separator_calls != 3)
+        return 39;
+
+    if (client.insert_item(menu_handle{}, 2, 70, "Inserted", nullptr, menu_item_kind::radio) !=
+            menu_operation_result::error ||
+        client.insert_item(*menu, 2, 70, nullptr, nullptr, menu_item_kind::radio) != menu_operation_result::error ||
+        g_insert_item_calls != 0)
+        return 40;
+    const char* inserted_label = "Preferences";
+    const char* inserted_help = "Open preferences";
+    g_insert_item_result = 1;
+    if (client.insert_item(*menu, 2, 70, inserted_label, inserted_help, menu_item_kind::radio) !=
+            menu_operation_result::applied ||
+        g_last_menu != menu_value || g_last_item_index != 2 || g_last_item_id != 70 || g_last_label != inserted_label ||
+        g_last_help != inserted_help || g_last_kind != KUA_UI_MENU_RADIO)
+        return 41;
+    g_insert_item_result = 0;
+    if (client.insert_item(*menu, 0, 71, "No insert", nullptr, menu_item_kind::normal) !=
+        menu_operation_result::not_applied)
+        return 42;
+    g_insert_item_result = -1;
+    if (client.insert_item(*menu, 0, 72, "Invalid", nullptr, menu_item_kind::normal) != menu_operation_result::error ||
+        g_insert_item_calls != 3)
+        return 43;
+
+    // Menu enable is a strict 1/-1 operation: zero is treated as an error.
+    if (client.enable_item(menu_handle{}, 44, true) != menu_operation_result::error || g_enable_item_calls != 0)
+        return 44;
+    g_enable_item_result = 1;
+    if (client.enable_item(*menu, 44, true) != menu_operation_result::applied || g_last_menu != menu_value ||
+        g_last_item_id != 44 || g_last_item_enabled != 1)
+        return 45;
+    if (client.enable_item(*menu, 44, false) != menu_operation_result::applied || g_last_item_enabled != 0)
+        return 46;
+    g_enable_item_result = 0;
+    if (client.enable_item(*menu, 44, true) != menu_operation_result::error)
+        return 47;
+    g_enable_item_result = -1;
+    if (client.enable_item(*menu, 44, true) != menu_operation_result::error || g_enable_item_calls != 4)
+        return 48;
+
+    if (client.check_item(menu_handle{}, 45, true) != menu_operation_result::error || g_check_item_calls != 0)
+        return 49;
+    g_check_item_result = 1;
+    if (client.check_item(*menu, 45, true) != menu_operation_result::applied || g_last_menu != menu_value ||
+        g_last_item_id != 45 || g_last_item_checked != 1)
+        return 50;
+    g_check_item_result = 0;
+    if (client.check_item(*menu, 45, false) != menu_operation_result::not_applied || g_last_item_checked != 0)
+        return 51;
+    g_check_item_result = -1;
+    if (client.check_item(*menu, 45, true) != menu_operation_result::error || g_check_item_calls != 3)
+        return 52;
+
+    if (client.item_enabled(menu_handle{}, 46).has_value() || g_item_enabled_calls != 0)
+        return 53;
+    g_item_enabled_result = 1;
+    if (client.item_enabled(*menu, 46) != std::optional<bool>{true} || g_last_item_id != 46)
+        return 54;
+    g_item_enabled_result = 0;
+    if (client.item_enabled(*menu, 46) != std::optional<bool>{false})
+        return 55;
+    g_item_enabled_result = -1;
+    if (client.item_enabled(*menu, 46).has_value() || g_item_enabled_calls != 3)
+        return 56;
+
+    if (client.item_checked(menu_handle{}, 47).has_value() || g_item_checked_calls != 0)
+        return 57;
+    g_item_checked_result = 1;
+    if (client.item_checked(*menu, 47) != std::optional<bool>{true} || g_last_item_id != 47)
+        return 58;
+    g_item_checked_result = 0;
+    if (client.item_checked(*menu, 47) != std::optional<bool>{false})
+        return 59;
+    g_item_checked_result = -1;
+    if (client.item_checked(*menu, 47).has_value() || g_item_checked_calls != 3)
+        return 60;
+
+    // Label setters/getters are strict 1/-1 operations with caller-owned bounded buffers.
+    if (client.set_item_label(menu_handle{}, 48, "Renamed") != menu_operation_result::error ||
+        client.set_item_label(*menu, 48, nullptr) != menu_operation_result::error || g_set_item_label_calls != 0)
+        return 61;
+    g_set_item_label_result = 1;
+    if (client.set_item_label(*menu, 48, "Renamed") != menu_operation_result::applied || g_last_menu != menu_value ||
+        g_last_item_id != 48 || std::strcmp(g_last_label, "Renamed") != 0)
+        return 62;
+    g_set_item_label_result = 0;
+    if (client.set_item_label(*menu, 48, "Renamed") != menu_operation_result::error)
+        return 63;
+    g_set_item_label_result = -1;
+    if (client.set_item_label(*menu, 48, "Renamed") != menu_operation_result::error || g_set_item_label_calls != 4)
+        return 64;
+
+    char item_label_buffer[32]{};
+    if (client.get_item_label(menu_handle{}, 48, item_label_buffer, sizeof(item_label_buffer)) !=
+        menu_operation_result::error)
+        return 65;
+    if (client.get_item_label(*menu, 48, nullptr, sizeof(item_label_buffer)) != menu_operation_result::error ||
+        client.get_item_label(*menu, 48, item_label_buffer, 0) != menu_operation_result::error ||
+        g_get_item_label_calls != 0)
+        return 66;
+    g_get_item_label_result = 1;
+    if (client.get_item_label(*menu, 48, item_label_buffer, sizeof(item_label_buffer)) !=
+            menu_operation_result::applied ||
+        std::strcmp(item_label_buffer, "Open document") != 0 || g_last_menu != menu_value || g_last_item_id != 48 ||
+        g_last_label_buffer != item_label_buffer || g_last_label_capacity != sizeof(item_label_buffer))
+        return 67;
+    char short_item_label[5]{};
+    if (client.get_item_label(*menu, 48, short_item_label, sizeof(short_item_label)) !=
+            menu_operation_result::applied ||
+        std::strcmp(short_item_label, "Open") != 0 || g_last_label_buffer != short_item_label ||
+        g_last_label_capacity != sizeof(short_item_label))
+        return 68;
+    g_get_item_label_result = -1;
+    if (client.get_item_label(*menu, 48, item_label_buffer, sizeof(item_label_buffer)) != menu_operation_result::error)
+        return 69;
+
     host.abi_version = 0;
     menu_client wrong_version(&host);
     if (wrong_version.available() || wrong_version.create(window_handle(7)).has_value() ||
-        wrong_version.unbind(*binding) != menu_operation_result::error)
-        return 26;
+        wrong_version.unbind(*binding) != menu_operation_result::error || wrong_version.item_count(*menu).has_value() ||
+        wrong_version.append_separator(*menu) != menu_operation_result::error ||
+        wrong_version.insert_item(*menu, 0, 1, "Item", nullptr, menu_item_kind::normal) !=
+            menu_operation_result::error ||
+        wrong_version.insert_separator(*menu, 0) != menu_operation_result::error ||
+        wrong_version.enable_item(*menu, 1, true) != menu_operation_result::error ||
+        wrong_version.check_item(*menu, 1, true) != menu_operation_result::error ||
+        wrong_version.item_enabled(*menu, 1).has_value() || wrong_version.item_checked(*menu, 1).has_value() ||
+        wrong_version.set_item_label(*menu, 1, "Item") != menu_operation_result::error ||
+        wrong_version.get_item_label(*menu, 1, item_label_buffer, sizeof(item_label_buffer)) !=
+            menu_operation_result::error)
+        return 70;
 
     return 0;
 }
