@@ -1363,6 +1363,8 @@ typedef struct KUA_WindowsApi
     int32_t (*ui_window_get_top_level_windows)(uint64_t editor_frame, uint64_t* handles, uint32_t capacity);
     /**
      * @brief Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame.
+     * @details Dispatch snapshots observer tokens, then rechecks each token immediately before its callback. An
+     * earlier callback can therefore remove a later observer and suppress its invocation in the same dispatch pass.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
