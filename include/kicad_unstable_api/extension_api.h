@@ -97,7 +97,7 @@ extern "C" {
 #define KUA_EXTENSION_ABI_V1 1u
 
     /** @brief Identifies the editor context that owns an extension callback or native handle.
- * @ingroup kua_context
+     * @ingroup kua_context
  */
     typedef enum KUA_EditorKind
     {
@@ -113,7 +113,7 @@ extern "C" {
 
     /**
      * @brief Identifies the editor delivered to an extension lifecycle callback.
- * @ingroup kua_context
+     * @ingroup kua_context
      * @details The editor is represented by its kind and a borrowed KUA handle
      * for the root wxWindow. Use the C window capability for native window
      * operations or the C++ SDK accessor to obtain a borrowed wxWindow* for
@@ -130,7 +130,7 @@ extern "C" {
 
     /**
      * @brief Void callback used for menu commands and work queued with post_to_gui.
- * @ingroup kua_context
+     * @ingroup kua_context
      * @details Use when the host must notify extension code without a return decision. The host catches C++ exceptions;
      * callbacks execute on the editor GUI thread.
      * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
@@ -140,7 +140,7 @@ extern "C" {
     typedef void (*KUA_GuiCallback)(void* user_data);
     /**
      * @brief Receives shown, hidden and destroying notifications for native editor windows.
- * @ingroup kua_context
+     * @ingroup kua_context
      * @details Use after ui_window_observe when an extension needs to track editor-created dialogs or child windows.
      * Invoked synchronously on the GUI thread; keep it short and do not retain the callback-scoped handle for
      * DESTROYING.
