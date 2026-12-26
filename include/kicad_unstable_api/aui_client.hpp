@@ -9,7 +9,7 @@
  * window, manager or pane and does not expose wxAuiManager pointers. Thread,
  * editor-context and stale-handle validation remain host responsibilities.
  *
- * @see docs/api/aui-client.md
+ * @see KUA_DockingApi
  * @example tests/native/test_kua_aui_client.cpp
  */
 
@@ -54,6 +54,7 @@ namespace detail
 
 /**
  * @brief Non-owning convenience client for KUA's native AUI docking table.
+ * @ingroup kua_cpp_sdk
  *
  * @details The client borrows the immutable KUA_DockingApi table from a v1
  * KUA_HostApi. The host descriptor and table must outlive the client. An
