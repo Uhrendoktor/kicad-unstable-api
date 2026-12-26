@@ -11,7 +11,7 @@
  * host table, retain model pointers, change selection/view/document state,
  * dispatch to the GUI thread, or promise pixel-visible/topmost picking.
  *
- * @see KUA_GraphicsApi::ui_canvas_query_unique_item_candidate
+ * @see KUA_GraphicsApi
  * @example tests/native/test_kua_canvas_client.cpp
  */
 

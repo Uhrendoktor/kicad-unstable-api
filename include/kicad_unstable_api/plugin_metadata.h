@@ -36,7 +36,7 @@
  * @param SHUTDOWN Optional teardown callback matching the `shutdown` signature.
  * It runs during host shutdown after normal callbacks are disabled; pass `0`
  * when unused.
- * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+ * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
  * @see examples/cpp/wx_panel_extension.cpp
  */
 #define KUA_DEFINE_PLUGIN_WITH_INIT(INITIALIZE, EDITOR_WINDOW_CREATED, EDITOR_RESET, SHUTDOWN)                         \

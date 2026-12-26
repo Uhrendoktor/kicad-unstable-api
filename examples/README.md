@@ -79,7 +79,7 @@ cmake --build build/examples-cpp --target kua_cpp_wxwidgets_example kua_cpp_sele
   --config Release --parallel
 ```
 
-See the [native extension developer guide](../docs/api/README.md#c-and-wxwidgets) for the exported metadata contract and the [cross-platform validation proposal](../docs/native-cross-platform-validation-proposal.md) for platform-specific production-build gaps. If a target toolchain does not provide a matching `wx-config` and compiler/build metadata, do not replace the missing evidence with arbitrary include/library paths.
+See the [native extension developer guide](../docs/api/README.md#c-and-wxwidgets) for the exported metadata contract and the [cross-platform validation proposal](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/native-cross-platform-validation-proposal.md) for platform-specific production-build gaps. If a target toolchain does not provide a matching `wx-config` and compiler/build metadata, do not replace the missing evidence with arbitrary include/library paths.
 
 ## Install and exercise
 
