@@ -281,6 +281,90 @@ class properties_client final
     }
 
     /**
+     * @brief Set a property's display label.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null UTF-8 property name.
+     * @param label Non-null UTF-8 display label, consumed synchronously and not retained.
+     * @return applied only when the host returns 1; error for an unavailable function, invalid arguments/handle,
+     * missing property or host rejection. The native operation uses 1/-1 and does not use 0.
+     * @see KUA_PropertiesApi::ui_property_grid_set_label
+     */
+    [[nodiscard]] property_operation_result set_label(property_grid_handle grid, const char* name,
+                                                      const char* label) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_label || !grid || !name || !label)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(m_properties->ui_property_grid_set_label(grid.value(), name, label));
+    }
+
+    /**
+     * @brief Copy a property's display label into a caller-owned UTF-8 buffer.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null UTF-8 property name.
+     * @param buffer Caller-owned writable destination buffer; it must not be null.
+     * @param capacity Buffer size in bytes including the terminating NUL; it must be nonzero.
+     * @return applied when the host writes the NUL-terminated label (truncated to fit when necessary); error when the
+     * function, handle, property name or buffer is invalid or the host rejects the operation. This native operation
+     * uses 1/-1 and does not use 0 or a length-query form.
+     * @details The client does not allocate or retain output storage; the caller owns the buffer.
+     * @see KUA_PropertiesApi::ui_property_grid_get_label
+     */
+    [[nodiscard]] property_operation_result get_label(property_grid_handle grid, const char* name, char* buffer,
+                                                      std::uint32_t capacity) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_label || !grid || !name || !buffer || capacity == 0)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_get_label(grid.value(), name, buffer, capacity));
+    }
+
+    /**
+     * @brief Set a property's help string.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null UTF-8 property name.
+     * @param help Non-null UTF-8 help text, consumed synchronously and not retained.
+     * @return applied only when the host returns 1; error for an unavailable function, invalid arguments/handle,
+     * missing property or host rejection. The native operation uses 1/-1 and does not use 0.
+     * @see KUA_PropertiesApi::ui_property_grid_set_help
+     */
+    [[nodiscard]] property_operation_result set_help(property_grid_handle grid, const char* name,
+                                                     const char* help) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_help || !grid || !name || !help)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(m_properties->ui_property_grid_set_help(grid.value(), name, help));
+    }
+
+    /**
+     * @brief Copy a property's help string into a caller-owned UTF-8 buffer.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null UTF-8 property name.
+     * @param buffer Caller-owned writable destination buffer; it must not be null.
+     * @param capacity Buffer size in bytes including the terminating NUL; it must be nonzero.
+     * @return applied when the host writes the NUL-terminated help string (truncated to fit when necessary); error when
+     * the function, handle, property name or buffer is invalid or the host rejects the operation. This native
+     * operation uses 1/-1 and does not use 0 or a length-query form.
+     * @details The client does not allocate or retain output storage; the caller owns the buffer.
+     * @see KUA_PropertiesApi::ui_property_grid_get_help
+     */
+    [[nodiscard]] property_operation_result get_help(property_grid_handle grid, const char* name, char* buffer,
+                                                     std::uint32_t capacity) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_help || !grid || !name || !buffer || capacity == 0)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_get_help(grid.value(), name, buffer, capacity));
+    }
+
+    /**
      * @brief Set an existing Boolean property.
      *
      * @param grid Live PropertyGrid token.
