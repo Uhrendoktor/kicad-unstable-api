@@ -1448,3 +1448,130 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
 
 These owner-controlled implementation branches and the shared
 `.github/workflows/native-loader.yml` were not modified by this continuation.
+
+## Current mainline continuation — main de8a880 (2026-12-26)
+
+This entry refreshes the integration record against exact main
+`de8a880b2ce6c261560008683c1071378c303e57`. The accepted production KiCad
+source pin remains `984d9ebb915cfca766b15527c391174a8afaab23`; the latest
+upstream source-mirror master remains
+`1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+
+### Recent merged source, test and documentation evidence
+
+- [PR #404](https://github.com/Uhrendoktor/kicad-unstable-api/pull/404)
+  merged as `b518d8d`. It extracts the pure `output_ranges_overlap`
+  predicate into a dependency-free header and adds a native CTest with
+  deterministic boundary cases plus 20,000 seeded property comparisons.
+  Linux and macOS compile/link it with ASan+UBSan; Windows runs the same
+  portable test without sanitizer flags. Exact-head run
+  [#51938107390](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51938107390)
+  passed Ubuntu, Windows, macOS and Sway; descendant-main run
+  [#51938379058](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51938379058)
+  passed the same lanes and merged-branch cleanup. This is coverage for one
+  pure boundary validator, not full fuzz coverage or pointer-safety proof.
+- [PR #406](https://github.com/Uhrendoktor/kicad-unstable-api/pull/406)
+  merged as `89e5ed6`. It adds the source-backed
+  `native-selection-observer-close-veto-proposal.md` and focused tests.
+  Exact-head run
+  [#51938816111](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51938816111)
+  and post-merge run
+  [#51939165585](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51939165585)
+  passed Ubuntu, Windows, macOS, Sway and cleanup. The proposal records the
+  KUA-before-KiCad close-handler ordering, host revocation before shutdown,
+  and the absence of a reliable C ABI close-cancelled event. It adds no
+  public ABI member, runtime restoration behavior or live-editor acceptance.
+- [PR #410](https://github.com/Uhrendoktor/kicad-unstable-api/pull/410)
+  merged as `ebadd33`. It refactors the close-veto proposal guards to check
+  the documentation claims rather than infer runtime behavior from source
+  string positions. Exact-head run
+  [#51939604982](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51939604982)
+  passed. Its immediate post-merge run
+  [#51939907659](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51939907659)
+  was cancelled during overlapping mainline pushes; the later descendant
+  main run for `de8a880` is tracked below.
+- [PR #403](https://github.com/Uhrendoktor/kicad-unstable-api/pull/403)
+  merged as `5636c6c`, adding direct tests for UTF-8 output byte counts,
+  termination, exact-buffer no-write failures and multibyte values. Its
+  exact-head run [#51938493527](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51938493527)
+  and post-merge run
+  [#51938838304](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51938838304)
+  passed the platform/Sway matrix and cleanup. The tests exposed the need
+  for a separate mid-code-point truncation case; raw byte-prefix truncation
+  could otherwise emit malformed UTF-8.
+- [PR #407](https://github.com/Uhrendoktor/kicad-unstable-api/pull/407)
+  merged as `c5017fb`. It adds
+  `utf8_complete_prefix_size()` and applies it to both truncated output
+  writers, ensuring copied data ends on a complete UTF-8 code-point
+  boundary while `write_utf8_with_length()` still reports the full
+  required byte count. Regression cases cover truncation inside two-byte
+  and four-byte sequences. Corrected-head run
+  [#51939214677](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51939214677)
+  and post-merge run
+  [#51939487356](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51939487356)
+  both passed Ubuntu, Windows, macOS and Sway; the post-merge run also passed
+  cleanup. Exact-source live-editor smoke was skipped because this helper
+  change does not alter KiCad editor integration.
+- [PR #408](https://github.com/Uhrendoktor/kicad-unstable-api/pull/408)
+  merged as `900c15e`. Its isolated native CTest covers the internal
+  `UiHandleRegistry`: zero/null invalidity, kind-checked lookup, monotonic
+  token allocation, duplicate registration preserving established frame
+  and owner identity (including a conflicting later owner), stale lookup
+  after erasure, and non-reuse for replacement registrations. Exact-head
+  run [#51939848496](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51939848496)
+  passed Ubuntu, Windows, macOS and Sway. This remains partial internal
+  registry coverage, not acceptance of every public handle/resource
+  lifetime, foreign-context or wrong-thread contract.
+- [PR #412](https://github.com/Uhrendoktor/kicad-unstable-api/pull/412)
+  merged as `d1cb1e4`. It qualifies the close-veto proposal: a C++ extension
+  can technically attach a borrowed-wx event handler, but no supported or
+  validated guarantee currently proves that such a hook can distinguish
+  veto from accepted close without lifetime races. Treat that route as an
+  experiment requiring exact-build real-editor evidence, not as the
+  supported recovery mechanism. Exact-head run
+  [#51939793669](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51939793669)
+  passed. Its immediate post-merge runs were cancelled by the subsequent
+  #411 push during Windows build; the descendant-main run below is the
+  cumulative validation candidate.
+- [PR #411](https://github.com/Uhrendoktor/kicad-unstable-api/pull/411)
+  merged as `de8a880`. It adds positive-fit assertions proving both
+  truncated writers preserve a complete four-byte UTF-8 code point when
+  the payload plus NUL fits. Corrected exact-head run
+  [#51939942136](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51939942136)
+  passed Ubuntu, Windows, macOS and Sway.
+- Descendant-main push run
+  [#51940184995](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51940184995)
+  validates the combined #408/#412/#411 tree at `de8a880`. At the time
+  this entry was prepared, attempt 2 had Ubuntu, macOS and Sway successful,
+  Windows still building, and the optional merged-branch cleanup cancelled.
+  The workflow was not yet terminal; do not call this post-merge success
+  until GitHub reports a terminal conclusion. Exact-source live-editor
+  smoke and the standalone formatting job were skipped by path conditions;
+  changed desktop files still passed the pinned formatter steps.
+
+### Current implementation handoffs
+
+The owner-controlled feature branches remain distinct from the test and
+documentation changes above. Their current divergence against exact main
+`de8a880b2ce6c261560008683c1071378c303e57` is:
+
+| PR | Ahead / behind | Current disposition |
+|---|---:|---|
+| [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 150** | Owns the shared loader/live runner. The tested child/editor-parent lifecycle evidence exists; hidden fallback `probe_parent` cleanup remains an owner repair. |
+| [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 151** | Short-buffer before/after sentinel and matching zero-result/no-write Doxygen/reference guarantee remain, followed by final-head validation. |
+| [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 130** | Dedicated module/manifest, deterministic callback/self-unsubscribe, host-revoked shutdown diagnostics, and a real supported close-veto recovery contract remain. #406/#412 document the gap; they do not implement recovery. |
+| [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 238** | Downstream of #201; active-sheet path limit and Reference/Description readback parity remain. |
+| [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 234** | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
+| [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 238** | Superseded duplicate of #201; do not merge. |
+
+Root issue #3 remains 67/75 checked (8 open), consumer issue #31 remains
+33/59 checked (26 open), and SDK issue #117 remains 15/35 checked
+(20 open). PRs #404/#406/#407/#408/#410/#411/#412 add source documentation,
+focused test coverage or helper-level correctness only. They do not deliver
+the remaining KiCad-owned editor hooks, full live-editor acceptance,
+complete cross-platform production proxy proof or broad SDK semantic
+contracts. No root/consumer/SDK acceptance checkbox is changed by this
+index update.
+
+These owner-controlled feature branches and the shared
+`.github/workflows/native-loader.yml` were not modified by this update.
