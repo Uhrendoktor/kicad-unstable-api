@@ -194,7 +194,6 @@ void test_utf8_truncation_never_splits_code_points()
               static_cast<unsigned char>(full_four_byte_with_length[3]) == 0x8D &&
               full_four_byte_with_length[4] == '\0',
           "length writer must preserve a complete four-byte code point when it fits");
-
 }
 
 } // namespace
