@@ -1,0 +1,2690 @@
+{
+  "schema_version": 1,
+  "generated_from_main": "c05f94199101b507069c90892ae4bc9d308d4a14",
+  "sources": {
+    "api_header": "include/kicad_unstable_api/extension_api.h",
+    "plugin_metadata_header": "include/kicad_unstable_api/plugin_metadata.h",
+    "cpp_sdk_header": "include/kicad_unstable_api/kua.hpp",
+    "api_reference": "docs/api/reference.md",
+    "api_guide": "docs/api/README.md"
+  },
+  "capability_tables": {
+    "KUA_CoreApi": "core",
+    "KUA_DispatchApi": "dispatch",
+    "KUA_EditorApi": "editor",
+    "KUA_WindowsApi": "windows",
+    "KUA_MenusApi": "menus",
+    "KUA_DockingApi": "docking",
+    "KUA_PropertiesApi": "properties",
+    "KUA_GraphicsApi": "graphics"
+  },
+  "operation_count": 188,
+  "operations": [
+    {
+      "table_type": "KUA_CoreApi",
+      "table": "core",
+      "name": "log",
+      "return_type": "void",
+      "params": [
+        "level",
+        "message"
+      ]
+    },
+    {
+      "table_type": "KUA_DispatchApi",
+      "table": "dispatch",
+      "name": "post_to_gui",
+      "return_type": "int32_t",
+      "params": [
+        "callback",
+        "user_data"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_document_get_path",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_document_is_modified",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_schematic_get_current_sheet_path",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_board_get_item_counts",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "footprint_count",
+        "track_item_count",
+        "drawing_count",
+        "zone_count"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_selection_get_count",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_selection_get_item_identity",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "index",
+        "item_uuid",
+        "item_uuid_capacity",
+        "item_class",
+        "item_class_capacity",
+        "document_uuid",
+        "document_uuid_capacity",
+        "sheet_path",
+        "sheet_path_capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_selection_observe",
+      "return_type": "uint64_t",
+      "params": [
+        "editor_frame",
+        "callback",
+        "user_data"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_selection_unobserve",
+      "return_type": "int32_t",
+      "params": [
+        "observer_token"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_document_get_identity",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_selection_get_item_bounds",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "index",
+        "has_bounds",
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_selection_set_item_selected",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "sheet_path",
+        "item_uuid",
+        "selected"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_selection_clear",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "sheet_path"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_symbol_editor_open",
+      "return_type": "uint64_t",
+      "params": [
+        "eeschema_frame"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_document_focus_item",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "sheet_path",
+        "item_uuid",
+        "margin_fraction"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_document_focus_items",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "sheet_path",
+        "item_uuids",
+        "item_count",
+        "margin_fraction"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_document_get_item_class",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "sheet_path",
+        "item_uuid",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_action_get_count",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_action_get_descriptor",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "index",
+        "descriptor",
+        "action_name",
+        "action_name_capacity",
+        "action_group",
+        "action_group_capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_document_get_item_bounds",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "sheet_path",
+        "item_uuid",
+        "has_bounds",
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_schematic_get_sheet_path_count",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "count"
+      ]
+    },
+    {
+      "table_type": "KUA_EditorApi",
+      "table": "editor",
+      "name": "ui_schematic_get_sheet_path_at",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "document_uuid",
+        "index",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_get_native_window",
+      "return_type": "void*",
+      "params": [
+        "window_handle"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_get_handle",
+      "return_type": "uint64_t",
+      "params": [
+        "borrowed_native_window"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_create",
+      "return_type": "uint64_t",
+      "params": [
+        "parent",
+        "kind",
+        "id",
+        "text",
+        "style"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_destroy",
+      "return_type": "int32_t",
+      "params": [
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_show",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "show"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_get_children",
+      "return_type": "int32_t",
+      "params": [
+        "parent",
+        "handles",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_get_class_name",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_set_text",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "text"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_sizer_create",
+      "return_type": "uint64_t",
+      "params": [
+        "kind",
+        "orientation",
+        "rows",
+        "cols",
+        "vgap",
+        "hgap"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_sizer_add",
+      "return_type": "int32_t",
+      "params": [
+        "sizer",
+        "child",
+        "proportion",
+        "flags",
+        "border"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_set_sizer",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "sizer"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_layout",
+      "return_type": "int32_t",
+      "params": [
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_add_page",
+      "return_type": "int32_t",
+      "params": [
+        "notebook",
+        "page",
+        "label",
+        "select"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_insert_page",
+      "return_type": "int32_t",
+      "params": [
+        "notebook",
+        "index",
+        "page",
+        "label",
+        "select"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_remove_page",
+      "return_type": "int32_t",
+      "params": [
+        "notebook",
+        "index"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_get_page_count",
+      "return_type": "int32_t",
+      "params": [
+        "notebook"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_set_selection",
+      "return_type": "int32_t",
+      "params": [
+        "notebook",
+        "index"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_get_page_text",
+      "return_type": "int32_t",
+      "params": [
+        "notebook",
+        "index",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_get_top_level_windows",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "handles",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_observe",
+      "return_type": "uint64_t",
+      "params": [
+        "editor_frame",
+        "callback",
+        "user_data"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_unobserve",
+      "return_type": "int32_t",
+      "params": [
+        "observer"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_text_ctrl_set_value",
+      "return_type": "int32_t",
+      "params": [
+        "text_ctrl",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_text_ctrl_get_value",
+      "return_type": "int32_t",
+      "params": [
+        "text_ctrl",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_check_box_set_value",
+      "return_type": "int32_t",
+      "params": [
+        "check_box",
+        "checked"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_check_box_get_value",
+      "return_type": "int32_t",
+      "params": [
+        "check_box"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_choice_append",
+      "return_type": "int32_t",
+      "params": [
+        "choice",
+        "item"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_choice_clear",
+      "return_type": "int32_t",
+      "params": [
+        "choice"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_choice_get_count",
+      "return_type": "int32_t",
+      "params": [
+        "choice"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_choice_set_selection",
+      "return_type": "int32_t",
+      "params": [
+        "choice",
+        "selection"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_choice_get_selection",
+      "return_type": "int32_t",
+      "params": [
+        "choice"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_choice_get_string_selection",
+      "return_type": "int32_t",
+      "params": [
+        "choice",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_enable",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "enabled"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_raise",
+      "return_type": "int32_t",
+      "params": [
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_set_focus",
+      "return_type": "int32_t",
+      "params": [
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_set_size",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "width",
+        "height"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_get_size",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "width",
+        "height"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_set_position",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_window_get_position",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_get_page",
+      "return_type": "uint64_t",
+      "params": [
+        "notebook",
+        "index"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_get_selection",
+      "return_type": "int32_t",
+      "params": [
+        "notebook"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_set_page_text",
+      "return_type": "int32_t",
+      "params": [
+        "notebook",
+        "index",
+        "text"
+      ]
+    },
+    {
+      "table_type": "KUA_WindowsApi",
+      "table": "windows",
+      "name": "ui_notebook_delete_page",
+      "return_type": "int32_t",
+      "params": [
+        "notebook",
+        "index"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_get",
+      "return_type": "uint64_t",
+      "params": [
+        "frame"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_create",
+      "return_type": "uint64_t",
+      "params": [
+        "frame"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_append",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "id",
+        "label",
+        "help",
+        "kind"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_delete",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "id"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_append",
+      "return_type": "int32_t",
+      "params": [
+        "menu_bar",
+        "menu",
+        "title"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_remove",
+      "return_type": "int32_t",
+      "params": [
+        "menu_bar",
+        "index"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bind",
+      "return_type": "uint64_t",
+      "params": [
+        "frame",
+        "id",
+        "callback",
+        "user_data"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_unbind",
+      "return_type": "int32_t",
+      "params": [
+        "binding"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_get_menu_count",
+      "return_type": "int32_t",
+      "params": [
+        "menu_bar"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_get_menu",
+      "return_type": "uint64_t",
+      "params": [
+        "menu_bar",
+        "index"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_insert",
+      "return_type": "int32_t",
+      "params": [
+        "menu_bar",
+        "index",
+        "menu",
+        "title"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_set_label",
+      "return_type": "int32_t",
+      "params": [
+        "menu_bar",
+        "index",
+        "title"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_get_label",
+      "return_type": "int32_t",
+      "params": [
+        "menu_bar",
+        "index",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_get_item_count",
+      "return_type": "int32_t",
+      "params": [
+        "menu"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_insert",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "index",
+        "id",
+        "label",
+        "help",
+        "kind"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_append_separator",
+      "return_type": "int32_t",
+      "params": [
+        "menu"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_insert_separator",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "index"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_enable",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "id",
+        "enabled"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_check",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "id",
+        "checked"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_is_enabled",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "id"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_is_checked",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "id"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_set_label",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "id",
+        "label"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_get_label",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "id",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_destroy",
+      "return_type": "int32_t",
+      "params": [
+        "menu"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_append_submenu",
+      "return_type": "int32_t",
+      "params": [
+        "parent_menu",
+        "submenu",
+        "id",
+        "label",
+        "help"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_insert_submenu",
+      "return_type": "int32_t",
+      "params": [
+        "parent_menu",
+        "index",
+        "submenu",
+        "id",
+        "label",
+        "help"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_bar_replace",
+      "return_type": "int32_t",
+      "params": [
+        "menu_bar",
+        "index",
+        "menu",
+        "title",
+        "replaced_menu"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_get_item_details",
+      "return_type": "int32_t",
+      "params": [
+        "menu",
+        "index",
+        "item_id",
+        "kind",
+        "enabled",
+        "checked",
+        "has_submenu",
+        "label",
+        "label_capacity",
+        "help",
+        "help_capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_MenusApi",
+      "table": "menus",
+      "name": "ui_menu_popup",
+      "return_type": "int32_t",
+      "params": [
+        "window",
+        "menu",
+        "x",
+        "y"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_get_manager",
+      "return_type": "uint64_t",
+      "params": [
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_add_pane",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "options"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_detach_pane",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_update",
+      "return_type": "int32_t",
+      "params": [
+        "manager"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_get_pane_state",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "state"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_insert_pane",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "insert_location_window",
+        "insert_level"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_show",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "shown"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_save_perspective",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_load_perspective",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "perspective",
+        "update"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_get_pane_count",
+      "return_type": "int32_t",
+      "params": [
+        "manager"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_get_pane_window",
+      "return_type": "uint64_t",
+      "params": [
+        "manager",
+        "index"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_get_details",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "details"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_get_caption",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_set_caption",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "caption"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_set_sizes",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "best_width",
+        "best_height",
+        "min_width",
+        "min_height",
+        "max_width",
+        "max_height"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_set_floating_geometry",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "x",
+        "y",
+        "width",
+        "height"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_set_flags",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "flag_mask",
+        "flag_values"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_save_pane_info",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_load_pane_info",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "serialized_info"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_maximize_pane",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_restore_pane",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_restore_maximized_pane",
+      "return_type": "int32_t",
+      "params": [
+        "manager"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_apply_preset",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "preset"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_set_icon",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "rgba_pixels",
+        "width",
+        "height",
+        "byte_count"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_clear_icon",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window"
+      ]
+    },
+    {
+      "table_type": "KUA_DockingApi",
+      "table": "docking",
+      "name": "ui_aui_pane_set_dock_location",
+      "return_type": "int32_t",
+      "params": [
+        "manager",
+        "window",
+        "direction",
+        "layer",
+        "row",
+        "position"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_properties_get_panel",
+      "return_type": "uint64_t",
+      "params": [
+        "editor_frame"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_properties_get_grid",
+      "return_type": "uint64_t",
+      "params": [
+        "properties_panel"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_string",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_bool",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_int",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_float",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_string",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_string",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_delete",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_bool",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_bool",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_int",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_int",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_float",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_float",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_label",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "label"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_label",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_help",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "help"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_help",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_attribute_string",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_attribute_string",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute",
+        "buffer",
+        "capacity"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_attribute_bool",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_attribute_bool",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_attribute_int",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_attribute_int",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_set_attribute_float",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_attribute_float",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_clear_attribute",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name",
+        "attribute"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_category",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "label",
+        "name"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_string_in_category",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "category",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_bool_in_category",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "category",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_int_in_category",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "category",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_append_float_in_category",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "category",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_insert_string_before",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "before_name",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_insert_bool_before",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "before_name",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_insert_int_before",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "before_name",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_insert_float_before",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "before_name",
+        "label",
+        "name",
+        "value"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_get_property_index",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "name"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_bind_event",
+      "return_type": "uint64_t",
+      "params": [
+        "grid",
+        "event_kind",
+        "callback",
+        "user_data"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_unbind_event",
+      "return_type": "int32_t",
+      "params": [
+        "binding"
+      ]
+    },
+    {
+      "table_type": "KUA_PropertiesApi",
+      "table": "properties",
+      "name": "ui_property_grid_bind_changing_event",
+      "return_type": "uint64_t",
+      "params": [
+        "grid",
+        "callback",
+        "user_data"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_create",
+      "return_type": "uint64_t",
+      "params": [
+        "editor_window_handle"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_destroy",
+      "return_type": "int32_t",
+      "params": [
+        "overlay"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_clear",
+      "return_type": "int32_t",
+      "params": [
+        "overlay"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_set_style",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "stroke_r",
+        "stroke_g",
+        "stroke_b",
+        "stroke_a",
+        "fill_r",
+        "fill_g",
+        "fill_b",
+        "fill_a",
+        "line_width",
+        "stroke_enabled",
+        "fill_enabled"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_line",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "x1",
+        "y1",
+        "x2",
+        "y2"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_circle",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "cx",
+        "cy",
+        "radius"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_rectangle",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "x1",
+        "y1",
+        "x2",
+        "y2"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_to_world",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "absolute",
+        "screen_x",
+        "screen_y",
+        "world_x",
+        "world_y"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_to_screen",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "absolute",
+        "world_x",
+        "world_y",
+        "screen_x",
+        "screen_y"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_get_scale",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "scale"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_get_center",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "center_x",
+        "center_y"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_get_screen_pixel_size",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "width",
+        "height"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_get_viewport",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "left",
+        "top",
+        "right",
+        "bottom"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_refresh",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_segment",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "width"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_arc",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "center_x",
+        "center_y",
+        "radius",
+        "start_degrees",
+        "end_degrees"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_polygon",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "xy_pairs",
+        "point_count"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_polyline",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "xy_pairs",
+        "point_count"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "overlay_bitmap_text",
+      "return_type": "int32_t",
+      "params": [
+        "overlay",
+        "utf8_text",
+        "x",
+        "y",
+        "angle_degrees",
+        "glyph_width",
+        "glyph_height"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_set_layer_visible",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "layer",
+        "visible"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_set_layer_display_only",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "layer",
+        "display_only"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_set_scale",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "scale"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_set_center",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "center_x",
+        "center_y"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_view_fit_bounds",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "left",
+        "top",
+        "right",
+        "bottom",
+        "margin_fraction"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_canvas_input_subscribe",
+      "return_type": "uint64_t",
+      "params": [
+        "editor_frame",
+        "callback",
+        "user_data"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_canvas_input_unsubscribe",
+      "return_type": "int32_t",
+      "params": [
+        "subscription"
+      ]
+    },
+    {
+      "table_type": "KUA_GraphicsApi",
+      "table": "graphics",
+      "name": "ui_canvas_query_unique_item_candidate",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "world_x",
+        "world_y",
+        "accuracy_iu",
+        "item_uuid",
+        "item_uuid_capacity",
+        "item_class",
+        "item_class_capacity",
+        "document_uuid",
+        "document_uuid_capacity",
+        "sheet_path",
+        "sheet_path_capacity",
+        "view_layer",
+        "has_bounds",
+        "left",
+        "top",
+        "right",
+        "bottom",
+        "candidate_count"
+      ]
+    }
+  ],
+  "structures": [
+    {
+      "name": "KUA_EditorContext",
+      "fields": [
+        "editor_kind",
+        "editor_window"
+      ]
+    },
+    {
+      "name": "KUA_UiCanvasInputEvent",
+      "fields": [
+        "event_kind",
+        "modifiers",
+        "buttons",
+        "screen_x",
+        "screen_y",
+        "canvas_x",
+        "canvas_y",
+        "world_x",
+        "world_y",
+        "wheel_rotation",
+        "wheel_delta",
+        "key_code"
+      ]
+    },
+    {
+      "name": "KUA_UiActionDescriptor",
+      "fields": [
+        "scope",
+        "flags",
+        "toolbar_state",
+        "icon_id",
+        "action_id",
+        "ui_id",
+        "has_custom_ui_id",
+        "default_hotkey",
+        "default_hotkey_alt",
+        "hotkey",
+        "hotkey_alt",
+        "reserved"
+      ]
+    },
+    {
+      "name": "KUA_AuiPaneOptions",
+      "fields": [
+        "name",
+        "caption",
+        "direction",
+        "layer",
+        "row",
+        "position",
+        "best_width",
+        "best_height",
+        "min_width",
+        "min_height",
+        "flags"
+      ]
+    },
+    {
+      "name": "KUA_AuiPaneState",
+      "fields": [
+        "is_ok",
+        "is_shown",
+        "is_docked",
+        "is_floating",
+        "is_fixed",
+        "is_movable",
+        "is_resizable",
+        "is_floatable",
+        "is_dockable",
+        "direction",
+        "layer",
+        "row",
+        "position"
+      ]
+    },
+    {
+      "name": "KUA_AuiPaneDetails",
+      "fields": [
+        "best_width",
+        "best_height",
+        "min_width",
+        "min_height",
+        "max_width",
+        "max_height",
+        "floating_x",
+        "floating_y",
+        "floating_width",
+        "floating_height",
+        "is_maximized",
+        "caption_visible",
+        "has_gripper",
+        "gripper_top",
+        "pane_border",
+        "close_button",
+        "maximize_button",
+        "minimize_button",
+        "pin_button",
+        "destroy_on_close",
+        "dock_fixed",
+        "top_dockable",
+        "bottom_dockable",
+        "left_dockable",
+        "right_dockable",
+        "is_toolbar",
+        "has_icon"
+      ]
+    },
+    {
+      "name": "KUA_CoreApi",
+      "fields": [
+        "abi_version",
+        "host_build_tag",
+        "editor_kind",
+        "user_data"
+      ]
+    },
+    {
+      "name": "KUA_DispatchApi",
+      "fields": []
+    },
+    {
+      "name": "KUA_EditorApi",
+      "fields": []
+    },
+    {
+      "name": "KUA_WindowsApi",
+      "fields": []
+    },
+    {
+      "name": "KUA_MenusApi",
+      "fields": []
+    },
+    {
+      "name": "KUA_DockingApi",
+      "fields": []
+    },
+    {
+      "name": "KUA_PropertiesApi",
+      "fields": []
+    },
+    {
+      "name": "KUA_GraphicsApi",
+      "fields": []
+    },
+    {
+      "name": "KUA_HostApi",
+      "fields": [
+        "abi_version",
+        "host_build_tag",
+        "editor_kind",
+        "core",
+        "dispatch",
+        "editor",
+        "windows",
+        "menus",
+        "docking",
+        "properties",
+        "graphics"
+      ]
+    },
+    {
+      "name": "KUA_ExtensionApi",
+      "fields": [
+        "abi_version",
+        "extension_id"
+      ]
+    }
+  ],
+  "named_enums": [
+    {
+      "name": "KUA_EditorKind",
+      "values": [
+        "KUA_EDITOR_UNKNOWN",
+        "KUA_EDITOR_SCHEMATIC",
+        "KUA_EDITOR_PCB",
+        "KUA_EDITOR_SYMBOL_EDITOR"
+      ]
+    },
+    {
+      "name": "KUA_UiPropertyGridEventKind",
+      "values": [
+        "KUA_UI_PROPERTY_GRID_SELECTED",
+        "KUA_UI_PROPERTY_GRID_CHANGED",
+        "KUA_UI_PROPERTY_GRID_HIGHLIGHTED",
+        "KUA_UI_PROPERTY_GRID_RIGHT_CLICK",
+        "KUA_UI_PROPERTY_GRID_PAGE_CHANGED",
+        "KUA_UI_PROPERTY_GRID_ITEM_COLLAPSED",
+        "KUA_UI_PROPERTY_GRID_ITEM_EXPANDED",
+        "KUA_UI_PROPERTY_GRID_DOUBLE_CLICK",
+        "KUA_UI_PROPERTY_GRID_LABEL_EDIT_BEGIN",
+        "KUA_UI_PROPERTY_GRID_LABEL_EDIT_ENDING",
+        "KUA_UI_PROPERTY_GRID_COLUMN_BEGIN_DRAG",
+        "KUA_UI_PROPERTY_GRID_COLUMN_DRAGGING",
+        "KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG"
+      ]
+    },
+    {
+      "name": "KUA_UiWindowKind",
+      "values": [
+        "KUA_UI_WINDOW_PANEL",
+        "KUA_UI_WINDOW_DIALOG",
+        "KUA_UI_WINDOW_FRAME",
+        "KUA_UI_WINDOW_NOTEBOOK",
+        "KUA_UI_WINDOW_STATIC_TEXT",
+        "KUA_UI_WINDOW_BUTTON",
+        "KUA_UI_WINDOW_TEXT_CTRL",
+        "KUA_UI_WINDOW_CHECK_BOX",
+        "KUA_UI_WINDOW_CHOICE"
+      ]
+    },
+    {
+      "name": "KUA_UiWindowEventKind",
+      "values": [
+        "KUA_UI_WINDOW_SHOWN",
+        "KUA_UI_WINDOW_HIDDEN",
+        "KUA_UI_WINDOW_DESTROYING"
+      ]
+    },
+    {
+      "name": "KUA_UiCanvasInputEventKind",
+      "values": [
+        "KUA_UI_CANVAS_POINTER_ENTER",
+        "KUA_UI_CANVAS_POINTER_LEAVE",
+        "KUA_UI_CANVAS_POINTER_MOVE",
+        "KUA_UI_CANVAS_LEFT_DOWN",
+        "KUA_UI_CANVAS_LEFT_UP",
+        "KUA_UI_CANVAS_LEFT_DOUBLE_CLICK",
+        "KUA_UI_CANVAS_MIDDLE_DOWN",
+        "KUA_UI_CANVAS_MIDDLE_UP",
+        "KUA_UI_CANVAS_MIDDLE_DOUBLE_CLICK",
+        "KUA_UI_CANVAS_RIGHT_DOWN",
+        "KUA_UI_CANVAS_RIGHT_UP",
+        "KUA_UI_CANVAS_RIGHT_DOUBLE_CLICK",
+        "KUA_UI_CANVAS_WHEEL",
+        "KUA_UI_CANVAS_KEY_DOWN",
+        "KUA_UI_CANVAS_KEY_UP",
+        "KUA_UI_CANVAS_KEY_CHAR",
+        "KUA_UI_CANVAS_KEY_CHAR_HOOK"
+      ]
+    },
+    {
+      "name": "KUA_UiCanvasInputModifier",
+      "values": [
+        "KUA_UI_CANVAS_MOD_SHIFT",
+        "KUA_UI_CANVAS_MOD_CONTROL",
+        "KUA_UI_CANVAS_MOD_ALT",
+        "KUA_UI_CANVAS_MOD_META"
+      ]
+    },
+    {
+      "name": "KUA_UiCanvasInputButton",
+      "values": [
+        "KUA_UI_CANVAS_BUTTON_LEFT",
+        "KUA_UI_CANVAS_BUTTON_MIDDLE",
+        "KUA_UI_CANVAS_BUTTON_RIGHT"
+      ]
+    },
+    {
+      "name": "KUA_UiSelectionEventKind",
+      "values": [
+        "KUA_UI_SELECTION_CHANGED"
+      ]
+    },
+    {
+      "name": "KUA_UiSizerKind",
+      "values": [
+        "KUA_UI_SIZER_BOX",
+        "KUA_UI_SIZER_FLEX_GRID"
+      ]
+    },
+    {
+      "name": "KUA_UiMenuItemKind",
+      "values": [
+        "KUA_UI_MENU_NORMAL",
+        "KUA_UI_MENU_CHECK",
+        "KUA_UI_MENU_RADIO",
+        "KUA_UI_MENU_SEPARATOR"
+      ]
+    },
+    {
+      "name": "KUA_UiActionScope",
+      "values": [
+        "KUA_UI_ACTION_SCOPE_CONTEXT",
+        "KUA_UI_ACTION_SCOPE_ACTIVE",
+        "KUA_UI_ACTION_SCOPE_GLOBAL"
+      ]
+    },
+    {
+      "name": "KUA_UiActionFlags",
+      "values": [
+        "KUA_UI_ACTION_FLAG_ACTIVATION",
+        "KUA_UI_ACTION_FLAG_NOTIFICATION"
+      ]
+    },
+    {
+      "name": "KUA_UiActionToolbarState",
+      "values": [
+        "KUA_UI_ACTION_TOOLBAR_HIDDEN",
+        "KUA_UI_ACTION_TOOLBAR_TOGGLE",
+        "KUA_UI_ACTION_TOOLBAR_CANCEL"
+      ]
+    },
+    {
+      "name": "KUA_AuiDirection",
+      "values": [
+        "KUA_AUI_LEFT",
+        "KUA_AUI_RIGHT",
+        "KUA_AUI_TOP",
+        "KUA_AUI_BOTTOM",
+        "KUA_AUI_CENTER",
+        "KUA_AUI_FLOATING"
+      ]
+    },
+    {
+      "name": "KUA_AuiPanePreset",
+      "values": [
+        "KUA_AUI_PANE_PRESET_DEFAULT",
+        "KUA_AUI_PANE_PRESET_TOOLBAR",
+        "KUA_AUI_PANE_PRESET_CENTER"
+      ]
+    },
+    {
+      "name": "KUA_AuiInsertLevel",
+      "values": [
+        "KUA_AUI_INSERT_PANE",
+        "KUA_AUI_INSERT_ROW",
+        "KUA_AUI_INSERT_DOCK"
+      ]
+    }
+  ],
+  "anonymous_enums": [
+    {
+      "values": [
+        "KUA_AUI_CLOSE_BUTTON",
+        "KUA_AUI_PIN_BUTTON",
+        "KUA_AUI_CAPTION_VISIBLE",
+        "KUA_AUI_PANE_BORDER",
+        "KUA_AUI_MOVABLE",
+        "KUA_AUI_RESIZABLE",
+        "KUA_AUI_FLOATABLE",
+        "KUA_AUI_DOCKABLE",
+        "KUA_AUI_MAXIMIZE_BUTTON",
+        "KUA_AUI_MINIMIZE_BUTTON",
+        "KUA_AUI_GRIPPER",
+        "KUA_AUI_GRIPPER_TOP",
+        "KUA_AUI_DESTROY_ON_CLOSE",
+        "KUA_AUI_DOCK_FIXED",
+        "KUA_AUI_TOP_DOCKABLE",
+        "KUA_AUI_BOTTOM_DOCKABLE",
+        "KUA_AUI_LEFT_DOCKABLE",
+        "KUA_AUI_RIGHT_DOCKABLE"
+      ]
+    }
+  ],
+  "callbacks": [
+    {
+      "name": "KUA_GuiCallback",
+      "return_type": "void",
+      "params": [
+        "user_data"
+      ]
+    },
+    {
+      "name": "KUA_UiWindowEventCallback",
+      "return_type": "void",
+      "params": [
+        "window",
+        "event_kind",
+        "user_data"
+      ]
+    },
+    {
+      "name": "KUA_UiSelectionEventCallback",
+      "return_type": "void",
+      "params": [
+        "editor_frame",
+        "event_kind",
+        "selection_count",
+        "user_data"
+      ]
+    },
+    {
+      "name": "KUA_UiPropertyGridEventCallback",
+      "return_type": "void",
+      "params": [
+        "grid",
+        "event_kind",
+        "property_name",
+        "user_data"
+      ]
+    },
+    {
+      "name": "KUA_UiPropertyGridChangingCallback",
+      "return_type": "int32_t",
+      "params": [
+        "grid",
+        "property_name",
+        "proposed_value",
+        "user_data"
+      ]
+    },
+    {
+      "name": "KUA_UiCanvasInputCallback",
+      "return_type": "int32_t",
+      "params": [
+        "editor_frame",
+        "event",
+        "user_data"
+      ]
+    },
+    {
+      "name": "KUA_GetExtensionApi",
+      "return_type": "const KUA_ExtensionApi*",
+      "params": [
+        "requested_abi"
+      ]
+    }
+  ],
+  "lifecycle_fields": [
+    {
+      "name": "initialize",
+      "return_type": "int32_t",
+      "params": [
+        "host"
+      ]
+    },
+    {
+      "name": "on_editor_window_created",
+      "return_type": "void",
+      "params": [
+        "context"
+      ]
+    },
+    {
+      "name": "on_editor_reset",
+      "return_type": "void",
+      "params": [
+        "editor_kind"
+      ]
+    },
+    {
+      "name": "shutdown",
+      "return_type": "void",
+      "params": []
+    }
+  ],
+  "abi_macros": [
+    "KUA_EXTENSION_ABI_V1",
+    "KUA_EXTENSION_EXPORT"
+  ],
+  "plugin_macros": [
+    {
+      "name": "KUA_DEFINE_PLUGIN_WITH_INIT",
+      "params": [
+        "INITIALIZE",
+        "EDITOR_WINDOW_CREATED",
+        "EDITOR_RESET",
+        "SHUTDOWN"
+      ]
+    },
+    {
+      "name": "KUA_DEFINE_PLUGIN",
+      "params": [
+        "EDITOR_WINDOW_CREATED",
+        "EDITOR_RESET",
+        "SHUTDOWN"
+      ]
+    }
+  ],
+  "cpp_sdk": {
+    "class_name": "borrowed_wx_window",
+    "class_pattern": "class\\s+borrowed_wx_window\\s+final",
+    "class_example": "examples/cpp/wx_panel_extension.cpp",
+    "members": [
+      {
+        "name": "borrowed_wx_window",
+        "pattern": "borrowed_wx_window\\s*\\(\\s*const KUA_HostApi\\*\\s*host\\s*,\\s*std::uint64_t\\s*window_handle\\s*\\)\\s*noexcept",
+        "params": [
+          "host",
+          "window_handle"
+        ],
+        "returns": false,
+        "example": "examples/cpp/wx_panel_extension.cpp"
+      },
+      {
+        "name": "get",
+        "pattern": "\\[\\[nodiscard\\]\\]\\s+wxWindow\\*\\s+get\\s*\\(\\s*\\)\\s*const\\s*noexcept",
+        "params": [],
+        "returns": true,
+        "example": "examples/cpp/wx_panel_extension.cpp"
+      },
+      {
+        "name": "handle",
+        "pattern": "\\[\\[nodiscard\\]\\]\\s+std::uint64_t\\s+handle\\s*\\(\\s*\\)\\s*const\\s*noexcept",
+        "params": [],
+        "returns": true,
+        "example": "examples/cpp/wx_panel_extension.cpp"
+      },
+      {
+        "name": "operator bool",
+        "pattern": "\\[\\[nodiscard\\]\\]\\s+explicit\\s+operator\\s+bool\\s*\\(\\s*\\)\\s*const\\s*noexcept",
+        "params": [],
+        "returns": true,
+        "example": "examples/cpp/wx_panel_extension.cpp"
+      },
+      {
+        "name": "editor_window",
+        "pattern": "\\[\\[nodiscard\\]\\]\\s+inline\\s+borrowed_wx_window\\s+editor_window\\s*\\(\\s*const KUA_HostApi\\*\\s*host\\s*,\\s*const KUA_EditorContext\\*\\s*context\\s*\\)\\s*noexcept",
+        "params": [
+          "host",
+          "context"
+        ],
+        "returns": true,
+        "example": "examples/cpp/wx_panel_extension.cpp"
+      }
+    ]
+  },
+  "expected_counts": {
+    "structures": 16,
+    "data_fields": 94,
+    "named_enums": 16,
+    "named_enum_values": 80,
+    "anonymous_enums": 1,
+    "anonymous_enum_values": 18,
+    "callbacks": 7,
+    "lifecycle_fields": 4
+  }
+}
