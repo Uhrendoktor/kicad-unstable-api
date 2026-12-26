@@ -322,19 +322,29 @@ def validate_cpp_sdk(compounds: dict[str, ET.Element]) -> int:
 
 
 def validate_plugin_macros(compounds: dict[str, ET.Element]) -> int:
-    macros = [
+    defines = [
         member
         for compound in compounds.values()
         for member in all_members(compound)
         if member.get("kind") == "define"
-        and element_text(member.find("name")) in {"KUA_DEFINE_PLUGIN", "KUA_DEFINE_PLUGIN_WITH_INIT"}
     ]
-    names = {element_text(member.find("name")) for member in macros}
-    if names != {"KUA_DEFINE_PLUGIN", "KUA_DEFINE_PLUGIN_WITH_INIT"}:
-        fail(f"Missing public plugin registration macros: {sorted({'KUA_DEFINE_PLUGIN', 'KUA_DEFINE_PLUGIN_WITH_INIT'} - names)}")
-    for member in macros:
-        validate_callable(member, element_text(member.find("name")), require_return=False)
-    return len(macros)
+    by_name: dict[str, list[ET.Element]] = {}
+    for member in defines:
+        by_name.setdefault(element_text(member.find("name")), []).append(member)
+
+    required_macros = {"KUA_DEFINE_PLUGIN", "KUA_DEFINE_PLUGIN_WITH_INIT"}
+    if not required_macros.issubset(by_name):
+        fail(f"Missing public plugin registration macros: {sorted(required_macros - set(by_name))}")
+    for name in sorted(required_macros):
+        # The two registration macros have the documented example/parameter contract.
+        for member in by_name[name]:
+            validate_callable(member, name, require_return=False)
+
+    for name in ("KUA_EXTENSION_ABI_V1", "KUA_EXTENSION_EXPORT"):
+        members = by_name.get(name, [])
+        if not members or not any(callable_description(member) for member in members):
+            fail(f"{name}: missing public ABI macro brief description")
+    return len(required_macros) + 2
 
 
 def validate_reference(expected_index: dict[str, set[str]]) -> int:
