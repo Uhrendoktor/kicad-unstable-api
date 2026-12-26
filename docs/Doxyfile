@@ -5,8 +5,6 @@
 PROJECT_NAME           = "KiCad Unstable API"
 PROJECT_BRIEF          = "Native extension API for KiCad"
 OUTPUT_DIRECTORY       = ../build/plugin-docs
-CREATE_SUBDIRS         = NO
-
 INPUT                  = ../index.md \
                          ../docs/README.md \
                          ../docs/api/README.md \
