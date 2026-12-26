@@ -13,7 +13,7 @@ EXAMPLE = "examples/cpp/selection_subscription_extension.cpp"
 
 def doxygen_comment_before(source: str, declaration: str) -> str:
     """Return the nearest immediately preceding Doxygen comment."""
-    index = source.rfind(declaration)
+    index = source.index(declaration)
     if index < 0:
         raise AssertionError(f"Declaration not found: {declaration!r}")
     prefix = source[:index]
@@ -53,8 +53,11 @@ class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
             "[[nodiscard]] std::uint64_t release() noexcept",
             "[[nodiscard]] explicit operator bool() const noexcept",
         )
+        class_start = self.source.index("class selection_subscription final")
+        class_end = self.source.index("\n};", class_start) + len("\n};")
+        class_source = self.source[class_start:class_end]
         for declaration in declarations:
-            comment = doxygen_comment_before(self.source, declaration)
+            comment = doxygen_comment_before(class_source, declaration)
             self.assertIn("@brief", comment, declaration)
             self.assertRegex(comment, r"@see\s+" + re.escape(EXAMPLE), declaration)
 
