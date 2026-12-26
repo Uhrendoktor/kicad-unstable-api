@@ -201,10 +201,10 @@ The primary references are pinned so the claims above can be reproduced:
 ## Current upstream-master re-verification — `1ed62b5` (2026-12-26)
 The previous platform/build-boundary re-audit ended at KiCad source mirror master `b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current master is `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
 
-The exact [upstream comparison](`https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46`) contains **18 commits / 37 changed paths**. It changes schematic group editing/move behavior, local history, PADS import, board connectivity and related QA data. It does not change the platform build, toolchain, package, wxWidgets discovery or module-signing files relevant to the Windows/macOS proxy boundary.
+The exact [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46) contains **18 commits / 37 changed paths**. It changes schematic group editing/move behavior, local history, PADS import, board connectivity and related QA data. It does not change the platform build, toolchain, package, wxWidgets discovery or module-signing files relevant to the Windows/macOS proxy boundary.
 
 None of the changed paths includes `.gitlab/Windows-CI.yml`, `.gitlab/macOS-CI.yml`, the KiCad top-level `CMakeLists.txt`, `cmake/FindwxWidgets.cmake`, `eeschema/CMakeLists.txt`, `pcbnew/CMakeLists.txt`, `common/gal/CMakeLists.txt`, `cmake/InstallSteps/SignMacOS.cmake`, or `common/kiway.cpp`. The new `resources/msw/qa_kiplatform.rc` is a QA resource, not a production KIFACE target or a proxy module-loader/signing change.
 
 The negative source-boundary finding therefore remains unchanged: this upstream interval creates no newly available native Windows/macOS production build route and does not supply production-header compilation, module-load, signing or paired live-editor evidence for KUA. The hosted cross-platform adapter/ABI checks still do not substitute for full native proxy validation on those platforms.
 
-This is source-only re-verification at `1ed62b5). It does not mark Windows or macOS supported, change the accepted production pin, or close root #3's production-validation gate.
+This is source-only re-verification at `1ed62b5`. It does not mark Windows or macOS supported, change the accepted production pin, or close root #3's production-validation gate.
