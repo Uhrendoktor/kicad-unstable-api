@@ -112,7 +112,6 @@ std::int32_t fake_delete(std::uint64_t grid, const char* name)
     return g_delete_result;
 }
 
-
 std::int32_t g_label_set_result{1};
 std::int32_t g_label_get_result{1};
 std::int32_t g_help_set_result{1};
@@ -373,7 +372,6 @@ int main()
         return KUA_PROPERTIES_TEST_FAILURE(36);
     g_string_result = 1;
 
-
     // Label/help setters are strict 1/-1 calls; getters use caller-owned bounded buffers.
     if (client.set_label(property_grid_handle{}, "Name", "Label") != property_operation_result::error ||
         client.set_label(*grid, nullptr, "Label") != property_operation_result::error ||
@@ -384,8 +382,8 @@ int main()
         client.get_help(*grid, "Name", text, 0) != property_operation_result::error ||
         client.set_help(property_grid_handle{}, "Name", "Help") != property_operation_result::error ||
         client.set_help(*grid, nullptr, "Help") != property_operation_result::error ||
-        client.set_help(*grid, "Name", nullptr) != property_operation_result::error ||
-        g_label_set_calls != 0 || g_label_get_calls != 0 || g_help_set_calls != 0 || g_help_get_calls != 0)
+        client.set_help(*grid, "Name", nullptr) != property_operation_result::error || g_label_set_calls != 0 ||
+        g_label_get_calls != 0 || g_help_set_calls != 0 || g_help_get_calls != 0)
         return KUA_PROPERTIES_TEST_FAILURE(40);
 
     properties.ui_property_grid_set_label = fake_set_label;
@@ -396,8 +394,7 @@ int main()
     const char* display_label = "Interface";
     g_label_set_result = 1;
     if (client.set_label(*grid, "Name", display_label) != property_operation_result::applied ||
-        g_last_handle != grid_value || std::strcmp(g_last_name, "Name") != 0 ||
-        g_last_label_value != display_label)
+        g_last_handle != grid_value || std::strcmp(g_last_name, "Name") != 0 || g_last_label_value != display_label)
         return KUA_PROPERTIES_TEST_FAILURE(41);
     g_label_set_result = 0;
     if (client.set_label(*grid, "Name", display_label) != property_operation_result::error)
@@ -443,8 +440,7 @@ int main()
     g_help_get_result = 1;
     if (client.get_help(*grid, "Name", help_buffer, sizeof(help_buffer)) != property_operation_result::applied ||
         std::strcmp(help_buffer, "Help text") != 0 || g_last_handle != grid_value ||
-        std::strcmp(g_last_name, "Name") != 0 || g_help_buffer != help_buffer ||
-        g_help_capacity != sizeof(help_buffer))
+        std::strcmp(g_last_name, "Name") != 0 || g_help_buffer != help_buffer || g_help_capacity != sizeof(help_buffer))
         return KUA_PROPERTIES_TEST_FAILURE(51);
     char short_help[5]{};
     if (client.get_help(*grid, "Name", short_help, sizeof(short_help)) != property_operation_result::applied ||

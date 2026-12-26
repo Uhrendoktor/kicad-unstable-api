@@ -280,7 +280,6 @@ class properties_client final
             m_properties->ui_property_grid_get_string(grid.value(), name, buffer, capacity));
     }
 
-
     /**
      * @brief Set a property's display label.
      *
@@ -292,7 +291,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_set_label
      */
     [[nodiscard]] property_operation_result set_label(property_grid_handle grid, const char* name,
-                                                       const char* label) const noexcept
+                                                      const char* label) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_label || !grid || !name || !label)
             return property_operation_result::error;
@@ -314,7 +313,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_get_label
      */
     [[nodiscard]] property_operation_result get_label(property_grid_handle grid, const char* name, char* buffer,
-                                                       std::uint32_t capacity) const noexcept
+                                                      std::uint32_t capacity) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_label || !grid || !name || !buffer || capacity == 0)
             return property_operation_result::error;
@@ -334,7 +333,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_set_help
      */
     [[nodiscard]] property_operation_result set_help(property_grid_handle grid, const char* name,
-                                                      const char* help) const noexcept
+                                                     const char* help) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_help || !grid || !name || !help)
             return property_operation_result::error;
@@ -356,7 +355,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_get_help
      */
     [[nodiscard]] property_operation_result get_help(property_grid_handle grid, const char* name, char* buffer,
-                                                      std::uint32_t capacity) const noexcept
+                                                     std::uint32_t capacity) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_help || !grid || !name || !buffer || capacity == 0)
             return property_operation_result::error;
