@@ -46,7 +46,7 @@ class WxBuildConfigConsumerCMakeTests(unittest.TestCase):
 
     @staticmethod
     def write_metadata_fixture(build_dir: Path, failure: str = "") -> Path:
-        cache = exporter.read_cmake_cache(build_dir / "CMakeCache.txt")
+        cache = exporter.read_cmake_cache(build_dir / "CMakeCache.txt", require_compiler=False)
 
         def list_value(name: str) -> list[str]:
             value = cache.get(name, "")
