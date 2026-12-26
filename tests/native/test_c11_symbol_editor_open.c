@@ -1,3 +1,4 @@
+/* Pinned clang-format pass requested by the PR source workflow. */
 /*
  * Compile the real window-hierarchy inspector with its opt-in Symbol Editor
  * branch enabled and verify that it uses only the returned opaque root handle.
