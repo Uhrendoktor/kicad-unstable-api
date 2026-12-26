@@ -34,6 +34,8 @@ class WindowClientDocumentationTests(unittest.TestCase):
             "window_operation_result set_focus(": "ui_window_set_focus",
             "window_operation_result set_size(": "ui_window_set_size",
             "window_operation_result set_position(": "ui_window_set_position",
+            "window_operation_result get_size(": "ui_window_get_size",
+            "window_operation_result get_position(": "ui_window_get_position",
         }
         for declaration, member in abi_members.items():
             comment = self._doxygen_comment_before(source, declaration)
@@ -53,6 +55,17 @@ class WindowClientDocumentationTests(unittest.TestCase):
         self.assertIn("@param y ", position)
         self.assertIn("1/-1", size)
         self.assertIn("1/-1", position)
+
+        get_size = self._doxygen_comment_before(source, "window_operation_result get_size(")
+        self.assertIn("@param width ", get_size)
+        self.assertIn("@param height ", get_size)
+        self.assertIn("overlapping output", get_size.casefold())
+        self.assertIn("unchanged on error", get_size)
+        get_position = self._doxygen_comment_before(source, "window_operation_result get_position(")
+        self.assertIn("@param x ", get_position)
+        self.assertIn("@param y ", get_position)
+        self.assertIn("overlapping output", get_position.casefold())
+        self.assertIn("unchanged on error", get_position)
 
     def test_text_control_and_checkbox_methods_preserve_native_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
