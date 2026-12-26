@@ -110,6 +110,7 @@ jobs:
           # Root ABI, capability tables, C++ helper and group overview pages.
           test -s "$site/structKUA__HostApi.html"
           test -s "$site/structKUA__EditorApi.html"
+          test -s "$site/structKUA__NetClassProperties.html"
           test -s "$site/kua_project_netclass_inspector.html"
           test -s "$site/structKUA__WindowsApi.html"
           test -s "$site/classkua_1_1borrowed__wx__window.html"

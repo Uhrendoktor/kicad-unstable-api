@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -28,6 +29,30 @@ class ProjectNetClassFixtureTests(unittest.TestCase):
         self.assertIn("memcmp(truncated_name, truncated_name_before", c_test)
         self.assertIn("short_name_before_out_of_range", live_smoke)
         self.assertIn("memcmp(short_name, short_name_before_out_of_range", live_smoke)
+
+    def test_example_builds_against_exact_source_configuration_when_available(self) -> None:
+        build_dir = ROOT / "build" / "smoke-extension"
+        wx_metadata = ROOT / ".cache" / "kicad-build" / "kua-wx-build-config.json"
+        if not (build_dir / "CMakeCache.txt").is_file() or not wx_metadata.is_file():
+            self.skipTest("Exact-source KiCad/wx build tree is not available in this test run")
+
+        result = subprocess.run(
+            [
+                "cmake",
+                "--build",
+                str(build_dir),
+                "--target",
+                "kua_project_netclass_inspector",
+                "--config",
+                "Release",
+                "--parallel",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=240,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
     def test_example_guide_is_authored_in_the_compiled_source(self) -> None:
         source = (ROOT / "examples" / "c" / "project-netclass-inspector" / "project_netclass_inspector.c").read_text(
