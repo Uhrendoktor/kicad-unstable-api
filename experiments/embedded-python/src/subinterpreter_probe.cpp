@@ -178,6 +178,15 @@ void verify_example_plugins()
     require(sheet_context == std::make_pair(static_cast<std::uint32_t>(KUA_EDITOR_PCB), std::uint64_t{202}),
             "schematic-sheet-paths Python SDK did not receive its own editor context");
 
+    const auto action_versions =
+        runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "sdk_api_versions");
+    const auto sheet_versions =
+        runtime.call<std::pair<std::int32_t, std::uint32_t>>(kSheetPluginId, "sdk_api_versions");
+    require(action_versions == std::make_pair(1, KUA_EXTENSION_ABI_V1),
+            "action plugin Python SDK and host ABI versions were not exposed independently");
+    require(sheet_versions == std::make_pair(1, KUA_EXTENSION_ABI_V1),
+            "sheet plugin Python SDK version leaked or did not match the host ABI");
+
     const auto action_metadata =
         runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kActionPluginId, "sdk_host_metadata");
     const auto sheet_metadata =
