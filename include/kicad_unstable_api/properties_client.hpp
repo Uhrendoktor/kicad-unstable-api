@@ -9,7 +9,7 @@
  * native panel or grid and does not expose wxPropertyGrid pointers. Thread,
  * editor-context and stale-handle validation remain host responsibilities.
  *
- * @see docs/api/properties-client.md
+ * @see KUA_PropertiesApi
  * @example tests/native/test_kua_properties_client.cpp
  */
 
@@ -81,9 +81,23 @@ namespace detail
  *
  * All methods are subject to KUA's GUI-thread and editor-context rules. The
  * client does not queue operations, validate native liveness or destroy the
- * panel/grid. Event subscriptions are explicit tokens: call unbind_event()
- * while permitted by the host, or allow the host to revoke them when the
- * owning grid/frame is destroyed. No destructor performs native calls.
+ * panel/grid. Input strings are consumed synchronously and are not retained.
+ *
+ * Event subscriptions are explicit tokens, not RAII owners. Keep callback
+ * user_data alive until unbind_event() succeeds or the host revokes the token
+ * when its grid/frame is destroyed. Notification property_name strings are
+ * callback-scoped UTF-8 and must be copied if retained. The changing callback
+ * runs synchronously before a user edit is committed and must return exactly
+ * 1 to accept; every other result vetoes the edit.
+ *
+ * Result mapping is operation-specific. Append, string set/get and unbind
+ * accept only native result 1; zero or any other result maps to error. Typed
+ * Boolean/integer/floating-point set/get map 1/0/-1 to applied/not_applied/
+ * error, where zero denotes a native property-type mismatch. remove() uses
+ * zero for a valid but absent property name. property_index() returns an
+ * optional zero-based index, so index zero is valid.
+ *
+ * No destructor performs native calls or releases a resource/subscription.
  */
 class properties_client final
 {
@@ -98,7 +112,12 @@ class properties_client final
         : m_properties(host && host->abi_version == KUA_EXTENSION_ABI_V1 ? host->properties : nullptr)
     {}
 
-    /** @brief Test whether the host supplied the Properties capability table. */
+    /**
+     * @brief Test whether the host supplied the Properties capability table.
+     *
+     * @return True when a v1 Properties table is available; false when the
+     * host descriptor is null, has another ABI version, or omits this capability.
+     */
     [[nodiscard]] bool available() const noexcept { return m_properties != nullptr; }
 
     /**
@@ -138,7 +157,16 @@ class properties_client final
         return property_grid_handle(token);
     }
 
-    /** @brief Append a string-valued property; all strings are consumed synchronously. */
+    /**
+     * @brief Append a new string-valued property row.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param label Non-null display label.
+     * @param name Non-null property name.
+     * @param value Non-null UTF-8 initial value, consumed synchronously.
+     * @return applied on native result 1; error for an unavailable function,
+     * invalid argument/handle, host rejection, or any result other than 1.
+     */
     [[nodiscard]] property_operation_result append_string(property_grid_handle grid, const char* label,
                                                           const char* name, const char* value) const noexcept
     {
@@ -149,7 +177,16 @@ class properties_client final
             m_properties->ui_property_grid_append_string(grid.value(), label, name, value));
     }
 
-    /** @brief Append a Boolean-valued property; true is passed as 1 and false as 0. */
+    /**
+     * @brief Append a Boolean-valued property row.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param label Non-null display label.
+     * @param name Non-null property name.
+     * @param value Initial Boolean value, passed to the C ABI as 1 or 0.
+     * @return applied on native result 1; error for an unavailable function,
+     * invalid argument/handle, host rejection, or any result other than 1.
+     */
     [[nodiscard]] property_operation_result append_bool(property_grid_handle grid, const char* label, const char* name,
                                                         bool value) const noexcept
     {
@@ -160,7 +197,18 @@ class properties_client final
             m_properties->ui_property_grid_append_bool(grid.value(), label, name, value ? 1 : 0));
     }
 
-    /** @brief Append a signed 64-bit integer property; the host checks native-long range. */
+    /**
+     * @brief Append a signed 64-bit integer property row.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param label Non-null display label.
+     * @param name Non-null property name.
+     * @param value Initial signed 64-bit value. The host rejects values outside
+     * the native-long range supported by the current platform.
+     * @return applied on native result 1; error for an unavailable function,
+     * invalid argument/handle, out-of-range value, host rejection, or any result
+     * other than 1.
+     */
     [[nodiscard]] property_operation_result append_int(property_grid_handle grid, const char* label, const char* name,
                                                        std::int64_t value) const noexcept
     {
@@ -171,7 +219,18 @@ class properties_client final
             m_properties->ui_property_grid_append_int(grid.value(), label, name, value));
     }
 
-    /** @brief Append a finite floating-point property; the host rejects non-finite values. */
+    /**
+     * @brief Append a floating-point property row.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param label Non-null display label.
+     * @param name Non-null property name.
+     * @param value Initial finite floating-point value; the host rejects
+     * non-finite values.
+     * @return applied on native result 1; error for an unavailable function,
+     * invalid argument/handle, non-finite value, host rejection, or any result
+     * other than 1.
+     */
     [[nodiscard]] property_operation_result append_float(property_grid_handle grid, const char* label, const char* name,
                                                          double value) const noexcept
     {
@@ -182,7 +241,16 @@ class properties_client final
             m_properties->ui_property_grid_append_float(grid.value(), label, name, value));
     }
 
-    /** @brief Set a string-valued property. */
+    /**
+     * @brief Set the value of an existing string property.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param value Non-null UTF-8 value, consumed synchronously.
+     * @return applied on native result 1; error for an unavailable function,
+     * invalid argument/handle, absent/incompatible property, host rejection, or
+     * any result other than 1.
+     */
     [[nodiscard]] property_operation_result set_string(property_grid_handle grid, const char* name,
                                                        const char* value) const noexcept
     {
@@ -212,7 +280,15 @@ class properties_client final
             m_properties->ui_property_grid_get_string(grid.value(), name, buffer, capacity));
     }
 
-    /** @brief Set an existing Boolean property; zero result means native type mismatch. */
+    /**
+     * @brief Set an existing Boolean property.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param value Boolean value, passed to the C ABI as 1 or 0.
+     * @return applied on native result 1; not_applied on zero (native type
+     * mismatch); error on -1, unexpected results, invalid input or host rejection.
+     */
     [[nodiscard]] property_operation_result set_bool(property_grid_handle grid, const char* name,
                                                      bool value) const noexcept
     {
@@ -223,7 +299,15 @@ class properties_client final
             m_properties->ui_property_grid_set_bool(grid.value(), name, value ? 1 : 0));
     }
 
-    /** @brief Read a Boolean property without exposing output on type mismatch or error. */
+    /**
+     * @brief Read a Boolean property without exposing output on failure.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @return A property_read_result<bool>. value is populated only when
+     * status is applied; not_applied denotes native type mismatch and error
+     * denotes an invalid call or host failure.
+     */
     [[nodiscard]] property_read_result<bool> get_bool(property_grid_handle grid, const char* name) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_bool || !grid || !name)
@@ -235,7 +319,15 @@ class properties_client final
         return {status, status == property_operation_result::applied ? std::optional<bool>(value != 0) : std::nullopt};
     }
 
-    /** @brief Set an existing signed 64-bit integer property; zero means type mismatch. */
+    /**
+     * @brief Set an existing signed 64-bit integer property.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param value Signed 64-bit integer value; the host validates native-long range.
+     * @return applied on native result 1; not_applied on zero (native type
+     * mismatch); error on -1, unexpected results, invalid input or host rejection.
+     */
     [[nodiscard]] property_operation_result set_int(property_grid_handle grid, const char* name,
                                                     std::int64_t value) const noexcept
     {
@@ -245,7 +337,14 @@ class properties_client final
         return detail::map_typed_property_result(m_properties->ui_property_grid_set_int(grid.value(), name, value));
     }
 
-    /** @brief Read an integer property; value is empty unless the native read succeeds. */
+    /**
+     * @brief Read a signed 64-bit integer property without exposing output on failure.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @return A property_read_result<std::int64_t>. value is populated only
+     * when status is applied; not_applied denotes native type mismatch.
+     */
     [[nodiscard]] property_read_result<std::int64_t> get_int(property_grid_handle grid, const char* name) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_int || !grid || !name)
@@ -258,7 +357,15 @@ class properties_client final
                 status == property_operation_result::applied ? std::optional<std::int64_t>(value) : std::nullopt};
     }
 
-    /** @brief Set an existing floating-point property; zero means type mismatch. */
+    /**
+     * @brief Set an existing floating-point property.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param value Finite floating-point value; the host rejects non-finite input.
+     * @return applied on native result 1; not_applied on zero (native type
+     * mismatch); error on -1, unexpected results, invalid input or host rejection.
+     */
     [[nodiscard]] property_operation_result set_float(property_grid_handle grid, const char* name,
                                                       double value) const noexcept
     {
@@ -268,7 +375,14 @@ class properties_client final
         return detail::map_typed_property_result(m_properties->ui_property_grid_set_float(grid.value(), name, value));
     }
 
-    /** @brief Read a floating-point property; value is empty unless the native read succeeds. */
+    /**
+     * @brief Read a floating-point property without exposing output on failure.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @return A property_read_result<double>. value is populated only when
+     * status is applied; not_applied denotes native type mismatch.
+     */
     [[nodiscard]] property_read_result<double> get_float(property_grid_handle grid, const char* name) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_float || !grid || !name)
@@ -283,8 +397,10 @@ class properties_client final
     /**
      * @brief Delete a property row by name.
      *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
      * @return applied when deleted, not_applied when the valid name is absent,
-     * or error for invalid arguments/handles or host rejection.
+     * or error for invalid arguments/handles, host rejection or an unexpected result.
      */
     [[nodiscard]] property_operation_result remove(property_grid_handle grid, const char* name) const noexcept
     {
@@ -294,7 +410,14 @@ class properties_client final
         return detail::map_typed_property_result(m_properties->ui_property_grid_delete(grid.value(), name));
     }
 
-    /** @brief Return a property's zero-based sibling index, or empty when absent/invalid. */
+    /**
+     * @brief Return a property's zero-based sibling index.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @return The zero-based sibling index, including zero, or std::nullopt
+     * when the function/handle/arguments are invalid or the property is absent.
+     */
     [[nodiscard]] std::optional<std::uint32_t> property_index(property_grid_handle grid,
                                                               const char* name) const noexcept
     {
