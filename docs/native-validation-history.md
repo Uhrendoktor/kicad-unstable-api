@@ -1268,9 +1268,31 @@ cross-probe API or runtime capability is claimed.
 
 ## Current-main integration index refresh — PR #341 — 2026-12-26
 
-The integration index was refreshed against exact main
-`30114e3aba400b4cf9da94a9b2a9a9cb40582bba`, incorporating source-only audits
-#338 and #340, the #333/#335/#337 documentation/audit merges, and the current
-owner-branch divergence snapshot. This update changes no KUA capability or
-acceptance checkbox. Root issue #3 remains 67/75 checked (8 open); consumer
-issue #31 remains 33/59 checked (26 open).
+The integration-index branch was initially prepared against main
+`30114e3aba400b4cf9da94a9b2a9a9cb40582bba`, then synchronized after PR #339
+merged as `7f3c8af187ecfa7ae783ea83d1311a5847e86d16`. The current snapshot
+includes source-only audits #338/#340, documentation/audit merges #333/#335/#337,
+PR #339's Boolean-contract documentation, and the updated owner-branch
+divergence figures. It changes no KUA capability or acceptance checkbox.
+Root issue #3 remains 67/75 checked (8 open); consumer issue #31 remains
+33/59 checked (26 open).
+
+
+## Explicit native wx Boolean flag contracts — PR #339 — 2026-12-26
+
+PR [#339](https://github.com/Uhrendoktor/kicad-unstable-api/pull/339)
+merged as
+[`7f3c8af187ecfa7ae783ea83d1311a5847e86d16`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/7f3c8af187ecfa7ae783ea83d1311a5847e86d16).
+It replaces generic Boolean wording with the exact native zero/nonzero mapping
+for seven public operations: window show, checkbox state, window enable, menu
+enable/check, AUI pane show and AUI perspective update. The regression checks
+each public parameter description against the corresponding adapter call and
+native method argument. Final-head PR run
+[#51869309819](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869309819)
+passed Ubuntu, Windows, macOS and Sway; push/Sway run
+[#51869303483](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869303483)
+passed. Post-merge main run
+[#51869523274](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869523274)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source KiCad smoke and
+standalone formatting were skipped for this docs/Python-test-only change. No
+KUA runtime, ABI layout or acceptance checkbox changed.
