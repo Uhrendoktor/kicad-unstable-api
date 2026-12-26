@@ -158,7 +158,7 @@ def _compile_command_inputs(arguments: Sequence[str], directory: Path) -> tuple[
 
 def _read_probe_metadata(cache_path: Path) -> dict[str, Any]:
     """Read typed wx metadata values exported as CMake cache entries."""
-    values = base.read_cmake_cache(cache_path)
+    values = base.read_cmake_cache(cache_path, require_compiler=False)
 
     def required(name: str) -> str:
         value = values.get(f"KUA_PROBE_{name}")
