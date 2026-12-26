@@ -11,6 +11,34 @@
  * subinterpreter. Each plugin gets a separate import root and module cache.
  *
  * @see experiments/embedded-python/src/plugin_runtime.cpp
+ *
+ * @page kua_embedded_python_runtime Embedded CPython plugin runtime experiment
+ * @brief Build and run the multi-plugin interpreter lifecycle acceptance test.
+ *
+ * The experiment compiles the existing C examples
+ * `examples/c/action-inventory/action_inventory.c` and
+ * `examples/c/schematic-sheet-paths/sheet_paths.c` with thin pybind11 entry
+ * points. Each resulting library exports both `KUA_GetExtension` and
+ * `PyInit_<module>`. The test opens each library through KUA's native module
+ * loader first, then imports the same library through CPython's
+ * `ExtensionFileLoader` in a separate own-GIL subinterpreter.
+ *
+ * Configure from the repository root:
+ * @code
+ * cmake -S experiments/embedded-python -B build/embedded-python -DCMAKE_BUILD_TYPE=Release
+ * cmake --build build/embedded-python --config Release --parallel
+ * ctest --test-dir build/embedded-python -C Release --output-on-failure
+ * @endcode
+ *
+ * Requirements: CPython 3.12+ embedding/development files, CMake 3.20+,
+ * C++17 and pybind11 3.1.0. If pybind11 3.1.0 is not installed, CMake fetches
+ * the pinned upstream tag. The experiment is independent of wxWidgets and
+ * KiCad's live-editor build configuration.
+ *
+ * Passing this test proves only the tested dual-entry-point examples, the
+ * isolated interpreter lifecycle, exception containment and concurrent
+ * native calls. It does not prove arbitrary third-party extension safety,
+ * Python package dependency installation or KUA live-editor lifecycle wiring.
  */
 
 #include <cstddef>
