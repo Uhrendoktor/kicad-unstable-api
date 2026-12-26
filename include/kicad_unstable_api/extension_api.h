@@ -1107,7 +1107,8 @@ typedef struct KUA_EditorApi
      * @param buffer Optional UTF-8 output buffer; NULL is allowed only with capacity zero.
      * @param capacity Buffer size in bytes including NUL.
      * @return Required UTF-8 byte length excluding NUL, zero for an out-of-range
-     * index or unavailable project settings, or -1 for invalid arguments/frame/thread.
+     * index or unavailable project settings (leaving a supplied buffer unchanged), or -1
+     * for invalid arguments/frame/thread.
      * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
      */
     int32_t (*ui_project_get_net_class_name)(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity);
