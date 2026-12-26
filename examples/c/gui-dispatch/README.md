@@ -1,3 +1,5 @@
+@page example_c_gui_dispatch GUI-thread dispatch (C11)
+
 # GUI-thread dispatch (C11)
 
 This small C11 extension demonstrates the `KUA_DispatchApi.post_to_gui`
