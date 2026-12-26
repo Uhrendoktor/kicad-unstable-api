@@ -27,19 +27,16 @@ static int32_t g_queue_result;
 static size_t g_queue_count;
 
 #define CHECK(condition)                                                                                               \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        if (!(condition))                                                                                              \
-        {                                                                                                              \
-            (void)fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                    \
-            return __LINE__;                                                                                          \
+    do {                                                                                                               \
+        if (!(condition)) {                                                                                            \
+            (void)fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                     \
+            return __LINE__;                                                                                           \
         }                                                                                                              \
     } while (0)
 
 static void test_log(int32_t level, const char* message)
 {
-    if (g_log_count < sizeof(g_logs) / sizeof(g_logs[0]))
-    {
+    if (g_log_count < sizeof(g_logs) / sizeof(g_logs[0])) {
         g_logs[g_log_count].level = level;
         (void)snprintf(g_logs[g_log_count].message, sizeof(g_logs[g_log_count].message), "%s", message ? message : "");
         ++g_log_count;
@@ -68,8 +65,7 @@ static void reset_harness(void)
 static int has_log(const char* fragment)
 {
     size_t i;
-    for (i = 0; i < g_log_count; ++i)
-    {
+    for (i = 0; i < g_log_count; ++i) {
         if (strstr(g_logs[i].message, fragment) != NULL)
             return 1;
     }
