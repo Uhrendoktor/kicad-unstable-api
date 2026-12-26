@@ -263,57 +263,6 @@ void plugin_runtime::load_plugin(std::string extension_id,
     m_plugins.emplace(std::move(extension_id), std::move(record));
 }
 
-std::string plugin_runtime::call_string(const std::string& extension_id, const std::string& function_name) const
-{
-    std::shared_lock lock(m_plugins_mutex);
-    plugin_record& plugin = require_plugin(extension_id);
-
-    py::subinterpreter_scoped_activate activate(plugin.interpreter);
-    try {
-        const py::module_ module = py::module_::import(plugin.python_module.c_str());
-        return module.attr(function_name.c_str())().cast<std::string>();
-    } catch (const py::error_already_set& error) {
-        const std::string message = exception_message(error);
-        throw std::runtime_error("Python call failed for plugin '" + extension_id + "." + function_name + "': " +
-                                 message);
-    }
-}
-
-std::int64_t plugin_runtime::call_integer(const std::string& extension_id,
-                                          const std::string& function_name) const
-{
-    std::shared_lock lock(m_plugins_mutex);
-    plugin_record& plugin = require_plugin(extension_id);
-
-    py::subinterpreter_scoped_activate activate(plugin.interpreter);
-    try {
-        const py::module_ module = py::module_::import(plugin.python_module.c_str());
-        return module.attr(function_name.c_str())().cast<std::int64_t>();
-    } catch (const py::error_already_set& error) {
-        const std::string message = exception_message(error);
-        throw std::runtime_error("Python call failed for plugin '" + extension_id + "." + function_name + "': " +
-                                 message);
-    }
-}
-
-std::int64_t plugin_runtime::call_integer(const std::string& extension_id,
-                                          const std::string& function_name,
-                                          std::int64_t value) const
-{
-    std::shared_lock lock(m_plugins_mutex);
-    plugin_record& plugin = require_plugin(extension_id);
-
-    py::subinterpreter_scoped_activate activate(plugin.interpreter);
-    try {
-        const py::module_ module = py::module_::import(plugin.python_module.c_str());
-        return module.attr(function_name.c_str())(value).cast<std::int64_t>();
-    } catch (const py::error_already_set& error) {
-        const std::string message = exception_message(error);
-        throw std::runtime_error("Python call failed for plugin '" + extension_id + "." + function_name + "': " +
-                                 message);
-    }
-}
-
 void plugin_runtime::unload_plugin(const std::string& extension_id)
 {
     require_owner_thread("unload_plugin");
