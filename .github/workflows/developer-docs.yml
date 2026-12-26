@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: plugin-developer-docs-${{ github.ref }}
+  group: plugin-developer-docs-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -52,11 +52,20 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
 
-      - name: Install Doxygen
+      - name: Install Doxygen and Graphviz
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends doxygen
+          sudo apt-get install -y --no-install-recommends doxygen graphviz
           doxygen --version
+          dot -V
+
+      - name: Check out pinned m.css renderer
+        uses: actions/checkout@v4
+        with:
+          repository: mosra/m.css
+          ref: 0a460a7a9973a41db48f735e7b49e4da9a876325
+          path: build/m.css
+          persist-credentials: false
 
       - name: Install documentation dependencies
         run: python -m pip install -r docs/requirements.txt
@@ -66,35 +75,29 @@ jobs:
           python tools/validate_public_api_docs.py
           PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
 
-      - name: Generate Doxygen HTML
+      - name: Generate the m.css documentation site
+        run: python build/m.css/documentation/doxygen.py docs/mcss.conf.py --debug
+
+      - name: Verify generated developer site pages and symbol search
+        shell: bash
         run: |
-          mkdir -p build/docs
-          doxygen docs/Doxyfile
+          set -euo pipefail
+          site="build/plugin-docs/html"
+          test -s "$site/index.html"
+          test -s "$site/pages.html"
+          test -s "$site/files.html"
+          test -s "$site/extension__api_8h.html"
+          test -s "$site/plugin__metadata_8h.html"
+          test -s "$site/kua_8hpp.html"
+          grep -q "ui_selection_observe" "$site/extension__api_8h.html"
+          grep -q "KUA_DEFINE_PLUGIN" "$site/plugin__metadata_8h.html"
+          grep -q "borrowed_wx_window" "$site/kua_8hpp.html"
+          find "$site" -maxdepth 1 -name 'searchdata*.js' -print -quit | grep -q .
 
-      - name: Build strict Sphinx site
-        run: sphinx-build -c docs -b html -W --keep-going . build/docs/html
-
-      - name: Include generated Doxygen reference
-        run: |
-          mkdir -p build/docs/html/doxygen
-          cp -a build/docs/doxygen/html/. build/docs/html/doxygen/
-
-      - name: Verify generated developer site pages
-        run: |
-          test -s build/docs/html/index.html
-          test -s build/docs/html/docs/api/generated-c-abi.html
-          test -s build/docs/html/docs/api/generated-plugin-metadata.html
-          test -s build/docs/html/docs/api/generated-cpp-sdk.html
-          test -s build/docs/html/doxygen/index.html
-          test -s build/docs/html/doxygen/extension__api_8h.html
-          test -s build/docs/html/doxygen/plugin__metadata_8h.html
-          test -s build/docs/html/doxygen/kua_8hpp.html
-          test -s build/docs/html/examples/README.html
-
-      - name: Upload developer documentation site
+      - name: Upload plugin developer documentation
         uses: actions/upload-artifact@v4
         with:
           name: kua-plugin-developer-docs
-          path: build/docs/html/
+          path: build/plugin-docs/html/
           if-no-files-found: error
           retention-days: 14
