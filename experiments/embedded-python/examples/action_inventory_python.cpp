@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
+#include <string>
 
 namespace py = pybind11;
 
@@ -21,7 +22,11 @@ PYBIND11_MODULE(kua_action_inventory, module, py::multiple_interpreters::per_int
 
     module.def("plugin_id", []() { return "org.kicad-unstable-api.action-inventory"; });
     module.def("native_api_family", []() { return "native action descriptors"; });
-    module.def("native_operation", [](std::int64_t value) { return value + 17; });
+    module.def("native_operation", [](std::int64_t value, std::int64_t offset) { return value + offset; });
+    module.def("format_value", [](const std::string& prefix, std::int64_t value) {
+        return prefix + ":" + std::to_string(value);
+    });
+    module.def("set_counter", [counter](std::int64_t value) { *counter = value; });
     module.def("next_counter", [counter]() { return ++(*counter); });
     module.def("raise_error", []() -> std::int64_t {
         throw std::runtime_error("expected action-inventory example exception");
