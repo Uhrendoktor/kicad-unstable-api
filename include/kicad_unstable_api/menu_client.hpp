@@ -19,6 +19,31 @@
 #include <cstdint>
 #include <optional>
 
+/**
+ * @page kua_cpp_menu_client C++ Menu capability client
+ * @brief Typed wrappers for KUA-owned menu items and their native state.
+ *
+ * The menu client borrows the existing ABI-v1 `KUA_MenusApi` table. It adds
+ * no ownership or lifecycle independent of the host. Menu handles remain
+ * editor-scoped and every native call retains the host's stale-handle,
+ * editor-context and GUI-thread validation.
+ *
+ * Item-count queries return an optional count, where an empty menu is a
+ * successful count of zero. Item enabled/checked queries distinguish a
+ * false state from an invalid/missing item through `std::optional<bool>`.
+ * Operations documented as 1/0/-1 preserve those meanings in
+ * `menu_operation_result`; strict 1/-1 operations map every non-1 result
+ * to `error`.
+ *
+ * Label input strings are consumed during the call. Label output uses a
+ * caller-owned, non-empty buffer, writes a NUL-terminated UTF-8 string and
+ * truncates to fit; these functions do not provide a length-query form.
+ *
+ * @see KUA_MenusApi
+ * @see kua::menu_client
+ * @see kua::menu_operation_result
+ */
+
 namespace kua
 {
 
@@ -128,6 +153,232 @@ class menu_client final
 
         return detail::map_menu_operation_result(
             m_menus->ui_menu_append(menu.value(), command_id, label, help, static_cast<std::uint32_t>(kind)));
+    }
+
+    /**
+     * @brief Return the number of items in a native menu.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @return The item count, including separators; std::nullopt when the
+     * capability/function/handle is unavailable, the native count is invalid,
+     * or the host rejects the call.
+     * @details Zero is a valid count for an empty menu. The count is a
+     * synchronous snapshot and may change after this call.
+     * @see KUA_MenusApi::ui_menu_get_item_count
+     */
+    [[nodiscard]] std::optional<std::uint32_t> item_count(menu_handle menu) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_get_item_count || !menu)
+            return std::nullopt;
+
+        const std::int32_t count = m_menus->ui_menu_get_item_count(menu.value());
+        if (count < 0)
+            return std::nullopt;
+
+        return static_cast<std::uint32_t>(count);
+    }
+
+    /**
+     * @brief Append a separator to a native menu.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @return applied when the native append succeeds, not_applied when
+     * wxMenu::AppendSeparator() returns false, or error when the menu/function
+     * is unavailable or the host rejects the call.
+     * @see KUA_MenusApi::ui_menu_append_separator
+     */
+    [[nodiscard]] menu_operation_result append_separator(menu_handle menu) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_append_separator || !menu)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(m_menus->ui_menu_append_separator(menu.value()));
+    }
+
+    /**
+     * @brief Insert a normal, check or radio item at a zero-based menu index.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param index Insertion index in the current menu; index equal to the item
+     * count appends the item.
+     * @param command_id Command identifier assigned to the inserted item.
+     * @param label NUL-terminated UTF-8 label; must not be null.
+     * @param help Optional NUL-terminated UTF-8 help text; may be null.
+     * @param kind Supported normal, check or radio menu-item kind.
+     * @return applied on success, not_applied when the native Insert operation
+     * declines the item, or error when arguments, function or handle are
+     * invalid or the host rejects the call.
+     * @details Input strings are consumed during the call and are not retained.
+     * @see KUA_MenusApi::ui_menu_insert
+     */
+    [[nodiscard]] menu_operation_result insert_item(menu_handle menu, std::uint32_t index, std::int32_t command_id,
+                                                    const char* label, const char* help,
+                                                    menu_item_kind kind) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_insert || !menu || !label)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(
+            m_menus->ui_menu_insert(menu.value(), index, command_id, label, help, static_cast<std::uint32_t>(kind)));
+    }
+
+    /**
+     * @brief Insert a separator at a zero-based menu index.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param index Insertion index in the current menu; index equal to the item
+     * count appends the separator.
+     * @return applied on success, not_applied when wxMenu::InsertSeparator()
+     * returns false, or error for an invalid index, handle, function or host
+     * rejection.
+     * @see KUA_MenusApi::ui_menu_insert_separator
+     */
+    [[nodiscard]] menu_operation_result insert_separator(menu_handle menu, std::uint32_t index) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_insert_separator || !menu)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(m_menus->ui_menu_insert_separator(menu.value(), index));
+    }
+
+    /**
+     * @brief Enable or disable an existing menu item by command identifier.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param command_id Identifier of an existing item in this menu.
+     * @param enabled True to enable the item; false to disable it.
+     * @return applied only when the host returns 1; error when the operation
+     * or handle is unavailable, the item is missing, or the host rejects it.
+     * The native operation uses 1/-1 and does not use 0.
+     * @see KUA_MenusApi::ui_menu_enable
+     */
+    [[nodiscard]] menu_operation_result enable_item(menu_handle menu, std::int32_t command_id,
+                                                    bool enabled) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_enable || !menu)
+            return menu_operation_result::error;
+
+        return m_menus->ui_menu_enable(menu.value(), command_id, enabled ? 1 : 0) == 1 ? menu_operation_result::applied
+                                                                                       : menu_operation_result::error;
+    }
+
+    /**
+     * @brief Set the checked state of an existing checkable menu item.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param command_id Identifier of an existing checkable item in this menu.
+     * @param checked True to check the item; false to clear it.
+     * @return applied when the requested checked state is reached, not_applied
+     * when the native result is zero, or error when the item/handle/function is
+     * invalid or the host rejects the call.
+     * @see KUA_MenusApi::ui_menu_check
+     */
+    [[nodiscard]] menu_operation_result check_item(menu_handle menu, std::int32_t command_id,
+                                                   bool checked) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_check || !menu)
+            return menu_operation_result::error;
+
+        return detail::map_menu_operation_result(m_menus->ui_menu_check(menu.value(), command_id, checked ? 1 : 0));
+    }
+
+    /**
+     * @brief Query whether an existing menu item is enabled.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param command_id Identifier of an existing item in this menu.
+     * @return True when enabled, false when disabled, or std::nullopt when
+     * the table/function/handle is unavailable, the item is absent, or the
+     * host reports an error or unexpected status.
+     * @see KUA_MenusApi::ui_menu_is_enabled
+     */
+    [[nodiscard]] std::optional<bool> item_enabled(menu_handle menu, std::int32_t command_id) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_is_enabled || !menu)
+            return std::nullopt;
+
+        switch (m_menus->ui_menu_is_enabled(menu.value(), command_id)) {
+        case 1:
+            return true;
+        case 0:
+            return false;
+        default:
+            return std::nullopt;
+        }
+    }
+
+    /**
+     * @brief Query whether an existing checkable menu item is checked.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param command_id Identifier of an existing checkable item in this menu.
+     * @return True when checked, false when unchecked, or std::nullopt when
+     * the table/function/handle is unavailable, the item is absent or not
+     * checkable, or the host reports an error or unexpected status.
+     * @see KUA_MenusApi::ui_menu_is_checked
+     */
+    [[nodiscard]] std::optional<bool> item_checked(menu_handle menu, std::int32_t command_id) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_is_checked || !menu)
+            return std::nullopt;
+
+        switch (m_menus->ui_menu_is_checked(menu.value(), command_id)) {
+        case 1:
+            return true;
+        case 0:
+            return false;
+        default:
+            return std::nullopt;
+        }
+    }
+
+    /**
+     * @brief Change an existing menu item's label by command identifier.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param command_id Identifier of an existing item in this menu.
+     * @param label NUL-terminated UTF-8 label; must not be null and is
+     * consumed during the call.
+     * @return applied only when the host returns 1; error when the operation
+     * or handle is unavailable, the item is missing, or the host rejects it.
+     * The native operation uses 1/-1 and does not use 0.
+     * @see KUA_MenusApi::ui_menu_set_label
+     */
+    [[nodiscard]] menu_operation_result set_item_label(menu_handle menu, std::int32_t command_id,
+                                                       const char* label) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_set_label || !menu || !label)
+            return menu_operation_result::error;
+
+        return m_menus->ui_menu_set_label(menu.value(), command_id, label) == 1 ? menu_operation_result::applied
+                                                                                : menu_operation_result::error;
+    }
+
+    /**
+     * @brief Copy an existing menu item's label into a bounded UTF-8 buffer.
+     *
+     * @param menu Live editor-scoped KUA menu handle.
+     * @param command_id Identifier of an existing item in this menu.
+     * @param buffer Caller-owned output buffer; it must not be null.
+     * @param capacity Buffer size in bytes including the terminating NUL; it
+     * must be nonzero.
+     * @return applied when the host writes the NUL-terminated label (possibly
+     * truncated); error when the table/function/handle/buffer is unavailable
+     * or the host rejects the call. The native operation uses 1/-1 and has no
+     * length-query form.
+     * @details The host validates the item and GUI-thread context. The caller
+     * retains ownership of the buffer.
+     * @see KUA_MenusApi::ui_menu_get_label
+     */
+    [[nodiscard]] menu_operation_result get_item_label(menu_handle menu, std::int32_t command_id, char* buffer,
+                                                       std::uint32_t capacity) const noexcept
+    {
+        if (!m_menus || !m_menus->ui_menu_get_label || !menu || !buffer || capacity == 0)
+            return menu_operation_result::error;
+
+        return m_menus->ui_menu_get_label(menu.value(), command_id, buffer, capacity) == 1
+                   ? menu_operation_result::applied
+                   : menu_operation_result::error;
     }
 
     /**
