@@ -1,6 +1,6 @@
-# Doxygen configuration for the KUA plugin developer documentation site.
+# Doxygen configuration for the KUA source-comment API reference.
+# Every page in the generated site comes from Doxygen comments in public headers.
 # Run from the repository root: doxygen docs/Doxyfile
-# The docs workflow checks out the pinned Doxygen Awesome theme into build/doxygen-awesome.
 
 PROJECT_NAME           = "KiCad Unstable API"
 PROJECT_BRIEF          = "Native extension API for KiCad"
@@ -8,42 +8,17 @@ OUTPUT_DIRECTORY       = build/docs
 CREATE_SUBDIRS         = NO
 OUTPUT_LANGUAGE        = English
 
-INPUT                  = docs/index.md \
-                         docs/api/README.md \
-                         docs/api/reference.md \
-                         docs/api/capability-groups.md \
-                         docs/api/typed-handles.md \
-                         docs/api/properties-client.md \
-                         docs/api/menu-client.md \
-                         docs/api/window-client.md \
-                         docs/api/aui-client.md \
-                         docs/api/gui-callback-adapter.md \
-                         docs/api/python-plugin-bootstrap.md \
-                         docs/platform-loader.md \
-                         docs/adr/0001-c11-capability-abi-native-cpp-sdk.md \
-                         examples \
-                         include/kicad_unstable_api/extension_api.h \
-                         include/kicad_unstable_api/plugin_metadata.h \
-                         include/kicad_unstable_api/kua.hpp \
-                         include/kicad_unstable_api/typed_handles.hpp \
-                         include/kicad_unstable_api/properties_client.hpp \
-                         include/kicad_unstable_api/window_client.hpp \
-                         include/kicad_unstable_api/menu_client.hpp \
-                         include/kicad_unstable_api/aui_client.hpp \
-                         include/kicad_unstable_api/gui_callback_adapter.hpp
+INPUT                  = include/kicad_unstable_api
 INPUT_ENCODING         = UTF-8
-FILE_PATTERNS          = *.h *.hpp *.md
+FILE_PATTERNS          = *.h *.hpp
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */.git/* */build/*
 
-EXAMPLE_PATH           = examples
+EXAMPLE_PATH           = examples tests/native
 EXAMPLE_RECURSIVE      = YES
 EXAMPLE_PATTERNS       = *.c *.cpp *.h *.hpp
 
 EXTENSION_MAPPING      = h=C hpp=C++
-MARKDOWN_SUPPORT       = YES
-AUTOLINK_SUPPORT       = YES
-USE_MDFILE_AS_MAINPAGE = docs/index.md
 
 GENERATE_HTML          = YES
 HTML_OUTPUT            = html
@@ -60,6 +35,9 @@ FULL_SIDEBAR           = NO
 SEARCHENGINE           = YES
 SERVER_BASED_SEARCH    = NO
 
+# Keep documented public declarations and make the declaration/member indexes
+# visible. The documentation validators separately reject undocumented public
+# C ABI and C++ SDK declarations.
 EXTRACT_ALL            = YES
 EXTRACT_PRIVATE        = NO
 EXTRACT_STATIC         = YES
@@ -75,6 +53,14 @@ VERBATIM_HEADERS       = YES
 REFERENCED_BY_RELATION = YES
 REFERENCES_RELATION    = YES
 BUILTIN_STL_SUPPORT    = YES
+BRIEF_MEMBER_DESC      = YES
+REPEAT_BRIEF           = YES
+ALWAYS_DETAILED_SEC    = NO
+SORT_MEMBER_DOCS       = NO
+SORT_BRIEF_DOCS        = NO
+SORT_GROUP_NAMES       = NO
+INLINE_SIMPLE_STRUCTS  = NO
+SEPARATE_MEMBER_PAGES  = NO
 
 ENABLE_PREPROCESSING   = YES
 MACRO_EXPANSION        = NO
@@ -89,6 +75,8 @@ COLLABORATION_GRAPH    = YES
 GROUP_GRAPHS           = YES
 UML_LOOK               = YES
 INTERACTIVE_SVG        = NO
+DOT_GRAPH_MAX_NODES    = 50
+MAX_DOT_GRAPH_DEPTH    = 3
 
 WARNINGS               = YES
 WARN_IF_DOC_ERROR      = YES
@@ -99,10 +87,5 @@ WARN_LOGFILE           = build/docs/doxygen-warnings.log
 
 QUIET                  = NO
 FULL_PATH_NAMES        = NO
-STRIP_FROM_PATH        = include docs examples
+STRIP_FROM_PATH        = include
 TAB_SIZE               = 4
-SORT_MEMBER_DOCS       = NO
-SORT_BRIEF_DOCS        = NO
-SORT_GROUP_NAMES       = NO
-INLINE_SIMPLE_STRUCTS   = NO
-SEPARATE_MEMBER_PAGES   = NO
