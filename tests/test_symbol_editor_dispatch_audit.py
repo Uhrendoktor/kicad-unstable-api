@@ -139,5 +139,52 @@ class SymbolEditorDispatchAuditTests(unittest.TestCase):
                 self.assertIn(f"/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/{path}", current)
 
 
+    def test_latest_2026_master_reverification_preserves_symbol_editor_boundary(self) -> None:
+        current = self.document.split(
+            "## 10. Latest upstream-master re-verification — 1ed62b5 (2026-12-26)", 1
+        )[1]
+
+        for phrase in (
+            "1ed62b5336bb1915348f6e3bf1c2b564a0921b46",
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "18 commits / 37 changed paths",
+            "eeschema_jobs_handler.cpp",
+            "CLI schematic-loading path",
+            "eeschema/sch_sheet.cpp",
+            "exact pin/no-connect position",
+            "eeschema/symbol_editor/symbol_edit_frame.cpp",
+            "eeschema/api/api_handler_symbol.cpp",
+            "api/proto/common/commands/editor_commands.proto",
+            "include/api/api_server.h",
+            "common/api/api_server.cpp",
+            "IFACE::HandleApiRequest()",
+            "FRAME_SCH_SYMBOL_EDITOR",
+            "m_openSymbolHandler",
+            "explicit target Symbol Editor/player identity",
+            "No KUA ABI/runtime",
+            "does not close the root #3 / consumer #31 Symbol Editor dispatch gate",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+    def test_2026_current_master_symbol_dispatch_source_links_use_1ed62b5(self) -> None:
+        current = self.document.split(
+            "## 10. Latest upstream-master re-verification — 1ed62b5 (2026-12-26)", 1
+        )[1]
+
+        for path in (
+            "eeschema/symbol_editor/symbol_edit_frame.cpp#L415-L441",
+            "eeschema/api/api_handler_symbol.cpp#L56-L74",
+            "eeschema/api/api_handler_symbol.cpp#L207-L374",
+            "eeschema/eeschema.cpp#L1545-L1558",
+            "api/proto/common/commands/editor_commands.proto#L39-L44",
+            "include/api/api_server.h#L72-L160",
+            "common/api/api_server.cpp#L254-L373",
+            "common/kiway.cpp#L860-L866",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(f"/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/{path}", current)
+
+
 if __name__ == "__main__":
     unittest.main()
