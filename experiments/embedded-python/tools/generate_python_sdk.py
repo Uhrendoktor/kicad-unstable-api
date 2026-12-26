@@ -49,6 +49,7 @@ def generate(header: Path) -> tuple[str, str]:
     # The source header's @file tag belongs to C++ Doxygen only; do not copy it
     # into the generated Python module stub, which Doxygen parses as a separate file.
     options.comments_replacements.add_first_replacement(r"(?m)^\s*@file\s+.*$", "")
+    options.comments_replacements.add_first_replacement(r"(?m)^\s*#\s*#(?:ifndef|endif)\b.*$", "")
     options.comments_replacements.add_first_replacement(r"(?m)^\s*@brief\s*", "")
     options.comments_replacements.add_first_replacement(r"(?m)^\s*@param\s+(\w+)\s*", r"Args: \1 — ")
     options.comments_replacements.add_first_replacement(r"(?m)^\s*@return\s*", "Returns: ")
