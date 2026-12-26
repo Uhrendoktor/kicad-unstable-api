@@ -3,15 +3,14 @@
  *
  * @brief Frame the current selection without changing selection or document state.
  * 
- * The extension adds a native menu command that resolves selected-item
- * identities and fits their combined bounds into the GAL viewport through
+ * The extension adds a menu command that resolves selected-item identities
+ * and fits their combined bounds into the GAL viewport through
  * KUA_EditorApi::ui_document_focus_items.
  * 
- * This is a view-only navigation operation. It does not change selected flags,
- * document contents, sheet state, modified state or undo history.
+ * This is view-only navigation. It does not change selected flags, document
+ * contents, sheet state, modified state or undo history.
  * 
  * @see KUA_EditorApi
- * @see KUA_HostApi::editor
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 
