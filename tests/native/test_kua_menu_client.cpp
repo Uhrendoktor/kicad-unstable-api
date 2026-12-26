@@ -212,7 +212,7 @@ void fake_callback(void* user_data) { g_last_user_data = user_data; }
 
 int fail_check(int code) noexcept
 {
-    std::fprintf(stderr, "menu client test failed at check %d\\n", code);
+    std::fprintf(stderr, "menu client test failed at check %d\n", code);
     return code;
 }
 } // namespace
