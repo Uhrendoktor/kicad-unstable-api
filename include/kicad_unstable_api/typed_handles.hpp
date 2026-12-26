@@ -73,14 +73,12 @@ template <typename Tag> class opaque_handle final
 
 namespace detail
 {
-struct editor_frame_handle_tag;
 struct window_handle_tag;
 struct sizer_handle_tag;
 struct menu_bar_handle_tag;
 struct menu_handle_tag;
 struct menu_binding_token_tag;
 struct aui_manager_handle_tag;
-struct properties_panel_handle_tag;
 struct property_grid_handle_tag;
 struct overlay_handle_tag;
 struct window_observer_token_tag;
@@ -89,11 +87,11 @@ struct canvas_input_subscription_token_tag;
 struct property_grid_event_binding_token_tag;
 } // namespace detail
 
-/** @brief Handle identifying one live primary editor frame; invalidated with that frame. */
-using editor_frame_handle = opaque_handle<detail::editor_frame_handle_tag>;
-
 /** @brief Handle identifying a host-tracked wxWindow, including editor-owned parents. */
 using window_handle = opaque_handle<detail::window_handle_tag>;
+
+/** @brief Semantic alias for the primary editor root window token in KUA_EditorContext. */
+using editor_frame_handle = window_handle;
 
 /** @brief Handle identifying a detached or window-owned wxSizer. */
 using sizer_handle = opaque_handle<detail::sizer_handle_tag>;
@@ -110,8 +108,8 @@ using menu_binding_token = opaque_handle<detail::menu_binding_token_tag>;
 /** @brief Handle identifying one native wxAuiManager. */
 using aui_manager_handle = opaque_handle<detail::aui_manager_handle_tag>;
 
-/** @brief Handle identifying the native Properties side panel. */
-using properties_panel_handle = opaque_handle<detail::properties_panel_handle_tag>;
+/** @brief Semantic alias for the Properties panel, which is registered in the native window-handle domain. */
+using properties_panel_handle = window_handle;
 
 /** @brief Handle identifying the native wxPropertyGrid within a Properties panel. */
 using property_grid_handle = opaque_handle<detail::property_grid_handle_tag>;
