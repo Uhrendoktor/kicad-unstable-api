@@ -9,7 +9,7 @@
  * does not own the host table, native frame or native menus, dispatch to the
  * GUI thread, or bypass the host's stale-handle and editor checks.
  *
- * @see docs/api/menu-client.md
+ * @see KUA_MenusApi
  * @example tests/native/test_kua_menu_client.cpp
  */
 
@@ -63,6 +63,7 @@ namespace detail
 
 /**
  * @brief Non-owning convenience client for KUA's native menu capability.
+ * @ingroup kua_cpp_sdk
  *
  * @details The client borrows the immutable KUA_MenusApi table from a v1
  * KUA_HostApi. The host descriptor and capability table must remain valid
