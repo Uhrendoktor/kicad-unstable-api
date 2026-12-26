@@ -48,8 +48,8 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
         self.assertEqual(
             inventory,
             {
-                "structs": 16,
-                "data_fields": 94,
+                "structs": 17,
+                "data_fields": 104,
                 "named_enums": 16,
                 "anonymous_enums": 1,
                 "enum_values": 98,
