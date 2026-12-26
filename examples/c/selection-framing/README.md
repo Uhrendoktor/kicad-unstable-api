@@ -1,3 +1,5 @@
+@page example_c_selection_framing C11 selection framing example
+
 # C11 selection framing example
 
 This C11 extension adds a **KUA View → Frame selected items** menu command to
