@@ -18,7 +18,7 @@ All methods remain subject to the KUA GUI-thread and editor-context rules. The c
 | --- | --- | --- |
 | `create_overlay(frame)` | `overlay_create` | Returns an optional editor-scoped overlay token. |
 | `destroy_overlay/clear_overlay` | `overlay_destroy/overlay_clear` | Explicit release or geometry clear. |
-| `set_style/line/circle/rectangle/segment/arc` | `overlay_set_style/overlay_line/overlay_circle/overlay_rectangle/overlay_segment/overlay_arc` | Validates finite coordinates, normalized RGBA channels and non-negative dimensions/angles before forwarding. Segment width and circle/arc radius use IU; arc angles use degrees. |
+| `set_style/line/circle/rectangle/segment/arc/bitmap_text` | `overlay_set_style/overlay_line/overlay_circle/overlay_rectangle/overlay_segment/overlay_arc/overlay_bitmap_text` | Validates finite coordinates, normalized RGBA channels and non-negative dimensions/angles before forwarding. Segment width and circle/arc radius use IU; arc angles use degrees. Bitmap text is synchronously consumed, limited to 4096 UTF-8 bytes, and requires positive glyph dimensions. |
 | `polygon(points)` / `polyline(points)` | `overlay_polygon/overlay_polyline` | Copies typed `world_point` values into a synchronous interleaved coordinate array; polygon accepts 3–4096 points and polyline 2–4096 points. |
 | `view_to_world/view_to_screen` | `ui_view_to_world/ui_view_to_screen` | Returns an optional copied point; no native pointer or output buffer escapes. |
 | `view_scale/view_center/screen_size/viewport` | `ui_view_get_*` | Returns optional copied view state. Zero screen dimensions remain valid. |
