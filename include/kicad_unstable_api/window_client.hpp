@@ -204,7 +204,7 @@ class window_client final
      * @return applied when the host returns 1; error when the capability/function/handle is invalid or the host rejects
      * the call. The native operation uses 1/-1 and does not use 0.
      * @details This forwards the existing KUA focus operation. It does not activate a different editor or bypass the
-     * host's editor-context checks.
+     * host's editor-context checks. The host still enforces its GUI-thread requirement.
      * @see KUA_WindowsApi::ui_window_set_focus
      */
     [[nodiscard]] window_operation_result set_focus(window_handle window) const noexcept
