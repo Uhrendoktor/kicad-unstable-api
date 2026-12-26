@@ -2451,8 +2451,11 @@ No root, consumer or SDK acceptance checkbox is advanced by this refresh.
 
 
 
-## Supervisor continuation — current main 7512c94 (2026-12-26)
+## Supervisor continuation — current main 4d587a0 (2026-12-26)
 
+Current main is
+`4d587a07087bcdde96ac76c1929165ad6b3ed0fd`, following the #466 Dispatch
+client merge at `7512c943` and the #470 capability-catalogue update.
 This section supersedes earlier current-queue snapshots for the mainline
 head shown above. Historical PR heads and check identifiers remain evidence
 only for the revisions they actually validated.
@@ -2498,14 +2501,16 @@ only for the revisions they actually validated.
   strict Doxygen generation with warnings-as-errors, generated-page
   assertions and artifact upload
   [#17923675339](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976807519/artifacts/17923675339).
-- The main Native run after #466,
+- The first main Native push after #466,
   [#51977311503](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977311503),
-  was cancelled; its Windows lane did not finish. Do not treat this as a
-  green mainline Native matrix. The final PR-event matrix for #466 above is
-  green. The earlier post-#467 main Native run
-  [#51976807478](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976807478)
-  passed Ubuntu, Windows, macOS and Sway, but its exact-source job was
-  skipped by the documentation-only push path.
+  was cancelled on Windows. The subsequent main run on the current
+  `4d587a0` head,
+  [#51977440251](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977440251),
+  passed Ubuntu, Windows, macOS and Sway. Its exact-source KiCad job and
+  changed-C/C++ formatter job were skipped by path conditions; this is
+  portable/ABI validation, not a production-proxy live-editor pass. Later
+  push attempts were cancelled by newer main updates and are not counted.
+  The final PR-event matrix for #466 above is also green.
 
 ### Current owner-controlled implementation gates
 
