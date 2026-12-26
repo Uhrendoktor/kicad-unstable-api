@@ -377,6 +377,14 @@ int main()
     const std::vector<world_point> too_few_polyline{{1.0, 2.0}};
     if (client.polyline(*overlay, too_few_polyline) != graphics_operation_result::error)
         return 32;
+    const std::vector<world_point> bad_polyline{{1.0, 2.0},
+                                                {std::numeric_limits<double>::quiet_NaN(), 4.0}};
+    if (client.polyline(*overlay, bad_polyline) != graphics_operation_result::error)
+        return 36;
+    const std::vector<world_point> too_many_points(4097);
+    if (client.polygon(*overlay, too_many_points) != graphics_operation_result::error ||
+        client.polyline(*overlay, too_many_points) != graphics_operation_result::error)
+        return 37;
 
     g_result = 1;
     if (client.clear_overlay(*overlay) != graphics_operation_result::applied || g_last_handle != overlay_value ||
