@@ -190,7 +190,7 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
     # and lifecycle documentation suite; exclude its class body here.
     selection_class_start = code.find("class selection_subscription final")
     selection_class_end = (
-        code.find("\\n};", selection_class_start) + 3
+        code.find("\n};", selection_class_start) + 3
         if selection_class_start >= 0 else -1
     )
 
