@@ -66,6 +66,7 @@ jobs:
         run: |
           python tools/validate_public_api_docs.py
           PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
+          PYTHONPATH=. python tools/validate_cpp_typed_handles_docs.py
 
       - name: Generate styled HTML documentation
         shell: bash
