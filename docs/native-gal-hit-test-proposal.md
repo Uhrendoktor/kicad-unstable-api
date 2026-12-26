@@ -272,3 +272,14 @@ The preceding `c00f0ef` audit remains applicable: `CheckItemCollisions` and `DRC
 The latest upstream delta does not change the required KiCad-owned view helper. A supported service must still combine actual per-item visibility, layer visibility, clipping/viewport visibility and exact painter ordering, then return short-lived native candidates for KUA to copy into value-only identity and geometry outputs. KUA must not inspect private view storage or present geometric candidates as visible/topmost picks.
 
 This is source-only re-verification. It does not change the accepted production pin, KUA ABI/runtime, or the root #3 / consumer #31 hit-testing acceptance state. It does not claim that KUA has built or live-tested KiCad master `b720909`.
+
+## Current upstream-master re-verification — `1ed62b5` (2026-12-26)
+The previous GAL visibility/topmost audit ended at KiCad master `b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current upstream master is `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46) contains **18 commits / 37 changed paths**. Several changed schematic files implement group rotate/mirror/move and connection cleanup, and `eeschema/sch_sheet.cpp` tightens the match between sheet pins and no-connect markers. The remaining delta concerns local history, PADS/board import, connectivity/DRC, CLI symbol variants and related QA fixtures.
+
+None of the changed paths includes `common/view/view.cpp`, `include/view/view.h`, `include/view/view_item.h`, `common/gal/`, GAL rendering or painter-order code, Eeschema/PCB screen-point selection collectors, or the renderer's hidden-item/layer visibility path. The schematic group transformations operate on model selections and native edit tools; the no-connect fix is an exact model-coordinate match. Neither provides an authoritative visible-pixel or topmost-item query.
+
+The prior GAL boundary remains unchanged at `1ed62b5`: public `VIEW::Query()` still supplies geometric candidates, not a result filtered by each item's hidden state, clipping/viewport visibility and actual painter order. `CheckItemCollisions` remains model-space DRC geometry rather than screen-point hit testing. A KiCad-owned view helper is still required before KUA can promise exact visible/topmost identity.
+
+This is source-only re-verification. It adds no KUA GAL API, does not change the accepted production pin, and does not close root #3 / consumer #31 hit-testing acceptance. It does not claim an exact-source build or live-editor test against `1ed62b5`.
