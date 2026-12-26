@@ -6,12 +6,18 @@
 #include <kicad_unstable_api/plugin_metadata.h>
 #include <kicad_unstable_api/kua.hpp>
 
+#include <pybind11/pybind11.h>
+
 #include <wx/panel.h>
 #include <wx/weakref.h>
 #include <wx/window.h>
 
 #include <cstdint>
 #include <cstdio>
+#include <memory>
+#include <string>
+
+namespace py = pybind11;
 
 namespace
 {
@@ -403,3 +409,22 @@ void shutdown_extension()
 } // namespace
 
 KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, on_editor_reset, shutdown_extension);
+
+/**
+ * @brief Expose the selection-window example's native API identity to Python.
+ *
+ * The same module exports KUA_GetExtension for the native loader and
+ * PyInit_kua_cpp_selection_window_api for CPython. pybind11 creates independent
+ * module state for each isolated plugin interpreter.
+ *
+ * @example examples/cpp/selection-window-api/selection_window_api.cpp
+ */
+PYBIND11_MODULE(kua_cpp_selection_window_api, module, py::multiple_interpreters::per_interpreter_gil())
+{
+    auto counter = std::make_shared<std::uint64_t>(0);
+
+    module.def("plugin_id", []() { return "org.kicad-unstable-api.examples.cpp-selection-window-api"; });
+    module.def("native_api_family", []() { return "Eeschema selection and window"; });
+    module.def("native_operation", [](int value) { return value * 3; });
+    module.def("next_counter", [counter]() { return ++(*counter); });
+}
