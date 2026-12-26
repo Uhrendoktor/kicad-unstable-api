@@ -8,6 +8,22 @@ A `window_client` stores a non-owning pointer to the `KUA_WindowsApi` table borr
 
 All methods remain subject to the underlying C ABI's GUI-thread and editor-context rules. The client does not queue work, switch threads, resolve foreign windows, or bypass stale-handle validation. A nonzero `window_handle` is only a stored token, not proof of liveness.
 
+## Child-window snapshots
+
+`children(parent)` calls `ui_window_get_children` to enumerate the parent's
+current direct children. It returns an optional vector of copied
+`window_handle` values: a present empty vector is a valid zero-child snapshot,
+while `std::nullopt` indicates an invalid handle, unavailable function,
+wrong thread, malformed zero child token, or a snapshot that kept growing
+between the count and bounded-copy calls.
+
+The native client first queries the required count, then copies into storage
+sized for that count. If the reported count increases during the copy, the
+client resizes and retries once. If the count grows again, the operation fails
+rather than returning a truncated list. The handles are non-owning,
+editor-scoped tokens; each later use is revalidated by the host. Enumeration is
+synchronous and GUI-thread-only.
+
 ## Operations
 
 | C++ method | C ABI member | Result contract |

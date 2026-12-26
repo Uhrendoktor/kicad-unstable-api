@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace kua
 {
@@ -156,6 +157,57 @@ class window_client final
             return window_operation_result::error;
 
         return detail::map_window_operation_result(m_windows->ui_window_set_text(window.value(), text));
+    }
+
+    /**
+     * @brief Return a copied snapshot of the direct child windows of a live parent.
+     *
+     * @param parent Live editor-scoped parent window handle.
+     * @return A vector containing copied opaque child handles. An empty vector
+     * is a valid snapshot of a parent with zero direct children; std::nullopt
+     * indicates an invalid parent, unavailable capability, GUI-thread violation,
+     * malformed zero child token, or a child list that changed during both
+     * bounded snapshot attempts.
+     *
+     * @details GUI-thread-only. The host writes at most the supplied capacity.
+     * If the child count grows between the count and copy calls, the client
+     * retries once with the newly reported count and fails rather than silently
+     * returning a truncated snapshot if it grows again.
+     */
+    [[nodiscard]] std::optional<std::vector<window_handle>> children(window_handle parent) const
+    {
+        if (!m_windows || !m_windows->ui_window_get_children || !parent)
+            return std::nullopt;
+
+        auto required = m_windows->ui_window_get_children(parent.value(), nullptr, 0);
+        if (required < 0)
+            return std::nullopt;
+        if (required == 0)
+            return std::vector<window_handle>{};
+
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            std::vector<std::uint64_t> tokens(static_cast<std::size_t>(required));
+            const auto total = m_windows->ui_window_get_children(
+                parent.value(), tokens.data(), static_cast<std::uint32_t>(tokens.size()));
+            if (total < 0)
+                return std::nullopt;
+            if (static_cast<std::size_t>(total) > tokens.size()) {
+                required = total;
+                continue;
+            }
+
+            tokens.resize(static_cast<std::size_t>(total));
+            std::vector<window_handle> snapshot;
+            snapshot.reserve(tokens.size());
+            for (const auto token : tokens) {
+                if (token == 0)
+                    return std::nullopt;
+                snapshot.emplace_back(window_handle(token));
+            }
+            return snapshot;
+        }
+
+        return std::nullopt;
     }
 
   private:

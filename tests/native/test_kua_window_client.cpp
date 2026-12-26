@@ -1,6 +1,8 @@
 #include <kicad_unstable_api/window_client.hpp>
 
+#include <array>
 #include <cstdint>
+#include <vector>
 
 namespace
 {
@@ -19,6 +21,11 @@ std::uint32_t g_create_calls{};
 std::uint32_t g_show_calls{};
 std::uint32_t g_destroy_calls{};
 std::uint32_t g_text_calls{};
+std::array<std::uint64_t, 4> g_child_tokens{UINT64_C(0x301), UINT64_C(0x302), UINT64_C(0x303), UINT64_C(0x304)};
+std::vector<std::int32_t> g_child_count_sequence;
+std::uint32_t g_child_calls{};
+std::uint64_t g_child_parent{};
+bool g_child_write_zero_token{};
 
 std::uint64_t fake_create(std::uint64_t parent, std::uint32_t kind, std::int32_t id, const char* text,
                           std::int32_t style)
@@ -54,6 +61,27 @@ std::int32_t fake_set_text(std::uint64_t window, const char* text)
     g_last_text = text;
     return g_text_result;
 }
+std::int32_t fake_get_children(std::uint64_t parent, std::uint64_t* handles, std::uint32_t capacity)
+{
+    ++g_child_calls;
+    g_child_parent = parent;
+    if (parent != 7)
+        return -1;
+
+    const auto sequence_index = std::min<std::size_t>(g_child_calls - 1, g_child_count_sequence.size() - 1);
+    const auto count = g_child_count_sequence.empty() ? std::int32_t{0} : g_child_count_sequence[sequence_index];
+    if (count < 0)
+        return count;
+
+    if (handles) {
+        const auto copied = std::min<std::uint32_t>(static_cast<std::uint32_t>(count), capacity);
+        std::copy_n(g_child_tokens.begin(), copied, handles);
+        if (g_child_write_zero_token && copied > 0)
+            handles[0] = 0;
+    }
+    return count;
+}
+
 } // namespace
 
 int main()
@@ -68,6 +96,8 @@ int main()
     if (null_client.show(window_handle(1), true) != window_operation_result::error ||
         null_client.destroy(window_handle(1)) != window_operation_result::error)
         return 2;
+    if (null_client.children(window_handle(1)).has_value())
+        return 20;
 
     KUA_HostApi host{};
     KUA_WindowsApi windows{};
@@ -86,6 +116,7 @@ int main()
     windows.ui_window_show = fake_show;
     windows.ui_window_destroy = fake_destroy;
     windows.ui_window_set_text = fake_set_text;
+    windows.ui_window_get_children = fake_get_children;
 
     if (client.create(window_handle{}, 2, -1, "child", 0).has_value() || g_create_calls != 0)
         return 5;
@@ -136,6 +167,51 @@ int main()
         return 17;
     if (client.set_text(*child, nullptr) != window_operation_result::error || g_text_calls != 2)
         return 18;
+
+    // A valid parent with no direct children is different from an unavailable or
+    // invalid snapshot and returns an empty vector.
+    g_child_count_sequence = {0};
+    g_child_calls = 0;
+    const auto empty_children = client.children(window_handle(7));
+    if (!empty_children || !empty_children->empty() || g_child_calls != 2 || g_child_parent != 7)
+        return 21;
+
+    // The first native count query reports two children; the copy call sees the
+    // list grow to three, so the client retries with the larger capacity.
+    g_child_count_sequence = {2, 3, 3};
+    g_child_calls = 0;
+    const auto growing_children = client.children(window_handle(7));
+    if (!growing_children || growing_children->size() != 3 || g_child_calls != 3 ||
+        (*growing_children)[0].value() != g_child_tokens[0] ||
+        (*growing_children)[1].value() != g_child_tokens[1] ||
+        (*growing_children)[2].value() != g_child_tokens[2])
+        return 22;
+
+    // If the list grows on the retry as well, do not return a truncated snapshot.
+    g_child_count_sequence = {2, 3, 4};
+    g_child_calls = 0;
+    if (client.children(window_handle(7)).has_value() || g_child_calls != 3)
+        return 23;
+
+    // A zero token is never exposed as a child handle, even if the native host
+    // reports a successful positive count.
+    g_child_count_sequence = {1, 1};
+    g_child_calls = 0;
+    g_child_write_zero_token = true;
+    if (client.children(window_handle(7)).has_value())
+        return 24;
+    g_child_write_zero_token = false;
+
+    g_child_count_sequence = {-1};
+    g_child_calls = 0;
+    if (client.children(window_handle(7)).has_value())
+        return 25;
+    g_child_count_sequence = {1, 1};
+    g_child_calls = 0;
+    if (client.children(window_handle{}).has_value() || g_child_calls != 0)
+        return 26;
+    if (client.children(window_handle(8)).has_value())
+        return 27;
 
     host.abi_version = 0;
     window_client wrong_version(&host);
