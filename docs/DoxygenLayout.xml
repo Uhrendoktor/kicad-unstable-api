@@ -61,7 +61,6 @@
     <memberdecl>
       <nestednamespaces visible="yes" title="Nested namespaces"/>
       <classes visible="yes" title="Classes"/>
-      <structs visible="yes" title="Structs"/>
       <typedefs visible="yes" title="Type aliases"/>
       <enums visible="yes" title="Enumerations"/>
       <functions visible="yes" title="Functions"/>
@@ -82,7 +81,6 @@
     <includes visible="yes"/>
     <memberdecl>
       <classes visible="yes" title="Classes"/>
-      <structs visible="yes" title="Structs"/>
       <defines visible="yes" title="Macros"/>
       <typedefs visible="yes" title="Type aliases"/>
       <enums visible="yes" title="Enumerations"/>
