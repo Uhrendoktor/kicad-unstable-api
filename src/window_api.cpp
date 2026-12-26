@@ -1,4 +1,5 @@
 #include "window_api.h"
+#include "output_range_overlap.h"
 #include "utf8_buffer.h"
 
 #include "kicad_unstable_api/extension_api.h"
@@ -263,7 +264,7 @@ int32_t ui_window_set_size(uint64_t handle, int32_t width, int32_t height)
 
 int32_t ui_window_get_size(uint64_t handle, int32_t* width, int32_t* height)
 {
-    if (!width || !height)
+    if (!width || !height || detail::output_ranges_overlap(width, sizeof(*width), height, sizeof(*height)))
         return -1;
     wxWindow* window = find_window(handle);
     if (!window)
@@ -285,7 +286,7 @@ int32_t ui_window_set_position(uint64_t handle, int32_t x, int32_t y)
 
 int32_t ui_window_get_position(uint64_t handle, int32_t* x, int32_t* y)
 {
-    if (!x || !y)
+    if (!x || !y || detail::output_ranges_overlap(x, sizeof(*x), y, sizeof(*y)))
         return -1;
     wxWindow* window = find_window(handle);
     if (!window)
