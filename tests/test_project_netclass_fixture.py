@@ -18,6 +18,25 @@ class ProjectNetClassFixtureTests(unittest.TestCase):
         self.assertIn(r"short_name[1] == '\0'", source)
         self.assertNotIn(r"short_name[1] == '\\0'", source)
 
+    def test_out_of_range_name_query_preserves_the_truncated_buffer(self) -> None:
+        header = (ROOT / "include" / "kicad_unstable_api" / "extension_api.h").read_text(encoding="utf-8")
+        c_test = (ROOT / "tests" / "native" / "test_extension_api_c.c").read_text(encoding="utf-8")
+        live_smoke = (ROOT / "tests" / "native" / "real_smoke_document_view.cpp").read_text(encoding="utf-8")
+
+        self.assertIn("leaving a supplied buffer unchanged", header)
+        self.assertIn("truncated_name_before", c_test)
+        self.assertIn("memcmp(truncated_name, truncated_name_before", c_test)
+        self.assertIn("short_name_before_out_of_range", live_smoke)
+        self.assertIn("memcmp(short_name, short_name_before_out_of_range", live_smoke)
+
+    def test_example_guide_is_authored_in_the_compiled_source(self) -> None:
+        source = (ROOT / "examples" / "c" / "project-netclass-inspector" / "project_netclass_inspector.c").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("@page kua_project_netclass_inspector", source)
+        self.assertIn("The snapshot is intentionally not an effective-rule resolver", source)
+        self.assertNotIn("@example examples/c/project-netclass-inspector/project_netclass_inspector.c", source)
+
     def test_flat_eeschema_fixture_has_matching_project_basename(self) -> None:
         project = json.loads(FLAT_FIXTURE.read_text(encoding="utf-8"))
         self.assertEqual(project["meta"]["filename"], FLAT_FIXTURE.name)
