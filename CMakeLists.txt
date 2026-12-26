@@ -156,10 +156,16 @@ if(KUA_SMOKE_WITH_WX)
     add_subdirectory(examples/cpp)
 endif()
 
-add_test(NAME cpp_sdk_typed_handles COMMAND kua_typed_handles_test)
-add_test(NAME cpp_sdk_window_client COMMAND kua_window_client_test)
-add_test(NAME cpp_sdk_menu_client COMMAND kua_menu_client_test)
-add_test(NAME cpp_sdk_aui_client COMMAND kua_aui_client_test)
+# The exact-source KiCad job builds a deliberate subset of native test targets.
+# These header-only SDK tests remain in the full portable matrix, which uses
+# KUA_SMOKE_WITH_WX=OFF, but are not registered when that matrix target set is
+# not built by the exact-source job.
+if(NOT KUA_SMOKE_WITH_WX)
+    add_test(NAME cpp_sdk_typed_handles COMMAND kua_typed_handles_test)
+    add_test(NAME cpp_sdk_window_client COMMAND kua_window_client_test)
+    add_test(NAME cpp_sdk_menu_client COMMAND kua_menu_client_test)
+    add_test(NAME cpp_sdk_aui_client COMMAND kua_aui_client_test)
+endif()
 add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)
 add_test(NAME c_plugin_registration_macro COMMAND kua_plugin_macro_c_test)
 add_test(NAME cpp_plugin_registration_macro COMMAND kua_plugin_macro_cpp_test)
@@ -168,8 +174,10 @@ add_test(NAME extension_callback_exception_guard COMMAND kua_callback_guard_test
 add_test(NAME kiface_adapter_forwarding COMMAND kua_kiface_adapter_test)
 set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
 
-add_test(NAME output_range_overlap_boundary COMMAND kua_output_range_overlap_test)
-set_tests_properties(output_range_overlap_boundary PROPERTIES TIMEOUT 30)
+if(NOT KUA_SMOKE_WITH_WX)
+    add_test(NAME output_range_overlap_boundary COMMAND kua_output_range_overlap_test)
+    set_tests_properties(output_range_overlap_boundary PROPERTIES TIMEOUT 30)
+endif()
 
 add_test(NAME native_module_loader COMMAND kua_module_loader_test $<TARGET_FILE:kua_test_native_module>)
 set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
@@ -184,8 +192,10 @@ function(kua_add_c11_sample_lifecycle_test target sample_source sample_kind)
         ${sample_source})
     target_include_directories(${target} PRIVATE include tests/native/plugin_metadata)
     target_compile_definitions(${target} PRIVATE KUA_C11_SAMPLE_LIFECYCLE_KIND=${sample_kind})
-    add_test(NAME ${target} COMMAND ${target})
-    set_tests_properties(${target} PROPERTIES TIMEOUT 20)
+    if(NOT KUA_SMOKE_WITH_WX)
+        add_test(NAME ${target} COMMAND ${target})
+        set_tests_properties(${target} PROPERTIES TIMEOUT 20)
+    endif()
 endfunction()
 
 kua_add_c11_sample_lifecycle_test(
@@ -201,6 +211,10 @@ kua_add_c11_sample_lifecycle_test(
     examples/c/window-controls/window_controls.c
     3)
 
+# The exact-source configuration runs only the test targets that its build
+# command explicitly compiles. The portable matrix keeps the complete C11
+# lifecycle suite enabled with KUA_SMOKE_WITH_WX=OFF.
+if(NOT KUA_SMOKE_WITH_WX)
 # Exercise the actual AUI sample reset/frame-destroy/shutdown callbacks against
 # a fake host; the test includes the sample source to seed its private state.
 add_executable(kua_c11_aui_lifecycle_test tests/native/test_c11_aui_lifecycle.c)
@@ -247,6 +261,7 @@ add_executable(kua_c11_symbol_editor_open_test tests/native/test_c11_symbol_edit
 target_include_directories(kua_c11_symbol_editor_open_test PRIVATE include tests/native/plugin_metadata)
 add_test(NAME kua_c11_symbol_editor_open_test COMMAND kua_c11_symbol_editor_open_test)
 set_tests_properties(kua_c11_symbol_editor_open_test PROPERTIES TIMEOUT 20)
+endif()
 
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
