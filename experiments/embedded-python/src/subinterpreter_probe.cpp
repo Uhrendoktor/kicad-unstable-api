@@ -57,6 +57,12 @@ std::uint64_t g_aui_last_window{};
 std::uint64_t g_aui_last_manager{};
 std::uint32_t g_aui_last_index{};
 
+std::uint64_t g_menu_last_frame{};
+std::uint64_t g_menu_last_bar{};
+std::uint64_t g_menu_last_menu{};
+std::uint32_t g_menu_last_index{};
+std::int32_t g_menu_last_command{};
+
 void fake_core_log(std::int32_t level, const char* message)
 {
     std::lock_guard lock(g_log_mutex);
@@ -143,6 +149,136 @@ std::uint64_t fake_aui_get_pane_window(std::uint64_t manager, std::uint32_t inde
     if (manager == 9101 && index == 1)
         return 1102;
     return 0;
+}
+
+std::int32_t fake_copy_menu_text(const std::string& text, char* buffer, std::uint32_t capacity)
+{
+    if (!buffer || capacity == 0)
+        return -1;
+
+    const auto copied = std::min(text.size(), static_cast<std::size_t>(capacity - 1));
+    std::copy_n(text.data(), copied, buffer);
+    buffer[copied] = '\0';
+    return 1;
+}
+
+std::uint64_t fake_menu_bar_get(std::uint64_t frame)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return 0;
+
+    g_menu_last_frame = frame;
+    if (frame == 101)
+        return 8101;
+    if (frame == 202)
+        return 8202;
+    return 0;
+}
+
+std::int32_t fake_menu_bar_get_menu_count(std::uint64_t menu_bar)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    g_menu_last_bar = menu_bar;
+    if (menu_bar == 8101)
+        return 2;
+    if (menu_bar == 8202)
+        return 0;
+    return -1;
+}
+
+std::uint64_t fake_menu_bar_get_menu(std::uint64_t menu_bar, std::uint32_t index)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return 0;
+
+    g_menu_last_bar = menu_bar;
+    g_menu_last_index = index;
+    if (menu_bar == 8101 && index == 0)
+        return 8110;
+    if (menu_bar == 8101 && index == 1)
+        return 8120;
+    return 0;
+}
+
+std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer,
+                                     std::uint32_t capacity)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    g_menu_last_bar = menu_bar;
+    g_menu_last_index = index;
+    if (menu_bar != 8101)
+        return -1;
+    if (index == 0)
+        return fake_copy_menu_text("File", buffer, capacity);
+    if (index == 1)
+        return fake_copy_menu_text("Edit", buffer, capacity);
+    return -1;
+}
+
+std::int32_t fake_menu_get_item_count(std::uint64_t menu)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    g_menu_last_menu = menu;
+    if (menu == 8110)
+        return 3;
+    if (menu == 8120)
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_menu_get_label(std::uint64_t menu, std::int32_t command_id, char* buffer,
+                                 std::uint32_t capacity)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    g_menu_last_menu = menu;
+    g_menu_last_command = command_id;
+    if (menu != 8110)
+        return -1;
+    if (command_id == 42)
+        return fake_copy_menu_text("Open", buffer, capacity);
+    if (command_id == 43)
+        return fake_copy_menu_text("Save", buffer, capacity);
+    return -1;
+}
+
+std::int32_t fake_menu_is_enabled(std::uint64_t menu, std::int32_t command_id)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    g_menu_last_menu = menu;
+    g_menu_last_command = command_id;
+    if (menu != 8110)
+        return -1;
+    if (command_id == 42)
+        return 1;
+    if (command_id == 43)
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_menu_is_checked(std::uint64_t menu, std::int32_t command_id)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    g_menu_last_menu = menu;
+    g_menu_last_command = command_id;
+    if (menu != 8110)
+        return -1;
+    if (command_id == 42)
+        return 0;
+    if (command_id == 43)
+        return 1;
+    return -1;
 }
 
 std::string fake_document_path(std::uint64_t editor_frame)
@@ -293,6 +429,16 @@ void verify_example_plugins()
     docking_api.ui_aui_get_pane_count = &fake_aui_get_pane_count;
     docking_api.ui_aui_get_pane_window = &fake_aui_get_pane_window;
 
+    KUA_MenusApi menus_api{};
+    menus_api.ui_menu_bar_get = &fake_menu_bar_get;
+    menus_api.ui_menu_bar_get_menu_count = &fake_menu_bar_get_menu_count;
+    menus_api.ui_menu_bar_get_menu = &fake_menu_bar_get_menu;
+    menus_api.ui_menu_bar_get_label = &fake_menu_bar_get_label;
+    menus_api.ui_menu_get_item_count = &fake_menu_get_item_count;
+    menus_api.ui_menu_get_label = &fake_menu_get_label;
+    menus_api.ui_menu_is_enabled = &fake_menu_is_enabled;
+    menus_api.ui_menu_is_checked = &fake_menu_is_checked;
+
     KUA_HostApi action_host{};
     action_host.abi_version = KUA_EXTENSION_ABI_V1;
     action_host.host_build_tag = "embedded-python-sdk-action-host";
@@ -301,6 +447,7 @@ void verify_example_plugins()
     action_host.editor = &editor_api;
     action_host.windows = &windows_api;
     action_host.docking = &docking_api;
+    action_host.menus = &menus_api;
 
     KUA_HostApi sheet_host{};
     sheet_host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -310,6 +457,7 @@ void verify_example_plugins()
     sheet_host.editor = &editor_api;
     sheet_host.windows = &windows_api;
     sheet_host.docking = &docking_api;
+    sheet_host.menus = &menus_api;
 
     kua::embedded_python::plugin_runtime runtime;
 
@@ -369,7 +517,7 @@ void verify_example_plugins()
                                                                  std::string(KUA_PYTHON_SDK_STUB_PATH));
     const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "sdk_generated_surface_parity",
                                                                 std::string(KUA_PYTHON_SDK_STUB_PATH));
-    constexpr sdk_surface_counts kExpectedSurface{17, 29, 15, 16, 4};
+    constexpr sdk_surface_counts kExpectedSurface{25, 43, 25, 16, 4};
     require(action_surface == kExpectedSurface,
             "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(sheet_surface == kExpectedSurface,
@@ -390,6 +538,18 @@ void verify_example_plugins()
             "schematic-sheet-paths Python AUI client did not distinguish a valid zero-pane manager");
     require(g_aui_last_window == 202 && g_aui_last_manager == 9202 && g_aui_last_index == 99,
             "schematic-sheet-paths Python AUI client forwarded incorrect editor/manager/index values");
+
+    require(runtime.call<bool>(kActionPluginId, "sdk_menu_operations"),
+            "action-inventory Python menu snapshot fixture failed");
+    require(g_menu_last_frame == 101 && g_menu_last_bar == 8101 && g_menu_last_menu == 8110 &&
+                g_menu_last_index == 1 && g_menu_last_command == 99,
+            "action-inventory Python menu client did not forward frame, bar, menu, index or command ID values");
+
+    require(runtime.call<bool>(kSheetPluginId, "sdk_menu_operations"),
+            "schematic-sheet-paths Python menu snapshot fixture failed");
+    require(g_menu_last_frame == 202 && g_menu_last_bar == 8202 && g_menu_last_menu == 0 &&
+                g_menu_last_index == 0,
+            "schematic-sheet-paths Python menu client did not preserve the empty menu-bar snapshot");
 
     using sdk_window_result = std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t,
                                          std::int32_t, std::int32_t, bool>;
@@ -531,6 +691,8 @@ void verify_example_plugins()
                         "Python selection client failed to preserve off-GUI-thread rejection");
                 require(runtime.call<bool>(kActionPluginId, "sdk_aui_thread_guard"),
                         "Python AUI client failed to preserve off-GUI-thread rejection");
+                require(runtime.call<bool>(kActionPluginId, "sdk_menu_thread_guard"),
+                        "Python menu client failed to preserve off-GUI-thread rejection");
                 const auto selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
                 if (selection.status != -1 || selection.has_item)
                     throw std::runtime_error("Python selection identity did not preserve off-GUI-thread rejection");
@@ -549,6 +711,8 @@ void verify_example_plugins()
                         "sheet Python editor client failed to preserve off-GUI-thread rejection");
                 require(runtime.call<bool>(kSheetPluginId, "sdk_aui_thread_guard"),
                         "sheet Python AUI client failed to preserve off-GUI-thread rejection");
+                require(runtime.call<bool>(kSheetPluginId, "sdk_menu_thread_guard"),
+                        "sheet Python menu client failed to preserve off-GUI-thread rejection");
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
                     const auto value = runtime.call<std::int64_t>(kSheetPluginId, "next_counter");
                     if (value != static_cast<std::int64_t>(i + 2))

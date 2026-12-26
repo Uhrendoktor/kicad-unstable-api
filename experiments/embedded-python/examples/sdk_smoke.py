@@ -351,7 +351,9 @@ def generated_surface_parity(stub_path):
             )
             emitted_names = [parameter[0] for parameter in emitted_parameters]
             if emitted_names == ["*args", "**kwargs"]:
-                if class_name not in ("WindowHandle", "AuiManagerHandle") or len(constructor_nodes) != 2:
+                if class_name not in (
+                    "WindowHandle", "AuiManagerHandle", "MenuBarHandle", "MenuHandle"
+                ) or len(constructor_nodes) != 2:
                     raise AssertionError(
                         f"{class_name}: unexpected generic overloaded constructor signature {signature_line!r}"
                     )
