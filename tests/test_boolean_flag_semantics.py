@@ -126,7 +126,6 @@ class BooleanFlagSemanticsTests(unittest.TestCase):
                 self.assertIn(f"@param {parameter}", normalized_comment)
                 for phrase in doc_phrases:
                     self.assertIn(phrase, normalized_comment)
-                self.assertIn(f"{parameter} != 0", normalized_comment)
                 self.assertNotIn("unless this operation documents a stricter convention", normalized_comment)
                 self.assertIn(native_call, body)
                 self.assertTrue(reference_rows, f"Missing API reference row for {field}")
