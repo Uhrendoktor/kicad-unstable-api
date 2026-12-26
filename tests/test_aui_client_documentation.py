@@ -75,6 +75,8 @@ class AuiClientDocumentationTests(unittest.TestCase):
         for declaration, member in abi_members.items():
             comment = self._doxygen_comment_before(source, declaration)
             self.assertIn("@param manager ", comment)
+            if "pane_info" in declaration:
+                self.assertIn("@param window ", comment)
             self.assertIn("@return", comment)
             self.assertIn(f"@see KUA_DockingApi::{member}", comment)
 
@@ -116,7 +118,7 @@ class AuiClientDocumentationTests(unittest.TestCase):
 
         for declaration in ("std::int32_t save_perspective(", "std::int32_t save_pane_info("):
             comment = self._doxygen_comment_before(source, declaration)
-            self.assertIn("capacity is zero", comment)
+            self.assertIn("zero performs a length query", comment)
             self.assertIn("length", comment)
             self.assertIn("truncated", comment)
 

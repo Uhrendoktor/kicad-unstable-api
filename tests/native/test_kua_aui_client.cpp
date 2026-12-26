@@ -80,9 +80,9 @@ std::int32_t fake_update(std::uint64_t manager)
     return g_update_result;
 }
 
-std::int32_t g_save_perspective_result{18};
+std::int32_t g_save_perspective_result{17};
 std::int32_t g_load_perspective_result{1};
-std::int32_t g_save_pane_info_result{12};
+std::int32_t g_save_pane_info_result{10};
 std::int32_t g_load_pane_info_result{1};
 std::uint32_t g_save_perspective_calls{};
 std::uint32_t g_load_perspective_calls{};
@@ -655,16 +655,16 @@ int main()
         return 85;
 
     // Manager perspective save preserves byte length, null/zero length queries and NUL-terminated truncation.
-    if (client.save_perspective(*manager, nullptr, 0) != 18 || g_last_manager != manager_value ||
+    if (client.save_perspective(*manager, nullptr, 0) != 17 || g_last_manager != manager_value ||
         g_perspective_output != nullptr || g_perspective_capacity != 0)
         return 86;
     char perspective_buffer[32]{};
-    if (client.save_perspective(*manager, perspective_buffer, sizeof(perspective_buffer)) != 18 ||
+    if (client.save_perspective(*manager, perspective_buffer, sizeof(perspective_buffer)) != 17 ||
         std::strcmp(perspective_buffer, "perspective-state") != 0 || g_perspective_output != perspective_buffer ||
         g_perspective_capacity != sizeof(perspective_buffer))
         return 87;
     char short_perspective[6]{};
-    if (client.save_perspective(*manager, short_perspective, sizeof(short_perspective)) != 18 ||
+    if (client.save_perspective(*manager, short_perspective, sizeof(short_perspective)) != 17 ||
         std::strcmp(short_perspective, "persp") != 0 || g_perspective_capacity != sizeof(short_perspective))
         return 88;
     g_save_perspective_result = -1;
@@ -690,16 +690,16 @@ int main()
         return 93;
 
     // Pane-info save returns zero when the manager has no pane, otherwise the required UTF-8 byte count.
-    if (client.save_pane_info(*manager, *pane, nullptr, 0) != 12 || g_last_manager != manager_value ||
+    if (client.save_pane_info(*manager, *pane, nullptr, 0) != 10 || g_last_manager != manager_value ||
         g_last_window != window_value || g_pane_info_output != nullptr || g_pane_info_capacity != 0)
         return 94;
     char pane_info_buffer[32]{};
-    if (client.save_pane_info(*manager, *pane, pane_info_buffer, sizeof(pane_info_buffer)) != 12 ||
+    if (client.save_pane_info(*manager, *pane, pane_info_buffer, sizeof(pane_info_buffer)) != 10 ||
         std::strcmp(pane_info_buffer, "pane-state") != 0 || g_pane_info_output != pane_info_buffer ||
         g_pane_info_capacity != sizeof(pane_info_buffer))
         return 95;
     char short_pane_info[5]{};
-    if (client.save_pane_info(*manager, *pane, short_pane_info, sizeof(short_pane_info)) != 12 ||
+    if (client.save_pane_info(*manager, *pane, short_pane_info, sizeof(short_pane_info)) != 10 ||
         std::strcmp(short_pane_info, "pane") != 0 || g_pane_info_capacity != sizeof(short_pane_info))
         return 96;
     g_save_pane_info_result = 0;
