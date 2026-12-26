@@ -427,4 +427,5 @@ PYBIND11_MODULE(kua_cpp_selection_window_api, module, py::multiple_interpreters:
     module.def("native_api_family", []() { return "Eeschema selection and window"; });
     module.def("native_operation", [](int value) { return value * 3; });
     module.def("next_counter", [counter]() { return ++(*counter); });
+    module.def("raise_error", []() -> std::int64_t { throw std::runtime_error("expected example plugin exception"); });
 }
