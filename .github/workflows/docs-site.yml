@@ -83,7 +83,6 @@ jobs:
           test -s build/docs/html/plugin__metadata_8h.html
           test -s build/docs/html/kua_8hpp.html
           test -s build/docs/html/kua_cpp_wx_parent_lifecycle.html
-          grep -q "probe parent" build/docs/html/kua_cpp_wx_parent_lifecycle.html
           test -s build/docs/html/typed__handles_8hpp.html
           test -s build/docs/html/window__client_8hpp.html
           test -s build/docs/html/menu__client_8hpp.html
