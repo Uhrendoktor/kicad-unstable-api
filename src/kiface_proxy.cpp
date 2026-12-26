@@ -210,7 +210,7 @@ bool g_window_event_filter_installed = false;
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
 void clear_selection_observers_for_frame(wxWindow* frame);
-void pause_selection_observers_for_frame(wxWindow* frame);
+bool pause_selection_observers_for_frame(wxWindow* frame);
 void resume_selection_observers_for_frame(wxWindow* frame);
 void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_kind);
 void ensure_canvas_input_binding_for_window(wxWindow* window);
@@ -1159,10 +1159,10 @@ void clear_selection_observers_for_frame(wxWindow* frame)
         kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
 }
 
-void pause_selection_observers_for_frame(wxWindow* frame)
+bool pause_selection_observers_for_frame(wxWindow* frame)
 {
     if (!frame)
-        return;
+        return false;
 
     std::unordered_set<uint64_t> editor_frames;
     for (const auto& [token, observer] : g_selection_observers) {
@@ -1173,6 +1173,8 @@ void pause_selection_observers_for_frame(wxWindow* frame)
 
     for (uint64_t editor_frame_handle : editor_frames)
         kua::proxy_internal::pause_native_selection_observer(editor_frame_handle);
+
+    return !editor_frames.empty();
 }
 
 void resume_selection_observers_for_frame(wxWindow* frame)
@@ -2523,26 +2525,32 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
             // Stop polling before KiCad can begin document teardown, but retain
             // public tokens while the close decision is still pending.
             // If KiCad vetoes the close, resume the same observers after event
-            // dispatch; if it accepts the close, IsBeingDeleted() prevents
-            // resumption and wxEVT_DESTROY revokes the tokens.
-            pause_selection_observers_for_frame(window);
+            // dispatch; if it accepts the close, wxEVT_DESTROY revokes the tokens.
+            const bool had_selection_observers = pause_selection_observers_for_frame(window);
             clear_canvas_input_subscriptions_for_frame(window);
             destroy_overlays_for_frame(window);
 
-            wxWeakRef<wxWindow> weak_window(window);
-            window->CallAfter([weak_window]() {
-                wxWindow* live_window = weak_window.get();
-                if (!live_window || live_window->IsBeingDeleted())
-                    return;
+            // Queue on wxApp, not on the frame being closed. A CallAfter event
+            // targeted at the frame can outlive the close dispatch and target a
+            // wxEvtHandler that is being destroyed. The weak reference guards
+            // both turns without retaining the native frame.
+            if (had_selection_observers && wxTheApp) {
+                wxWeakRef<wxWindow> weak_window(window);
+                wxTheApp->CallAfter([weak_window]() {
+                    wxWindow* live_window = weak_window.get();
+                    if (!live_window || live_window->IsBeingDeleted() || !wxTheApp)
+                        return;
 
-                // Run one additional event-loop turn so the native close
-                // handler has completed and any accepted Destroy() is visible.
-                live_window->CallAfter([weak_window]() {
-                    wxWindow* still_live = weak_window.get();
-                    if (still_live && !still_live->IsBeingDeleted())
-                        resume_selection_observers_for_frame(still_live);
+                    // Run one additional application event-loop turn so the
+                    // native close handler has completed and accepted Destroy()
+                    // is visible before a vetoed close resumes the timer.
+                    wxTheApp->CallAfter([weak_window]() {
+                        wxWindow* still_live = weak_window.get();
+                        if (still_live && !still_live->IsBeingDeleted())
+                            resume_selection_observers_for_frame(still_live);
+                    });
                 });
-            });
+            }
             event.Skip();
         });
         KUA_EditorContext context{};
