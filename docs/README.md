@@ -72,9 +72,11 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 The Python unit suite focuses on behavioral, integration, fixture-integrity, and
 tooling tests. It deliberately does not parse implementation or public-header
-source text to assert code fragments or documentation layout. Native API and
-lifecycle behavior is validated by compiled C/C++ tests and CTest targets,
-including **tests/native/test_c11_sample_lifecycle.cpp**.
+source text to assert code fragments or documentation layout. CI also avoids
+regex-based source inspection to infer C++ vtable or forwarding coverage. Native
+API and lifecycle behavior is validated by compiled C/C++ tests and CTest targets,
+including **tests/native/test_c11_sample_lifecycle.cpp**. The production KIFACE
+proxy is compiled against the matching KiCad headers in the exact-source check.
 
 Validation evidence has distinct levels. Do not treat them as interchangeable:
 
