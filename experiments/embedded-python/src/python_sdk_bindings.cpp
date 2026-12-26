@@ -6,6 +6,11 @@ namespace py = pybind11;
 
 #include "kua_python_sdk_bindings.generated.hpp"
 
+#include <kicad_unstable_api/aui_client.hpp>
+#include <kicad_unstable_api/canvas_client.hpp>
+#include <kicad_unstable_api/menu_client.hpp>
+#include <kicad_unstable_api/properties_client.hpp>
+#include <kicad_unstable_api/window_client.hpp>
 #include <kicad_unstable_api/editor_client.hpp>
 #include <kicad_unstable_api/graphics_client.hpp>
 #include <stdexcept>
@@ -224,6 +229,144 @@ void EditorContext::fit_bounds(const Bounds& bounds, double margin) const
 {
     checked(graphics_client(host()).fit_bounds(editor_frame_handle(m_window),
                                                {bounds.left, bounds.top, bounds.right, bounds.bottom}, margin));
+}
+
+Candidate EditorContext::candidate(double x, double y, std::int32_t accuracy) const
+{
+    detail::identity_buffers identity;
+    Candidate hit{};
+    std::int32_t has{};
+    auto& box = hit.bounds;
+    const auto status = canvas_client(host()).query_unique_item_candidate(
+        editor_frame_handle(m_window), x, y, accuracy, identity.uuid, sizeof(identity.uuid), identity.type,
+        sizeof(identity.type), identity.document, sizeof(identity.document), identity.path, sizeof(identity.path),
+        &hit.view_layer, &has, &box.left, &box.top, &box.right, &box.bottom, &hit.count);
+    if (status == canvas_candidate_result::error)
+        throw std::runtime_error("KUA candidate query unavailable or rejected");
+    if (status == canvas_candidate_result::unique) {
+        hit.item = snapshot(require(identity.copy(), "candidate"));
+        hit.has_bounds = has == 1;
+    }
+    return hit;
+}
+
+std::vector<WindowHandle> EditorContext::panes() const
+{
+    const aui_client client(host());
+    auto manager = require(client.manager_for(window_handle(m_window)), "pane manager");
+    auto count = require(client.pane_count(manager), "pane count");
+    std::vector<WindowHandle> windows;
+    for (std::uint32_t i = 0; i < count; ++i)
+        windows.push_back(WindowHandle(require(client.pane_window(manager, i), "pane window").value()));
+    return windows;
+}
+
+std::string EditorContext::pane_caption(WindowHandle pane) const
+{
+    const aui_client client(host());
+    auto manager = require(client.manager_for(window_handle(m_window)), "pane manager");
+    return require(detail::read_text([&](char* out, std::uint32_t n) {
+                       return client.pane_caption(manager, window_handle(pane.value()), out, n);
+                   }),
+                   "pane caption");
+}
+
+void EditorContext::show_pane(WindowHandle pane, bool visible) const
+{
+    const aui_client client(host());
+    auto manager = require(client.manager_for(window_handle(m_window)), "pane manager");
+    if (client.show_pane(manager, window_handle(pane.value()), visible) != aui_operation_result::applied ||
+        client.update(manager) != aui_operation_result::applied)
+        throw std::runtime_error("KUA could not update the requested pane");
+}
+
+void EditorContext::set_focus(WindowHandle window) const
+{
+    if (window_client(host()).set_focus(window_handle(window.value())) != window_operation_result::applied)
+        throw std::runtime_error("KUA window focus rejected");
+}
+
+std::pair<std::int32_t, std::int32_t> EditorContext::window_size(WindowHandle window) const
+{
+    const auto* api = host()->windows;
+    std::int32_t width{}, height{};
+    if (!api || !api->ui_window_get_size || api->ui_window_get_size(window.value(), &width, &height) != 1)
+        throw std::runtime_error("KUA window size unavailable");
+    return {width, height};
+}
+
+namespace
+{
+// Some v1 getters report success after truncating an output. Grow the
+// buffer until even a four-byte UTF-8 code point would have fitted.
+template <class Read> std::string display_text(Read read)
+{
+    for (std::uint32_t n = 256; n <= 1024 * 1024; n *= 2) {
+        std::string text(n, '\x7f');
+        if (!read(text.data(), n))
+            break;
+        auto length = text.find('\0');
+        if (length < n - 4)
+            return text.substr(0, length);
+    }
+    throw std::runtime_error("KUA display text unavailable or too long");
+}
+
+property_grid_handle grid(const properties_client& client, std::uint64_t frame, const std::string& name)
+{
+    if (!detail::valid_string(name) || name.empty())
+        throw py::value_error("A nonempty property name without NUL is required");
+    auto panel = require(client.panel_for(editor_frame_handle(frame)), "properties panel");
+    return require(client.grid_for(panel), "property grid");
+}
+} // namespace
+
+std::vector<std::pair<std::string, std::uint32_t>> EditorContext::menus() const
+{
+    const auto* api = host()->menus;
+    if (!api || !api->ui_menu_bar_get || !api->ui_menu_bar_get_menu_count || !api->ui_menu_bar_get_menu ||
+        !api->ui_menu_bar_get_label)
+        throw std::runtime_error("KUA menu capability unavailable");
+    auto bar = api->ui_menu_bar_get(m_window);
+    auto count = bar ? api->ui_menu_bar_get_menu_count(bar) : -1;
+    if (count < 0)
+        throw std::runtime_error("KUA menu bar unavailable");
+    const menu_client client(host());
+    std::vector<std::pair<std::string, std::uint32_t>> entries;
+    for (int i = 0; i < count; ++i) {
+        auto label =
+            display_text([&](char* out, std::uint32_t n) { return api->ui_menu_bar_get_label(bar, i, out, n) == 1; });
+        auto size = require(client.item_count(menu_handle(api->ui_menu_bar_get_menu(bar, i))), "menu items");
+        entries.emplace_back(std::move(label), size);
+    }
+    return entries;
+}
+
+std::string EditorContext::property_text(const std::string& name) const
+{
+    const properties_client client(host());
+    auto handle = grid(client, m_window, name);
+    return display_text([&](char* out, std::uint32_t n) {
+        return client.get_string(handle, name.c_str(), out, n) == property_operation_result::applied;
+    });
+}
+
+bool EditorContext::property_bool(const std::string& name) const
+{
+    const properties_client client(host());
+    return require(client.get_bool(grid(client, m_window, name), name.c_str()).value, "property_bool");
+}
+
+std::int64_t EditorContext::property_int(const std::string& name) const
+{
+    const properties_client client(host());
+    return require(client.get_int(grid(client, m_window, name), name.c_str()).value, "property_int");
+}
+
+double EditorContext::property_float(const std::string& name) const
+{
+    const properties_client client(host());
+    return require(client.get_float(grid(client, m_window, name), name.c_str()).value, "property_float");
 }
 
 void EditorContext::refresh() const { checked(graphics_client(host()).refresh(editor_frame_handle(m_window))); }

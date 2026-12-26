@@ -43,6 +43,8 @@ struct Observer
     void* data{};
 };
 Observer observers[2];
+KUA_UiCanvasInputCallback canvas_input{};
+void* canvas_data{};
 KUA_GuiCallback queued{};
 void* queued_data{};
 std::mutex g_log_mutex;
@@ -233,6 +235,28 @@ void install_editor_fixture(KUA_EditorApi& editor, KUA_GraphicsApi& graphics)
         *z = 4;
         return frame == 202 ? 1 : -1;
     };
+    graphics.ui_canvas_input_subscribe = [](std::uint64_t, KUA_UiCanvasInputCallback callback, void* data) {
+        canvas_input = callback;
+        canvas_data = data;
+        return std::uint64_t{15};
+    };
+    graphics.ui_canvas_input_unsubscribe = [](std::uint64_t token) {
+        canvas_input = nullptr;
+        return token == 15 ? 1 : -1;
+    };
+    graphics.ui_canvas_query_unique_item_candidate =
+        [](std::uint64_t frame, double x, double, int, char* id, std::uint32_t ni, char* type, std::uint32_t nt,
+           char* root, std::uint32_t nr, char* path, std::uint32_t np, int* layer, int* has, double*, double*, double*,
+           double*, std::uint32_t* count) {
+            if (x != 1) {
+                *count = x == 0 ? 0 : 2;
+                return static_cast<int>(*count);
+            }
+            *count = 1;
+            *layer = 4;
+            *has = 0;
+            return fake_selection_get_item_identity(frame, 0, id, ni, type, nt, root, nr, path, np);
+        };
     graphics.ui_view_get_center = [](std::uint64_t, double* x, double* y) {
         *x = 10;
         *y = 20;
@@ -306,6 +330,58 @@ void verify_example_plugins()
     action_host.core = &core_api;
     action_host.editor = &editor_api;
 
+    KUA_WindowsApi windows{};
+    windows.ui_window_get_size = [](std::uint64_t, int* w, int* h) {
+        *w = 300;
+        *h = 200;
+        return 1;
+    };
+    windows.ui_window_set_focus = [](std::uint64_t window) { return window == 12 ? 1 : -1; };
+    action_host.windows = &windows;
+    KUA_DockingApi docking{};
+    docking.ui_aui_get_manager = [](std::uint64_t) { return std::uint64_t{11}; };
+    docking.ui_aui_get_pane_count = [](std::uint64_t) { return 1; };
+    docking.ui_aui_get_pane_window = [](std::uint64_t, std::uint32_t) { return std::uint64_t{12}; };
+    docking.ui_aui_pane_get_caption = [](std::uint64_t, std::uint64_t, char* out, std::uint32_t n) {
+        return copy_text("Blocks", out, n);
+    };
+    docking.ui_aui_pane_show = [](std::uint64_t, std::uint64_t window, int visible) {
+        return window == 12 && visible ? 1 : -1;
+    };
+    docking.ui_aui_update = [](std::uint64_t) { return 1; };
+    action_host.docking = &docking;
+    KUA_MenusApi menus{};
+    menus.ui_menu_bar_get = [](std::uint64_t) { return std::uint64_t{5}; };
+    menus.ui_menu_bar_get_menu_count = [](std::uint64_t) { return 1; };
+    menus.ui_menu_bar_get_menu = [](std::uint64_t, std::uint32_t) { return std::uint64_t{6}; };
+    menus.ui_menu_bar_get_label = [](std::uint64_t, std::uint32_t, char* out, std::uint32_t n) {
+        copy_text("Tools", out, n);
+        return 1;
+    };
+    menus.ui_menu_get_item_count = [](std::uint64_t) { return 3; };
+    action_host.menus = &menus;
+    KUA_PropertiesApi properties{};
+    properties.ui_properties_get_panel = [](std::uint64_t) { return std::uint64_t{12}; };
+    properties.ui_properties_get_grid = [](std::uint64_t) { return std::uint64_t{13}; };
+    properties.ui_property_grid_get_string = [](std::uint64_t, const char*, char* out, std::uint32_t n) {
+        std::fill_n(out, std::min(n - 1, 350u), 'a');
+        out[std::min(n - 1, 350u)] = 0;
+        return 1;
+    };
+    properties.ui_property_grid_get_bool = [](std::uint64_t, const char*, int* out) {
+        *out = 0;
+        return 1;
+    };
+    properties.ui_property_grid_get_int = [](std::uint64_t, const char*, std::int64_t* out) {
+        *out = 1LL << 40;
+        return 1;
+    };
+    properties.ui_property_grid_get_float = [](std::uint64_t, const char*, double* out) {
+        *out = 1.5;
+        return 1;
+    };
+    action_host.properties = &properties;
+
     KUA_HostApi sheet_host{};
     sheet_host.abi_version = KUA_EXTENSION_ABI_V1;
     sheet_host.host_build_tag = "embedded-python-sdk-sheet-host";
@@ -328,10 +404,21 @@ void verify_example_plugins()
     smoke(kSheetPluginId, "check_no_blocks");
 #endif
     const auto previous = observers[0];
+    const auto old_input = canvas_input;
+    auto* old_data = canvas_data;
+    KUA_UiCanvasInputEvent input{};
+    input.event_kind = KUA_UI_CANVAS_LEFT_DOWN;
+    input.world_x = 1;
+    require(old_input && old_input(101, &input, old_data) == 1, "Python failed to consume an explicitly handled input");
+    input.event_kind = KUA_UI_CANVAS_POINTER_MOVE;
+    require(old_input(101, &input, old_data) == 0, "pointer move was consumed without explicit True");
+
     previous.callback(101, KUA_UI_SELECTION_CHANGED, 2, previous.data);
     observers[1].callback(202, KUA_UI_SELECTION_CHANGED, 1, observers[1].data);
     smoke(kActionPluginId, "queue_gui");
     runtime.set_editor_context(kActionPluginId, {});
+    input.event_kind = KUA_UI_CANVAS_LEFT_DOWN;
+    require(!canvas_input && old_input(101, &input, old_data) == 0, "stale canvas callback remained active");
     require(!observers[0].callback, "reset did not revoke selection subscription");
     smoke(kActionPluginId, "check_reset");
     runtime.set_editor_context(kActionPluginId, {KUA_EDITOR_SCHEMATIC, 101});
@@ -392,7 +479,7 @@ void verify_example_plugins()
                                                                  std::string(KUA_PYTHON_SDK_STUB_PATH));
     const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "generated_surface_parity",
                                                                 std::string(KUA_PYTHON_SDK_STUB_PATH));
-    constexpr sdk_surface_counts kExpectedSurface{10, 39, 15, 4, 4};
+    constexpr sdk_surface_counts kExpectedSurface{13, 50, 32, 21, 4};
     require(action_surface == kExpectedSurface,
             "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(sheet_surface == kExpectedSurface,

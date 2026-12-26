@@ -133,6 +133,72 @@ struct BoardCounts final
     std::uint64_t zones;
 };
 
+/** @brief Native canvas event kinds delivered to an optional on_canvas_input(event) hook. */
+enum class CanvasEventKind : std::uint32_t
+{
+    PointerEnter = KUA_UI_CANVAS_POINTER_ENTER,
+    PointerLeave = KUA_UI_CANVAS_POINTER_LEAVE,
+    PointerMove = KUA_UI_CANVAS_POINTER_MOVE,
+    LeftDown = KUA_UI_CANVAS_LEFT_DOWN,
+    LeftUp = KUA_UI_CANVAS_LEFT_UP,
+    LeftDoubleClick = KUA_UI_CANVAS_LEFT_DOUBLE_CLICK,
+    MiddleDown = KUA_UI_CANVAS_MIDDLE_DOWN,
+    MiddleUp = KUA_UI_CANVAS_MIDDLE_UP,
+    MiddleDoubleClick = KUA_UI_CANVAS_MIDDLE_DOUBLE_CLICK,
+    RightDown = KUA_UI_CANVAS_RIGHT_DOWN,
+    RightUp = KUA_UI_CANVAS_RIGHT_UP,
+    RightDoubleClick = KUA_UI_CANVAS_RIGHT_DOUBLE_CLICK,
+    Wheel = KUA_UI_CANVAS_WHEEL,
+    KeyDown = KUA_UI_CANVAS_KEY_DOWN,
+    KeyUp = KUA_UI_CANVAS_KEY_UP,
+    KeyChar = KUA_UI_CANVAS_KEY_CHAR,
+    KeyCharHook = KUA_UI_CANVAS_KEY_CHAR_HOOK,
+};
+
+/** @brief Owned input snapshot. Return True from on_canvas_input only to consume that event. */
+struct CanvasEvent final
+{
+    /** @brief KUA_UiCanvasInputEventKind value identifying the native event. */
+    CanvasEventKind event_kind;
+    /** @brief Bitwise OR of KUA_UiCanvasInputModifier values active for the event. */
+    std::uint32_t modifiers;
+    /** @brief Bitwise OR of KUA_UiCanvasInputButton values currently down for a mouse event. */
+    std::uint32_t buttons;
+    /** @brief Desktop screen X coordinate in pixels. */
+    std::int32_t screen_x;
+    /** @brief Desktop screen Y coordinate in pixels. */
+    std::int32_t screen_y;
+    /** @brief X coordinate in pixels relative to the owning GAL canvas client area. */
+    std::int32_t canvas_x;
+    /** @brief Y coordinate in pixels relative to the owning GAL canvas client area. */
+    std::int32_t canvas_y;
+    /** @brief KiCad world-space X coordinate in internal units (IU). */
+    double world_x;
+    /** @brief KiCad world-space Y coordinate in internal units (IU). */
+    double world_y;
+    /** @brief Native wheel rotation for KUA_UI_CANVAS_WHEEL; otherwise zero. */
+    std::int32_t wheel_rotation;
+    /** @brief Native wheel delta for KUA_UI_CANVAS_WHEEL; otherwise zero. */
+    std::int32_t wheel_delta;
+    /** @brief wxWidgets key code for a keyboard event; otherwise zero. */
+    std::int32_t key_code;
+};
+
+/** @brief A geometric query. Only a count of one provides an item, layer and optional bounds. */
+struct Candidate final
+{
+    /** @brief Number of distinct geometric hits. Multiple hits never select a winner. */
+    std::uint32_t count;
+    /** @brief Copied item for a unique hit only. */
+    SelectionItem item;
+    /** @brief Native GAL view layer for a unique hit. */
+    std::int32_t view_layer;
+    /** @brief True only if a unique hit reported usable world bounds. */
+    bool has_bounds;
+    /** @brief World rectangle in IU when has_bounds is true. */
+    Bounds bounds;
+};
+
 /**
  * @brief A copied editor lifecycle snapshot whose window token remains owner-scoped.
  *
@@ -226,6 +292,39 @@ class EditorContext final
 
     /** @brief Fit a world rectangle with a fractional margin in [0, 0.5). */
     void fit_bounds(const Bounds& bounds, double margin = 0.1) const;
+
+    /** @brief Query native geometry in IU. A unique hit does not establish visibility or draw order. */
+    Candidate candidate(double x, double y, std::int32_t accuracy = 0) const;
+
+    /** @brief List the editor's managed AUI pane windows in native order. */
+    std::vector<WindowHandle> panes() const;
+
+    /** @brief Return a managed pane's full UTF-8 caption. */
+    std::string pane_caption(WindowHandle pane) const;
+
+    /** @brief Show or hide a managed pane and update the docking layout. */
+    void show_pane(WindowHandle pane, bool visible = true) const;
+
+    /** @brief Request native keyboard focus for a live editor-owned window. */
+    void set_focus(WindowHandle window) const;
+
+    /** @brief Read native window dimensions in pixels. */
+    std::pair<std::int32_t, std::int32_t> window_size(WindowHandle window) const;
+
+    /** @brief Copy top-level menu labels and their item counts, including separators. */
+    std::vector<std::pair<std::string, std::uint32_t>> menus() const;
+
+    /** @brief Copy the displayed text for a named row of the native Properties grid. */
+    std::string property_text(const std::string& name) const;
+
+    /** @brief Return the current value of a Boolean Properties row. A type mismatch raises RuntimeError. */
+    bool property_bool(const std::string& name) const;
+
+    /** @brief Return the current value of an integer Properties row. A type mismatch raises RuntimeError. */
+    std::int64_t property_int(const std::string& name) const;
+
+    /** @brief Return the current value of a floating-point Properties row. A type mismatch raises RuntimeError. */
+    double property_float(const std::string& name) const;
 
     /** @brief Request a canvas refresh. */
     void refresh() const;

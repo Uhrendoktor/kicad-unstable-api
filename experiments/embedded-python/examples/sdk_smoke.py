@@ -76,7 +76,11 @@ def _assert_signature_matches(stub_callable, runtime_callable, owner, name):
     import re
     line = (runtime_callable.__doc__ or "").splitlines()[0]
     line = re.sub(r"<kua\.[^>]+ object at 0x[0-9a-fA-F]+>", "object()", line)
-    actual = ast.parse(f"def {line}: pass").body[0]
+    line = re.sub(r"<(?:kua\.)?\w+\.[^>]+: -?[0-9]+>", "enum_default", line)
+    try:
+        actual = ast.parse(f"def {line}: pass").body[0]
+    except SyntaxError as error:
+        raise AssertionError(f"{owner}.{name}: unrecognized signature {line!r}") from error
     if actual.name != name or _signature(actual) != _signature(stub_callable):
         raise AssertionError(
             f"{owner}.{name}: expected {_signature(stub_callable)}, got {line!r}"
@@ -218,6 +222,22 @@ def check_editor():
         _rejects(RuntimeError, editor.view_center)
         return
 
+    assert editor.menus() == [("Tools", 3)]
+    pane, = editor.panes()
+    assert editor.pane_caption(pane) == "Blocks"
+    assert editor.window_size(pane) == (300, 200)
+    editor.show_pane(pane)
+    editor.set_focus(pane)
+    assert editor.property_text("Name") == "a" * 350
+    assert editor.property_bool("Flag") is False
+    assert editor.property_int("Count") == 1 << 40
+    assert editor.property_float("Gain") == 1.5
+    _rejects(ValueError, editor.property_text, "bad\0name")
+    assert editor.candidate(0, 0).count == 0
+    hit = editor.candidate(1, 0)
+    assert hit.count == 1 and hit.item.uuid == items[0].uuid and hit.view_layer == 4
+    ambiguous = editor.candidate(2, 0)
+    assert ambiguous.count == 2 and not ambiguous.item.uuid
     assert editor.sheet_paths() == ["/root/1", "/root/2"]
     symbol = editor.item(items[0].uuid)
     assert symbol.item_class == "SCH_SYMBOL"
@@ -277,6 +297,12 @@ def check_no_blocks():
 def initialize(native):
     global native_module
     native_module = native
+    if kua.host.editor_kind() == kua.EditorKind.schematic:
+        global on_canvas_input
+        def on_canvas_input(event):
+            if event.event_kind == kua.CanvasEventKind.left_down:
+                return kua.current_editor.candidate(event.world_x, event.world_y).count == 1
+            return None
 
 
 _events = []
