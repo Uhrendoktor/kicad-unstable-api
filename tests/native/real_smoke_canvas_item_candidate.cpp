@@ -384,3 +384,4 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 }
 
 } // namespace kua::smoke
+
