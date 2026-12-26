@@ -1,3 +1,5 @@
+@page example_c_canvas_candidate_inspector C11 canvas geometric-candidate inspector
+
 # C11 canvas geometric-candidate inspector
 
 This example is a C11 native KUA extension. It subscribes to native GAL canvas
