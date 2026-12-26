@@ -1,6 +1,6 @@
 # Maintainer documentation map
 
-Plugin authors should start with the [KUA Plugin Developer Documentation](index.md), generated as a searchable Doxygen HTML site with the Doxygen Awesome theme. Its API reference is built from the public C/C++ source comments, alongside the Markdown guides and example walkthroughs.
+Plugin authors should use the generated Doxygen API site, built exclusively from the Doxygen comments attached to public C/C++ declarations. Its landing page, capability overviews, type/member pages, related-type links, examples and symbol search are generated from source comments; no external Markdown pages are inputs to that site. The `kua-plugin-developer-docs` GitHub Actions artifact contains the searchable HTML.
 
 This page is the maintainer-oriented documentation map. It routes maintainers to the contract, validation evidence, architecture records and source-backed integration proposals. The [root README](../README.md) provides the short project overview; the [capability catalogue](api-capability-catalog.md) is the authoritative status inventory.
 
@@ -9,7 +9,7 @@ This page is the maintainer-oriented documentation map. It routes maintainers to
 | Goal | Start with |
 | --- | --- |
 | Understand what KUA is and its safety/compatibility limits | [Project overview](../README.md) |
-| Write a native C11 extension | [Native extension developer guide](api/README.md), then the [C API reference](api/reference.md) |
+| Write a native C11 extension | Public declaration comments in [extension_api.h](../include/kicad_unstable_api/extension_api.h), then the canonical C11 examples in [examples](../examples/README.md) |
 | Build a working extension example | [Examples guide](../examples/README.md) |
 | Use C++ and wxWidgets for extension-owned UI | [C++/wxWidgets section of the developer guide](api/README.md#c-and-wxwidgets) and the [C++ example source](../examples/cpp/wx_panel_extension.cpp) |
 | Integrate a Python IPC add-on with native extension deployment | [Python plugin bootstrap](api/python-plugin-bootstrap.md) |
@@ -20,14 +20,15 @@ This page is the maintainer-oriented documentation map. It routes maintainers to
 ## Public API and extension authoring
 
 - [Native extension developer guide](api/README.md) — ABI v1 usage, initialization and shutdown, extension identity, CMake integration, C11 examples, direct wxWidgets use and the companion Python deployment helper.
-- [Complete host API reference](api/reference.md) — the public capability-table function index, structures, enums, parameter/return contracts and cross-links to examples.
+- [Public C ABI declarations](../include/kicad_unstable_api/extension_api.h) — the sole source for the C function tables, structures, enums, parameter/return contracts and canonical example links. The generated Doxygen site renders the member/type indexes from these comments.
 - [C11 and C++/wxWidgets examples](../examples/README.md) — example catalogue and build instructions.
 - [C++/wxWidgets sample source](../examples/cpp/wx_panel_extension.cpp) — a native C++ extension using the borrowed wxWindow helper and KiCad's wxWidgets build configuration, with build guidance in the [examples guide](../examples/README.md).
 - [Python IPC plugin bootstrap](api/python-plugin-bootstrap.md) — process-safe registration/unregistration and native module deployment for a separate Python add-on.
 
-The public [C ABI header](../include/kicad_unstable_api/extension_api.h) is
-the declaration-level contract. The reference and examples explain how to use
-that contract. Keep all three aligned when the public API changes.
+The public [C ABI header](../include/kicad_unstable_api/extension_api.h) and the
+C++ SDK headers are the declaration-level documentation source. Doxygen turns
+the comments attached to those declarations into the developer reference; there
+is no separate Markdown function index to update.
 
 ## Native integration and open boundaries
 
@@ -73,8 +74,9 @@ The Python unit suite focuses on behavioral, integration, fixture-integrity,
 tooling, and structured public-API documentation checks. It does not assert raw
 source fragments or private implementation layout. The [public API contract
 audit](api/public-contract-inventory.md) parses the C declarations into an AST,
-checks Doxygen parameter/return/example metadata, and compares all capability
-operations with the API-reference function index. Native API and lifecycle
+checks Doxygen parameter/return/example metadata on all capability operations,
+and audits the public C type, field, enum, callback and macro inventories. It
+does not depend on a parallel Markdown function index. Native API and lifecycle
 behavior remains validated by compiled C/C++ tests and exact-source checks,
 including **tests/native/test_c11_sample_lifecycle.cpp** and the production
 KIFACE proxy build against matching KiCad headers.
@@ -106,10 +108,10 @@ production installation.
 
 When changing the public surface or its status:
 
-- Update the Doxygen comments in the public header, the corresponding sections
-  and function index in [the API reference](api/reference.md), the relevant
+- Update the Doxygen comments beside the affected public declarations, the
+  related-type/group comments in the public headers, the relevant
   [capability catalogue](api-capability-catalog.md), and canonical examples
-  where they clarify usage.
+  where they clarify usage. The generated API site is rebuilt from those comments.
 - For each C/C++ API operation, document purpose, every parameter, exact return
   behavior, ownership/lifetime, threading and editor context, side effects, and
   an example or link to a canonical example.
