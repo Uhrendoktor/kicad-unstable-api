@@ -203,8 +203,9 @@ int initialize(const KUA_HostApi* host)
                   core_build_tag_matches ? 1 : 0, core_log_available ? 1 : 0);
     record(core_api_matches ? "core-api-ready" : "core-api-failed", editor_kind, core_details);
 
-    if (!core_api_matches || !host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->dispatch || !host->editor ||
-        !host->windows || !host->menus || !host->docking || !host->properties || !host->graphics ||
+    if (!core_api_matches || !host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core ||
+        !host->dispatch || !host->editor || !host->windows || !host->menus || !host->docking ||
+        !host->properties || !host->graphics ||
         !host->graphics->overlay_create || !host->graphics->overlay_destroy || !host->graphics->overlay_set_style ||
         !host->graphics->overlay_line || !host->windows->ui_window_get_handle ||
         !host->windows->ui_window_get_class_name || !host->graphics->overlay_circle ||
