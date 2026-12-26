@@ -33,7 +33,7 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 
 ## Active narrow implementation slices
 
-**Historical branch snapshot:** main `7a57e71dbbad952a716b0b305083c7bc8d1974` (2026-12-26). The head/original-base details below remain useful for ownership and sequencing; their old ahead/behind counts are historical. The latest exact-main divergence counts are recorded in the current mainline continuation at the end of this document. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
+**Historical branch snapshot:** main `7a57e71dbbad952a716b0b30505083c7bc8d1974` (2026-12-26). The head/original-base details below remain useful for ownership and sequencing; their old ahead/behind counts are historical. The latest exact-main divergence counts are recorded in the current mainline continuation at the end of this document. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
 
 | PR | Current head / original merge base | State and remaining gate |
 |---|---|---|
