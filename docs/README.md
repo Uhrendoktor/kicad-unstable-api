@@ -58,6 +58,15 @@ The public C ABI and C++ helper contracts live with the code:
 - [C++ Properties client](../include/kicad_unstable_api/properties_client.hpp)
 - [GUI callback adapter](../include/kicad_unstable_api/gui_callback_adapter.hpp)
 
+## Validation commands
+
+Install the optional test dependencies before running the Python suite:
+
+```sh
+python -m pip install ".[test]"
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
 Do not add these maintainer records to Doxygen INPUT or replace them with copied
 plugin-facing manuals. Keep issue links and provenance durable when reorganizing
 this directory.
