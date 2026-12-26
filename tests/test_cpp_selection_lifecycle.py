@@ -74,7 +74,7 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
         log = "\n".join((
             event("initialized", 1, 0, 0),
             event("subscribed", 1, 1001, 2001),
-            event("shutdown", 1, 1001, 2001, callbacks=0, unsubscribed=0, result=0),
+            event("shutdown", 1, 1001, 2001, callbacks=0, unsubscribed=1, result=1, host_revoked=0),
         ))
         with self.assertRaisesRegex(SelectionLifecycleValidationError, "did not prove that the host revoked"):
             validate_editor_process_log("eeschema", 1, log)
