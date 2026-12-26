@@ -22,6 +22,7 @@
  * exposes editor-scoped overlay tokens and copied coordinate/view values;
  * no KiCad canvas, `VIEW`, GAL object or borrowed native pointer crosses the
  * C++ client surface. It adds no C ABI entries and no native ownership model.
+ * Every call still relies on the host's editor-context, token-liveness and GUI-thread checks.
  *
  * @section kua_graphics_lifetime Lifetime and threading
  *
