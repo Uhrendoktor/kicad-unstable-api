@@ -1,3 +1,5 @@
+@page example_c_notebook_pages Notebook pages (C11)
+
 # Notebook pages (C11)
 
 This sample creates a native `wxNotebook` beneath an extension-owned panel.
