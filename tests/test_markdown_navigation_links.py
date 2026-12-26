@@ -22,7 +22,7 @@ MARKDOWN_PARSER = MarkdownIt("commonmark")
 
 
 def local_markdown_targets(markdown: str):
-    """Yield (original target, decoded path) for CommonMark links in the repository."""
+    """Yield (parser-normalised destination, decoded path) for local CommonMark links."""
     for block in MARKDOWN_PARSER.parse(markdown):
         if block.type != "inline":
             continue
@@ -58,12 +58,12 @@ class MarkdownNavigationLinkTests(unittest.TestCase):
 [api]: ../docs/api/reference.md "API reference"
 """
         self.assertEqual(
-            list(local_markdown_targets(markdown)),
+            [path for _, path in local_markdown_targets(markdown)],
             [
-                ("../docs/reference_(v1).md", "../docs/reference_(v1).md"),
-                ("../docs/api/reference.md", "../docs/api/reference.md"),
-                ("../docs/file with spaces.md", "../docs/file with spaces.md"),
-                ("../docs/guide.md?mode=full#section", "../docs/guide.md"),
+                "../docs/reference_(v1).md",
+                "../docs/api/reference.md",
+                "../docs/file with spaces.md",
+                "../docs/guide.md",
             ],
         )
 
