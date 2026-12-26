@@ -42,6 +42,7 @@
 #include <eda_draw_frame.h>
 #include <wx/app.h>
 #include <wx/thread.h>
+#include <wx/timer.h>
 #include <wx/weakref.h>
 #include <wx/dialog.h>
 #include <wx/frame.h>
@@ -212,6 +213,61 @@ void forget_ui_handles_for_frame(void* frame);
 void clear_selection_observers_for_frame(wxWindow* frame);
 bool pause_selection_observers_for_frame(wxWindow* frame);
 void resume_selection_observers_for_frame(wxWindow* frame);
+
+class KuaSelectionObserverResumeTimer final : public wxTimer,
+                                              public std::enable_shared_from_this<KuaSelectionObserverResumeTimer>
+{
+  public:
+    void arm(wxWindow* frame)
+    {
+        m_frame = frame;
+        Stop();
+        StartOnce(250);
+    }
+
+    void Notify() override
+    {
+        const std::shared_ptr<KuaSelectionObserverResumeTimer> keep_alive = shared_from_this();
+        wxWindow* live_frame = m_frame.get();
+        if (!live_frame || live_frame->IsBeingDeleted() ||
+            !g_gui_callbacks_enabled.load(std::memory_order_acquire)) {
+            Stop();
+            return;
+        }
+
+        // Wait until Close() and any vetoing handlers have settled. Accepted
+        // Destroy() requests are visible through the weak/deleting checks.
+        resume_selection_observers_for_frame(live_frame);
+        Stop();
+    }
+
+  private:
+    wxWeakRef<wxWindow> m_frame;
+};
+
+std::unordered_map<wxWindow*, std::shared_ptr<KuaSelectionObserverResumeTimer>> g_selection_resume_timers;
+
+void schedule_selection_observer_resume(wxWindow* frame)
+{
+    if (!frame || !wxTheApp)
+        return;
+
+    auto& timer = g_selection_resume_timers[frame];
+    if (!timer)
+        timer = std::make_shared<KuaSelectionObserverResumeTimer>();
+
+    timer->arm(frame);
+}
+
+void cancel_selection_observer_resume(wxWindow* frame)
+{
+    const auto found = g_selection_resume_timers.find(frame);
+    if (found == g_selection_resume_timers.end())
+        return;
+
+    found->second->Stop();
+    g_selection_resume_timers.erase(found);
+}
 void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_kind);
 void ensure_canvas_input_binding_for_window(wxWindow* window);
 void ensure_canvas_input_bindings_for_tree(wxWindow* window);
@@ -361,6 +417,7 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
     if (!window)
         return;
 
+    cancel_selection_observer_resume(window);
     clear_canvas_input_subscriptions_for_canvas(window);
     clear_canvas_input_subscriptions_for_frame(window);
     remove_property_grid_bindings_for_window(window);
@@ -2533,27 +2590,11 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
             clear_canvas_input_subscriptions_for_frame(window);
             destroy_overlays_for_frame(window);
 
-            // Queue on wxApp, not on the frame being closed. A CallAfter event
-            // targeted at the frame can outlive the close dispatch and target a
-            // wxEvtHandler that is being destroyed. The weak reference guards
-            // both turns without retaining the native frame.
-            if (had_selection_observers && wxTheApp) {
-                wxWeakRef<wxWindow> weak_window(window);
-                wxTheApp->CallAfter([weak_window]() {
-                    wxWindow* live_window = weak_window.get();
-                    if (!live_window || live_window->IsBeingDeleted() || !wxTheApp)
-                        return;
-
-                    // Run one additional application event-loop turn so the
-                    // native close handler has completed and accepted Destroy()
-                    // is visible before a vetoed close resumes the timer.
-                    wxTheApp->CallAfter([weak_window]() {
-                        wxWindow* still_live = weak_window.get();
-                        if (still_live && !still_live->IsBeingDeleted())
-                            resume_selection_observers_for_frame(still_live);
-                    });
-                });
-            }
+            // A nested wxYieldIfNeeded() can dispatch both CallAfter turns
+            // before an accepted Destroy() becomes visible. Delay the decision
+            // until the close/veto path has settled without targeting the frame.
+            if (had_selection_observers)
+                schedule_selection_observer_resume(window);
             event.Skip();
         });
         KUA_EditorContext context{};
