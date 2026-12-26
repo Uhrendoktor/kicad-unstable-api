@@ -30,7 +30,8 @@ LAYOUT_FILE            = docs/DoxygenLayout.xml
 # Generate one coherent HTML site: API declarations, class/type indexes, and guides.
 GENERATE_HTML          = YES
 HTML_OUTPUT            = html
-GENERATE_XML           = NO
+GENERATE_XML           = YES
+XML_OUTPUT             = xml
 GENERATE_LATEX         = NO
 GENERATE_RTF            = NO
 GENERATE_MAN            = NO
@@ -93,6 +94,7 @@ MACRO_EXPANSION        = NO
 SEARCH_INCLUDES        = NO
 EXPAND_ONLY_PREDEF     = NO
 SKIP_FUNCTION_MACROS   = NO
+OPTIMIZE_OUTPUT_FOR_C  = YES
 MARKDOWN_SUPPORT       = YES
 AUTOLINK_SUPPORT       = YES
 REFERENCED_BY_RELATION = YES
