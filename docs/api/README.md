@@ -1,0 +1,13 @@
+# API source reference
+
+This legacy path is retained for issue and provenance links. It is not a separate API manual. The public contract is authored beside the actual declarations and implementation.
+
+- [C ABI declarations](../../include/kicad_unstable_api/extension_api.h)
+- [Typed handles](../../include/kicad_unstable_api/typed_handles.hpp)
+- [C++ window client](../../include/kicad_unstable_api/window_client.hpp)
+- [C++ menu client](../../include/kicad_unstable_api/menu_client.hpp)
+- [C++ AUI client](../../include/kicad_unstable_api/aui_client.hpp)
+- [C++ Properties client](../../include/kicad_unstable_api/properties_client.hpp)
+- [C++ callback adapter](../../include/kicad_unstable_api/gui_callback_adapter.hpp)
+
+The generated developer reference is built from these source comments with `doxygen docs/Doxyfile`.
