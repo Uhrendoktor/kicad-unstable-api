@@ -137,8 +137,7 @@ void test_multibyte_utf8_byte_counts()
     check(write_utf8_with_length(value, length_inside_character.data(),
                                  static_cast<std::uint32_t>(length_inside_character.size())) == 4,
           "length writer must preserve the full required byte count when output ends before a character");
-    check(length_inside_character[0] == 'A' && length_inside_character[1] == '\\0' &&
-              length_inside_character[2] == '#',
+    check(length_inside_character[0] == 'A' && length_inside_character[1] == '\\0' && length_inside_character[2] == '#',
           "length writer must back off rather than emit an incomplete UTF-8 character");
 
     std::array<char, 4> with_length{};
