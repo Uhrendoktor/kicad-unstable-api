@@ -158,7 +158,6 @@ class window_client final
         return detail::map_window_operation_result(m_windows->ui_window_set_text(window.value(), text));
     }
 
-
     /**
      * @brief Enable or disable a native window.
      *

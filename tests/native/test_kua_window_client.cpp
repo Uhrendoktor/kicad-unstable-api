@@ -193,7 +193,6 @@ int main()
     if (client.set_text(*child, nullptr) != window_operation_result::error || g_text_calls != 2)
         return 18;
 
-
     // The simple window controls preserve the C ABI's 1/-1 status and forward arguments unchanged.
     if (client.enable(*child, true) != window_operation_result::error ||
         client.raise(*child) != window_operation_result::error ||
@@ -212,16 +211,14 @@ int main()
         client.raise(window_handle{}) != window_operation_result::error ||
         client.set_focus(window_handle{}) != window_operation_result::error ||
         client.set_size(window_handle{}, 400, 240) != window_operation_result::error ||
-        client.set_position(window_handle{}, 17, 29) != window_operation_result::error ||
-        g_enable_calls != 0 || g_raise_calls != 0 || g_focus_calls != 0 || g_size_calls != 0 ||
-        g_position_calls != 0)
+        client.set_position(window_handle{}, 17, 29) != window_operation_result::error || g_enable_calls != 0 ||
+        g_raise_calls != 0 || g_focus_calls != 0 || g_size_calls != 0 || g_position_calls != 0)
         return 20;
 
     if (client.enable(*child, true) != window_operation_result::applied || g_last_window != created_token ||
         g_last_enabled != 1)
         return 21;
-    if (client.enable(*child, false) != window_operation_result::applied || g_last_enabled != 0 ||
-        g_enable_calls != 2)
+    if (client.enable(*child, false) != window_operation_result::applied || g_last_enabled != 0 || g_enable_calls != 2)
         return 22;
     g_enable_result = 0;
     if (client.enable(*child, true) != window_operation_result::error)
