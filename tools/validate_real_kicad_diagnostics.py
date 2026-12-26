@@ -325,24 +325,22 @@ def _validate_editor(
         modal_values = _key_values(modal_line)
         try:
             first_selection_count = int(modal_values["first_selection_count"])
-        page_added = int(modal_values["page_added"])
-        page_count_before = int(modal_values["page_count_before"])
-        page_count_after = int(modal_values["page_count_after"])
-        system_dclick_ms = int(modal_values["second_click_system_dclick_ms"])
-        system_dclick_x = int(modal_values["second_click_system_dclick_x"])
-        system_dclick_y = int(modal_values["second_click_system_dclick_y"])
-        callback_delta_ms = int(modal_values["second_click_callback_delta_ms"])
-    except (KeyError, ValueError) as error:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties record contains invalid selection or notebook counts"
-        ) from error
+            page_added = int(modal_values["page_added"])
+            page_count_before = int(modal_values["page_count_before"])
+            page_count_after = int(modal_values["page_count_after"])
+            system_dclick_ms = int(modal_values["second_click_system_dclick_ms"])
+            system_dclick_x = int(modal_values["second_click_system_dclick_x"])
+            system_dclick_y = int(modal_values["second_click_system_dclick_y"])
+            callback_delta_ms = int(modal_values["second_click_callback_delta_ms"])
+        except (KeyError, ValueError) as error:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties record contains invalid selection or notebook counts"
+            ) from error
 
-    if not modal_skipped:
         if first_selection_count != 1:
             raise DiagnosticsValidationError(
-            f"{editor} first native click selected {first_selection_count} items; expected exactly one"
-        )
-    if not modal_skipped:
+                f"{editor} first native click selected {first_selection_count} items; expected exactly one"
+            )
         if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
             raise DiagnosticsValidationError(
                 f"{editor} wx did not report a valid native double-click time/distance threshold"
