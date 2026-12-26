@@ -1,55 +1,131 @@
-# KUA plugin developer documentation map
+# Documentation map
 
-Use this page to navigate the KUA guides and generated API reference. The [site home](../index.md) gives the recommended quick start.
+This page is the entry point for the KUA documentation. It routes readers to the
+contract, examples, build/install guidance, validation evidence and source-backed
+integration proposals. The [root README](../README.md) provides the short project
+overview; the [capability catalogue](api-capability-catalog.md) is the authoritative
+status inventory.
 
-## Choose a path
+## Start here
 
-| You want to… | Read |
+| Goal | Start with |
 | --- | --- |
-| Understand the extension boundary and write a first native extension | [Develop a KUA native extension](api/README.md) |
-| Define the identity shared by native C/C++ and Python | [Plugin manifest and CMake helper](api/plugin-manifest.md) |
-| Install or update a native module from a Python IPC add-on | [Python plugin bootstrap](api/python-plugin-bootstrap.md) |
-| Understand exact return values, handles, threading and operation limits | [Host API behavior reference](api/reference.md) |
-| Browse the public C and C++ types | [Generated type index](../annotated.html) |
-| Browse the root host descriptor and capability tables | [KUA_HostApi](../structKUA__HostApi.html) |
-| Browse the C++ borrowed-window helper | [borrowed_wx_window](../classkua_1_1borrowed__wx__window.html) |
-| Browse all class members | [All members](../functions.html) |
-| Browse actual inheritance relationships | [Class hierarchy](../hierarchy.html) |
-| Browse the public header index | [Headers](../files.html) |
-| Build a working sample | [Native extension examples](../examples/README.md) |
-| Install KUA safely and understand platform constraints | [Deployment and compatibility mechanics](platform-loader.md) |
+| Understand what KUA is and its safety/compatibility limits | [Project overview](../README.md) |
+| Write a native C11 extension | [Native extension developer guide](api/README.md), then the [C API reference](api/reference.md) |
+| Build a working extension example | [Examples guide](../examples/README.md) |
+| Use C++ and wxWidgets for extension-owned UI | [C++/wxWidgets section of the developer guide](api/README.md#c-and-wxwidgets) and the [C++ example source](../examples/cpp/wx_panel_extension.cpp) |
+| Integrate a Python IPC add-on with native extension deployment | [Python plugin bootstrap](api/python-plugin-bootstrap.md) |
+| Build, install, diagnose or roll back the KIFACE proxy | [Platform and loader mechanics](platform-loader.md) |
+| Check whether a capability is implemented and what evidence exists | [API capability catalogue](api-capability-catalog.md) and [validation history](native-validation-history.md) |
+| Understand an unfinished native integration | The relevant proposal under [native integration proposals](#native-integration-and-open-boundaries) |
 
-## Public extension documentation
+## Public API and extension authoring
 
-- [Native extension guide](api/README.md) — ABI v1, module initialization, lifecycle, GUI-thread dispatch, callbacks, opaque handles, ownership and direct wxWidgets use.
-- [Manifest and native build](api/plugin-manifest.md) — canonical TOML schema, generated identity header, CMake integration and module output paths.
-- [Python IPC bootstrap](api/python-plugin-bootstrap.md) — safe KIFACE and extension-module installation transactions.
-- [Host API behavior reference](api/reference.md) — normative operation-level return, ownership, context, threading and side-effect semantics.
-- [API capability groups](../modules.html) — descriptions of the Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables.
-- [Generated type index](../annotated.html) — the structs, classes and documented members extracted from source comments.
-- [Validation scope](api/validation-scope.md) — current compatibility assumptions and what the CI/live-editor checks prove.
+- [Native extension developer guide](api/README.md) — ABI v1 usage, initialization and shutdown, extension identity, CMake integration, C11 examples, direct wxWidgets use and the companion Python deployment helper.
+- [Complete host API reference](api/reference.md) — the public capability-table function index, structures, enums, parameter/return contracts and cross-links to examples.
+- [C11 and C++/wxWidgets examples](../examples/README.md) — example catalogue and build instructions.
+- [C++/wxWidgets sample source](../examples/cpp/wx_panel_extension.cpp) — a native C++ extension using the borrowed wxWindow helper and KiCad's wxWidgets build configuration, with build guidance in the [examples guide](../examples/README.md).
+- [Python IPC plugin bootstrap](api/python-plugin-bootstrap.md) — process-safe registration/unregistration and native module deployment for a separate Python add-on.
 
-The public [C ABI header](../include/kicad_unstable_api/extension_api.h) is authoritative for exact C signatures and fixed field order. The [C++ SDK header](../include/kicad_unstable_api/kua.hpp) is authoritative for its C++ declarations. The behavior reference and examples explain how to use those declarations; keep all three aligned when the public surface changes.
+Generated declaration navigation is available directly in the developer site: [API capability groups](../modules.html), [all public types](../annotated.html), [all members](../functions.html), [class hierarchy](../hierarchy.html), [headers](../files.html), and the root [KUA_HostApi descriptor](../structKUA__HostApi.html). These pages are generated from the source comments; they do not duplicate signatures in manually maintained prose.
 
-## Examples
+The public [C ABI header](../include/kicad_unstable_api/extension_api.h) is
+the declaration-level contract. The reference and examples explain how to use
+that contract. Keep all three aligned when the public API changes.
 
-The [examples guide](../examples/README.md) indexes each C11 and C++/wxWidgets project. Each walkthrough identifies the capabilities used, important semantic limits, build command and native ownership behavior.
+## Native integration and open boundaries
+
+These documents record source audits, required host-side services, and acceptance
+criteria. A proposal or source audit is **not** an implemented KUA capability;
+check the capability catalogue and merged/live validation evidence before relying
+on any operation.
+
+| Area | Document |
+| --- | --- |
+| Remaining integration gates, ownership and acceptance evidence | [Outstanding native integration gates](native-integration-gates.md) |
+| Typed action dispatch, toolbar services and native tool execution | [Native tool dispatch proposal](native-tool-dispatch-proposal.md) |
+| KIFACE request forwarding and the limits of the existing request hook | [KIFACE API request boundary](native-kiface-api-request-boundary.md) |
+| Document, object, field, hierarchy, project, commit and analysis operations | [Native document operations](native-document-operations-proposal.md) |
+| Exact Eeschema sheet-instance navigation | [Native schematic sheet-navigation proposal](native-schematic-sheet-navigation-proposal.md) |
+| Cross-probe and net highlight lifecycle | [Native cross-probe proposal](native-cross-probe-proposal.md) |
+| GAL hit testing and exact visible/topmost item identity | [Native GAL hit-test proposal](native-gal-hit-test-proposal.md) |
+| Native preview rendering | [Native preview renderer proposal](native-preview-renderer-proposal.md) |
+| Symbol Editor document state and lifecycle | [Symbol Editor document-state audit](symbol-editor-document-state-audit.md) and [Symbol Editor lifecycle proposal](symbol-editor-lifecycle-proposal.md) |
+| Native library-browser provider integration | [Library-browser provider proposal](library-browser-provider-proposal.md) |
+
+## Architecture and planning
+
+- [ADR 0001: C11 capability ABI and native C++ SDK](adr/0001-c11-capability-abi-native-cpp-sdk.md) — architectural decisions and ABI boundary.
+- [Implementation plan](implementation-plan.md) — planned implementation slices and dependencies.
+- [Use-case matrix](use-case-matrix.md) — consuming-plugin needs and capability mapping.
+- [Research notes](research.md) — KiCad loader, KIFACE and native API research.
+- [Cross-platform validation proposal](native-cross-platform-validation-proposal.md) — production-header, module-load, toolchain and signing requirements for Windows/macOS.
 
 ## Validation and support boundaries
 
-A passing portable CI matrix proves the KIFACE adapter, ABI layout, module loader and installer checks on the configured runners; it does not prove a full native proxy build in every operating system's KiCad installation. The complete production proxy and live editor smoke have pinned Linux validation. Equivalent Windows/macOS production build, load and signing checks remain outstanding. See [Validation scope](api/validation-scope.md) before relying on platform support.
+Run the repository checks from its root:
 
-## Build the documentation site
+~~~sh
+cmake -S . -B build
+cmake --build build --config Release
+ctest --test-dir build -C Release --output-on-failure
+python -m unittest discover -s tests -p "test_*.py" -v
+~~~
 
-Install Python 3.12 or newer, Doxygen and Graphviz, then run these commands from the repository root:
+The Python unit suite focuses on behavioral, integration, fixture-integrity,
+tooling, and structured public-API documentation checks. It does not assert raw
+source fragments or private implementation layout. The [public API contract
+audit](api/public-contract-inventory.md) parses the C declarations into an AST,
+checks Doxygen parameter/return/example metadata, and compares all capability
+operations with the API-reference function index. Native API and lifecycle
+behavior remains validated by compiled C/C++ tests and exact-source checks,
+including **tests/native/test_c11_sample_lifecycle.cpp** and the production
+KIFACE proxy build against matching KiCad headers.
 
-```sh
-python -m venv .venv-docs
-. .venv-docs/bin/activate
-python -m pip install -r docs/requirements.txt
-git clone https://github.com/jothepro/doxygen-awesome-css.git build/doxygen-awesome-css
-git -C build/doxygen-awesome-css checkout 46483f1e5a70ffb9ecd3b82d0a1cd1b24edf13da
-doxygen docs/Doxyfile
-```
+Validation evidence has distinct levels. Do not treat them as interchangeable:
 
-Open build/plugin-docs/html/index.html. The same steps run in the repository's **Plugin developer documentation** GitHub Actions workflow, which uploads the generated site as a downloadable artifact.
+1. **Portable adapter/ABI checks** exercise the C ABI, KIFACE forwarding,
+   module-loader logic and installer behavior on the configured CI platforms.
+2. **Exact-source production checks** compile the complete proxy against a
+   pinned KiCad build and run the native Eeschema/PCB smoke tests on that
+   production runtime.
+3. **Platform production checks** must validate the complete native proxy,
+   module loading and platform-specific runtime/signing behavior on each
+   supported platform. Portable adapter checks do not substitute for this.
+
+The current validation boundary and dated run evidence are maintained in
+[Native validation history](native-validation-history.md) and the
+[platform validation proposal](native-cross-platform-validation-proposal.md).
+The [native-loader workflow](../.github/workflows/native-loader.yml) is the
+canonical repository CI workflow. Do not add a competing push-triggered workflow
+for the same validation.
+
+The KIFACE proxy replaces files in KiCad's installation. Follow the
+[platform loader guide](platform-loader.md), use a disposable KiCad installation
+or build tree for experiments, and preserve a rollback path. Do not patch a
+production installation.
+
+## Documentation maintenance rules
+
+When changing the public surface or its status:
+
+- Update the Doxygen comments in the public header, the corresponding sections
+  and function index in [the API reference](api/reference.md), the relevant
+  [capability catalogue](api-capability-catalog.md), and canonical examples
+  where they clarify usage.
+- For each C/C++ API operation, document purpose, every parameter, exact return
+  behavior, ownership/lifetime, threading and editor context, side effects, and
+  an example or link to a canonical example.
+- Keep claims proportional to evidence. Declarations and synthetic unit tests
+  do not prove live KiCad behavior. Record the pinned KiCad source/build and
+  exact Actions run when a native capability is accepted.
+- Distinguish discovery metadata from execution/mutation, geometric candidates
+  from visible-pixel/topmost hits, and read-only document queries from native
+  navigation or commit operations.
+- Keep the capability catalogue and the project tracking issue synchronized.
+  The root scope is tracked in [Issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3).
+
+If a source audit identifies a behavior that KiCad does not expose through a
+safe, frame-scoped service, document the required upstream contract rather than
+reaching into private implementation symbols or exporting borrowed native
+pointers through the KUA ABI.
