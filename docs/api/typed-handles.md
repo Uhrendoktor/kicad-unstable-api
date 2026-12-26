@@ -4,7 +4,7 @@
 
 ## Contract
 
-Every wrapper stores one `uint64_t` token. Default construction stores zero, which is the invalid value. Construction from a raw C ABI result is explicit, and the raw value is retrieved explicitly with `.value()`. Different domains are different C++ types, so a `window_handle` cannot be passed where a `menu_handle` is required without an intentional conversion through the raw value.
+Every wrapper stores one `uint64_t` token. Default construction stores zero, which is the invalid value. Construction from a raw C ABI result is explicit, and the raw value is retrieved explicitly with `.value()`. Different resource domains are different C++ types, so a `window_handle` cannot be passed where a `menu_handle` is required without an intentional conversion through the raw value. The editor root and Properties panel are semantic aliases of `window_handle`, because both are registered as native window handles by the host; `property_grid_handle` is a distinct registry domain.
 
 These wrappers are non-owning values, not RAII owners:
 
