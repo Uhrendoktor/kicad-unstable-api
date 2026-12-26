@@ -1,7 +1,7 @@
 # Platform loader — maintainer record
 
 This path is retained for issue-link compatibility. The authoritative loader,
-build and rollback material is maintained in the [platform validation proposal](native-cross-platform-validation-proposal.md),
+build and rollback material is maintained in the [platform validation proposal](native-ui-platform-audits.md#native-windows-and-macos-production-proxy-validation),
 the [native validation history](native-validation-history.md), and the
 [native-loader workflow](../.github/workflows/native-loader.yml).
 

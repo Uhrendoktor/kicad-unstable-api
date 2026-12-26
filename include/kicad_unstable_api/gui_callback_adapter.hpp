@@ -65,8 +65,9 @@ namespace kua
  * binding has been explicitly removed or its owning editor has been destroyed.
  *
  * Callback invocations are expected on the KUA GUI thread. The adapter does
- * not add locking; do not invoke it concurrently or call take_exception()
- * from another thread.
+ * not add locking; do not invoke it concurrently. Call has_exception() and
+ * take_exception() only after callback delivery has returned and on the
+ * owning KUA GUI thread.
  */
 template <typename Callable> class gui_callback_adapter final
 {
@@ -97,6 +98,10 @@ template <typename Callable> class gui_callback_adapter final
      * @brief Test whether an invocation has stored an exception.
      *
      * @return True when a callback exception is available from take_exception().
+     *
+     * @details This reads the adapter's unsynchronized exception state. Call
+     * only after callback delivery has returned and on the owning KUA GUI
+     * thread.
      */
     [[nodiscard]] bool has_exception() const noexcept { return static_cast<bool>(m_exception); }
 
@@ -108,7 +113,8 @@ template <typename Callable> class gui_callback_adapter final
      *
      * @details The first exception is retained until retrieved; later failures
      * do not replace it. The caller may rethrow or translate it after control
-     * has returned from the C ABI callback.
+     * has returned from the C ABI callback. Call this only after callback
+     * delivery has returned and on the owning KUA GUI thread.
      */
     [[nodiscard]] std::exception_ptr take_exception() noexcept
     {

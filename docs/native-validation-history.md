@@ -320,7 +320,7 @@ PR [#271](https://github.com/Uhrendoktor/kicad-unstable-api/pull/271)
 merged its source-only re-verification in
 [`e375be14fd3829e442e452834941db66ed14254e`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/e375be14fd3829e442e452834941db66ed14254e).
 The current contract and source references are in the
-[native cross-probe proposal](native-cross-probe-proposal.md).
+[native cross-probe proposal](native-integration-boundaries.md#native-cross-probe-and-net-highlight-boundary).
 
 The audit distinguishes transport/request success from remote highlight
 application: the standalone client checks the outer API response status, while
@@ -403,7 +403,7 @@ ABI operation or native capability status changed.
 ### Current-master source audits: PCB transaction and Symbol Editor dispatch
 
 PR [#285](https://github.com/Uhrendoktor/kicad-unstable-api/pull/285) updated
-`docs/native-document-operations-proposal.md` against KiCad source mirror
+`docs/native-integration-boundaries.md#native-document-operations-project-state-and-analysis-dispatch-boundary` against KiCad source mirror
 `e3efa3e925e51ac46897204142e0c7146b124539`. It found that the latest field/URL
 delta does not change `BOARD_COMMIT::Push()` generator cleanup or the native
 transaction boundary. The audit remains source-only: KUA still needs a
@@ -413,7 +413,7 @@ construction of editor-private commit classes. Final PR-event run
 passed Ubuntu, Windows, macOS and Sway; exact-source/standalone-format skipped.
 
 PR [#292](https://github.com/Uhrendoktor/kicad-unstable-api/pull/292) updated
-`docs/symbol-editor-lifecycle-proposal.md` against the same current KiCad master.
+`docs/native-integration-boundaries.md#native-symbol-editor-lifecycle-integration` against the same current KiCad master.
 The live Symbol Editor handler remains registered with the process-wide socket
 API server; Eeschema's KIFACE `HandleApiRequest()` still selects the primary
 `FRAME_SCH` path or headless open handler, not `m_openSymbolHandler`. The
@@ -469,7 +469,7 @@ accepted for every use.
 
 PR [#297](https://github.com/Uhrendoktor/kicad-unstable-api/pull/297) merged as
 [`3594e50`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/3594e5077c64306fb72ccc83af33c64290a89d2b).
-It refreshes [the native preview renderer proposal](native-preview-renderer-proposal.md)
+It refreshes [the native preview renderer proposal](native-ui-platform-audits.md#native-preview-renderer-and-ownership-boundary)
 to KiCad source mirror master `d51e9b12d9b4faa595033c7013ee7b1300b05f2f`.
 The accepted production source pin remains
 `984d9ebb915cfca766b15527c391174a8afaab23`; no KUA source pin changed.
@@ -605,7 +605,7 @@ ported; no change from that duplicate branch was merged.
 
 PR [#306](https://github.com/Uhrendoktor/kicad-unstable-api/pull/306) merged as
 [`815cf276368de17b5817e23595b93bf0308033fb`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/815cf276368de17b5817e23595b93bf0308033fb).
-It refreshes `docs/library-browser-provider-proposal.md` against KiCad master
+It refreshes `docs/native-ui-platform-audits.md#native-library-browser-integration-point` against KiCad master
 `d51e9b12d9b4faa595033c7013ee7b1300b05f2f`; the accepted KUA production
 source pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
 

@@ -963,6 +963,16 @@ int32_t ui_selection_get_item_identity(uint64_t editor_frame_handle, uint32_t in
         sheet_path_capacity == 0)
         return -1;
 
+    const void* output_buffers[] = {item_uuid, item_class, document_uuid, sheet_path};
+    const size_t output_sizes[] = {item_uuid_capacity, item_class_capacity, document_uuid_capacity,
+                                  sheet_path_capacity};
+    for (size_t i = 0; i < 4; ++i) {
+        for (size_t j = i + 1; j < 4; ++j) {
+            if (detail::output_ranges_overlap(output_buffers[i], output_sizes[i], output_buffers[j], output_sizes[j]))
+                return -1;
+        }
+    }
+
     EDA_DRAW_FRAME* draw_frame = nullptr;
     if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
         return -1;
@@ -1188,8 +1198,8 @@ int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uu
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,
                          double* world_x, double* world_y)
 {
-    if (!gui_thread_callbacks_enabled() || !world_x || !world_y || (absolute != 0 && absolute != 1) ||
-        !std::isfinite(screen_x) || !std::isfinite(screen_y))
+    if (!gui_thread_callbacks_enabled() || !world_x || !world_y || world_x == world_y ||
+        (absolute != 0 && absolute != 1) || !std::isfinite(screen_x) || !std::isfinite(screen_y))
         return -1;
 
     KIGFX::VIEW* view = nullptr;
@@ -1208,8 +1218,8 @@ int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double 
 int32_t ui_view_to_screen(uint64_t editor_frame_handle, int32_t absolute, double world_x, double world_y,
                           double* screen_x, double* screen_y)
 {
-    if (!gui_thread_callbacks_enabled() || !screen_x || !screen_y || (absolute != 0 && absolute != 1) ||
-        !std::isfinite(world_x) || !std::isfinite(world_y))
+    if (!gui_thread_callbacks_enabled() || !screen_x || !screen_y || screen_x == screen_y ||
+        (absolute != 0 && absolute != 1) || !std::isfinite(world_x) || !std::isfinite(world_y))
         return -1;
 
     KIGFX::VIEW* view = nullptr;

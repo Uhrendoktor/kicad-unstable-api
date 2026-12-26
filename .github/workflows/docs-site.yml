@@ -117,7 +117,11 @@ jobs:
           test -s "$site/gui__callback__adapter_8hpp.html"
           test -s "$site/kua_cpp_gui_dispatch.html"
           test -s "$site/kua_core_cpp_client.html"
+          test -s "$site/kua_editor_document_cpp_client.html"
           test -s "$site/classkua_1_1canvas__client.html"
+          test -s "$site/graphics__client_8hpp.html"
+          test -s "$site/classkua_1_1graphics__client.html"
+          test -s "$site/kua_graphics_client.html"
           test -s "$site/group__kua__capability__tables.html"
           test -s "$site/group__kua__editor__api.html"
 
@@ -140,7 +144,11 @@ jobs:
           grep -q "wxWindow" "$site/classkua_1_1borrowed__wx__window.html"
           grep -q "KUA_WindowsApi" "$site/classkua_1_1borrowed__wx__window.html"
           grep -q "canvas_client" "$site/canvas__client_8hpp.html"
+          grep -q "graphics_client" "$site/graphics__client_8hpp.html"
+          grep -q "overlay_polyline" "$site/kua_graphics_client.html"
+          grep -q "query_unique_item_candidate" "$site/classkua_1_1canvas__client.html"
           grep -q "KUA_CoreApi" "$site/kua_core_cpp_client.html"
+          grep -q "KUA_EditorApi" "$site/kua_editor_document_cpp_client.html"
           grep -q "KUA_DispatchApi" "$site/kua_cpp_gui_dispatch.html"
           test -s "$site/classkua_1_1canvas__client.html"
 

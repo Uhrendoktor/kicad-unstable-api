@@ -526,6 +526,31 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             selected_item_class, sizeof(selected_item_class), selected_document_uuid, sizeof(selected_document_uuid),
             selected_sheet_path, sizeof(selected_sheet_path)) == -1;
 
+    char identity_alias[8192];
+    char identity_alias_before[sizeof(identity_alias)];
+    std::memset(identity_alias, 'A', sizeof(identity_alias));
+    std::memcpy(identity_alias_before, identity_alias, sizeof(identity_alias));
+    const bool selection_identity_exact_alias_rejected =
+        selection_probe_index >= 0 &&
+        state.host->editor->ui_selection_get_item_identity(
+            frame_window, static_cast<uint32_t>(selection_probe_index), identity_alias, 128, identity_alias, 128,
+            identity_alias + 512, 64, identity_alias + 1024, 4096) == -1 &&
+        std::memcmp(identity_alias, identity_alias_before, sizeof(identity_alias)) == 0;
+
+    char identity_partial_overlap[8192];
+    char identity_partial_overlap_before[sizeof(identity_partial_overlap)];
+    std::memset(identity_partial_overlap, 'P', sizeof(identity_partial_overlap));
+    std::memcpy(identity_partial_overlap_before, identity_partial_overlap, sizeof(identity_partial_overlap));
+    const bool selection_identity_partial_overlap_rejected =
+        selection_probe_index >= 0 &&
+        state.host->editor->ui_selection_get_item_identity(
+            frame_window, static_cast<uint32_t>(selection_probe_index), identity_partial_overlap, 128,
+            identity_partial_overlap + 64, 128, identity_partial_overlap + 512, 64,
+            identity_partial_overlap + 1024, 4096) == -1 &&
+        std::memcmp(identity_partial_overlap, identity_partial_overlap_before, sizeof(identity_partial_overlap)) == 0;
+    const bool selection_identity_aliases_rejected =
+        selection_identity_exact_alias_rejected && selection_identity_partial_overlap_rejected;
+
     int32_t untouched_bounds_flag = 41;
     double untouched_bounds_left = 42.0;
     double untouched_bounds_top = 43.0;
@@ -571,7 +596,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     const bool selection_invalids_ok = state.host->editor->ui_selection_get_count(0) == -1 &&
                                        state.host->editor->ui_selection_get_item_identity(
                                            0, 0, nullptr, 0, nullptr, 0, nullptr, 0, nullptr, 0) == -1 &&
-                                       short_buffer_rejected && selection_index_invalid && selection_bounds_invalids_ok;
+                                       short_buffer_rejected && selection_index_invalid &&
+                                       selection_identity_aliases_rejected && selection_bounds_invalids_ok;
 #if defined(KUA_SMOKE_WITH_WX)
     if (selection_probe)
         native_selection.Remove(selection_probe);
@@ -1103,12 +1129,20 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         frame_window, 1, std::numeric_limits<double>::quiet_NaN(), test_screen_y, &point_world_x, &point_world_y);
     const int32_t invalid_output = state.host->graphics->ui_view_to_screen(frame_window, 1, point_world_x,
                                                                            point_world_y, nullptr, &point_screen_y);
+    double aliased_view_output = 731.25;
+    const int32_t aliased_world_outputs = state.host->graphics->ui_view_to_world(
+        frame_window, 1, test_screen_x, test_screen_y, &aliased_view_output, &aliased_view_output);
+    const int32_t aliased_screen_outputs = state.host->graphics->ui_view_to_screen(
+        frame_window, 1, point_world_x, point_world_y, &aliased_view_output, &aliased_view_output);
+    const bool view_output_aliases_rejected =
+        aliased_world_outputs == -1 && aliased_screen_outputs == -1 && aliased_view_output == 731.25;
     const bool view_coordinates_ok =
         point_to_world > 0 && point_to_screen > 0 && std::fabs(point_screen_x - test_screen_x) <= 1e-6 &&
         std::fabs(point_screen_y - test_screen_y) <= 1e-6 && vector_to_world > 0 && vector_to_screen > 0 &&
         std::fabs(vector_screen_x - test_vector_x) <= 1e-6 && std::fabs(vector_screen_y - test_vector_y) <= 1e-6;
     const bool view_invalids_ok =
-        invalid_view_handle == -1 && invalid_absolute == -1 && invalid_non_finite == -1 && invalid_output == -1;
+        invalid_view_handle == -1 && invalid_absolute == -1 && invalid_non_finite == -1 && invalid_output == -1 &&
+        view_output_aliases_rejected;
 
     double view_scale = 0.0;
     double view_center_x = 0.0;

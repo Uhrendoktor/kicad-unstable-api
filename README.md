@@ -1,10 +1,157 @@
-# AI agent entrypoint
+# KiCad Unstable API
 
-This repository's Markdown is reserved for AI-agent instructions. Read
-[AGENTS.md](AGENTS.md) before changing code, tests, workflows, branches or
-documentation.
+[![Native loader CI](https://github.com/Uhrendoktor/kicad-unstable-api/actions/workflows/native-loader.yml/badge.svg?branch=main)](https://github.com/Uhrendoktor/kicad-unstable-api/actions/workflows/native-loader.yml)
 
-All plugin-author documentation is authored in Doxygen comments beside the
-public C/C++ declarations, Python bootstrap implementation and compiled
-examples. The Doxygen Awesome site is generated from those sources; do not add
-a second Markdown manual or copied API reference.
+**Experimental and unofficial.** KUA is a build-coupled native extension project, not an official KiCad API or a stable binary-compatibility promise.
+
+KiCad Unstable API (KUA) is an experimental in-process extension runtime for KiCad. It is intended for developers building native extensions that need selected editor and UI capabilities without depending directly on KiCad's internal C++ classes.
+
+KUA uses an experimental KIFACE proxy to preserve and forward the Eeschema and PCB Editor host modules. The proxy loads native extension modules inside the KiCad process and exposes KiCad functionality through a fixed-layout, versioned C capability ABI.
+
+## What it provides
+
+- **A versioned C ABI (v1).** A C11 interface built around a host descriptor, capability tables, opaque handles and documented operation contracts.
+- **A small C++ convenience layer.** Non-owning helpers for common handle and window operations, layered over the C ABI. It does not turn KiCad's C++ implementation classes into a public ABI.
+- **Native extension build support.** CMake helpers and a TOML manifest keep a plugin's identity consistent between its native module and optional IPC add-on.
+- **Python bootstrap utilities.** Helpers for registering, installing and updating KUA-backed native modules from a KiCad IPC add-on. These utilities deploy native modules; they are not Python bindings to the in-process C API.
+- **Buildable examples and tests.** C and C++ example extensions, portable ABI/adapter tests, module-loader tests and Python installer tests.
+
+The current host ABI is organized into eight capability tables:
+
+| Capability table | Area |
+| --- | --- |
+| **KUA_CoreApi** | Host-level services and diagnostics |
+| **KUA_DispatchApi** | Scheduling work on the KiCad GUI thread |
+| **KUA_EditorApi** | Editor, document, view and selection operations |
+| **KUA_WindowsApi** | Native windows, controls and layouts |
+| **KUA_MenusApi** | Menus and menu event handling |
+| **KUA_DockingApi** | AUI docking panes and related state |
+| **KUA_PropertiesApi** | Native PropertyGrid operations and events |
+| **KUA_GraphicsApi** | Canvas, GAL graphics and overlays |
+
+These are capability families, not a claim that every possible KiCad operation is exposed or that every operation is validated on every platform and KiCad build. The declarations in the public header define the actual ABI and each operation's result, threading, ownership and lifetime rules.
+
+## Architecture at a glance
+
+1. **KiCad loads the KIFACE proxy.** KUA's proxy forwards the original Eeschema or PCB Editor KIFACE behavior while providing the extension host.
+2. **The host loads native modules.** Extensions are native C or C++ modules loaded into the KiCad process.
+3. **The extension receives the KUA host descriptor.** It checks the ABI version and uses the capability tables available to that host.
+4. **The extension owns its plugin experience.** Extensions implement their own features, windows, panels, menus, persistence and business logic. KUA supplies selected native capabilities; it is not a plugin framework that implements those workflows.
+
+Most editor and UI operations are GUI-thread-only. Extensions should use the dispatch capability for queued GUI work and follow the documented rules for opaque handles, borrowed native objects, callback-scoped data and shutdown.
+
+## What KUA is not
+
+- It is **not** an official KiCad project or a stable KiCad C++ SDK.
+- It does **not** expose KiCad's internal C++ object model as a supported cross-version ABI.
+- It is **not** an out-of-process IPC/RPC server or client. The native extension API runs inside the KiCad process.
+- It is **not** a Python callback bridge. The Python package helps an IPC add-on deploy and manage native extension modules; it does not transport Python calls into the native ABI.
+- It does **not** own the plugin's UI or business logic.
+
+## Compatibility and safety
+
+KUA depends on interfaces that KiCad does not promise to keep stable. In particular, KIFACE, KiCad C++ layouts and wxWidgets internals can change between builds.
+
+**Build against the exact KiCad source/build and wxWidgets binary configuration used by the target installation.** Do not assume that a module built for one KiCad nightly or development build will work with another. C++ extensions that create their own UI must reuse the wxWidgets runtime already loaded by KiCad; an arbitrary system wxWidgets installation is not an equivalent substitute.
+
+The KUA proxy replaces installed KIFACE modules. Work only with a disposable KiCad installation or build tree, keep the original modules available, and verify the rollback path before testing. Do not experiment on an installation that you cannot afford to restore.
+
+Portable CI and local CTest runs exercise important ABI, adapter, loader and sample-lifecycle boundaries. They do not prove that the production proxy builds and loads correctly in every KiCad installation or on every platform. Changes that depend on real KiCad or wxWidgets behavior need exact-build and live-editor validation.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| [include/kicad_unstable_api/](include/kicad_unstable_api/) | Public C ABI and C++ convenience headers |
+| [src/](src/) | Native proxy, extension runtime and capability implementations |
+| [cmake/KuaExtension.cmake](cmake/KuaExtension.cmake) | CMake helper for building native extensions |
+| [examples/c/](examples/c/) | C11 extension examples |
+| [examples/cpp/](examples/cpp/) | C++ extension examples |
+| [kicad_unstable_api/](kicad_unstable_api/) | Python manifest and installer/bootstrap package |
+| [tests/](tests/) | Native and Python tests |
+| [tools/](tools/) | Build, validation and live-KiCad test utilities |
+| [docs/Doxyfile](docs/Doxyfile) | Doxygen configuration for the source-generated API reference |
+
+## Build and run the portable checks
+
+The default build is useful for developing and testing the portable parts of KUA. It does not install the proxy into KiCad or build the production proxy against a KiCad checkout.
+
+### Requirements
+
+- CMake 3.20 or newer
+- A C11 and C++17 compiler
+- Python 3.10 or newer
+- The Python package dependencies declared in pyproject.toml
+
+### Configure, build and test
+
+Run these commands from the repository root:
+
+~~~sh
+python -m pip install -e ".[test]"
+
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --config Release --parallel
+ctest --test-dir build -C Release --output-on-failure
+
+python -m unittest discover -s tests -p "test_*.py" -v
+~~~
+
+The CMake build includes the portable C ABI and C++ helper checks, KIFACE forwarding-adapter tests, native module-loader tests and compiled C example lifecycle tests. The Python suite covers the manifest and installer/bootstrap behavior as well as repository validation checks.
+
+### Build and test with a real KiCad build
+
+The real-editor path is separate from the portable build. It requires the matching KiCad source/build, the wxWidgets build configuration exported from that build, and a disposable KiCad installation or build tree. The opt-in KUA_SMOKE_WITH_WX CMake path deliberately rejects unrelated wxWidgets configurations.
+
+The main entry points are:
+
+- [tools/export_wx_build_config.py](tools/export_wx_build_config.py) and [tools/export_wx_build_config_native_cmake.py](tools/export_wx_build_config_native_cmake.py) — export wxWidgets build metadata.
+- [tools/build_real_kicad_proxy.py](tools/build_real_kicad_proxy.py) — build the proxy against a matching KiCad source/build.
+- [tools/smoke_real_kicad.py](tools/smoke_real_kicad.py) — run the real-editor smoke checks.
+
+Use the exact target build and follow the validation requirements for the editor and platform being tested. A successful portable build is not a substitute for this integration step.
+
+## API reference and examples
+
+The public C ABI contract starts in [extension_api.h](include/kicad_unstable_api/extension_api.h). Plugin entry-point and identity conventions are in [plugin_metadata.h](include/kicad_unstable_api/plugin_metadata.h). The C++ helpers are documented beside their declarations:
+
+- [Core and typed Editor document clients](include/kicad_unstable_api/core_client.hpp)
+- [Typed handles](include/kicad_unstable_api/typed_handles.hpp)
+- [Window client](include/kicad_unstable_api/window_client.hpp)
+- [Menu client](include/kicad_unstable_api/menu_client.hpp)
+- [AUI client](include/kicad_unstable_api/aui_client.hpp)
+- [Properties client](include/kicad_unstable_api/properties_client.hpp)
+- [Canvas client](include/kicad_unstable_api/canvas_client.hpp)
+- [Graphics client](include/kicad_unstable_api/graphics_client.hpp)
+- [GUI callback adapter and typed Dispatch client](include/kicad_unstable_api/gui_callback_adapter.hpp)
+- [C++ convenience header](include/kicad_unstable_api/kua.hpp)
+
+Start with the compiled [C examples](examples/c/) or [C++ examples](examples/cpp/). Their source comments and the public declarations are the API documentation source of truth; this README is a project overview, not a replacement API reference.
+
+### Generate the Doxygen reference locally
+
+The generated reference is built from comments beside the public declarations and compiled examples.
+
+~~~sh
+sudo apt-get install doxygen graphviz
+mkdir -p build
+git clone https://github.com/jothepro/doxygen-awesome-css.git build/doxygen-awesome
+git -C build/doxygen-awesome checkout 46483f1e5a70ffb9ecd3b82d0a1cd1b24edf13da
+
+python tools/generate_doxygen_field_docs.py build/plugin-api-fields.dox
+doxygen docs/Doxyfile
+~~~
+
+Open build/docs/html/index.html after generation. The Doxygen field-summary file is generated output; do not edit or commit it.
+
+## Contributing
+
+Issues and pull requests are welcome. For bug reports or compatibility problems, include the KiCad version and source revision, operating system, compiler, wxWidgets build configuration, the affected editor (Eeschema or PCB Editor), and a reproducible description or log. For changes to native behavior, include focused tests and distinguish portable test evidence from exact-build/live-editor evidence.
+
+Run the portable build and test commands above before submitting changes. Keep public API contracts and examples beside the declarations and implementations they describe so that the generated reference remains synchronized with the code.
+
+For repository maintenance or automated contributions that change code, tests, workflows or maintainer records, read [AGENTS.md](AGENTS.md) first. It defines repository-specific ownership, documentation and validation rules.
+
+## License
+
+There is currently no LICENSE file in this repository. The repository is publicly visible, but that alone does not grant permission to use, modify or redistribute its contents. A license must be added by the project owner before downstream users can rely on an open-source license grant.

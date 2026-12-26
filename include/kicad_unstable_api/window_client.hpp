@@ -158,6 +158,194 @@ class window_client final
         return detail::map_window_operation_result(m_windows->ui_window_set_text(window.value(), text));
     }
 
+    /**
+     * @brief Set the value of a native wxTextCtrl.
+     *
+     * @param text_ctrl Live window handle for the native text control.
+     * @param value NUL-terminated UTF-8 text consumed during this call.
+     * @return applied when the host returns 1; error when the capability/function/handle/value is invalid or rejected.
+     * This native operation uses 1/-1 and does not use 0.
+     * @details The host validates that the handle refers to a wxTextCtrl and enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_text_ctrl_set_value
+     */
+    [[nodiscard]] window_operation_result set_text_control_value(window_handle text_ctrl,
+                                                                 const char* value) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_text_ctrl_set_value || !text_ctrl || !value)
+            return window_operation_result::error;
+
+        return m_windows->ui_text_ctrl_set_value(text_ctrl.value(), value) == 1 ? window_operation_result::applied
+                                                                                : window_operation_result::error;
+    }
+
+    /**
+     * @brief Copy the current wxTextCtrl value to a bounded UTF-8 buffer.
+     *
+     * @param text_ctrl Live window handle for the native text control.
+     * @param buffer Caller-owned output buffer; it must not be null.
+     * @param capacity Buffer size in bytes, including the terminating NUL; it must be nonzero.
+     * @return applied when the host writes the NUL-terminated value (possibly truncated); error when the table,
+     * function, handle or buffer is unavailable or the host rejects the operation. This native operation uses 1/-1.
+     * @details This member does not provide a length-query form. The host validates the native control type and
+     * enforces GUI-thread use. The caller retains ownership of the buffer.
+     * @see KUA_WindowsApi::ui_text_ctrl_get_value
+     */
+    [[nodiscard]] window_operation_result get_text_control_value(window_handle text_ctrl, char* buffer,
+                                                                 std::uint32_t capacity) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_text_ctrl_get_value || !text_ctrl || !buffer || capacity == 0)
+            return window_operation_result::error;
+
+        return m_windows->ui_text_ctrl_get_value(text_ctrl.value(), buffer, capacity) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Set a native wxCheckBox checked state.
+     *
+     * @param check_box Live window handle for the native checkbox.
+     * @param checked True to check the box; false to clear it.
+     * @return applied when the host returns 1; error when the table, function or handle is unavailable or the host
+     * rejects the operation. This native operation uses 1/-1 and does not use 0.
+     * @details The host validates the native control type and enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_check_box_set_value
+     */
+    [[nodiscard]] window_operation_result set_check_box_value(window_handle check_box, bool checked) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_check_box_set_value || !check_box)
+            return window_operation_result::error;
+
+        return m_windows->ui_check_box_set_value(check_box.value(), checked ? 1 : 0) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Read the checked state of a native wxCheckBox.
+     *
+     * @param check_box Live window handle for the native checkbox.
+     * @return True or false when the host returns 1 or 0 respectively; std::nullopt when the table/function/handle is
+     * unavailable, the host reports -1, or it returns an unexpected status.
+     * @details The host validates the native control type and enforces GUI-thread use. The optional value preserves
+     * the C ABI distinction between unchecked and invalid/error.
+     * @see KUA_WindowsApi::ui_check_box_get_value
+     */
+    [[nodiscard]] std::optional<bool> check_box_value(window_handle check_box) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_check_box_get_value || !check_box)
+            return std::nullopt;
+
+        switch (m_windows->ui_check_box_get_value(check_box.value())) {
+        case 1:
+            return true;
+        case 0:
+            return false;
+        default:
+            return std::nullopt;
+        }
+    }
+
+    /**
+     * @brief Enable or disable a native window.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @param enabled True to enable the window; false to disable it.
+     * @return applied when the host returns 1; error when the capability/function/handle is invalid or the host rejects
+     * the call. The native operation uses 1/-1 and does not use 0.
+     * @details This forwards to wxWindow::Enable through the host's existing ABI operation; the client does not queue
+     * calls or change the GUI-thread requirement.
+     * @see KUA_WindowsApi::ui_window_enable
+     */
+    [[nodiscard]] window_operation_result enable(window_handle window, bool enabled) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_enable || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_enable(window.value(), enabled ? 1 : 0) == 1 ? window_operation_result::applied
+                                                                                 : window_operation_result::error;
+    }
+
+    /**
+     * @brief Raise a native window above its siblings.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @return applied when the host returns 1; error when the capability/function/handle is invalid or the host rejects
+     * the call. The native operation uses 1/-1 and does not use 0.
+     * @details This forwards to the host's existing raise operation and remains subject to GUI-thread validation.
+     * @see KUA_WindowsApi::ui_window_raise
+     */
+    [[nodiscard]] window_operation_result raise(window_handle window) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_raise || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_raise(window.value()) == 1 ? window_operation_result::applied
+                                                               : window_operation_result::error;
+    }
+
+    /**
+     * @brief Request keyboard focus for a native window.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @return applied when the host returns 1; error when the capability/function/handle is invalid or the host rejects
+     * the call. The native operation uses 1/-1 and does not use 0.
+     * @details This forwards the existing KUA focus operation. It does not activate a different editor or bypass the
+     * host's editor-context checks. The host still enforces its GUI-thread requirement.
+     * @see KUA_WindowsApi::ui_window_set_focus
+     */
+    [[nodiscard]] window_operation_result set_focus(window_handle window) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_set_focus || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_set_focus(window.value()) == 1 ? window_operation_result::applied
+                                                                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Set a native window's size in screen pixels.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @param width Non-negative width in screen pixels; the host rejects negative dimensions.
+     * @param height Non-negative height in screen pixels; the host rejects negative dimensions.
+     * @return applied when the host returns 1; error for an unavailable operation, invalid handle/dimensions or any
+     * rejected/ unexpected status. This native operation uses 1/-1 and does not use 0.
+     * @details Dimensions are forwarded unchanged; native sizing and GUI-thread policy remain host-owned.
+     * @see KUA_WindowsApi::ui_window_set_size
+     */
+    [[nodiscard]] window_operation_result set_size(window_handle window, std::int32_t width,
+                                                   std::int32_t height) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_set_size || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_set_size(window.value(), width, height) == 1 ? window_operation_result::applied
+                                                                                 : window_operation_result::error;
+    }
+
+    /**
+     * @brief Move a native window within its parent's coordinate system.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @param x X position in the parent's coordinate system, in screen pixels.
+     * @param y Y position in the parent's coordinate system, in screen pixels.
+     * @return applied when the host returns 1; error when the operation is unavailable or the host rejects the call.
+     * This native operation uses 1/-1 and does not use 0.
+     * @details Position values are forwarded unchanged; native coordinate interpretation and GUI-thread policy remain
+     * host-owned.
+     * @see KUA_WindowsApi::ui_window_set_position
+     */
+    [[nodiscard]] window_operation_result set_position(window_handle window, std::int32_t x,
+                                                       std::int32_t y) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_set_position || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_set_position(window.value(), x, y) == 1 ? window_operation_result::applied
+                                                                            : window_operation_result::error;
+    }
+
   private:
     const KUA_WindowsApi* m_windows{};
 };

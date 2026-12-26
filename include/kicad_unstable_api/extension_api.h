@@ -1061,6 +1061,8 @@ typedef struct KUA_EditorApi
     int32_t (*ui_selection_get_count)(uint64_t editor_frame);
     /**
      * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
+     * @details The four caller-owned output buffer byte ranges must be pairwise non-overlapping. Every validation error
+     * leaves all four buffers unchanged; the function does not perform partial copies.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the editor's current native selection; the value must be less than the
@@ -3416,7 +3418,7 @@ typedef struct KUA_GraphicsApi
      * (IU). It is written only after the transform succeeds.
      * @param world_y Non-NULL output pointer receiving the transformed Y coordinate in KiCad world-space internal units
      * (IU). It is written only after the transform succeeds.
-     * @return Returns `1` after writing both world-coordinate outputs. Returns `-1` for a NULL output pointer,
+     * @return Returns `1` after writing both world-coordinate outputs. Returns `-1` for NULL or aliased output pointers,
      * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
      * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
@@ -3435,7 +3437,7 @@ typedef struct KUA_GraphicsApi
      * written only after the transform succeeds.
      * @param screen_y Non-NULL output pointer receiving the transformed Y coordinate in canvas screen pixels. It is
      * written only after the transform succeeds.
-     * @return Returns `1` after writing both screen-coordinate outputs. Returns `-1` for a NULL output pointer,
+     * @return Returns `1` after writing both screen-coordinate outputs. Returns `-1` for NULL or aliased output pointers,
      * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
      * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c

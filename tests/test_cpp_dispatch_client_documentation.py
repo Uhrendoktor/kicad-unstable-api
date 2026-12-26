@@ -73,6 +73,27 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
         self.assertIn("@see kua::dispatch_client", page)
         self.assertIn("@see kua::dispatch_result", page)
 
+    def test_exception_inspection_is_gui_thread_only_after_delivery(self) -> None:
+        adapter = self._doxygen_comment_before(
+            "template <typename Callable> class gui_callback_adapter final"
+        )
+        adapter_contract = " ".join(adapter.replace("*", " ").replace("/", " ").split())
+        self.assertIn(
+            "Call has_exception() and take_exception() only after callback delivery has returned",
+            adapter_contract,
+        )
+        self.assertIn("on the owning KUA GUI thread", adapter_contract)
+
+        for declaration in (
+            "[[nodiscard]] bool has_exception() const noexcept",
+            "[[nodiscard]] std::exception_ptr take_exception() noexcept",
+        ):
+            with self.subTest(declaration=declaration):
+                comment = self._doxygen_comment_before(declaration)
+                normalized = " ".join(comment.replace("*", " ").replace("/", " ").split())
+                self.assertIn("only after callback delivery has returned", normalized)
+                self.assertIn("on the owning KUA GUI thread", normalized)
+
 
 if __name__ == "__main__":
     unittest.main()
