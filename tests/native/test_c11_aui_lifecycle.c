@@ -1,8 +1,8 @@
 /* Pinned clang-format pass requested by the PR source workflow. */
 /*
- * Compile the real AUI sample implementation into this harness so its private
- * per-editor state and lifecycle callbacks can be exercised without source-text
- * assertions or a live KiCad process.
+ * Compile the real AUI sample implementation into this harness. The test seeds
+ * its private per-editor state and calls the real lifecycle callbacks against
+ * a fake host, without source-text assertions or a live KiCad process.
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 
