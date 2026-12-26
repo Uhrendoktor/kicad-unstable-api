@@ -193,6 +193,12 @@ int main()
         g_editor_capacity != 0)
         return 20;
 
+    char short_path[5]{};
+    if (editor_client.document_path(frame, short_path, sizeof(short_path)) != path_length ||
+        std::strcmp(short_path, "boar") != 0 || g_editor_buffer != short_path ||
+        g_editor_capacity != sizeof(short_path))
+        return 28;
+
     char document_uuid[64]{};
     const std::int32_t uuid_length = editor_client.document_identity(frame, document_uuid, sizeof(document_uuid));
     if (uuid_length != 36 || std::strcmp(document_uuid, "01234567-89ab-cdef-0123-456789abcdef") != 0 ||

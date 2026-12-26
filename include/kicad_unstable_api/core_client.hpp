@@ -49,15 +49,15 @@
  * `KUA_EditorApi` table and accepts the typed
  * `kua::editor_frame_handle` alias for the primary editor root handle.
  *
- * c document_path(), c document_identity() and c current_sheet_path()
+ * @c document_path(), @c document_identity() and @c current_sheet_path()
  * preserve the C ABI's UTF-8 byte-count contract: the return value is the
  * required byte count excluding NUL, or -1 on error. Passing a null buffer
  * with zero capacity performs a length query. A supplied buffer is
  * NUL-terminated and may contain a truncated prefix; capacity includes the
  * NUL byte. The caller owns all buffers.
  *
- * c document_is_modified() maps native 1/0 to true/false and returns
- * c std::nullopt for a missing operation, invalid frame, wrong thread or
+ * @c document_is_modified() maps native 1/0 to true/false and returns
+ * @c std::nullopt for a missing operation, invalid frame, wrong thread or
  * unexpected host status.
  *
  * Calls remain synchronous and subject to the native Editor contract. The
