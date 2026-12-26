@@ -81,8 +81,6 @@ jobs:
           name: clang-format-preview
           path: build/clang-format-preview/
       # The adapter is compiled as production code against a narrow KIFACE test projection. The full HostApi implementation is compiled only against pinned real KiCad headers in the exact-source job.
-      - name: Verify KIFACE vtable order against pinned KiCad source
-        run: python tools/verify_kiface_abi.py
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Build
@@ -90,7 +88,7 @@ jobs:
       - name: Test KIFACE adapter forwarding and extension ABI
         run: ctest --test-dir build -C Release --output-on-failure
       - name: Install Python package dependencies
-        run: python -m pip install .
+        run: python -m pip install ".[test]"
       - name: Test installer transaction
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
@@ -478,7 +476,7 @@ jobs:
             kua_callback_guard_test kua_kiface_adapter_test kua_module_loader_test --parallel
           ctest --test-dir build/smoke-extension -C Release --output-on-failure
           python3 -m venv "$RUNNER_TEMP/kua-venv"
-          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install .
+          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install ".[test]"
           "$RUNNER_TEMP/kua-venv/bin/python" -m unittest discover -s tests -p "test_*.py" -v
           echo "Smoke extension and ABI test compilation seconds: $(($(date +%s) - start))"
 
@@ -533,7 +531,11 @@ jobs:
           from pathlib import Path
 
           log = Path("build/real-kicad-diagnostics/eeschema-extension.log")
-          module = Path(os.environ["KUA_EESCHEMA_INSTALL_DIR"]) / "_eeschema.kiface"
+          install_dir = os.environ.get("KUA_EESCHEMA_INSTALL_DIR")
+          if not install_dir:
+              print("Pinned Eeschema install directory was not prepared; skipping stack symbolication.")
+              raise SystemExit(0)
+          module = Path(install_dir) / "_eeschema.kiface"
           if not log.is_file() or not module.is_file():
               print("No Eeschema extension log or restored original KIFACE module to symbolicate.")
               raise SystemExit(0)

@@ -8,7 +8,7 @@ The target architecture for the low-level C boundary, C++ SDK and direct wxWidge
 
 The public header is the IDE/Doxygen-facing contract; the fixed v1 capability tables expose 188 operations. Every public C and C++ declaration must document its purpose, each argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects, and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
-The documentation inventory covers 188 capability operations and runs as part of the Python unit suite, not as a registered CTest target. It checks each operation's Doxygen parameter and return documentation and verifies that the API reference index covers every capability-table operation exactly once. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
+The Python test suite runs `tools/validate_public_api_docs.py`. It validates all 188 capability operations for Doxygen briefs, exact parameter names/order and descriptions, return documentation, canonical example paths, and exact coverage of the API-reference function index. It also inventories the public C declarations: 16 structs and 94 fields, 16 named enums plus one anonymous enum and 98 enumerators, seven callback typedefs, four lifecycle callback fields, two plugin registration macros, one ABI-version macro, and one conditional export-visibility macro (Windows `__declspec(dllexport)` and non-Windows `visibility("default")` alternatives sharing one documented contract). These are documentation-coverage checks, not proof of semantic completeness, implementation or live-editor behavior. The C++ borrowed-window SDK header is audited separately by `tools/validate_cpp_sdk_docs.py` and `tests/test_cpp_sdk_documentation.py`, which inventories its public class/callables and verifies signature/documentation association. The broader semantic-depth requirement remains open in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117).
 
 ## What this API is — and is not
 
@@ -21,12 +21,36 @@ A small C11 example of multi-item view framing is available at [selection-framin
 
 The documentation map maintains the [current validation levels and platform support boundaries](../README.md#validation-and-support-boundaries).
 
+## Return values in the current ABI v1
+
+ABI v1 does **not** use one universal operation-status convention. The declared C type alone is not enough to interpret a result: an `int32_t` may carry a status, count, zero-based index, or required UTF-8 byte length, while a handle-producing operation may return a `uint64_t` token. Do not coerce these results to Boolean or use a generic “nonzero means success” wrapper.
+
+| Operation | Meaning of its result |
+| --- | --- |
+| `ui_window_show` | `1` when the native show call returns true, `0` when it returns false, `-1` for an invalid/stale handle. |
+| `ui_selection_get_count` | The current selection count, including `0` for an empty selection; `-1` when the selection context cannot be resolved or the call is invalid. |
+| `ui_notebook_get_selection` | The selected zero-based page index; `-1` when no page is selected or the handle is invalid. |
+| `ui_document_get_item_class` | Required UTF-8 byte length excluding NUL; `0` when the UUID is not found; `-1` for invalid arguments, document/path mismatch, unavailable frame, or wrong thread. |
+| `ui_selection_observe` | A nonzero editor-scoped observer token on success; `0` when registration is rejected. |
+
+Callback return values are separate from host-operation results. For example, a `KUA_UiCanvasInputCallback` consumes the native event only when it returns exactly `1`; every other value lets KiCad process the event.
+
+The public header and the [normative per-function return contracts](reference.md#return-value-conventions) are authoritative. In the current header, no `KUA_Status` type is defined: the fixed-width `KUA_Status` described by [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) is a target-architecture decision, not an implemented ABI-v1 guarantee. Until a deliberate ABI-level standardization is made, preserve each operation's exact documented result rather than assuming a common status enum.
+
 ## C examples
+
+The [C11 window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md)
+uses opaque KUA window handles to inspect primary editor roots. Its opt-in
+`KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR=ON` build demonstrates
+`ui_symbol_editor_open` in Eeschema and enumerates the returned Symbol Editor
+root; it does not load or select a library symbol.
 
 The [C11 action inventory example](../../examples/c/action-inventory/README.md) demonstrates
 read-only enumeration of native action descriptors through the Editor capability. It does not
 dispatch commands or mutate native toolbars. The [C11 sheet-path example](../../examples/c/schematic-sheet-paths/README.md)
-demonstrates count plus indexed path lookup and retains no sheet pointers or durable indexes.
+demonstrates count plus indexed path lookup and retains no sheet pointers or durable indexes. The [C11 GAL overlay and view example](../../examples/c/graphics-overlay-view/README.md) demonstrates transient frame-scoped overlays, camera/viewport state, coordinate transforms and drawing primitives. Layer visibility changes are opt-in because the API cannot snapshot and restore arbitrary existing layer state; exact visible/topmost item picking remains a separate capability gap.
+
+The [C11 AUI pane profile example](../../examples/c/aui-pane-profile/README.md) demonstrates how an extension can add and configure its own panes through the editor frame's existing AUI manager. It covers copied pane-state/details snapshots, docking and size changes, same-manager perspective round-trips, native presets and caller-owned icons. AUI layout is shared frame state: do not persist or replay a full manager perspective across unrelated KiCad frames/builds, never uninitialize the borrowed manager, and detach extension-owned panes before destroying their windows.
 
 ## C++ and wxWidgets
 
@@ -73,6 +97,18 @@ The generated JSON is machine-local build metadata; do not commit it. The
 wx-config executable must come from the same wxWidgets installation used by
 the target KiCad build.
 
+
+## C++ capability client headers
+
+KUA also provides optional header-only C++ facades over the same v1 C capability tables. These helpers add compile-time type safety and convenience methods; they do not add a separate runtime, change the C ABI, own native objects, queue work to the GUI thread or extend handle lifetimes. The KUA_HostApi descriptor and its capability tables must outlive each client object. The host remains authoritative for editor context, thread checks and stale/foreign-token validation.
+
+- [Typed handle wrappers](typed-handles.md) — distinct, non-owning token types for windows, menus, property grids and AUI managers.
+- [Window client](window-client.md) — common window creation, visibility, destruction and text operations.
+- [Menu client](menu-client.md) — detached menu construction, popup display, command subscriptions and explicit unbind/destruction.
+- [AUI docking client](aui-client.md) — manager lookup, pane enumeration, pane attach/detach, visibility and layout updates.
+- [GUI callback exception adapter](gui-callback-adapter.md) — stable-address C callback trampoline that captures C++ exceptions for later retrieval.
+
+Include only the client header you use. Each guide lists its C ABI mapping, operation-specific result semantics and a minimal C++ example. The resource wrappers are values, not RAII owners: destroying a wrapper does not destroy a window/menu, detach a pane or unsubscribe a callback.
 
 ## Python IPC plugin bootstrap
 
@@ -194,44 +230,6 @@ semantics, GUI-thread requirements and handle ownership.
 
 Optional lifecycle callbacks may be `NULL`. Do not save the `KUA_EditorContext*` address; copy its editor kind or KUA window handle if needed. The context exposes no KiCad object pointers. C++ extensions may obtain the borrowed editor `wxWindow*` through the Windows capability; it remains valid only until the native window is destroyed. The host descriptor and capability tables are stable for the loaded process lifetime, but normal UI functions are disabled during shutdown. The PropertyGrid unbind function is the documented teardown exception.
 
-### C++ wxWidgets child-window lifetime
-
-The C++ wxWidgets example demonstrates the parent/child lifetime contract with
-one panel per editor root. It stores a `kua::borrowed_wx_window` plus
-`wxWeakRef` objects for the native parent, panel, button and label; it does not
-retain strong native pointers or delete the borrowed parent. The parent owns
-the child panel and its controls.
-
-Bind handlers to the button, panel destroy event and parent destroy event, and
-unbind each handler before the associated extension state is released. Destroy
-events bubble from children, so a parent handler must compare
-`wxWindowDestroyEvent::GetWindow()` with the exact parent it observes. On the
-parent event, the KUA borrowed handle has already been revoked by the host;
-calling `borrowed_wx_window::get()` must return `nullptr`. Keep per-parent
-state until that event even if the child panel is destroyed first.
-
-The same per-panel cleanup helper is used by the extension's `shutdown`
-callback and by a controlled live-editor fallback probe. The probe creates a
-hidden child window beneath the borrowed editor parent, leaves a panel and its
-handlers active, then invokes the helper while the host parent is still live.
-It requires all handlers to be unbound, the native `Destroy()` call to
-return true, and the extension panel's `wxWeakRef` to become null on a later
-GUI timer turn while the borrowed host parent remains alive. It separately
-records removal of the per-parent extension state; that map removal is not
-treated as proof of native window destruction. This exercises the fallback
-cleanup path without leaving a hidden top-level window that would prevent
-KiCad's last-window-close event. At actual KIFACE shutdown, the diagnostic
-separately records the number of remaining panels before cleanup, the
-state count after cleanup and the count of live-parent fallback records
-completed before shutdown. The validator requires exactly one completed
-fallback record; it does not report a post-clear zero as proof of the fallback. The exact-source integration
-loads the C++ example in Eeschema, its Symbol Editor and PCB Editor, dispatches
-a button event, then requires stale parent handles, the live fallback probe,
-and graceful editor exit. When that extension is enabled, the runner treats
-the fallback-probe record as a required pre-close event for each primary editor,
-in addition to the normal initialization and native-UI readiness records.
-
-
 ## Threading and callbacks
 
 - Treat all functions that create, inspect or mutate wxWidgets/KiCad UI as GUI-thread-only.
@@ -318,6 +316,6 @@ automatic validation, or automatic persistence for these controls.
 
 ## Build and validate the repository
 
-The repository's own test/build instructions are in the [root README](../../README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
+The repository's own test/build instructions are in the [root README](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
 
-To rerun the current Python unit suite, including the API documentation inventory, use `python -m unittest discover -s tests -p "test_*.py" -v`. The repository's registered native tests are run separately with `ctest --test-dir build --output-on-failure`; there is currently no CTest target named `python_api_documentation` or `python_api_shared_helpers_unit`.
+To rerun the current Python unit suite, use `python -m unittest discover -s tests -p "test_*.py" -v`. The suite includes the automated 188-operation and public C declaration documentation inventories described above. C++ SDK declaration coverage and semantic-depth validation remain open in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The repository's registered native tests are run separately with `ctest --test-dir build --output-on-failure`; there is currently no CTest target named `python_api_documentation` or `python_api_shared_helpers_unit`.

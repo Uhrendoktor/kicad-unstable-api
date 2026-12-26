@@ -45,6 +45,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "invalids=1",
     )
     records = [
+        f"core-api-ready|editor={kind}|abi_match=1|editor_kind_match=1|build_tag_match=1|log=1",
         f"native-ui-ready|editor={kind}|" + "|".join(NATIVE_FIELDS),
         f"action-descriptors-ready|editor={kind}|count_nonzero=1|descriptor=1|name=1|group=1|"
         "scope=1|flags=1|toolbar=1|reserved=1|invalids=1",
@@ -141,11 +142,32 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_accepts_complete_eeschema_and_pcbnew_diagnostics(self) -> None:
         results = validate_diagnostics(self.diagnostics_dir)
-        self.assertEqual(len(results), 6)
+        self.assertEqual(len(results), 8)
+        self.assertTrue(any("PASS eeschema Core API identity:" in line for line in results))
+        self.assertTrue(any("PASS pcbnew Core API identity:" in line for line in results))
         self.assertTrue(any("PASS eeschema:" in line for line in results))
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+    def test_rejects_missing_core_api_identity_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "core-api-ready|editor=1|abi_match=1|editor_kind_match=1|build_tag_match=1|log=1",
+            "core-api-failed|editor=1|abi_match=0|editor_kind_match=1|build_tag_match=1|log=1",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "Core capability identity"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_mismatched_core_build_tag(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "build_tag_match=1", "build_tag_match=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "build_tag_match=1"):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_accepts_cpp_wx_parent_and_shutdown_lifecycle(self) -> None:
         results = validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
@@ -155,36 +177,28 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_rejects_cpp_wx_parent_handle_that_is_not_stale(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace(
-            "borrowed_parent_stale=1", "borrowed_parent_stale=0"
-        )
+        content = path.read_text(encoding="utf-8").replace("borrowed_parent_stale=1", "borrowed_parent_stale=0")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "borrowed_parent_stale=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_cpp_wx_parent_that_did_not_observe_panel_destruction(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace(
-            "panel_destroy_seen=1", "panel_destroy_seen=0", 1
-        )
+        content = path.read_text(encoding="utf-8").replace("panel_destroy_seen=1", "panel_destroy_seen=0", 1)
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "panel_destroy_seen=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_cpp_wx_parent_that_did_not_revoke_its_destroy_handler(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace(
-            "parent_handler_revoked=1", "parent_handler_revoked=0", 1
-        )
+        content = path.read_text(encoding="utf-8").replace("parent_handler_revoked=1", "parent_handler_revoked=0", 1)
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "parent_handler_revoked=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_cpp_wx_parent_that_did_not_revoke_child_handlers(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
-        content = path.read_text(encoding="utf-8").replace(
-            "button_handler_revoked=1", "button_handler_revoked=0", 1
-        )
+        content = path.read_text(encoding="utf-8").replace("button_handler_revoked=1", "button_handler_revoked=0", 1)
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "button_handler_revoked=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
@@ -201,27 +215,21 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_rejects_cpp_wx_shutdown_fallback_when_probe_parent_survives(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace(
-            "probe_parent_destroyed=1", "probe_parent_destroyed=0"
-        )
+        content = path.read_text(encoding="utf-8").replace("probe_parent_destroyed=1", "probe_parent_destroyed=0")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "probe_parent_destroyed=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_cpp_wx_shutdown_fallback_when_destroy_was_not_accepted(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace(
-            "panel_destroy_requested=1", "panel_destroy_requested=0"
-        )
+        content = path.read_text(encoding="utf-8").replace("panel_destroy_requested=1", "panel_destroy_requested=0")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "panel_destroy_requested=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_cpp_wx_shutdown_fallback_before_deferred_destroy_completed(self) -> None:
         path = self.diagnostics_dir / "pcbnew-extension.log"
-        content = path.read_text(encoding="utf-8").replace(
-            "panel_destroyed=1", "panel_destroyed=0"
-        )
+        content = path.read_text(encoding="utf-8").replace("panel_destroyed=1", "panel_destroyed=0")
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "panel_destroyed=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)

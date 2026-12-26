@@ -9,9 +9,6 @@ endif()
 if(NOT KUA_KICAD_CMAKE_MODULE_PATH OR NOT EXISTS "${KUA_KICAD_CMAKE_MODULE_PATH}/FindwxWidgets.cmake")
     message(FATAL_ERROR "KUA_KICAD_CMAKE_MODULE_PATH must point to the pinned KiCad cmake directory.")
 endif()
-if(NOT KUA_WX_METADATA_OUTPUT)
-    message(FATAL_ERROR "KUA_WX_METADATA_OUTPUT is required.")
-endif()
 if(NOT KUA_WX_COMPONENTS)
     message(FATAL_ERROR "KUA_WX_COMPONENTS is required.")
 endif()
@@ -22,26 +19,6 @@ find_package(wxWidgets MODULE REQUIRED COMPONENTS ${KUA_WX_COMPONENTS})
 if(NOT wxWidgets_INCLUDE_DIRS OR NOT wxWidgets_LIBRARIES OR NOT wxWidgets_VERSION_STRING)
     message(FATAL_ERROR "KiCad FindwxWidgets returned incomplete configuration metadata.")
 endif()
-
-function(kua_json_escape output value)
-    string(REPLACE "\\" "\\\\" _value "${value}")
-    string(REPLACE "\"" "\\\"" _value "${_value}")
-    string(REPLACE "\r" "\\r" _value "${_value}")
-    string(REPLACE "\n" "\\n" _value "${_value}")
-    set(${output} "${_value}" PARENT_SCOPE)
-endfunction()
-
-function(kua_json_array output)
-    set(_json "[")
-    set(_separator "")
-    foreach(_value IN LISTS ARGN)
-        kua_json_escape(_escaped "${_value}")
-        string(APPEND _json "${_separator}\"${_escaped}\"")
-        set(_separator ",")
-    endforeach()
-    string(APPEND _json "]")
-    set(${output} "${_json}" PARENT_SCOPE)
-endfunction()
 
 # Resolve imported CMake targets to concrete link inputs. The output metadata
 # is consumed by a separate KUA project, so target names local to this probe
@@ -218,38 +195,24 @@ if(wxWidgets_LINK_FLAGS)
     separate_arguments(_link_options WINDOWS_COMMAND "${wxWidgets_LINK_FLAGS}")
 endif()
 
-kua_json_escape(_version_json "${wxWidgets_VERSION_STRING}")
-kua_json_escape(_configuration_json "${_configuration}")
-kua_json_escape(_port_json "${_port}")
-kua_json_escape(_raw_cxxflags_json "${wxWidgets_CXX_FLAGS}")
-list(JOIN _resolved_libraries ";" _raw_link_flags)
-kua_json_escape(_raw_link_flags_json "${_raw_link_flags}")
-kua_json_array(_components_json ${KUA_WX_COMPONENTS})
-kua_json_array(_includes_json ${wxWidgets_INCLUDE_DIRS})
-kua_json_array(_definitions_json ${_definitions})
-kua_json_array(_compile_options_json ${_compile_options})
-kua_json_array(_library_dirs_json ${wxWidgets_LIBRARY_DIRS})
-kua_json_array(_libraries_json ${_resolved_libraries})
-kua_json_array(_link_options_json ${_link_options})
+# Export the values as native CMake cache entries. The parent Python tool
+# reads these key/value fields and uses the standard-library json module to
+# serialize the cross-project metadata file. CMake does not implement JSON
+# escaping or array construction here.
+set(KUA_PROBE_VERSION "${wxWidgets_VERSION_STRING}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_CONFIGURATION "${_configuration}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_PORT "${_port}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_UNICODE "${_unicode}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_DEBUG "${_debug}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_SHARED "${_shared}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_COMPONENTS "${KUA_WX_COMPONENTS}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_INCLUDE_DIRS "${wxWidgets_INCLUDE_DIRS}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_COMPILE_DEFINITIONS "${_definitions}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_COMPILE_OPTIONS "${_compile_options}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_RAW_CXXFLAGS "${wxWidgets_CXX_FLAGS}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_LIBRARY_DIRS "${wxWidgets_LIBRARY_DIRS}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_LIBRARIES "${_resolved_libraries}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_LINK_OPTIONS "${_link_options}" CACHE INTERNAL "" FORCE)
+set(KUA_PROBE_RAW_LINK_FLAGS "${wxWidgets_LINK_FLAGS}" CACHE INTERNAL "" FORCE)
 
-string(CONCAT _metadata
-    "{\n"
-    "  \"version\": \"${_version_json}\",\n"
-    "  \"configuration\": \"${_configuration_json}\",\n"
-    "  \"port\": \"${_port_json}\",\n"
-    "  \"unicode\": ${_unicode},\n"
-    "  \"debug\": ${_debug},\n"
-    "  \"shared\": ${_shared},\n"
-    "  \"components\": ${_components_json},\n"
-    "  \"include_dirs\": ${_includes_json},\n"
-    "  \"compile_definitions\": ${_definitions_json},\n"
-    "  \"compile_options\": ${_compile_options_json},\n"
-    "  \"library_dirs\": ${_library_dirs_json},\n"
-    "  \"libraries\": ${_libraries_json},\n"
-    "  \"link_options\": ${_link_options_json},\n"
-    "  \"raw_cxxflags\": \"${_raw_cxxflags_json}\",\n"
-    "  \"raw_link_flags\": \"${_raw_link_flags_json}\"\n"
-    "}\n")
-
-file(WRITE "${KUA_WX_METADATA_OUTPUT}" "${_metadata}")
-message(STATUS "Exported wxWidgets ${wxWidgets_VERSION_STRING} (${_configuration}) using KiCad's Windows CMake finder.")
+message(STATUS "Resolved wxWidgets ${wxWidgets_VERSION_STRING} (${_configuration}) using KiCad's Windows CMake finder.")

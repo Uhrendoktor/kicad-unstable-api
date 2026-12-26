@@ -7,6 +7,36 @@
  * The lifecycle smoke can be enabled with KUA_WX_LIFECYCLE_SMOKE=1.
  */
 
+/**
+ * @page kua_cpp_wx_parent_lifecycle C++ wxWidgets parent and child lifetime
+ * @brief Demonstrates safe child-window ownership under a borrowed KiCad editor parent.
+ *
+ * The extension creates one child panel per editor root. The host owns the editor
+ * parent; the extension must never delete, reparent or retain it beyond the
+ * documented borrowed-window lifetime. The sample stores weak references for
+ * native windows and binds parent/panel/button handlers only while the matching
+ * extension state remains alive.
+ *
+ * Unbind handlers before releasing callback state. A wx destroy event bubbles
+ * from descendants, so the parent handler compares GetWindow() against the
+ * exact parent identity and does not mistake a child's event for parent teardown.
+ * The borrowed KUA handle is stale by the time the parent DESTROY callback runs.
+ *
+ * The KIFACE-shutdown fallback probe creates a hidden extension-owned parent
+ * with a child panel beneath it. It requests child Destroy(), waits for its
+ * weak reference to clear on a later GUI timer turn, then requests destruction
+ * of the hidden probe parent and separately verifies that its weak reference
+ * clears while the real borrowed editor parent remains alive. A successful
+ * probe therefore proves cleanup of both extension-created windows, not only
+ * the inner panel. The same cleanup helper is used during actual KIFACE shutdown.
+ *
+ * All operations are synchronous on the editor GUI thread. The example does
+ * not transfer ownership of the borrowed KiCad parent to the extension.
+ *
+ * @see kua::borrowed_wx_window
+ * @see KUA_WindowsApi
+ */
+
 #include <kicad_unstable_api/plugin_metadata.h>
 #include <kicad_unstable_api/kua.hpp>
 

@@ -9,8 +9,10 @@ world-space bounds into the editor's GAL viewport.
 The sample:
 
 - uses copied selection identity values and opaque frame/menu/observer handles;
-- verifies the menu's item count and reads back its first item's command ID, kind,
-  enabled/checked/submenu state, label and help text through bounded output buffers;
+- verifies the original command's menu-item snapshot, then demonstrates indexed item insertion,
+  check/enable state, bounded label read-back, separators, temporary item deletion, an owned submenu appended with native ownership transfer, and a second submenu inserted by index;
+- briefly appends and removes a temporary menu to exercise menu-bar append ownership, then inserts the persistent KUA menu-bar entry at the current end index;
+- changes and reads back the attached menu-bar title through bounded UTF-8 output;
 - requires all selected items to belong to the same root document and active
   Eeschema sheet instance (PCB uses an empty sheet path);
 - uses single-item focus for one selected item, and the 1–256 item limit and all-or-nothing resolution behavior for multi-item focus;
@@ -19,6 +21,10 @@ The sample:
   view operation;
 - removes its menu binding and detaches/destroys its menu on editor reset, and
   forgets frame-scoped state when the primary editor frame begins destruction.
+
+The persistent KUA menu uses indexed insertion without changing its visible order because it is inserted at the current menu-bar end index. The temporary menu handle, menu bar and pre-append index are stored in the frame watch before ownership transfer; failed removal/destruction leaves the watch active for a later reset retry or frame-destruction invalidation.
+
+The sample demonstrates the owned submenu path with `ui_menu_append_submenu`; the parent menu owns the child after success. It also demonstrates indexed submenu insertion and immediately deletes that second submenu, returning it to caller ownership before destroying it. A temporary top-level menu is appended to the menu bar, removed to return ownership, and destroyed before the persistent indexed insertion, so both append and insert contracts are exercised without leaving extra visible entries.
 
 The menu snapshot is read-only and describes the extension-owned command
 after creation; it does not expose a native `wxMenuItem*` or submenu pointer.

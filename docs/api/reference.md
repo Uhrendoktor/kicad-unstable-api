@@ -35,16 +35,16 @@ This section is normative for the integer result returned by each listed host-ta
 | --- | --- |
 | `host->graphics->overlay_destroy` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->graphics->overlay_clear` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->graphics->overlay_set_style` | Returns `1` after applying the style and refreshing the canvas; returns `-1` for a negative line width, an RGBA component outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`. |
-| `host->graphics->overlay_line` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->graphics->overlay_circle` | Returns `1` after adding the circle and refreshing the canvas; returns `-1` for a negative radius or an unresolved overlay/canvas. It never returns `0`. |
-| `host->graphics->overlay_rectangle` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->graphics->overlay_set_style` | Returns `1` after applying the style and refreshing the canvas; returns `-1` for a non-finite colour channel/line width, a negative width, a channel outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`. |
+| `host->graphics->overlay_line` | Draws a line from finite world-space IU coordinates; returns `1` on success or `-1` for non-finite coordinates, an unavailable overlay/canvas, or a disallowed GUI-thread/lifecycle call. It does not use `0`. |
+| `host->graphics->overlay_circle` | Draws a circle from a finite center and finite non-negative radius in IU; returns `1` on success or `-1` for non-finite values, a negative radius, or an unresolved overlay/canvas. It never returns `0`. |
+| `host->graphics->overlay_rectangle` | Draws a rectangle from finite world-space IU corner coordinates; returns `1` on success or `-1` for non-finite coordinates, an unavailable overlay/canvas, or a disallowed GUI-thread/lifecycle call. It does not use `0`. |
 | `host->windows->ui_window_set_text` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->windows->ui_sizer_add` | Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles, unsupported child kinds, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a cycle, negative `proportion` or `border`, or a call off the GUI thread. It never returns `0`. |
 | `host->windows->ui_window_set_sizer` | Returns `1` after installing the sizer (also when it is already the window's root sizer); returns `-1` for invalid handles, a sizer already parented or owned by another window, a sizer-tree cycle, or a sizer containing a window outside the target window's descendant tree. It never returns `0`. |
 | `host->windows->ui_notebook_set_selection` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->menus->ui_menu_append` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->menus->ui_menu_delete` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->menus->ui_menu_delete` | Returns `1` after deleting the matching existing item (detaching a KUA-owned submenu when supported); returns `-1` for an invalid menu, an ID that does not resolve to an item in the menu/submenu hierarchy, a popup-active menu, or a call off the GUI thread. |
 | `host->menus->ui_menu_unbind` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->docking->ui_aui_update` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->windows->ui_window_unobserve` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
@@ -58,8 +58,8 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->windows->ui_window_set_size` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->windows->ui_window_set_position` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->menus->ui_menu_bar_set_label` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->menus->ui_menu_enable` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->menus->ui_menu_set_label` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->menus->ui_menu_enable` | Returns `1` after enabling/disabling the matching existing item; returns `-1` for an invalid menu, an ID that does not resolve to an item, or a call off the GUI thread. |
+| `host->menus->ui_menu_set_label` | Returns `1` after changing the matching existing item's label; returns `-1` for a NULL label, invalid menu, an ID that does not resolve to an item, or a call off the GUI thread. |
 | `host->menus->ui_menu_destroy` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->docking->ui_aui_pane_show` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->properties->ui_property_grid_set_string` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
@@ -84,9 +84,9 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->properties->ui_property_grid_insert_int_before` | Returns `1` after inserting before the named sibling; returns `-1` for an integer outside the platform's native `long` range, invalid names/label/grid, missing anchor, anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`. |
 | `host->properties->ui_property_grid_insert_float_before` | Returns `1` after inserting before the named sibling; returns `-1` for a non-finite value, invalid names/label/grid, missing anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`. |
 | `host->properties->ui_property_grid_unbind_event` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->graphics->ui_view_refresh` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->graphics->ui_view_set_layer_visible` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->graphics->ui_view_set_layer_display_only` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->graphics->ui_view_refresh` | Resolve the live primary Eeschema/PCB editor's matching GAL view/canvas pair and call `EDA_DRAW_PANEL_GAL::Refresh(false)` to request repaint without background erasure or changing camera, layer, document, selection or undo state. Returns `1` after issuing the request; returns `-1` for an invalid/unavailable or mismatched frame/view/canvas, a wrong-thread call or disabled host callbacks. It never returns `0`. |
+| `host->graphics->ui_view_set_layer_visible` | Returns `1` and refreshes the canvas after calling KiCad's native GAL setter; an unknown GAL layer ID is ignored by KiCad and still returns `1`. Returns `-1` unless `visible` is exactly `0` or `1`, the frame/view/canvas is live, and the call is permitted on the GUI thread. |
+| `host->graphics->ui_view_set_layer_display_only` | Returns `1` and refreshes the canvas after calling KiCad's native GAL setter; an unknown GAL layer ID is ignored by KiCad and still returns `1`. Returns `-1` unless `display_only` is exactly `0` or `1`, the frame/view/canvas is live, and the call is permitted on the GUI thread. |
 | `host->graphics->ui_view_set_scale` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->graphics->ui_view_set_center` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->graphics->ui_view_fit_bounds` | Returns `1` after fitting and refreshing the view; returns `-1` for non-finite or degenerate bounds, a margin outside `[0, 0.5)`, an unavailable frame/view/canvas, a non-positive canvas size, or a GUI-thread violation. This member does not use `0`. |
@@ -111,7 +111,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->windows->ui_window_get_class_name` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
 | `host->windows->ui_notebook_get_page_text` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
 | `host->menus->ui_menu_bar_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
-| `host->menus->ui_menu_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->menus->ui_menu_get_label` | Returns `1` after writing the matching existing item's NUL-terminated UTF-8 label (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, menu, an ID that does not resolve to an item, or a call off the GUI thread. |
 | `host->properties->ui_property_grid_get_string` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
 | `host->properties->ui_property_grid_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
 | `host->properties->ui_property_grid_get_help` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
@@ -121,8 +121,8 @@ This section is normative for the integer result returned by each listed host-ta
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->graphics->ui_view_to_world` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
-| `host->graphics->ui_view_to_screen` | Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers, non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`. |
+| `host->graphics->ui_view_to_world` | Returns `1` after writing both world-coordinate outputs; returns `-1` for NULL output pointers, `absolute` other than `0`/`1`, non-finite screen inputs or transformed world outputs, an unavailable/stale view, or a GUI-thread violation. Output pointers are unchanged on `-1`; this member does not use `0`. |
+| `host->graphics->ui_view_to_screen` | Returns `1` after writing both screen-coordinate outputs; returns `-1` for NULL output pointers, `absolute` other than `0`/`1`, non-finite world inputs or transformed screen outputs, an unavailable/stale view, or a GUI-thread violation. Output pointers are unchanged on `-1`; this member does not use `0`. |
 
 ### Document identity returning a UTF-8 byte length or `-1`
 
@@ -166,7 +166,7 @@ The [C11 selection-framing example](../../examples/c/selection-framing/README.md
 | `host->editor->ui_selection_unobserve` | Returns `1` when the observer is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. It never returns `0`. |
 | `host->graphics->ui_canvas_input_subscribe` | Nonzero subscription token on success; returns `0` for a null callback, invalid/stale/non-primary frame, unavailable canvas/view or a call off the GUI thread. |
 | `host->graphics->ui_canvas_input_unsubscribe` | Returns `1` when the subscription is removed; returns `-1` for an unknown/stale token or a call off the GUI thread. This member does not use `0`. |
-| `host->editor->ui_symbol_editor_open` | Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary Eeschema frame; repeated calls in that project return the same handle. Returns `0` for PCB Editor, invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread. |
+| `host->editor->ui_symbol_editor_open` | Returns a nonzero stable root handle for the native Symbol Editor owned by the supplied live primary Eeschema frame; repeated calls in that project return the same handle. Returns `0` for PCB Editor, invalid/stale/non-root Eeschema handles, unavailable KIWAY/player or a call off the GUI thread. The [opt-in C11 window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md) demonstrates open/reuse and opaque-root enumeration; it does not load or select a library symbol. |
 
 ### Menu item snapshots returning `1` or `-1`
 
@@ -180,7 +180,7 @@ The [C11 selection-framing example](../../examples/c/selection-framing/README.md
 | --- | --- |
 | `host->menus->ui_menu_popup` | Returns `1` when wxWindow::PopupMenu displays the menu, `0` when the native call declines to display it, and `-1` for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the GUI thread. |
 | `host->windows->ui_window_destroy` | Returns `1` when the native operation succeeds, `0` when wxWindow::Destroy() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->windows->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
+| `host->windows->ui_window_show` | `show == 0` hides the window; any nonzero value shows it. Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
 | `host->windows->ui_window_layout` | Returns `1` when the native operation succeeds, `0` when wxWindow::Layout() returns false for the valid window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->windows->ui_notebook_add_page` | Returns `1` when wxNotebook::AddPage() succeeds and `0` when it returns false; returns `-1` for invalid notebook/page handles or types, different editor frames, a page that is not a direct notebook child, a null label, or a call off the GUI thread. |
 | `host->windows->ui_notebook_insert_page` | Returns `1` when wxNotebook::InsertPage() succeeds and `0` when it returns false; returns `-1` for invalid notebook/page handles or types, different editor frames, an index greater than page_count, a page that is not a direct notebook child, a null label, or a call off the GUI thread. |
@@ -197,14 +197,14 @@ The [C11 selection-framing example](../../examples/c/selection-framing/README.md
 | `host->docking->ui_aui_detach_pane` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::DetachPane() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->docking->ui_aui_insert_pane` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::InsertPane() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->docking->ui_aui_load_perspective` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::LoadPerspective() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->menus->ui_menu_append_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->menus->ui_menu_insert_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->menus->ui_menu_append_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1` for invalid arguments, handles, an ID already present in the parent menu's child-item hierarchy, unsupported native object types, or calling-thread violations. |
+| `host->menus->ui_menu_insert_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1` for invalid arguments, handles, an ID already present in the parent menu's child-item hierarchy, invalid indices, unsupported native object types, or calling-thread violations. |
 
 ### Menu check state returning `1`, `0` or `-1`
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->menus->ui_menu_check` | Returns `1` when the item's checked state matches the requested value after the call, `0` when it does not, and `-1` for an invalid menu, missing/non-checkable item, or calling-thread violation. |
+| `host->menus->ui_menu_check` | `id` must resolve to an existing checkable item. Returns `1` when its checked state matches the requested value after the call, `0` when it does not, and `-1` for an invalid menu, missing/non-checkable item, or calling-thread violation. |
 
 ### PropertyGrid typed values returning `1`, `0` or `-1`
 
@@ -271,17 +271,17 @@ Host logging and the only supported cross-thread entry to GUI work.
 
 ### GAL overlays
 
-Overlays are transient and owned by a native `KIGFX::VIEW`. Coordinates are KiCad world coordinates in internal units (IU), not screen pixels. Overlay handles are tied to the originating editor frame and are removed automatically on frame close.
+Overlays are transient and owned by a native `KIGFX::VIEW`. Coordinates are KiCad world coordinates in internal units (IU), not screen pixels. Overlay handles are tied to the originating editor frame and are removed automatically on frame close. The buildable [C11 GAL overlay and view example](../../examples/c/graphics-overlay-view/README.md) exercises the drawing primitives and the view-state/coordinate APIs in Eeschema and PCB Editor.
 
 | Function | Contract |
 |---|---|
 | `host->graphics->overlay_create` | Create an overlay for a KUA editor-window handle. The host resolves the registered native canvas and view; extensions do not pass KiCad object pointers. |
 | `host->graphics->overlay_destroy` | Remove and release an overlay handle. |
 | `host->graphics->overlay_clear` | Remove all geometry from an overlay without destroying it. |
-| `host->graphics->overlay_set_style` | Returns `1` after applying the style and refreshing the canvas; returns `-1` for a negative line width, an RGBA component outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`. |
-| `host->graphics->overlay_line` | Draw a line between two world-coordinate points. |
-| `host->graphics->overlay_circle` | Returns `1` after adding the circle and refreshing the canvas; returns `-1` for a negative radius or an unresolved overlay/canvas. It never returns `0`. |
-| `host->graphics->overlay_rectangle` | Draw a rectangle from two world-coordinate corners. |
+| `host->graphics->overlay_set_style` | Returns `1` after applying the style and refreshing the canvas; returns `-1` for a non-finite colour channel/line width, a negative width, a channel outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`. |
+| `host->graphics->overlay_line` | Draw a line between two finite world-coordinate points in IU. |
+| `host->graphics->overlay_circle` | Draws a circle from a finite center and finite non-negative radius in IU; returns `1` on success or `-1` for non-finite values, a negative radius, or an unresolved overlay/canvas. It never returns `0`. |
+| `host->graphics->overlay_rectangle` | Draw a rectangle from two finite world-coordinate corners in IU. |
 | `host->graphics->overlay_segment` | Returns `1` after drawing and refreshing; returns `-1` for non-finite coordinates/width, negative width, or an unresolved overlay/canvas. It never returns `0`. |
 | `host->graphics->overlay_arc` | Returns `1` after drawing and refreshing; returns `-1` for non-finite center/radius/angles, negative radius, or an unresolved overlay/canvas. It never returns `0`. |
 | `host->graphics->overlay_polygon` | Returns `1` after drawing and refreshing; returns `-1` for a null point array, fewer than 3 or more than 4096 points, non-finite coordinates, or an unresolved overlay/canvas. It never returns `0`. |
@@ -310,7 +310,7 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | `host->windows->ui_window_unobserve` | Remove a window lifecycle observer token. |
 | `host->windows->ui_text_ctrl_set_value` | Set the wxTextCtrl text value. |
 | `host->windows->ui_text_ctrl_get_value` | Copy the current wxTextCtrl text to a bounded UTF-8 buffer; see the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
-| `host->windows->ui_check_box_set_value` | Set the checkbox state; any nonzero value means checked. |
+| `host->windows->ui_check_box_set_value` | `checked == 0` clears the checkbox; any nonzero value checks it. |
 | `host->windows->ui_check_box_get_value` | Return 1 when checked, 0 when unchecked, and -1 for an invalid handle/type; demonstrated by the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_choice_append` | Append an item to a wxChoice; returns 1 on success and -1 on failure. |
 | `host->windows->ui_choice_clear` | Remove all items from a wxChoice. |
@@ -318,7 +318,7 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | `host->windows->ui_choice_set_selection` | Select an item by index; `-1` (`wxNOT_FOUND`) clears the selection. |
 | `host->windows->ui_choice_get_selection` | Return the selected zero-based item index; `-1` means no selection or invalid handle/type. |
 | `host->windows->ui_choice_get_string_selection` | Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string. See the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
-| `host->windows->ui_window_enable` | Enable or disable the native wxWindow. |
+| `host->windows->ui_window_enable` | `enabled == 0` disables the native wxWindow; any nonzero value enables it. |
 | `host->windows->ui_window_raise` | Raise the native wxWindow above sibling windows. |
 | `host->windows->ui_window_set_focus` | Set native keyboard focus to the wxWindow. |
 | `host->windows->ui_window_set_size` | Set the native wxWindow size in pixels; negative dimensions are rejected. |
@@ -360,11 +360,11 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 |---|---|
 | `host->menus->ui_menu_bar_get` | Return the editor's native menu-bar handle. |
 | `host->menus->ui_menu_create` | Create a detached KUA-owned wxMenu. |
-| `host->menus->ui_menu_append` | Append a normal, check or radio menu item. |
-| `host->menus->ui_menu_delete` | Delete a menu item by command ID; submenu handles are detached back to the caller when supported. |
+| `host->menus->ui_menu_append` | Append a normal, check or radio menu item; `id` is assigned to the new item and is not used to look up an existing item. |
+| `host->menus->ui_menu_delete` | Delete an existing item resolved by command ID in this menu or its submenu hierarchy; a KUA-owned submenu handle is detached back to the caller when supported. |
 | `host->menus->ui_menu_bar_append` | Append a detached menu to a menu bar and transfer ownership to the bar. |
 | `host->menus->ui_menu_bar_remove` | Detach a menu from a menu bar and return its handle to caller ownership. |
-| `host->menus->ui_menu_bind` | Bind a command ID to a callback and return an unbind token. |
+| `host->menus->ui_menu_bind` | Bind a command ID to `wxEVT_MENU` events routed through this frame and return an unbind token. It does not look up or create a menu item; only one KUA binding per frame/ID is allowed. |
 | `host->menus->ui_menu_unbind` | Remove a menu command callback binding. |
 | `host->menus->ui_menu_bar_get_menu_count` | Return the number of menus in a menu bar. |
 | `host->menus->ui_menu_bar_get_menu` | Return the menu handle at a menu-bar index. |
@@ -373,19 +373,19 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 | `host->menus->ui_menu_bar_get_label` | Copy a menu title into a bounded UTF-8 buffer. |
 | `host->menus->ui_menu_get_item_count` | Return the number of items in a menu. |
 | `host->menus->ui_menu_get_item_details` | Copy an item's command ID, kind, enabled/checked state, submenu presence, label and help text by zero-based position; no native pointer escapes. |
-| `host->menus->ui_menu_insert` | Insert a normal, check or radio item at an index. |
+| `host->menus->ui_menu_insert` | Insert a normal, check or radio item at an index; `id` is assigned to the new item and is not used to look up an existing item. |
 | `host->menus->ui_menu_append_separator` | Append a separator. |
 | `host->menus->ui_menu_insert_separator` | Insert a separator at an index. |
-| `host->menus->ui_menu_enable` | Enable or disable an item by command ID. |
-| `host->menus->ui_menu_check` | Set the checked state of a checkable item. |
-| `host->menus->ui_menu_is_enabled` | Return 1 or 0 for an existing item; -1 for an invalid menu/item. |
-| `host->menus->ui_menu_is_checked` | Return 1 or 0 for a checkable item; -1 otherwise. |
-| `host->menus->ui_menu_set_label` | Change an item's label by command ID. |
-| `host->menus->ui_menu_get_label` | Copy an item's label into a bounded UTF-8 buffer. |
+| `host->menus->ui_menu_enable` | Enable/disable an existing item resolved by command ID: `enabled == 0` disables it; any nonzero value enables it. The call fails if no item matches `id`. |
+| `host->menus->ui_menu_check` | Set the checked state of an existing checkable item resolved by `id`: `checked == 0` unchecks it; any nonzero value checks it. |
+| `host->menus->ui_menu_is_enabled` | Query an existing item resolved by `id`; return 1 when enabled, 0 when disabled, and -1 when the menu/item is invalid or no item matches. |
+| `host->menus->ui_menu_is_checked` | Query an existing checkable item resolved by `id`; return 1 when checked, 0 when unchecked, and -1 when the menu is invalid or the item is absent/non-checkable. |
+| `host->menus->ui_menu_set_label` | Change the label of an existing item resolved by command ID; the call fails if no item matches `id`. |
+| `host->menus->ui_menu_get_label` | Copy the label of an existing item resolved by command ID into a bounded UTF-8 buffer; the call fails if no item matches `id`. |
 | `host->menus->ui_menu_destroy` | Destroy a KUA-owned detached menu; attached or borrowed menus are rejected. |
 | `host->menus->ui_menu_popup` | Display a KUA-owned detached menu on an editor window; the menu remains KUA-owned after dismissal. |
-| `host->menus->ui_menu_append_submenu` | Attach a detached submenu to a parent menu and transfer ownership. |
-| `host->menus->ui_menu_insert_submenu` | Insert a detached submenu at an index and transfer ownership. |
+| `host->menus->ui_menu_append_submenu` | Attach a detached submenu using a new command ID and transfer ownership; `id` must not already occur in the parent menu's child-item hierarchy. |
+| `host->menus->ui_menu_insert_submenu` | Insert a detached submenu at an index using a new command ID and transfer ownership; `id` must not already occur in the parent menu's child-item hierarchy. |
 | `host->menus->ui_menu_bar_replace` | Replace a menu at an index and return the displaced menu as a detached KUA-owned handle. |
 
 ### Native action descriptors
@@ -420,9 +420,9 @@ AUI manager handles are borrowed and tied to the native managed window. Pane-sta
 | `host->docking->ui_aui_update` | Apply pending AUI layout changes. |
 | `host->docking->ui_aui_get_pane_state` | Copy the basic pane state into a size-versioned value struct. |
 | `host->docking->ui_aui_insert_pane` | Insert a window relative to another pane at pane/row/dock level. |
-| `host->docking->ui_aui_pane_show` | Show or hide a pane. |
+| `host->docking->ui_aui_pane_show` | `shown == 0` hides the pane; any nonzero value shows it. Call `ui_aui_update` to apply the pending AUI layout change. |
 | `host->docking->ui_aui_save_perspective` | Return required UTF-8 byte length and copy the serialized manager perspective when a buffer is supplied. |
-| `host->docking->ui_aui_load_perspective` | Load a serialized manager perspective and optionally call Update. |
+| `host->docking->ui_aui_load_perspective` | Load a serialized manager perspective; `update == 0` passes `false` and any nonzero value passes `true` as the native update argument. |
 | `host->docking->ui_aui_get_pane_count` | Return the number of panes currently managed by this AUI manager. |
 | `host->docking->ui_aui_get_pane_window` | Return a borrowed window handle for a pane by current manager index. |
 | `host->docking->ui_aui_pane_get_details` | Copy extended pane sizing, floating geometry and button/flag state. |
@@ -540,19 +540,21 @@ moment-in-time snapshot, not a persistent item handle; re-query before acting on
 helper is still required for the stronger visible/topmost contract; passive candidate lookup remains separate from
 TOOL_MANAGER dispatch.
 
-View handles are resolved through the active editor-frame registry. `to_world` and `to_screen` convert between screen pixels and IU; `absolute=1` transforms points including translation and `absolute=0` transforms direction vectors. Scale must be positive and finite. Camera setters refresh the native canvas.
+View handles are resolved through the active editor-frame registry. The GAL view getters and refresh operation below require a live primary Eeschema/PCB frame with a matching view/canvas pair; Symbol Editor contexts have no GAL view. They run on the GUI thread while host callbacks are enabled. The five getters are read-only snapshots and assign their outputs only after all validation succeeds. `to_world` and `to_screen` convert between screen pixels and IU; `absolute=1` transforms points including translation and `absolute=0` transforms direction vectors. Scale setters require positive finite input and camera setters request a native canvas refresh.
+
+The `layer` arguments to `ui_view_set_layer_visible` and `ui_view_set_layer_display_only` are native GAL layer IDs passed unchanged to the active editor's `KIGFX::VIEW`; they are not AUI docking layer indexes. KUA does not export a separate layer-ID enum, so callers must use an ID valid for the active view/build. KiCad silently ignores unknown IDs; KUA still refreshes the canvas and returns `1` when the view is live. Both Boolean flags accept exactly `0` or `1`; other values return `-1`.
 
 | Function | Contract |
 |---|---|
-| `host->graphics->ui_view_to_world` | Convert screen pixels to world IU; `absolute` selects point vs vector transform. |
-| `host->graphics->ui_view_to_screen` | Convert world IU to screen pixels; `absolute` selects point vs vector transform. |
-| `host->graphics->ui_view_get_scale` | Read native GAL VIEW scale. |
-| `host->graphics->ui_view_get_center` | Read native GAL VIEW center in IU. |
-| `host->graphics->ui_view_get_screen_pixel_size` | Read GAL canvas pixel dimensions. |
-| `host->graphics->ui_view_get_viewport` | Read current GAL VIEW world-space viewport bounds in IU. |
-| `host->graphics->ui_view_refresh` | Refresh the owning GAL canvas. |
-| `host->graphics->ui_view_set_layer_visible` | Set native GAL layer visibility. |
-| `host->graphics->ui_view_set_layer_display_only` | Set a native GAL layer to display-only or normal display. |
+| `host->graphics->ui_view_to_world` | Transform finite input `screen_x`/`screen_y` canvas pixels to output `world_x`/`world_y` coordinates in IU. `absolute` must be exactly `1` for a point (translation included) or `0` for a direction vector (translation excluded). |
+| `host->graphics->ui_view_to_screen` | Transform finite input `world_x`/`world_y` coordinates in IU to output `screen_x`/`screen_y` canvas pixels. `absolute` must be exactly `1` for a point (translation included) or `0` for a direction vector (translation excluded). |
+| `host->graphics->ui_view_get_scale` | Copy the positive finite value returned by `KIGFX::VIEW::GetScale()` to the required `double*`; this is the native GAL zoom scale factor, not a pixel or IU measurement. Returns `1` on success and `-1` for a null output, invalid/unavailable frame/view/canvas, wrong-thread or disabled-callback call, or a non-finite/non-positive native scale. The output is untouched on error; the getter does not mutate or refresh the view. |
+| `host->graphics->ui_view_get_center` | Copy `KIGFX::VIEW::GetCenter()` as world-space X/Y coordinates in IU. Both required output pointers must be non-null and distinct; both values are written only after the native coordinates are finite. Returns `1` on success or `-1` for aliased/null outputs, invalid/unavailable frame/view/canvas, wrong-thread or disabled-callback call, or non-finite native coordinates. No output is modified on error. |
+| `host->graphics->ui_view_get_screen_pixel_size` | Copy `KIGFX::VIEW::GetScreenPixelSize()` as integer canvas width/height in screen pixels. Required output pointers must be non-null and distinct; zero is valid, negative native dimensions are rejected. Returns `1` after writing both values or `-1` for aliased/null outputs, invalid/unavailable frame/view/canvas, wrong-thread or disabled-callback call, or negative native dimensions. Neither output is modified on error. |
+| `host->graphics->ui_view_get_viewport` | Copy `KIGFX::VIEW::GetViewport()` as the left/top/right/bottom bounds of the current viewport in world-space IU. All four required output pointers must be non-null and pairwise distinct; all extents must be finite with `right >= left` and `bottom >= top`. Returns `1` after writing all four values or `-1` for aliased/null outputs, invalid/unavailable frame/view/canvas, wrong-thread or disabled-callback call, non-finite extents or reversed bounds. No output is modified on error. |
+| `host->graphics->ui_view_refresh` | Resolve the live primary editor's matching GAL view/canvas pair and call `EDA_DRAW_PANEL_GAL::Refresh(false)` to request repaint without background erasure. Returns `1` after issuing the refresh request or `-1` for an invalid/unavailable frame/view/canvas pair, a wrong-thread call or disabled host callbacks. It does not change camera, layer, document, selection or undo state and never returns `0`. |
+| `host->graphics->ui_view_set_layer_visible` | Set visibility for a native GAL layer ID; `visible` must be exactly `0` (hidden) or `1` (visible). The ID is not an AUI docking layer index. |
+| `host->graphics->ui_view_set_layer_display_only` | Set native GAL display-only state for a layer ID; `display_only` must be exactly `0` (normal rendering) or `1` (display this layer only). |
 | `host->graphics->ui_view_set_scale` | Set a positive finite GAL view scale and refresh. |
 | `host->graphics->ui_view_set_center` | Set the GAL view's world-space center in IU and refresh. |
 | `host->graphics->ui_view_fit_bounds` | Fit a world-space IU rectangle into the canvas with a per-side margin, then refresh; native VIEW zoom and drawing-boundary clamps still apply. |

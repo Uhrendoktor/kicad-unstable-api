@@ -10,6 +10,10 @@
 #define KUA_CONTROL_TEXT_CAPACITY 160u
 #define KUA_NOTEBOOK_PAGE_SAMPLE_LIMIT 12u
 
+#ifndef KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR
+#define KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR 0
+#endif
+
 static const KUA_HostApi* g_host;
 
 static void log_message(int32_t level, const char* message)
@@ -157,6 +161,23 @@ static void inspect_editor_windows(uint64_t editor_frame, uint32_t editor_kind)
         log_message(1, "window-hierarchy: top-level output truncated at the configured sample capacity");
 }
 
+static void inspect_symbol_editor(uint64_t eeschema_frame)
+{
+#if KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR
+    const uint64_t symbol_editor_root = g_host->editor->ui_symbol_editor_open(eeschema_frame);
+
+    if (symbol_editor_root == 0) {
+        log_message(2, "window-hierarchy: native Symbol Editor could not be opened or reused");
+        return;
+    }
+
+    log_message(1, "window-hierarchy: native Symbol Editor opened or reused; inspecting its opaque root");
+    inspect_editor_windows(symbol_editor_root, KUA_EDITOR_SYMBOL_EDITOR);
+#else
+    (void)eeschema_frame;
+#endif
+}
+
 static int initialize(const KUA_HostApi* host)
 {
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->core->log || !host->windows ||
@@ -169,6 +190,11 @@ static int initialize(const KUA_HostApi* host)
         !host->windows->ui_choice_get_string_selection)
         return 0;
 
+#if KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR
+    if (!host->editor || !host->editor->ui_symbol_editor_open)
+        return 0;
+#endif
+
     g_host = host;
     return 1;
 }
@@ -180,6 +206,9 @@ static void on_editor_window_created(const KUA_EditorContext* context)
         return;
 
     inspect_editor_windows(context->editor_window, context->editor_kind);
+
+    if (context->editor_kind == KUA_EDITOR_SCHEMATIC)
+        inspect_symbol_editor(context->editor_window);
 }
 
 static void shutdown_extension(void) { g_host = NULL; }

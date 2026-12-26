@@ -19,6 +19,7 @@ typedef struct SelectionFocusWatch
     uint32_t editor_kind;
     uint64_t editor_frame;
     uint64_t menu_bar;
+    int32_t menu_bar_index;
     uint64_t menu;
     uint64_t menu_binding;
     uint64_t window_observer;
@@ -36,8 +37,10 @@ static void log_message(int32_t level, const char* message)
 
 static void clear_watch(SelectionFocusWatch* watch)
 {
-    if (watch)
+    if (watch) {
         memset(watch, 0, sizeof(*watch));
+        watch->menu_bar_index = -1;
+    }
 }
 
 static SelectionFocusWatch* allocate_watch(void)
@@ -56,44 +59,155 @@ static void detach_and_destroy_menu(SelectionFocusWatch* watch)
 {
     int32_t count;
     int32_t index;
-    int detached = 0;
+    int32_t found_index = -1;
 
     if (!watch || !g_host || watch->menu == 0)
         return;
 
     if (watch->menu_attached) {
         count = g_host->menus->ui_menu_bar_get_menu_count(watch->menu_bar);
-        for (index = 0; index < count; ++index) {
-            if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) == watch->menu) {
-                detached = g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)index) == 1;
-                break;
+        if (count >= 0) {
+            for (index = 0; index < count; ++index) {
+                if (g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)index) == watch->menu) {
+                    found_index = index;
+                    break;
+                }
             }
         }
-    } else {
-        detached = 1;
+
+        /*
+         * Fall back to the recorded position only after verifying the exact handle.
+         * Never remove an unrelated item merely because it occupies the old index.
+         */
+        if (found_index < 0 && watch->menu_bar_index >= 0 &&
+            g_host->menus->ui_menu_bar_get_menu(watch->menu_bar, (uint32_t)watch->menu_bar_index) == watch->menu) {
+            found_index = watch->menu_bar_index;
+        }
+
+        /* If the still-attached owner cannot be located safely, retain it and retry later. */
+        if (found_index < 0 || g_host->menus->ui_menu_bar_remove(watch->menu_bar, (uint32_t)found_index) != 1)
+            return;
+
+        watch->menu_attached = 0;
     }
 
-    if (detached) {
-        (void)g_host->menus->ui_menu_destroy(watch->menu);
+    if (g_host->menus->ui_menu_destroy(watch->menu) == 1) {
         watch->menu = 0;
-        watch->menu_attached = 0;
+        watch->menu_bar_index = -1;
     }
 }
 
 static void stop_watch(SelectionFocusWatch* watch)
 {
-    if (!watch)
+    if (!watch || !g_host)
         return;
 
-    if (g_host && watch->menu_binding)
-        (void)g_host->menus->ui_menu_unbind(watch->menu_binding);
+    if (watch->menu_binding) {
+        if (g_host->menus->ui_menu_unbind(watch->menu_binding) != 1)
+            return;
+        watch->menu_binding = 0;
+    }
 
     detach_and_destroy_menu(watch);
+    if (watch->menu != 0) {
+        /*
+         * Preserve the owner record and DESTROYING observer while native cleanup is pending.
+         * A later reset retries; root destruction invalidates local handles without UI calls.
+         */
+        return;
+    }
 
-    if (g_host && watch->window_observer)
-        (void)g_host->windows->ui_window_unobserve(watch->window_observer);
+    if (watch->window_observer) {
+        if (g_host->windows->ui_window_unobserve(watch->window_observer) != 1)
+            return;
+        watch->window_observer = 0;
+    }
 
     clear_watch(watch);
+}
+
+static int add_menu_api_examples(SelectionFocusWatch* watch)
+{
+    int32_t check_command_id;
+    int32_t submenu_command_id;
+    int32_t submenu_item_id;
+    char item_label[64] = {0};
+    uint64_t submenu;
+    uint64_t inserted_submenu;
+    int32_t inserted_submenu_index;
+    int32_t inserted_submenu_item_id;
+
+    if (!watch || !g_host || watch->menu == 0)
+        return 0;
+
+    check_command_id = watch->command_id + 0x100;
+    submenu_command_id = watch->command_id + 0x101;
+    submenu_item_id = watch->command_id + 0x102;
+
+    if (g_host->menus->ui_menu_insert(watch->menu, 1, check_command_id, "Show focus hints",
+                                      "Enable or disable focus-hint display", KUA_UI_MENU_CHECK) != 1)
+        return 0;
+
+    if (g_host->menus->ui_menu_enable(watch->menu, check_command_id, 0) != 1 ||
+        g_host->menus->ui_menu_is_enabled(watch->menu, check_command_id) != 0 ||
+        g_host->menus->ui_menu_enable(watch->menu, check_command_id, 1) != 1 ||
+        g_host->menus->ui_menu_is_enabled(watch->menu, check_command_id) != 1)
+        return 0;
+
+    if (g_host->menus->ui_menu_check(watch->menu, check_command_id, 1) != 1 ||
+        g_host->menus->ui_menu_is_checked(watch->menu, check_command_id) != 1 ||
+        g_host->menus->ui_menu_set_label(watch->menu, check_command_id, "Focus hints") != 1 ||
+        g_host->menus->ui_menu_get_label(watch->menu, check_command_id, item_label, (uint32_t)sizeof(item_label)) !=
+            1 ||
+        strcmp(item_label, "Focus hints") != 0)
+        return 0;
+
+    if (g_host->menus->ui_menu_insert_separator(watch->menu, 1) != 1 ||
+        g_host->menus->ui_menu_append_separator(watch->menu) != 1)
+        return 0;
+
+    submenu = g_host->menus->ui_menu_create(watch->editor_frame);
+    if (submenu == 0)
+        return 0;
+
+    if (g_host->menus->ui_menu_append(submenu, submenu_command_id, "About KUA", "Example submenu item",
+                                      KUA_UI_MENU_NORMAL) != 1) {
+        (void)g_host->menus->ui_menu_destroy(submenu);
+        return 0;
+    }
+
+    if (g_host->menus->ui_menu_append_submenu(watch->menu, submenu, submenu_item_id, "More",
+                                              "Additional example commands") != 1) {
+        (void)g_host->menus->ui_menu_destroy(submenu);
+        return 0;
+    }
+
+    inserted_submenu = g_host->menus->ui_menu_create(watch->editor_frame);
+    if (inserted_submenu == 0)
+        return 0;
+
+    inserted_submenu_item_id = submenu_item_id + 1;
+    if (g_host->menus->ui_menu_append(inserted_submenu, submenu_command_id + 1, "Temporary indexed submenu",
+                                      "Inserted and removed to demonstrate indexed submenu ownership",
+                                      KUA_UI_MENU_NORMAL) != 1) {
+        (void)g_host->menus->ui_menu_destroy(inserted_submenu);
+        return 0;
+    }
+
+    inserted_submenu_index = g_host->menus->ui_menu_get_item_count(watch->menu);
+    if (inserted_submenu_index < 0 ||
+        g_host->menus->ui_menu_insert_submenu(watch->menu, (uint32_t)inserted_submenu_index, inserted_submenu,
+                                              inserted_submenu_item_id, "Indexed submenu probe",
+                                              "Temporary indexed ownership round-trip") != 1) {
+        (void)g_host->menus->ui_menu_destroy(inserted_submenu);
+        return 0;
+    }
+
+    if (g_host->menus->ui_menu_delete(watch->menu, inserted_submenu_item_id) != 1 ||
+        g_host->menus->ui_menu_destroy(inserted_submenu) != 1)
+        return 0;
+
+    return 1;
 }
 
 static void focus_current_selection(void* user_data)
@@ -209,10 +323,16 @@ static int initialize(const KUA_HostApi* host)
     if (!host->core || !host->core->log || !host->windows || !host->windows->ui_window_observe ||
         !host->windows->ui_window_unobserve || !host->menus || !host->menus->ui_menu_bar_get ||
         !host->menus->ui_menu_create || !host->menus->ui_menu_append || !host->menus->ui_menu_bar_append ||
-        !host->menus->ui_menu_bar_get_menu_count || !host->menus->ui_menu_bar_get_menu ||
-        !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy || !host->menus->ui_menu_bind ||
-        !host->menus->ui_menu_unbind || !host->menus->ui_menu_get_item_count ||
-        !host->menus->ui_menu_get_item_details || !host->editor || !host->editor->ui_selection_get_count ||
+        !host->menus->ui_menu_bar_insert || !host->menus->ui_menu_bar_get_menu_count ||
+        !host->menus->ui_menu_bar_get_menu || !host->menus->ui_menu_bar_remove || !host->menus->ui_menu_destroy ||
+        !host->menus->ui_menu_bind || !host->menus->ui_menu_unbind || !host->menus->ui_menu_delete ||
+        !host->menus->ui_menu_get_item_count || !host->menus->ui_menu_get_item_details ||
+        !host->menus->ui_menu_insert || !host->menus->ui_menu_insert_separator ||
+        !host->menus->ui_menu_append_separator || !host->menus->ui_menu_enable || !host->menus->ui_menu_is_enabled ||
+        !host->menus->ui_menu_check || !host->menus->ui_menu_is_checked || !host->menus->ui_menu_set_label ||
+        !host->menus->ui_menu_get_label || !host->menus->ui_menu_append_submenu ||
+        !host->menus->ui_menu_insert_submenu || !host->menus->ui_menu_bar_set_label ||
+        !host->menus->ui_menu_bar_get_label || !host->editor || !host->editor->ui_selection_get_count ||
         !host->editor->ui_selection_get_item_identity || !host->editor->ui_document_focus_item ||
         !host->editor->ui_document_focus_items) {
         return 0;
@@ -237,8 +357,10 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     int32_t menu_item_enabled;
     int32_t menu_item_checked;
     int32_t menu_item_has_submenu;
+    int32_t menu_bar_count;
     char menu_item_label[128];
     char menu_item_help[256];
+    char menu_bar_title[64];
     char message[192];
 
     if (!g_host || !context || !context->editor_window ||
@@ -267,9 +389,36 @@ static void on_editor_window_created(const KUA_EditorContext* context)
     watch->editor_frame = frame;
     watch->command_id = KUA_PRIVATE_COMMAND_BASE + (int32_t)(watch - g_watches);
 
+    observer = g_host->windows->ui_window_observe(frame, on_window_event, watch);
+    if (observer == 0)
+        goto failed;
+    watch->window_observer = observer;
+
     menu_bar = g_host->menus->ui_menu_bar_get(frame);
     if (menu_bar == 0)
         goto failed;
+    watch->menu_bar = menu_bar;
+
+    menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
+    if (menu_bar_count < 0)
+        goto failed;
+    watch->menu_bar_index = menu_bar_count;
+
+    menu = g_host->menus->ui_menu_create(frame);
+    if (menu == 0)
+        goto failed;
+    watch->menu = menu;
+    if (g_host->menus->ui_menu_bar_append(menu_bar, menu, "Temporary append ownership probe") != 1)
+        goto failed;
+    watch->menu_attached = 1;
+
+    if (g_host->menus->ui_menu_bar_remove(menu_bar, (uint32_t)watch->menu_bar_index) != 1)
+        goto failed;
+    watch->menu_attached = 0;
+    if (g_host->menus->ui_menu_destroy(menu) != 1)
+        goto failed;
+    watch->menu = 0;
+    watch->menu_bar_index = -1;
 
     menu = g_host->menus->ui_menu_create(frame);
     if (menu == 0)
@@ -300,19 +449,29 @@ static void on_editor_window_created(const KUA_EditorContext* context)
                    "selection-framing: verified menu item count=%d, copied label/help and state", (int)menu_item_count);
     log_message(1, message);
 
-    if (g_host->menus->ui_menu_bar_append(menu_bar, menu, "KUA View") != 1)
+    if (!add_menu_api_examples(watch))
+        goto failed;
+
+    menu_bar_count = g_host->menus->ui_menu_bar_get_menu_count(menu_bar);
+    if (menu_bar_count < 0)
+        goto failed;
+    watch->menu_bar_index = menu_bar_count;
+    if (g_host->menus->ui_menu_bar_insert(menu_bar, (uint32_t)watch->menu_bar_index, menu, "KUA") != 1)
         goto failed;
     watch->menu_attached = 1;
+
+    if (g_host->menus->ui_menu_bar_set_label(menu_bar, (uint32_t)watch->menu_bar_index, "KUA View") != 1)
+        goto failed;
+    menu_bar_title[0] = '\0';
+    if (g_host->menus->ui_menu_bar_get_label(menu_bar, (uint32_t)watch->menu_bar_index, menu_bar_title,
+                                             (uint32_t)sizeof(menu_bar_title)) != 1 ||
+        strcmp(menu_bar_title, "KUA View") != 0)
+        goto failed;
 
     binding = g_host->menus->ui_menu_bind(frame, watch->command_id, focus_current_selection, watch);
     if (binding == 0)
         goto failed;
     watch->menu_binding = binding;
-
-    observer = g_host->windows->ui_window_observe(frame, on_window_event, watch);
-    if (observer == 0)
-        goto failed;
-    watch->window_observer = observer;
 
     (void)snprintf(message, sizeof(message), "selection-framing: installed KUA View menu in editor=%u frame=%llu",
                    (unsigned int)watch->editor_kind, (unsigned long long)watch->editor_frame);

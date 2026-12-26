@@ -1,10 +1,8 @@
-# Documentation map
+# Maintainer documentation map
 
-This page is the entry point for the KUA documentation. It routes readers to the
-contract, examples, build/install guidance, validation evidence and source-backed
-integration proposals. The [root README](../README.md) provides the short project
-overview; the [capability catalogue](api-capability-catalog.md) is the authoritative
-status inventory.
+Plugin authors should start with the [KUA Plugin Developer Documentation](index.md), generated as a searchable Doxygen HTML site with the Doxygen Awesome theme. Its API reference is built from the public C/C++ source comments, alongside the Markdown guides and example walkthroughs.
+
+This page is the maintainer-oriented documentation map. It routes maintainers to the contract, validation evidence, architecture records and source-backed integration proposals. The [root README](../README.md) provides the short project overview; the [capability catalogue](api-capability-catalog.md) is the authoritative status inventory.
 
 ## Start here
 
@@ -67,15 +65,19 @@ Run the repository checks from its root:
 cmake -S . -B build
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
+python -m pip install ".[test]"
 python -m unittest discover -s tests -p "test_*.py" -v
 ~~~
 
-The Python unit suite includes the public API documentation inventory
-( **tests/test_api_documentation.py** ); that inventory is not registered as a
-CTest test. It checks that public operations have Doxygen parameter/return
-documentation, that the API reference index covers each capability-table
-operation exactly once, and that canonical examples are linked to the operations
-they demonstrate.
+The Python unit suite focuses on behavioral, integration, fixture-integrity,
+tooling, and structured public-API documentation checks. It does not assert raw
+source fragments or private implementation layout. The [public API contract
+audit](api/public-contract-inventory.md) parses the C declarations into an AST,
+checks Doxygen parameter/return/example metadata, and compares all capability
+operations with the API-reference function index. Native API and lifecycle
+behavior remains validated by compiled C/C++ tests and exact-source checks,
+including **tests/native/test_c11_sample_lifecycle.cpp** and the production
+KIFACE proxy build against matching KiCad headers.
 
 Validation evidence has distinct levels. Do not treat them as interchangeable:
 

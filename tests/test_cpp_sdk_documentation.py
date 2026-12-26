@@ -1,116 +1,67 @@
-"""Keep every public C++ SDK helper declaration tied to buildable usage evidence."""
-
 from __future__ import annotations
 
-import re
 import unittest
 from pathlib import Path
 
+from tools.validate_public_api_docs import ApiDocumentationError
+from tools.validate_cpp_sdk_docs import (
+    validate_cpp_sdk_docs,
+    validate_cpp_sdk_source,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 HEADER = ROOT / "include" / "kicad_unstable_api" / "kua.hpp"
-EXAMPLE = ROOT / "examples" / "cpp" / "wx_panel_extension.cpp"
-EXAMPLE_CMAKE = ROOT / "examples" / "cpp" / "CMakeLists.txt"
-ROOT_CMAKE = ROOT / "CMakeLists.txt"
-SDK_TEST = ROOT / "tests" / "native" / "test_kua_cpp_sdk.cpp"
-
-
-def doxygen_comment_before(source: str, declaration_pattern: str) -> str:
-    """Return the Doxygen block immediately preceding a public declaration."""
-    declaration = re.search(declaration_pattern, source, re.MULTILINE)
-    if declaration is None:
-        raise AssertionError(f"Missing public C++ SDK declaration: {declaration_pattern}")
-
-    prefix = source[: declaration.start()].rstrip()
-    if not prefix.endswith("*/"):
-        raise AssertionError(f"Declaration has no immediately preceding Doxygen block: {declaration_pattern}")
-
-    comment_start = prefix.rfind("/**")
-    if comment_start < 0:
-        raise AssertionError(f"Declaration has no Doxygen opening marker: {declaration_pattern}")
-    return prefix[comment_start:]
 
 
 class CppSdkDocumentationTests(unittest.TestCase):
-    def test_public_sdk_declarations_have_complete_doxygen_contracts(self) -> None:
-        source = HEADER.read_text(encoding="utf-8")
-        declarations = {
-            "borrowed_wx_window type": (
-                r"^[ \t]*class borrowed_wx_window final\b",
-                [],
-                False,
-            ),
-            "borrowed_wx_window constructor": (
-                r"^[ \t]*borrowed_wx_window\(",
-                ["host", "window_handle"],
-                False,
-            ),
-            "borrowed_wx_window.get": (
-                r"^[ \t]*\[\[nodiscard\]\]\s+wxWindow\*\s+get\(",
-                [],
-                True,
-            ),
-            "borrowed_wx_window.handle": (
-                r"^[ \t]*\[\[nodiscard\]\]\s+std::uint64_t\s+handle\(",
-                [],
-                True,
-            ),
-            "borrowed_wx_window.operator bool": (
-                r"^[ \t]*\[\[nodiscard\]\]\s+explicit\s+operator\s+bool\(",
-                [],
-                True,
-            ),
-            "editor_window": (
-                r"^\[\[nodiscard\]\]\s+inline\s+borrowed_wx_window\s+editor_window\(",
-                ["host", "context"],
-                True,
-            ),
-        }
+    def setUp(self) -> None:
+        self.source = HEADER.read_text(encoding="utf-8")
 
-        for name, (pattern, expected_params, has_return) in declarations.items():
-            with self.subTest(declaration=name):
-                comment = doxygen_comment_before(source, pattern)
-                self.assertIn("@brief", comment)
-                self.assertIn("@example examples/cpp/wx_panel_extension.cpp", comment)
-                self.assertEqual(
-                    re.findall(r"@param\s+([A-Za-z_]\w*)", comment),
-                    expected_params,
-                )
-                if has_return:
-                    self.assertIn("@return", comment)
+    def test_every_public_cpp_sdk_declaration_has_a_complete_doc_contract(self) -> None:
+        self.assertEqual(
+            validate_cpp_sdk_docs(ROOT),
+            {"classes": 1, "public_callables": 5},
+        )
 
-    def test_sdk_documented_examples_and_contract_test_are_built(self) -> None:
-        self.assertTrue(EXAMPLE.is_file())
-        self.assertTrue(SDK_TEST.is_file())
+    def test_missing_parameter_description_is_rejected(self) -> None:
+        source = self.source.replace(
+            "* @param window_handle Live KUA window handle representing a native\n"
+            "     * wxWindow owned by the current editor. Zero creates an empty wrapper.",
+            "* @param window_handle",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "descriptions are empty"):
+            validate_cpp_sdk_source(source, ROOT)
 
-        example_source = EXAMPLE.read_text(encoding="utf-8")
-        sdk_test = SDK_TEST.read_text(encoding="utf-8")
-        example_cmake = EXAMPLE_CMAKE.read_text(encoding="utf-8")
-        root_cmake = ROOT_CMAKE.read_text(encoding="utf-8")
+    def test_missing_return_description_is_rejected(self) -> None:
+        source = self.source.replace(
+            "* @return The opaque editor-scoped KUA window token, or zero when empty.",
+            "* @result The opaque editor-scoped KUA window token, or zero when empty.",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "expected one non-empty @return"):
+            validate_cpp_sdk_source(source, ROOT)
 
-        # The extension example demonstrates obtaining and resolving the native parent.
-        self.assertRegex(example_source, r"kua::editor_window\s*\(")
-        self.assertRegex(example_source, r"parent\.get\s*\(")
-        self.assertIn("SOURCES wx_panel_extension.cpp", example_cmake)
-
-        # The compiled SDK contract test covers direct construction, bool/handle
-        # semantics, repeated resolution, null contexts and stale-handle behavior.
-        for snippet in (
-            "kua::borrowed_wx_window borrowed(",
-            "borrowed.handle()",
-            "!borrowed",
-            "borrowed.get()",
-            "kua::editor_window(&host, &context)",
-            "empty_context.handle()",
-            "no_host_window_api",
+    def test_undocumented_public_callable_cannot_be_added_silently(self) -> None:
+        source = self.source.replace(
+            "  private:",
+            "    [[nodiscard]] bool ready() const noexcept { return true; }\n\n  private:",
+            1,
+        )
+        with self.assertRaisesRegex(
+            ApiDocumentationError,
+            "Unexpected public C\\+\\+ SDK callable declaration: ready",
         ):
-            with self.subTest(contract=snippet):
-                self.assertIn(snippet, sdk_test)
+            validate_cpp_sdk_source(source, ROOT)
 
-        self.assertIn("add_executable(kua_cpp_sdk_test tests/native/test_kua_cpp_sdk.cpp)", root_cmake)
-        self.assertIn("add_test(NAME cpp_sdk_borrowed_window COMMAND kua_cpp_sdk_test)", root_cmake)
-        self.assertIn("add_subdirectory(examples/cpp)", root_cmake)
-        self.assertIn("if(KUA_SMOKE_WITH_WX)", root_cmake)
+    def test_public_callable_signature_is_part_of_the_inventory(self) -> None:
+        source = self.source.replace(
+            "std::uint64_t handle() const noexcept",
+            "std::uintptr_t handle() const noexcept",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "return type"):
+            validate_cpp_sdk_source(source, ROOT)
 
 
 if __name__ == "__main__":
