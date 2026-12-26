@@ -89,6 +89,11 @@ KUA_EditorKind host::editor_kind() const noexcept
 
 PYBIND11_EMBEDDED_MODULE(kua, module, py::multiple_interpreters::per_interpreter_gil())
 {
+    // Version the Python binding surface independently from the host C ABI.
+    // Additive changes keep API_VERSION; breaking Python surface changes bump it.
+    module.attr("API_VERSION") = 1;
+    module.attr("HOST_ABI_VERSION") = KUA_EXTENSION_ABI_V1;
+
     using kua::python_sdk::core_client;
     using kua::python_sdk::editor_client;
     using kua::python_sdk::editor_context;
