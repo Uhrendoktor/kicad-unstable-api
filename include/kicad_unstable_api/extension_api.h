@@ -1819,8 +1819,9 @@ typedef struct KUA_WindowsApi
      * belong to the same editor context as the other handles in this call.
      * @param width Required output pointer receiving the resulting width in screen pixels.
      * @param height Required output pointer receiving the resulting height in screen pixels.
-     * @return 1 when all required output values are written; -1 for overlapping output ranges, invalid handles,
-     * output pointers, thread or non-finite native results. No output is modified on -1.
+     * @return 1 when both output values are written; -1 for overlapping output ranges, null output pointers,
+     * invalid or stale handles, or calls outside the permitted GUI-thread/lifecycle window. Neither output is modified
+     * on -1.
      * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      * @see examples/c/window-controls/window_controls.c
      */
@@ -1846,8 +1847,9 @@ typedef struct KUA_WindowsApi
      * belong to the same editor context as the other handles in this call.
      * @param x Required output pointer receiving the window's X position in its parent's coordinate system, in pixels.
      * @param y Required output pointer receiving the window's Y position in its parent's coordinate system, in pixels.
-     * @return 1 when all required output values are written; -1 for overlapping output ranges, invalid handles,
-     * output pointers, thread or non-finite native results. No output is modified on -1.
+     * @return 1 when both output values are written; -1 for overlapping output ranges, null output pointers,
+     * invalid or stale handles, or calls outside the permitted GUI-thread/lifecycle window. Neither output is modified
+     * on -1.
      * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      * @see examples/c/window-controls/window_controls.c
      */
