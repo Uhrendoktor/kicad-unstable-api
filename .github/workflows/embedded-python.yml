@@ -1,6 +1,16 @@
 name: Embedded CPython runtime experiment
 
 on:
+  push:
+    branches:
+      - "feat/embedded-cpython-prototype-20261226"
+    paths:
+      - ".github/workflows/embedded-python.yml"
+      - "cmake/KuaExtension.cmake"
+      - "cmake/KuaPythonExtensions.cmake"
+      - "examples/c/action-inventory/**"
+      - "examples/c/schematic-sheet-paths/**"
+      - "experiments/embedded-python/**"
   pull_request:
     paths:
       - ".github/workflows/embedded-python.yml"
