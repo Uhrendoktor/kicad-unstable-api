@@ -3,16 +3,15 @@
  *
  * @brief Draw transient GAL geometry and inspect editor view transforms.
  * 
- * The extension creates a view overlay, draws lines, circles and rectangles,
+ * The extension creates an overlay, draws lines, circles and rectangles,
  * and reads or changes camera position, scale and layer visibility. It runs
- * in primary Eeschema and PCB Editor contexts and restores the original
- * camera state after the demonstration.
+ * in primary Eeschema and PCB Editor contexts and restores the camera after
+ * the view demonstration.
  * 
- * Overlay and view handles are editor-scoped and GUI-thread-only. The sample
- * changes no schematic or board objects and adds nothing to undo history.
+ * The sample changes no schematic or board objects and adds nothing to
+ * undo history.
  * 
  * @see KUA_GraphicsApi
- * @see KUA_HostApi::graphics
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 
