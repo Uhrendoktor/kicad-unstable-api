@@ -35,10 +35,8 @@ int main()
     require(!output_ranges_overlap(storage.data(), 1, storage.data(), 0), "zero second length is empty");
 
     require(output_ranges_overlap(storage.data(), 8, storage.data(), 8), "identical ranges overlap");
-    require(output_ranges_overlap(storage.data(), 16, storage.data() + 4, 2),
-            "contained range overlaps");
-    require(output_ranges_overlap(storage.data() + 4, 8, storage.data(), 8),
-            "partially intersecting ranges overlap");
+    require(output_ranges_overlap(storage.data(), 16, storage.data() + 4, 2), "contained range overlaps");
+    require(output_ranges_overlap(storage.data() + 4, 8, storage.data(), 8), "partially intersecting ranges overlap");
     require(!output_ranges_overlap(storage.data(), 8, storage.data() + 8, 8),
             "adjacent half-open ranges do not overlap");
     require(!output_ranges_overlap(storage.data() + 8, 8, storage.data(), 8),
@@ -54,8 +52,7 @@ int main()
             "representable adjacent integer-address ranges do not overlap");
 
     const auto overflowing = reinterpret_cast<const void*>(maximum - 7);
-    require(output_ranges_overlap(overflowing, 8, storage.data(), 1),
-            "integer-address end overflow fails closed");
+    require(output_ranges_overlap(overflowing, 8, storage.data(), 1), "integer-address end overflow fails closed");
     require(!output_ranges_overlap(overflowing, 0, storage.data(), 1),
             "zero length is empty even for a near-maximum address");
 
@@ -63,20 +60,16 @@ int main()
     // All randomized pointers refer to bytes inside the same live allocation.
     std::mt19937_64 random(0x4b55415f52414e47ULL);
     constexpr std::size_t iterations = 20000;
-    for (std::size_t iteration = 0; iteration < iterations; ++iteration)
-    {
+    for (std::size_t iteration = 0; iteration < iterations; ++iteration) {
         const std::size_t first_start = static_cast<std::size_t>(random() % storage.size());
         const std::size_t second_start = static_cast<std::size_t>(random() % storage.size());
-        const std::size_t first_size =
-            static_cast<std::size_t>(random() % (storage.size() - first_start + 1));
-        const std::size_t second_size =
-            static_cast<std::size_t>(random() % (storage.size() - second_start + 1));
+        const std::size_t first_size = static_cast<std::size_t>(random() % (storage.size() - first_start + 1));
+        const std::size_t second_size = static_cast<std::size_t>(random() % (storage.size() - second_start + 1));
 
-        const bool expected = first_size != 0 && second_size != 0 &&
-                              first_start < second_start + second_size &&
+        const bool expected = first_size != 0 && second_size != 0 && first_start < second_start + second_size &&
                               second_start < first_start + first_size;
-        const bool actual = output_ranges_overlap(storage.data() + first_start, first_size,
-                                                  storage.data() + second_start, second_size);
+        const bool actual =
+            output_ranges_overlap(storage.data() + first_start, first_size, storage.data() + second_start, second_size);
         require(actual == expected, "randomized half-open range comparison");
     }
 
