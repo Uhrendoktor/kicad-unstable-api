@@ -2634,8 +2634,8 @@ or superseded checks are not treated as live-editor acceptance.
   mutation, tool dispatch or preview contexts/rendering.
 - **#486 Window text/checkbox C++ facade** merged as
   `fc4280782c4d663e894e62db2a51d44645fada51`. It adds
-  `set_text_value()`, `copy_text_value()`, `set_checkbox_value()` and
-  `get_checkbox_value()` wrappers over existing Window ABI members, preserving
+  `set_text_control_value()`, `get_text_control_value()`, `set_check_box_value()` and
+  `check_box_value()` wrappers over existing Window ABI members, preserving
   caller-owned bounded UTF-8 output/truncation and optional checkbox
   status mapping. Final-head PR Native
   [#51982955881](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51982955881)
