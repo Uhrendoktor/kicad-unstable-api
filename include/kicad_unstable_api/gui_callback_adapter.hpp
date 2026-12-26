@@ -7,9 +7,10 @@
  *
  * @details gui_callback_adapter provides a C-compatible KUA_GuiCallback
  * trampoline. dispatch_client queues that adapter through the worker-to-GUI
- * KUA_DispatchApi capability. The adapter is non-owning from the host's point
- * of view: its stable address must remain valid until delivery or host
- * shutdown has made further delivery impossible.
+ * KUA_DispatchApi capability. Queue acceptance is reported separately from
+ * callback completion, and callbacks are never invoked inline. The adapter
+ * is non-owning from the host's point of view: its stable address must remain
+ * valid until delivery or host shutdown has made further delivery impossible.
  *
  * @see KUA_GuiCallback
  * @see KUA_DispatchApi
