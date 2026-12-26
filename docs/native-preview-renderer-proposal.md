@@ -244,3 +244,49 @@ The remaining changed paths in the d51e9b → b720909 delta cover the PCB collis
 The Windows COM preview handler and board 3D scene renderer must not be used as evidence that KiCad now exports a reusable EDA preview provider. The section 6 disposition is unchanged: KUA may first validate the existing footprint preview base inside the exact-build host behind an opaque handle; symbol/schematic previews still require an Eeschema-owned factory; arbitrary schematic and full-board preview contexts remain deferred.
 
 This is source-only re-verification against KiCad master `b720909`. It changes no KUA preview ABI/runtime, accepted production pin or root #3 / consumer #31 acceptance checkbox, and does not claim that KUA has built or live-tested that upstream revision.
+
+
+## 8. Current KiCad master re-verification — `1ed62b5` (2026-12-26)
+
+The previous preview audit ended at KiCad source-mirror master
+`b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current upstream master is
+[`1ed62b5336bb1915348f6e3bf1c2b564a0921b46`](https://github.com/KiCad/kicad-source-mirror/tree/1ed62b5336bb1915348f6e3bf1c2b564a0921b46).
+The accepted KUA production/runtime pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison from `b720909` to `1ed62b5`](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46)
+contains **18 commits / 37 changed paths**. The Eeschema changes include
+group-aware move/rotate/mirror and connectivity cleanup in the native edit
+tools, sheet-pin/no-connect matching, PADS/Target 3001 import fixes, and a
+CLI-job change that loads project symbol libraries before applying variants.
+The latter is an export-job library-loading correction; it is not a preview
+factory, preview-context API, or provider registration route.
+
+**None of the 37 changed paths touches the EDA preview path**:
+`include/widgets/footprint_preview_widget.h`,
+`common/widgets/footprint_preview_widget.cpp`,
+`pcbnew/footprint_preview_panel.h/.cpp`,
+`eeschema/widgets/symbol_preview_widget.h/.cpp`,
+`eeschema/sch_preview_panel.h/.cpp`, the Eeschema/PCB `CreateKiWindow`
+factories, or their relevant CMake source lists. The earlier `b720909`
+review of the Windows 3D file-preview handler and board 3D scene lighting
+therefore remains a separate integration path and is not evidence of a new
+embeddable EDA preview service in this later delta.
+
+### 8.1 Disposition unchanged
+
+- The exported `FOOTPRINT_PREVIEW_PANEL_BASE::Create(wxWindow*, KIWAY&)`
+  remains a same-build C++ seam whose virtual methods expose wxWidgets,
+  STL and KiCad-native types. It may be called only inside the exact-build
+  KUA host and retained behind a host-owned opaque preview record; those
+  C++ objects and pointers must not cross the C ABI.
+- Symbol/schematic preview still requires an Eeschema-owned factory or
+  service with copied-content, independent-view, GUI-thread and teardown
+  contracts. The unannotated internal widgets are not extension APIs.
+- Exact-build symbol/RTTI availability, failed library loads, borrowed-child
+  lifetime, resize, parent destruction, editor close and KIFACE shutdown
+  still require live validation before adopting even the footprint path.
+
+This is source-only re-verification against KiCad master `1ed62b5`. It adds
+no KUA preview operation or runtime behavior, changes no accepted source pin,
+and changes no root #3 / consumer #31 acceptance status.

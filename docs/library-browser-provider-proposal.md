@@ -256,3 +256,45 @@ The table-management operations still modify KiCad's configured global/project l
 The earlier recommendation is unchanged: KiCad must own the authoritative provider registry, search/tree presentation, preview and action lifecycle, and multi-provider/project/editor cleanup. KUA may bridge that service through opaque handles and copied values only after a stable KiCad-owned provider contract exists. Do not equate native library-table CRUD, native IO-format plugins or configured-`LIB_ID` placement with plugin-supplied browser-provider registration.
 
 This is source-only re-verification. It does not change the accepted production pin, KUA ABI/runtime, or root #3 / consumer #31 acceptance state. The native library-browser/provider capability remains unimplemented; no claim is made that KUA has built or live-tested KiCad master `d51e9b`.
+
+
+## 10. Current KiCad master re-verification — `1ed62b5` (2026-12-26)
+
+The previous library-browser audit ended at KiCad source-mirror master
+`b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current upstream master is
+[`1ed62b5336bb1915348f6e3bf1c2b564a0921b46`](https://github.com/KiCad/kicad-source-mirror/tree/1ed62b5336bb1915348f6e3bf1c2b564a0921b46).
+The accepted KUA production/runtime pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison from `b720909` to `1ed62b5`](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46)
+contains **18 commits / 37 changed paths**. One adjacent Eeschema change,
+in `eeschema/eeschema_jobs_handler.cpp`, waits for the configured symbol
+library adapter before applying CLI job variants. It corrects library
+resolution for export jobs; it does not add a provider callback, native
+browser result, search registration, or chooser lifecycle.
+
+**None of the 37 changed paths touches the native library-browser/provider
+surface**: `include/lib_tree_item.h`,
+`include/lib_tree_model_adapter.h`, `include/widgets/lib_tree.h`,
+`common/lib_tree_model_adapter.cpp`,
+`common/api/api_handler_libraries.cpp`,
+`api/proto/common/commands/library_commands.proto`, the Eeschema symbol
+chooser/tree adapter, the PCB footprint chooser/tree adapter, the common
+design-block chooser/tree adapter, or their relevant CMake source lists.
+The previous finding therefore remains unchanged: native library-table CRUD
+and configured-library item queries are not extension-owned provider
+registration. A protobuf message declaration without a registered handler
+is not a callable search API.
+
+### 10.1 Disposition unchanged
+
+KiCad still needs to own the authoritative provider registry and define:
+provider registration/unregistration; stable provider and item identity;
+copied search/result metadata; common chooser/tree/search integration;
+provider-scoped previews and actions; and project/editor/plugin shutdown
+ordering with multiple providers. KUA can bridge such a service only after
+that native contract exists, using opaque handles and copied values.
+
+This is source-only re-verification against KiCad master `1ed62b5`. It adds
+no KUA provider API or runtime behavior, changes no accepted source pin,
+and changes no root #3 / consumer #31 acceptance status.
