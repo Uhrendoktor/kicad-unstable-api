@@ -18,7 +18,7 @@ WORKFLOW = ROOT / ".github" / "workflows" / "native-loader.yml"
 class NativeSelectionObserverCloseVetoTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.proposal = PROPOSAL.read_text(encoding="utf-8")
+        cls.proposal = PROPOSAL.read_text(encoding="utf-8").replace("`", "").replace("**", "")
         cls.proxy = PROXY.read_text(encoding="utf-8")
         cls.runtime = RUNTIME.read_text(encoding="utf-8")
         cls.header = HEADER.read_text(encoding="utf-8")
