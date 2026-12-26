@@ -41,15 +41,15 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
             timeout=30,
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("188 capability operations across 8 tables", result.stdout)
+        self.assertIn("191 capability operations across 8 tables", result.stdout)
 
     def test_public_c_type_enum_callback_and_macro_inventories_are_documented(self) -> None:
         inventory = validate_public_c_declaration_docs(ROOT)
         self.assertEqual(
             inventory,
             {
-                "structs": 16,
-                "data_fields": 94,
+                "structs": 17,
+                "data_fields": 104,
                 "named_enums": 16,
                 "anonymous_enums": 1,
                 "enum_values": 98,

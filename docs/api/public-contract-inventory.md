@@ -20,7 +20,7 @@ compares the extracted operation set with the reference's function index and
 checks the published operation count.
 
 The same structured parse now also inventories the fixed-layout public C
-declarations: all 16 structs and their 94 data fields; 16 named enums, the
+declarations: all 17 structs and their 104 data fields; 16 named enums, the
 anonymous AUI flag enum and all 98 enumerators; all seven public callback
 typedefs; and the four lifecycle callback fields in `KUA_ExtensionApi`.
 Doxygen brief/parameter/return/example contracts are checked for callable
