@@ -17,7 +17,6 @@ INPUT                  = docs/index.md \
                          docs/api/menu-client.md \
                          docs/api/window-client.md \
                          docs/api/aui-client.md \
-                         docs/api/graphics-client.md \
                          docs/api/gui-callback-adapter.md \
                          docs/api/python-plugin-bootstrap.md \
                          docs/platform-loader.md \
