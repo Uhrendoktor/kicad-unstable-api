@@ -359,7 +359,6 @@ class Host final
     const KUA_HostApi* m_api;
 };
 
-
 /**
  * @brief A typed value wrapper for an opaque, editor-scoped native AUI manager token.
  *
