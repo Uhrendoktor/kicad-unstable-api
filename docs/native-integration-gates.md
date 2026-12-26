@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `e1319898770286cac208604767fb89a6443d1d1b` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `e1319898770286cac208604767fb89a6443d1d1b` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -2211,3 +2211,102 @@ reentrancy/cancellation, or every-table C++ client coverage.
 
 No root/consumer acceptance checkbox changed. No owner-controlled feature
 branch or shared workflow was modified by this revalidation.
+
+
+## Current mainline revalidation — main e1319898 (2026-12-26)
+
+This section supersedes earlier PR #419/#435/#436/#437 owner-branch notes.
+Exact current main is
+`e1319898770286cac208604767fb89a6443d1d1b`. The accepted production
+KiCad source pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`, and the audited KiCad
+source-mirror master remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+
+### Typed-handle documentation audit merged
+
+- [PR #435](https://github.com/Uhrendoktor/kicad-unstable-api/pull/435)
+  merged as `e131989`, directly on top of the previous main `345af15`.
+  It strengthens documentation coverage for the 14 public opaque handle
+  aliases by extending `typed_handles.hpp` Doxygen documentation,
+  `public-contract-inventory.md`, and adding a dedicated validator plus
+  regression tests. The exact PR run
+  [#51954387867](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51954387867)
+  and push run
+  [#51954383481](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51954383481)
+  passed. This is a documentation/contract-audit improvement, not a new
+  handle ABI or runtime capability. SDK issue #117 remains 18/35 checked;
+  no additional capability checkbox was marked by #435.
+
+### Current owner PRs
+
+- [PR #437 — active sheet identity and window observer revocation](https://github.com/Uhrendoktor/kicad-unstable-api/pull/437)
+  is open at head `81c67fd`, **1 commit ahead / 2 behind** current main.
+  PR-event run
+  [#51954527123](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51954527123)
+  passed Ubuntu, Windows, macOS and Sway. Its exact-source push run
+  [#51954483316](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51954483316)
+  is still in progress at the matching wxWidgets 3.4 development-package
+  build. The branch changes document identity/sheet-path resolution to use
+  the editor's live `SCHEMATIC::CurrentSheet()`, rechecks window observer
+  tokens immediately before each callback so an earlier callback can revoke
+  a later one, and lets wx own a queued GUI closure. It has not yet produced
+  final exact-source proxy, CTest or live-editor evidence. Synchronize with
+  current main and require exact-source Eeschema/PCB smoke before merging or
+  advancing the corresponding consumer checklist.
+- [PR #436 — typed C++ Properties client](https://github.com/Uhrendoktor/kicad-unstable-api/pull/436)
+  is open at head `b52e7a9`, **15 ahead / 2 behind** main. Current PR run
+  [#51956304573](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51956304573)
+  is in progress: Ubuntu and macOS have passed, Sway passed, and Windows is
+  in its installer transaction. The immediately preceding head
+  `4e2ceb5` failed its portable matrix because the Properties client test
+  used a six-byte buffer while expecting the six-character string
+  `native`; the C ABI explicitly truncates to fit, so that buffer could
+  only contain `nativ\\0`. The owner changed the test buffer to seven
+  bytes on head `b52e7a9`; the new head's CTest result is pending. The
+  operation-specific result mapping and portable-only registration,
+  including the #432 callback adapter test, are present. Rebase against
+  current main and require a passing 23-test matrix before merge.
+- [PR #422 — Doxygen Awesome developer site](https://github.com/Uhrendoktor/kicad-unstable-api/pull/422)
+  remains open at head `75e364a`, **1 ahead / 3 behind** main. Its prior
+  Doxygen site and portable/Sway runs
+  [#51949387861](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51949387861)
+  and [#51949387837](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51949387837)
+  passed on the older `8b3c8c4` base. The owner states that a separate
+  source-only follow-up will be stacked on this branch, moving author-facing
+  prose into source comments and retaining only a small AI-agent Markdown
+  set. No merge is claimed at the current main base.
+- [PR #419 — Rustdoc-style Doxygen API reference](https://github.com/Uhrendoktor/kicad-unstable-api/pull/419)
+  is **closed unmerged**. Its owner confirmed the accidental replacement of
+  `extension_api.h` with a 138-line Doxygen overview had deleted the
+  canonical 3,529-line ABI v1 declaration surface, and closed the draft in
+  favor of a source-only follow-up stacked on #422. It must not be merged;
+  the complete ABI header remains authoritative on main.
+- [PR #195 — shared live-editor loader/runner](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195)
+  remains open, dirty and owner-controlled. It owns
+  `.github/workflows/native-loader.yml`; no edit to that workflow or branch
+  was made by this continuation.
+
+### Remaining implementation handoffs
+
+The owner-controlled feature branches are still not current-main candidates:
+
+| PR | Ahead / behind current main | Current disposition |
+|---|---:|---|
+| [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 167** | Owns shared loader/live runner; dirty and stale. |
+| [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 168** | Canonical net-class owner branch; stale, requires a synchronized final-head exact-source run with both Eeschema and PCB project-netclass readiness events. #421 was closed unmerged. |
+| [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 167** | Dedicated module/manifest, callback/self-unsubscribe, host-revoked shutdown diagnostics and supported close-veto recovery remain unresolved. |
+| [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 275** | Downstream of net-class integration; active-sheet path limit and Reference/Description readback parity remain. |
+| [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 271** | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
+| [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 275** | Superseded duplicate of #201; do not merge. |
+| [#418 — CommonMark link parser](https://github.com/Uhrendoktor/kicad-unstable-api/pull/418) | **7 / 15** | Changes the shared native-loader workflow; no recorded #195 handoff, so do not merge while that ownership conflict remains. |
+
+Root issue #3 remains **67/75 checked (8 open)**; consumer issue #31
+remains **33/59 checked (26 open)**; SDK issue #117 remains
+**18/35 checked (17 open)**. PR #435 improves typed-handle documentation
+quality only. PR #436 and #437 remain pending current-head validation and
+main synchronization. PR #433's CTest registration repair remains merged,
+but that generic harness validation does not accept the project net-class
+feature. No root or consumer acceptance checkbox changed.
+
+No owner-controlled feature branch or shared workflow was modified by this
+index update.
