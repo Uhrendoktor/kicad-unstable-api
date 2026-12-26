@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <string>
 #include <limits>
 #include <vector>
 
@@ -10,6 +12,12 @@ namespace
 {
 std::uint64_t g_overlay_token{};
 std::uint64_t g_last_handle{};
+const char* g_last_bitmap_text{};
+std::int32_t g_last_text_x{};
+std::int32_t g_last_text_y{};
+double g_last_text_angle{};
+std::int32_t g_last_glyph_width{};
+std::int32_t g_last_glyph_height{};
 std::uint64_t g_last_frame{};
 std::int32_t g_result{1};
 std::int32_t g_view_result{1};
@@ -131,6 +139,19 @@ std::int32_t fake_overlay_polyline(std::uint64_t overlay, const double* xy_pairs
     return g_result;
 }
 
+std::int32_t fake_overlay_bitmap_text(std::uint64_t overlay, const char* text, std::int32_t x, std::int32_t y,
+                                     double angle, std::int32_t glyph_width, std::int32_t glyph_height)
+{
+    ++g_calls;
+    g_last_handle = overlay;
+    g_last_bitmap_text = text;
+    g_last_text_x = x;
+    g_last_text_y = y;
+    g_last_text_angle = angle;
+    g_last_glyph_width = glyph_width;
+    g_last_glyph_height = glyph_height;
+    return g_result;
+}
 std::int32_t fake_set_layer_visible(std::uint64_t frame, std::int32_t layer, std::int32_t visible)
 {
     ++g_calls;
@@ -298,6 +319,7 @@ int main()
     graphics.overlay_arc = fake_overlay_arc;
     graphics.overlay_polygon = fake_overlay_polygon;
     graphics.overlay_polyline = fake_overlay_polyline;
+    graphics.overlay_bitmap_text = fake_overlay_bitmap_text;
     graphics.ui_view_to_world = fake_view_to_world;
     graphics.ui_view_to_screen = fake_view_to_screen;
     graphics.ui_view_get_scale = fake_view_get_scale;
@@ -386,6 +408,22 @@ int main()
         client.polyline(*overlay, too_many_points) != graphics_operation_result::error)
         return 37;
 
+    if (client.bitmap_text(*overlay, "Graphics", 100, -200, 45.0, 12, 16) !=
+            graphics_operation_result::applied ||
+        std::strcmp(g_last_bitmap_text, "Graphics") != 0 || g_last_text_x != 100 || g_last_text_y != -200 ||
+        g_last_text_angle != 45.0 || g_last_glyph_width != 12 || g_last_glyph_height != 16)
+        return 38;
+    const std::string long_bitmap_text(4097, 'x');
+    const std::uint32_t before_invalid_bitmap_text = g_calls;
+    if (client.bitmap_text(*overlay, nullptr, 0, 0, 0.0, 12, 16) != graphics_operation_result::error ||
+        client.bitmap_text(*overlay, long_bitmap_text.c_str(), 0, 0, 0.0, 12, 16) !=
+            graphics_operation_result::error ||
+        client.bitmap_text(*overlay, "x", 0, 0, std::numeric_limits<double>::quiet_NaN(), 12, 16) !=
+            graphics_operation_result::error ||
+        client.bitmap_text(*overlay, "x", 0, 0, 0.0, 0, 16) != graphics_operation_result::error ||
+        client.bitmap_text(*overlay, "x", 0, 0, 0.0, 12, -1) != graphics_operation_result::error ||
+        g_calls != before_invalid_bitmap_text)
+        return 39;
     g_result = 1;
     if (client.clear_overlay(*overlay) != graphics_operation_result::applied || g_last_handle != overlay_value ||
         client.destroy_overlay(*overlay) != graphics_operation_result::applied)
