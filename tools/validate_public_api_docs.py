@@ -625,13 +625,13 @@ def _validate_macro_inventory(header_path: Path, expected: set[str], root: Path)
 
     macro_pattern = re.compile(
         r"(?m)^[ \\t]*#[ \\t]*define[ \\t]+(?P<name>[A-Za-z_]\\w*)"
-        r"(?:\\((?P<parameters>[^)]]*)\\))?"
+        r"(?:\\((?P<parameters>[^)]*)\\))?"
     )
     for match in macro_pattern.finditer(source):
         name = match.group("name")
         if name not in expected:
             continue
-        line = source.count("\\n", 0, match.start()) + 1
+        line = source.count("\n", 0, match.start()) + 1
         comment = _comment_before_declaration(source, offsets, comments, line)
         if comment is None:
             raise ApiDocumentationError(f"{name}: missing immediately preceding Doxygen comment")
