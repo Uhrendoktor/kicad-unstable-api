@@ -78,12 +78,13 @@ jobs:
       - name: Run multi-plugin interpreter tests
         run: ctest --test-dir build/embedded-python -C Release --output-on-failure
 
-      - name: Publish generated KUA Python SDK bindings and stubs
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+      - name: Publish generated KUA Python SDK bindings, stubs, and API reference
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
         uses: actions/upload-artifact@v4
         with:
           name: kua-python-sdk-generated-api
           path: |
             build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
             build/embedded-python/generated/kua.pyi
+            build/embedded-python/generated/kua-api.md
           if-no-files-found: error

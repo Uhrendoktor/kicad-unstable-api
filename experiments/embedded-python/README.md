@@ -38,10 +38,13 @@ subinterpreter.
 The runtime registers a built-in `kua` module independently in each
 subinterpreter. All Python-visible classes, methods, argument names and
 docstrings are generated from `include/kua_python_sdk.hpp` by litgen 0.23.0.
-CMake generates both `generated/kua_python_sdk_bindings.generated.hpp` and
-`generated/kua.pyi` in the build tree before compiling the embedded module.
-The Python stub and pybind11 registrations come from the same run; there is no
-manually maintained parallel binding declaration list. The parser dependency
+CMake generates `generated/kua_python_sdk_bindings.generated.hpp`,
+`generated/kua.pyi`, and `generated/kua-api.md` in the build tree before
+compiling the embedded module. The Markdown API reference is rendered from the
+generated stub's parsed signatures and Doxygen-derived docstrings.
+The Python stub, Markdown API reference, and pybind11 registrations come from
+the same generation run; there is no manually maintained parallel binding
+declaration or documentation list. The parser dependency
 is pinned to srcml-caller 0.6.1. `kua.API_VERSION` versions the Python binding surface
 independently from `kua.HOST_ABI_VERSION`, which identifies the underlying
 KUA C host ABI. Additive Python API changes keep the same API version; breaking
@@ -57,8 +60,8 @@ A Python plugin can then use:
 import kua
 
 context = kua.current_editor
-window = context.window  # opaque WindowHandle, never wxWindow*
-editor_kind = context.kind
+window = context.window()  # opaque WindowHandle, never wxWindow*
+editor_kind = context.kind()
 
 modified = kua.host.editor().document_is_modified(window)
 path_status, path = kua.host.editor().document_path(window)

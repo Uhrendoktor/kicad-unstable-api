@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import importlib.metadata
 from pathlib import Path
 import sys
@@ -31,11 +32,11 @@ def check_tool_versions() -> None:
         raise RuntimeError("Python SDK generator toolchain mismatch: " + ", ".join(mismatches))
 
 
-def generate(header: Path) -> tuple[str, str]:
+def generate(header: Path) -> tuple[str, str, str]:
     import litgen
 
     options = litgen.LitgenOptions()
-    options.namespaces_root = [r"^kua$", r"^kua::python_sdk$"]
+    # litgen expects namespace components separately; both become roots of m.\n    options.namespaces_root = ["kua", "python_sdk"]
     options.python_convert_to_snake_case = True
     options.python_reproduce_cpp_layout = False
     options.python_run_black_formatter = False
@@ -59,11 +60,12 @@ def generate(header: Path) -> tuple[str, str]:
     missing_stub = [token for token in required_stub if token not in stub]
     required_docs = ["modified state", "UTF-8", "GUI-thread-only", "copied identity"]
     missing_docs = [token for token in required_docs if token not in pydef]
-    if missing_cpp or missing_stub or missing_docs:
+    nested_sdk = "def_submodule(" in pydef or "class python_sdk" in stub
+    if missing_cpp or missing_stub or missing_docs or nested_sdk:
         raise RuntimeError(
-            "litgen did not generate the complete documented KUA API surface; "
+            "litgen did not generate the complete documented top-level KUA API surface; "
             f"missing C++ declarations={missing_cpp}, missing Python declarations={missing_stub}, "
-            f"missing documentation={missing_docs}"
+            f"missing documentation={missing_docs}, nested_sdk_submodule={nested_sdk}"
         )
 
     generated_header = (
@@ -104,15 +106,89 @@ def generate(header: Path) -> tuple[str, str]:
         "host: Host | None\n"
         "current_editor: EditorContext | None\n"
     )
-    return generated_header, generated_stub
+    generated_reference = render_markdown_reference(generated_stub)
+    return generated_header, generated_stub, generated_reference
+
+
+def render_markdown_reference(stub_source: str) -> str:
+    """Render a readable API reference from the same generated Python stub."""
+    module = ast.parse(stub_source)
+    lines = [
+        "# KUA Python SDK API",
+        "",
+        "> Generated from `include/kua_python_sdk.hpp` using litgen "
+        + EXPECTED_LITGEN_VERSION
+        + ". Do not edit by hand.",
+        "",
+        "This reference and the accompanying `kua.pyi` stub are generated from "
+        "the same documented C++ declarations that produce the embedded pybind11 bindings.",
+        "",
+        "## Module attributes",
+        "",
+        "- `API_VERSION: int` — Python binding surface version.",
+        "- `HOST_ABI_VERSION: int` — underlying KUA host C ABI version.",
+        "- `host: Host | None` — runtime-injected host facade for this plugin interpreter.",
+        "- `current_editor: EditorContext | None` — copied editor context published by native lifecycle code.",
+        "",
+    ]
+
+    public_classes = [
+        node for node in module.body
+        if isinstance(node, ast.ClassDef) and not node.name.startswith("_")
+    ]
+    if not public_classes:
+        raise RuntimeError("Generated Python stub contains no public SDK classes.")
+
+    for cls in public_classes:
+        lines.extend([f"## {cls.name}", ""])
+        class_doc = ast.get_docstring(cls)
+        if class_doc:
+            lines.extend([class_doc.strip(), ""])
+        methods = [
+            node for node in cls.body
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and not node.name.startswith("_")
+        ]
+        attributes = [
+            node for node in cls.body
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+            and not node.target.id.startswith("_")
+        ]
+        if attributes:
+            lines.extend(["### Attributes", ""])
+            for attr in attributes:
+                annotation = ast.unparse(attr.annotation) if attr.annotation else "Any"
+                lines.append(f"- `{attr.target.id}: {annotation}`")
+            lines.append("")
+        for method in methods:
+            decorators = {
+                ast.unparse(decorator).split(".")[-1] for decorator in method.decorator_list
+            }
+            signature = ast.unparse(method.args)
+            return_type = f" -> {ast.unparse(method.returns)}" if method.returns else ""
+            prefix = "classmethod " if "classmethod" in decorators else ""
+            if "staticmethod" in decorators:
+                prefix = "staticmethod "
+            if "property" in decorators:
+                prefix = "property "
+            lines.extend([f"### `{method.name}`", "", f"`{prefix}{method.name}({signature}){return_type}`", ""])
+            method_doc = ast.get_docstring(method)
+            if method_doc:
+                lines.extend([method_doc.strip(), ""])
+    rendered = "\n".join(lines).rstrip() + "\n"
+    required_reference = ["EditorClient", "document_is_modified", "document_path",
+                          "selection_count", "selection_item_at", "UTF-8"]
+    missing = [token for token in required_reference if token not in rendered]
+    if missing:
+        raise RuntimeError(f"Generated API reference is incomplete; missing {missing}")
+    return rendered
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--header", required=True, type=Path)
     parser.add_argument("--output-header", required=True, type=Path)
-    parser.add_argument("--output-stub", required=True, type=Path)
-    args = parser.parse_args()
+    parser.add_argument("--output-stub", required=True, type=Path)\n    parser.add_argument("--output-reference", required=True, type=Path)\n    args = parser.parse_args()
 
     try:
         check_tool_versions()
@@ -120,11 +196,11 @@ def main() -> int:
         second = generate(args.header)
         if first != second:
             raise RuntimeError("litgen output is not deterministic across consecutive generation passes")
-        for path, content in zip((args.output_header, args.output_stub), first):
+        for path, content in zip((args.output_header, args.output_stub, args.output_reference), first):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content, encoding="utf-8", newline="\n")
         print(
-            "Generated the complete KUA Python binding and stub surface with "
+            "Generated the KUA Python binding, stub, and API reference with "
             f"litgen {EXPECTED_LITGEN_VERSION} / srcml-caller {EXPECTED_SRCML_CALLER_VERSION}."
         )
         return 0
