@@ -476,7 +476,7 @@ jobs:
             kua_callback_guard_test kua_kiface_adapter_test kua_module_loader_test --parallel
           ctest --test-dir build/smoke-extension -C Release --output-on-failure
           python3 -m venv "$RUNNER_TEMP/kua-venv"
-          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install .
+          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install ".[test]"
           "$RUNNER_TEMP/kua-venv/bin/python" -m unittest discover -s tests -p "test_*.py" -v
           echo "Smoke extension and ABI test compilation seconds: $(($(date +%s) - start))"
 
