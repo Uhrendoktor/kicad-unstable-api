@@ -38,19 +38,16 @@ static size_t g_call_count;
 static uint64_t g_fail_detach_window;
 
 #define CHECK(condition)                                                                                               \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        if (!(condition))                                                                                              \
-        {                                                                                                              \
-            (void)fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                    \
-            return __LINE__;                                                                                          \
+    do {                                                                                                               \
+        if (!(condition)) {                                                                                            \
+            (void)fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                     \
+            return __LINE__;                                                                                           \
         }                                                                                                              \
     } while (0)
 
 static void record_call(CallKind kind, uint64_t first, uint64_t second)
 {
-    if (g_call_count < sizeof(g_calls) / sizeof(g_calls[0]))
-    {
+    if (g_call_count < sizeof(g_calls) / sizeof(g_calls[0])) {
         g_calls[g_call_count].kind = kind;
         g_calls[g_call_count].first = first;
         g_calls[g_call_count].second = second;
@@ -88,8 +85,8 @@ static void reset_calls(void)
     g_call_count = 0;
 }
 
-static void seed_state(AuiProfileState* state, uint64_t frame, uint32_t editor_kind,
-                       uint64_t observer, uint64_t manager, uint64_t primary, uint64_t secondary)
+static void seed_state(AuiProfileState* state, uint64_t frame, uint32_t editor_kind, uint64_t observer,
+                       uint64_t manager, uint64_t primary, uint64_t secondary)
 {
     (void)memset(state, 0, sizeof(*state));
     state->editor_frame = frame;
