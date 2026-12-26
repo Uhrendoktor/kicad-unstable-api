@@ -140,24 +140,14 @@ class borrowed_wx_window final
  * editor capability table; it never owns or extends the lifetime of callback
  * user_data. The callback runs on the KiCad GUI thread. Keep user_data alive
  * until the observer is removed and any callback already in progress has
- * returned. Frame close begins by revoking the token, even if close is later
- * vetoed. For a vetoed close, the still-open frame must re-subscribe by
- * destroying and recreating its wrapper: the stale token makes reset() report
- * false and move assignment intentionally will not overwrite it. Store it in
- * std::optional and destroy/recreate it after the veto:
- *
- * @code
- * std::optional<kua::selection_subscription> subscription;
- * subscription.emplace(kua::observe_selection(host, editor_frame, callback, user_data));
- * // After a close was vetoed and the host has revoked the old token:
- * subscription.reset();
- * subscription.emplace(kua::observe_selection(host, editor_frame, callback, user_data));
- * @endcode
- *
- * Only discard the stale wrapper after the host close hook has run; do not use
- * this recovery path to hide a transient unobserve failure on a live frame.
- * Destruction also revokes a live token. Create, reset, move-assign and destroy
- * this wrapper on the GUI thread while the host is active.
+ * returned. At primary-frame close-begin the host pauses sampling but retains
+ * the token while KiCad decides whether to close. If the close is vetoed, the
+ * same token remains valid and sampling resumes automatically from a fresh
+ * snapshot after event dispatch. If the close is accepted, frame destruction
+ * revokes the token. Destruction also revokes a live token. Create, reset,
+ * move-assign and destroy this wrapper on the GUI thread while the host is
+ * active. A failed reset keeps the token locally so transient removal errors
+ * can be retried; move assignment does not overwrite that unresolved token.
  *
  * @code
  * std::vector<kua::selection_subscription> subscriptions;
@@ -175,7 +165,7 @@ class selection_subscription final
   public:
     /**
      * @brief Create an empty selection subscription.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     selection_subscription() noexcept = default;
 
@@ -186,7 +176,7 @@ class selection_subscription final
      * the supplied token.
      * @param host Process-lifetime host descriptor supplied to initialize().
      * @param observer_token Nonzero token returned by the host; zero creates an empty wrapper.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     explicit selection_subscription(const KUA_HostApi* host, std::uint64_t observer_token) noexcept
         : m_editor(host && host->editor && host->editor->ui_selection_unobserve ? host->editor : nullptr),
@@ -196,7 +186,7 @@ class selection_subscription final
     /**
      * @brief Transfer an observer token from another subscription wrapper.
      * @param other Source wrapper; it becomes empty after the move.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     selection_subscription(selection_subscription&& other) noexcept
         : m_editor(other.m_editor), m_observer_token(other.m_observer_token)
@@ -210,19 +200,19 @@ class selection_subscription final
      * @details Destruction is GUI-thread-only. The host may already have revoked
      * the token when its editor began closing; in that case the native observer
      * is already inactive and the failed stale-token removal is harmless.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     ~selection_subscription() noexcept { (void)reset(); }
 
     /**
      * @brief Copy construction is disabled for observer subscriptions.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     selection_subscription(const selection_subscription&) = delete;
 
     /**
      * @brief Copy assignment is disabled for observer subscriptions.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     selection_subscription& operator=(const selection_subscription&) = delete;
 
@@ -230,7 +220,7 @@ class selection_subscription final
      * @brief Move-assign a subscription, first removing the destination's current observer.
      * @param other Source wrapper; it becomes empty when the transfer succeeds.
      * @return This wrapper. If its current observer cannot be removed, it is unchanged.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     selection_subscription& operator=(selection_subscription&& other) noexcept
     {
@@ -255,7 +245,7 @@ class selection_subscription final
      * @return True when the token was removed or the wrapper was already empty;
      * false when the host API is unavailable or rejects removal (including a
      * token already revoked by editor close).
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     [[nodiscard]] bool reset() noexcept
     {
@@ -276,7 +266,7 @@ class selection_subscription final
     /**
      * @brief Return the opaque observer token held by this wrapper.
      * @return The nonzero token, or zero when the wrapper is empty. The token is not a native pointer.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     [[nodiscard]] std::uint64_t handle() const noexcept { return m_observer_token; }
 
@@ -286,7 +276,7 @@ class selection_subscription final
      * The caller becomes responsible for calling ui_selection_unobserve() and
      * keeping callback user_data alive until unsubscription and any in-flight
      * callback have completed.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     [[nodiscard]] std::uint64_t release() noexcept
     {
@@ -300,7 +290,7 @@ class selection_subscription final
      * @brief Test whether the wrapper currently holds a nonzero observer token.
      * @return True when a token and editor capability table are present. This
      * does not prove that the host has not already revoked the token.
-     * @example examples/cpp/selection_subscription_extension.cpp
+     * @see examples/cpp/selection_subscription_extension.cpp
      */
     [[nodiscard]] explicit operator bool() const noexcept { return m_observer_token != 0 && m_editor != nullptr; }
 
@@ -326,7 +316,7 @@ class selection_subscription final
  * KUA neither copies nor owns it.
  * @return A move-only RAII wrapper, empty when the editor capability or operation
  * is unavailable, the callback is null, or the host rejects registration.
- * @example examples/cpp/selection_subscription_extension.cpp
+ * @see examples/cpp/selection_subscription_extension.cpp
  */
 [[nodiscard]] inline selection_subscription observe_selection(const KUA_HostApi* host, std::uint64_t editor_frame,
                                                               KUA_UiSelectionEventCallback callback,
