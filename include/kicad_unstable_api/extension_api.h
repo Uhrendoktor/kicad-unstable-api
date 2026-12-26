@@ -1876,7 +1876,8 @@ typedef struct KUA_MenusApi
      * @brief Change an item's label by command ID.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Command ID of an existing item resolved by this menu's native lookup; the operation fails if no item matches.
+     * @param id Command ID of an existing item resolved by this menu's native lookup; the operation fails if no
+     * item matches.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
@@ -1888,7 +1889,8 @@ typedef struct KUA_MenusApi
      * @brief Copy an item's label into a bounded UTF-8 buffer.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Command ID of an existing item resolved by this menu's native lookup; the operation fails if no item matches.
+     * @param id Command ID of an existing item resolved by this menu's native lookup; the operation fails if no
+     * item matches.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
@@ -1931,7 +1933,8 @@ typedef struct KUA_MenusApi
      * on success.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
-     * @param id Command ID assigned to the new submenu item; it must not already exist in the parent menu's child-item hierarchy.
+     * @param id Command ID assigned to the new submenu item; it must not already exist
+     * in the parent menu's child-item hierarchy.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1`
