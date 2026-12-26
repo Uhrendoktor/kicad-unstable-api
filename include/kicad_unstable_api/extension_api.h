@@ -8,6 +8,82 @@
  * source of truth for native extension modules.
  */
 
+/** @defgroup kua_public_api Public API
+ * @brief Public ABI v1 types and capability tables for native extensions.
+ *
+ * @details The public C header is the source of truth for field order,
+ * function signatures, ownership, threading and return-value contracts.
+ * The root descriptor is KUA_HostApi; each non-NULL capability pointer
+ * references one immutable table for the lifetime of the loaded process.
+ */
+
+/** @defgroup kua_context Context and lifecycle
+ * @ingroup kua_public_api
+ * @brief Editor identity, callback context and extension lifecycle types.
+ *
+ * @details These types describe which editor owns a callback or opaque handle
+ * and define the extension entry-point lifecycle.
+ * @see KUA_EditorKind, KUA_EditorContext, KUA_ExtensionApi
+ */
+
+/** @defgroup kua_capabilities Capability tables
+ * @ingroup kua_public_api
+ * @brief The capability tables reachable from KUA_HostApi.
+ *
+ * @details Each table is host-owned and immutable for the loaded process
+ * lifetime. A NULL pointer in KUA_HostApi means that capability is unavailable.
+ * Each child group documents one coherent portion of the host API.
+ * @see KUA_HostApi
+ */
+
+/** @defgroup kua_cap_core Core diagnostics
+ * @ingroup kua_capabilities
+ * @brief Host provenance and diagnostic logging.
+ * @see KUA_CoreApi, KUA_HostApi::core
+ */
+
+/** @defgroup kua_cap_dispatch GUI-thread dispatch
+ * @ingroup kua_capabilities
+ * @brief Queue extension callbacks onto the editor GUI thread.
+ * @see KUA_DispatchApi, KUA_HostApi::dispatch
+ */
+
+/** @defgroup kua_cap_editor Editor, document and selection
+ * @ingroup kua_capabilities
+ * @brief Editor identity, document queries, selection and editor actions.
+ * @see KUA_EditorApi, KUA_HostApi::editor, KUA_EditorContext
+ */
+
+/** @defgroup kua_cap_windows Windows and controls
+ * @ingroup kua_capabilities
+ * @brief Native windows, controls, sizers, notebooks and window handles.
+ * @see KUA_WindowsApi, KUA_HostApi::windows, kua::borrowed_wx_window
+ */
+
+/** @defgroup kua_cap_menus Menus and commands
+ * @ingroup kua_capabilities
+ * @brief Native menu bars, menus, menu items and command dispatch.
+ * @see KUA_MenusApi, KUA_HostApi::menus
+ */
+
+/** @defgroup kua_cap_docking Docking and panes
+ * @ingroup kua_capabilities
+ * @brief wxAUI manager access, pane creation and pane state.
+ * @see KUA_DockingApi, KUA_HostApi::docking
+ */
+
+/** @defgroup kua_cap_properties Properties grid
+ * @ingroup kua_capabilities
+ * @brief Native Properties panel and wxPropertyGrid operations.
+ * @see KUA_PropertiesApi, KUA_HostApi::properties
+ */
+
+/** @defgroup kua_cap_graphics Graphics and canvas input
+ * @ingroup kua_capabilities
+ * @brief GAL overlays, view operations and canvas input subscriptions.
+ * @see KUA_GraphicsApi, KUA_HostApi::graphics
+ */
+
 #ifndef KICAD_UNSTABLE_API_EXTENSION_API_H
 #define KICAD_UNSTABLE_API_EXTENSION_API_H
 
@@ -20,7 +96,9 @@ extern "C" {
 /** @brief First supported fixed-layout native extension ABI version. */
 #define KUA_EXTENSION_ABI_V1 1u
 
-    /** @brief Identifies the editor context that owns an extension callback or native handle. */
+    /** @brief Identifies the editor context that owns an extension callback or native handle.
+ * @ingroup kua_context
+ */
     typedef enum KUA_EditorKind
     {
         /** @brief Editor kind is unavailable or not one of the supported editor frames. */
@@ -35,6 +113,7 @@ extern "C" {
 
     /**
      * @brief Identifies the editor delivered to an extension lifecycle callback.
+ * @ingroup kua_context
      * @details The editor is represented by its kind and a borrowed KUA handle
      * for the root wxWindow. Use the C window capability for native window
      * operations or the C++ SDK accessor to obtain a borrowed wxWindow* for
@@ -51,6 +130,7 @@ extern "C" {
 
     /**
      * @brief Void callback used for menu commands and work queued with post_to_gui.
+ * @ingroup kua_context
      * @details Use when the host must notify extension code without a return decision. The host catches C++ exceptions;
      * callbacks execute on the editor GUI thread.
      * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
@@ -60,6 +140,7 @@ extern "C" {
     typedef void (*KUA_GuiCallback)(void* user_data);
     /**
      * @brief Receives shown, hidden and destroying notifications for native editor windows.
+ * @ingroup kua_context
      * @details Use after ui_window_observe when an extension needs to track editor-created dialogs or child windows.
      * Invoked synchronously on the GUI thread; keep it short and do not retain the callback-scoped handle for
      * DESTROYING.
@@ -649,6 +730,8 @@ typedef struct KUA_AuiPaneDetails
 /* Capability tables are fixed-layout for ABI v1 and are host-owned/read-only. */
 /**
  * @brief Core capability table for ABI v1.
+ * @ingroup kua_cap_core
+ * @see KUA_HostApi::core
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
@@ -675,6 +758,8 @@ typedef struct KUA_CoreApi
 
 /**
  * @brief Dispatch capability table for ABI v1.
+ * @ingroup kua_cap_dispatch
+ * @see KUA_HostApi::dispatch
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
@@ -700,6 +785,8 @@ typedef struct KUA_DispatchApi
 
 /**
  * @brief Editor capability table for ABI v1.
+ * @ingroup kua_cap_editor
+ * @see KUA_HostApi::editor
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
@@ -1101,6 +1188,8 @@ typedef struct KUA_EditorApi
 
 /**
  * @brief Windows capability table for ABI v1.
+ * @ingroup kua_cap_windows
+ * @see KUA_HostApi::windows, kua::borrowed_wx_window
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
@@ -1631,6 +1720,8 @@ typedef struct KUA_WindowsApi
 
 /**
  * @brief Menus capability table for ABI v1.
+ * @ingroup kua_cap_menus
+ * @see KUA_HostApi::menus
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
@@ -2020,6 +2111,8 @@ typedef struct KUA_MenusApi
 
 /**
  * @brief Docking capability table for ABI v1.
+ * @ingroup kua_cap_docking
+ * @see KUA_HostApi::docking
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
@@ -2380,6 +2473,8 @@ typedef struct KUA_DockingApi
 
 /**
  * @brief Properties capability table for ABI v1.
+ * @ingroup kua_cap_properties
+ * @see KUA_HostApi::properties
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
@@ -2964,6 +3059,8 @@ typedef struct KUA_PropertiesApi
 
 /**
  * @brief Graphics capability table for ABI v1.
+ * @ingroup kua_cap_graphics
+ * @see KUA_HostApi::graphics
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
@@ -3413,9 +3510,13 @@ typedef struct KUA_GraphicsApi
 
 /**
  * @brief Root descriptor for the KUA native extension host.
+ * @ingroup kua_public_api
  * @details abi_version selects the complete fixed ABI v1 layout. Capability
  * tables are host-owned, immutable and valid for the loaded process lifetime.
  * A NULL table pointer means that capability is unavailable.
+ *
+ * @see KUA_CoreApi, KUA_DispatchApi, KUA_EditorApi, KUA_WindowsApi,
+ * KUA_MenusApi, KUA_DockingApi, KUA_PropertiesApi and KUA_GraphicsApi.
  */
 typedef struct KUA_HostApi
 {
@@ -3445,6 +3546,8 @@ typedef struct KUA_HostApi
 
 /**
  * @brief Static descriptor exported by a native KUA extension module.
+ * @ingroup kua_context
+ * @see KUA_HostApi
  * @details Return this descriptor from KUA_GetExtension for a supported ABI. The host validates abi_version and
  * initialize before retaining the module; optional lifecycle callbacks may be NULL.
  */
