@@ -11,7 +11,6 @@
  * not retain or delete the editor root or any borrowed native window.
  * 
  * @see KUA_WindowsApi
- * @see KUA_HostApi::windows
  */
 /**
  * @file window_controls.c
