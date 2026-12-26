@@ -15,7 +15,8 @@ class CanvasClientDocumentationTests(unittest.TestCase):
         self.assertGreaterEqual(comment_start, 0, f"{declaration} needs a Doxygen comment")
         comment_end = source.find("*/", comment_start)
         self.assertGreater(comment_end, comment_start)
-        self.assertEqual(source[comment_end + 2:offset].strip(), "")
+        between = source[comment_end + 2:offset].replace("[[nodiscard]]", "")
+        self.assertEqual(between.strip(), "")
         return source[comment_start:comment_end + 2]
 
     def test_public_class_and_methods_have_doxygen_contracts(self) -> None:
