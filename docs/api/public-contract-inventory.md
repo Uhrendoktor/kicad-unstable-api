@@ -18,6 +18,21 @@ parameter names and order, return description, and example/see paths. It then
 compares the extracted operation set with the reference's function index and
 checks the published operation count.
 
+The same structured parse now also inventories the fixed-layout public C
+declarations: all 16 structs and their 94 data fields; 16 named enums, the
+anonymous AUI flag enum and all 98 enumerators; all seven public callback
+typedefs; and the four lifecycle callback fields in `KUA_ExtensionApi`.
+Doxygen brief/parameter/return/example contracts are checked for callable
+typedefs and lifecycle fields, while each type, field and enumerator must have
+a non-empty brief. The plugin registration macros and ABI version macro are
+checked for their parameter and brief contracts as well. This supplements the
+188-operation index audit; it does not claim that declarations are implemented
+or validated by live-editor tests.
+
+The C++ borrowed-window SDK's declaration documentation remains a separate
+C++ documentation surface and is tracked under Issue #117 until an equivalent
+validator covers it.
+
 This is a structured declaration/documentation audit, not a test of private
 implementation fragments or source formatting. Native behavior remains the
 responsibility of the compiled CTest and exact-source live-editor checks.
