@@ -9,7 +9,7 @@
  * table or native windows, dispatch work to the GUI thread, or bypass the
  * host's thread, editor-ownership and stale-handle validation.
  *
- * @see docs/api/window-client.md
+ * @see KUA_WindowsApi
  * @example tests/native/test_kua_window_client.cpp
  */
 
@@ -53,6 +53,7 @@ namespace detail
 
 /**
  * @brief Non-owning convenience client for the KUA Windows capability table.
+ * @ingroup kua_cpp_sdk
  *
  * @details The client stores a borrowed pointer to the host-owned capability
  * table. The host descriptor and capability table must remain valid while
