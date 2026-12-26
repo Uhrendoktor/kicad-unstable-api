@@ -73,8 +73,8 @@ class FixtureTree final
             throw std::runtime_error("could not create Python fixture: " + path.string());
 
         output << "MARKER = \"" << marker
-               << "\"\\n"
-                  "COUNTER = 0\\n";
+               << "\"\n"
+                  "COUNTER = 0\n";
         if (!output)
             throw std::runtime_error("could not write Python fixture: " + path.string());
     }
@@ -271,7 +271,7 @@ void run_policy(GilPolicy policy, const FixtureTree& fixtures)
     require(b_after_worker.counter == 2, "plugin A worker thread mutated plugin B's module state");
 
     std::cout << "PASS " << policy_name(policy) << ": interpreter ids " << plugin_a.id() << " and " << plugin_b.id()
-              << ", independent import state, exception containment, worker-thread activation and teardown\\n";
+              << ", independent import state, exception containment, worker-thread activation and teardown\n";
 }
 
 } // namespace
@@ -299,10 +299,10 @@ int main()
         run_policy(GilPolicy::shared, fixtures);
         run_policy(GilPolicy::own, fixtures);
 
-        std::cout << "PASS embedded CPython subinterpreter feasibility probe\\n";
+        std::cout << "PASS embedded CPython subinterpreter feasibility probe\n";
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "FAIL embedded CPython subinterpreter feasibility probe: " << error.what() << '\\n';
+        std::cerr << "FAIL embedded CPython subinterpreter feasibility probe: " << error.what() << '\n';
         return 1;
     }
 }
