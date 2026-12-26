@@ -201,7 +201,7 @@ int32_t notebook_get_selection(uint64_t)
 uint64_t notebook_get_page(uint64_t, uint32_t index)
 {
     record("notebook_get_page");
-    return g_first_window_handle + 100 + index;
+    return kFirstWindowHandle + 100 + index;
 }
 
 int32_t notebook_set_page_text(uint64_t, uint32_t, const char* text)
