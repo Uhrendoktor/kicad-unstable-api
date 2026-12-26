@@ -246,7 +246,7 @@ class graphics_client final
     }
 
     /**
-     * @brief Draw a closed polygon from two or more? No: at least three world-space points.
+     * @brief Draw a closed polygon from at least three world-space points.
      *
      * @param overlay Live overlay token.
      * @param points World-space IU vertices; the host consumes the interleaved coordinate array synchronously.
