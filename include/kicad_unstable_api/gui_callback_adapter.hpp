@@ -144,7 +144,6 @@ template <typename Callable> [[nodiscard]] auto make_gui_callback_adapter(Callab
     return gui_callback_adapter<callable_type>(std::forward<Callable>(callable));
 }
 
-
 /**
  * @brief Outcome of a request to queue work on the editor GUI thread.
  *
@@ -203,10 +202,7 @@ class dispatch_client final
      * non-null; false when dispatch is unavailable.
      * @see KUA_DispatchApi::post_to_gui
      */
-    [[nodiscard]] bool available() const noexcept
-    {
-        return m_dispatch && m_dispatch->post_to_gui;
-    }
+    [[nodiscard]] bool available() const noexcept { return m_dispatch && m_dispatch->post_to_gui; }
 
     /**
      * @brief Queue a raw C-compatible callback for later GUI-thread delivery.

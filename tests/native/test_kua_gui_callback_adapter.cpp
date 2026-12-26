@@ -132,9 +132,8 @@ int main()
     auto queued_adapter = kua::make_gui_callback_adapter([&queued_call_count] { ++queued_call_count; });
     g_fake_post_result = 1;
     const auto queued = dispatch.post(queued_adapter);
-    if (queued != kua::dispatch_result::queued || g_post_calls != 1 ||
-        g_queued_callback != queued_adapter.callback() || g_queued_user_data != queued_adapter.user_data() ||
-        queued_call_count != 0)
+    if (queued != kua::dispatch_result::queued || g_post_calls != 1 || g_queued_callback != queued_adapter.callback() ||
+        g_queued_user_data != queued_adapter.user_data() || queued_call_count != 0)
         return 15;
 
     // The fake host captures but does not invoke callbacks inline. Delivery is a
@@ -150,16 +149,14 @@ int main()
 
     g_fake_post_result = 2;
     const auto unexpected = dispatch.post(queued_adapter);
-    if (unexpected != kua::dispatch_result::unexpected_status || g_post_calls != 3 ||
-        queued_call_count != 1)
+    if (unexpected != kua::dispatch_result::unexpected_status || g_post_calls != 3 || queued_call_count != 1)
         return 18;
 
     // The raw callback overload preserves the callback and user-data addresses.
     int raw_call_count = 0;
     g_fake_post_result = 1;
-    if (dispatch.post(&raw_gui_callback, &raw_call_count) != kua::dispatch_result::queued ||
-        g_post_calls != 4 || g_queued_callback != &raw_gui_callback ||
-        g_queued_user_data != &raw_call_count || raw_call_count != 0)
+    if (dispatch.post(&raw_gui_callback, &raw_call_count) != kua::dispatch_result::queued || g_post_calls != 4 ||
+        g_queued_callback != &raw_gui_callback || g_queued_user_data != &raw_call_count || raw_call_count != 0)
         return 19;
     g_queued_callback(g_queued_user_data);
     if (raw_call_count != 1)
