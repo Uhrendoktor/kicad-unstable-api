@@ -429,6 +429,7 @@ PUBLIC_CALLBACK_TYPEDEFS = {
 }
 PUBLIC_ABI_MACROS = {"KUA_EXTENSION_ABI_V1"}
 PUBLIC_PLUGIN_MACROS = {"KUA_DEFINE_PLUGIN_WITH_INIT", "KUA_DEFINE_PLUGIN"}
+PUBLIC_CONDITIONAL_EXPORT_MACROS = {"KUA_EXTENSION_EXPORT"}
 
 
 def _walk_ast(node: c_ast.Node) -> Iterable[c_ast.Node]:
@@ -672,8 +673,94 @@ def _validate_macro_inventory(header_path: Path, expected: set[str], root: Path)
     return len(found)
 
 
+def _validate_conditional_macro_inventory(
+    header_path: Path, expected: set[str], root: Path
+) -> int:
+    """Validate documented object-like macros defined by a platform conditional.
+
+    Unlike a single object-like #define, a conditional macro's Doxygen brief
+    precedes the #if group and applies to each alternative definition.
+    """
+    source = header_path.read_text(encoding="utf-8")
+    lines = source.splitlines()
+    comments = _scan_doxygen_comments(source)
+    offsets = _line_offsets(source)
+    definitions: dict[str, list[tuple[int, str]]] = {name: [] for name in expected}
+    define_pattern = re.compile(
+        r"^\s*#\s*define\s+(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+        r"\s+(?P<replacement>.+?)\s*$"
+    )
+
+    for line_index, line_text in enumerate(lines):
+        match = define_pattern.match(line_text)
+        if match is None or match.group("name") not in expected:
+            continue
+        definitions[match.group("name")].append(
+            (line_index, match.group("replacement").strip())
+        )
+
+    for name in expected:
+        alternatives = definitions[name]
+        if len(alternatives) != 2:
+            raise ApiDocumentationError(
+                f"{name}: expected exactly two platform-conditional definitions, found {len(alternatives)}"
+            )
+
+        (first_index, first_replacement), (second_index, second_replacement) = alternatives
+        if not first_replacement or not second_replacement or first_replacement == second_replacement:
+            raise ApiDocumentationError(
+                f"{name}: expected two non-empty, distinct platform replacement values"
+            )
+
+        if first_index < 1 or second_index != first_index + 2:
+            raise ApiDocumentationError(
+                f"{name}: expected adjacent #if/#define and #else/#define alternatives"
+            )
+        if_index = first_index - 1
+        else_index = first_index + 1
+        endif_index = second_index + 1
+        if not re.fullmatch(r"\s*#\s*if\s+defined\(_WIN32\)\s*", lines[if_index]):
+            raise ApiDocumentationError(
+                f"{name}: first definition must be guarded by #if defined(_WIN32)"
+            )
+        if not re.fullmatch(r"\s*#\s*else\s*", lines[else_index]):
+            raise ApiDocumentationError(f"{name}: second definition must be in the #else branch")
+        if endif_index >= len(lines) or not re.fullmatch(
+            r"\s*#\s*endif\s*", lines[endif_index]
+        ):
+            raise ApiDocumentationError(f"{name}: conditional definition group must close with #endif")
+
+        # The single public contract comment belongs to the conditional group,
+        # not to either alternative #define line.
+        comment = _comment_before_declaration(
+            source, offsets, comments, if_index + 1 + PRELUDE_LINE_COUNT
+        )
+        if comment is None:
+            raise ApiDocumentationError(
+                f"{name}: missing immediately preceding Doxygen comment for conditional group"
+            )
+        docs = _parse_doxygen(comment)
+        _validate_brief(docs, name)
+        if docs.parameters or docs.returns:
+            raise ApiDocumentationError(
+                f"{name}: object-like conditional macro must not document parameters or a return value"
+            )
+        for relative_path in docs.example_paths:
+            candidate = (root / relative_path).resolve()
+            try:
+                candidate.relative_to(root.resolve())
+            except ValueError as error:
+                raise ApiDocumentationError(
+                    f"{name}: example path escapes repository: {relative_path}"
+                ) from error
+            if not candidate.is_file():
+                raise ApiDocumentationError(f"{name}: missing example path {relative_path}")
+
+    return len(expected)
+
+
 def validate_public_c_declaration_docs(root: Path) -> dict[str, int]:
-    """Validate public C ABI types/callbacks and the public registration macros."""
+    """Validate public C ABI declarations and their user-facing documentation."""
     declarations = _validate_public_c_declaration_inventory(root)
     plugin_macros = _validate_macro_inventory(
         root / "include" / "kicad_unstable_api" / "plugin_metadata.h",
@@ -685,8 +772,14 @@ def validate_public_c_declaration_docs(root: Path) -> dict[str, int]:
         PUBLIC_ABI_MACROS,
         root,
     )
+    export_macros = _validate_conditional_macro_inventory(
+        root / "include" / "kicad_unstable_api" / "extension_api.h",
+        PUBLIC_CONDITIONAL_EXPORT_MACROS,
+        root,
+    )
     declarations["plugin_macros"] = plugin_macros
     declarations["abi_macros"] = abi_macros
+    declarations["conditional_export_macros"] = export_macros
     return declarations
 
 
@@ -776,7 +869,8 @@ def main(argv: Iterable[str] | None = None) -> int:
         f"{inventory['named_enums']} named + {inventory['anonymous_enums']} anonymous enums / "
         f"{inventory['enum_values']} values, {inventory['callback_typedefs']} callback typedefs, "
         f"{inventory['lifecycle_callbacks']} lifecycle fields, "
-        f"{inventory['plugin_macros']} plugin macros and {inventory['abi_macros']} ABI macros."
+        f"{inventory['plugin_macros']} plugin macros, {inventory['abi_macros']} ABI macros and "
+        f"{inventory['conditional_export_macros']} conditional export macros."
     )
     return 0
 
