@@ -25,8 +25,9 @@ def main() -> int:
     source_root = args.source_root.resolve()
     build_dir = args.build_dir.resolve()
     runtime_dir = args.runtime_dir.resolve()
-    suffix = ".dll" if sys.platform == "win32" else ".dylib" if sys.platform == "darwin" else ".so"
-    host = runtime_dir / f"kua_python_host{suffix}"
+    host_suffix = ".dll" if sys.platform == "win32" else ".dylib" if sys.platform == "darwin" else ".so"
+    module_suffix = ".dll" if sys.platform == "win32" else ".so"
+    host = runtime_dir / f"kua_python_host{host_suffix}"
     if not host.is_file():
         raise FileNotFoundError(f"built KUA Python host was not found: {host}")
 
@@ -47,9 +48,9 @@ def main() -> int:
 
     output = build_dir / "plugins" / "kua_external_python_build_test" / "native" / "extensions"
     expected = (
-        output / f"kua_external_python_build_test{suffix}",
+        output / f"kua_external_python_build_test{module_suffix}",
         output / "kua_external_python_build_test.python.zip",
-        output / f"kua_python_host{suffix}",
+        output / f"kua_python_host{host_suffix}",
     )
     missing = [str(path) for path in expected if not path.is_file()]
     if missing:
