@@ -15,7 +15,7 @@ namespace py = pybind11;
  * loads the binary natively and the matching plugin interpreter imports it.
  */
 
-PYBIND11_MODULE(kua_py_action_inventory, module, py::multiple_interpreters::per_interpreter_gil())
+PYBIND11_MODULE(kua_action_inventory, module, py::multiple_interpreters::per_interpreter_gil())
 {
     auto counter = std::make_shared<std::int64_t>(0);
 
