@@ -9,8 +9,104 @@
  * opaque overlay handles and copied coordinate/view values only; no KiCad
  * canvas, VIEW or native GAL pointer crosses the public C++ surface.
  *
- * @see docs/api/graphics-client.md
+ * @see kua_graphics_client
  * @example tests/native/test_kua_graphics_client.cpp
+ */
+
+
+/**
+ * @page kua_graphics_client C++ Graphics and GAL overlay client
+ * @brief Header-only C++ facade for the existing KUA Graphics capability.
+ *
+ * @details The client wraps the fixed ABI v1 `KUA_GraphicsApi` table. It
+ * exposes editor-scoped overlay tokens and copied coordinate/view values;
+ * no KiCad canvas, `VIEW`, GAL object or borrowed native pointer crosses the
+ * C++ client surface. It adds no C ABI entries and no native ownership model.
+ *
+ * @section kua_graphics_lifetime Lifetime and threading
+ *
+ * A `graphics_client` borrows the immutable Graphics table from the
+ * process-lifetime `KUA_HostApi` descriptor. The descriptor and table must
+ * outlive the client. An `overlay_handle` is a host token scoped to one live
+ * editor frame, not ownership of a KiCad canvas or view. Destroy overlays
+ * explicitly on the GUI thread before their editor closes. The host validates
+ * stale/foreign tokens and editor context for every call. The client does not
+ * queue calls, extend native lifetimes or automatically destroy overlays.
+ *
+ * Calls are synchronous and must run on the owning editor's GUI thread.
+ * Returned transforms and view snapshots are values copied at the time of the
+ * call; they are not live views or retained native state.
+ *
+ * @section kua_graphics_coordinates Coordinate types
+ *
+ * `world_point` and `world_viewport` use KiCad world-space internal units
+ * (IU). `screen_point` and `screen_pixel_size` use GAL canvas screen pixels.
+ * The GAL view scale is a dimensionless native scale factor. Point transforms
+ * include the current view translation; they convert absolute coordinates,
+ * not translation-free vectors.
+ *
+ * @section kua_graphics_operations Operations and limits
+ *
+ * - `create_overlay(frame)` creates an editor-scoped overlay token;
+ *   `destroy_overlay` releases it and `clear_overlay` removes its geometry.
+ * - `set_style` sets finite normalized RGBA stroke/fill colors, a finite
+ *   non-negative width in IU, and the stroke/fill enable flags.
+ * - `line`, `circle`, `rectangle`, `segment`, `arc`, `polygon`,
+ *   `polyline` and `bitmap_text` draw in world-space IU. Coordinate inputs
+ *   must be finite. Widths/radii/dimensions must be non-negative; polygon
+ *   accepts 3–4096 points and polyline 2–4096 points. Bitmap text is consumed
+ *   synchronously, must be valid NUL-terminated UTF-8 of at most 4096 bytes,
+ *   and requires positive glyph dimensions.
+ * - `view_to_world` and `view_to_screen` return optional copied points.
+ *   `view_scale`, `view_center`, `screen_size` and `viewport` return
+ *   optional copied state; zero screen dimensions are valid.
+ * - `refresh`, `set_view_scale`, `set_view_center` and `fit_bounds`
+ *   perform native view operations on the GUI thread. Bounds use IU and the
+ *   fit margin fraction is in `[0, 0.5)`.
+ * - `set_layer_visible` and `set_layer_display_only` use native GAL layer
+ *   identifiers, not AUI docking layer indices.
+ *
+ * `graphics_operation_result` maps native result 1 to `applied` and every
+ * other result to `error`; these wrapped mutations do not expose a distinct
+ * zero/`not_applied` result. Getter and transform methods use
+ * `std::optional` and return values only after host success and validation.
+ *
+ * @section kua_graphics_polyline_state Polyline style side effect
+ *
+ * The native `overlay_polyline` implementation persistently sets the
+ * overlay's stroke flag to true and fill flag to false before drawing. It does
+ * not restore the previous flags afterward. Therefore, a caller that wants
+ * later geometry to use another style must call `set_style()` again after
+ * `polyline()`; do not assume the previous stroke/fill flags were preserved.
+ *
+ * @section kua_graphics_limitations Explicit limitations
+ *
+ * This client does not provide native item selection, tool-manager dispatch,
+ * preview contexts or an authoritative topmost/pixel-visible hit test. The
+ * existing canvas candidate query is geometric only: hidden per-item GAL
+ * state and exact renderer stacking are not represented. Do not treat those
+ * geometric candidates as the active editor's hover or selection engine.
+ *
+ * @section kua_graphics_example Example
+ * @code{.cpp}
+ * #include <kicad_unstable_api/graphics_client.hpp>
+ *
+ * kua::graphics_client graphics(host);
+ * auto overlay = graphics.create_overlay(editor_frame);
+ * if (overlay) {
+ *     graphics.set_style(*overlay,
+ *         kua::rgba_color{0.1, 0.6, 1.0, 1.0},
+ *         kua::rgba_color{0.1, 0.6, 1.0, 0.2}, 2.0, true, true);
+ *     graphics.circle(*overlay, kua::world_point{0.0, 0.0}, 1000000.0);
+ *     graphics.polyline(*overlay, points); // Resets style to stroke=true, fill=false.
+ *     graphics.set_style(*overlay, stroke, fill, 2.0, true, true);
+ *     graphics.refresh(editor_frame);
+ *     graphics.destroy_overlay(*overlay);
+ * }
+ * @endcode
+ *
+ * @see kua::graphics_client
+ * @see KUA_GraphicsApi
  */
 
 #include <kicad_unstable_api/extension_api.h>
@@ -278,6 +374,11 @@ class graphics_client final
 
     /**
      * @brief Draw an open polyline from at least two world-space points.
+     *
+     * @details The native host persistently changes this overlay's style to
+     * stroke=true and fill=false before drawing and does not restore the prior
+     * flags. Call set_style() again before later geometry that needs another
+     * style; the previous stroke/fill state is not preserved.
      *
      * @param overlay Live overlay token.
      * @param points World-space IU vertices; the host consumes the interleaved coordinate array synchronously.
