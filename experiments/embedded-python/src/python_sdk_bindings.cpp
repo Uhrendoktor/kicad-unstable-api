@@ -137,6 +137,7 @@ PYBIND11_EMBEDDED_MODULE(kua, module, py::multiple_interpreters::per_interpreter
     using kua::python_sdk::editor_client;
     using kua::python_sdk::editor_context;
     using kua::python_sdk::host;
+    using kua::python_sdk::selection_item;
     using kua::python_sdk::window_handle;
 
     py::enum_<KUA_EditorKind>(module, "EditorKind")
