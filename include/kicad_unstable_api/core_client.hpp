@@ -305,7 +305,8 @@ class editor_document_client final
      * @param buffer Caller-owned output buffer, or null for a length query when capacity is zero.
      * @param capacity Buffer size in bytes, including NUL when a buffer is supplied.
      * @return Required UTF-8 byte count excluding NUL; returns -1 for an unavailable operation, non-schematic editor,
-     * invalid/stale frame or calling-thread violation. A null buffer with zero capacity is a valid length query.
+     * invalid/stale frame, an empty or unavailable active instance path, or a calling-thread violation. A null buffer
+     * with zero capacity is a valid length query.
      * @details This query describes the active full sheet-instance path and does not change the active sheet.
      * @see KUA_EditorApi::ui_schematic_get_current_sheet_path
      */
