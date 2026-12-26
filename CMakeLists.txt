@@ -182,6 +182,16 @@ target_include_directories(kua_c11_graphics_overlay_view_test PRIVATE include te
 add_test(NAME kua_c11_graphics_overlay_view_test COMMAND kua_c11_graphics_overlay_view_test)
 set_tests_properties(kua_c11_graphics_overlay_view_test PROPERTIES TIMEOUT 20)
 
+# Exercise the example's optional layer-state branch with a deterministic native layer ID.
+add_executable(kua_c11_graphics_overlay_view_layer_state_test tests/native/test_c11_graphics_overlay_view_lifecycle.c)
+target_include_directories(kua_c11_graphics_overlay_view_layer_state_test PRIVATE include tests/native/plugin_metadata)
+target_compile_definitions(kua_c11_graphics_overlay_view_layer_state_test PRIVATE
+    KUA_GRAPHICS_EXAMPLE_APPLY_LAYER_STATE=1
+    KUA_GRAPHICS_EXAMPLE_LAYER_ID=42)
+add_test(NAME kua_c11_graphics_overlay_view_layer_state_test
+    COMMAND kua_c11_graphics_overlay_view_layer_state_test)
+set_tests_properties(kua_c11_graphics_overlay_view_layer_state_test PROPERTIES TIMEOUT 20)
+
 # Exercise the actual C11 GUI-dispatch example's queued callback lifetime.
 add_executable(kua_c11_gui_dispatch_lifecycle_test tests/native/test_c11_gui_dispatch_lifecycle.c)
 target_include_directories(kua_c11_gui_dispatch_lifecycle_test PRIVATE include tests/native/plugin_metadata)
