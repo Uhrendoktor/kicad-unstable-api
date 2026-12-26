@@ -28,6 +28,18 @@ set(KUA_ACTION_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins/action-inventory
 set(KUA_SHEET_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins/schematic-sheet-paths")
 file(MAKE_DIRECTORY "${KUA_ACTION_PLUGIN_ROOT}")
 file(MAKE_DIRECTORY "${KUA_SHEET_PLUGIN_ROOT}")
+file(MAKE_DIRECTORY "${KUA_ACTION_PLUGIN_ROOT}/native/extensions")
+file(MAKE_DIRECTORY "${KUA_SHEET_PLUGIN_ROOT}/native/extensions")
+configure_file(
+    "${CMAKE_CURRENT_LIST_DIR}/examples/sdk_smoke.py"
+    "${KUA_ACTION_PLUGIN_ROOT}/native/extensions/sdk_smoke.py"
+    COPYONLY
+)
+configure_file(
+    "${CMAKE_CURRENT_LIST_DIR}/examples/sdk_smoke.py"
+    "${KUA_SHEET_PLUGIN_ROOT}/native/extensions/sdk_smoke.py"
+    COPYONLY
+)
 
 configure_file(
     "${KUA_SOURCE_ROOT}/examples/c/action-inventory/kua-plugin.toml"
@@ -61,6 +73,7 @@ target_link_libraries(kua_schematic_sheet_paths PRIVATE pybind11::module)
 add_executable(kua_subinterpreter_probe
     src/subinterpreter_probe.cpp
     src/plugin_runtime.cpp
+    src/python_sdk_bindings.cpp
     "${KUA_SOURCE_ROOT}/src/module_loader.cpp"
 )
 target_include_directories(kua_subinterpreter_probe PRIVATE
