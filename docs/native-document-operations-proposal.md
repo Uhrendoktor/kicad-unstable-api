@@ -305,3 +305,96 @@ Two cross-editor annotation commands are now additionally registered compared wi
 At this candidate revision, [Eeschema's `HandleInternalApiRequest`](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/eeschema/api/api_handler_sch.cpp#L214-L273) still parses only `GenerateNetlistRequest`. [PCB Editor's counterpart](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/pcbnew/api/api_handler_pcb.cpp#L252-L353) still accepts only `GenerateNetlistRequest` and `RelinkFootprintsRequest`. The two new back-annotation registrations above, the generic common/editor registrations, the ERC/DRC task handlers and the separate Symbol Editor handler are not routed by these internal methods.
 
 This confirms the distinction remains material for root issue #3: KiCad has substantial typed native behavior, but the currently forwarded KIFACE virtual does not dispatch to the generic per-frame handler registry. KUA's exact production build/live smoke is accepted on this pin, but the internal request call itself has not been functionally exercised by KUA. A KiCad-owned in-process frame/document dispatch service—with explicit editor/player selection, GUI-thread marshaling, busy/reentrancy and shutdown semantics, and copied response DTOs—remains the upstream dependency. This addendum is source audit only; it does not mark a document, transaction, library, analysis or dispatch API as implemented.
+
+
+## Latest KiCad master delta re-verification — PCB commit semantics (2026-12-25)
+
+The KiCad source mirror advanced one commit beyond the preceding master audit: [f1071ac5732b8f95982ed0d2360ede483bc5fa6c](https://github.com/KiCad/kicad-source-mirror/commit/f1071ac5732b8f95982ed0d2360ede483bc5fa6c), parent [0ddb26684c89ade26b0667bcb0920ddc01bd20d7](https://github.com/KiCad/kicad-source-mirror/commit/0ddb26684c89ade26b0667bcb0920ddc01bd20d7). The complete GitHub compare reports exactly six changed files, all in PCB generator/commit handling and its QA tests: pcbnew/board_commit.cpp, pcbnew/dialogs/dialog_global_deletion.cpp, pcbnew/generators/pcb_tuning_pattern.cpp, pcbnew/generators/pcb_tuning_pattern.h, pcbnew/pcb_generator.h, and qa/tests/pcbnew/test_board_commit.cpp ([compare](https://github.com/KiCad/kicad-source-mirror/compare/0ddb26684c89ade26b0667bcb0920ddc01bd20d7...f1071ac5732b8f95982ed0d2360ede483bc5fa6c)).
+
+### What changed inside the native PCB transaction
+
+BOARD_COMMIT::Push() now checks board generators in the PCB board-editor path. A generator is collected for removal when it requires member items, has no remaining items, and is not currently in edit mode. The commit removes it from the active selection when needed, removes it from the board and records the removal in the same commit ([board_commit.cpp, BOARD_COMMIT::Push](https://github.com/KiCad/kicad-source-mirror/blob/f1071ac5732b8f95982ed0d2360ede483bc5fa6c/pcbnew/board_commit.cpp#L769-L794)). The earlier one-off empty-tuning-pattern removal in the global-deletion dialog is removed; the invariant is now enforced at the native commit boundary rather than only in that command path.
+
+Two QA cases make the new behavior explicit: [EmptiedTuningPatternIsRemoved](https://github.com/KiCad/kicad-source-mirror/blob/f1071ac5732b8f95982ed0d2360ede483bc5fa6c/qa/tests/pcbnew/test_board_commit.cpp#L443-L465) verifies that removing the last member and pushing a commit removes the generator; [PartiallyEmptiedTuningPatternIsKept](https://github.com/KiCad/kicad-source-mirror/blob/f1071ac5732b8f95982ed0d2360ede483bc5fa6c/qa/tests/pcbnew/test_board_commit.cpp#L467-L489) verifies that a generator with a remaining member stays on the board.
+
+### KUA integration consequence
+
+This is meaningful evidence about native commit semantics, not an extension-facing transaction API. The commit changes no KIFACE dispatch hook, exported editor service, common KIAPI handler registration or KUA ABI. BOARD_COMMIT remains an editor-owned implementation detail; its Push() also performs native selection/board bookkeeping that a KUA-side imitation would not reproduce. The existing requirement therefore remains unchanged: a KiCad-owned, frame/document-scoped in-process service must select the owning PCB editor, run the native transaction on the correct editor/tool context, and return a bounded value result. KUA must not construct BOARD_COMMIT, stage native item pointers or reimplement generator cleanup.
+
+This source-only re-verification does not close the root #3 document/commit gate and is not live-editor acceptance evidence. It narrows the upstream contract: a future service must preserve the native BOARD_COMMIT::Push() lifecycle (including generator cleanup and selection effects) rather than exposing the commit class directly.
+
+## Latest KiCad master delta — field URL resolution (2026-12-25)
+
+The latest KiCad source mirror is [`e3efa3e925e51ac46897204142e0c7146b124539`](https://github.com/KiCad/kicad-source-mirror/commit/e3efa3e925e51ac46897204142e0c7146b124539), parent [`f1071ac5732b8f95982ed0d2360ede483bc5fa6c`](https://github.com/KiCad/kicad-source-mirror/commit/f1071ac5732b8f95982ed0d2360ede483bc5fa6c). The upstream compare contains 26 changed files, all in field, grid, properties-panel and URL-opening UI code ([compare](https://github.com/KiCad/kicad-source-mirror/compare/f1071ac5732b8f95982ed0d2360ede483bc5fa6c...e3efa3e925e51ac46897204142e0c7146b124539)). It does not change a KIAPI protobuf schema, editor API-handler registration, `KIFACE::HandleApiRequest`, or the KIFACE internal request allow-list.
+
+### UI URL-opening semantics
+
+The change separates the stored field text from the URI used to launch an associated document:
+
+- Eeschema adds `SCH_FIELD::ResolveUri()`. It resolves the supplied text against the schematic's current sheet path and applies `FinalizeTextVarExpansion(..., FOR_URI)` ([implementation](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/eeschema/sch_field.cpp#L348-L360)).
+- PCB adds `PCB_FIELD::ResolveText(..., FOR_URI)`, using the board's current variant when no explicit variant is supplied ([implementation](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/pcbnew/pcb_field.cpp#L192-L237)).
+- The shared fields table resolves a cell URI with `FIELDS_TABLE_DATA_MODEL_BASE::GetResolvedValue()` when opening the datasheet ([resolver](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/common/dialogs/dialog_fields_table.cpp#L799-L811)); the Eeschema and PCB Properties panels resolve the selected symbol/footprint datasheet field before opening it ([Eeschema](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/eeschema/widgets/sch_properties_panel.cpp#L232-L247), [PCB](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/pcbnew/widgets/pcb_properties_panel.cpp#L502-L517)).
+- Footprint documentation URL lookup now uses `GetShownText(FOR_URI)` rather than the raw text getter ([implementation](https://github.com/KiCad/kicad-source-mirror/blob/e3efa3e925e51ac46897204142e0c7146b124539/pcbnew/generate_footprint_info.cpp#L50-L62)).
+
+This is a **presentation/action-layer correction**: when a user opens a datasheet or footprint documentation link, the URL is expanded with the applicable schematic sheet path or PCB variant first. It is not a new general field-query API and does not widen the in-process dispatch route to the native KIAPI handlers.
+
+### KUA field-value boundary
+
+Keep two representations distinct:
+
+- A raw built-in-field snapshot returns the stored `EDA_TEXT::GetText()` value. It must not silently apply sheet-instance substitutions, board variants, `GetShownText()`, or `FOR_URI` finalization.
+- A URI-opening operation intentionally requests the resolved URI for the current editor context. That is a different behavior and would need an explicit KUA contract for context, missing variables and resolution failures.
+
+Accordingly, the new upstream resolver does not invalidate a raw stored-value contract, nor does it mean KUA now exposes resolved field text. No KUA ABI, handler-dispatch or native transaction implementation is added here, and no root #3 / consumer #31 implementation checkbox is changed. This is source-only re-verification, not live-editor acceptance evidence.
+
+## PCB commit boundary unchanged by the latest master field-URL delta (2026-12-25)
+
+The previous PCB-specific transaction audit is pinned to KiCad source mirror `f1071ac5732b8f95982ed0d2360ede483bc5fa6c`, where `BOARD_COMMIT::Push()` became responsible for removing empty member-dependent board generators as part of the native transaction. The exact upstream comparison from that revision to current master `e3efa3e925e51ac46897204142e0c7146b124539` is one commit and 26 changed files.
+
+All 26 paths are in field text, fields tables, property-grid editors, properties panels and URL-opening UI. The delta does **not** include `pcbnew/board_commit.cpp`, `qa/tests/pcbnew/test_board_commit.cpp`, a KIFACE interface or an API handler/registry file. Therefore the latest master does not alter the `BOARD_COMMIT::Push()` generator-cleanup behavior or the two native QA cases recorded in the preceding PCB transaction audit.
+
+The integration boundary remains the same: `BOARD_COMMIT` is an editor-owned C++ implementation detail, and its push path includes native board and selection bookkeeping. A KUA extension still needs a KiCad-owned in-process frame/document transaction service; it must not construct `BOARD_COMMIT`, stage native item pointers or reimplement generator cleanup.
+
+This check is source-only. The accepted production pin remains `984d9ebb915cfca766b15527c391174a8afaab23`; it does not claim that KUA has built or live-tested `e3efa3e`, add a KUA transaction API, or change any root/consumer acceptance checkbox.
+## Latest PCB generator-membership re-verification — d51e9b (2026-12-25)
+
+The previous transaction audit covered KiCad master **f1071ac5732b8f95982ed0d2360ede483bc5fa6c**. Current master is **d51e9b12d9b4faa595033c7013ee7b1300b05f2f**. The production/runtime pin used by KUA exact-source validation remains **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The upstream compare from f1071ac to d51e9b is one new commit and one changed path: `pcbnew/generators/pcb_via_stack.h`. It changes `PCB_VIA_STACK` to override `RequiresMembers()` and return true. The generic cleanup in `BOARD_COMMIT::Push()` is unchanged from the earlier tuning-pattern fix: after applying a commit it removes generators that require members but have no members left (unless they are in edit mode), and updates selection bookkeeping as part of removal.
+
+This means the existing native transaction cleanup now also covers a PCB via-stack generator whose final member via is deleted. It does not add a new transaction API, expose `BOARD_COMMIT` across a module boundary, or alter the documented need for a KiCad-owned in-process frame/document transaction service.
+
+The change does not touch the KIAPI board command schema, `API_HANDLER_BOARD`, `KIWAY`, or KUA ABI/runtime. This is source-only re-verification at upstream master d51e9b, not an exact-source KUA build or live-editor test of that revision; root #3 and consumer #31 transaction/commit acceptance remain open.
+
+## Latest PCB transaction / commit-boundary re-verification — b720909 (2026-12-25)
+
+The accepted KUA production/runtime pin remains 984d9ebb915cfca766b15527c391174a8afaab23. The current KiCad source-mirror master is b720909b6cf1e733af35e37b4d6fc0b513bb8731. The [upstream compare from the preceding transaction audit at d51e9b1](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...b720909b6cf1e733af35e37b4d6fc0b513bb8731) contains **10 commits / 22 changed paths**.
+
+This delta adds the typed PCB CheckItemCollisions board-API operation and its DRC/model-geometry path, changes PCB connected-item / DRC R-tree support, fixes DRC exclusion-marker restoration in pcbnew/pcb_marker.cpp, and updates PCB calculator, toolbar and 3D-preview behavior. It does **not** change pcbnew/board_commit.cpp, qa/tests/pcbnew/test_board_commit.cpp, or pcbnew/generators/pcb_via_stack.h. In particular, it does not change the native BOARD_COMMIT::Push() generator cleanup introduced at f1071ac or the PCB_VIA_STACK::RequiresMembers() override verified at d51e9b1. The native board-commit QA cases for empty and partially emptied member-dependent generators remain unchanged.
+
+### Collision query remains separate from the transaction service
+
+The new CheckItemCollisions request is dispatched by the process-wide board API-server handler and performs a DRC/model geometry query; it is not a BOARD_COMMIT operation, a PCB KIFACE in-process transaction endpoint or a value API for staging/committing extension-owned facade objects. The pcbnew/api, DRC-provider and marker changes do not add an editor/document transaction service or alter the commit/push boundary.
+
+### KUA integration consequence
+
+The upstream transaction boundary remains unchanged: BOARD_COMMIT owns native board and selection bookkeeping, including removal of member-dependent generators whose members are deleted. The extension still needs a KiCad-owned, frame/document-scoped in-process service that performs the native transaction on the owning editor/tool context and returns bounded values. KUA must not construct BOARD_COMMIT, retain native board/item pointers, stage native objects directly or duplicate the generator-cleanup/selection state machine.
+
+This is source-only re-verification. It does not claim that KUA has built or live-tested KiCad master b720909; the accepted production pin remains 984d9ebb. It adds no KUA API or runtime behavior and changes no root #3 or consumer #31 acceptance checkbox. PCB commit/undo and native move handoff requirements remain open.
+
+## Current KiCad master move/commit-boundary re-verification — `1ed62b5` (2026-12-26)
+The preceding PCB transaction/commit-boundary audit ended at KiCad master `b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current `KiCad/kicad-source-mirror` master is `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46) contains **18 commits / 37 changed paths**. The most relevant changes for interactive schematic move/transform are:
+
+- `eeschema/tools/sch_edit_tool.cpp` adds file-local helpers that flatten selected groups, collect sheet-pin no-connects and choose grid-aware transform centers. Group, sheet and connectable-item rotate/mirror handling changes, but these helpers are not exported as a service.
+- `eeschema/tools/sch_move_tool.cpp` temporarily marks group members while discovering drag attachments, restores their previous selection/endpoint flags, and preserves the cursor reference point when a group starts moving without mouse warp. It also avoids treating a wire inside a moving group as a fixed attachment.
+- `eeschema/tools/sch_line_wire_bus_tool.cpp` traverses group members when trimming overlapping wires and adding junctions, using per-item connection-point bounds.
+- `eeschema/bus-wire-junction.cpp` adjusts endpoint splitting and transient segment deletion.
+- `eeschema/sch_sheet.cpp` requires an exact position match when associating sheet pins and no-connect markers.
+
+These changes refine KiCad's existing native tool/commit path and are material to how group transforms preserve selection, connectivity and grid semantics. They do **not** create an extension entry point. None of the 37 changed paths includes `eeschema/sch_commit.cpp`, `eeschema/sch_commit.h`, `pcbnew/board_commit.cpp`, `pcbnew/board_commit.h`, `include/tool/tool_manager.h`, `common/tool/tool_manager.cpp`, `common/kiway.cpp`, `include/kiway.h`, or `include/kiface_base.h`. The native commit APIs and module boundary remain as previously audited.
+
+The `common/local_history.cpp` / `include/local_history.h` changes in this interval improve Git-backed history snapshot/registration/error behavior. They are separate from interactive `SCH_COMMIT` / `BOARD_COMMIT` undo transactions and do not supply a KUA document transaction bridge.
+
+**Conclusion unchanged:** KUA still needs a KiCad-owned, frame/document-scoped in-process service for item staging, native move handoff, commit/push/revert and undo semantics. KUA must not construct `SCH_COMMIT` or `BOARD_COMMIT`, retain native model pointers across calls, or emulate KiCad's interaction state machine. This is source-only re-verification; it adds no KUA API/runtime behavior, changes no acceptance checkbox, and does not claim a production build/live-editor test against `1ed62b5`.

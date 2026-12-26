@@ -1,0 +1,138 @@
+"""Regression guards for the current-master native preview renderer audit."""
+
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PROPOSAL = ROOT / "docs" / "native-preview-renderer-proposal.md"
+
+
+class NativePreviewRendererProposalTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.document = PROPOSAL.read_text(encoding="utf-8")
+        cls.latest = cls.document.split(
+            "## 6. Current KiCad master re-verification (2026-12-25)", 1
+        )[1]
+
+    def test_latest_upstream_tip_is_separated_from_the_production_pin(self) -> None:
+        for phrase in (
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "69 commits / 191 changed files",
+            "0ddb26684c89ade26b0667bcb0920ddc01bd20d7",
+            "three commits / 33 changed files",
+            "upstream-source review only",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.latest)
+
+    def test_intervening_master_delta_does_not_touch_preview_sources(self) -> None:
+        for phrase in (
+            "f1071ac5732b8f95982ed0d2360ede483bc5fa6c",
+            "pcbnew: remove a tuning pattern when its last track is deleted",
+            "resolve text variables everywhere a field's URL is opened",
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "pcbnew: remove a microvia stack when its last via is deleted",
+            "None of these three commits changes a preview widget, preview panel, preview renderer, KIFACE preview factory or preview-specific CMake source list.",
+            "No preview-related path appears in the 33-file delta.",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.latest)
+
+    def test_footprint_factory_is_exported_but_remains_a_native_cpp_seam(self) -> None:
+        for phrase in (
+            "FOOTPRINT_PREVIEW_PANEL_BASE",
+            "APIEXPORT",
+            "Create(wxWindow*, KIWAY&)",
+            "DisplayFootprint(const LIB_ID&)",
+            "KIWAY::KiFACE(KIWAY::FACE_PCB)",
+            "FRAME_FOOTPRINT_PREVIEW",
+            "dynamic_cast",
+            "preview-owned dummy BOARD and separate view",
+            "std::shared_ptr<FOOTPRINT>",
+            "EDA_DRAW_PANEL_GAL*",
+            "host-owned opaque record",
+            "It must not forward the base pointer or its C++ values to separately built extensions.",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.latest)
+
+    def test_symbol_and_schematic_preview_are_not_exported_factories(self) -> None:
+        for phrase in (
+            "SYMBOL_PREVIEW_WIDGET",
+            "unannotated wxPanel subclass",
+            "SCH_PREVIEW_PANEL",
+            "unannotated EDA_DRAW_PANEL_GAL subclass",
+            "FRAME_SCH_VIEWER",
+            "full SYMBOL_VIEWER_FRAME",
+            "does not add a reusable embeddable symbol-preview factory",
+            "KiCad global C++ visibility remains hidden",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.latest)
+
+    def test_source_audit_does_not_claim_a_kua_preview_implementation(self) -> None:
+        for phrase in (
+            "No preview C ABI, runtime behavior, source pin or root #3 / consumer #31 acceptance checkbox changes",
+            "does not claim that KUA has built or live-tested KiCad master",
+            "Symbol/schematic previews still need a KiCad-owned Eeschema factory/service.",
+            "Defer arbitrary schematic and full-board preview contexts",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, self.latest)
+
+
+    def test_latest_3d_preview_changes_do_not_create_an_eda_preview_api(self) -> None:
+        current = self.document.split(
+            "## 7. Latest KiCad master re-verification — Windows 3D file preview is a separate path (b720909, 2026-12-26)", 1
+        )[1]
+
+        for phrase in (
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "10 commits / 22 changed paths",
+            "e50cb19c08df241172a390c76ebb6fcd1e47866f",
+            "KICAD_3D_PREVIEW_HANDLER::InitializeOpenCascadeComponents()",
+            "IPreviewHandler",
+            "host-provided native `HWND`",
+            "directional key/fill lights and ambient lighting",
+            "LoadAndDisplay3DContent()",
+            "asynchronously imports a model file path",
+            "no KUA extension callback, opaque preview handle or C ABI",
+            "6215791ea05a7bbf2da45a9db92dd4daa6943b4f",
+            "RENDER_3D_OPENGL::backfillPostMachine()",
+            "plugR <= holeOuterR",
+            "coincident shell/Z-fighting",
+            "FOOTPRINT_PREVIEW_PANEL_BASE",
+            "SYMBOL_PREVIEW_WIDGET",
+            "SCH_PREVIEW_PANEL",
+            "not a 2D GAL preview widget or a new preview-context API",
+            "changes no KUA preview ABI/runtime",
+            "root #3 / consumer #31 acceptance checkbox",
+            "does not claim that KUA has built or live-tested that upstream revision",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+    def test_capability_catalogue_tracks_the_latest_preview_audit(self) -> None:
+        catalogue = (
+            ROOT / "docs" / "api-capability-catalog.md"
+        ).read_text(encoding="utf-8")
+        section = catalogue.split("### Native preview-context boundary", 1)[1]
+        section = section.split("## 11.", 1)[0]
+
+        for phrase in (
+            "PR #330",
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "No preview-context API is currently implemented",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, section)
+
+
+if __name__ == "__main__":
+    unittest.main()

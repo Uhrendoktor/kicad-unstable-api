@@ -12,6 +12,22 @@ from tools import export_wx_build_config as exporter
 
 
 class WxBuildConfigExporterTests(unittest.TestCase):
+    def test_read_cmake_cache_can_skip_build_compiler_validation_for_probe_caches(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            cache = Path(temporary) / "CMakeCache.txt"
+            cache.write_text(
+                "KUA_PROBE_VERSION:INTERNAL=3.4.0\n",
+                encoding="utf-8",
+            )
+
+            with self.assertRaisesRegex(exporter.ConfigError, "CMAKE_CXX_COMPILER is missing"):
+                exporter.read_cmake_cache(cache)
+
+            self.assertEqual(
+                exporter.read_cmake_cache(cache, require_compiler=False),
+                {"KUA_PROBE_VERSION": "3.4.0"},
+            )
+
     def test_compile_flag_parser_separates_includes_definitions_and_options(self) -> None:
         parsed = exporter.parse_compile_flags(
             "-I/usr/include/wx-3.2 -isystem /opt/wx/include -D__WXGTK__ "

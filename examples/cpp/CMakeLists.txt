@@ -18,3 +18,5 @@ kua_add_extension(kua_cpp_wxwidgets_example
 )
 
 kua_apply_wx_build_config(kua_cpp_wxwidgets_example "${KUA_WX_BUILD_CONFIG}")
+
+add_subdirectory(selection-window-api)

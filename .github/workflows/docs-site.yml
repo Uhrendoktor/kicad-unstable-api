@@ -1,0 +1,153 @@
+name: Plugin developer documentation
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/docs-site.yml"
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/Doxyfile"
+      - "docs/doxygen-custom.css"
+      - "docs/DoxygenLayout.xml"
+      - "examples/**"
+      - "include/kicad_unstable_api/**"
+      - "src/kiface_proxy.cpp"
+      - "src/extension_runtime.cpp"
+      - "kicad_unstable_api/manifest.py"
+      - "tools/generate_doxygen_field_docs.py"
+      - "tools/validate_public_api_docs.py"
+      - "tools/validate_cpp_sdk_docs.py"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/docs-site.yml"
+      - "README.md"
+      - "AGENTS.md"
+      - "docs/Doxyfile"
+      - "docs/doxygen-custom.css"
+      - "docs/DoxygenLayout.xml"
+      - "examples/**"
+      - "include/kicad_unstable_api/**"
+      - "src/kiface_proxy.cpp"
+      - "src/extension_runtime.cpp"
+      - "kicad_unstable_api/manifest.py"
+      - "tools/generate_doxygen_field_docs.py"
+      - "tools/validate_public_api_docs.py"
+      - "tools/validate_cpp_sdk_docs.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-developer-docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Generate and validate Doxygen site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install documentation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends doxygen graphviz
+          python -m pip install pycparser
+          doxygen --version
+          dot -V
+
+      - name: Check out pinned Doxygen Awesome theme
+        env:
+          THEME_COMMIT: 46483f1e5a70ffb9ecd3b82d0a1cd1b24edf13da
+        run: |
+          mkdir -p build/doxygen-awesome
+          git -C build/doxygen-awesome init
+          git -C build/doxygen-awesome remote add origin https://github.com/jothepro/doxygen-awesome-css.git
+          git -C build/doxygen-awesome fetch --depth 1 origin "$THEME_COMMIT"
+          git -C build/doxygen-awesome checkout --detach FETCH_HEAD
+
+      - name: Validate source documentation contracts
+        run: |
+          python tools/validate_public_api_docs.py
+          PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
+          python tools/generate_doxygen_field_docs.py build/plugin-api-fields.dox
+
+      - name: Generate styled HTML documentation
+        shell: bash
+        run: |
+          if ! doxygen docs/Doxyfile; then
+            cat build/docs/doxygen-warnings.log || true
+            exit 1
+          fi
+
+      - name: Verify source-comment Rustdoc-style site
+        shell: bash
+        run: |
+          set -euo pipefail
+          site="build/docs/html"
+          echo "Generated source-comment site:"
+          find "$site" -maxdepth 2 -type f | sort | sed -n '1,260p'
+
+          test -s "$site/index.html"
+          test -s "$site/pages.html"
+          test -s "$site/files.html"
+          test -s "$site/annotated.html"
+          test -s "$site/classes.html"
+          test -s "$site/functions.html"
+          test -s "$site/search/searchdata.js"
+          test -s "$site/doxygen-awesome.css"
+
+          # Root ABI, capability tables, C++ helper and group overview pages.
+          test -s "$site/structKUA__HostApi.html"
+          test -s "$site/structKUA__EditorApi.html"
+          test -s "$site/kua_project_netclass_inspector.html"
+          test -s "$site/structKUA__WindowsApi.html"
+          test -s "$site/classkua_1_1borrowed__wx__window.html"
+          test -s "$site/canvas__client_8hpp.html"
+          test -s "$site/classkua_1_1canvas__client.html"
+          test -s "$site/group__kua__capability__tables.html"
+          test -s "$site/group__kua__editor__api.html"
+
+          # Source-authored guide and example pages.
+          test -s "$site/kua_behavior_contract.html"
+          test -s "$site/kua_native_extension_guide.html"
+          test -s "$site/kua_plugin_manifest.html"
+          test -s "$site/kua_python_plugin_bootstrap.html"
+          test -s "$site/kua_platform_loader.html"
+          test -s "$site/kua_validation_scope.html"
+          test -s "$site/kua_examples.html"
+          test -s "$site/example_c_selection_identity_inspector.html"
+          test -s "$site/example_cpp_selection_window_api.html"
+
+          # The member index must be derived from declarations in the headers.
+          grep -q "ui_selection_observe" "$site/structKUA__EditorApi.html"
+          grep -q "ui_project_get_net_class_name" "$site/structKUA__EditorApi.html"
+          grep -q "ui_window_get_native_window" "$site/structKUA__WindowsApi.html"
+          grep -q "post_to_gui" "$site/structKUA__DispatchApi.html"
+          grep -q "KUA_GraphicsApi" "$site/structKUA__HostApi.html"
+          grep -q "wxWindow" "$site/classkua_1_1borrowed__wx__window.html"
+          grep -q "KUA_WindowsApi" "$site/classkua_1_1borrowed__wx__window.html"
+          grep -q "canvas_client" "$site/canvas__client_8hpp.html"
+          test -s "$site/classkua_1_1canvas__client.html"
+
+      - name: Upload generated developer documentation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kua-plugin-developer-docs
+          path: |
+            build/docs/html/
+            build/docs/doxygen-warnings.log
+            build/plugin-api-fields.dox
+          if-no-files-found: warn
+          retention-days: 14

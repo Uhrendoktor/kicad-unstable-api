@@ -121,7 +121,71 @@ A headless test runner may use platform-specific UI automation to trigger startu
 
 **Completion boundary:** this proposal records a falsifiable implementation and acceptance path. It does not mark Windows or macOS production support as implemented.
 
-## 7. Source evidence
+## 7. Latest upstream master re-verification — `c00f0ef`
+
+**Current KiCad source-mirror master:** `c00f0efac3309830e4c27f9150dc68a0b7f4dbe6` (2026-12-25). This audit does not change the accepted KUA production source pin `984d9ebb915cfca766b15527c391174a8afaab23`. Compared with the preceding source-audit revision `d51e9b12d9b4faa595033c7013ee7b1300b05f2f`, the upstream delta is **five commits / 14 changed paths**. These changes add PCB API collision-check messages/handlers and supporting geometry/tests. They do not change `.gitlab/Windows-CI.yml`, `.gitlab/macOS-CI.yml`, `cmake/FindwxWidgets.cmake`, `cmake/InstallSteps/SignMacOS.cmake`, `common/kiway.cpp`, `eeschema/CMakeLists.txt`, or `common/gal/CMakeLists.txt`.
+
+One target-source change is relevant when using newer upstream source: `pcbnew/CMakeLists.txt` adds `pcbnew/api/api_handler_board_collisions.cpp` to `PCBNEW_CLASS_SRCS`. This expands the PCB editor's compiled source set; it does not change the KIFACE module form, output suffix, or native runner/toolchain contract. A build against current master must compile that source in the selected native environment. The audit is not a build result.
+
+There is also a specific MSVC source-history caveat within the larger post-pin delta. KiCad commit [`d25fdca`](https://github.com/KiCad/kicad-source-mirror/commit/d25fdca5c4fb20501475e7c2564c1023f33c1771), titled *Attempt to fix MSVC build*, adds an explicit `#include <footprint.h>` to `pcbnew/api/footprint_context.cpp`. That commit is **after** the accepted KUA production pin `984d9ebb915cfca766b15527c391174a8afaab23`. Its narrow patch is evidence of an MSVC-specific include-visibility issue in the newer source history, not proof that every build at the older pin fails. A native Windows build at the accepted pin must compile this translation unit and establish the result. Do not silently apply the later source change while claiming that the built editor corresponds to `984d9e`; any source-pin update or compatibility backport must be reflected in the editor binary, KUA proxy build, compile database, and provenance record together.
+
+**Platform conclusion:** the five commits since `d51e9b` do not alter the documented Windows/MSVC/vcpkg or macOS/AppleClang runner/toolchain/signing boundaries. The full native Windows/macOS production-proxy build, binary audit, editor load, live smoke and lifecycle checks remain outstanding. Neither this source comparison nor the post-pin MSVC include change is native platform acceptance evidence.
+
+Reproducible references: [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...c00f0efac3309830e4c27f9150dc68a0b7f4dbe6), [current PCB source list](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/CMakeLists.txt), [MSVC include change](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/api/footprint_context.cpp), [Windows CI](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/.gitlab/Windows-CI.yml), [macOS CI](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/.gitlab/macOS-CI.yml), [native wxWidgets finder](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/cmake/FindwxWidgets.cmake), and [macOS signing implementation](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/cmake/InstallSteps/SignMacOS.cmake).
+
+
+
+## 8. Latest upstream master delta since c00f0ef — b720909 (2026-12-26)
+
+The previous platform/build-structure re-verification ended at KiCad source-mirror
+master `c00f0efac3309830e4c27f9150dc68a0b7f4dbe6`. Current upstream master is
+`b720909b6cf1e733af35e37b4d6fc0b513bb8731`; the accepted KUA production
+source/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6...b720909b6cf1e733af35e37b4d6fc0b513bb8731)
+contains **five commits / eight changed paths**:
+
+- `6215791` skips 3D viewer plugs where no machining exists.
+- `e50cb19` adjusts lighting in the Windows 3D model shell-preview handler.
+- `2fd7535` changes the PCB Calculator through-hole sizing panel's minimum height
+  and generated layout proportions.
+- `21e3c0d` removes Barcode from the default PCB editor right toolbar.
+- `b720909` preserves every associated item UUID when restoring a DRC exclusion.
+
+The eight changed paths are exactly `3d-viewer/3d_rendering/opengl/create_scene.cpp`,
+`pcb_calculator/calculator_panels/panel_pth_size.cpp`,
+`pcb_calculator/calculator_panels/panel_pth_size.fbp`,
+`pcb_calculator/calculator_panels/panel_pth_size_base.cpp`,
+`pcbnew/pcb_marker.cpp`, `pcbnew/toolbars_pcb_editor.cpp`,
+`qa/tests/pcbnew/drc/test_drc_unconnected_items_exclusion_loss.cpp`, and
+`utils/preview_handlers/kicad_3d_model_preview_handler/kicad_3d_preview_handler.cpp`.
+The last file is the Windows 3D model shell-preview handler; its change adds
+OpenCascade directional/ambient lighting and does not alter KIFACE loading.
+
+**None of the eight changed paths touches the native Windows/macOS production
+proxy build or validation boundary**, including `.gitlab/Windows-CI.yml`,
+`.gitlab/macOS-CI.yml`, `eeschema/CMakeLists.txt`, `pcbnew/CMakeLists.txt`,
+`common/gal/CMakeLists.txt`, `cmake/FindwxWidgets.cmake`,
+`cmake/InstallSteps/SignMacOS.cmake`, `common/kiway.cpp`,
+`include/kiway.h`, `include/kiface_base.h`, or KUA's production proxy
+builder / native smoke runner. There is no new KIFACE target, module suffix,
+Windows runner/toolchain/vcpkg setting, macOS toolchain/signing setting,
+wxWidgets exporter contract, compiler/CRT setting, or native editor load path.
+
+The accepted production pin remains `984d9e`; this comparison is not a request
+to silently move that pin to `b720909`. The separate post-pin **MSVC include caveat** for `pcbnew/api/footprint_context.cpp`
+recorded in section 7 is also outside this eight-path delta. It remains a
+separate translation-unit compile check at the accepted pin; this latest
+comparison does not supersede that check.
+
+**Disposition:** the five-commit delta does not change the proposed Windows or
+macOS production-proxy implementation/acceptance architecture. Full native
+Windows/MSVC/vcpkg and macOS/AppleClang proxy compilation, binary audit, editor
+load, live smoke and lifecycle acceptance remain outstanding. This is
+source-only re-verification; it does not mark either platform as supported and
+does not change root issue #3's acceptance state.
+
+## 9. Source evidence
 
 The primary references are pinned so the claims above can be reproduced:
 
@@ -133,3 +197,14 @@ The primary references are pinned so the claims above can be reproduced:
 - [KiCad Windows custom vcpkg triplet](https://github.com/KiCad/kicad-source-mirror/blob/984d9ebb915cfca766b15527c391174a8afaab23/tools/custom_vcpkg_triplets/x64-windows.cmake): the pinned overlay triplet includes the upstream standard `x64-windows` triplet. The experimental exporter resolves the selected overlay triplet and any included base triplet, then requires an explicit `VCPKG_LIBRARY_LINKAGE` value of `dynamic` or `static`; unresolved/custom triplets fail closed.
 - KUA [native MSVC wx metadata probe](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/tools/wx_build_config_probe/CMakeLists.txt), [native MSVC exporter](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/tools/export_wx_build_config_native_cmake.py), and [portable probe tests](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/tests/test_wx_build_config_native_cmake.py), merged in PR #161; portable tests passed, while a real native MSVC/vcpkg editor build remains outstanding.
 - KUA [cross-platform workflow](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/.github/workflows/native-loader.yml), [Linux-only proxy builder](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/tools/build_real_kicad_proxy.py), [Linux-only smoke runner](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/tools/smoke_real_kicad.py), [wx metadata exporter](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/tools/export_wx_build_config.py), and [wx CMake consumer](https://github.com/Uhrendoktor/kicad-unstable-api/blob/4f5983b20bd277bf019fb4ca97851f851df68b11/cmake/KuaExtension.cmake).
+
+## Current upstream-master re-verification — `1ed62b5` (2026-12-26)
+The previous platform/build-boundary re-audit ended at KiCad source mirror master `b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current master is `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46) contains **18 commits / 37 changed paths**. It changes schematic group editing/move behavior, local history, PADS import, board connectivity and related QA data. It does not change the platform build, toolchain, package, wxWidgets discovery or module-signing files relevant to the Windows/macOS proxy boundary.
+
+None of the changed paths includes `.gitlab/Windows-CI.yml`, `.gitlab/macOS-CI.yml`, the KiCad top-level `CMakeLists.txt`, `cmake/FindwxWidgets.cmake`, `eeschema/CMakeLists.txt`, `pcbnew/CMakeLists.txt`, `common/gal/CMakeLists.txt`, `cmake/InstallSteps/SignMacOS.cmake`, or `common/kiway.cpp`. The new `resources/msw/qa_kiplatform.rc` is a QA resource, not a production KIFACE target or a proxy module-loader/signing change.
+
+The negative source-boundary finding therefore remains unchanged: this upstream interval creates no newly available native Windows/macOS production build route and does not supply production-header compilation, module-load, signing or paired live-editor evidence for KUA. The hosted cross-platform adapter/ABI checks still do not substitute for full native proxy validation on those platforms.
+
+This is source-only re-verification at `1ed62b5`. It does not mark Windows or macOS supported, change the accepted production pin, or close root #3's production-validation gate.

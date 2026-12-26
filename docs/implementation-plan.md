@@ -1,6 +1,6 @@
 # Native extension implementation plan
 
-This document turns the use-case matrix into an implementation and verification plan. It is intentionally explicit about what the current prototype proves and what still requires a real KiCad GUI.
+This document records the architecture, use-case requirements and original implementation plan for the native extension prototype. It is a roadmap and design record, not the live implementation checklist: several early delivery steps below have since landed, and the original sequence is retained for context rather than as a claim about current work order. For current capability status and per-operation evidence, use the [API capability catalogue](api-capability-catalog.md) and [native validation history](native-validation-history.md); for current cross-cutting acceptance gaps, use the [native integration gates](native-integration-gates.md). The project-specific scenarios remain intended acceptance requirements, not a statement that every scenario is implemented.
 
 ## Design rule
 
@@ -48,7 +48,7 @@ Keep KiCad C++ integration inside the per-build KUA host adapter. Extension modu
 | Project settings | Project-local configuration and metadata persistence | Block catalogs and profiles | Supplier configuration | Rule profile and component intent |
 | Background work | Thread-safe dispatch to Python/Rust; GUI calls return to main thread | Library sync/build | Pricing/stock/catalogue queries | Lint/ERC/DRC and fix planning |
 
-## Proposed extension-facing API groups
+## Capability groupings in the original implementation plan
 
 The in-process native extension ABI exposes these groups using versioned structs, fixed-width scalars, UTF-8 strings, opaque handles and function pointers. Never pass KiCad or wxWidgets C++ objects by value across the boundary. Any future out-of-process IPC/RPC API needs its own wire-safe schema and conversion layer; native pointers and ABI structs must not cross that transport.
 
@@ -204,7 +204,7 @@ This unit layer verifies the forwarding adapter and installation logic. It does 
 7. **Desktop coverage:** Sway is the only Wayland compositor with a live end-to-end integration test in this repository. Hyprland and wdotool paths have mocked IPC/CLI coverage only. Windows/macOS production runtime behavior remains a separate validation gate.
 8. **Packaging:** The Python bootstrap and detached worker exist, but there is no privileged installer UX or package-manager integration. The repository does not include a downstream IPC add-on.
 
-## Remaining delivery order
+## Original delivery order (planning snapshot)
 
 **P0 — compatibility and recovery**
 1. Add a verified KiCad source/build fingerprint and runtime compatibility gate.
