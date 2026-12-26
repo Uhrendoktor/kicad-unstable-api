@@ -96,6 +96,9 @@ namespace detail
  * error, where zero denotes a native property-type mismatch. remove() uses
  * zero for a valid but absent property name. property_index() returns an
  * optional zero-based index, so index zero is valid.
+ * Attribute writes and clear operations use strict 1/-1 mapping. Attribute reads preserve
+ * tri-state 1/0/-1 semantics; typed read results contain a value only on success, and
+ * string attribute reads use caller-owned bounded buffers with native truncation.
  *
  * No destructor performs native calls or releases a resource/subscription.
  */
@@ -362,6 +365,198 @@ class properties_client final
 
         return detail::map_success_or_error(
             m_properties->ui_property_grid_get_help(grid.value(), name, buffer, capacity));
+    }
+
+    /**
+     * @brief Set a string-valued wxVariant attribute on a property.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @param value Non-null UTF-8 attribute value, consumed synchronously.
+     * @return applied only on native result 1; error on -1, zero, unexpected results or invalid arguments.
+     * The native operation uses a strict 1/-1 contract.
+     * @see KUA_PropertiesApi::ui_property_grid_set_attribute_string
+     */
+    [[nodiscard]] property_operation_result set_attribute_string(property_grid_handle grid, const char* name,
+                                                                 const char* attribute,
+                                                                 const char* value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_attribute_string || !grid || !name || !attribute ||
+            !value)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_set_attribute_string(grid.value(), name, attribute, value));
+    }
+
+    /**
+     * @brief Copy a string-valued wxVariant attribute into caller-owned storage.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @param buffer Caller-owned writable UTF-8 buffer; it must not be null.
+     * @param capacity Buffer size in bytes including the terminating NUL; it must be nonzero.
+     * @return applied when copied, not_applied when absent or stored as another wxVariant type,
+     * and error for invalid arguments/handles. The host NUL-terminates and truncates to fit;
+     * no length query is supported. On not_applied or error the output buffer is unchanged.
+     * @see KUA_PropertiesApi::ui_property_grid_get_attribute_string
+     */
+    [[nodiscard]] property_operation_result get_attribute_string(property_grid_handle grid, const char* name,
+                                                                 const char* attribute, char* buffer,
+                                                                 std::uint32_t capacity) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_attribute_string || !grid || !name || !attribute ||
+            !buffer || capacity == 0)
+            return property_operation_result::error;
+
+        return detail::map_typed_property_result(
+            m_properties->ui_property_grid_get_attribute_string(grid.value(), name, attribute, buffer, capacity));
+    }
+
+    /**
+     * @brief Set a Boolean wxVariant attribute.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @param value Boolean value, passed to the C ABI as 1 or 0.
+     * @return applied only on native result 1; error on -1, zero, unexpected results or invalid arguments.
+     * The native operation uses a strict 1/-1 contract.
+     * @see KUA_PropertiesApi::ui_property_grid_set_attribute_bool
+     */
+    [[nodiscard]] property_operation_result set_attribute_bool(property_grid_handle grid, const char* name,
+                                                               const char* attribute, bool value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_attribute_bool || !grid || !name || !attribute)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_set_attribute_bool(grid.value(), name, attribute, value ? 1 : 0));
+    }
+
+    /**
+     * @brief Read a Boolean wxVariant attribute without exposing output on failure.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @return A property_read_result<bool>. value is populated only on result 1;
+     * not_applied denotes an absent attribute or a value stored as another type.
+     * @see KUA_PropertiesApi::ui_property_grid_get_attribute_bool
+     */
+    [[nodiscard]] property_read_result<bool> get_attribute_bool(property_grid_handle grid, const char* name,
+                                                                const char* attribute) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_attribute_bool || !grid || !name || !attribute)
+            return {};
+
+        std::int32_t value{};
+        const std::int32_t result =
+            m_properties->ui_property_grid_get_attribute_bool(grid.value(), name, attribute, &value);
+        const auto status = detail::map_typed_property_result(result);
+        return {status, status == property_operation_result::applied ? std::optional<bool>(value != 0) : std::nullopt};
+    }
+
+    /**
+     * @brief Set a signed 64-bit integer wxVariant attribute.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @param value Integer value; the host validates the platform's native-long range.
+     * @return applied only on native result 1; error on -1, zero, unexpected results or invalid arguments.
+     * The native operation uses a strict 1/-1 contract.
+     * @see KUA_PropertiesApi::ui_property_grid_set_attribute_int
+     */
+    [[nodiscard]] property_operation_result set_attribute_int(property_grid_handle grid, const char* name,
+                                                              const char* attribute, std::int64_t value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_attribute_int || !grid || !name || !attribute)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_set_attribute_int(grid.value(), name, attribute, value));
+    }
+
+    /**
+     * @brief Read a signed 64-bit integer wxVariant attribute without exposing output on failure.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @return A property_read_result<std::int64_t>. value is populated only on result 1;
+     * not_applied denotes an absent attribute or another wxVariant type.
+     * @see KUA_PropertiesApi::ui_property_grid_get_attribute_int
+     */
+    [[nodiscard]] property_read_result<std::int64_t> get_attribute_int(property_grid_handle grid, const char* name,
+                                                                       const char* attribute) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_attribute_int || !grid || !name || !attribute)
+            return {};
+
+        std::int64_t value{};
+        const std::int32_t result =
+            m_properties->ui_property_grid_get_attribute_int(grid.value(), name, attribute, &value);
+        const auto status = detail::map_typed_property_result(result);
+        return {status,
+                status == property_operation_result::applied ? std::optional<std::int64_t>(value) : std::nullopt};
+    }
+
+    /**
+     * @brief Set a finite floating-point wxVariant attribute.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @param value Finite floating-point value; the host rejects non-finite input.
+     * @return applied only on native result 1; error on -1, zero, unexpected results or invalid arguments.
+     * The native operation uses a strict 1/-1 contract.
+     * @see KUA_PropertiesApi::ui_property_grid_set_attribute_float
+     */
+    [[nodiscard]] property_operation_result set_attribute_float(property_grid_handle grid, const char* name,
+                                                                const char* attribute, double value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_attribute_float || !grid || !name || !attribute)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_set_attribute_float(grid.value(), name, attribute, value));
+    }
+
+    /**
+     * @brief Read a floating-point wxVariant attribute without exposing output on failure.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @return A property_read_result<double>. value is populated only on result 1;
+     * not_applied denotes an absent attribute or another wxVariant type.
+     * @see KUA_PropertiesApi::ui_property_grid_get_attribute_float
+     */
+    [[nodiscard]] property_read_result<double> get_attribute_float(property_grid_handle grid, const char* name,
+                                                                   const char* attribute) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_attribute_float || !grid || !name || !attribute)
+            return {};
+
+        double value{};
+        const std::int32_t result =
+            m_properties->ui_property_grid_get_attribute_float(grid.value(), name, attribute, &value);
+        const auto status = detail::map_typed_property_result(result);
+        return {status, status == property_operation_result::applied ? std::optional<double>(value) : std::nullopt};
+    }
+
+    /**
+     * @brief Remove a wxVariant attribute from a property.
+     * @param grid Live PropertyGrid token.
+     * @param name Non-null property name.
+     * @param attribute Non-null attribute name.
+     * @return applied only on native result 1; error on -1, zero, unexpected results or invalid arguments.
+     * The native operation uses a strict 1/-1 contract.
+     * @see KUA_PropertiesApi::ui_property_grid_clear_attribute
+     */
+    [[nodiscard]] property_operation_result clear_attribute(property_grid_handle grid, const char* name,
+                                                            const char* attribute) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_clear_attribute || !grid || !name || !attribute)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_clear_attribute(grid.value(), name, attribute));
     }
 
     /**
