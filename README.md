@@ -23,7 +23,7 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 
 ## Documentation
 
-Start with the [KUA Plugin Developer Documentation](docs/index.md), a searchable HTML site generated directly from the public C/C++ Doxygen comments and Markdown guides using Doxygen and the Doxygen Awesome theme. The [maintainer documentation map](docs/README.md) remains the index for architecture, source audits and native integration proposals. The [capability catalogue](docs/api-capability-catalog.md) is the source of truth for implementation status; [outstanding native integration gates](docs/native-integration-gates.md) track open acceptance boundaries.
+The public API reference is generated exclusively from Doxygen comments attached to the C/C++ declarations in `include/kicad_unstable_api/`. Doxygen builds the landing page, capability-group overviews, type/member pages, related-type graphs and symbol search; Doxygen Awesome supplies the presentation. CI uploads the searchable HTML as the `kua-plugin-developer-docs` artifact. No external Markdown pages are consumed by the generated API site. The [maintainer documentation map](docs/README.md) remains separate and indexes architecture, source audits and native integration proposals. The [capability catalogue](docs/api-capability-catalog.md) is the source of truth for implementation status; [outstanding native integration gates](docs/native-integration-gates.md) track open acceptance boundaries.
 
 ## Build and test
 
