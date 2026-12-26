@@ -1,3 +1,4 @@
+/* Pinned clang-format pass requested by the PR source workflow. */
 /*
  * Compile the real selection-framing example and exercise its menu ownership
  * cleanup against a deterministic fake KUA host.
