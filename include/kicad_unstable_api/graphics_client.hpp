@@ -17,6 +17,7 @@
 #include <kicad_unstable_api/typed_handles.hpp>
 
 #include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -307,6 +308,27 @@ class graphics_client final
             m_graphics->overlay_polyline(overlay.value(), xy_pairs.data(), static_cast<std::uint32_t>(points.size())));
     }
 
+    /**
+     * @brief Draw UTF-8 GAL bitmap text at an integer world-space IU position.
+     *
+     * @param overlay Live overlay token.
+     * @param utf8_text Non-null, NUL-terminated UTF-8 text of at most 4096 bytes; consumed synchronously.
+     * @param position Integer world-space IU position.
+     * @param angle_degrees Finite rotation angle in degrees.
+     * @param glyph_width Positive native GAL glyph width.
+     * @param glyph_height Positive native GAL glyph height.
+     */
+    [[nodiscard]] graphics_operation_result bitmap_text(overlay_handle overlay, const char* utf8_text,
+                                                        std::int32_t x, std::int32_t y, double angle_degrees,
+                                                        std::int32_t glyph_width, std::int32_t glyph_height) const noexcept
+    {
+        if (!m_graphics || !m_graphics->overlay_bitmap_text || !overlay || !utf8_text ||
+            std::strlen(utf8_text) > 4096 || !std::isfinite(angle_degrees) || glyph_width <= 0 || glyph_height <= 0)
+            return graphics_operation_result::error;
+
+        return detail::map_graphics_operation_result(m_graphics->overlay_bitmap_text(
+            overlay.value(), utf8_text, x, y, angle_degrees, glyph_width, glyph_height));
+    }
     /**
      * @brief Convert a canvas screen-pixel point to world-space IU.
      *
