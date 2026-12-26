@@ -2213,23 +2213,107 @@ No root/consumer acceptance checkbox changed. No owner-controlled feature
 branch or shared workflow was modified by this revalidation.
 
 
-## Current mainline revalidation — main a527e482 (2026-12-26 14:55 UTC)
 
-Current main is `a527e482365799cdac7fccecbdeafd22fbf079bd`.
-This section supersedes earlier owner-queue and PR #418/#439 status notes above.
+## Current mainline revalidation — main 5260fd7 (2026-12-26)
+
+This section supersedes the immediately preceding current-queue snapshot above.
+Earlier dated checkpoints and their commit/run identifiers remain historical
+records, not current PR status. Main is
+`5260fd70e74dc698e1560962736fa3a458773203`, which includes the latest
+maintainer integration-index refresh from PR #440.
 
 ### Recently integrated
-- **#418 CommonMark link parser** merged as `91f088bb881b4fefe9d60e886475ccebc88c746e`. Its exact PR-head portable/Sway jobs passed. The post-merge main run `51963111446` completed successfully; an overlapping initial attempt was cancelled and is not used as evidence.
-- **#439 Core API identity metadata** merged as `a527e482`. Exact synchronized-head run [#51960584863](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960584863) passed Ubuntu, Windows, macOS, Sway, matching KiCad/wxWidgets 3.4 production proxy compilation, paired Eeschema/PCB smoke, Core identity diagnostics and graceful shutdown.
+- **#418 CommonMark link parser** merged as
+  `91f088bb881b4fefe9d60e886475ccebc88c746e`. Its exact PR-head portable/Sway
+  checks passed, and post-merge main run
+  [#51963111446](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51963111446)
+  passed the Ubuntu/Windows/macOS/Sway lanes.
+- **#439 Core API identity metadata** merged as `a527e482`. Exact synchronized
+  PR run
+  [#51960584863](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960584863)
+  passed the platform matrix, matching KiCad/wxWidgets 3.4 production proxy
+  builds, paired Eeschema/PCB GAL smoke, Core identity diagnostics and graceful
+  shutdown.
+- **#440 native integration index** merged as
+  `5260fd70e74dc698e1560962736fa3a458773203`. Its exact PR-head native-loader
+  matrix and Doxygen site runs
+  [#51964391959](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964391959)
+  and
+  [#51964391994](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964391994)
+  passed. The post-merge Doxygen run
+  [#51964825397](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964825397)
+  passed; post-merge native-loader run
+  [#51964825372](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964825372)
+  is still in progress at this checkpoint.
 
-### Active PR integration gates
-- **#442 Canvas C++ client**, head `4bb8046cb19b4178120ec2b3264564a0f08aa726`: Doxygen and Ubuntu/Windows/macOS/Sway passed in [#51960966950](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960966950) and [#51960966942](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960966942). Its exact-source KiCad job remains non-terminal; no merge or capability acceptance is recorded until it completes successfully.
-- **#443 source-only Doxygen migration** is synchronized with current main and retains the maintainer acceptance/provenance ledger, native audit proposals and compatibility link stubs. It also retains #442's source-authored Canvas header page/input assertion. The first synchronized-head Doxygen run failed only because #442's header is not yet in main; this is a sequencing dependency, not a Doxygen contract failure. A pinned-format pass is queued. Rerun Doxygen and the complete portable/Sway matrix after #442 integrates.
-- **#445 typed Graphics C++ client** remains stacked on #442. Do not retarget it before #442 merges. Its current source branch still requires migration from the standalone Markdown guide to source Doxygen comments, including the persistent `overlay_polyline` stroke/fill side effect, and generated-page coverage in the source-only site.
+### Current PR integration gates
+- **#442 Canvas C++ client**, current head
+  `85f7829f52ea000513b820f367eca2a52db22b90`, is one commit behind current
+  main only because of the #440 documentation-index merge; the PR is mergeable.
+  Doxygen run
+  [#51964141183](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964141183)
+  passed. Native PR run
+  [#51964141126](https://github.com/Uhrendtor/kicad-unstable-api/actions/runs/51964141126)
+  has Ubuntu, Windows, macOS and Sway successful on its latest attempt. Exact-
+  source job `160665413984` is active while building the matching wxWidgets
+  3.4 development package. Earlier exact-source attempts were cancelled and
+  are not acceptance evidence. Do not merge until the active attempt completes
+  paired Eeschema/PCB smoke, diagnostics, graceful shutdown, symbolication and
+  artifact upload successfully.
+- **#443 source-only Doxygen migration**, current head
+  `dd71c8f7df43b993774d07c0f2ae715577e2f8f6`, is one commit behind current
+  main. It retains the maintainer acceptance/provenance ledgers, validation
+  history, capability catalogue, ADR/source audits, and historical link stubs.
+  The current PR-event checks on this bot-authored head report
+  `action_required` with zero jobs, so no current-head PR validation is
+  recorded. The preceding human-authored PR run failed Doxygen because its
+  source-only Doxyfile lists `include/kicad_unstable_api/canvas_client.hpp`,
+  which is supplied by #442 and is not present in this branch; it also failed
+  the pinned clang-format gate on 21 of 26 changed C/C++ files across the
+  desktop matrix. Sequence the Canvas header/page with #442 (or defer that
+  input until #442 merges), format all changed C/C++ ranges, then rerun the
+  actual PR-event Doxygen and platform/Sway checks. Keep Markdown out of
+  Doxygen INPUT and preserve all maintainer records.
+- **#445 typed Graphics C++ client**, head
+  `3e065d8416b6c0bf3dfa8eb5d9be8619a19dadf0`, remains stacked on #442.
+  Current-head portable/Sway and Doxygen runs
+  [#51963298136](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51963298136)
+  and
+  [#51963298302](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51963298302)
+  passed, and its earlier formatting failures were corrected. It is not ready
+  to merge: the standalone user-facing Markdown guide is still included in
+  Doxygen, no source-authored Graphics client page replaces it, and
+  `polyline()` does not yet document that the host persistently sets
+  stroke=true/fill=false without restoring the previous overlay style. Keep
+  it stacked until #442 merges and these documentation contracts are migrated.
+- **#437 sheet identity/window observer lifetime**, current head
+  `3e14150b7d0c1faaf10d992e919993dd951195de`, is synchronized to the mainline
+  before the #440 documentation-index merge. Its fresh Doxygen PR run
+  [#51965058398](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965058398)
+  passed; native-loader PR run
+  [#51965058459](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965058459)
+  is still running, including exact-source validation. The prior Doxygen
+  failure on the older head was caused by the source-reference stub landing
+  ahead of the #443 validator migration; it is superseded by the successful
+  current-head Doxygen run. Preserve #439's Core initializer and diagnostics;
+  require a fresh combined-head native-loader success before merging.
+- **#195 wx parent lifecycle**, **#223 RAII selection subscriptions**,
+  **#201 project net-class snapshots**, **#138 built-in document fields**, and
+  **#145 cross-probe highlight** remain distinct owner-controlled workstreams.
+  #195 retains shared native-loader/live-runner ownership; the #418
+  `.[test]` dependency install must be preserved when it synchronizes.
+  #223's earlier exact-source pass did not stage/load its RAII module and still
+  needs live-runner integration with #195. #138 follows #201; #145 follows
+  #201 then #138. Green runs on unsynchronized heads are not final integration
+  evidence.
 
-### Current implementation queue
-- **#437 sheet identity/window observer lifetime** retains a successful older exact-source run on `81c67fd`, but that run predates #439's Core initializer and is not combined-head evidence. Synchronize its source hunk with the merged Core initializer, retain the native `SCHEMATIC::CurrentSheet()` semantics, and rerun portable/Sway/exact-source validation.
-- **#195 wx parent lifecycle**, **#201 project net-class snapshots**, **#223 RAII selection subscriptions**, **#138 built-in document fields**, and **#145 cross-probe highlight** remain distinct feature branches. Their old-head checks do not replace current-main validation. #138 follows #201; #145 follows #201 then #138. #195 owns shared live-runner workflow changes and needs a fresh exact-source run after its cleanup follow-up is integrated.
-- **#440 index refresh** now reflects the current mainline and this queue. The earlier stale index text is retained as history, not as current status.
-
-Live issue bodies remain the acceptance source: root #3 has 67 checked items, consumer #31 has 33, and SDK #117 has 20. The historical total requirement denominators (75, 59, and 35) are unchanged; outstanding/upstream/platform requirements remain explicitly incomplete even though their old unchecked boxes were converted to prose dispositions. This checkpoint does not advance any capability acceptance.
+### Acceptance boundary
+The live issue bodies are the acceptance source of truth:
+[root #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3),
+[consumer #31](https://github.com/Uhrendoktor/kicad-unstable-api/issues/31),
+and [SDK #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117).
+Their current disposition uses explicit prose for upstream dependencies,
+owner-controlled validation and outstanding platform gates; the absence of
+unchecked task boxes is a tracking-format change, not a blanket acceptance
+claim. Do not copy historical checklist totals into a current status summary.
+No capability acceptance is advanced by this index refresh.
