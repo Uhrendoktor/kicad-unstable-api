@@ -39,7 +39,7 @@ class CoreClientDocumentationTests(unittest.TestCase):
         )
         self.assertIn("@param level ", log)
         self.assertIn("@param message ", log)
-        self.assertIn("@return", log)
+        self.assertIn("@details", log)
         self.assertIn("@example tests/native/test_kua_core_client.cpp", source)
 
     def test_client_page_documents_the_core_capability_boundary(self) -> None:
