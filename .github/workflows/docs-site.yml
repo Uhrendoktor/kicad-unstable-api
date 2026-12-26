@@ -75,28 +75,58 @@ jobs:
             exit 1
           fi
 
-      - name: Verify generated developer site
+      - name: Verify source-comment-only Rustdoc-style reference
+        shell: bash
         run: |
-          test -s build/docs/html/index.html
-          test -s build/docs/html/files.html
-          test -s build/docs/html/extension__api_8h.html
-          test -s build/docs/html/plugin__metadata_8h.html
-          test -s build/docs/html/kua_8hpp.html
-          test -s build/docs/html/typed__handles_8hpp.html
-          test -s build/docs/html/window__client_8hpp.html
-          test -s build/docs/html/menu__client_8hpp.html
-          test -s build/docs/html/aui__client_8hpp.html
-          test -s build/docs/html/gui__callback__adapter_8hpp.html
-          test -s build/docs/html/doxygen-awesome.css
-          test -s build/docs/html/search/searchdata.js
-          grep -R -q "Developing a KUA native extension" build/docs/html
-          grep -q "KUA_HostApi" build/docs/html/extension__api_8h.html
-          grep -q "borrowed_wx_window" build/docs/html/kua_8hpp.html
-          grep -q "window_handle" build/docs/html/typed__handles_8hpp.html
-          grep -q "window_client" build/docs/html/window__client_8hpp.html
-          grep -q "menu_client" build/docs/html/menu__client_8hpp.html
-          grep -q "aui_client" build/docs/html/aui__client_8hpp.html
-          grep -q "gui_callback_adapter" build/docs/html/gui__callback__adapter_8hpp.html
+          set -euo pipefail
+          site="build/docs/html"
+
+          # Main page, declaration/member indexes and source headers.
+          test -s "$site/index.html"
+          test -s "$site/files.html"
+          test -s "$site/annotated.html"
+          test -s "$site/functions.html"
+          test -s "$site/extension__api_8h.html"
+          test -s "$site/plugin__metadata_8h.html"
+          test -s "$site/kua_8hpp.html"
+          test -s "$site/typed__handles_8hpp.html"
+          test -s "$site/window__client_8hpp.html"
+          test -s "$site/menu__client_8hpp.html"
+          test -s "$site/aui__client_8hpp.html"
+          test -s "$site/properties__client_8hpp.html"
+          test -s "$site/gui__callback__adapter_8hpp.html"
+
+          # Rustdoc-like top-level module pages and related C++ type page.
+          test -s "$site/group__kua__capability__tables.html"
+          test -s "$site/group__kua__core__api.html"
+          test -s "$site/group__kua__editor__api.html"
+          test -s "$site/group__kua__graphics__api.html"
+          test -s "$site/group__kua__cpp__sdk.html"
+          test -s "$site/structKUA__HostApi.html"
+          test -s "$site/structKUA__EditorApi.html"
+          test -s "$site/structKUA__WindowsApi.html"
+          test -s "$site/classkua_1_1borrowed__wx__window.html"
+
+          # Responsive theme, symbol search and the source-comment landing page.
+          test -s "$site/doxygen-awesome.css"
+          test -s "$site/search/searchdata.js"
+          grep -q "KUA Native Extension API" "$site/index.html"
+          grep -q "eight host-owned capability tables" "$site/group__kua__capability__tables.html"
+          grep -q "ui_selection_observe" "$site/structKUA__EditorApi.html"
+          grep -q "KUA_EditorApi" "$site/structKUA__HostApi.html"
+          grep -q "borrowed_wx_window" "$site/kua_8hpp.html"
+          grep -q "window_handle" "$site/typed__handles_8hpp.html"
+          grep -q "window_client" "$site/window__client_8hpp.html"
+          grep -q "menu_client" "$site/menu__client_8hpp.html"
+          grep -q "aui_client" "$site/aui__client_8hpp.html"
+          grep -q "gui_callback_adapter" "$site/gui__callback__adapter_8hpp.html"
+
+          # The published site must not contain external Markdown-derived pages.
+          if find "$site" -maxdepth 1 -name 'md_*.html' -print -quit | grep -q .; then
+            echo "Unexpected Markdown-derived page in source-comment-only API site"
+            exit 1
+          fi
+
           if test -s build/docs/doxygen-warnings.log; then
             cat build/docs/doxygen-warnings.log
             exit 1
