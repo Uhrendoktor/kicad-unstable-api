@@ -93,9 +93,9 @@ callback scheduler.
   still process-shared.
 - The current SDK slice covers editor context, opaque window tokens, core
   logging, copied document path/modified-state queries, and copied selection
-  identities. Selection,
-  windows/menus, AUI, Properties, graphics, native-to-Python event callbacks,
-  and editor reset/teardown notifications remain follow-up work.
+  identity snapshots. Selection event subscriptions, windows/menus, AUI,
+  Properties, graphics, native-to-Python event callbacks, and editor
+  reset/teardown notifications remain follow-up work.
 - The fixture uses mocked KUA host tables. Live KiCad integration and native
   GUI object ownership remain outside this standalone build.
 
