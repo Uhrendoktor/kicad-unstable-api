@@ -133,7 +133,7 @@ jobs:
           grep -q "ui_window_get_native_window" "$site/structKUA__WindowsApi.html"
           grep -q "post_to_gui" "$site/structKUA__DispatchApi.html"
           grep -q "KUA_GraphicsApi" "$site/structKUA__HostApi.html"
-          grep -q "KUA_WindowsApi" "$site/classkua_1_1borrowed__wx__window.html"
+          grep -q "wxWindow" "$site/classkua_1_1borrowed__wx__window.html"
           grep -q "canvas_client" "$site/canvas__client_8hpp.html"
           test -s "$site/classkua_1_1canvas__client.html"
 
