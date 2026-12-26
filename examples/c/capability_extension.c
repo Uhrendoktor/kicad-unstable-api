@@ -48,7 +48,7 @@ static const KUA_HostApi* g_host;
  *
  * @return Nonzero to accept the extension; zero to reject it.
  *
- * @example examples/c/capability_extension.c
+ * @see examples/c/capability_extension.c
  */
 static int32_t initialize(const KUA_HostApi* host)
 {
