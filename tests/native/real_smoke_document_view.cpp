@@ -368,26 +368,14 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
             expected_document_uuid = board->m_Uuid.AsStdString();
     } else {
         auto* screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
-        if (screen) {
-            const auto& sheet_instances = screen->GetSheetInstances();
-            if (sheet_instances.empty()) {
-                const KIID& root_uuid = screen->GetUuid();
-                expected_document_uuid = root_uuid.AsStdString();
-                KIID_PATH root_path;
-                root_path.push_back(root_uuid);
-                const wxString root_path_string = root_path.AsString();
-                const auto path_utf8 = root_path_string.utf8_str();
-                expected_sheet_path = path_utf8.data() ? path_utf8.data() : "";
-            } else {
-                const KIID_PATH& path = sheet_instances.front().m_Path;
-                if (!path.empty()) {
-                    expected_document_uuid = path.front().AsStdString();
-                    if (sheet_instances.size() == 1) {
-                        const wxString sheet_path_string = path.AsString();
-                        const auto path_utf8 = sheet_path_string.utf8_str();
-                        expected_sheet_path = path_utf8.data() ? path_utf8.data() : "";
-                    }
-                }
+        auto* schematic = screen ? static_cast<SCHEMATIC*>(screen->GetParent()) : nullptr;
+        if (schematic && !schematic->CurrentSheet().empty()) {
+            const SCH_SHEET_PATH& active = schematic->CurrentSheet();
+            if (active.at(0)) {
+                expected_document_uuid = active.at(0)->m_Uuid.AsStdString();
+                const wxString path = active.PathRef().AsString();
+                const auto utf8 = path.utf8_str();
+                expected_sheet_path = utf8.data() ? utf8.data() : "";
             }
         }
     }
@@ -657,7 +645,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
                                                       : -1;
     const bool sheet_path_ok =
         state.editor_kind == KUA_EDITOR_SCHEMATIC
-            ? (sheet_path_length >= 0 && sheet_path_read == sheet_path_length &&
+            ? (sheet_path_length > 0 && sheet_path_read == sheet_path_length &&
+               expected_sheet_path == current_sheet_path && expected_sheet_path == selected_sheet_path &&
                std::strlen(current_sheet_path) == static_cast<size_t>(sheet_path_length) &&
                sheet_path_truncated == sheet_path_length && short_sheet_path[sheet_path_length > 0 ? 1 : 0] == '\0')
             : (sheet_path_length == -1 && sheet_path_read == -1 && sheet_path_truncated == -1);

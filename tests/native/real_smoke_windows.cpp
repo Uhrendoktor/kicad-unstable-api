@@ -16,7 +16,39 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     const uint64_t dialog = frame_window ? state.host->windows->ui_window_create(frame_window, KUA_UI_WINDOW_DIALOG, -1,
                                                                                  "KUA dialog smoke", 0)
                                          : 0;
+    // Whichever observer receives the show first removes both. A snapshot of
+    // raw callback pointers would still invoke the second with revoked data.
+    struct ObserverProbe
+    {
+        const KUA_WindowsApi* api;
+        uint64_t dialog;
+        uint64_t tokens[2]{};
+        int calls{};
+        int removed{};
+    };
+    ObserverProbe probe{state.host->windows, dialog};
+    const auto remove_both = [](uint64_t window, uint32_t kind, void* data) {
+        auto& current = *static_cast<ObserverProbe*>(data);
+        if (window != current.dialog || kind != KUA_UI_WINDOW_SHOWN)
+            return;
+        ++current.calls;
+        for (auto& token : current.tokens) {
+            if (token && current.api->ui_window_unobserve(token) == 1) {
+                token = 0;
+                ++current.removed;
+            }
+        }
+    };
+    for (auto& token : probe.tokens)
+        token = probe.api->ui_window_observe(frame_window, remove_both, &probe);
     const int32_t dialog_shown = dialog ? state.host->windows->ui_window_show(dialog, 1) : -1;
+    const bool observer_removal_ok = probe.calls == 1 && probe.removed == 2;
+    for (const auto token : probe.tokens) {
+        if (token)
+            probe.api->ui_window_unobserve(token);
+    }
+    if (!observer_removal_ok)
+        record("window-observer-removal-failed", state.editor_kind, "expected one callback and two removals");
     const int32_t dialog_hidden = dialog ? state.host->windows->ui_window_show(dialog, 0) : -1;
     uint64_t top_level_windows[128]{};
     const int32_t top_level_count =
@@ -344,7 +376,7 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     result.notebook_ops_ok = notebook_ops_ok;
     std::snprintf(result.class_name, sizeof(result.class_name), "%s", class_name);
     result.class_read = class_read;
-    result.native_controls_ok = native_controls_ok;
+    result.native_controls_ok = native_controls_ok && observer_removal_ok;
     result.text_control_ok = text_control_ok;
     result.check_box_ok = check_box_ok;
     result.choice_control_ok = choice_control_ok;

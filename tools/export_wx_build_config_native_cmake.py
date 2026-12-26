@@ -83,7 +83,6 @@ def build_probe_command(
     cache_directory: Path,
     source_directory: Path,
     build_directory: Path,
-    output_path: Path,
     components: Sequence[str],
 ) -> list[str]:
     generator = cache.get("CMAKE_GENERATOR")
@@ -99,7 +98,6 @@ def build_probe_command(
         "-G",
         generator,
         f"-DKUA_KICAD_CMAKE_MODULE_PATH={source_directory / 'cmake'}",
-        f"-DKUA_WX_METADATA_OUTPUT={output_path}",
         f"-DKUA_WX_COMPONENTS={';'.join(components)}",
         f"-DCMAKE_BUILD_TYPE={cache.get('CMAKE_BUILD_TYPE', '')}",
         "-DCMAKE_EXPORT_COMPILE_COMMANDS=ON",
@@ -158,6 +156,45 @@ def _compile_command_inputs(arguments: Sequence[str], directory: Path) -> tuple[
     return includes, definitions
 
 
+def _read_probe_metadata(cache_path: Path) -> dict[str, Any]:
+    """Read typed wx metadata values exported as CMake cache entries."""
+    values = base.read_cmake_cache(cache_path, require_compiler=False)
+
+    def required(name: str) -> str:
+        value = values.get(f"KUA_PROBE_{name}")
+        if value is None:
+            raise ConfigError(f"KiCad CMake wx probe did not export {name.lower()} metadata")
+        return value
+
+    def items(name: str) -> list[str]:
+        value = required(name)
+        return [item for item in value.split(";") if item]
+
+    def boolean(name: str) -> bool:
+        value = required(name).lower()
+        if value not in {"true", "false", "on", "off", "1", "0"}:
+            raise ConfigError(f"KiCad CMake wx probe returned invalid {name.lower()} flag: {value!r}")
+        return value in {"true", "on", "1"}
+
+    return {
+        "version": required("VERSION"),
+        "configuration": required("CONFIGURATION"),
+        "port": required("PORT"),
+        "unicode": boolean("UNICODE"),
+        "debug": boolean("DEBUG"),
+        "shared": boolean("SHARED"),
+        "components": items("COMPONENTS"),
+        "include_dirs": items("INCLUDE_DIRS"),
+        "compile_definitions": items("COMPILE_DEFINITIONS"),
+        "compile_options": items("COMPILE_OPTIONS"),
+        "raw_cxxflags": required("RAW_CXXFLAGS"),
+        "library_dirs": items("LIBRARY_DIRS"),
+        "libraries": items("LIBRARIES"),
+        "link_options": items("LINK_OPTIONS"),
+        "raw_link_flags": required("RAW_LINK_FLAGS"),
+    }
+
+
 def _validate_probe_metadata(metadata: dict[str, Any]) -> None:
     required = {
         "version": str,
@@ -170,9 +207,11 @@ def _validate_probe_metadata(metadata: dict[str, Any]) -> None:
         "include_dirs": list,
         "compile_definitions": list,
         "compile_options": list,
+        "raw_cxxflags": str,
         "library_dirs": list,
         "libraries": list,
         "link_options": list,
+        "raw_link_flags": str,
     }
     for key, expected_type in required.items():
         value = metadata.get(key)
@@ -254,7 +293,6 @@ def export_config_from_cmake(
     with tempfile.TemporaryDirectory(prefix="kua-wx-cmake-probe-") as temporary:
         root = Path(temporary)
         probe_build = root / "build"
-        probe_output = root / "wx-probe.json"
         cmake = base.resolve_executable(cmake_executable)
         command = build_probe_command(
             cmake,
@@ -262,7 +300,6 @@ def export_config_from_cmake(
             cmake_cache_path.parent,
             kicad_source_directory.resolve(),
             probe_build,
-            probe_output,
             components,
         )
         result = subprocess.run(
@@ -280,12 +317,10 @@ def export_config_from_cmake(
                 f"KiCad CMake wx probe failed ({result.returncode}):\n"
                 f"{detail[-12000:]}"
             )
-        if not probe_output.is_file():
-            raise ConfigError("KiCad CMake wx probe completed without writing its metadata file")
-        try:
-            wx = json.loads(probe_output.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as error:
-            raise ConfigError(f"Cannot read KiCad CMake wx probe output: {error}") from error
+        probe_cache = probe_build / "CMakeCache.txt"
+        if not probe_cache.is_file():
+            raise ConfigError("KiCad CMake wx probe completed without writing its CMake cache")
+        wx = _read_probe_metadata(probe_cache)
 
     _validate_probe_metadata(wx)
     if wx["components"] != components:
@@ -317,11 +352,7 @@ def export_config_from_cmake(
 
     metadata: dict[str, Any] = {
         "schema_version": 1,
-        "wxwidgets": {
-            **wx,
-            "raw_cxxflags": "",
-            "raw_link_flags": ";".join(str(item) for item in wx["libraries"]),
-        },
+        "wxwidgets": wx,
         "toolchain": compiler,
         "provenance": {
             "wx_config": None,

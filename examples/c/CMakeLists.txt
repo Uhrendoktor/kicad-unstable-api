@@ -17,7 +17,11 @@ kua_add_extension(kua_c_capability_example
 
 add_subdirectory(canvas-candidate-inspector)
 
+add_subdirectory(graphics-overlay-view)
+
 add_subdirectory(selection-framing)
+
+add_subdirectory(menu-popup-replace)
 
 add_subdirectory(selection-identity-inspector)
 
@@ -36,3 +40,5 @@ add_subdirectory(notebook-pages)
 add_subdirectory(sizer-layout)
 
 add_subdirectory(property-grid-profile)
+
+add_subdirectory(aui-pane-profile)

@@ -1,3 +1,17 @@
+/**
+ * @page example_c_property_grid_profile C11 PropertyGrid profile
+ *
+ * @brief Build a typed native Properties-grid profile from an extension.
+ *
+ * The sample creates categories and typed rows, sets values and attributes,
+ * inserts and deletes properties, and binds notification and vetoable events.
+ * It uses copied UTF-8 data and opaque KUA handles.
+ *
+ * The extension owns its rows and event tokens, not the native Properties
+ * panel or wxPropertyGrid.
+ *
+ * @see KUA_PropertiesApi
+ */
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <errno.h>

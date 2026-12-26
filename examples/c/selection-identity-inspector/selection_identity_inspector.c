@@ -1,3 +1,19 @@
+/**
+ * @page example_c_selection_identity_inspector C11 selection identity inspector
+ *
+ * @brief Observe coalesced selection snapshots and inspect copied item identity.
+ *
+ * The extension subscribes to selection changes, then queries selected-item
+ * UUID, class, root document UUID, Eeschema sheet-instance path and bounds.
+ * It uses document-scoped identity lookups and never receives native item
+ * pointers.
+ *
+ * Observer callbacks may coalesce changes within the sampling interval.
+ * This sample demonstrates snapshots, not TOOL_MANAGER event classification.
+ *
+ * @see KUA_EditorApi
+ * @see KUA_UiSelectionEventCallback
+ */
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stddef.h>

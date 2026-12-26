@@ -35,3 +35,5 @@ kua_apply_wx_build_config(kua_cpp_selection_subscription_example "${KUA_WX_BUILD
 
 # The exact-source validation builds this target through the established C++ example target.
 add_dependencies(kua_cpp_wxwidgets_example kua_cpp_selection_subscription_example)
+
+add_subdirectory(selection-window-api)

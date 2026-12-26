@@ -11,7 +11,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from kicad_unstable_api import _plugin_restart
+from kicad_unstable_api import _plugin_linux_window_control, _plugin_restart
 from kicad_unstable_api._plugin_process import HostProcessSet
 
 
@@ -71,7 +71,7 @@ def _run_integration() -> None:
                         f"stdout={stdout!r}; stderr={stderr!r}"
                     )
                 try:
-                    windows = _plugin_restart._linux_sway_windows_by_pid(
+                    windows = _plugin_linux_window_control._linux_sway_windows_by_pid(
                         hosts,
                         executable=swaymsg,
                     )
