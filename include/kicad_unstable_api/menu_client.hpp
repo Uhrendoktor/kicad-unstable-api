@@ -9,7 +9,7 @@
  * does not own the host table, native frame or native menus, dispatch to the
  * GUI thread, or bypass the host's stale-handle and editor checks.
  *
- * @see docs/api/menu-client.md
+ * @see KUA_MenusApi
  * @example tests/native/test_kua_menu_client.cpp
  */
 
