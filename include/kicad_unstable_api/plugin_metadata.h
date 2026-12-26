@@ -19,6 +19,7 @@
 #endif
 
 /**
+ * @def KUA_DEFINE_PLUGIN_WITH_INIT
  * @brief Define the native module entry point and descriptor with a custom initializer.
  * @details Expands to one static `KUA_ExtensionApi` descriptor and the exported
  * `KUA_GetExtension(uint32_t)` entry point. Use once in one source file per module.
@@ -52,6 +53,7 @@
     }
 
 /**
+ * @def KUA_DEFINE_PLUGIN
  * @brief Define a native plugin whose initialization always succeeds.
  * @details Expands to the same exported module descriptor as
  * `KUA_DEFINE_PLUGIN_WITH_INIT`, but supplies a default initializer that
