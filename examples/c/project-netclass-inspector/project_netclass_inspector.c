@@ -1,3 +1,53 @@
+/**
+ * @file project_netclass_inspector.c
+ * @brief Read-only C11 example for the explicit project net-class snapshot.
+ *
+ * @details This extension enumerates the default net class and named classes
+ * from the live KIWAY-owned project settings on Eeschema and PCB Editor.
+ * Names are copied as UTF-8 strings using the required-length query and
+ * bounded-copy form. Nine explicit PCB routing dimensions are copied into
+ * KUA_NetClassProperties; -1 means that a dimension is not explicitly set.
+ * All calls are synchronous on the owning editor GUI thread.
+ *
+ * The snapshot is intentionally not an effective-rule resolver. It omits
+ * inherited values, net-to-class assignment matching, pattern/composite
+ * classes, board-resolved values, schematic wire/bus widths, descriptions,
+ * colors, line style and priority. It exposes no NETCLASS pointer and no
+ * persistent project-settings handle.
+ *
+ * @page kua_project_netclass_inspector Project net-class snapshot example
+ * @brief Enumerate and copy the project's explicit net-class routing values.
+ *
+ * The example checks the ABI version and all required capability pointers
+ * during initialization. In each primary editor it calls
+ * `ui_project_get_net_class_count`, performs a length query followed by a
+ * bounded UTF-8 name copy, then reads the fixed-layout
+ * `KUA_NetClassProperties` snapshot. The returned values are copied at call
+ * time; extensions must query again after project settings change or reload.
+ *
+ * Index zero identifies the default class. Remaining classes follow the
+ * native map's lexical name order. The snapshot contains these nine raw
+ * internal-unit fields: clearance, track width, via diameter/drill, microvia
+ * diameter/drill, differential-pair width/gap and differential-pair via gap.
+ * An unset dimension is reported as -1. Zero is a valid explicit value.
+ *
+ * A zero result from the name operation means that the requested index is
+ * out of range or project settings are unavailable. In that case the output
+ * buffer is left unchanged. A negative result indicates invalid arguments,
+ * frame/KIWAY resolution or calling-thread context. Properties are written
+ * atomically only on success.
+ *
+ * @section kua_project_netclass_limitations Limitations
+ *
+ * This is a read-only settings snapshot, not an effective-rule resolver. It
+ * does not return net assignments, pattern/composite-class matching,
+ * inherited or board-resolved values, setters, a persistent NETCLASS handle,
+ * or the rest of KiCad's NETCLASS metadata.
+ *
+ * @see KUA_NetClassProperties
+ * @see KUA_EditorApi
+ */
+ 
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stdint.h>
