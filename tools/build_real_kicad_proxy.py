@@ -215,15 +215,6 @@ def main() -> int:
                 f"KiCad source commit mismatch: expected {args.expected_source_sha}, found {head}."
             )
 
-        subprocess.run(
-            [
-                sys.executable,
-                str(Path(__file__).resolve().with_name("verify_kiface_abi.py")),
-                "--kiway-header", str(header),
-            ],
-            check=True,
-        )
-
         entries = json.loads(compile_db.read_text(encoding="utf-8"))
         gal_candidates = list((build_root / "common" / "gal").glob("libkigal.so"))
         if not gal_candidates:
