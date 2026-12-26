@@ -15,7 +15,7 @@ namespace py = pybind11;
  * binary natively and the matching plugin interpreter imports it.
  */
 
-PYBIND11_MODULE(kua_py_schematic_sheet_paths, module, py::multiple_interpreters::per_interpreter_gil())
+PYBIND11_MODULE(kua_schematic_sheet_paths, module, py::multiple_interpreters::per_interpreter_gil())
 {
     auto counter = std::make_shared<std::int64_t>(0);
 
