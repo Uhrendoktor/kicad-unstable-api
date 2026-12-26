@@ -27,7 +27,7 @@ Event subscriptions are explicit tokens, not RAII owners. Keep callback `user_da
 | `bind_changing_event(...)` | `ui_property_grid_bind_changing_event` | Optional vetoable subscription token. |
 | `unbind_event(token)` | `ui_property_grid_unbind_event` | Explicitly releases a live subscription token. |
 
-`property_operation_result` maps native 1/0/-1 to `applied`/`not_applied`/`error`. Zero remains operation-specific: it means type mismatch for typed get/set, absent row for delete, and is not used by string operations. For typed reads, never inspect output unless `status == applied`; the wrapper enforces this by leaving the optional value empty.
+`property_operation_result` uses operation-specific mapping. Typed get/set maps 1/0/-1 to `applied`/`not_applied`/`error`, where zero means a native type mismatch; delete uses zero for an absent row. Append, string set/get, and event unbind document only 1/-1, so the wrapper treats any result other than 1—including an unexpected zero—as `error`. For typed reads, never inspect output unless `status == applied`; the wrapper enforces this by leaving the optional value empty.
 
 ## Example
 
