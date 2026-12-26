@@ -57,7 +57,7 @@ def generate(header: Path) -> tuple[str, str]:
     ]
     missing_cpp = [token for token in required_cpp if token not in pydef]
     missing_stub = [token for token in required_stub if token not in stub]
-    required_docs = ["modified state", "UTF-8", "GUI-thread-only", "copied selection"]
+    required_docs = ["modified state", "UTF-8", "GUI-thread-only", "copied identity"]
     missing_docs = [token for token in required_docs if token not in pydef]
     if missing_cpp or missing_stub or missing_docs:
         raise RuntimeError(
@@ -76,7 +76,6 @@ def generate(header: Path) -> tuple[str, str]:
         "#include <string>\n"
         "#include <utility>\n"
         "\n"
-        "namespace py = pybind11;\n"
         "namespace kua {\n"
         "namespace python_sdk {\n"
         "namespace generated {\n"
