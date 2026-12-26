@@ -1,0 +1,39 @@
+# Generate machine-readable documentation for the public KUA C/C++ API.
+# The validator consumes Doxygen XML; it never scrapes the public headers.
+PROJECT_NAME           = "KiCad Unstable API"
+PROJECT_NUMBER         = "1"
+OUTPUT_DIRECTORY       = build/public-api-doxygen
+INPUT                  = include/kicad_unstable_api/extension_api.h \
+                         include/kicad_unstable_api/kua.hpp \
+                         include/kicad_unstable_api/plugin_metadata.h
+FILE_PATTERNS          = *.h
+RECURSIVE              = NO
+EXCLUDE                =
+EXCLUDE_PATTERNS       =
+EXCLUDE_SYMBOLS        =
+ENABLE_PREPROCESSING   = NO
+MACRO_EXPANSION        = NO
+SEARCH_INCLUDES        = NO
+GENERATE_HTML          = NO
+GENERATE_LATEX         = NO
+GENERATE_XML           = YES
+XML_OUTPUT             = xml
+XML_PROGRAMLISTING     = NO
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = YES
+HIDE_UNDOC_MEMBERS     = NO
+HIDE_UNDOC_CLASSES     = NO
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = NO
+WARN_LOGFILE           = build/public-api-doxygen/warnings.log
+QUIET                  = YES
+JAVADOC_AUTOBRIEF      = YES
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+FULL_PATH_NAMES        = NO
+STRIP_FROM_PATH        = include
+SORT_MEMBER_DOCS       = NO
+SORT_BRIEF_DOCS        = NO
