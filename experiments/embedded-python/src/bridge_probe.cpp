@@ -70,6 +70,6 @@ int main()
     check(!changed);
     plugin.shutdown(plugin.instance);
     check(messages == std::vector<std::string>{"Block selection ready project/sheet symbols 0",
-                                               "Block selection ready project/sheet symbols 0", "Block selection reset",
+                                               "Block selection ready project/sheet symbols 0",
                                                "Block selection stopped"});
 }

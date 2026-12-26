@@ -19,8 +19,9 @@ def on_selection_changed():
 
 
 def on_editor_reset():
-    ui.show_selection("", "", [])
+    ui.close_pane()
 
 
 def shutdown():
+    ui.close_pane()
     kua.host.core().log(1, "Block selection stopped")

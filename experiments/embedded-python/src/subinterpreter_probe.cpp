@@ -50,10 +50,65 @@ void* queued_data{};
 std::mutex g_log_mutex;
 std::vector<std::pair<std::int32_t, std::string>> g_log_messages;
 
+std::uint64_t g_window_parent{};
+std::uint64_t g_window_token{};
+std::uint32_t g_window_kind{};
+std::int32_t g_window_id{};
+std::int32_t g_window_style{};
+std::string g_window_create_text;
+std::string g_window_set_text;
+bool g_window_destroyed{};
+std::uint32_t g_window_create_calls{};
+std::uint32_t g_window_show_calls{};
+std::uint32_t g_window_destroy_calls{};
+std::uint32_t g_window_set_text_calls{};
+
 void fake_core_log(std::int32_t level, const char* message)
 {
     std::lock_guard lock(g_log_mutex);
     g_log_messages.emplace_back(level, message ? message : "");
+}
+
+std::uint64_t fake_window_create(std::uint64_t parent, std::uint32_t kind, std::int32_t id, const char* text,
+                                 std::int32_t style)
+{
+    if (std::this_thread::get_id() != g_gui_thread || !text || (parent != 101 && parent != 202))
+        return 0;
+    ++g_window_create_calls;
+    g_window_parent = parent;
+    g_window_kind = kind;
+    g_window_id = id;
+    g_window_style = style;
+    g_window_create_text = text;
+    g_window_token = parent + 1000;
+    g_window_destroyed = false;
+    return g_window_token;
+}
+
+std::int32_t fake_window_show(std::uint64_t window, std::int32_t visible)
+{
+    ++g_window_show_calls;
+    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed)
+        return -1;
+    return visible != 0 ? 1 : 0;
+}
+
+std::int32_t fake_window_destroy(std::uint64_t window)
+{
+    ++g_window_destroy_calls;
+    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed)
+        return -1;
+    g_window_destroyed = true;
+    return 1;
+}
+
+std::int32_t fake_window_set_text(std::uint64_t window, const char* text)
+{
+    ++g_window_set_text_calls;
+    if (std::this_thread::get_id() != g_gui_thread || window != g_window_token || g_window_destroyed || !text)
+        return -1;
+    g_window_set_text = text;
+    return 1;
 }
 
 std::string fake_document_path(std::uint64_t editor_frame)
@@ -298,6 +353,12 @@ void verify_example_plugins()
     core_api.host_build_tag = "embedded-python-sdk-fixture";
     core_api.log = &fake_core_log;
 
+    KUA_WindowsApi windows_api{};
+    windows_api.ui_window_create = &fake_window_create;
+    windows_api.ui_window_show = &fake_window_show;
+    windows_api.ui_window_destroy = &fake_window_destroy;
+    windows_api.ui_window_set_text = &fake_window_set_text;
+
     KUA_EditorApi editor_api{};
     editor_api.ui_document_get_path = &fake_document_get_path;
     editor_api.ui_document_is_modified = &fake_document_is_modified;
@@ -329,15 +390,15 @@ void verify_example_plugins()
     action_host.editor_kind = KUA_EDITOR_SCHEMATIC;
     action_host.core = &core_api;
     action_host.editor = &editor_api;
+    action_host.windows = &windows_api;
 
-    KUA_WindowsApi windows{};
+    auto& windows = windows_api;
     windows.ui_window_get_size = [](std::uint64_t, int* w, int* h) {
         *w = 300;
         *h = 200;
         return 1;
     };
     windows.ui_window_set_focus = [](std::uint64_t window) { return window == 12 ? 1 : -1; };
-    action_host.windows = &windows;
     KUA_DockingApi docking{};
     docking.ui_aui_get_manager = [](std::uint64_t) { return std::uint64_t{11}; };
     docking.ui_aui_get_pane_count = [](std::uint64_t) { return 1; };
@@ -388,6 +449,7 @@ void verify_example_plugins()
     sheet_host.editor_kind = KUA_EDITOR_PCB;
     sheet_host.core = &core_api;
     sheet_host.editor = &editor_api;
+    sheet_host.windows = &windows_api;
 
     kua::embedded_python::plugin_runtime runtime;
 
@@ -479,13 +541,31 @@ void verify_example_plugins()
                                                                  std::string(KUA_PYTHON_SDK_STUB_PATH));
     const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "generated_surface_parity",
                                                                 std::string(KUA_PYTHON_SDK_STUB_PATH));
-    constexpr sdk_surface_counts kExpectedSurface{13, 50, 32, 21, 4};
+    constexpr sdk_surface_counts kExpectedSurface{17, 56, 34, 33, 4};
     require(action_surface == kExpectedSurface,
             "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(sheet_surface == kExpectedSurface,
             "schematic-sheet-paths runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(action_surface == sheet_surface,
             "the two plugin subinterpreters expose different generated KUA SDK surfaces");
+
+    using sdk_window_result =
+        std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t>;
+    const auto action_windows = runtime.call<sdk_window_result>(kActionPluginId, "sdk_window_operations");
+    require(action_windows == sdk_window_result{true, true, 1101, 1, 0, 1, 1, -1},
+            "action-inventory Python window client returned incorrect handles or operation results");
+    require(g_window_parent == 101 && g_window_kind == KUA_UI_WINDOW_PANEL && g_window_id == -1 &&
+                g_window_style == 23 && g_window_create_text == "Python-created KUA child" &&
+                g_window_set_text == "Updated Python child",
+            "action-inventory Python window client did not forward its native construction/text values");
+
+    const auto sheet_windows = runtime.call<sdk_window_result>(kSheetPluginId, "sdk_window_operations");
+    require(sheet_windows == sdk_window_result{true, true, 1202, 1, 0, 1, 1, -1},
+            "schematic-sheet-paths Python window client returned incorrect handles or operation results");
+    require(g_window_parent == 202 && g_window_kind == KUA_UI_WINDOW_PANEL && g_window_id == -1 &&
+                g_window_style == 23 && g_window_create_text == "Python-created KUA child" &&
+                g_window_set_text == "Updated Python child",
+            "schematic-sheet-paths Python window client did not forward its native construction/text values");
 
     const auto action_versions = runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "api_versions");
     const auto sheet_versions = runtime.call<std::pair<std::int32_t, std::uint32_t>>(kSheetPluginId, "api_versions");

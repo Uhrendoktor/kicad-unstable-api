@@ -21,6 +21,8 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include <stdexcept>
+#include <thread>
 #include <string>
 #include <utility>
 
@@ -30,6 +32,7 @@ namespace embedded_python
 {
 class plugin_runtime;
 struct editor_session;
+struct native_editor;
 } // namespace embedded_python
 namespace python_sdk
 {
@@ -63,6 +66,8 @@ class WindowHandle final
   private:
     explicit WindowHandle(std::uint64_t value = 0) noexcept;
     friend class EditorContext;
+    friend struct WindowCreateResult;
+    friend class WindowClient;
 
     std::uint64_t m_value;
 };
@@ -334,7 +339,16 @@ class EditorContext final
                            const std::shared_ptr<embedded_python::editor_session>& lifetime) noexcept;
     friend class kua::embedded_python::plugin_runtime;
 
-    const KUA_HostApi* host() const;
+    friend struct kua::embedded_python::native_editor;
+    const KUA_HostApi* host() const
+    {
+        if (!m_host || m_lifetime.expired())
+            throw std::runtime_error("KUA editor context is no longer active");
+        if (std::this_thread::get_id() != m_owner)
+            throw std::runtime_error("KUA editor access requires the GUI thread");
+        return m_host;
+    }
+    std::thread::id m_owner{std::this_thread::get_id()};
     const KUA_HostApi* m_host;
     std::weak_ptr<embedded_python::editor_session> m_lifetime;
     std::uint32_t m_editor_kind;
@@ -412,6 +426,113 @@ class EditorClient final
     const KUA_HostApi* m_api;
 };
 
+/** @brief Supported native window/control kinds accepted by KUA. */
+enum class WindowKind : std::uint32_t
+{
+    Panel = KUA_UI_WINDOW_PANEL,
+    Dialog = KUA_UI_WINDOW_DIALOG,
+    Frame = KUA_UI_WINDOW_FRAME,
+    Notebook = KUA_UI_WINDOW_NOTEBOOK,
+    StaticText = KUA_UI_WINDOW_STATIC_TEXT,
+    Button = KUA_UI_WINDOW_BUTTON,
+    TextCtrl = KUA_UI_WINDOW_TEXT_CTRL,
+    CheckBox = KUA_UI_WINDOW_CHECK_BOX,
+    Choice = KUA_UI_WINDOW_CHOICE
+};
+
+/**
+ * @brief Result values for native window operations.
+ *
+ * The mapping preserves KUA's C ABI: 1 is applied, 0 is not_applied, and
+ * -1 or an unexpected return is error.
+ */
+enum class WindowOperationResult : std::int32_t
+{
+    Error = -1,
+    NotApplied = 0,
+    Applied = 1
+};
+
+/**
+ * @brief Copied result from creating a KUA-owned child control.
+ *
+ * When has_window is true, window contains the opaque editor-scoped token.
+ * When false, window is an empty zero token. Neither field owns the native
+ * window or guarantees that it remains alive after the call.
+ */
+struct WindowCreateResult final
+{
+    WindowCreateResult(bool created, WindowHandle handle) : has_window(created), window(handle) {}
+
+    /** @brief True only when the host created and registered a native child. */
+    bool has_window;
+
+    /** @brief Opaque editor-scoped token for the created child; empty on failure. */
+    WindowHandle window;
+};
+
+/**
+ * @brief Narrow client for creating and controlling KUA-tracked native windows.
+ *
+ * The client retains only the host-owned capability table. It never exposes
+ * wxWindow pointers or owns native controls. All methods retain the C ABI's
+ * GUI-thread and editor/liveness rules; calls are synchronous and are not
+ * automatically dispatched to the GUI thread.
+ */
+class WindowClient final
+{
+  public:
+    WindowClient(const WindowClient&) = default;
+
+    /** @brief Test whether the host supplied the Windows capability table. */
+    bool available() const noexcept;
+
+    /**
+     * @brief Create a supported native child window/control.
+     * @param parent Live editor-scoped parent window handle.
+     * @param kind Supported KUA native window/control kind.
+     * @param id Native wxWindow identifier; -1 selects wxID_ANY.
+     * @param text UTF-8 construction label/title/value; consumed during the call.
+     * @param style Native wxWindow style flags for kinds that support them.
+     * @return WindowCreateResult with has_window true and an opaque token on success.
+     * @details GUI-thread-only. The host retains no reference to the input string.
+     */
+    WindowCreateResult create(WindowHandle parent, WindowKind kind, std::int32_t id = -1, const std::string& text = "",
+                              std::int32_t style = 0) const;
+
+    /**
+     * @brief Show or hide a live native window.
+     * @param window Live editor-scoped KUA window handle.
+     * @param visible True to show the window; false to hide it.
+     * @return Applied, NotApplied (for example no visibility change), or Error.
+     * @details GUI-thread-only. The handle is validated by the native host.
+     */
+    WindowOperationResult show(WindowHandle window, bool visible) const noexcept;
+
+    /**
+     * @brief Request native destruction of a KUA-tracked window.
+     * @param window Live editor-scoped KUA window handle.
+     * @return Applied, NotApplied, or Error; descendants are invalidated by the host.
+     * @details GUI-thread-only. This does not synchronously delete a wxWindow.
+     */
+    WindowOperationResult destroy(WindowHandle window) const noexcept;
+
+    /**
+     * @brief Set a native window title or child label.
+     * @param window Live editor-scoped KUA window handle.
+     * @param text UTF-8 text consumed during this call.
+     * @return Applied on success, otherwise Error.
+     * @details GUI-thread-only. The host retains no reference to the input string.
+     */
+    WindowOperationResult set_text(WindowHandle window, const std::string& text) const noexcept;
+
+  private:
+    explicit WindowClient(const KUA_HostApi* api) noexcept;
+    friend class Host;
+
+    const KUA_HostApi* m_api;
+};
+
 /**
  * @brief Per-plugin Python facade over a process-lifetime KUA_HostApi table.
  *
@@ -441,6 +562,8 @@ class Host final
 
     /** @brief Return a value client for document and selection queries. */
     EditorClient editor() const noexcept;
+    /** @brief Return a value client for KUA-owned native windows and controls. */
+    WindowClient window() const noexcept;
 
   private:
     explicit Host(const KUA_HostApi* api) noexcept;

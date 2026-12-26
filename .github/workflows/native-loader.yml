@@ -19,7 +19,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-loader-${{ github.event.pull_request.number || github.ref }}
+  # Portable checkpoints must not cancel a running exact-source editor build.
+  group: native-loader-${{ github.event.pull_request.number || github.ref }}${{ github.event_name == 'push' && !startsWith(github.event.head_commit.message, '[full-editor-validation]') && '-portable' || '' }}
   cancel-in-progress: true
 
 jobs:

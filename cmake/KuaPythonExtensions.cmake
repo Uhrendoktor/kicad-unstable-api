@@ -27,7 +27,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/KuaExtension.cmake")
 
 # Build a single dual-entry-point library and its private Python import archive.
 function(kua_add_python_extension target)
-    cmake_parse_arguments(PARSE_ARGV 1 PY "WX" "MANIFEST;ENTRY;BINDINGS" "SOURCES;PACKAGES")
+    cmake_parse_arguments(PARSE_ARGV 1 PY "WX" "MANIFEST;ENTRY;BINDINGS;PYPROJECT" "SOURCES;PACKAGES;EXTRAS")
     if(PY_UNPARSED_ARGUMENTS OR PY_KEYWORDS_MISSING_VALUES OR NOT PY_ENTRY OR
        NOT target MATCHES "^[a-zA-Z_][a-zA-Z0-9_]*$")
         message(FATAL_ERROR "kua_add_python_extension requires a Python identifier and ENTRY file/package")
@@ -60,6 +60,7 @@ function(kua_add_python_extension target)
     endif()
     # Native loader opens the binary before the Python interpreter imports it.
     target_link_libraries(${target} PRIVATE pybind11::embed)
+    target_include_directories(${target} PRIVATE "${helper}/../experiments/embedded-python/include")
     set(sources)
     set(files)
     foreach(path IN LISTS PY_ENTRY PY_PACKAGES)
@@ -88,9 +89,19 @@ function(kua_add_python_extension target)
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${output}"
         COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${host_file}" "${runtime}"
         DEPENDS ${host_dep} VERBATIM)
+    set(dependencies)
+    if(PY_PYPROJECT)
+        get_filename_component(project_file "${PY_PYPROJECT}" ABSOLUTE)
+        get_filename_component(project_root "${project_file}" DIRECTORY)
+        list(APPEND files "${project_file}" "${project_root}/uv.lock")
+        list(APPEND dependencies --project "${project_file}")
+    endif()
+    foreach(extra IN LISTS PY_EXTRAS)
+        list(APPEND dependencies --extra "${extra}")
+    endforeach()
     set(archive "${output}/${target}.python.zip")
     add_custom_command(OUTPUT "${archive}"
-        COMMAND "${Python3_EXECUTABLE}" "${helper}/package_python.py" "${archive}" ${sources}
+        COMMAND "${Python3_EXECUTABLE}" "${helper}/package_python.py" "${archive}" ${sources} ${dependencies}
         DEPENDS "${helper}/package_python.py" ${files} "${CMAKE_CURRENT_LIST_FILE}"
         VERBATIM)
     add_custom_target(${target}_python DEPENDS "${archive}" "${runtime}")

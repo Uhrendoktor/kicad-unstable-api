@@ -166,6 +166,9 @@ jobs:
           grep -R -q "EditorClient" build/docs/html --include="*.html"
           grep -R -q "document_is_modified" build/docs/html --include="*.html"
           grep -R -q "selection_item_at" build/docs/html --include="*.html"
+          grep -R -q "WindowClient" build/docs/html --include="*.html"
+          grep -R -q "window_create" build/docs/html --include="*.html"
+          grep -R -q "WindowKind" build/docs/html --include="*.html"
           if test -s build/docs/doxygen-warnings.log; then
             cat build/docs/doxygen-warnings.log
             exit 1

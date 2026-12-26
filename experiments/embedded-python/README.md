@@ -74,11 +74,29 @@ identity = kua.host.editor().selection_item_at(window, 0)
 if identity.status == 1 and identity.has_item:
     print(identity.item.uuid, identity.item.item_class, identity.item.document_uuid, identity.item.sheet_path)
 kua.host.core().log(1, f"Document: {path} (status={path_status})")
+
+windows = kua.host.window()
+child = windows.create(context.window(), kua.WindowKind.panel, -1, "Plugin panel", 0)
+if child.has_window:
+    windows.show(child.window, True)
+    windows.set_text(child.window, "Updated panel label")
+    windows.destroy(child.window)
 ```
 
 `EditorContext` and `WindowHandle` are copied value wrappers. A handle is an
 opaque editor-scoped token, not a native pointer and not a lifetime guarantee.
 The host checks its liveness whenever a C ABI operation is called.
+
+`kua.host.window()` is a narrow client for KUA-owned child controls. Its
+`create()` method accepts only the documented `WindowKind` values and returns
+a copied `WindowCreateResult`: `has_window` indicates success, and `window`
+contains an opaque `WindowHandle`, never a native pointer. `show()`,
+`destroy()` and `set_text()` preserve the native result mapping:
+`Applied = 1`, `NotApplied = 0`, and `Error = -1`. A successful destroy
+invalidates the handle and its descendant handles through the host's normal
+lifecycle registry. These methods are synchronous, GUI-thread-only calls;
+they do not automatically dispatch to the GUI thread or extend the native
+window's lifetime.
 
 Return semantics are intentionally preserved:
 
@@ -113,10 +131,11 @@ callback scheduler.
 - This is not a security sandbox: native libraries and C/C++ global state are
   still process-shared.
 - The current SDK slice covers editor context, opaque window tokens, core
-  logging, copied document path/modified-state queries, and copied selection
-  identity snapshots. Selection event subscriptions, windows/menus, AUI,
-  Properties, graphics, native-to-Python event callbacks, and editor
-  reset/teardown notifications remain follow-up work.
+  logging, copied document path/modified-state queries, copied selection
+  identity snapshots, and initial native window create/show/destroy/text
+  operations. Window hierarchy enumeration, sizers/notebooks, menus, AUI,
+  Properties, graphics, selection event subscriptions, native-to-Python event
+  callbacks, and editor reset/teardown notifications remain follow-up work.
 - The fixture uses mocked KUA host tables. Live KiCad integration and native
   GUI object ownership remain outside this standalone build.
 

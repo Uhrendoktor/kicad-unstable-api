@@ -82,13 +82,6 @@ std::uint32_t EditorContext::raw_kind() const noexcept { return m_editor_kind; }
 
 WindowHandle EditorContext::window() const noexcept { return WindowHandle(m_window); }
 
-const KUA_HostApi* EditorContext::host() const
-{
-    if (!m_host || m_lifetime.expired())
-        throw std::runtime_error("KUA editor context is no longer active");
-    return m_host;
-}
-
 std::string EditorContext::path() const
 {
     return require(editor_client(host(), editor_frame_handle(m_window)).path(), "path");
@@ -417,6 +410,38 @@ SelectionItemResult EditorClient::selection_item_at(WindowHandle editor_frame, s
     return {1, true, snapshot(std::move(*item))};
 }
 
+WindowClient::WindowClient(const KUA_HostApi* api) noexcept : m_api(api) {}
+
+bool WindowClient::available() const noexcept { return window_client(m_api).available(); }
+
+WindowCreateResult WindowClient::create(WindowHandle parent, WindowKind kind, std::int32_t id, const std::string& text,
+                                        std::int32_t style) const
+{
+    if (!detail::valid_string(text))
+        throw py::value_error("Window text cannot contain NUL");
+    const auto window = window_client(m_api).create(window_handle(parent.value()), static_cast<std::uint32_t>(kind), id,
+                                                    text.c_str(), style);
+    return {window.has_value(), WindowHandle(window ? window->value() : 0)};
+}
+
+WindowOperationResult WindowClient::show(WindowHandle window, bool visible) const noexcept
+{
+    return static_cast<WindowOperationResult>(window_client(m_api).show(window_handle(window.value()), visible));
+}
+
+WindowOperationResult WindowClient::destroy(WindowHandle window) const noexcept
+{
+    return static_cast<WindowOperationResult>(window_client(m_api).destroy(window_handle(window.value())));
+}
+
+WindowOperationResult WindowClient::set_text(WindowHandle window, const std::string& text) const noexcept
+{
+    if (!detail::valid_string(text))
+        return WindowOperationResult::Error;
+    return static_cast<WindowOperationResult>(
+        window_client(m_api).set_text(window_handle(window.value()), text.c_str()));
+}
+
 Host::Host(const KUA_HostApi* api) noexcept : m_api(api) {}
 
 std::uint32_t Host::abi_version() const noexcept { return m_api ? m_api->abi_version : 0; }
@@ -448,6 +473,7 @@ std::uint32_t Host::raw_editor_kind() const noexcept { return m_api ? m_api->edi
 CoreClient Host::core() const noexcept { return CoreClient(m_api ? m_api->core : nullptr); }
 
 EditorClient Host::editor() const noexcept { return EditorClient(m_api); }
+WindowClient Host::window() const noexcept { return WindowClient(m_api); }
 
 } // namespace python_sdk
 } // namespace kua
