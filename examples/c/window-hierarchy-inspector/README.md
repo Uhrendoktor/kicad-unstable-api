@@ -1,3 +1,5 @@
+@page example_c_window_hierarchy_inspector C11 window hierarchy inspector
+
 # Native window hierarchy inspector (C11)
 
 This sample inspects the windows associated with the current primary Eeschema or PCB Editor frame. By default it is read-only and enumerates only the primary editor roots. An opt-in build can also demonstrate opening/reusing the project's native Symbol Editor:
