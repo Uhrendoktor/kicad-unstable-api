@@ -1067,7 +1067,7 @@ typedef struct KUA_EditorApi
      * @return Returns 1 after writing all four 64-bit counts. Returns -1 for a null or aliased output pointer, an
      * invalid/stale editor frame, an unavailable board, Eeschema, or a call off the GUI thread. All outputs remain
      * unchanged on failure.
-     * @example examples/c/capability_extension.c
+     * @see examples/c/capability_extension.c
      */
     int32_t (*ui_board_get_item_counts)(uint64_t editor_frame, uint64_t* footprint_count, uint64_t* track_item_count,
                                         uint64_t* drawing_count, uint64_t* zone_count);
