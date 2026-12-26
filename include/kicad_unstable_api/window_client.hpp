@@ -247,6 +247,125 @@ class window_client final
     }
 
     /**
+     * @brief Append a UTF-8 item to a native wxChoice.
+     *
+     * @param choice Live editor-scoped KUA window handle for a wxChoice.
+     * @param item NUL-terminated UTF-8 item text consumed during this call; it must not be null.
+     * @return applied on success; error when the capability/function/handle/item is invalid or the host rejects the
+     * call. The native operation uses 1/-1 and does not use 0.
+     * @details The host validates the native control type and enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_choice_append
+     */
+    [[nodiscard]] window_operation_result append_choice_item(window_handle choice, const char* item) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_choice_append || !choice || !item)
+            return window_operation_result::error;
+
+        return m_windows->ui_choice_append(choice.value(), item) == 1 ? window_operation_result::applied
+                                                                      : window_operation_result::error;
+    }
+
+    /**
+     * @brief Remove all items from a native wxChoice.
+     *
+     * @param choice Live editor-scoped KUA window handle for a wxChoice.
+     * @return applied on success; error when the capability/function/handle is invalid or the host rejects the call.
+     * The native operation uses 1/-1 and does not use 0.
+     * @details The host validates the native control type and enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_choice_clear
+     */
+    [[nodiscard]] window_operation_result clear_choice(window_handle choice) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_choice_clear || !choice)
+            return window_operation_result::error;
+
+        return m_windows->ui_choice_clear(choice.value()) == 1 ? window_operation_result::applied
+                                                               : window_operation_result::error;
+    }
+
+    /**
+     * @brief Query the number of items in a native wxChoice.
+     *
+     * @param choice Live editor-scoped KUA window handle for a wxChoice.
+     * @return The item count, including zero for an empty choice; std::nullopt when the capability/function/handle is
+     * unavailable, the native type is wrong, the count cannot be represented, or the host rejects the call.
+     * @details Zero is a valid count and is distinct from std::nullopt. The host enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_choice_get_count
+     */
+    [[nodiscard]] std::optional<std::uint32_t> choice_count(window_handle choice) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_choice_get_count || !choice)
+            return std::nullopt;
+
+        const std::int32_t count = m_windows->ui_choice_get_count(choice.value());
+        if (count < 0)
+            return std::nullopt;
+
+        return static_cast<std::uint32_t>(count);
+    }
+
+    /**
+     * @brief Select a native wxChoice item by zero-based index.
+     *
+     * @param choice Live editor-scoped KUA window handle for a wxChoice.
+     * @param selection Zero-based item index; -1 clears the selection.
+     * @return applied on success; error for an invalid index, capability/function/handle, native type or host
+     * rejection. The native operation uses 1/-1 and does not use 0.
+     * @details The host validates the index against the current item count and enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_choice_set_selection
+     */
+    [[nodiscard]] window_operation_result set_choice_selection(window_handle choice,
+                                                               std::int32_t selection) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_choice_set_selection || !choice)
+            return window_operation_result::error;
+
+        return m_windows->ui_choice_set_selection(choice.value(), selection) == 1 ? window_operation_result::applied
+                                                                                  : window_operation_result::error;
+    }
+
+    /**
+     * @brief Read the selected zero-based item index from a native wxChoice.
+     *
+     * @param choice Live editor-scoped KUA window handle for a wxChoice.
+     * @return The selected zero-based item index, or -1. The native ABI uses -1 both when no item is selected and
+     * when the handle is invalid, the native type is wrong or the host rejects the call; this wrapper preserves that
+     * ambiguity rather than inventing a distinct error value.
+     * @details The host enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_choice_get_selection
+     */
+    [[nodiscard]] std::int32_t choice_selection(window_handle choice) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_choice_get_selection || !choice)
+            return -1;
+
+        return m_windows->ui_choice_get_selection(choice.value());
+    }
+
+    /**
+     * @brief Copy the selected wxChoice item text to a bounded UTF-8 buffer.
+     *
+     * @param choice Live editor-scoped KUA window handle for a wxChoice.
+     * @param buffer Caller-owned output buffer; it must not be null.
+     * @param capacity Buffer size in bytes including the terminating NUL; it must be nonzero.
+     * @return applied after writing the NUL-terminated string, possibly truncated; error when the
+     * table/function/handle/ buffer is unavailable or the host rejects the call. The native operation uses 1/-1.
+     * @details An empty selection copies an empty string. This operation does not provide a length-query form; the
+     * caller retains ownership of the buffer. The host enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_choice_get_string_selection
+     */
+    [[nodiscard]] window_operation_result get_choice_string_selection(window_handle choice, char* buffer,
+                                                                      std::uint32_t capacity) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_choice_get_string_selection || !choice || !buffer || capacity == 0)
+            return window_operation_result::error;
+
+        return m_windows->ui_choice_get_string_selection(choice.value(), buffer, capacity) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
      * @brief Enable or disable a native window.
      *
      * @param window Live editor-scoped KUA window handle.
@@ -346,6 +465,7 @@ class window_client final
                                                                                  : window_operation_result::error;
     }
 
+
     /**
      * @brief Move a native window within its parent's coordinate system.
      *
@@ -389,6 +509,7 @@ class window_client final
         return m_windows->ui_window_get_position(window.value(), x, y) == 1 ? window_operation_result::applied
                                                                             : window_operation_result::error;
     }
+
 
   private:
     const KUA_WindowsApi* m_windows{};
