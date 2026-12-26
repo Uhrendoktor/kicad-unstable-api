@@ -19,7 +19,8 @@
  * @page kua_core_cpp_client C++ Core capability client
  * @brief Read KUA host identity and emit host diagnostics from a C++ extension.
  *
- * The client is a non-owning convenience layer over the fixed-layout
+ * The facade adds no exported entry points and does not alter the fixed ABI v1
+ * layout. The client is a non-owning convenience layer over the fixed-layout
  * @ref KUA_CoreApi table. The host owns the table and build-tag storage for
  * the loaded process lifetime. The editor kind is a copied value. The
  * diagnostic callback consumes the supplied UTF-8 message during the call.
