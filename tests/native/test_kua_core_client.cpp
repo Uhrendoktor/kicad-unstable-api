@@ -276,7 +276,8 @@ int main()
         g_editor_buffer != nullptr || g_editor_capacity != 0)
         return 35;
     char short_indexed_path[5]{};
-    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, short_indexed_path, sizeof(short_indexed_path)) != 11 ||
+    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, short_indexed_path,
+                                    sizeof(short_indexed_path)) != 11 ||
         std::strcmp(short_indexed_path, "/roo") != 0)
         return 36;
     char unchanged_indexed_path[] = "keep";
