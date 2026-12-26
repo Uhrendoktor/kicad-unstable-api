@@ -188,9 +188,7 @@ std::int32_t fake_get_help(std::uint64_t grid, const char* name, char* buffer, s
     return g_help_get_result;
 }
 
-
-std::int32_t fake_set_attribute_string(std::uint64_t grid, const char* name, const char* attribute,
-                                       const char* value)
+std::int32_t fake_set_attribute_string(std::uint64_t grid, const char* name, const char* attribute, const char* value)
 {
     ++g_attribute_set_calls;
     g_last_handle = grid;
@@ -200,8 +198,8 @@ std::int32_t fake_set_attribute_string(std::uint64_t grid, const char* name, con
     return g_attribute_set_result;
 }
 
-std::int32_t fake_get_attribute_string(std::uint64_t grid, const char* name, const char* attribute,
-                                       char* buffer, std::uint32_t capacity)
+std::int32_t fake_get_attribute_string(std::uint64_t grid, const char* name, const char* attribute, char* buffer,
+                                       std::uint32_t capacity)
 {
     ++g_attribute_get_calls;
     g_last_handle = grid;
@@ -404,11 +402,11 @@ int main()
     if (client.panel_for(window_handle{}).has_value() || client.grid_for(window_handle(1)).has_value())
         return KUA_PROPERTIES_TEST_FAILURE(3);
 
-
     if (client.set_attribute_string(property_grid_handle{}, "Name", "unit", "mm") != property_operation_result::error ||
         client.set_attribute_bool(property_grid_handle(7), "Name", "enabled", true) !=
             property_operation_result::error ||
-        client.get_attribute_bool(property_grid_handle(7), "Name", "visible").status != property_operation_result::error ||
+        client.get_attribute_bool(property_grid_handle(7), "Name", "visible").status !=
+            property_operation_result::error ||
         client.clear_attribute(property_grid_handle(7), "Name", "unit") != property_operation_result::error)
         return KUA_PROPERTIES_TEST_FAILURE(56);
 
@@ -588,7 +586,6 @@ int main()
         std::strcmp(help_buffer, "keep") != 0 || g_help_get_calls != 4)
         return KUA_PROPERTIES_TEST_FAILURE(54);
 
-
     // Attribute setters use strict 1/-1 mapping; typed reads preserve 1/0/-1 and expose values only on success.
     if (client.set_attribute_string(property_grid_handle{}, "Name", "unit", "mm") != property_operation_result::error ||
         client.set_attribute_string(*grid, nullptr, "unit", "mm") != property_operation_result::error ||
@@ -599,7 +596,8 @@ int main()
         client.set_attribute_float(*grid, nullptr, "scale", 2.0) != property_operation_result::error ||
         client.get_attribute_string(*grid, "Name", "unit", nullptr, 8) != property_operation_result::error ||
         client.get_attribute_string(*grid, "Name", "unit", text, 0) != property_operation_result::error ||
-        client.get_attribute_bool(property_grid_handle{}, "Name", "enabled").status != property_operation_result::error ||
+        client.get_attribute_bool(property_grid_handle{}, "Name", "enabled").status !=
+            property_operation_result::error ||
         client.get_attribute_int(*grid, "Name", nullptr).status != property_operation_result::error ||
         client.get_attribute_float(*grid, nullptr, "rate").status != property_operation_result::error ||
         client.clear_attribute(*grid, "Name", nullptr) != property_operation_result::error ||
@@ -678,8 +676,7 @@ int main()
     g_attribute_get_result = 1;
     g_attribute_bool_value = 1;
     const auto attribute_bool = client.get_attribute_bool(*grid, "Name", "visible");
-    if (attribute_bool.status != property_operation_result::applied || !attribute_bool.value ||
-        !*attribute_bool.value)
+    if (attribute_bool.status != property_operation_result::applied || !attribute_bool.value || !*attribute_bool.value)
         return KUA_PROPERTIES_TEST_FAILURE(71);
     g_attribute_bool_value = 0;
     const auto false_attribute_bool = client.get_attribute_bool(*grid, "Name", "visible");
@@ -703,7 +700,8 @@ int main()
         return KUA_PROPERTIES_TEST_FAILURE(75);
     g_attribute_get_result = 0;
     const auto missing_attribute_int = client.get_attribute_int(*grid, "Name", "precision");
-    if (missing_attribute_int.status != property_operation_result::not_applied || missing_attribute_int.value.has_value())
+    if (missing_attribute_int.status != property_operation_result::not_applied ||
+        missing_attribute_int.value.has_value())
         return KUA_PROPERTIES_TEST_FAILURE(76);
     g_attribute_get_result = -1;
     const auto invalid_attribute_int = client.get_attribute_int(*grid, "Name", "precision");
@@ -825,8 +823,8 @@ int main()
         wrong_version.get_help(*grid, "Name", wrong_property_buffer, sizeof(wrong_property_buffer)) !=
             property_operation_result::error ||
         wrong_version.set_attribute_string(*grid, "Name", "unit", "mm") != property_operation_result::error ||
-        wrong_version.get_attribute_string(*grid, "Name", "unit", wrong_property_buffer, sizeof(wrong_property_buffer)) !=
-            property_operation_result::error ||
+        wrong_version.get_attribute_string(*grid, "Name", "unit", wrong_property_buffer,
+                                           sizeof(wrong_property_buffer)) != property_operation_result::error ||
         wrong_version.set_attribute_bool(*grid, "Name", "visible", true) != property_operation_result::error ||
         wrong_version.get_attribute_bool(*grid, "Name", "visible").status != property_operation_result::error ||
         wrong_version.set_attribute_int(*grid, "Name", "precision", 2) != property_operation_result::error ||

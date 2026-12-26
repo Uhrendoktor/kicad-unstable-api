@@ -367,7 +367,6 @@ class properties_client final
             m_properties->ui_property_grid_get_help(grid.value(), name, buffer, capacity));
     }
 
-
     /**
      * @brief Set a string-valued wxVariant attribute on a property.
      * @param grid Live PropertyGrid token.
@@ -379,7 +378,8 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_set_attribute_string
      */
     [[nodiscard]] property_operation_result set_attribute_string(property_grid_handle grid, const char* name,
-                                                                  const char* attribute, const char* value) const noexcept
+                                                                 const char* attribute,
+                                                                 const char* value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_attribute_string || !grid || !name || !attribute ||
             !value)
@@ -402,8 +402,8 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_get_attribute_string
      */
     [[nodiscard]] property_operation_result get_attribute_string(property_grid_handle grid, const char* name,
-                                                                  const char* attribute, char* buffer,
-                                                                  std::uint32_t capacity) const noexcept
+                                                                 const char* attribute, char* buffer,
+                                                                 std::uint32_t capacity) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_attribute_string || !grid || !name || !attribute ||
             !buffer || capacity == 0)
@@ -424,7 +424,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_set_attribute_bool
      */
     [[nodiscard]] property_operation_result set_attribute_bool(property_grid_handle grid, const char* name,
-                                                                const char* attribute, bool value) const noexcept
+                                                               const char* attribute, bool value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_attribute_bool || !grid || !name || !attribute)
             return property_operation_result::error;
@@ -443,7 +443,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_get_attribute_bool
      */
     [[nodiscard]] property_read_result<bool> get_attribute_bool(property_grid_handle grid, const char* name,
-                                                                 const char* attribute) const noexcept
+                                                                const char* attribute) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_attribute_bool || !grid || !name || !attribute)
             return {};
@@ -466,7 +466,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_set_attribute_int
      */
     [[nodiscard]] property_operation_result set_attribute_int(property_grid_handle grid, const char* name,
-                                                               const char* attribute, std::int64_t value) const noexcept
+                                                              const char* attribute, std::int64_t value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_attribute_int || !grid || !name || !attribute)
             return property_operation_result::error;
@@ -485,7 +485,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_get_attribute_int
      */
     [[nodiscard]] property_read_result<std::int64_t> get_attribute_int(property_grid_handle grid, const char* name,
-                                                                        const char* attribute) const noexcept
+                                                                       const char* attribute) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_attribute_int || !grid || !name || !attribute)
             return {};
@@ -509,7 +509,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_set_attribute_float
      */
     [[nodiscard]] property_operation_result set_attribute_float(property_grid_handle grid, const char* name,
-                                                                 const char* attribute, double value) const noexcept
+                                                                const char* attribute, double value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_attribute_float || !grid || !name || !attribute)
             return property_operation_result::error;
@@ -528,7 +528,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_get_attribute_float
      */
     [[nodiscard]] property_read_result<double> get_attribute_float(property_grid_handle grid, const char* name,
-                                                                    const char* attribute) const noexcept
+                                                                   const char* attribute) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_attribute_float || !grid || !name || !attribute)
             return {};
@@ -550,7 +550,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_clear_attribute
      */
     [[nodiscard]] property_operation_result clear_attribute(property_grid_handle grid, const char* name,
-                                                             const char* attribute) const noexcept
+                                                            const char* attribute) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_clear_attribute || !grid || !name || !attribute)
             return property_operation_result::error;
