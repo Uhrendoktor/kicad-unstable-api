@@ -123,6 +123,60 @@ SelectionItemResult EditorClient::selection_item_at(WindowHandle editor_frame, s
     return SelectionItemResult{result, true, std::move(item)};
 }
 
+namespace
+{
+WindowOperationResult map_window_operation_result(std::int32_t result) noexcept
+{
+    switch (result) {
+    case 1:
+        return WindowOperationResult::Applied;
+    case 0:
+        return WindowOperationResult::NotApplied;
+    default:
+        return WindowOperationResult::Error;
+    }
+}
+} // namespace
+
+WindowClient::WindowClient(const KUA_WindowsApi* api) noexcept : m_api(api) {}
+
+bool WindowClient::available() const noexcept { return m_api != nullptr; }
+
+WindowCreateResult WindowClient::create(WindowHandle parent, WindowKind kind, std::int32_t id,
+                                        const std::string& text, std::int32_t style) const
+{
+    if (!m_api || !m_api->ui_window_create || !parent.is_nonzero())
+        return WindowCreateResult{false, WindowHandle{}};
+
+    const std::uint64_t token =
+        m_api->ui_window_create(parent.value(), static_cast<std::uint32_t>(kind), id, text.c_str(), style);
+    if (token == 0)
+        return WindowCreateResult{false, WindowHandle{}};
+
+    return WindowCreateResult{true, WindowHandle(token)};
+}
+
+WindowOperationResult WindowClient::show(WindowHandle window, bool visible) const noexcept
+{
+    if (!m_api || !m_api->ui_window_show || !window.is_nonzero())
+        return WindowOperationResult::Error;
+    return map_window_operation_result(m_api->ui_window_show(window.value(), visible ? 1 : 0));
+}
+
+WindowOperationResult WindowClient::destroy(WindowHandle window) const noexcept
+{
+    if (!m_api || !m_api->ui_window_destroy || !window.is_nonzero())
+        return WindowOperationResult::Error;
+    return map_window_operation_result(m_api->ui_window_destroy(window.value()));
+}
+
+WindowOperationResult WindowClient::set_text(WindowHandle window, const std::string& text) const noexcept
+{
+    if (!m_api || !m_api->ui_window_set_text || !window.is_nonzero())
+        return WindowOperationResult::Error;
+    return map_window_operation_result(m_api->ui_window_set_text(window.value(), text.c_str()));
+}
+
 Host::Host(const KUA_HostApi* api) noexcept : m_api(api) {}
 
 std::uint32_t Host::abi_version() const noexcept { return m_api ? m_api->abi_version : 0; }
@@ -154,6 +208,7 @@ std::uint32_t Host::raw_editor_kind() const noexcept { return m_api ? m_api->edi
 CoreClient Host::core() const noexcept { return CoreClient(m_api ? m_api->core : nullptr); }
 
 EditorClient Host::editor() const noexcept { return EditorClient(m_api ? m_api->editor : nullptr); }
+WindowClient Host::window() const noexcept { return WindowClient(m_api ? m_api->windows : nullptr); }
 
 } // namespace python_sdk
 } // namespace kua

@@ -379,3 +379,31 @@ def sdk_documentation():
         kua.EditorClient.document_is_modified.__doc__,
         kua.EditorClient.document_path.__doc__,
     )
+
+def sdk_window_operations():
+    client = kua.host.window()
+    created = client.create(
+        kua.current_editor.window(),
+        kua.WindowKind.panel,
+        -1,
+        "Python-created KUA child",
+        23,
+    )
+    if not client.available() or not created.has_window:
+        raise AssertionError("KUA native window creation did not return an opaque child handle")
+
+    shown = int(client.show(created.window, True))
+    unchanged = int(client.show(created.window, False))
+    changed_text = int(client.set_text(created.window, "Updated Python child"))
+    destroyed = int(client.destroy(created.window))
+    stale_show = int(client.show(created.window, True))
+    return (
+        client.available(),
+        created.has_window,
+        created.window.value(),
+        shown,
+        unchanged,
+        changed_text,
+        destroyed,
+        stale_show,
+    )

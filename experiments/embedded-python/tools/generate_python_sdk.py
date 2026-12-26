@@ -84,13 +84,16 @@ def generate(header: Path) -> tuple[str, str]:
     required_cpp = [
         "EditorKind", "WindowHandle", "EditorContext", "SelectionItem", "SelectionItemResult",
         "CoreClient", "EditorClient", "Host", "document_is_modified", "document_path",
-        "selection_count", "selection_item_at",
+        "selection_count", "selection_item_at", "WindowKind", "WindowOperationResult", "WindowCreateResult",
+        "WindowClient", "create", "show", "destroy", "set_text", "window",
     ]
     required_stub = [
         "class EditorKind", "class WindowHandle", "class EditorContext",
         "class SelectionItem", "class SelectionItemResult", "class CoreClient",
         "class EditorClient", "class Host", "def document_is_modified",
-        "def document_path", "def selection_count", "def selection_item_at",
+        "def document_path", "def selection_count", "def selection_item_at", "class WindowKind", "class WindowOperationResult",
+        "class WindowCreateResult", "class WindowClient", "def window", "def create", "def show",
+        "def destroy", "def set_text",
     ]
     missing_cpp = [token for token in required_cpp if token not in pydef]
     missing_stub = [token for token in required_stub if token not in stub]
