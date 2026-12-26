@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `a527e482365799cdac7fccecbdeafd22fbf079bd` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `a527e482365799cdac7fccecbdeafd22fbf079bd` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -2211,3 +2211,25 @@ reentrancy/cancellation, or every-table C++ client coverage.
 
 No root/consumer acceptance checkbox changed. No owner-controlled feature
 branch or shared workflow was modified by this revalidation.
+
+
+## Current mainline revalidation — main a527e482 (2026-12-26 14:55 UTC)
+
+Current main is `a527e482365799cdac7fccecbdeafd22fbf079bd`.
+This section supersedes earlier owner-queue and PR #418/#439 status notes above.
+
+### Recently integrated
+- **#418 CommonMark link parser** merged as `91f088bb881b4fefe9d60e886475ccebc88c746e`. Its exact PR-head portable/Sway jobs passed. The post-merge main run `51963111446` completed successfully; an overlapping initial attempt was cancelled and is not used as evidence.
+- **#439 Core API identity metadata** merged as `a527e482`. Exact synchronized-head run [#51960584863](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960584863) passed Ubuntu, Windows, macOS, Sway, matching KiCad/wxWidgets 3.4 production proxy compilation, paired Eeschema/PCB smoke, Core identity diagnostics and graceful shutdown.
+
+### Active PR integration gates
+- **#442 Canvas C++ client**, head `4bb8046cb19b4178120ec2b3264564a0f08aa726`: Doxygen and Ubuntu/Windows/macOS/Sway passed in [#51960966950](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960966950) and [#51960966942](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960966942). Its exact-source KiCad job remains non-terminal; no merge or capability acceptance is recorded until it completes successfully.
+- **#443 source-only Doxygen migration** is synchronized with current main and retains the maintainer acceptance/provenance ledger, native audit proposals and compatibility link stubs. It also retains #442's source-authored Canvas header page/input assertion. The first synchronized-head Doxygen run failed only because #442's header is not yet in main; this is a sequencing dependency, not a Doxygen contract failure. A pinned-format pass is queued. Rerun Doxygen and the complete portable/Sway matrix after #442 integrates.
+- **#445 typed Graphics C++ client** remains stacked on #442. Do not retarget it before #442 merges. Its current source branch still requires migration from the standalone Markdown guide to source Doxygen comments, including the persistent `overlay_polyline` stroke/fill side effect, and generated-page coverage in the source-only site.
+
+### Current implementation queue
+- **#437 sheet identity/window observer lifetime** retains a successful older exact-source run on `81c67fd`, but that run predates #439's Core initializer and is not combined-head evidence. Synchronize its source hunk with the merged Core initializer, retain the native `SCHEMATIC::CurrentSheet()` semantics, and rerun portable/Sway/exact-source validation.
+- **#195 wx parent lifecycle**, **#201 project net-class snapshots**, **#223 RAII selection subscriptions**, **#138 built-in document fields**, and **#145 cross-probe highlight** remain distinct feature branches. Their old-head checks do not replace current-main validation. #138 follows #201; #145 follows #201 then #138. #195 owns shared live-runner workflow changes and needs a fresh exact-source run after its cleanup follow-up is integrated.
+- **#440 index refresh** now reflects the current mainline and this queue. The earlier stale index text is retained as history, not as current status.
+
+Live issue bodies remain the acceptance source: root #3 has 67 checked items, consumer #31 has 33, and SDK #117 has 20. The historical total requirement denominators (75, 59, and 35) are unchanged; outstanding/upstream/platform requirements remain explicitly incomplete even though their old unchecked boxes were converted to prose dispositions. This checkpoint does not advance any capability acceptance.
