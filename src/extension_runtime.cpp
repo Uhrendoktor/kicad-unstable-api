@@ -29,6 +29,7 @@
 #include "kiface_adapter.h"
 #include "callback_guard.h"
 #include "module_loader.h"
+#include "python_bridge.hpp"
 
 #include <kiway.h>
 
@@ -47,6 +48,7 @@ struct LoadedExtension
 {
     void* handle{};
     const KUA_ExtensionApi* api{};
+    kua::proxy_internal::PythonExtension python{};
 };
 
 std::vector<LoadedExtension> g_extensions;
@@ -146,7 +148,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
 #else
         const bool candidate = extension == ".so";
 #endif
-        if (!candidate)
+        if (!candidate || entry.path().filename() == "kua_python_host" + extension)
             continue;
 
         kua::proxy_internal::NativeModule module(entry.path());
@@ -175,7 +177,14 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
             continue;
         }
 
-        g_extensions.push_back({module.release(), api});
+        PythonExtension python;
+        if (!python.attach(module, entry.path(), &g_host_api, api->extension_id)) {
+            log_runtime_message(3, "Mixed extension rejected. Check kua_python_host, CPython ABI and plugin archive.");
+            detail::invoke_extension_callback("shutdown", api->shutdown);
+            (void)module.release();
+            continue;
+        }
+        g_extensions.push_back({module.release(), api, python});
         log_runtime_message(
             1, ("Loaded extension: " + std::string(api->extension_id ? api->extension_id : "<unnamed>")).c_str());
     }
@@ -187,7 +196,7 @@ void initialize_extensions(PGM_BASE* program, KIWAY* kiway)
 void notify_extensions_window_created(const KUA_EditorContext& context)
 {
     for (const auto& extension : g_extensions) {
-        if (!extension.handle || !extension.api || !extension.api->on_editor_window_created)
+        if (!extension.handle || !extension.api)
             continue;
 
         // Extensions are invoked synchronously on the GUI thread. Production
@@ -195,12 +204,15 @@ void notify_extensions_window_created(const KUA_EditorContext& context)
         // retain a weak wxWindow reference for the duration of the callback.
         kua::proxy_internal::detail::invoke_extension_callback("on_editor_window_created",
                                                                extension.api->on_editor_window_created, &context);
+        detail::invoke_extension_callback("python editor", extension.python.editor, extension.python.instance,
+                                          &context);
     }
 }
 
 void notify_extensions_reset()
 {
     for (const auto& extension : g_extensions) {
+        detail::invoke_extension_callback("python reset", extension.python.editor, extension.python.instance, nullptr);
         if (extension.handle && extension.api && extension.api->on_editor_reset)
             kua::proxy_internal::detail::invoke_extension_callback("on_editor_reset", extension.api->on_editor_reset,
                                                                    current_editor_kind());
@@ -221,6 +233,7 @@ void shutdown_extensions()
     g_extensions_shutdown = true;
 
     for (auto it = g_extensions.rbegin(); it != g_extensions.rend(); ++it) {
+        detail::invoke_extension_callback("python shutdown", it->python.shutdown, it->python.instance);
         if (it->handle && it->api && it->api->shutdown) {
             if (smoke_logging_enabled())
                 log_runtime_message(1, "Smoke: invoking extension shutdown callback.");

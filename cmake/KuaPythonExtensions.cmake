@@ -72,11 +72,27 @@ function(kua_add_python_extension target)
             list(APPEND files "${path}")
         endif()
     endforeach()
+    if(NOT TARGET kua_python_host AND NOT KUA_PYTHON_HOST_LIBRARY)
+        set(KUA_PYTHON_HOST_ONLY ON)
+        add_subdirectory("${helper}/../experiments/embedded-python" "${CMAKE_BINARY_DIR}/kua-python-host" EXCLUDE_FROM_ALL)
+    endif()
+    if(KUA_PYTHON_HOST_LIBRARY)
+        get_filename_component(host_file "${KUA_PYTHON_HOST_LIBRARY}" ABSOLUTE)
+        set(host_dep "${host_file}")
+    else()
+        set(host_file "$<TARGET_FILE:kua_python_host>")
+        set(host_dep kua_python_host)
+    endif()
+    set(runtime "${output}/kua_python_host${CMAKE_SHARED_LIBRARY_SUFFIX}")
+    add_custom_command(OUTPUT "${runtime}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${output}"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${host_file}" "${runtime}"
+        DEPENDS ${host_dep} VERBATIM)
     set(archive "${output}/${target}.python.zip")
     add_custom_command(OUTPUT "${archive}"
         COMMAND "${Python3_EXECUTABLE}" "${helper}/package_python.py" "${archive}" ${sources}
         DEPENDS "${helper}/package_python.py" ${files} "${CMAKE_CURRENT_LIST_FILE}"
         VERBATIM)
-    add_custom_target(${target}_python DEPENDS "${archive}")
+    add_custom_target(${target}_python DEPENDS "${archive}" "${runtime}")
     add_dependencies(${target} ${target}_python)
 endfunction()

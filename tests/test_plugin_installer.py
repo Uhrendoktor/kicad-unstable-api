@@ -90,8 +90,32 @@ class PluginInstallerTests(unittest.TestCase):
             suffix=self.suffix,
         )
 
+    def test_shared_python_host_must_match_and_survives_until_last_uninstall(self) -> None:
+        host = self.extensions_source / ("kua_python_host" + self.extension_suffix)
+        host.write_bytes(b"runtime")
+        self.extension_path.with_suffix(".python.zip").write_bytes(b"first")
+        self.install()
+        other = self.extensions_source / ("second" + self.extension_suffix)
+        other.write_bytes(b"second module")
+        other.with_suffix(".python.zip").write_bytes(b"second")
+        self.write_plugin_manifest(extension_id="org.example.second", module_paths=["extensions/" + other.name])
+        directory = self.install_dir / "kicad-unstable-api" / "extensions"
+        from kicad_unstable_api._plugin_installation import install_extension_modules
+        bundle = load_plugin_bundle(self.plugin_manifest)
+        host.write_bytes(b"incompatible")
+        with self.assertRaisesRegex(PluginInstallError, "Incompatible Python host"):
+            install_extension_modules(directory, bundle)
+        self.assertFalse((directory / other.name).exists())
+        host.write_bytes(b"runtime")
+        install_extension_modules(directory, bundle)
+        uninstall_extension_modules(directory, "org.example.demo")
+        self.assertEqual((directory / host.name).read_bytes(), b"runtime")
+        uninstall_extension_modules(directory, "org.example.second")
+        self.assertFalse((directory / host.name).exists())
+
     def test_python_archive_tracks_module_through_upgrade_and_uninstall(self) -> None:
         archive = self.extension_path.with_suffix(".python.zip")
+        (self.extensions_source / ("kua_python_host" + self.extension_suffix)).write_bytes(b"host")
         archive.write_bytes(b"private package")
         self.install()
         directory = self.install_dir / "kicad-unstable-api" / "extensions"

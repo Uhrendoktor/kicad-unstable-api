@@ -30,3 +30,7 @@ PYBIND11_MODULE(KUA_PYTHON_MODULE, module, pybind11::multiple_interpreters::per_
     kua_bind_plugin(module);
 #endif
 }
+
+// The marker also permits the host to reject mismatched CPython builds before
+// loading this extension through ExtensionFileLoader.
+extern "C" KUA_EXTENSION_EXPORT std::uint32_t KUA_PythonABI() { return PY_VERSION_HEX & 0xFFFF0000u; }

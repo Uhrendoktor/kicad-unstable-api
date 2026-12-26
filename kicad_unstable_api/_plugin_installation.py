@@ -19,6 +19,7 @@ from typing import Sequence
 from . import modloader
 from ._plugin_types import (
     NumericVersion,
+    PYTHON_HOST_NAME,
     PluginBundle,
     PluginInstallError,
     load_plugin_bundle,
@@ -418,8 +419,18 @@ def _check_extension_ownership(
                 f"Refusing to overwrite a modified plugin-owned extension: {path}"
             )
 
+    shared = False
     for other in _read_other_extension_manifests(extension_dir, bundle.extension_id):
         conflicts = desired_names.intersection(other.file_hashes)
+        if PYTHON_HOST_NAME in conflicts:
+            digest = other.file_hashes[PYTHON_HOST_NAME]
+            if modloader.sha256(bundle.module_sources[PYTHON_HOST_NAME]) != digest:
+                raise PluginInstallError(f"Incompatible Python host already used by {other.extension_id}")
+            target = extension_dir / PYTHON_HOST_NAME
+            if target.is_symlink() or not target.is_file() or modloader.sha256(target) != digest:
+                raise PluginInstallError(f"Shared Python host is missing or modified: {target}")
+            conflicts.remove(PYTHON_HOST_NAME)
+            shared = True
         if conflicts:
             raise PluginInstallError(
                 f"Extension filename is already managed by {other.extension_id}: "
@@ -430,7 +441,7 @@ def _check_extension_ownership(
         target = extension_dir / name
         if target.is_symlink():
             raise PluginInstallError(f"Refusing to replace a symlinked extension module: {target}")
-        if target.exists() and name not in old_files:
+        if target.exists() and name not in old_files and not (shared and name == PYTHON_HOST_NAME):
             raise PluginInstallError(
                 f"Refusing to overwrite an extension not owned by {bundle.extension_id}: {target}"
             )
@@ -458,6 +469,13 @@ def extensions_are_current(extension_dir: Path, bundle: PluginBundle) -> bool:
     )
 
 
+def _shared_host_in_use(directory: Path, extension_id: str) -> bool:
+    return any(
+        PYTHON_HOST_NAME in other.file_hashes
+        for other in _read_other_extension_manifests(directory, extension_id)
+    )
+
+
 def install_extension_modules(
     extension_dir: Path,
     bundle: PluginBundle,
@@ -473,6 +491,8 @@ def install_extension_modules(
         for name, source in bundle.module_sources.items()
     }
     affected_names = set(old_files) | set(new_hashes)
+    if PYTHON_HOST_NAME in affected_names and _shared_host_in_use(extension_dir, bundle.extension_id):
+        affected_names.remove(PYTHON_HOST_NAME)
     manifest_path = _extension_manifest_path(extension_dir, bundle.extension_id)
     targets = [extension_dir / name for name in sorted(affected_names)]
     targets.append(manifest_path)
@@ -484,6 +504,8 @@ def install_extension_modules(
     ) as temporary_dir:
         staged_files: list[tuple[Path, Path]] = []
         for name, source in bundle.module_sources.items():
+            if name not in affected_names:
+                continue
             staged = temporary_dir / f"staged-{name}"
             shutil.copy2(source, staged)
             staged_files.append((staged, extension_dir / name))
@@ -491,7 +513,7 @@ def install_extension_modules(
         for staged, target in staged_files:
             os.replace(staged, target)
 
-        for stale_name in sorted(set(old_files) - set(new_hashes)):
+        for stale_name in sorted(affected_names - set(new_hashes)):
             (extension_dir / stale_name).unlink(missing_ok=True)
 
         for name, expected_hash in new_hashes.items():
@@ -520,6 +542,8 @@ def uninstall_extension_modules(
         return {"state": "not-installed", "extension_id": extension_id}
 
     files = manifest.file_hashes
+    if PYTHON_HOST_NAME in files and _shared_host_in_use(extension_dir, extension_id):
+        del files[PYTHON_HOST_NAME]
     for name, expected_hash in files.items():
         target = extension_dir / name
         if target.is_symlink():

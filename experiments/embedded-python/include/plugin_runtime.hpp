@@ -114,12 +114,14 @@ class plugin_runtime final
      * @param native_module Absolute path to the exact shared library that the
      * KUA loader would load for this plugin.
      *
+     * @param host_api Owner-scoped host descriptor for this interpreter.
+     * @param registry_key Optional owner-qualified key for subsequent runtime calls.
      * @throws std::runtime_error If the extension cannot be loaded, does not
      * export KUA_GetExtension, has a different extension ID, is missing the
      * Python entry point, or its Python module reports a different plugin ID.
      */
     void load_plugin(std::string extension_id, std::string python_module, const std::filesystem::path& native_module,
-                     const KUA_HostApi* host_api = nullptr);
+                     const KUA_HostApi* host_api = nullptr, std::string registry_key = {});
 
     /**
      * @brief Publish a copied editor lifecycle snapshot into one plugin's Python SDK module.

@@ -47,6 +47,24 @@ include("${KUA_SOURCE_ROOT}/cmake/KuaPythonExtensions.cmake")
 kua_require_python_extension_build()
 find_package(Threads REQUIRED)
 
+add_library(kua_python_runtime OBJECT
+    src/plugin_runtime.cpp
+    src/python_sdk_bindings.cpp
+    "${KUA_SOURCE_ROOT}/src/module_loader.cpp")
+set_target_properties(kua_python_runtime PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
+target_include_directories(kua_python_runtime PUBLIC
+    "${KUA_SOURCE_ROOT}/src" "${KUA_SOURCE_ROOT}/include" include "${KUA_PYTHON_SDK_GENERATED_DIR}")
+add_dependencies(kua_python_runtime kua_python_sdk_codegen)
+target_link_libraries(kua_python_runtime PUBLIC pybind11::embed Threads::Threads ${CMAKE_DL_LIBS})
+kua_enable_warnings(kua_python_runtime)
+
+add_library(kua_python_host SHARED src/python_host.cpp)
+target_link_libraries(kua_python_host PRIVATE kua_python_runtime)
+set_target_properties(kua_python_host PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden)
+if(KUA_PYTHON_HOST_ONLY)
+    return()
+endif()
+
 # Reuse two existing KUA C examples as dual-entry-point native/Python modules.
 # The C implementation and KUA manifest are unchanged; the small C++ source in
 # this experiment adds only the pybind11 PyInit_* entry point and per-interpreter
@@ -72,21 +90,13 @@ kua_add_python_extension(kua_schematic_sheet_paths
     BINDINGS examples/sheet_paths_python.cpp
     ENTRY examples/sdk_smoke.py)
 
-add_executable(kua_subinterpreter_probe
-    src/subinterpreter_probe.cpp
-    src/plugin_runtime.cpp
-    src/python_sdk_bindings.cpp
-    "${KUA_SOURCE_ROOT}/src/module_loader.cpp"
-)
-target_include_directories(kua_subinterpreter_probe PRIVATE
-    "${KUA_SOURCE_ROOT}/src"
-    "${KUA_SOURCE_ROOT}/include"
-    include
-    "${KUA_PYTHON_SDK_GENERATED_DIR}"
-)
-add_dependencies(kua_subinterpreter_probe kua_python_sdk_codegen)
-target_link_libraries(kua_subinterpreter_probe PRIVATE pybind11::embed Threads::Threads)
-target_compile_features(kua_subinterpreter_probe PRIVATE cxx_std_17)
+kua_add_python_extension(kua_block_selection
+    MANIFEST examples/blocks/kua-plugin.toml
+    BINDINGS examples/blocks/selection.cpp
+    ENTRY examples/blocks/blocks.py)
+
+add_executable(kua_subinterpreter_probe src/subinterpreter_probe.cpp)
+target_link_libraries(kua_subinterpreter_probe PRIVATE kua_python_runtime)
 target_compile_definitions(kua_subinterpreter_probe PRIVATE
     $<$<BOOL:${KUA_BLOCKS_SOURCE_DIR}>:KUA_TEST_BLOCKS>
     KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_action_inventory>"
@@ -98,21 +108,20 @@ add_dependencies(kua_subinterpreter_probe
     kua_schematic_sheet_paths
 )
 
-if(CMAKE_DL_LIBS)
-    target_link_libraries(kua_subinterpreter_probe PRIVATE ${CMAKE_DL_LIBS})
-endif()
+kua_enable_warnings(kua_subinterpreter_probe)
 
-if(MSVC)
-    target_compile_options(kua_subinterpreter_probe PRIVATE /W4 /permissive-)
-else()
-    target_compile_options(kua_subinterpreter_probe PRIVATE -Wall -Wextra -Wpedantic)
-endif()
-
+# Exercise the exact loader interface in a process with no Python link dependency.
+add_executable(kua_bridge_probe src/bridge_probe.cpp "${KUA_SOURCE_ROOT}/src/module_loader.cpp")
+target_include_directories(kua_bridge_probe PRIVATE "${KUA_SOURCE_ROOT}/src" "${KUA_SOURCE_ROOT}/include")
+target_compile_definitions(kua_bridge_probe PRIVATE KUA_BLOCK_PLUGIN_PATH="$<TARGET_FILE:kua_block_selection>")
+target_link_libraries(kua_bridge_probe PRIVATE ${CMAKE_DL_LIBS})
+add_dependencies(kua_bridge_probe kua_python_host kua_block_selection)
 message(STATUS "KUA CPython experiment: Python ${Python3_VERSION}")
 message(STATUS "KUA CPython experiment: pinned pybind11 3.1.0")
 message(STATUS "KUA CPython experiment: existing C action-inventory and schematic-sheet-paths examples")
 
 if(BUILD_TESTING)
+    add_test(NAME kua_python_native_bridge COMMAND kua_bridge_probe)
     add_test(
         NAME kua_embedded_python_subinterpreters
         COMMAND kua_subinterpreter_probe

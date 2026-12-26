@@ -319,7 +319,8 @@ void plugin_runtime::with_interpreter_impl(const std::string& extension_id,
 }
 
 void plugin_runtime::load_plugin(std::string extension_id, std::string python_module,
-                                 const std::filesystem::path& native_module_path, const KUA_HostApi* host_api)
+                                 const std::filesystem::path& native_module_path, const KUA_HostApi* host_api,
+                                 std::string registry_key)
 {
     require_owner_thread("load_plugin");
     if (extension_id.empty())
@@ -333,7 +334,9 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
     }
 
     std::unique_lock lock(m_plugins_mutex);
-    if (m_plugins.find(extension_id) != m_plugins.end())
+    if (registry_key.empty())
+        registry_key = extension_id;
+    if (m_plugins.find(registry_key) != m_plugins.end())
         throw std::runtime_error("KUA Python plugin is already loaded: " + extension_id);
 
     // KUA's loader opens this exact binary first and retains its KUA ABI entry
@@ -404,7 +407,7 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
 
     auto record = std::make_unique<plugin_record>(extension_id, python_module, std::move(native),
                                                   std::move(host_client), std::move(interpreter));
-    m_plugins.emplace(std::move(extension_id), std::move(record));
+    m_plugins.emplace(std::move(registry_key), std::move(record));
 }
 
 void plugin_runtime::set_editor_context(const std::string& extension_id, const KUA_EditorContext& context)
