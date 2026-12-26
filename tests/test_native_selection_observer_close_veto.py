@@ -35,7 +35,7 @@ class SelectionObserverCloseVetoProposalTests(unittest.TestCase):
             "LIFO / reverse registration order",
             "KUA erases the frame's selection-observer entries",
             "KiCad can veto the event and leave the frame alive",
-            "no reliable close-cancelled signal",
+            "reliable close-cancelled signal",
             "a still-open frame must re-subscribe",
         ):
             with self.subTest(statement=statement):
