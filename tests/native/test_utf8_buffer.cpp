@@ -164,6 +164,39 @@ void test_utf8_truncation_never_splits_code_points()
     check(with_length_two_byte[0] == 'A' && with_length_two_byte[1] == '\0',
           "length writer must copy only complete code points");
 
+    const wxString three_byte_value("A\xE2\x82\xACZ");
+    std::array<char, 3> truncated_three_byte{'#', '#', '#'};
+    write_utf8_truncated(three_byte_value, truncated_three_byte.data(),
+                         static_cast<std::uint32_t>(truncated_three_byte.size()));
+    check(truncated_three_byte[0] == 'A' && truncated_three_byte[1] == '\0' && truncated_three_byte[2] == '#',
+          "truncating writer must back off before a partially fitting three-byte code point");
+
+    std::array<char, 3> with_length_three_byte{'#', '#', '#'};
+    check(write_utf8_with_length(three_byte_value, with_length_three_byte.data(),
+                                 static_cast<std::uint32_t>(with_length_three_byte.size())) == 5,
+          "length writer must retain the full byte count when it backs off a partial three-byte code point");
+    check(with_length_three_byte[0] == 'A' && with_length_three_byte[1] == '\0' &&
+              with_length_three_byte[2] == '#',
+          "length writer must copy only complete three-byte code points");
+
+    std::array<char, 5> full_three_byte{'#', '#', '#', '#', '#'};
+    write_utf8_truncated(three_byte_value, full_three_byte.data(), static_cast<std::uint32_t>(full_three_byte.size()));
+    check(full_three_byte[0] == 'A' && static_cast<unsigned char>(full_three_byte[1]) == 0xE2 &&
+              static_cast<unsigned char>(full_three_byte[2]) == 0x82 &&
+              static_cast<unsigned char>(full_three_byte[3]) == 0xAC && full_three_byte[4] == '\0',
+          "truncating writer must preserve a complete three-byte code point when it fits");
+
+    std::array<char, 5> full_three_byte_with_length{'#', '#', '#', '#', '#'};
+    check(write_utf8_with_length(three_byte_value, full_three_byte_with_length.data(),
+                                 static_cast<std::uint32_t>(full_three_byte_with_length.size())) == 5,
+          "length writer must report the complete byte count for a fitting three-byte prefix");
+    check(full_three_byte_with_length[0] == 'A' &&
+              static_cast<unsigned char>(full_three_byte_with_length[1]) == 0xE2 &&
+              static_cast<unsigned char>(full_three_byte_with_length[2]) == 0x82 &&
+              static_cast<unsigned char>(full_three_byte_with_length[3]) == 0xAC &&
+              full_three_byte_with_length[4] == '\0',
+          "length writer must preserve a complete three-byte code point when it fits");
+
     const wxString four_byte_value("\xF0\x9F\x8C\x8DZ");
     std::array<char, 3> truncated_four_byte{'#', '#', '#'};
     write_utf8_truncated(four_byte_value, truncated_four_byte.data(),
