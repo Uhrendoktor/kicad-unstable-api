@@ -8,7 +8,7 @@ The target architecture for the low-level C boundary, C++ SDK and direct wxWidge
 
 The public header is the IDE/Doxygen-facing contract; the fixed v1 capability tables expose 188 operations. Every public C and C++ declaration must document its purpose, each argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects, and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
-The documentation inventory covers 188 capability operations and runs as part of the Python unit suite, not as a registered CTest target. It checks each operation's Doxygen parameter and return documentation and verifies that the API reference index covers every capability-table operation exactly once. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
+The public documentation inventory currently has no automated all-operation validator in the Python or CTest suites. The 188-operation reference remains manually maintained; automated coverage for declaration completeness, Doxygen parameter/return documentation, exact-once reference mapping and canonical example links is still open in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). A replacement should consume generated Doxygen XML or a reviewed API manifest rather than assert private source fragments.
 
 ## What this API is — and is not
 
@@ -306,4 +306,4 @@ automatic validation, or automatic persistence for these controls.
 
 The repository's own test/build instructions are in the [root README](../../README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
 
-To rerun the current Python unit suite, including the API documentation inventory, use `python -m unittest discover -s tests -p "test_*.py" -v`. The repository's registered native tests are run separately with `ctest --test-dir build --output-on-failure`; there is currently no CTest target named `python_api_documentation` or `python_api_shared_helpers_unit`.
+To rerun the current Python unit suite, use `python -m unittest discover -s tests -p "test_*.py" -v`. This suite does not currently include an automated all-operation API documentation inventory; that gap is tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The repository's registered native tests are run separately with `ctest --test-dir build --output-on-failure`; there is currently no CTest target named `python_api_documentation` or `python_api_shared_helpers_unit`.
