@@ -123,6 +123,10 @@ target_include_directories(kua_menu_client_test PRIVATE include)
 add_executable(kua_aui_client_test tests/native/test_kua_aui_client.cpp)
 target_include_directories(kua_aui_client_test PRIVATE include)
 
+# Compile and execute the exception-contained C++ GUI callback adapter.
+add_executable(kua_gui_callback_adapter_test tests/native/test_kua_gui_callback_adapter.cpp)
+target_include_directories(kua_gui_callback_adapter_test PRIVATE include)
+
 # Compile the extension-facing header as C as well as C++. The extension ABI
 # deliberately contains no C++ types and must remain consumable by C plugins.
 add_executable(kua_extension_api_c_test tests/native/test_extension_api_c.c)
@@ -137,12 +141,12 @@ target_include_directories(kua_plugin_macro_cpp_test PRIVATE
     tests/native/plugin_metadata include)
 
 if(MSVC)
-    foreach(target kua_kiface_adapter_test kua_output_range_overlap_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
+    foreach(target kua_kiface_adapter_test kua_output_range_overlap_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE /W4)
 else()
-    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
+    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE -Wall -Wextra -Wpedantic)
@@ -160,6 +164,7 @@ add_test(NAME cpp_sdk_typed_handles COMMAND kua_typed_handles_test)
 add_test(NAME cpp_sdk_window_client COMMAND kua_window_client_test)
 add_test(NAME cpp_sdk_menu_client COMMAND kua_menu_client_test)
 add_test(NAME cpp_sdk_aui_client COMMAND kua_aui_client_test)
+add_test(NAME cpp_sdk_gui_callback_adapter COMMAND kua_gui_callback_adapter_test)
 add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)
 add_test(NAME c_plugin_registration_macro COMMAND kua_plugin_macro_c_test)
 add_test(NAME cpp_plugin_registration_macro COMMAND kua_plugin_macro_cpp_test)
