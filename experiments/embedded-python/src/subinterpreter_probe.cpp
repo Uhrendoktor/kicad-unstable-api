@@ -140,6 +140,21 @@ class FixtureTree final
     }
 }
 
+void verify_isolated_runtime()
+{
+    const py::module_ sys = py::module_::import("sys");
+    const py::dict modules = sys.attr("modules").cast<py::dict>();
+    require(!modules.contains("site"), "isolated CPython startup unexpectedly imported site/sitecustomize");
+
+    const py::list search_paths = sys.attr("path").cast<py::list>();
+    for (const py::handle entry : search_paths)
+    {
+        const std::string path = py::str(entry).cast<std::string>();
+        require(path.find("site-packages") == std::string::npos,
+                "isolated CPython startup exposed an ambient site-packages directory: " + path);
+    }
+}
+
 void verify_exception_containment(py::subinterpreter& interpreter)
 {
     bool caught_expected_exception = false;
@@ -223,7 +238,13 @@ void exercise_worker_thread(py::subinterpreter& interpreter, const std::string& 
         }
     });
 
-    worker.join();
+    // The main thread still owns the main interpreter GIL from
+    // scoped_interpreter. Release it while waiting so a shared-GIL
+    // subinterpreter can make progress on this worker thread.
+    {
+        py::gil_scoped_release release;
+        worker.join();
+    }
 
     if (native_error)
         std::rethrow_exception(native_error);
@@ -275,7 +296,19 @@ int main()
     {
         // pybind11 owns CPython initialization/finalization. Do not mix this
         // with raw Py_Initialize() / Py_Finalize() calls.
-        py::scoped_interpreter runtime{};
+        PyConfig runtime_config;
+        PyConfig_InitIsolatedConfig(&runtime_config);
+        runtime_config.site_import = 0;
+        runtime_config.user_site_directory = 0;
+        runtime_config.use_environment = 0;
+        runtime_config.install_signal_handlers = 0;
+        runtime_config.parse_argv = 0;
+
+        // KUA must not inherit ambient PYTHONPATH/site-packages or run an
+        // unrelated sitecustomize while initializing its process runtime.
+        // The bundled runtime will supply its own stdlib/home configuration.
+        py::scoped_interpreter runtime(&runtime_config, 0, nullptr, false);
+        verify_isolated_runtime();
 
         const FixtureTree fixtures;
         run_policy(GilPolicy::shared, fixtures);
