@@ -30,7 +30,8 @@ INPUT                  = docs/index.md \
                          include/kicad_unstable_api/window_client.hpp \
                          include/kicad_unstable_api/menu_client.hpp \
                          include/kicad_unstable_api/aui_client.hpp \
-                         include/kicad_unstable_api/gui_callback_adapter.hpp \\
+                         include/kicad_unstable_api/graphics_client.hpp \
+                         include/kicad_unstable_api/gui_callback_adapter.hpp \
                          include/kicad_unstable_api/canvas_client.hpp
 INPUT_ENCODING         = UTF-8
 FILE_PATTERNS          = *.h *.hpp *.md

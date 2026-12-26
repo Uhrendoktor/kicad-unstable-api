@@ -68,7 +68,11 @@ The optional C++ convenience headers are header-only facades over the existing C
 | typed_handles.hpp | [Typed handle wrappers](api/typed-handles.md) | Distinct non-owning token types for each resource domain. |
 | window_client.hpp | [Window client](api/window-client.md) | Typed helpers for common native window operations. |
 | menu_client.hpp | [Menu client](api/menu-client.md) | Typed helpers for popup menus and command subscriptions. |
-| aui_client.hpp | [AUI client](api/aui-client.md) | Typed helpers for manager lookup, pane enumeration and layout. |\n| gui_callback_adapter.hpp | [GUI callback exception adapter](api/gui-callback-adapter.md) | Stable-address C callback trampoline that contains C++ exceptions. |
+| aui_client.hpp | [AUI client](api/aui-client.md) | Typed helpers for manager lookup, pane enumeration and layout. |
+| properties_client.hpp | [Properties client](api/properties-client.md) | Typed PropertyGrid values and explicit event subscriptions. |
+| canvas_client.hpp | Canvas candidate client | Typed wrapper for geometric canvas candidate queries. |
+| graphics_client.hpp | Graphics client (see @ref kua_graphics_client) | GAL overlay primitives and value-only view transforms. |
+| gui_callback_adapter.hpp | [GUI callback exception adapter](api/gui-callback-adapter.md) | Stable-address C callback trampoline that contains C++ exceptions. |
 
 ## Guides and examples
 
