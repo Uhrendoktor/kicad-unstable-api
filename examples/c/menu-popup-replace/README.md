@@ -1,3 +1,5 @@
+@page example_c_menu_popup_replace Menu replacement and popup example (C11)
+
 # Menu replacement and popup example (C11)
 
 This C11 extension demonstrates two native menu operations through KUA's
