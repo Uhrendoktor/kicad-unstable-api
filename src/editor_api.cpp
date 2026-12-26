@@ -30,7 +30,7 @@
 #include <eda_item_flags.h>
 #include <string_utils.h>
 #include <api/api_utils.h>
-#include <api/common/commands/cross_probe_commands.pb.h>
+#include <api/internal/cross_probe_commands.pb.h>
 #include <api/cross_probe_client.h>
 #include <frame_type.h>
 #include <kiway.h>
@@ -1146,7 +1146,7 @@ int32_t ui_cross_probe_highlight_net(uint64_t editor_frame_handle, const char* n
     constexpr FRAME_T target_frame = FRAME_PCB_EDITOR;
 #endif
 
-    kiapi::common::commands::HighlightNets message;
+    kiapi::internal::HighlightNets message;
     message.add_net_name(supplied_name);
 
     try {
