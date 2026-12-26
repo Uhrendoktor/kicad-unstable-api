@@ -10,6 +10,29 @@ All methods remain subject to the host's GUI-thread and editor-context checks. T
 
 `popup()` calls `wxWindow::PopupMenu()` synchronously and therefore runs a nested GUI event loop. Do not attach, destroy or otherwise reuse the menu until popup returns. A command callback may be invoked before the call returns.
 
+## Read-only snapshots
+
+The client also exposes borrowed menu-bar/menu handles and copied read-only
+snapshots of the native menu state:
+
+| C++ method | C ABI member | Contract |
+| --- | --- | --- |
+| `get_menu_bar(frame)` | `ui_menu_bar_get` | Returns a borrowed editor-scoped menu-bar handle, or `std::nullopt` when unavailable. |
+| `menu_bar_count(menu_bar)` | `ui_menu_bar_get_menu_count` | Returns the current menu count; zero is a valid empty menu bar, while a negative native result becomes `std::nullopt`. |
+| `menu_bar_menu_at(menu_bar, index)` | `ui_menu_bar_get_menu` | Returns a borrowed attached-menu handle, or `std::nullopt` for an invalid index/handle. The menu bar retains ownership. |
+| `copy_menu_bar_title(menu_bar, index, buffer, capacity)` | `ui_menu_bar_get_label` | Copies a NUL-terminated UTF-8 title into caller-owned bounded storage; maps the strict native `1/-1` result to `applied/error`. There is no length-query form. |
+| `item_count(menu)` | `ui_menu_get_item_count` | Returns the number of items, including separators; zero is valid, negative/error becomes `std::nullopt`. |
+| `get_item_label(menu, command_id, buffer, capacity)` | `ui_menu_get_label` | Copies a NUL-terminated UTF-8 label into caller-owned bounded storage; maps native `1/-1` to `applied/error`. |
+| `item_enabled(menu, command_id)` | `ui_menu_is_enabled` | Maps native `1` to `true`, `0` to `false`, and `-1`/unexpected values to `std::nullopt`. |
+| `item_checked(menu, command_id)` | `ui_menu_is_checked` | Maps native `1` to `true`, `0` to `false`, and `-1`/unexpected values to `std::nullopt`. |
+
+These are synchronous GUI-thread snapshots, not live views or subscriptions.
+Returned handle wrappers do not own native objects and do not prove liveness.
+The host validates editor ownership, thread context and current native state on
+every subsequent C ABI operation. For label/title copies, the caller owns the
+buffer; the host does not retain it, and output may be truncated to fit while
+remaining NUL-terminated.
+
 ## Operations
 
 | C++ method | C ABI member | Contract |
