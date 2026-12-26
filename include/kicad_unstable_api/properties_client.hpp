@@ -9,7 +9,7 @@
  * native panel or grid and does not expose wxPropertyGrid pointers. Thread,
  * editor-context and stale-handle validation remain host responsibilities.
  *
- * @see docs/api/properties-client.md
+ * @see KUA_PropertiesApi
  * @example tests/native/test_kua_properties_client.cpp
  */
 
