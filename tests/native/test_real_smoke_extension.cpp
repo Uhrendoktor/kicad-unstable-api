@@ -633,7 +633,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
         menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
         canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0) &&
-        (!skip_pcb_modal_properties ||
+        (skip_pcb_modal_properties ||
          (modal.item_found && modal.observer_registered && modal.first_click_selection_count == 1 &&
           modal.first_click_contains_target && modal.first_click_target_selected && modal.second_click_timer_started &&
           modal.second_click_callback_entered && modal.second_click_canvas_available &&
