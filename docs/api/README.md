@@ -21,6 +21,22 @@ A small C11 example of multi-item view framing is available at [selection-framin
 
 The documentation map maintains the [current validation levels and platform support boundaries](../README.md#validation-and-support-boundaries).
 
+## Return values in the current ABI v1
+
+ABI v1 does **not** use one universal operation-status convention. The declared C type alone is not enough to interpret a result: an `int32_t` may carry a status, count, zero-based index, or required UTF-8 byte length, while a handle-producing operation may return a `uint64_t` token. Do not coerce these results to Boolean or use a generic “nonzero means success” wrapper.
+
+| Operation | Meaning of its result |
+| --- | --- |
+| `ui_window_show` | `1` when the native show call returns true, `0` when it returns false, `-1` for an invalid/stale handle. |
+| `ui_selection_get_count` | The current selection count, including `0` for an empty selection; `-1` when the selection context cannot be resolved or the call is invalid. |
+| `ui_notebook_get_selection` | The selected zero-based page index; `-1` when no page is selected or the handle is invalid. |
+| `ui_document_get_item_class` | Required UTF-8 byte length excluding NUL; `0` when the UUID is not found; `-1` for invalid arguments, document/path mismatch, unavailable frame, or wrong thread. |
+| `ui_selection_observe` | A nonzero editor-scoped observer token on success; `0` when registration is rejected. |
+
+Callback return values are separate from host-operation results. For example, a `KUA_UiCanvasInputCallback` consumes the native event only when it returns exactly `1`; every other value lets KiCad process the event.
+
+The public header and the [normative per-function return contracts](reference.md#return-value-conventions) are authoritative. In the current header, no `KUA_Status` type is defined: the fixed-width `KUA_Status` described by [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) is a target-architecture decision, not an implemented ABI-v1 guarantee. Until a deliberate ABI-level standardization is made, preserve each operation's exact documented result rather than assuming a common status enum.
+
 ## C examples
 
 The [C11 window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md)
