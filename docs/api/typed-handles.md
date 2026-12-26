@@ -32,3 +32,6 @@ For common native-window creation, visibility, destruction and text operations u
 
 
 For popup menu creation, command callbacks and unbinding with these tokens, see the [C++ menu capability client](menu-client.md).
+
+
+For AUI manager lookup, pane enumeration and layout operations using these tokens, see the [C++ AUI docking client](aui-client.md).
