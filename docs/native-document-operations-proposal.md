@@ -381,3 +381,20 @@ The new CheckItemCollisions request is dispatched by the process-wide board API-
 The upstream transaction boundary remains unchanged: BOARD_COMMIT owns native board and selection bookkeeping, including removal of member-dependent generators whose members are deleted. The extension still needs a KiCad-owned, frame/document-scoped in-process service that performs the native transaction on the owning editor/tool context and returns bounded values. KUA must not construct BOARD_COMMIT, retain native board/item pointers, stage native objects directly or duplicate the generator-cleanup/selection state machine.
 
 This is source-only re-verification. It does not claim that KUA has built or live-tested KiCad master b720909; the accepted production pin remains 984d9ebb. It adds no KUA API or runtime behavior and changes no root #3 or consumer #31 acceptance checkbox. PCB commit/undo and native move handoff requirements remain open.
+
+## Current KiCad master move/commit-boundary re-verification — `1ed62b5` (2026-12-26)
+The preceding PCB transaction/commit-boundary audit ended at KiCad master `b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current `KiCad/kicad-source-mirror` master is `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison](`https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46`) contains **18 commits / 37 changed paths**. The most relevant changes for interactive schematic move/transform are:
+
+- `eeschema/tools/sch_edit_tool.cpp` adds file-local helpers that flatten selected groups, collect sheet-pin no-connects and choose grid-aware transform centers. Group, sheet and connectable-item rotate/mirror handling changes, but these helpers are not exported as a service.
+- `eeschema/tools/sch_move_tool.cpp` temporarily marks group members while discovering drag attachments, restores their previous selection/endpoint flags, and preserves the cursor reference point when a group starts moving without mouse warp. It also avoids treating a wire inside a moving group as a fixed attachment.
+- `eeschema/tools/sch_line_wire_bus_tool.cpp` traverses group members when trimming overlapping wires and adding junctions, using per-item connection-point bounds.
+- `eeschema/bus-wire-junction.cpp` adjusts endpoint splitting and transient segment deletion.
+- `eeschema/sch_sheet.cpp` requires an exact position match when associating sheet pins and no-connect markers.
+
+These changes refine KiCad's existing native tool/commit path and are material to how group transforms preserve selection, connectivity and grid semantics. They do **not** create an extension entry point. None of the 37 changed paths includes `eeschema/sch_commit.cpp`, `eeschema/sch_commit.h`, `pcbnew/board_commit.cpp`, `pcbnew/board_commit.h`, `include/tool/tool_manager.h`, `common/tool/tool_manager.cpp`, `common/kiway.cpp`, `include/kiway.h`, or `include/kiface_base.h`. The native commit APIs and module boundary remain as previously audited.
+
+The `common/local_history.cpp` / `include/local_history.h` changes in this interval improve Git-backed history snapshot/registration/error behavior. They are separate from interactive `SCH_COMMIT` / `BOARD_COMMIT` undo transactions and do not supply a KUA document transaction bridge.
+
+**Conclusion unchanged:** KUA still needs a KiCad-owned, frame/document-scoped in-process service for item staging, native move handoff, commit/push/revert and undo semantics. KUA must not construct `SCH_COMMIT` or `BOARD_COMMIT`, retain native model pointers across calls, or emulate KiCad's interaction state machine. This is source-only re-verification; it adds no KUA API/runtime behavior, changes no acceptance checkbox, and does not claim a production build/live-editor test against `1ed62b5`.
