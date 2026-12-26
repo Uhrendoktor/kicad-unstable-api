@@ -97,8 +97,7 @@ int main()
     using kua::window_handle;
 
     menu_client null_client(nullptr);
-    if (null_client.available() || !
-        !null_client.create(window_handle(1)).has_value())
+    if (null_client.available() || null_client.create(window_handle(1)).has_value())
         return 1;
     if (null_client.append_item(menu_handle(1), 10, "Item", nullptr, menu_item_kind::normal) !=
             menu_operation_result::error ||
