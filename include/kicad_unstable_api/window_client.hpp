@@ -159,6 +159,94 @@ class window_client final
     }
 
     /**
+     * @brief Set the value of a native wxTextCtrl.
+     *
+     * @param text_ctrl Live window handle for the native text control.
+     * @param value NUL-terminated UTF-8 text consumed during this call.
+     * @return applied when the host returns 1; error when the capability/function/handle/value is invalid or rejected.
+     * This native operation uses 1/-1 and does not use 0.
+     * @details The host validates that the handle refers to a wxTextCtrl and enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_text_ctrl_set_value
+     */
+    [[nodiscard]] window_operation_result set_text_control_value(window_handle text_ctrl,
+                                                                 const char* value) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_text_ctrl_set_value || !text_ctrl || !value)
+            return window_operation_result::error;
+
+        return m_windows->ui_text_ctrl_set_value(text_ctrl.value(), value) == 1 ? window_operation_result::applied
+                                                                                : window_operation_result::error;
+    }
+
+    /**
+     * @brief Copy the current wxTextCtrl value to a bounded UTF-8 buffer.
+     *
+     * @param text_ctrl Live window handle for the native text control.
+     * @param buffer Caller-owned output buffer; it must not be null.
+     * @param capacity Buffer size in bytes, including the terminating NUL; it must be nonzero.
+     * @return applied when the host writes the NUL-terminated value (possibly truncated); error when the table,
+     * function, handle or buffer is unavailable or the host rejects the operation. This native operation uses 1/-1.
+     * @details This member does not provide a length-query form. The host validates the native control type and
+     * enforces GUI-thread use. The caller retains ownership of the buffer.
+     * @see KUA_WindowsApi::ui_text_ctrl_get_value
+     */
+    [[nodiscard]] window_operation_result get_text_control_value(window_handle text_ctrl, char* buffer,
+                                                                 std::uint32_t capacity) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_text_ctrl_get_value || !text_ctrl || !buffer || capacity == 0)
+            return window_operation_result::error;
+
+        return m_windows->ui_text_ctrl_get_value(text_ctrl.value(), buffer, capacity) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Set a native wxCheckBox checked state.
+     *
+     * @param check_box Live window handle for the native checkbox.
+     * @param checked True to check the box; false to clear it.
+     * @return applied when the host returns 1; error when the table, function or handle is unavailable or the host
+     * rejects the operation. This native operation uses 1/-1 and does not use 0.
+     * @details The host validates the native control type and enforces GUI-thread use.
+     * @see KUA_WindowsApi::ui_check_box_set_value
+     */
+    [[nodiscard]] window_operation_result set_check_box_value(window_handle check_box, bool checked) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_check_box_set_value || !check_box)
+            return window_operation_result::error;
+
+        return m_windows->ui_check_box_set_value(check_box.value(), checked ? 1 : 0) == 1
+                   ? window_operation_result::applied
+                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Read the checked state of a native wxCheckBox.
+     *
+     * @param check_box Live window handle for the native checkbox.
+     * @return True or false when the host returns 1 or 0 respectively; std::nullopt when the table/function/handle is
+     * unavailable, the host reports -1, or it returns an unexpected status.
+     * @details The host validates the native control type and enforces GUI-thread use. The optional value preserves
+     * the C ABI distinction between unchecked and invalid/error.
+     * @see KUA_WindowsApi::ui_check_box_get_value
+     */
+    [[nodiscard]] std::optional<bool> check_box_value(window_handle check_box) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_check_box_get_value || !check_box)
+            return std::nullopt;
+
+        switch (m_windows->ui_check_box_get_value(check_box.value())) {
+        case 1:
+            return true;
+        case 0:
+            return false;
+        default:
+            return std::nullopt;
+        }
+    }
+
+    /**
      * @brief Enable or disable a native window.
      *
      * @param window Live editor-scoped KUA window handle.
