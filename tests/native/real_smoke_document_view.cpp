@@ -32,12 +32,16 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                                    size_t diagnostic_capacity)
 {
     bool native_item_found = false;
+    bool native_reference_found = false;
     bool native_datasheet_found = false;
     bool native_footprint_field_found = false;
+    bool native_description_found = false;
     std::string item_uuid;
+    std::string expected_reference;
     std::string expected_value;
     std::string expected_datasheet;
     std::string expected_footprint_field;
+    std::string expected_description;
 
 #if defined(KUA_SMOKE_WITH_WX)
     if (context && context->editor_kind == KUA_EDITOR_PCB) {
@@ -58,14 +62,22 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                         expected_value = utf8.data() ? utf8.data() : "";
                         item_uuid = footprint->m_Uuid.AsStdString();
                         native_item_found = true;
+                    } else if (field->GetId() == FIELD_T::REFERENCE) {
+                        const wxScopedCharBuffer utf8 = field->EDA_TEXT::GetText().utf8_str();
+                        expected_reference = utf8.data() ? utf8.data() : "";
+                        native_reference_found = true;
                     } else if (field->GetId() == FIELD_T::DATASHEET) {
                         const wxScopedCharBuffer utf8 = field->EDA_TEXT::GetText().utf8_str();
                         expected_datasheet = utf8.data() ? utf8.data() : "";
                         native_datasheet_found = true;
+                    } else if (field->GetId() == FIELD_T::DESCRIPTION) {
+                        const wxScopedCharBuffer utf8 = field->EDA_TEXT::GetText().utf8_str();
+                        expected_description = utf8.data() ? utf8.data() : "";
+                        native_description_found = true;
                     }
                 }
 
-                if (native_item_found && native_datasheet_found)
+                if (native_item_found && native_reference_found && native_datasheet_found && native_description_found)
                     break;
             }
         }
@@ -85,6 +97,10 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                         expected_value = utf8.data() ? utf8.data() : "";
                         item_uuid = symbol->m_Uuid.AsStdString();
                         native_item_found = true;
+                    } else if (field.GetId() == FIELD_T::REFERENCE) {
+                        const wxScopedCharBuffer utf8 = field.EDA_TEXT::GetText().utf8_str();
+                        expected_reference = utf8.data() ? utf8.data() : "";
+                        native_reference_found = true;
                     } else if (field.GetId() == FIELD_T::DATASHEET) {
                         const wxScopedCharBuffer utf8 = field.EDA_TEXT::GetText().utf8_str();
                         expected_datasheet = utf8.data() ? utf8.data() : "";
@@ -93,10 +109,15 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
                         const wxScopedCharBuffer utf8 = field.EDA_TEXT::GetText().utf8_str();
                         expected_footprint_field = utf8.data() ? utf8.data() : "";
                         native_footprint_field_found = true;
+                    } else if (field.GetId() == FIELD_T::DESCRIPTION) {
+                        const wxScopedCharBuffer utf8 = field.EDA_TEXT::GetText().utf8_str();
+                        expected_description = utf8.data() ? utf8.data() : "";
+                        native_description_found = true;
                     }
                 }
 
-                if (native_item_found && native_datasheet_found)
+                if (native_item_found && native_reference_found && native_datasheet_found &&
+                    native_footprint_field_found && native_description_found)
                     break;
             }
         }
@@ -125,6 +146,22 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
     const bool native_match = native_item_found && field_found == 1 &&
                               length_query == static_cast<int32_t>(expected_value.size()) &&
                               read_length == length_query && std::string(output) == expected_value;
+
+    auto matches_raw_field = [&](uint32_t kind, bool expected_found, const std::string& expected) {
+        int32_t found = -1;
+        char value[4096]{};
+        const int32_t length = native_item_found
+                                   ? state.host->editor->ui_document_get_builtin_field_value(
+                                         frame, document_uuid, sheet_path, item_uuid.c_str(), kind, &found,
+                                         value, sizeof(value))
+                                   : -1;
+        return expected_found && found == 1 && length == static_cast<int32_t>(expected.size()) &&
+               std::string(value) == expected;
+    };
+    const bool reference_match =
+        matches_raw_field(KUA_UI_DOCUMENT_FIELD_REFERENCE, native_reference_found, expected_reference);
+    const bool description_match =
+        matches_raw_field(KUA_UI_DOCUMENT_FIELD_DESCRIPTION, native_description_found, expected_description);
 
     char short_output[2] = {'x', 'x'};
     int32_t short_found = -1;
@@ -234,16 +271,18 @@ bool run_builtin_field_value_smoke(SmokeRuntime& state, const KUA_EditorContext*
         std::abs(scale_before - scale_after) <= std::max(1.0e-9, std::abs(scale_before) * 1.0e-9) &&
         std::abs(center_x_before - center_x_after) <= 1.0 && std::abs(center_y_before - center_y_after) <= 1.0;
 
-    const bool result = native_match && truncation_ok && datasheet_match && footprint_field_scope_ok &&
-                        missing_item_ok && invalids_ok && no_side_effects && final_read == length_query &&
-                        final_found == 1 && std::string(final_output) == expected_value;
+    const bool result = native_match && truncation_ok && reference_match && datasheet_match && description_match &&
+                        footprint_field_scope_ok && missing_item_ok && invalids_ok && no_side_effects &&
+                        final_read == length_query && final_found == 1 && std::string(final_output) == expected_value;
 
     if (diagnostic && diagnostic_capacity > 0) {
         std::snprintf(diagnostic, diagnostic_capacity,
-                      "native_match=%d|truncation=%d|datasheet=%d|footprint_scope=%d|missing_item=%d|invalids=%d|"
+                      "native_match=%d|truncation=%d|reference=%d|datasheet=%d|description=%d|footprint_scope=%d|"
+                      "missing_item=%d|invalids=%d|"
                       "wrong_scope=%d|wrong_document=%d|overlap=%d|no_side_effects=%d",
-                      native_match ? 1 : 0, truncation_ok ? 1 : 0, datasheet_match ? 1 : 0,
-                      footprint_field_scope_ok ? 1 : 0, missing_item_ok ? 1 : 0, invalids_ok ? 1 : 0,
+                      native_match ? 1 : 0, truncation_ok ? 1 : 0, reference_match ? 1 : 0,
+                      datasheet_match ? 1 : 0, description_match ? 1 : 0, footprint_field_scope_ok ? 1 : 0,
+                      missing_item_ok ? 1 : 0, invalids_ok ? 1 : 0,
                       wrong_scope_ok ? 1 : 0, wrong_document_ok ? 1 : 0, overlap_ok ? 1 : 0, no_side_effects ? 1 : 0);
     }
 
