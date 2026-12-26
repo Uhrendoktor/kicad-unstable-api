@@ -13,6 +13,7 @@ INPUT                  = include/kicad_unstable_api/extension_api.h \
                          include/kicad_unstable_api/plugin_metadata.h \
                          include/kicad_unstable_api/kua.hpp \
                          include/kicad_unstable_api/typed_handles.hpp \
+                         include/kicad_unstable_api/core_client.hpp \
                          include/kicad_unstable_api/window_client.hpp \
                          include/kicad_unstable_api/menu_client.hpp \
                          include/kicad_unstable_api/aui_client.hpp \
