@@ -221,7 +221,8 @@ class menu_client final
      * must be nonzero.
      * @return applied when the host writes the NUL-terminated title (possibly
      * truncated); error when the callback, handle, index, buffer or capacity
-     * is invalid or the host rejects the call.
+     * is invalid or the host rejects the call. The native operation uses
+     * strict 1/-1 status.
      * @details The caller retains ownership of the buffer. This native
      * operation has no length-query form.
      * @see KUA_MenusApi::ui_menu_bar_get_label
