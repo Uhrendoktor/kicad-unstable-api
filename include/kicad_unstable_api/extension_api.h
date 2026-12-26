@@ -130,4 +130,8 @@
 /**
  * @file extension_api.h
  * @brief Fixed-layout C ABI v1 for KUA native extensions.
-
+ *
+ * @details The documented field order and operation contracts are the ABI
+ * source of truth for native extension modules. All editor-facing operations
+ * are represented through opaque handles and owner-scoped capability tables.
+ */
