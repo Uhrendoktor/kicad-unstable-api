@@ -1,4 +1,5 @@
 #include "plugin_runtime.hpp"
+#include "kua_python_sdk.hpp"
 
 #include <pybind11/stl.h>
 
@@ -83,6 +84,73 @@ std::int32_t fake_document_is_modified(std::uint64_t editor_frame)
     return -1;
 }
 
+std::int32_t fake_selection_get_count(std::uint64_t editor_frame)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+    if (editor_frame == 101)
+        return 2;
+    if (editor_frame == 202)
+        return 1;
+    return -1;
+}
+
+std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame,
+                                              std::uint32_t index,
+                                              char* item_uuid,
+                                              std::uint32_t item_uuid_capacity,
+                                              char* item_class,
+                                              std::uint32_t item_class_capacity,
+                                              char* document_uuid,
+                                              std::uint32_t document_uuid_capacity,
+                                              char* sheet_path,
+                                              std::uint32_t sheet_path_capacity)
+{
+    if (std::this_thread::get_id() != g_gui_thread || !item_uuid || item_uuid_capacity == 0 || !item_class ||
+        item_class_capacity == 0 || !document_uuid || document_uuid_capacity == 0 || !sheet_path ||
+        sheet_path_capacity == 0)
+        return -1;
+
+    std::string uuid;
+    std::string item_type;
+    std::string document;
+    std::string sheet;
+    if (editor_frame == 101 && index == 0) {
+        uuid = "selection-symbol-001";
+        item_type = "SCH_SYMBOL";
+        document = "schematic-root-001";
+        sheet = "/root/1";
+    } else if (editor_frame == 101 && index == 1) {
+        uuid = "selection-text-002";
+        item_type = "SCH_TEXT";
+        document = "schematic-root-001";
+        sheet = "/root/1";
+    } else if (editor_frame == 202 && index == 0) {
+        uuid = "selection-track-001";
+        item_type = "PCB_TRACK";
+        document = "board-root-001";
+        sheet.clear();
+    } else {
+        return -1;
+    }
+
+    // Validate every output before writing any buffer, matching the C ABI's
+    // all-or-nothing identity copy contract.
+    if (uuid.size() >= item_uuid_capacity || item_type.size() >= item_class_capacity ||
+        document.size() >= document_uuid_capacity || sheet.size() >= sheet_path_capacity)
+        return -1;
+
+    const auto copy = [](const std::string& value, char* buffer) {
+        std::copy(value.begin(), value.end(), buffer);
+        buffer[value.size()] = '\0';
+    };
+    copy(uuid, item_uuid);
+    copy(item_type, item_class);
+    copy(document, document_uuid);
+    copy(sheet, sheet_path);
+    return 1;
+}
+
 void require(bool condition, const std::string& message)
 {
     if (!condition)
@@ -114,6 +182,8 @@ void verify_example_plugins()
     KUA_EditorApi editor_api{};
     editor_api.ui_document_get_path = &fake_document_get_path;
     editor_api.ui_document_is_modified = &fake_document_is_modified;
+    editor_api.ui_selection_get_count = &fake_selection_get_count;
+    editor_api.ui_selection_get_item_identity = &fake_selection_get_item_identity;
 
     KUA_HostApi action_host{};
     action_host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -208,6 +278,34 @@ void verify_example_plugins()
                                          std::string("/project/board.kicad_pcb")),
             "schematic-sheet-paths Python SDK did not return its own document path");
 
+    require(runtime.call<std::int32_t>(kActionPluginId, "sdk_selection_count") == 2,
+            "action plugin Python SDK returned an incorrect native selection count");
+    require(runtime.call<std::int32_t>(kSheetPluginId, "sdk_selection_count") == 1,
+            "sheet plugin Python SDK returned an incorrect native selection count");
+
+    using selection_result =
+        std::pair<std::int32_t, std::optional<kua::python_sdk::selection_item>>;
+    const auto action_item = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
+    require(action_item.first == 1 && action_item.second.has_value(),
+            "action plugin did not return a copied selected-item identity");
+    require(action_item.second->uuid == "selection-symbol-001" &&
+                action_item.second->item_class == "SCH_SYMBOL" &&
+                action_item.second->document_uuid == "schematic-root-001" &&
+                action_item.second->sheet_path == "/root/1",
+            "action plugin selected-item value did not preserve the four UTF-8 identity fields");
+
+    const auto sheet_item = runtime.call<selection_result>(kSheetPluginId, "sdk_selection_item_at", 0);
+    require(sheet_item.first == 1 && sheet_item.second.has_value(),
+            "sheet plugin did not return a copied selected-item identity");
+    require(sheet_item.second->uuid == "selection-track-001" &&
+                sheet_item.second->item_class == "PCB_TRACK" &&
+                sheet_item.second->document_uuid == "board-root-001" && sheet_item.second->sheet_path.empty(),
+            "sheet plugin selection identity did not preserve PCB document/sheet semantics");
+
+    const auto invalid_selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 99);
+    require(invalid_selection.first == -1 && !invalid_selection.second.has_value(),
+            "invalid selection index did not preserve the C ABI error without returning a partial value");
+
     require(runtime.call<std::int32_t>(kActionPluginId, "sdk_document_is_modified") == 1,
             "Python editor client did not preserve the modified-state value 1");
     require(runtime.call<std::int32_t>(kSheetPluginId, "sdk_document_is_modified") == 0,
@@ -272,6 +370,11 @@ void verify_example_plugins()
             [&] {
                 require(runtime.call<std::int32_t>(kActionPluginId, "sdk_document_is_modified") == -1,
                         "Python editor client failed to preserve the host's off-GUI-thread rejection");
+                require(runtime.call<std::int32_t>(kActionPluginId, "sdk_selection_count") == -1,
+                        "Python selection client failed to preserve off-GUI-thread rejection");
+                const auto selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
+                if (selection.first != -1 || selection.second.has_value())
+                    throw std::runtime_error("Python selection identity did not preserve off-GUI-thread rejection");
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
                     const auto value = runtime.call<std::int64_t>(kActionPluginId, "next_counter");
                     if (value != static_cast<std::int64_t>(i + 3))
