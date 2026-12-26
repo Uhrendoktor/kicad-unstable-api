@@ -163,6 +163,14 @@ host's GUI dispatch capability. The prototype does not yet bridge arbitrary
 Python callables to native event subscriptions or provide a general async
 callback scheduler.
 
+The existing native `kua::menu_client` query contract is also exercised
+independently of Python by the portable `cpp_sdk_menu_client` CTest case.
+It covers menu-bar and menu handles/counts, valid empty snapshots, bounded
+UTF-8 title/label copies and truncation, enabled/checked false versus error,
+empty handles and unavailable ABI capabilities. The embedded-Python workflow
+builds and runs this native test on Ubuntu alongside the six-cell runtime
+matrix.
+
 ## Safety and scope boundaries
 
 - No `wxWindow*`, KiCad object pointer, or native ownership is exposed.
