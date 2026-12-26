@@ -1,3 +1,5 @@
+"""Public overlay numeric-input documentation checks."""
+
 from __future__ import annotations
 
 import re
@@ -6,36 +8,10 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "src" / "overlay_api.cpp"
 HEADER = ROOT / "include" / "kicad_unstable_api" / "extension_api.h"
 
 
 class OverlayNonFiniteContractTests(unittest.TestCase):
-    def test_legacy_overlay_primitives_reject_non_finite_values_before_native_lookup(self) -> None:
-        source = SOURCE.read_text(encoding="utf-8")
-        contracts = {
-            "overlay_set_style": ("sr", "sg", "sb", "sa", "fr", "fg", "fb", "fa", "width"),
-            "overlay_line": ("x1", "y1", "x2", "y2"),
-            "overlay_circle": ("cx", "cy", "radius"),
-            "overlay_rectangle": ("x1", "y1", "x2", "y2"),
-        }
-
-        for name, parameters in contracts.items():
-            match = re.search(
-                rf"int32_t\s+{name}\s*\([^)]*\)\s*\{{([\s\S]*?)\n\}}",
-                source,
-            )
-            self.assertIsNotNone(match, f"Missing native overlay implementation: {name}")
-            body = match.group(1)
-            native_lookup = body.find("find_overlay(")
-            self.assertGreater(native_lookup, 0, f"{name} must validate before resolving its overlay.")
-
-            for parameter in parameters:
-                with self.subTest(operation=name, parameter=parameter):
-                    check = f"!std::isfinite({parameter})"
-                    self.assertIn(check, body)
-                    self.assertLess(body.find(check), native_lookup)
-
     def test_public_contract_documents_finite_numeric_inputs(self) -> None:
         header = HEADER.read_text(encoding="utf-8")
 

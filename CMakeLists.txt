@@ -199,5 +199,17 @@ target_include_directories(kua_c11_symbol_editor_open_test PRIVATE include tests
 add_test(NAME kua_c11_symbol_editor_open_test COMMAND kua_c11_symbol_editor_open_test)
 set_tests_properties(kua_c11_symbol_editor_open_test PROPERTIES TIMEOUT 20)
 
+# Compile the production overlay numeric guards against small KiCad test doubles.
+# Invalid floating-point inputs must be rejected before attempting to resolve
+# any native overlay or canvas object.
+add_executable(kua_overlay_numeric_validation_test tests/native/test_overlay_numeric_validation.cpp)
+target_include_directories(kua_overlay_numeric_validation_test PRIVATE
+    tests/native/overlay_api_stubs
+    include
+    src)
+add_test(NAME overlay_numeric_validation COMMAND kua_overlay_numeric_validation_test)
+set_tests_properties(overlay_numeric_validation PROPERTIES TIMEOUT 20)
+
+
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
