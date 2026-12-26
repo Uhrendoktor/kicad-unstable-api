@@ -1,0 +1,383 @@
+#ifndef KICAD_UNSTABLE_API_PROPERTIES_CLIENT_HPP
+#define KICAD_UNSTABLE_API_PROPERTIES_CLIENT_HPP
+
+/**
+ * @file properties_client.hpp
+ * @brief Header-only C++ client for KUA's native Properties/PropertyGrid capability.
+ *
+ * @details This facade wraps the existing KUA_PropertiesApi table. It owns no
+ * native panel or grid and does not expose wxPropertyGrid pointers. Thread,
+ * editor-context and stale-handle validation remain host responsibilities.
+ *
+ * @see docs/api/properties-client.md
+ * @example tests/native/test_kua_properties_client.cpp
+ */
+
+#include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/typed_handles.hpp>
+
+#include <cstdint>
+#include <optional>
+
+namespace kua
+{
+
+/**
+ * @brief Status interpretation for typed PropertyGrid operations.
+ *
+ * @details Native 1 maps to applied, 0 to not_applied, and -1 or an
+ * unexpected value to error. A zero result is operation-specific: it can
+ * mean a missing property or a native property-type mismatch.
+ */
+enum class property_operation_result : std::int32_t
+{
+    error = -1,
+    not_applied = 0,
+    applied = 1
+};
+
+/**
+ * @brief A typed read result that never exposes an output value on failure.
+ *
+ * @tparam T The copied C++ value type.
+ *
+ * @details value is populated only when status is applied. A type mismatch,
+ * absent value or invalid call leaves it empty, so callers cannot mistake an
+ * untouched output parameter for a successfully read value.
+ */
+template <typename T>
+struct property_read_result
+{
+    property_operation_result status{property_operation_result::error};
+    std::optional<T> value{};
+};
+
+namespace detail
+{
+[[nodiscard]] inline property_operation_result map_typed_property_result(std::int32_t result) noexcept
+{
+    switch (result) {
+    case 1:
+        return property_operation_result::applied;
+    case 0:
+        return property_operation_result::not_applied;
+    default:
+        return property_operation_result::error;
+    }
+}
+
+[[nodiscard]] inline property_operation_result map_success_or_error(std::int32_t result) noexcept
+{
+    return result == 1 ? property_operation_result::applied : property_operation_result::error;
+}
+} // namespace detail
+
+/**
+ * @brief Non-owning convenience client for KUA's Properties capability table.
+ *
+ * @details The client borrows the immutable KUA_PropertiesApi table from a
+ * v1 KUA_HostApi. The host descriptor and table must outlive the client.
+ * The Properties panel is a semantic alias of window_handle; the contained
+ * PropertyGrid has its own typed property_grid_handle domain.
+ *
+ * All methods are subject to KUA's GUI-thread and editor-context rules. The
+ * client does not queue operations, validate native liveness or destroy the
+ * panel/grid. Event subscriptions are explicit tokens: call unbind_event()
+ * while permitted by the host, or allow the host to revoke them when the
+ * owning grid/frame is destroyed. No destructor performs native calls.
+ */
+class properties_client final
+{
+  public:
+    /**
+     * @brief Borrow the Properties capability table from a v1 host descriptor.
+     *
+     * @param host Process-lifetime host descriptor supplied to extension initialization.
+     * A null descriptor, non-v1 ABI or unavailable Properties table creates an unavailable client.
+     */
+    explicit properties_client(const KUA_HostApi* host) noexcept
+        : m_properties(host && host->abi_version == KUA_EXTENSION_ABI_V1 ? host->properties : nullptr)
+    {}
+
+    /** @brief Test whether the host supplied the Properties capability table. */
+    [[nodiscard]] bool available() const noexcept { return m_properties != nullptr; }
+
+    /**
+     * @brief Resolve the borrowed Properties panel for a primary editor frame.
+     *
+     * @param frame Live editor-root window handle.
+     * @return The panel as a window_handle (the same host registry domain), or
+     * std::nullopt when the capability/function/frame/panel is unavailable.
+     */
+    [[nodiscard]] std::optional<window_handle> panel_for(editor_frame_handle frame) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_properties_get_panel || !frame)
+            return std::nullopt;
+
+        const std::uint64_t token = m_properties->ui_properties_get_panel(frame.value());
+        if (token == 0)
+            return std::nullopt;
+
+        return window_handle(token);
+    }
+
+    /**
+     * @brief Resolve the borrowed wxPropertyGrid handle in a Properties panel.
+     *
+     * @param panel Live Properties panel handle from panel_for().
+     * @return A property_grid_handle, or std::nullopt when unavailable or not found.
+     */
+    [[nodiscard]] std::optional<property_grid_handle> grid_for(window_handle panel) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_properties_get_grid || !panel)
+            return std::nullopt;
+
+        const std::uint64_t token = m_properties->ui_properties_get_grid(panel.value());
+        if (token == 0)
+            return std::nullopt;
+
+        return property_grid_handle(token);
+    }
+
+    /** @brief Append a string-valued property; all strings are consumed synchronously. */
+    [[nodiscard]] property_operation_result append_string(property_grid_handle grid, const char* label,
+                                                           const char* name, const char* value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_string || !grid || !label || !name || !value)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_string(grid.value(), label, name, value));
+    }
+
+    /** @brief Append a Boolean-valued property; true is passed as 1 and false as 0. */
+    [[nodiscard]] property_operation_result append_bool(property_grid_handle grid, const char* label,
+                                                        const char* name, bool value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_bool || !grid || !label || !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_bool(grid.value(), label, name, value ? 1 : 0));
+    }
+
+    /** @brief Append a signed 64-bit integer property; the host checks native-long range. */
+    [[nodiscard]] property_operation_result append_int(property_grid_handle grid, const char* label,
+                                                        const char* name, std::int64_t value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_int || !grid || !label || !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_int(grid.value(), label, name, value));
+    }
+
+    /** @brief Append a finite floating-point property; the host rejects non-finite values. */
+    [[nodiscard]] property_operation_result append_float(property_grid_handle grid, const char* label,
+                                                          const char* name, double value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_float || !grid || !label || !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_float(grid.value(), label, name, value));
+    }
+
+    /** @brief Set a string-valued property. */
+    [[nodiscard]] property_operation_result set_string(property_grid_handle grid, const char* name,
+                                                        const char* value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_string || !grid || !name || !value)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(m_properties->ui_property_grid_set_string(grid.value(), name, value));
+    }
+
+    /**
+     * @brief Copy a property's displayed value into a caller-owned UTF-8 buffer.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param name Property name.
+     * @param buffer Writable destination buffer; must not be null.
+     * @param capacity Buffer size including space for the terminating NUL; must be nonzero.
+     * @return applied on success (the host truncates to fit), or error on invalid
+     * arguments/handles. This operation does not use a zero/type-mismatch result.
+     */
+    [[nodiscard]] property_operation_result get_string(property_grid_handle grid, const char* name, char* buffer,
+                                                        std::uint32_t capacity) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_string || !grid || !name || !buffer || capacity == 0)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_get_string(grid.value(), name, buffer, capacity));
+    }
+
+    /** @brief Set an existing Boolean property; zero result means native type mismatch. */
+    [[nodiscard]] property_operation_result set_bool(property_grid_handle grid, const char* name,
+                                                      bool value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_bool || !grid || !name)
+            return property_operation_result::error;
+
+        return detail::map_typed_property_result(
+            m_properties->ui_property_grid_set_bool(grid.value(), name, value ? 1 : 0));
+    }
+
+    /** @brief Read a Boolean property without exposing output on type mismatch or error. */
+    [[nodiscard]] property_read_result<bool> get_bool(property_grid_handle grid, const char* name) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_bool || !grid || !name)
+            return {};
+
+        std::int32_t value{};
+        const std::int32_t result = m_properties->ui_property_grid_get_bool(grid.value(), name, &value);
+        const auto status = detail::map_typed_property_result(result);
+        return {status, status == property_operation_result::applied ? std::optional<bool>(value != 0) : std::nullopt};
+    }
+
+    /** @brief Set an existing signed 64-bit integer property; zero means type mismatch. */
+    [[nodiscard]] property_operation_result set_int(property_grid_handle grid, const char* name,
+                                                     std::int64_t value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_int || !grid || !name)
+            return property_operation_result::error;
+
+        return detail::map_typed_property_result(m_properties->ui_property_grid_set_int(grid.value(), name, value));
+    }
+
+    /** @brief Read an integer property; value is empty unless the native read succeeds. */
+    [[nodiscard]] property_read_result<std::int64_t> get_int(property_grid_handle grid, const char* name) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_int || !grid || !name)
+            return {};
+
+        std::int64_t value{};
+        const std::int32_t result = m_properties->ui_property_grid_get_int(grid.value(), name, &value);
+        const auto status = detail::map_typed_property_result(result);
+        return {status, status == property_operation_result::applied ? std::optional<std::int64_t>(value) : std::nullopt};
+    }
+
+    /** @brief Set an existing floating-point property; zero means type mismatch. */
+    [[nodiscard]] property_operation_result set_float(property_grid_handle grid, const char* name,
+                                                       double value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_set_float || !grid || !name)
+            return property_operation_result::error;
+
+        return detail::map_typed_property_result(m_properties->ui_property_grid_set_float(grid.value(), name, value));
+    }
+
+    /** @brief Read a floating-point property; value is empty unless the native read succeeds. */
+    [[nodiscard]] property_read_result<double> get_float(property_grid_handle grid, const char* name) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_float || !grid || !name)
+            return {};
+
+        double value{};
+        const std::int32_t result = m_properties->ui_property_grid_get_float(grid.value(), name, &value);
+        const auto status = detail::map_typed_property_result(result);
+        return {status, status == property_operation_result::applied ? std::optional<double>(value) : std::nullopt};
+    }
+
+    /**
+     * @brief Delete a property row by name.
+     *
+     * @return applied when deleted, not_applied when the valid name is absent,
+     * or error for invalid arguments/handles or host rejection.
+     */
+    [[nodiscard]] property_operation_result remove(property_grid_handle grid, const char* name) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_delete || !grid || !name)
+            return property_operation_result::error;
+
+        return detail::map_typed_property_result(m_properties->ui_property_grid_delete(grid.value(), name));
+    }
+
+    /** @brief Return a property's zero-based sibling index, or empty when absent/invalid. */
+    [[nodiscard]] std::optional<std::uint32_t> property_index(property_grid_handle grid, const char* name) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_get_property_index || !grid || !name)
+            return std::nullopt;
+
+        const std::int32_t index = m_properties->ui_property_grid_get_property_index(grid.value(), name);
+        if (index < 0)
+            return std::nullopt;
+
+        return static_cast<std::uint32_t>(index);
+    }
+
+    /**
+     * @brief Subscribe to a supported non-vetoable PropertyGrid notification.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param event_kind KUA_UI_PROPERTY_GRID_* event kind.
+     * @param callback Non-null callback invoked synchronously on the GUI thread.
+     * @param user_data Extension-owned context retained by the host until unbound
+     * or the owning grid/frame is destroyed; keep it alive across all callbacks.
+     * @return A token on success, or empty when unavailable, invalid or rejected.
+     *
+     * @details property_name is callback-scoped UTF-8 and must be copied if retained.
+     */
+    [[nodiscard]] std::optional<property_grid_event_binding_token> bind_event(
+        property_grid_handle grid, std::uint32_t event_kind, KUA_UiPropertyGridEventCallback callback,
+        void* user_data) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_bind_event || !grid || !callback)
+            return std::nullopt;
+
+        const std::uint64_t token =
+            m_properties->ui_property_grid_bind_event(grid.value(), event_kind, callback, user_data);
+        if (token == 0)
+            return std::nullopt;
+
+        return property_grid_event_binding_token(token);
+    }
+
+    /**
+     * @brief Subscribe to a vetoable pre-change callback.
+     *
+     * @param grid Live PropertyGrid token.
+     * @param callback Non-null callback invoked synchronously on the GUI thread.
+     * Return exactly 1 to accept the edit; every other value vetoes it.
+     * @param user_data Extension-owned context kept alive until unbound or the
+     * owning grid/frame is destroyed.
+     * @return A token on success, or empty when unavailable, invalid or rejected.
+     */
+    [[nodiscard]] std::optional<property_grid_event_binding_token>
+    bind_changing_event(property_grid_handle grid, KUA_UiPropertyGridChangingCallback callback,
+                        void* user_data) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_bind_changing_event || !grid || !callback)
+            return std::nullopt;
+
+        const std::uint64_t token =
+            m_properties->ui_property_grid_bind_changing_event(grid.value(), callback, user_data);
+        if (token == 0)
+            return std::nullopt;
+
+        return property_grid_event_binding_token(token);
+    }
+
+    /**
+     * @brief Explicitly remove a notification or changing-event subscription.
+     *
+     * @param binding Live token returned by bind_event() or bind_changing_event().
+     * @return applied on successful unbind; error for unavailable function,
+     * invalid/stale token or host rejection.
+     */
+    [[nodiscard]] property_operation_result unbind_event(property_grid_event_binding_token binding) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_unbind_event || !binding)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(m_properties->ui_property_grid_unbind_event(binding.value()));
+    }
+
+  private:
+    const KUA_PropertiesApi* m_properties{};
+};
+
+} // namespace kua
+
+#endif // KICAD_UNSTABLE_API_PROPERTIES_CLIENT_HPP
