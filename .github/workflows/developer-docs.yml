@@ -67,6 +67,9 @@ jobs:
           path: build/m.css
           persist-credentials: false
 
+      - name: Enable Doxygen Markdown pages in m.css
+        run: python tools/patch_mcss_markdown_pages.py build/m.css/documentation/doxygen.py
+
       - name: Install documentation dependencies
         run: python -m pip install -r docs/requirements.txt
 
@@ -96,6 +99,9 @@ jobs:
           grep -R -q "KUA_DEFINE_PLUGIN" "$site"
           test -s "$site/classkua_1_1borrowed__wx__window.html"
           grep -R -q "borrowed" "$site"
+          grep -R -q "KUA plugin developer documentation map" "$site"
+          grep -R -q "Minimal manifest" "$site"
+          grep -R -q "Native extension examples" "$site"
           find "$site" -maxdepth 1 -name 'searchdata*.js' -print -quit | grep -q .
 
       - name: Upload plugin developer documentation
