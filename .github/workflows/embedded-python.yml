@@ -45,19 +45,7 @@ jobs:
       - name: Install pinned clang-format
         run: python -m pip install --user --disable-pip-version-check clang-format==23.1.5
 
-      # Temporary diagnostic: emit canonical formatting for the AUI probe.
-      - name: Emit canonical clang-format output for AUI probe
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
-        shell: bash
-        run: |
-          format_bin="$(python -c 'import sysconfig; print(sysconfig.get_path("scripts", "posix_user"))')/clang-format"
-          "$format_bin" --version
-          "$format_bin" --style=file -i experiments/embedded-python/examples/action_inventory_python.cpp
-          "$format_bin" --style=file -i experiments/embedded-python/examples/sheet_paths_python.cpp
-          "$format_bin" --style=file -i experiments/embedded-python/src/subinterpreter_probe.cpp
-
       - name: Check formatting of changed C and C++ files
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
         env:
           KUA_FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '0000000000000000000000000000000000000000' }}
           KUA_FORMAT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -89,17 +77,6 @@ jobs:
 
       - name: Run multi-plugin interpreter tests
         run: ctest --test-dir build/embedded-python -C Release --output-on-failure
-
-      - name: Publish canonical AUI formatting preview
-        if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
-        uses: actions/upload-artifact@v4
-        with:
-          name: kua-aui-clang-format-preview
-          path: |
-            experiments/embedded-python/examples/action_inventory_python.cpp
-            experiments/embedded-python/examples/sheet_paths_python.cpp
-            experiments/embedded-python/src/subinterpreter_probe.cpp
-          if-no-files-found: error
 
       - name: Publish generated KUA Python SDK bindings and stubs
         if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'

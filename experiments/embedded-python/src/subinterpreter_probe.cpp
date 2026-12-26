@@ -377,9 +377,8 @@ void verify_example_plugins()
     require(action_surface == sheet_surface,
             "the two plugin subinterpreters expose different generated KUA SDK surfaces");
 
-    using sdk_aui_result =
-        std::tuple<bool, bool, std::uint64_t, bool, std::uint32_t, bool, std::uint64_t, bool, std::uint64_t,
-                   bool, bool>;
+    using sdk_aui_result = std::tuple<bool, bool, std::uint64_t, bool, std::uint32_t, bool, std::uint64_t, bool,
+                                      std::uint64_t, bool, bool>;
     const auto action_aui = runtime.call<sdk_aui_result>(kActionPluginId, "sdk_aui_operations");
     require(action_aui == sdk_aui_result{true, true, 9101, true, 2, true, 1101, true, 1102, false, false},
             "action-inventory Python AUI client did not preserve manager/count/pane tokens or invalid sentinels");

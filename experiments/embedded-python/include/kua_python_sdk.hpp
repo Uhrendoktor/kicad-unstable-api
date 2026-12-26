@@ -316,6 +316,8 @@ class WindowClient final
     const KUA_WindowsApi* m_api;
 };
 
+class AuiClient;
+
 /**
  * @brief Per-plugin Python facade over a process-lifetime KUA_HostApi table.
  *
@@ -372,8 +374,6 @@ class AuiManagerHandle final
     AuiManagerHandle() noexcept;
 
     AuiManagerHandle(const AuiManagerHandle&) = default;
-    AuiManagerHandle& operator=(const AuiManagerHandle&) = default;
-
     /** @brief Return the stored opaque manager token, including zero when empty. */
     std::uint64_t value() const noexcept;
 
