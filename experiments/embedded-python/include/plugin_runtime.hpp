@@ -1,6 +1,8 @@
 #ifndef KUA_EMBEDDED_PYTHON_PLUGIN_RUNTIME_HPP
 #define KUA_EMBEDDED_PYTHON_PLUGIN_RUNTIME_HPP
 
+#include <kicad_unstable_api/extension_api.h>
+
 /**
  * @file plugin_runtime.hpp
  * @brief Experimental process-wide CPython host with one subinterpreter per native KUA plugin.
@@ -116,7 +118,20 @@ class plugin_runtime final
      * export KUA_GetExtension, has a different extension ID, is missing the
      * Python entry point, or its Python module reports a different plugin ID.
      */
-    void load_plugin(std::string extension_id, std::string python_module, const std::filesystem::path& native_module);
+    void load_plugin(std::string extension_id,
+                     std::string python_module,
+                     const std::filesystem::path& native_module,
+                     const KUA_HostApi* host_api = nullptr);
+
+    /**
+     * @brief Publish a copied editor lifecycle snapshot into one plugin's Python SDK module.
+     *
+     * @details The context is copied; its KUA window token remains owner-scoped
+     * and is validated by each native operation. Call on the host/GUI thread
+     * after the editor frame is ready. Python receives an immutable
+     * kua.EditorContext value in that plugin's own subinterpreter.
+     */
+    void set_editor_context(const std::string& extension_id, const KUA_EditorContext& context);
 
     /**
      * @brief Execute a callback with the plugin's Python module in its interpreter.
