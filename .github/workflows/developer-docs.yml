@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: plugin-developer-docs-${{ github.ref }}
+  group: plugin-developer-docs-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -59,18 +59,15 @@ jobs:
           doxygen --version
           dot -V
 
-      - name: Check out pinned m.css renderer
+      - name: Check out pinned Doxygen Awesome theme
         uses: actions/checkout@v4
         with:
-          repository: mosra/m.css
-          ref: 0a460a7a9973a41db48f735e7b49e4da9a876325
-          path: build/m.css
+          repository: jothepro/doxygen-awesome-css
+          ref: 46483f1e5a70ffb9ecd3b82d0a1cd1b24edf13da
+          path: build/doxygen-awesome-css
           persist-credentials: false
 
-      - name: Enable Doxygen Markdown pages in m.css
-        run: python tools/patch_mcss_markdown_pages.py build/m.css/documentation/doxygen.py
-
-      - name: Install documentation dependencies
+      - name: Install API documentation validator dependencies
         run: python -m pip install -r docs/requirements.txt
 
       - name: Validate public C and C++ API documentation contracts
@@ -78,31 +75,34 @@ jobs:
           python tools/validate_public_api_docs.py
           PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
 
-      - name: Generate the m.css documentation site
-        run: python build/m.css/documentation/doxygen.py docs/mcss.conf.py --debug
+      - name: Generate the Doxygen developer site
+        run: doxygen docs/Doxyfile
 
-      - name: Verify generated developer site pages and symbol search
+      - name: Verify Rustdoc-style type, member, relationship and guide pages
         shell: bash
         run: |
           set -euo pipefail
-          set -x
           site="build/plugin-docs/html"
-          echo "Generated site files:"
-          find build/plugin-docs -maxdepth 3 -type f -printf '%P\n' | sort | head -n 120
           test -s "$site/index.html"
-          test -s "$site/pages.html"
+          test -s "$site/modules.html"
+          test -s "$site/annotated.html"
+          test -s "$site/hierarchy.html"
+          test -s "$site/functions.html"
           test -s "$site/files.html"
-          test -s "$site/extension__api_8h.html"
-          test -s "$site/plugin__metadata_8h.html"
-          test -s "$site/kua_8hpp.html"
-          grep -R -q "ui_selection_observe" "$site"
-          grep -R -q "KUA_DEFINE_PLUGIN" "$site"
+          test -s "$site/examples.html"
+          test -s "$site/structKUA__HostApi.html"
+          test -s "$site/structKUA__EditorApi.html"
+          test -s "$site/structKUA__WindowsApi.html"
           test -s "$site/classkua_1_1borrowed__wx__window.html"
-          grep -R -q "borrowed" "$site"
-          grep -R -q "KUA plugin developer documentation map" "$site"
+          test -s "$site/doxygen-awesome.css"
+          test -s "$site/doxygen-awesome-sidebar-only.css"
+          grep -q "KUA_EditorApi" "$site/structKUA__HostApi.html"
+          grep -q "ui_selection_observe" "$site/structKUA__EditorApi.html"
+          grep -q "ui_window_get_native_window" "$site/structKUA__WindowsApi.html"
+          grep -R -q "KUA plugin developer documentation" "$site"
           grep -R -q "Minimal manifest" "$site"
-          grep -R -q "Native extension examples" "$site"
-          find "$site" -maxdepth 1 -name 'searchdata*.js' -print -quit | grep -q .
+          grep -R -q "Selection identity inspector" "$site"
+          test -s "$site/search/search.js"
 
       - name: Upload plugin developer documentation
         uses: actions/upload-artifact@v4
