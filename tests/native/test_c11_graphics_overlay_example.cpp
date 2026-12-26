@@ -23,20 +23,17 @@ void* g_window_callback_data = nullptr;
 bool g_bad_call = false;
 bool g_fail_style = false;
 
-#define CHECK(condition)                                                                                                \
-    do {                                                                                                                \
-        if (!(condition)) {                                                                                             \
+#define CHECK(condition)                                                                                               \
+    do {                                                                                                               \
+        if (!(condition)) {                                                                                            \
             std::fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                      \
-            return __LINE__;                                                                                            \
-        }                                                                                                               \
+            return __LINE__;                                                                                           \
+        }                                                                                                              \
     } while (false)
 
 void record(const char* name) { g_calls.emplace_back(name); }
 
-bool near(double actual, double expected)
-{
-    return std::fabs(actual - expected) < 1e-9;
-}
+bool near(double actual, double expected) { return std::fabs(actual - expected) < 1e-9; }
 
 void expect(bool condition)
 {
@@ -50,10 +47,7 @@ size_t first_call(const char* name)
     return found == g_calls.end() ? g_calls.size() : static_cast<size_t>(found - g_calls.begin());
 }
 
-int32_t count_call(const char* name)
-{
-    return static_cast<int32_t>(std::count(g_calls.begin(), g_calls.end(), name));
-}
+int32_t count_call(const char* name) { return static_cast<int32_t>(std::count(g_calls.begin(), g_calls.end(), name)); }
 
 void reset_scenario()
 {
@@ -253,8 +247,8 @@ int32_t view_get_viewport(uint64_t editor_frame, double* left, double* top, doub
     record("ui_view_get_viewport");
     expect(editor_frame == kEditorFrame && left && top && right && bottom);
     expect(left != top && left != right && left != bottom && top != right && top != bottom && right != bottom);
-    if (!left || !top || !right || !bottom || left == top || left == right || left == bottom ||
-        top == right || top == bottom || right == bottom)
+    if (!left || !top || !right || !bottom || left == top || left == right || left == bottom || top == right ||
+        top == bottom || right == bottom)
         return -1;
     *left = 0.0;
     *top = 0.0;
