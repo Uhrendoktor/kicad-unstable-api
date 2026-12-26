@@ -1,3 +1,5 @@
+@page documentation_map Documentation map
+
 # Documentation map
 
 This page is the entry point for the KUA documentation. It routes readers to the
