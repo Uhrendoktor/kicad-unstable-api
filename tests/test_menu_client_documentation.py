@@ -69,7 +69,7 @@ class MenuClientDocumentationTests(unittest.TestCase):
         page = source.split("@page kua_cpp_menu_client", 1)[1]
         self.assertIn("caller-owned", page)
         self.assertIn("truncates to fit", page)
-        self.assertIn("no length-query form", page)
+        self.assertIn("do not provide a length-query form", page)
 
         label = self._doxygen_comment_before(source, "menu_operation_result get_item_label(")
         self.assertIn("@param buffer ", label)
