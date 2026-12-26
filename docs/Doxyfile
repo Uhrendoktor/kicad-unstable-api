@@ -26,9 +26,10 @@ INPUT                  = include/kicad_unstable_api/extension_api.h \
                          examples \
                          src/kiface_proxy.cpp \
                          src/extension_runtime.cpp \
+                         build/docs/python-sdk-generated/kua.pyi \
                          build/plugin-api-fields.dox
 INPUT_ENCODING         = UTF-8
-FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.py *.dox
+FILE_PATTERNS          = *.h *.hpp *.c *.cpp *.py *.pyi *.dox
 RECURSIVE              = YES
 EXCLUDE_PATTERNS       = */.git/*
 
@@ -36,7 +37,7 @@ EXAMPLE_PATH           = .
 EXAMPLE_RECURSIVE      = YES
 EXAMPLE_PATTERNS       = *.c *.cpp *.h *.hpp
 
-EXTENSION_MAPPING      = h=C hpp=C++
+EXTENSION_MAPPING      = h=C hpp=C++ py=Python pyi=Python
 MARKDOWN_SUPPORT       = YES
 AUTOLINK_SUPPORT       = YES
 

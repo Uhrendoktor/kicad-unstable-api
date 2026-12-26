@@ -1,0 +1,89 @@
+name: Embedded CPython runtime experiment
+
+on:
+  push:
+    branches:
+      - "main"
+      - "feat/embedded-cpython-prototype-20261226"
+      - "feat/python-sdk-bindings-prototype-20261226"
+    paths:
+      - ".github/workflows/embedded-python.yml"
+      - "cmake/KuaExtension.cmake"
+      - "cmake/KuaPythonExtensions.cmake"
+      - "examples/c/action-inventory/**"
+      - "examples/c/schematic-sheet-paths/**"
+      - "experiments/embedded-python/**"
+  pull_request:
+    paths:
+      - ".github/workflows/embedded-python.yml"
+      - "cmake/KuaExtension.cmake"
+      - "cmake/KuaPythonExtensions.cmake"
+      - "examples/c/action-inventory/**"
+      - "examples/c/schematic-sheet-paths/**"
+      - "experiments/embedded-python/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: CPython ${{ matrix.python-version }} / pybind11 3.1.0 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - name: Check out KUA
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install pinned clang-format
+        run: python -m pip install --user --disable-pip-version-check clang-format==23.1.5
+
+      - name: Check formatting of changed C and C++ files
+        env:
+          KUA_FORMAT_BASE: ${{ github.event.pull_request.base.sha || github.event.before || '0000000000000000000000000000000000000000' }}
+          KUA_FORMAT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python tools/check_clang_format.py
+
+      - name: Set up CPython
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install pinned Python SDK generator
+        run: python -m pip install --disable-pip-version-check -r experiments/embedded-python/requirements-codegen.txt
+
+      - name: Show toolchain
+        run: |
+          python --version
+          cmake --version
+          c++ --version
+
+      - name: Configure embedded runtime and dual-entry-point examples
+        shell: bash
+        run: |
+          cmake -S experiments/embedded-python -B build/embedded-python \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPython3_EXECUTABLE="$(command -v python)"
+
+      - name: Build runtime and example plugins
+        run: cmake --build build/embedded-python --config Release --parallel 2
+
+      - name: Run multi-plugin interpreter tests
+        run: ctest --test-dir build/embedded-python -C Release --output-on-failure
+
+      - name: Publish generated KUA Python SDK bindings and stubs
+        if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kua-python-sdk-generated-api
+          path: |
+            build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
+            build/embedded-python/generated/kua.pyi
+          if-no-files-found: error
