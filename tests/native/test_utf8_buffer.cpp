@@ -229,7 +229,6 @@ void test_utf8_truncation_never_splits_code_points()
           "length writer must preserve a complete four-byte code point when it fits");
 }
 
-
 size_t expected_utf8_prefix_size(const std::vector<size_t>& boundaries, size_t maximum_bytes)
 {
     size_t expected = 0;
@@ -245,15 +244,11 @@ void test_deterministic_utf8_prefix_properties()
 {
     // Build a reproducible UTF-8 corpus containing 1-, 2-, 3- and 4-byte
     // code points in a varied order. The helper's contract assumes valid UTF-8.
-    static constexpr const char* two_byte_code_points[] = {
-        "\xC2\xA2", "\xC3\xA9", "\xCE\xBB", "\xD0\xB6"
-    };
-    static constexpr const char* three_byte_code_points[] = {
-        "\xE2\x82\xAC", "\xE4\xB8\xAD", "\xE2\x9C\x93", "\xE3\x81\x82"
-    };
-    static constexpr const char* four_byte_code_points[] = {
-        "\xF0\x9F\x8C\x8D", "\xF0\x9F\x98\x80", "\xF0\x9F\xA7\xAA", "\xF0\x9F\x92\xBB"
-    };
+    static constexpr const char* two_byte_code_points[] = {"\xC2\xA2", "\xC3\xA9", "\xCE\xBB", "\xD0\xB6"};
+    static constexpr const char* three_byte_code_points[] = {"\xE2\x82\xAC", "\xE4\xB8\xAD", "\xE2\x9C\x93",
+                                                             "\xE3\x81\x82"};
+    static constexpr const char* four_byte_code_points[] = {"\xF0\x9F\x8C\x8D", "\xF0\x9F\x98\x80", "\xF0\x9F\xA7\xAA",
+                                                            "\xF0\x9F\x92\xBB"};
 
     std::string source;
     std::vector<size_t> code_point_boundaries;
@@ -319,8 +314,7 @@ void test_deterministic_utf8_prefix_properties()
 
         std::vector<char> exact(capacity + 3, sentinel);
         const bool expected_exact_success = capacity > 0 && source.size() < capacity;
-        const bool exact_success =
-            write_string_exact(source, exact.data(), static_cast<std::uint32_t>(capacity));
+        const bool exact_success = write_string_exact(source, exact.data(), static_cast<std::uint32_t>(capacity));
         check(exact_success == expected_exact_success,
               "exact writer success must depend on complete payload plus terminator fitting");
         if (expected_exact_success) {
