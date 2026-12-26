@@ -134,7 +134,7 @@ jobs:
           grep -q "KUA_GraphicsApi" "$site/structKUA__HostApi.html"
           grep -q "KUA_WindowsApi" "$site/classkua_1_1borrowed__wx__window.html"
           grep -q "canvas_client" "$site/canvas__client_8hpp.html"
-          grep -R -q "C++ geometric GAL candidate client" "$site"
+          grep -q "ui_canvas_query_unique_item_candidate" "$site/canvas__client_8hpp.html"
 
       - name: Upload generated developer documentation
         if: always()
