@@ -18,10 +18,12 @@ All methods remain subject to the KUA GUI-thread and editor-context rules. The c
 | --- | --- | --- |
 | `create_overlay(frame)` | `overlay_create` | Returns an optional editor-scoped overlay token. |
 | `destroy_overlay/clear_overlay` | `overlay_destroy/overlay_clear` | Explicit release or geometry clear. |
-| `set_style/line/circle/rectangle` | `overlay_set_style/overlay_line/overlay_circle/overlay_rectangle` | Validates finite coordinates, normalized RGBA channels and non-negative dimensions before forwarding. |
+| `set_style/line/circle/rectangle/segment/arc` | `overlay_set_style/overlay_line/overlay_circle/overlay_rectangle/overlay_segment/overlay_arc` | Validates finite coordinates, normalized RGBA channels and non-negative dimensions/angles before forwarding. Segment width and circle/arc radius use IU; arc angles use degrees. |
+| `polygon(points)` / `polyline(points)` | `overlay_polygon/overlay_polyline` | Copies typed `world_point` values into a synchronous interleaved coordinate array; polygon accepts 3–4096 points and polyline 2–4096 points. |
 | `view_to_world/view_to_screen` | `ui_view_to_world/ui_view_to_screen` | Returns an optional copied point; no native pointer or output buffer escapes. |
 | `view_scale/view_center/screen_size/viewport` | `ui_view_get_*` | Returns optional copied view state. Zero screen dimensions remain valid. |
 | `refresh/set_view_scale/set_view_center/fit_bounds` | `ui_view_*` | Performs native view operations on the GUI thread. Bounds use IU and margin fraction is in `[0,0.5)`. |
+| `set_layer_visible/set_layer_display_only` | `ui_view_set_layer_visible/ui_view_set_layer_display_only` | Set a native GAL layer ID; these are not AUI docking layer indices. |
 
 `graphics_operation_result` maps native `1` to `applied` and every other result to `error`; these members document no zero/`not_applied` outcome. Getter/transform methods use `std::optional` and only return values after the host reports success and the wrapper validates the copied result.
 
