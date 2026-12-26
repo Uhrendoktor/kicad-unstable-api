@@ -33,6 +33,7 @@ int main()
     UiHandleRegistry registry;
     wxWindow window;
     wxWindow owner_window;
+    wxWindow competing_owner_window;
     wxWindow replacement_window;
     wxSizer sizer;
     FrameTag frame;
@@ -56,6 +57,14 @@ int main()
     entry = registry.find(window_handle, UiHandleKind::Window);
     check(entry != nullptr && entry->frame == &frame && entry->owner_window == &owner_window,
           "duplicate registration must preserve established frame identity and backfill a missing owner");
+
+    const std::uint64_t conflicting_owner_duplicate =
+        registry.register_handle(&window, UiHandleKind::Window, &other_frame, &competing_owner_window);
+    check(conflicting_owner_duplicate == window_handle,
+          "duplicate registration with a different owner must keep the original token");
+    entry = registry.find(window_handle, UiHandleKind::Window);
+    check(entry != nullptr && entry->frame == &frame && entry->owner_window == &owner_window,
+          "duplicate registration must not replace an established frame or owner window");
 
     const std::uint64_t same_pointer_different_kind =
         registry.register_handle(&window, UiHandleKind::Menu, &frame, &owner_window);
