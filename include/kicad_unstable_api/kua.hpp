@@ -39,7 +39,6 @@ namespace kua
 {
 
 /**
- * @class kua::borrowed_wx_window
  * @brief Non-owning reference to an editor-owned wxWindow identified by a KUA handle.
  *
  * @details This wrapper stores the KUA window token, not a native pointer.
