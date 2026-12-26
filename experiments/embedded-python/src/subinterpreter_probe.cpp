@@ -55,33 +55,51 @@ void verify_example_plugins()
 
     // Confirm each Python extension module is the same dual-entry-point binary
     // whose KUA_GetExtension descriptor was loaded first by the native loader.
-    require(runtime.call_string(kActionPluginId, "plugin_id") == kActionPluginId,
+    require(runtime.call<std::string>(kActionPluginId, "plugin_id") == kActionPluginId,
             "action-inventory example reported a different extension identity");
-    require(runtime.call_string(kSheetPluginId, "plugin_id") == kSheetPluginId,
+    require(runtime.call<std::string>(kSheetPluginId, "plugin_id") == kSheetPluginId,
             "schematic-sheet-paths example reported a different extension identity");
 
-    require(runtime.call_string(kActionPluginId, "native_api_family") == "native action descriptors",
+    require(runtime.call<std::string>(kActionPluginId, "native_api_family") == "native action descriptors",
             "action-inventory example module returned the wrong KUA API family");
-    require(runtime.call_string(kSheetPluginId, "native_api_family") == "schematic sheet-instance paths",
+    require(runtime.call<std::string>(kSheetPluginId, "native_api_family") == "schematic sheet-instance paths",
             "schematic-sheet-paths example module returned the wrong KUA API family");
 
-    require(runtime.call_integer(kActionPluginId, "native_operation", 5) == 22,
+    require(runtime.call<std::int64_t>(kActionPluginId, "native_operation", 5, 17) == 22,
             "action-inventory example native operation returned an incorrect result");
-    require(runtime.call_integer(kSheetPluginId, "native_operation", 5) == 15,
+    require(runtime.call<std::int64_t>(kSheetPluginId, "native_operation", 5, 3) == 15,
             "schematic-sheet-paths example native operation returned an incorrect result");
+
+    require(runtime.call<std::string>(kActionPluginId, "format_value", "action", 7) == "action:7",
+            "action-inventory module did not convert C++ string and integer arguments");
+    require(runtime.call<std::string>(kSheetPluginId, "format_value", "sheet", 9) == "sheet:9",
+            "schematic-sheet-paths module did not convert C++ string and integer arguments");
+
+    const std::string scoped_family = runtime.with_interpreter(kSheetPluginId, [](pybind11::module_& module) {
+        return module.attr("native_api_family")().cast<std::string>();
+    });
+    require(scoped_family == "schematic sheet-instance paths",
+            "with_interpreter did not expose the selected plugin module in its scope");
+
+    // A void invocation is useful for setters and lifecycle operations; its
+    // Python return object is discarded while the correct interpreter is active.
+    runtime.call<void>(kActionPluginId, "set_counter", 7);
+    require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == 8,
+            "void invocation did not execute a Python setter");
+    runtime.call<void>(kActionPluginId, "set_counter", 2);
 
     // The function object and its captured state are created separately by
     // PYBIND11_MODULE in each subinterpreter. They must not be shared.
-    require(runtime.call_integer(kActionPluginId, "next_counter") == 1,
+    require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == 1,
             "action-inventory example did not start with its own module counter");
-    require(runtime.call_integer(kSheetPluginId, "next_counter") == 1,
+    require(runtime.call<std::int64_t>(kSheetPluginId, "next_counter") == 1,
             "schematic-sheet-paths example did not start with its own module counter");
-    require(runtime.call_integer(kActionPluginId, "next_counter") == 2,
+    require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == 2,
             "action-inventory module state did not persist within its interpreter");
 
     bool python_exception_contained = false;
     try {
-        (void)runtime.call_integer(kSheetPluginId, "raise_error");
+        (void)runtime.call<std::int64_t>(kSheetPluginId, "raise_error");
     } catch (const std::runtime_error& error) {
         python_exception_contained =
             std::string(error.what()).find("expected schematic-sheet-paths example exception") != std::string::npos;
@@ -97,7 +115,7 @@ void verify_example_plugins()
         run_worker(
             [&] {
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
-                    const auto value = runtime.call_integer(kActionPluginId, "next_counter");
+                    const auto value = runtime.call<std::int64_t>(kActionPluginId, "next_counter");
                     if (value != static_cast<std::int64_t>(i + 3))
                         throw std::runtime_error("action-inventory interpreter counter was not sequential");
                 }
@@ -108,7 +126,7 @@ void verify_example_plugins()
         run_worker(
             [&] {
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
-                    const auto value = runtime.call_integer(kSheetPluginId, "next_counter");
+                    const auto value = runtime.call<std::int64_t>(kSheetPluginId, "next_counter");
                     if (value != static_cast<std::int64_t>(i + 2))
                         throw std::runtime_error("schematic-sheet-paths interpreter counter was not sequential");
                 }
@@ -121,9 +139,9 @@ void verify_example_plugins()
 
     require(failures.load(std::memory_order_relaxed) == 0,
             "concurrent native worker calls failed or crossed plugin interpreter state");
-    require(runtime.call_integer(kActionPluginId, "next_counter") == kCallsPerPlugin + 3,
+    require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == kCallsPerPlugin + 3,
             "action-inventory final interpreter counter is incorrect");
-    require(runtime.call_integer(kSheetPluginId, "next_counter") == kCallsPerPlugin + 2,
+    require(runtime.call<std::int64_t>(kSheetPluginId, "next_counter") == kCallsPerPlugin + 2,
             "schematic-sheet-paths final interpreter counter is incorrect");
 
     runtime.unload_plugin(kSheetPluginId);
