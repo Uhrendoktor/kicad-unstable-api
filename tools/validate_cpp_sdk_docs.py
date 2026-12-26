@@ -28,15 +28,15 @@ from tools.validate_public_api_docs import (
 
 MANIFEST_PATH = Path("docs/api/cpp-sdk-contract-manifest.json")
 PUBLIC_MEMBER_PATTERN = re.compile(
-    r"(?m)^\\s*(?:(?:\\[\\[nodiscard\\]\\]\\s*)?(?:explicit\\s+)?"
-    r"[A-Za-z_][\\w:<>*& ]*\\s+)?"
-    r"(?:[A-Za-z_]\\w*|operator\\s+bool)\\s*\\([^;{}]*\\)"
-    r"\\s*(?:const\\s*)?(?:noexcept)?\\s*(?:\\{|;)"
+    r"(?m)^\s*(?:(?:\[\[nodiscard\]\]\s*)?(?:explicit\s+)?"
+    r"[A-Za-z_][\w:<>*& ]*\s+)?"
+    r"(?:[A-Za-z_]\w*|operator\s+bool)\s*\([^;{}]*\)"
+    r"\s*(?:const\s*)?(?:noexcept)?\s*(?:\{|;)"
 )
-CLASS_PATTERN = re.compile(r"(?m)^\\s*(?:class|struct)\\s+[A-Za-z_]\\w*(?:\\s+final)?\\s*\\{")
+CLASS_PATTERN = re.compile(r"(?m)^\s*(?:class|struct)\s+[A-Za-z_]\w*(?:\s+final)?\s*\{")
 FREE_FUNCTION_PATTERN = re.compile(
-    r"(?m)^\\s*\\[\\[nodiscard\\]\\]\\s+inline\\s+[A-Za-z_]\\w*"
-    r"\\s+[A-Za-z_]\\w*\\s*\\("
+    r"(?m)^\s*\[\[nodiscard\]\]\s+inline\s+[A-Za-z_]\w*"
+    r"\s+[A-Za-z_]\w*\s*\("
 )
 
 
@@ -116,7 +116,7 @@ def validate_cpp_sdk_docs(root: Path) -> int:
                 f"{name}: manifest signature must match exactly once, found {len(matches)}"
             )
 
-        declaration_line = parser_source.count("\\n", 0, matches[0].start()) + 1
+        declaration_line = parser_source.count("\n", 0, matches[0].start()) + 1
         comment = _comment_before_declaration(
             source,
             offsets,
