@@ -158,6 +158,106 @@ class window_client final
         return detail::map_window_operation_result(m_windows->ui_window_set_text(window.value(), text));
     }
 
+    /**
+     * @brief Enable or disable a native window.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @param enabled True to enable the window; false to disable it.
+     * @return applied when the host returns 1; error when the capability/function/handle is invalid or the host rejects
+     * the call. The native operation uses 1/-1 and does not use 0.
+     * @details This forwards to wxWindow::Enable through the host's existing ABI operation; the client does not queue
+     * calls or change the GUI-thread requirement.
+     * @see KUA_WindowsApi::ui_window_enable
+     */
+    [[nodiscard]] window_operation_result enable(window_handle window, bool enabled) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_enable || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_enable(window.value(), enabled ? 1 : 0) == 1 ? window_operation_result::applied
+                                                                                 : window_operation_result::error;
+    }
+
+    /**
+     * @brief Raise a native window above its siblings.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @return applied when the host returns 1; error when the capability/function/handle is invalid or the host rejects
+     * the call. The native operation uses 1/-1 and does not use 0.
+     * @details This forwards to the host's existing raise operation and remains subject to GUI-thread validation.
+     * @see KUA_WindowsApi::ui_window_raise
+     */
+    [[nodiscard]] window_operation_result raise(window_handle window) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_raise || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_raise(window.value()) == 1 ? window_operation_result::applied
+                                                               : window_operation_result::error;
+    }
+
+    /**
+     * @brief Request keyboard focus for a native window.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @return applied when the host returns 1; error when the capability/function/handle is invalid or the host rejects
+     * the call. The native operation uses 1/-1 and does not use 0.
+     * @details This forwards the existing KUA focus operation. It does not activate a different editor or bypass the
+     * host's editor-context checks. The host still enforces its GUI-thread requirement.
+     * @see KUA_WindowsApi::ui_window_set_focus
+     */
+    [[nodiscard]] window_operation_result set_focus(window_handle window) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_set_focus || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_set_focus(window.value()) == 1 ? window_operation_result::applied
+                                                                   : window_operation_result::error;
+    }
+
+    /**
+     * @brief Set a native window's size in screen pixels.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @param width Non-negative width in screen pixels; the host rejects negative dimensions.
+     * @param height Non-negative height in screen pixels; the host rejects negative dimensions.
+     * @return applied when the host returns 1; error for an unavailable operation, invalid handle/dimensions or any
+     * rejected/ unexpected status. This native operation uses 1/-1 and does not use 0.
+     * @details Dimensions are forwarded unchanged; native sizing and GUI-thread policy remain host-owned.
+     * @see KUA_WindowsApi::ui_window_set_size
+     */
+    [[nodiscard]] window_operation_result set_size(window_handle window, std::int32_t width,
+                                                   std::int32_t height) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_set_size || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_set_size(window.value(), width, height) == 1 ? window_operation_result::applied
+                                                                                 : window_operation_result::error;
+    }
+
+    /**
+     * @brief Move a native window within its parent's coordinate system.
+     *
+     * @param window Live editor-scoped KUA window handle.
+     * @param x X position in the parent's coordinate system, in screen pixels.
+     * @param y Y position in the parent's coordinate system, in screen pixels.
+     * @return applied when the host returns 1; error when the operation is unavailable or the host rejects the call.
+     * This native operation uses 1/-1 and does not use 0.
+     * @details Position values are forwarded unchanged; native coordinate interpretation and GUI-thread policy remain
+     * host-owned.
+     * @see KUA_WindowsApi::ui_window_set_position
+     */
+    [[nodiscard]] window_operation_result set_position(window_handle window, std::int32_t x,
+                                                       std::int32_t y) const noexcept
+    {
+        if (!m_windows || !m_windows->ui_window_set_position || !window)
+            return window_operation_result::error;
+
+        return m_windows->ui_window_set_position(window.value(), x, y) == 1 ? window_operation_result::applied
+                                                                            : window_operation_result::error;
+    }
+
   private:
     const KUA_WindowsApi* m_windows{};
 };
