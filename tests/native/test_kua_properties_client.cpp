@@ -30,6 +30,7 @@ std::int32_t g_index_result{0};
 std::int32_t g_bind_event_calls{};
 std::int32_t g_bind_changing_calls{};
 std::int32_t g_unbind_calls{};
+std::int32_t g_unbind_result{1};
 std::int32_t g_panel_calls{};
 std::int32_t g_grid_calls{};
 
@@ -183,7 +184,7 @@ std::int32_t fake_unbind_event(std::uint64_t binding)
 {
     ++g_unbind_calls;
     g_last_binding = binding;
-    return 1;
+    return g_unbind_result;
 }
 
 std::uint64_t fake_bind_changing(std::uint64_t grid, KUA_UiPropertyGridChangingCallback callback, void* user_data)
@@ -291,6 +292,20 @@ int main()
         client.get_string(*grid, "Name", text, 0) != property_operation_result::error)
         return 16;
 
+    // These C ABI members document only success 1 and failure -1; zero is unexpected.
+    g_result = 0;
+    if (client.append_string(*grid, "Text", "Name", "Value") != property_operation_result::error ||
+        client.append_bool(*grid, "Enabled", "enabled", true) != property_operation_result::error ||
+        client.append_int(*grid, "Count", "count", 7) != property_operation_result::error ||
+        client.append_float(*grid, "Rate", "rate", 2.5) != property_operation_result::error ||
+        client.set_string(*grid, "Name", "Changed") != property_operation_result::error)
+        return 35;
+    g_result = 1;
+    g_string_result = 0;
+    if (client.get_string(*grid, "Name", text, sizeof(text)) != property_operation_result::error)
+        return 36;
+    g_string_result = 1;
+
     g_bool_result = 1;
     const auto bool_value = client.get_bool(*grid, "enabled");
     if (bool_value.status != property_operation_result::applied || !bool_value.value || !*bool_value.value)
@@ -370,8 +385,12 @@ int main()
     if (client.unbind_event(property_grid_event_binding_token{}) != property_operation_result::error ||
         g_unbind_calls != 0)
         return 32;
+    g_unbind_result = 0;
+    if (client.unbind_event(*event_binding) != property_operation_result::error || g_unbind_calls != 1)
+        return 37;
+    g_unbind_result = 1;
     if (client.unbind_event(*event_binding) != property_operation_result::applied ||
-        client.unbind_event(*changing_binding) != property_operation_result::applied || g_unbind_calls != 2)
+        client.unbind_event(*changing_binding) != property_operation_result::applied || g_unbind_calls != 3)
         return 33;
 
     host.abi_version = 0;
