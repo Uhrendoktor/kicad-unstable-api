@@ -18,11 +18,7 @@ from pathlib import Path
 from ._plugin_process import HostProcessSet, _host_is_alive, verify_kicad_process
 from ._plugin_types import PluginInstallError
 from ._plugin_linux_window_control import (
-    _filter_linux_transient_windows,
-    _linux_hyprland_windows_by_pid,
-    _linux_sway_windows_by_pid,
     _linux_wayland_window_inventory,
-    _linux_wdotool_windows_by_pid,
     _linux_windows_by_pid,
     _request_linux_wayland_close,
 )
