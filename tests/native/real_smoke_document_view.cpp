@@ -209,7 +209,6 @@ bool build_native_schematic_paths(SCHEMATIC* schematic, const std::string& docum
 } // namespace
 #endif
 
-
 bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* context, uint64_t editor_frame)
 {
     if (!state.host || !state.host->editor || !context || !editor_frame)

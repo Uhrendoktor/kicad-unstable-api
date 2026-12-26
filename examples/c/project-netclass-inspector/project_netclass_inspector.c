@@ -30,8 +30,7 @@ static void inspect_project_net_classes(uint64_t editor_frame)
     for (uint32_t index = 0; index < (uint32_t)count; ++index) {
         char name[KUA_NET_CLASS_NAME_CAPACITY];
         KUA_NetClassProperties properties;
-        const int32_t required =
-            g_host->editor->ui_project_get_net_class_name(editor_frame, index, NULL, 0);
+        const int32_t required = g_host->editor->ui_project_get_net_class_name(editor_frame, index, NULL, 0);
 
         if (required < 0 || (uint32_t)required >= sizeof(name)) {
             (void)snprintf(message, sizeof(message), "project-netclasses: index=%u name query failed",
@@ -51,8 +50,7 @@ static void inspect_project_net_classes(uint64_t editor_frame)
         }
 
         memset(&properties, 0, sizeof(properties));
-        const int32_t result =
-            g_host->editor->ui_project_get_net_class_properties(editor_frame, index, &properties);
+        const int32_t result = g_host->editor->ui_project_get_net_class_properties(editor_frame, index, &properties);
         if (result != 1) {
             (void)snprintf(message, sizeof(message), "project-netclasses: index=%u properties failed",
                            (unsigned int)index);
@@ -74,8 +72,8 @@ static void inspect_project_net_classes(uint64_t editor_frame)
 
 static int initialize(const KUA_HostApi* host)
 {
-    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 || host->core == NULL ||
-        host->core->log == NULL || host->editor == NULL || host->editor->ui_project_get_net_class_count == NULL ||
+    if (host == NULL || host->abi_version != KUA_EXTENSION_ABI_V1 || host->core == NULL || host->core->log == NULL ||
+        host->editor == NULL || host->editor->ui_project_get_net_class_count == NULL ||
         host->editor->ui_project_get_net_class_name == NULL ||
         host->editor->ui_project_get_net_class_properties == NULL)
         return 0;
