@@ -177,8 +177,7 @@ void test_utf8_truncation_never_splits_code_points()
           "length writer must retain the full byte count when no four-byte code point fits");
     check(with_length_four_byte[0] == '\0', "length writer must not emit a partial four-byte code point");
     std::array<char, 5> full_four_byte{'#', '#', '#', '#', '#'};
-    write_utf8_truncated(four_byte_value, full_four_byte.data(),
-                         static_cast<std::uint32_t>(full_four_byte.size()));
+    write_utf8_truncated(four_byte_value, full_four_byte.data(), static_cast<std::uint32_t>(full_four_byte.size()));
     check(static_cast<unsigned char>(full_four_byte[0]) == 0xF0 &&
               static_cast<unsigned char>(full_four_byte[1]) == 0x9F &&
               static_cast<unsigned char>(full_four_byte[2]) == 0x8C &&
