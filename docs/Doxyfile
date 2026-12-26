@@ -17,9 +17,10 @@ INPUT                  = index.md \
                          examples \
                          include/kicad_unstable_api/extension_api.h \
                          include/kicad_unstable_api/plugin_metadata.h \
-                         include/kicad_unstable_api/kua.hpp
+                         include/kicad_unstable_api/kua.hpp \
+                         build/plugin-api-fields.dox
 INPUT_ENCODING         = UTF-8
-FILE_PATTERNS          = *.md *.h *.hpp
+FILE_PATTERNS          = *.md *.h *.hpp *.dox
 RECURSIVE              = YES
 EXAMPLE_PATH           = .
 EXAMPLE_RECURSIVE      = YES
