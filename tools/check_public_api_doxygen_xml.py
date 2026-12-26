@@ -249,30 +249,41 @@ def validate_public_types(compounds: dict[str, ET.Element]) -> tuple[int, int]:
     if fields != EXPECTED_DATA_FIELDS:
         fail(f"Expected {EXPECTED_DATA_FIELDS} public data fields, found {fields}")
 
+    enum_defs = [
+        member
+        for compound in compounds.values()
+        for member in all_members(compound)
+        if member.get("kind") == "enum"
+        and (member.find("location") is not None)
+        and "extension_api.h" in member.find("location").get("file", "")
+    ]
     named_enums = [
-        compound
-        for name, compound in compounds.items()
-        if compound.get("kind") == "enum" and name
+        member
+        for member in enum_defs
+        if element_text(member.find("name")).startswith("KUA_")
+    ]
+    anonymous_enums = [
+        member
+        for member in enum_defs
+        if not element_text(member.find("name"))
     ]
     if len(named_enums) != EXPECTED_NAMED_ENUMS:
         fail(f"Expected {EXPECTED_NAMED_ENUMS} named public enums, found {len(named_enums)}")
+    if len(anonymous_enums) != 1:
+        fail(f"Expected one public anonymous flag enum, found {len(anonymous_enums)}")
 
     enum_values = [
         value
-        for compound in compounds.values()
-        for value in compound.findall(".//enumvalue")
+        for enum in enum_defs
+        for value in enum.findall("enumvalue")
     ]
     if len(enum_values) != EXPECTED_ENUM_VALUES:
         fail(f"Expected {EXPECTED_ENUM_VALUES} named and anonymous public enum values, found {len(enum_values)}")
 
-    for enum in named_enums:
-        enum_name = element_text(enum.find("compoundname"))
+    for enum in enum_defs:
+        enum_name = element_text(enum.find("name")) or "<anonymous enum>"
         if not callable_description(enum):
             fail(f"{enum_name}: missing enum brief")
-    for compound in compounds.values():
-        for enum_member in all_members(compound):
-            if enum_member.get("kind") == "enum" and not callable_description(enum_member):
-                fail(f"{element_text(enum_member.find('name')) or 'anonymous enum'}: missing enum brief")
     for value in enum_values:
         value_name = element_text(value.find("name"))
         if not callable_description(value):
