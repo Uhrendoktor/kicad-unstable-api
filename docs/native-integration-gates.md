@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `94ee4aea494b80f968f915287d13407bbbe03b72` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `a527e482365799cdac7fccecbdeafd22fbf079bd` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `94ee4aea494b80f968f915287d13407bbbe03b72` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `a527e482365799cdac7fccecbdeafd22fbf079bd` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -2213,190 +2213,23 @@ No root/consumer acceptance checkbox changed. No owner-controlled feature
 branch or shared workflow was modified by this revalidation.
 
 
-## Current mainline revalidation — main e1319898 (2026-12-26)
+## Current mainline revalidation — main a527e482 (2026-12-26 14:55 UTC)
 
-This section supersedes earlier PR #419/#435/#436/#437 owner-branch notes.
-Exact current main is
-`e1319898770286cac208604767fb89a6443d1d1b`. The accepted production
-KiCad source pin remains
-`984d9ebb915cfca766b15527c391174a8afaab23`, and the audited KiCad
-source-mirror master remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+Current main is `a527e482365799cdac7fccecbdeafd22fbf079bd`.
+This section supersedes earlier owner-queue and PR #418/#439 status notes above.
 
-### Typed-handle documentation audit merged
+### Recently integrated
+- **#418 CommonMark link parser** merged as `91f088bb881b4fefe9d60e886475ccebc88c746e`. Its exact PR-head portable/Sway jobs passed. The post-merge main run `51963111446` completed successfully; an overlapping initial attempt was cancelled and is not used as evidence.
+- **#439 Core API identity metadata** merged as `a527e482`. Exact synchronized-head run [#51960584863](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960584863) passed Ubuntu, Windows, macOS, Sway, matching KiCad/wxWidgets 3.4 production proxy compilation, paired Eeschema/PCB smoke, Core identity diagnostics and graceful shutdown.
 
-- [PR #435](https://github.com/Uhrendoktor/kicad-unstable-api/pull/435)
-  merged as `e131989`, directly on top of the previous main `345af15`.
-  It strengthens documentation coverage for the 14 public opaque handle
-  aliases by extending `typed_handles.hpp` Doxygen documentation,
-  `public-contract-inventory.md`, and adding a dedicated validator plus
-  regression tests. The exact PR run
-  [#51954387867](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51954387867)
-  and push run
-  [#51954383481](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51954383481)
-  passed. This is a documentation/contract-audit improvement, not a new
-  handle ABI or runtime capability. SDK issue #117 remains 18/35 checked;
-  no additional capability checkbox was marked by #435.
+### Active PR integration gates
+- **#442 Canvas C++ client**, head `4bb8046cb19b4178120ec2b3264564a0f08aa726`: Doxygen and Ubuntu/Windows/macOS/Sway passed in [#51960966950](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960966950) and [#51960966942](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960966942). Its exact-source KiCad job remains non-terminal; no merge or capability acceptance is recorded until it completes successfully.
+- **#443 source-only Doxygen migration** is synchronized with current main and retains the maintainer acceptance/provenance ledger, native audit proposals and compatibility link stubs. It also retains #442's source-authored Canvas header page/input assertion. The first synchronized-head Doxygen run failed only because #442's header is not yet in main; this is a sequencing dependency, not a Doxygen contract failure. A pinned-format pass is queued. Rerun Doxygen and the complete portable/Sway matrix after #442 integrates.
+- **#445 typed Graphics C++ client** remains stacked on #442. Do not retarget it before #442 merges. Its current source branch still requires migration from the standalone Markdown guide to source Doxygen comments, including the persistent `overlay_polyline` stroke/fill side effect, and generated-page coverage in the source-only site.
 
-### Current owner PRs
+### Current implementation queue
+- **#437 sheet identity/window observer lifetime** retains a successful older exact-source run on `81c67fd`, but that run predates #439's Core initializer and is not combined-head evidence. Synchronize its source hunk with the merged Core initializer, retain the native `SCHEMATIC::CurrentSheet()` semantics, and rerun portable/Sway/exact-source validation.
+- **#195 wx parent lifecycle**, **#201 project net-class snapshots**, **#223 RAII selection subscriptions**, **#138 built-in document fields**, and **#145 cross-probe highlight** remain distinct feature branches. Their old-head checks do not replace current-main validation. #138 follows #201; #145 follows #201 then #138. #195 owns shared live-runner workflow changes and needs a fresh exact-source run after its cleanup follow-up is integrated.
+- **#440 index refresh** now reflects the current mainline and this queue. The earlier stale index text is retained as history, not as current status.
 
-- [PR #437 — active sheet identity and window observer revocation](https://github.com/Uhrendoktor/kicad-unstable-api/pull/437)
-  is open at head `81c67fd`, **1 commit ahead / 2 behind** current main.
-  PR-event run
-  [#51954527123](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51954527123)
-  passed Ubuntu, Windows, macOS and Sway. Its exact-source push run
-  [#51954483316](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51954483316)
-  is still in progress at the matching wxWidgets 3.4 development-package
-  build. The branch changes document identity/sheet-path resolution to use
-  the editor's live `SCHEMATIC::CurrentSheet()`, rechecks window observer
-  tokens immediately before each callback so an earlier callback can revoke
-  a later one, and lets wx own a queued GUI closure. It has not yet produced
-  final exact-source proxy, CTest or live-editor evidence. Synchronize with
-  current main and require exact-source Eeschema/PCB smoke before merging or
-  advancing the corresponding consumer checklist.
-- [PR #436 — typed C++ Properties client](https://github.com/Uhrendoktor/kicad-unstable-api/pull/436)
-  is open at head `b52e7a9`, **15 ahead / 2 behind** main. Current PR run
-  [#51956304573](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51956304573)
-  is in progress: Ubuntu and macOS have passed, Sway passed, and Windows is
-  in its installer transaction. The immediately preceding head
-  `4e2ceb5` failed its portable matrix because the Properties client test
-  used a six-byte buffer while expecting the six-character string
-  `native`; the C ABI explicitly truncates to fit, so that buffer could
-  only contain `nativ\\0`. The owner changed the test buffer to seven
-  bytes on head `b52e7a9`; the new head's CTest result is pending. The
-  operation-specific result mapping and portable-only registration,
-  including the #432 callback adapter test, are present. Rebase against
-  current main and require a passing 23-test matrix before merge.
-- [PR #422 — Doxygen Awesome developer site](https://github.com/Uhrendoktor/kicad-unstable-api/pull/422)
-  remains open at head `75e364a`, **1 ahead / 3 behind** main. Its prior
-  Doxygen site and portable/Sway runs
-  [#51949387861](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51949387861)
-  and [#51949387837](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51949387837)
-  passed on the older `8b3c8c4` base. The owner states that a separate
-  source-only follow-up will be stacked on this branch, moving author-facing
-  prose into source comments and retaining only a small AI-agent Markdown
-  set. No merge is claimed at the current main base.
-- [PR #419 — Rustdoc-style Doxygen API reference](https://github.com/Uhrendoktor/kicad-unstable-api/pull/419)
-  is **closed unmerged**. Its owner confirmed the accidental replacement of
-  `extension_api.h` with a 138-line Doxygen overview had deleted the
-  canonical 3,529-line ABI v1 declaration surface, and closed the draft in
-  favor of a source-only follow-up stacked on #422. It must not be merged;
-  the complete ABI header remains authoritative on main.
-- [PR #195 — shared live-editor loader/runner](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195)
-  remains open, dirty and owner-controlled. It owns
-  `.github/workflows/native-loader.yml`; no edit to that workflow or branch
-  was made by this continuation.
-
-### Remaining implementation handoffs
-
-The owner-controlled feature branches are still not current-main candidates:
-
-| PR | Ahead / behind current main | Current disposition |
-|---|---:|---|
-| [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 167** | Owns shared loader/live runner; dirty and stale. |
-| [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 168** | Canonical net-class owner branch; stale, requires a synchronized final-head exact-source run with both Eeschema and PCB project-netclass readiness events. #421 was closed unmerged. |
-| [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 167** | Dedicated module/manifest, callback/self-unsubscribe, host-revoked shutdown diagnostics and supported close-veto recovery remain unresolved. |
-| [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 275** | Downstream of net-class integration; active-sheet path limit and Reference/Description readback parity remain. |
-| [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 271** | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
-| [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 275** | Superseded duplicate of #201; do not merge. |
-| [#418 — CommonMark link parser](https://github.com/Uhrendoktor/kicad-unstable-api/pull/418) | **7 / 15** | Changes the shared native-loader workflow; no recorded #195 handoff, so do not merge while that ownership conflict remains. |
-
-Root issue #3 remains **67/75 checked (8 open)**; consumer issue #31
-remains **33/59 checked (26 open)**; SDK issue #117 remains
-**18/35 checked (17 open)**. PR #435 improves typed-handle documentation
-quality only. PR #436 and #437 remain pending current-head validation and
-main synchronization. PR #433's CTest registration repair remains merged,
-but that generic harness validation does not accept the project net-class
-feature. No root or consumer acceptance checkbox changed.
-
-No owner-controlled feature branch or shared workflow was modified by this
-index update.
-
-
-## Current mainline revalidation — main 94ee4aea (2026-12-26)
-
-This section supersedes earlier status notes for PRs #419, #422, #436 and
-#437. Exact current main is
-94ee4aea494b80f968f915287d13407bbbe03b72. Its only commit after
-e131989 is a new root AGENTS.md defining source-comment-first
-documentation, the authoritative ABI-header boundary, and agent ownership.
-No ABI or runtime source changed in that commit.
-
-### Current source-documentation policy
-
-The root AGENTS.md now explicitly says:
-- The complete include/kicad_unstable_api/extension_api.h is the
-  authoritative ABI v1 declaration source. Preserve all structs, field
-  order, callback types, signatures and operation comments.
-- Author-facing API and developer documentation belongs beside real
-  C/C++/Python/example sources in Doxygen comments and compiled examples.
-- Markdown is reserved for AI-agent instructions (the root README and agent
-  instructions); do not add Markdown API manuals, walkthroughs or copied
-  signature tables. Doxygen inputs must not include *.md.
-- Keep the 188-operation declaration validator, Doxygen field-summary
-  generator, exact-source KiCad smoke and owner branch boundaries intact.
-The existing docs/native-integration-gates.md is kept as a maintainer/
-agent acceptance ledger, not an API manual.
-
-### Latest merged and owner-branch state
-
-- PR #435 merged as e131989. It extends Doxygen documentation and structured
-  validator coverage for the 14 opaque-handle aliases. Exact PR run
-  #51954387867 and push run #51954383481 passed. It is documentation/
-  contract auditing only, not a new ABI or runtime capability. SDK issue
-  #117 remains 18/35 checked.
-- PR #436 — typed C++ Properties client is open at head b52e7a9,
-  15 ahead / 3 behind current main. PR-event run #51956304573 is terminal
-  success: Ubuntu, Windows, macOS and Sway passed. All 23/23 portable CTests
-  passed after the owner fixed the test fixture buffer from 6 to 7 bytes;
-  the former six-byte buffer could only hold the five-byte prefix nativ plus
-  NUL while the assertion expected native. The client now has pinned
-  formatting, correct operation-specific result mapping, and its CTest
-  registration plus the #432 GUI-callback adapter CTest in the portable-only
-  group. Exact-source KiCad smoke is skipped for this header-only C++ wrapper;
-  synchronize with current main before merge.
-- PR #437 — active sheet identity and window observer revocation is open at
-  head 81c67fd, 1 ahead / 3 behind main. PR-event run #51954527123 passed
-  Ubuntu, Windows, macOS and Sway. Its exact-source push run #51954483316
-  remains in progress: matching wxWidgets 3.4 built and both production
-  KIFACE proxies are compiling against the pinned KiCad headers/GAL.
-  CTest and live Eeschema/PCB smoke have not yet been reported. The change
-  uses SCHEMATIC::CurrentSheet() for active instance identity and rechecks
-  observer tokens before each window callback. Require final exact
-  CTest/editor evidence and synchronize with current main before merge.
-- PR #419 is closed unmerged after its owner confirmed an accidental
-  replacement of the canonical ABI header with Doxygen prose. Its 138-line
-  header omitted KUA_CoreApi, KUA_DispatchApi, KUA_EditorApi and every
-  capability table. The owner states that a source-only Doxygen follow-up
-  will be stacked on #422; the full ABI header on main remains authoritative.
-- PR #422 — Doxygen Awesome developer site remains open at head 75e364a,
-  1 ahead / 4 behind main. The prior strict Doxygen site and portable/Sway
-  runs #51949387861 and #51949387837 passed on the older 8b3c8c4 base. The
-  owner has said a source-only Doxygen follow-up will be stacked on this
-  branch to move author-facing prose beside source declarations/examples
-  and keep Markdown only for agent instructions. Do not treat those older
-  checks as synchronized-head validation.
-- PR #195 remains open, dirty and owns .github/workflows/native-loader.yml.
-  No workflow or #195 branch changes were made by this continuation.
-
-### Implementation handoffs against current main
-
-| PR | Ahead / behind | Current disposition |
-|---|---:|---|
-| #195 — C++ wx parent lifecycle and shutdown fallback | 36 / 168 | Owns shared loader/live runner; dirty and stale. |
-| #201 — project net-class snapshots | 62 / 169 | Canonical net-class owner branch; stale, requires synchronized exact-source Eeschema/PCB checks emitting both project-netclass readiness events. #421 is closed unmerged; #433 only repairs generic CTest registration. |
-| #223 — C++ RAII selection subscriptions | 1 / 148 | Dedicated module/manifest, callback/self-unsubscribe, host-revoked shutdown diagnostics and supported close-veto recovery remain unresolved. |
-| #138 — built-in document field snapshots | 32 / 256 | Downstream of net-class integration; active-sheet path limit and Reference/Description readback parity remain. |
-| #145 — cross-probe highlight | 3 / 252 | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
-| #139 — predecessor net-class branch | 85 / 256 | Superseded duplicate of #201; do not merge. |
-| #418 — CommonMark link parser | 7 / 16 | Changes the shared native-loader workflow; no recorded #195 handoff, so do not merge while the ownership conflict remains. |
-
-Root issue #3 remains 67/75 checked (8 open); consumer issue #31
-remains 33/59 checked (26 open); SDK issue #117 remains 18/35 checked
-(17 open). #435 is a documentation validator increment; #436 is the
-Properties client with its portable suite green; #437 remains pending
-exact-source CTest/live-editor evidence. #433's merged CTest registry repair
-is generic harness validation, not net-class feature acceptance. No root or
-consumer acceptance checkbox changed.
-
-No owner-controlled feature branch or shared workflow was modified by this
-index update.
+Live issue bodies remain the acceptance source: root #3 has 67 checked items, consumer #31 has 33, and SDK #117 has 20. The historical total requirement denominators (75, 59, and 35) are unchanged; outstanding/upstream/platform requirements remain explicitly incomplete even though their old unchecked boxes were converted to prose dispositions. This checkpoint does not advance any capability acceptance.
