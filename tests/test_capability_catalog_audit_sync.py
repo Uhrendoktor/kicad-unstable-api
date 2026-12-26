@@ -67,7 +67,7 @@ class CapabilityCatalogAuditSyncTests(unittest.TestCase):
             "PR #328",
             "CheckItemCollisions",
             "process-wide board API-server handler map",
-            "not a KUA action or commit capability",
+            "do not add a KUA action or commit capability",
             "BOARD_COMMIT::Push()",
             "document-scoped service",
         ):
@@ -83,7 +83,7 @@ class CapabilityCatalogAuditSyncTests(unittest.TestCase):
             "b720909",
             "5 commits / 8 paths",
             "VIEW::Query()",
-            "HIDDEN state",
+            "`HIDDEN` state",
             "draw-priority ordering",
             "not a KUA visible/topmost hit-test capability",
         ):
