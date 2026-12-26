@@ -98,6 +98,13 @@ class GalOverlayViewExampleTests(unittest.TestCase):
         self.assertIn("../../" + EXAMPLE_README_PATH, guide)
         self.assertIn("../" + EXAMPLE_README_PATH, catalogue)
         self.assertIn("c/graphics-overlay-view/README.md", examples_index)
+        layer_row = next(
+            line
+            for line in catalogue.splitlines()
+            if "`ui_view_set_layer_visible/set_layer_display_only`" in line
+        )
+        self.assertIn("native GAL layer ID", layer_row)
+        self.assertIn("not an AUI docking-layer index", layer_row)
         for phrase in (
             "layer visibility/display-only calls are intentionally opt-in",
             "does not claim that a numeric layer id is portable",
