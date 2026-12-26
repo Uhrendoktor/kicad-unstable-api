@@ -69,6 +69,7 @@
  * It runs during host shutdown after normal callbacks are disabled; pass `0`
  * when unused.
  * @example tests/native/test_plugin_macro.c
+ * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
  */
 #define KUA_DEFINE_PLUGIN(EDITOR_WINDOW_CREATED, EDITOR_RESET, SHUTDOWN)                                               \
     static int32_t kua_plugin_default_initialize(const KUA_HostApi* host)                                              \
