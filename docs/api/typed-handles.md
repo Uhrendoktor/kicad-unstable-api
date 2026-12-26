@@ -39,4 +39,4 @@ For AUI manager lookup, pane enumeration and layout operations using these token
 
 For typed PropertyGrid values and explicit notification subscriptions, see the [C++ Properties client](properties-client.md).
 
-For GAL overlay geometry and value-only view transforms using editor and overlay handles, see the [C++ Graphics client](graphics-client.md).
+For GAL overlay geometry and value-only view transforms using editor and overlay handles, see the @ref kua_graphics_client.
