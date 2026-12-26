@@ -21,6 +21,11 @@ char* g_editor_buffer{};
 std::uint32_t g_editor_capacity{};
 std::uint32_t g_editor_call_count{};
 std::int32_t g_modified_result = -1;
+const char* g_editor_document_uuid{};
+std::uint32_t g_editor_index{};
+std::uint32_t g_sheet_path_count_value = 3;
+std::int32_t g_sheet_path_count_status = 1;
+std::int32_t g_sheet_path_at_result = -1;
 
 void record_editor_call(std::uint64_t frame, char* buffer, std::uint32_t capacity)
 {
@@ -71,6 +76,31 @@ std::int32_t fake_current_sheet_path(std::uint64_t frame, char* buffer, std::uin
     record_editor_call(frame, buffer, capacity);
     copy_utf8_prefix(buffer, capacity, path);
     return static_cast<std::int32_t>(sizeof(path) - 1);
+}
+
+std::int32_t fake_sheet_path_count(std::uint64_t frame, const char* document_uuid, std::uint32_t* count)
+{
+    ++g_editor_call_count;
+    g_editor_frame = frame;
+    g_editor_document_uuid = document_uuid;
+    if (g_sheet_path_count_status == 1 && count)
+        *count = g_sheet_path_count_value;
+    return g_sheet_path_count_status;
+}
+
+std::int32_t fake_sheet_path_at(std::uint64_t frame, const char* document_uuid, std::uint32_t index, char* buffer,
+                                std::uint32_t capacity)
+{
+    constexpr char path[] = "/root/child";
+    ++g_editor_call_count;
+    g_editor_frame = frame;
+    g_editor_document_uuid = document_uuid;
+    g_editor_index = index;
+    g_editor_buffer = buffer;
+    g_editor_capacity = capacity;
+    if (g_sheet_path_at_result > 0)
+        copy_utf8_prefix(buffer, capacity, path);
+    return g_sheet_path_at_result;
 }
 } // namespace
 
@@ -151,7 +181,9 @@ int main()
         null_editor_client.document_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
         null_editor_client.document_is_modified(kua::editor_frame_handle(42)).has_value() ||
         null_editor_client.document_identity(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
-        null_editor_client.current_sheet_path(kua::editor_frame_handle(42), nullptr, 0) != -1)
+        null_editor_client.current_sheet_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
+        null_editor_client.sheet_path_count(kua::editor_frame_handle(42), "root-uuid").has_value() ||
+        null_editor_client.sheet_path_at(kua::editor_frame_handle(42), "root-uuid", 0, nullptr, 0) != -1)
         return 15;
 
     KUA_HostApi editor_host{};
@@ -166,7 +198,9 @@ int main()
     if (!editor_client.available() || editor_client.document_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
         editor_client.document_is_modified(kua::editor_frame_handle(42)).has_value() ||
         editor_client.document_identity(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
-        editor_client.current_sheet_path(kua::editor_frame_handle(42), nullptr, 0) != -1)
+        editor_client.current_sheet_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
+        editor_client.sheet_path_count(kua::editor_frame_handle(42), "root-uuid").has_value() ||
+        editor_client.sheet_path_at(kua::editor_frame_handle(42), "root-uuid", 0, nullptr, 0) != -1)
         return 17;
 
     const kua::editor_frame_handle frame(0x1234);
@@ -175,6 +209,10 @@ int main()
         editor_client.document_is_modified(kua::editor_frame_handle{}).has_value() ||
         editor_client.document_identity(kua::editor_frame_handle{}, nullptr, 0) != -1 ||
         editor_client.current_sheet_path(kua::editor_frame_handle{}, nullptr, 0) != -1 ||
+        editor_client.sheet_path_count(kua::editor_frame_handle{}, "root-uuid").has_value() ||
+        editor_client.sheet_path_at(kua::editor_frame_handle{}, "root-uuid", 0, nullptr, 0) != -1 ||
+        editor_client.sheet_path_count(frame, nullptr).has_value() ||
+        editor_client.sheet_path_at(frame, nullptr, 0, nullptr, 0) != -1 ||
         g_editor_call_count != calls_before_invalid_frame)
         return 18;
 
@@ -182,6 +220,8 @@ int main()
     editor_api.ui_document_is_modified = fake_document_is_modified;
     editor_api.ui_document_get_identity = fake_document_identity;
     editor_api.ui_schematic_get_current_sheet_path = fake_current_sheet_path;
+    editor_api.ui_schematic_get_sheet_path_count = fake_sheet_path_count;
+    editor_api.ui_schematic_get_sheet_path_at = fake_sheet_path_at;
 
     char document_path[64]{};
     const std::int32_t path_length = editor_client.document_path(frame, document_path, sizeof(document_path));
@@ -209,6 +249,48 @@ int main()
     if (sheet_length != 11 || std::strcmp(sheet_path, "/root/child") != 0 || g_editor_frame != frame.value() ||
         g_editor_buffer != sheet_path)
         return 22;
+
+    // Sheet-path enumeration preserves optional count and the C ABI's at() result domain.
+    const char* root_document_uuid = "01234567-89ab-cdef-0123-456789abcdef";
+    const auto count = editor_client.sheet_path_count(frame, root_document_uuid);
+    if (count != std::optional<std::uint32_t>{3} || g_editor_frame != frame.value() ||
+        g_editor_document_uuid != root_document_uuid)
+        return 31;
+    g_sheet_path_count_value = 0;
+    if (editor_client.sheet_path_count(frame, root_document_uuid) != std::optional<std::uint32_t>{0})
+        return 32;
+    g_sheet_path_count_status = -1;
+    if (editor_client.sheet_path_count(frame, root_document_uuid).has_value())
+        return 33;
+    g_sheet_path_count_status = 1;
+    g_sheet_path_count_value = 3;
+
+    g_sheet_path_at_result = 11;
+    char indexed_path[64]{};
+    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, indexed_path, sizeof(indexed_path)) != 11 ||
+        std::strcmp(indexed_path, "/root/child") != 0 || g_editor_frame != frame.value() ||
+        g_editor_document_uuid != root_document_uuid || g_editor_index != 1 ||
+        g_editor_buffer != indexed_path || g_editor_capacity != sizeof(indexed_path))
+        return 34;
+    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, nullptr, 0) != 11 ||
+        g_editor_buffer != nullptr || g_editor_capacity != 0)
+        return 35;
+    char short_indexed_path[5]{};
+    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, short_indexed_path, sizeof(short_indexed_path)) != 11 ||
+        std::strcmp(short_indexed_path, "/roo") != 0)
+        return 36;
+    char unchanged_indexed_path[] = "keep";
+    g_sheet_path_at_result = 0;
+    if (editor_client.sheet_path_at(frame, root_document_uuid, 99, unchanged_indexed_path,
+                                    sizeof(unchanged_indexed_path)) != 0 ||
+        std::strcmp(unchanged_indexed_path, "keep") != 0 || g_editor_index != 99)
+        return 37;
+    g_sheet_path_at_result = -1;
+    if (editor_client.sheet_path_at(frame, root_document_uuid, 1, unchanged_indexed_path,
+                                    sizeof(unchanged_indexed_path)) != -1 ||
+        std::strcmp(unchanged_indexed_path, "keep") != 0)
+        return 38;
+    g_sheet_path_at_result = 11;
 
     g_modified_result = 1;
     if (editor_client.document_is_modified(frame) != std::optional<bool>{true} || g_editor_frame != frame.value())
