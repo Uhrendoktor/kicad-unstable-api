@@ -49,7 +49,7 @@ def generate(header: Path) -> tuple[str, str]:
     # The source header's @file tag belongs to C++ Doxygen only; do not copy it
     # into the generated Python module stub, which Doxygen parses as a separate file.
     options.comments_replacements.add_first_replacement(r"(?m)^\s*@file\s+.*$", "")
-    options.comments_replacements.add_first_replacement(r"(?m)^\s*#\s*#(?:ifndef|endif)\b.*$", "")
+
     options.comments_replacements.add_first_replacement(r"(?m)^\s*@brief\s*", "")
     options.comments_replacements.add_first_replacement(r"(?m)^\s*@param\s+(\w+)\s*", r"Args: \1 — ")
     options.comments_replacements.add_first_replacement(r"(?m)^\s*@return\s*", "Returns: ")
@@ -62,7 +62,13 @@ def generate(header: Path) -> tuple[str, str]:
 
     generated = litgen.generate_code_for_file(options, str(header))
     pydef = generated.pydef_code.strip()
-    stub = generated.stub_code.strip()
+    # litgen preserves the C++ header guard as source-layout comments in the
+    # .pyi file. They are not Python API and Doxygen treats '#ifndef' as a
+    # documentation command, so remove only those two generated guard markers.
+    stub_lines = generated.stub_code.strip().splitlines()
+    stub = "\\n".join(
+        line for line in stub_lines if not line.lstrip().startswith(("# #ifndef ", "# #endif"))
+    )
     required_cpp = [
         "EditorKind", "WindowHandle", "EditorContext", "SelectionItem", "SelectionItemResult",
         "CoreClient", "EditorClient", "Host", "document_is_modified", "document_path",
