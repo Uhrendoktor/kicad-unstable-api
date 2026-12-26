@@ -109,7 +109,7 @@ int main()
         g_last_show != 1)
         return 8;
     g_show_result = 0;
-    if (client.show(*child, false) != window_operation_result::no_change || g_last_show != 0)
+    if (client.show(*child, false) != window_operation_result::not_applied || g_last_show != 0)
         return 9;
     g_show_result = -1;
     if (client.show(*child, true) != window_operation_result::error)
@@ -121,7 +121,7 @@ int main()
     if (client.destroy(*child) != window_operation_result::applied || g_last_window != created_token)
         return 12;
     g_destroy_result = 0;
-    if (client.destroy(*child) != window_operation_result::no_change)
+    if (client.destroy(*child) != window_operation_result::not_applied)
         return 13;
     g_destroy_result = -1;
     if (client.destroy(*child) != window_operation_result::error)
