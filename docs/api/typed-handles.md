@@ -29,3 +29,6 @@ if (child)
 The example intentionally unwraps the token only at the C ABI call boundary. The host remains the source of truth for whether the handle is still usable.
 
 For common native-window creation, visibility, destruction and text operations using these tokens, see the [C++ window capability client](window-client.md).
+
+
+For popup menu creation, command callbacks and unbinding with these tokens, see the [C++ menu capability client](menu-client.md).
