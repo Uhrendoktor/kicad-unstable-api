@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doxygenlayout version="1.0">
+  <navindex>
+    <tab type="mainpage" visible="yes" title="Overview"/>
+    <tab type="pages" visible="yes" title="Guides" intro=""/>
+    <tab type="modules" visible="yes" title="API groups" intro=""/>
+    <tab type="classes" visible="yes" title="Types">
+      <tab type="classlist" visible="yes" title="Type list" intro=""/>
+      <tab type="classindex" visible="$ALPHABETICAL_INDEX" title="Type index"/>
+      <tab type="hierarchy" visible="yes" title="Hierarchy" intro=""/>
+      <tab type="classmembers" visible="yes" title="All members" intro=""/>
+    </tab>
+    <tab type="namespaces" visible="yes" title="Namespaces">
+      <tab type="namespacelist" visible="yes" title="Namespace list" intro=""/>
+      <tab type="namespacemembers" visible="yes" title="Namespace members" intro=""/>
+    </tab>
+    <tab type="files" visible="yes" title="Headers">
+      <tab type="filelist" visible="yes" title="Header list" intro=""/>
+      <tab type="globals" visible="yes" title="Global declarations" intro=""/>
+    </tab>
+    <tab type="examples" visible="yes" title="Examples" intro=""/>
+  </navindex>
+
+  <!-- Rustdoc-like class/type page: overview first, relationship views next,
+       concise member index before the full per-member contracts. -->
+  <class>
+    <briefdescription visible="yes"/>
+    <includes visible="$SHOW_HEADERFILE"/>
+    <inheritancegraph visible="yes"/>
+    <collaborationgraph visible="yes"/>
+    <memberdecl>
+      <nestedclasses visible="yes" title="Nested types"/>
+      <publictypes visible="yes" title="Public types"/>
+      <interfaces visible="yes" title="Implemented interfaces"/>
+      <publicmethods visible="yes" title="Methods"/>
+      <publicattributes visible="yes" title="Members"/>
+      <protectedtypes visible="yes" title="Protected types"/>
+      <protectedmethods visible="yes" title="Protected methods"/>
+      <protectedattributes visible="yes" title="Protected members"/>
+      <privatetypes visible="yes" title="Private types"/>
+      <privatemethods visible="yes" title="Private methods"/>
+      <privateattributes visible="yes" title="Private members"/>
+      <related visible="yes" title="Related declarations"/>
+      <membergroups visible="yes"/>
+    </memberdecl>
+    <detaileddescription visible="yes"/>
+    <memberdef>
+      <typedefs visible="yes" title="Type aliases"/>
+      <enums visible="yes" title="Enumerations"/>
+      <constructors visible="yes" title="Constructors"/>
+      <functions visible="yes" title="Methods"/>
+      <related visible="yes" title="Related declarations"/>
+      <variables visible="yes" title="Members"/>
+    </memberdef>
+    <allmemberslink visible="yes"/>
+    <usedfiles visible="no"/>
+  </class>
+
+  <namespace>
+    <briefdescription visible="yes"/>
+    <memberdecl>
+      <nestednamespaces visible="yes" title="Nested namespaces"/>
+      <classes visible="yes" title="Classes"/>
+      <structs visible="yes" title="Structs"/>
+      <typedefs visible="yes" title="Type aliases"/>
+      <enums visible="yes" title="Enumerations"/>
+      <functions visible="yes" title="Functions"/>
+      <variables visible="yes" title="Variables"/>
+      <membergroups visible="yes"/>
+    </memberdecl>
+    <detaileddescription visible="yes"/>
+    <memberdef>
+      <typedefs visible="yes" title="Type aliases"/>
+      <enums visible="yes" title="Enumerations"/>
+      <functions visible="yes" title="Functions"/>
+      <variables visible="yes" title="Variables"/>
+    </memberdef>
+  </namespace>
+
+  <file>
+    <briefdescription visible="yes"/>
+    <includes visible="yes"/>
+    <memberdecl>
+      <classes visible="yes" title="Classes"/>
+      <structs visible="yes" title="Structs"/>
+      <defines visible="yes" title="Macros"/>
+      <typedefs visible="yes" title="Type aliases"/>
+      <enums visible="yes" title="Enumerations"/>
+      <functions visible="yes" title="Functions"/>
+      <variables visible="yes" title="Variables"/>
+      <membergroups visible="yes"/>
+    </memberdecl>
+    <detaileddescription visible="yes"/>
+    <memberdef>
+      <defines visible="yes" title="Macros"/>
+      <typedefs visible="yes" title="Type aliases"/>
+      <enums visible="yes" title="Enumerations"/>
+      <functions visible="yes" title="Functions"/>
+      <variables visible="yes" title="Variables"/>
+    </memberdef>
+  </file>
+
+  <group>
+    <briefdescription visible="yes"/>
+    <detaileddescription visible="yes" title="Overview"/>
+    <memberdecl>
+      <nestedgroups visible="yes" title="Subgroups"/>
+      <classes visible="yes" title="Types"/>
+      <typedefs visible="yes" title="Type aliases"/>
+      <enums visible="yes" title="Enumerations"/>
+      <functions visible="yes" title="Functions"/>
+      <variables visible="yes" title="Members"/>
+      <files visible="yes" title="Headers"/>
+      <membergroups visible="yes"/>
+    </memberdecl>
+    <memberdef>
+      <pagedocs/>
+      <typedefs visible="yes" title="Type aliases"/>
+      <enums visible="yes" title="Enumerations"/>
+      <functions visible="yes" title="Functions"/>
+      <variables visible="yes" title="Members"/>
+    </memberdef>
+    <groupgraph visible="yes"/>
+  </group>
+</doxygenlayout>
