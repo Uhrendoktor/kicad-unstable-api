@@ -2,6 +2,8 @@
 
 #include <pybind11/stl.h>
 
+#include <algorithm>
+
 #include <atomic>
 #include <cstdint>
 #include <exception>
