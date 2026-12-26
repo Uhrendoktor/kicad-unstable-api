@@ -89,8 +89,7 @@ std::int32_t fake_copy_menu_text(const char* value, char* buffer, std::uint32_t 
     return 1;
 }
 
-std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer,
-                                     std::uint32_t capacity)
+std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer, std::uint32_t capacity)
 {
     ++g_menu_bar_label_calls;
     g_last_menu_bar = menu_bar;
@@ -115,8 +114,7 @@ std::int32_t fake_menu_get_item_count(std::uint64_t menu)
     return -1;
 }
 
-std::int32_t fake_menu_get_label(std::uint64_t menu, std::int32_t command_id, char* buffer,
-                                 std::uint32_t capacity)
+std::int32_t fake_menu_get_label(std::uint64_t menu, std::int32_t command_id, char* buffer, std::uint32_t capacity)
 {
     ++g_menu_item_label_calls;
     g_last_menu = menu;
@@ -338,22 +336,20 @@ int main()
     const auto file_menu = client.menu_bar_menu_at(*bar, 0);
     const auto edit_menu = client.menu_bar_menu_at(*bar, 1);
     const auto missing_menu = client.menu_bar_menu_at(*bar, 99);
-    if (!file_menu || file_menu->value() != UINT64_C(8110) ||
-        !edit_menu || edit_menu->value() != UINT64_C(8120) ||
+    if (!file_menu || file_menu->value() != UINT64_C(8110) || !edit_menu || edit_menu->value() != UINT64_C(8120) ||
         missing_menu.has_value() || g_last_menu_index != 99)
         return 38;
     if (client.menu_bar_menu_at(*empty_bar, 0).has_value())
         return 39;
 
     char title[16]{};
-    if (client.copy_menu_bar_title(kua::menu_bar_handle{}, 0, title,
-                                   static_cast<std::uint32_t>(sizeof(title))) != menu_operation_result::error ||
+    if (client.copy_menu_bar_title(kua::menu_bar_handle{}, 0, title, static_cast<std::uint32_t>(sizeof(title))) !=
+            menu_operation_result::error ||
         g_menu_bar_label_calls != 0)
         return 40;
     if (client.copy_menu_bar_title(*bar, 0, nullptr, static_cast<std::uint32_t>(sizeof(title))) !=
             menu_operation_result::error ||
-        client.copy_menu_bar_title(*bar, 0, title, 0) != menu_operation_result::error ||
-        g_menu_bar_label_calls != 0)
+        client.copy_menu_bar_title(*bar, 0, title, 0) != menu_operation_result::error || g_menu_bar_label_calls != 0)
         return 41;
     if (client.copy_menu_bar_title(*bar, 0, title, static_cast<std::uint32_t>(sizeof(title))) !=
             menu_operation_result::applied ||
@@ -386,24 +382,22 @@ int main()
         std::string(item_label) != "Open")
         return 48;
     char short_item_label[3]{};
-    if (client.get_item_label(*file_menu, 43, short_item_label,
-                              static_cast<std::uint32_t>(sizeof(short_item_label))) != menu_operation_result::applied ||
+    if (client.get_item_label(*file_menu, 43, short_item_label, static_cast<std::uint32_t>(sizeof(short_item_label))) !=
+            menu_operation_result::applied ||
         std::string(short_item_label) != "Sa")
         return 49;
     if (client.get_item_label(*file_menu, 99, item_label, static_cast<std::uint32_t>(sizeof(item_label))) !=
         menu_operation_result::error)
         return 50;
 
-    if (client.item_enabled(menu_handle{}, 42).has_value() ||
-        client.item_checked(menu_handle{}, 42).has_value())
+    if (client.item_enabled(menu_handle{}, 42).has_value() || client.item_checked(menu_handle{}, 42).has_value())
         return 51;
     const auto open_enabled = client.item_enabled(*file_menu, 42);
     const auto save_disabled = client.item_enabled(*file_menu, 43);
     const auto open_unchecked = client.item_checked(*file_menu, 42);
     const auto save_checked = client.item_checked(*file_menu, 43);
-    if (!open_enabled || !*open_enabled || !save_disabled || *save_disabled ||
-        !open_unchecked || *open_unchecked || !save_checked || !*save_checked ||
-        client.item_enabled(*file_menu, 99).has_value() ||
+    if (!open_enabled || !*open_enabled || !save_disabled || *save_disabled || !open_unchecked || *open_unchecked ||
+        !save_checked || !*save_checked || client.item_enabled(*file_menu, 99).has_value() ||
         client.item_checked(*file_menu, 99).has_value())
         return 52;
 
