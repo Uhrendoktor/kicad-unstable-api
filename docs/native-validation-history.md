@@ -1069,3 +1069,111 @@ against that parent is #195 36/77, #201 62/78, #223 1/57, #138 32/165,
 #145 3/161 and #139 85/165 (ahead/behind). Root issue #3 remains 67/75
 checked (8 open), and consumer issue #31 remains 33/59 checked
 (26 open). No KUA capability or acceptance checkbox changed.
+
+
+## Native preview renderer latest-master re-verification — PR #330 — 2026-12-26
+
+PR [#330](https://github.com/Uhrendoktor/kicad-unstable-api/pull/330)
+merged as
+[`49af490`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/49af4903adc91b612e2271896bca83375a0c64e5).
+It re-verifies the preview renderer/ownership proposal from KiCad source-mirror
+master `d51e9b12d9b4faa595033c7013ee7b1300b05f2f` to
+`b720909b6cf1e733af35e37b4d6fc0b513bb8731` (10 commits / 22 changed paths).
+The intervening Windows shell `IPreviewHandler` change renders a 3D model file
+in a host-provided native HWND; the board 3D-rendering change corrects a
+plug/Z-fighting condition. Neither adds a reusable Eeschema Symbol Editor
+preview factory, schematic 2D preview panel or PCB footprint 2D preview
+factory. Existing KiCad preview classes remain hidden/internal or C++-ABI
+specific, and no KUA preview context, handle or C ABI is added. This remains
+consumer issue #31 section 2, not a root #3 capability.
+
+The accepted KUA production/runtime pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`. PR-event run
+[#51867023022](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867023022)
+passed Ubuntu, Windows, macOS and Sway. Its immediate post-merge main run
+[#51867448769](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867448769)
+was cancelled after the subsequent #331 merge. Descendant main run
+[#51868028703](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868028703)
+later passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source smoke and
+standalone formatting were skipped for this docs/test-only change. No KUA
+preview capability or acceptance checkbox changed.
+
+## Integration-gate index continuation — PR #331 — 2026-12-26
+
+PR [#331](https://github.com/Uhrendoktor/kicad-unstable-api/pull/331)
+merged as
+[`94a1478`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/94a14784eafc56aefea9c944d6832d60768c0241).
+It refreshes `docs/native-integration-gates.md` against exact parent
+`3ca33ab282d18df54912081185d466975f06234f`, incorporates the #326 GAL
+hit-test source audit and #327 native GAL layer-ID contract correction, and
+recalculates the owner-controlled implementation-PR divergence table.
+Final PR-event run
+[#51867289586](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867289586)
+and post-merge main run
+[#51867456438](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867456438)
+passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source KiCad smoke and
+standalone formatting were skipped by path filtering for the docs/test-only
+change. Root #3 remains 67/75 checked (8 open), consumer #31 remains 33/59
+checked (26 open); no capability or acceptance checkbox changed.
+
+## PCB transaction boundary latest-master re-verification — PR #328 — 2026-12-26
+
+PR [#328](https://github.com/Uhrendoktor/kicad-unstable-api/pull/328)
+merged as
+[`7c363c6`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/7c363c63a3aff68c4201525fb62c956f0402cb34).
+It re-verifies the native PCB transaction/commit boundary against KiCad
+source-mirror master `b720909`. The `BOARD_COMMIT::Push()` generator cleanup
+remains native and editor-owned, including via-stack member removal; the new
+`CheckItemCollisions` command is a DRC/model-geometry query, not a PCB KIFACE
+in-process transaction endpoint. A KiCad-owned frame/document transaction
+service remains required; no KUA commit API is added.
+
+Final-head PR-event run
+[#51867396369](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867396369)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51867630510](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867630510)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+KiCad smoke and standalone formatting were skipped for the docs/test-only
+change. Root #3 / consumer #31 transaction acceptance remains open.
+
+## Native action/toolbar/transaction boundary latest-master re-verification — PR #334 — 2026-12-26
+
+PR [#334](https://github.com/Uhrendoktor/kicad-unstable-api/pull/334)
+merged as
+[`0c91d42`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/0c91d42234186e9630d8284e2f549a24e9cf3d1d).
+It re-verifies KiCad source-mirror master `d51e9b` to `b720909` (10 commits /
+22 changed paths). `CheckItemCollisions` is registered only in the normal
+board API-server handler map, not the PCB KIFACE in-process allow-list.
+Removing Barcode from the default PCB toolbar is a layout edit, not an
+extension toolbar-mutation service. TOOL_MANAGER dispatch, KIFACE/KIWAY
+request routing, Eeschema/PCB internal allow-lists and commit implementation
+files are unchanged by this delta. The in-process action/transaction bridge
+therefore remains an upstream dependency.
+
+Final PR-event run
+[#51867676793](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867676793)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51867832215](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867832215)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+KiCad smoke and standalone formatting were skipped for the docs/test-only
+change. No KUA ABI/runtime capability or root/consumer acceptance checkbox
+changed.
+
+## GAL coordinate conversion contract clarification — PR #332 — 2026-12-26
+
+PR [#332](https://github.com/Uhrendoktor/kicad-unstable-api/pull/332)
+merged as
+[`66fe0d5`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/66fe0d5e0c49b140621feeed7c9c148fa6d0990b).
+It clarifies `ui_view_to_world` and `ui_view_to_screen` direction and units:
+screen-pixel input to world-IU output, and the inverse; exact `absolute`
+values `0`/`1`; null/non-finite validation; and output preservation on error.
+This is Doxygen/reference/test coverage only, not new runtime behavior or an
+ABI change.
+
+Final PR-event run
+[#51867738960](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51867738960)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51868028703](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868028703)
+passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
+smoke and standalone formatting were skipped for this docs/test-only change.
+No KUA ABI/runtime capability or root/consumer acceptance checkbox changed.

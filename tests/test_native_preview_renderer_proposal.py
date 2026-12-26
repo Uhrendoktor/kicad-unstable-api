@@ -118,6 +118,21 @@ class NativePreviewRendererProposalTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, current)
 
+    def test_capability_catalogue_tracks_the_latest_preview_audit(self) -> None:
+        catalogue = (
+            ROOT / "docs" / "api-capability-catalog.md"
+        ).read_text(encoding="utf-8")
+        section = catalogue.split("### Native preview-context boundary", 1)[1]
+        section = section.split("## 11.", 1)[0]
+
+        for phrase in (
+            "PR #330",
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "No preview-context API is currently implemented",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, section)
+
 
 if __name__ == "__main__":
     unittest.main()
