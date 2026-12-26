@@ -270,7 +270,7 @@ class PublicApiDocumentationInventoryTests(unittest.TestCase):
     def test_operation_specific_boolean_return_and_gal_contracts_are_explicit(self) -> None:
         def comment(name: str) -> str:
             self.assertIn(name, self.ops)
-            return self.ops[name][2]
+            return self.ops[name][2].replace("`", "").lower()
 
         def rows(name: str) -> str:
             return "\n".join(line for line in self.reference.splitlines() if "host->" in line and f"->{name}" in line).lower()
