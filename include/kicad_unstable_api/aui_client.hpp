@@ -663,6 +663,56 @@ class aui_client final
             m_docking->ui_aui_pane_set_flags(manager.value(), window.value(), flag_mask, flag_values));
     }
 
+    /**
+     * @brief Copy a bounded RGBA8 icon into one managed pane.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param rgba_pixels Caller-owned RGBA8 pixel data; the host copies the bytes during this call and does not retain
+     * the pointer.
+     * @param width Icon width in pixels, from 1 through 256.
+     * @param height Icon height in pixels, from 1 through 256.
+     * @param byte_count Number of readable RGBA8 bytes; must equal width * height * 4.
+     * @return applied after copying the icon, not_applied when the valid manager has no pane for window, or error for
+     * invalid handles/pixels/dimensions/byte count, unavailable function or host rejection.
+     * @details The wrapper validates dimensions and the exact byte count before forwarding. The pixel memory remains
+     * caller-owned and is consumed synchronously by the native operation.
+     * @see KUA_DockingApi::ui_aui_pane_set_icon
+     */
+    [[nodiscard]] aui_operation_result set_pane_icon(aui_manager_handle manager, window_handle window,
+                                                     const std::uint8_t* rgba_pixels, std::uint32_t width,
+                                                     std::uint32_t height, std::uint32_t byte_count) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_set_icon || !manager || !window || !rgba_pixels || width == 0 ||
+            height == 0 || width > 256 || height > 256)
+            return aui_operation_result::error;
+
+        const std::uint64_t expected_bytes =
+            static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * 4u;
+        if (expected_bytes != byte_count)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(
+            m_docking->ui_aui_pane_set_icon(manager.value(), window.value(), rgba_pixels, width, height, byte_count));
+    }
+
+    /**
+     * @brief Remove an icon from one managed pane.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @return applied when the icon is cleared, not_applied when the manager has no pane for window, or error when the
+     * function/handles are unavailable or the host rejects the operation.
+     * @see KUA_DockingApi::ui_aui_pane_clear_icon
+     */
+    [[nodiscard]] aui_operation_result clear_pane_icon(aui_manager_handle manager, window_handle window) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_clear_icon || !manager || !window)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(m_docking->ui_aui_pane_clear_icon(manager.value(), window.value()));
+    }
+
   private:
     const KUA_DockingApi* m_docking{};
 };
