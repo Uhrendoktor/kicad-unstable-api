@@ -97,6 +97,33 @@ class AuiClientDocumentationTests(unittest.TestCase):
         self.assertIn("update()", location)
 
 
+
+    def test_serialized_perspective_and_pane_info_methods_have_doxygen_contracts(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        methods = {
+            "std::int32_t save_perspective(": ("ui_aui_save_perspective", ("buffer", "capacity")),
+            "aui_operation_result load_perspective(": ("ui_aui_load_perspective", ("perspective", "update")),
+            "std::int32_t save_pane_info(": ("ui_aui_save_pane_info", ("buffer", "capacity")),
+            "aui_operation_result load_pane_info(": ("ui_aui_load_pane_info", ("serialized_info",)),
+        }
+        for declaration, (member, parameters) in methods.items():
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("@param manager ", comment)
+            self.assertIn("@return", comment)
+            self.assertIn(f"@see KUA_DockingApi::{member}", comment)
+            for parameter in parameters:
+                self.assertIn(f"@param {parameter} ", comment)
+
+        for declaration in ("std::int32_t save_perspective(", "std::int32_t save_pane_info("):
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("capacity is zero", comment)
+            self.assertIn("length", comment)
+            self.assertIn("truncated", comment)
+
+        load_pane = self._doxygen_comment_before(source, "aui_operation_result load_pane_info(")
+        self.assertIn("16 KiB", load_pane)
+        self.assertIn("not_applied", load_pane)
+
     def test_pane_caption_buffer_and_utf8_length_semantics(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         comment = self._doxygen_comment_before(source, "std::int32_t pane_caption(")

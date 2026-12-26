@@ -19,6 +19,29 @@
 #include <cstdint>
 #include <optional>
 
+
+/**
+ * @page kua_cpp_aui_serialized_state C++ AUI serialized state client
+ * @brief Save and restore native AUI perspectives and individual pane state.
+ *
+ * The AUI client borrows the existing ABI-v1 Docking table. Save methods return
+ * the required UTF-8 byte count excluding the terminating NUL. A null buffer
+ * with zero capacity is a length query; a supplied nonempty buffer receives a
+ * NUL-terminated prefix truncated to fit. The caller owns all buffers.
+ *
+ * Pane-info save additionally returns zero when the manager has no pane for
+ * the supplied window. Load methods consume the supplied UTF-8 string during
+ * the call and preserve the host's 1/0/-1 result distinctions. Pane-info
+ * validation, the 16 KiB input bound and native editor/thread checks remain
+ * host responsibilities.
+ *
+ * @see KUA_DockingApi::ui_aui_save_perspective
+ * @see KUA_DockingApi::ui_aui_load_perspective
+ * @see KUA_DockingApi::ui_aui_save_pane_info
+ * @see KUA_DockingApi::ui_aui_load_pane_info
+ * @see kua::aui_client
+ */
+
 namespace kua
 {
 
@@ -474,6 +497,95 @@ class aui_client final
 
         return detail::map_aui_operation_result(
             m_docking->ui_aui_pane_set_caption(manager.value(), window.value(), caption));
+    }
+
+
+    /**
+     * @brief Return or copy the manager's serialized UTF-8 perspective.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param buffer Caller-owned output buffer, or null for a length query when capacity is zero.
+     * @param capacity Buffer size in bytes including the terminating NUL; zero performs a length query.
+     * @return Required UTF-8 byte length excluding NUL, or -1 when the capability/function/manager/buffer arguments
+     * are invalid or the host rejects the operation. A null buffer is valid only when capacity is zero. When a
+     * non-empty buffer is supplied, the host writes a NUL-terminated prefix truncated to fit.
+     * @details The client does not allocate or retain output storage. The returned length excludes the NUL byte.
+     * @see KUA_DockingApi::ui_aui_save_perspective
+     */
+    [[nodiscard]] std::int32_t save_perspective(aui_manager_handle manager, char* buffer,
+                                                std::uint32_t capacity) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_save_perspective || !manager || (!buffer && capacity != 0))
+            return -1;
+
+        return m_docking->ui_aui_save_perspective(manager.value(), buffer, capacity);
+    }
+
+    /**
+     * @brief Load a serialized AUI manager perspective.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param perspective NUL-terminated UTF-8 perspective text consumed during this call; must not be null.
+     * @param update True to ask wxAuiManager::LoadPerspective to update immediately; false to defer the layout update.
+     * @return applied on success, not_applied when the native manager declines the perspective, or error when the
+     * capability/function/manager/input is invalid or the host rejects the call.
+     * @details The host does not retain the input buffer.
+     * @see KUA_DockingApi::ui_aui_load_perspective
+     */
+    [[nodiscard]] aui_operation_result load_perspective(aui_manager_handle manager, const char* perspective,
+                                                        bool update) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_load_perspective || !manager || !perspective)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(
+            m_docking->ui_aui_load_perspective(manager.value(), perspective, update ? 1 : 0));
+    }
+
+    /**
+     * @brief Return or copy the serialized UTF-8 state for one managed pane.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param buffer Caller-owned output buffer, or null for a length query when capacity is zero.
+     * @param capacity Buffer size in bytes including the terminating NUL; zero performs a length query.
+     * @return Required UTF-8 byte length excluding NUL, zero when the manager has no pane for window, or -1 when the
+     * capability/function/handles/buffer arguments are invalid or the host rejects the operation. When a non-empty
+     * buffer is supplied, the host writes a NUL-terminated prefix truncated to fit.
+     * @details The client does not allocate or retain output storage. The returned length excludes the NUL byte.
+     * @see KUA_DockingApi::ui_aui_save_pane_info
+     */
+    [[nodiscard]] std::int32_t save_pane_info(aui_manager_handle manager, window_handle window, char* buffer,
+                                              std::uint32_t capacity) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_save_pane_info || !manager || !window || (!buffer && capacity != 0))
+            return -1;
+
+        return m_docking->ui_aui_save_pane_info(manager.value(), window.value(), buffer, capacity);
+    }
+
+    /**
+     * @brief Load serialized state for one managed pane while preserving its live window.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param serialized_info NUL-terminated UTF-8 pane-info text consumed during this call; must not be null. The host
+     * accepts only structurally complete state within its 16 KiB serialized-input limit.
+     * @return applied after validating and applying the pane snapshot, not_applied when the manager has no pane for
+     * window, or error for invalid serialized data, invalid handles, a mismatched native pane/window, a pane-name
+     * collision, unavailable capability/function or host rejection.
+     * @details The native operation validates a candidate pane before committing it and applies the manager update
+     * before returning. The host does not retain the input buffer.
+     * @see KUA_DockingApi::ui_aui_load_pane_info
+     */
+    [[nodiscard]] aui_operation_result load_pane_info(aui_manager_handle manager, window_handle window,
+                                                      const char* serialized_info) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_load_pane_info || !manager || !window || !serialized_info)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(
+            m_docking->ui_aui_load_pane_info(manager.value(), window.value(), serialized_info));
     }
 
     /**
