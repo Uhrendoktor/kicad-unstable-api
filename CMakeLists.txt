@@ -141,5 +141,28 @@ set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
 add_test(NAME native_module_loader COMMAND kua_module_loader_test $<TARGET_FILE:kua_test_native_module>)
 set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
 
+
+# Compile the three native C11 panel samples into isolated modules and exercise
+# their exported lifecycle callbacks against a deterministic fake KUA host.
+# This tests real compiled sample code without editing the shared live-KiCad runner.
+function(kua_add_c11_sample_lifecycle_test target sample_source)
+    add_executable(\${target}
+        tests/native/test_c11_sample_lifecycle.cpp
+        \${sample_source})
+    target_include_directories(\${target} PRIVATE include tests/native/plugin_metadata)
+    add_test(NAME \${target} COMMAND \${target})
+    set_tests_properties(\${target} PROPERTIES TIMEOUT 20)
+endfunction()
+
+kua_add_c11_sample_lifecycle_test(
+    kua_c11_sizer_lifecycle_test
+    examples/c/sizer-layout/sizer_layout.c)
+kua_add_c11_sample_lifecycle_test(
+    kua_c11_notebook_lifecycle_test
+    examples/c/notebook-pages/notebook_pages.c)
+kua_add_c11_sample_lifecycle_test(
+    kua_c11_window_controls_lifecycle_test
+    examples/c/window-controls/window_controls.c)
+
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
