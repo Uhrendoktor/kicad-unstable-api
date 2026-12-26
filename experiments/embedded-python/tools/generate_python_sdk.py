@@ -62,16 +62,24 @@ def generate(header: Path) -> tuple[str, str]:
 
     generated = litgen.generate_code_for_file(options, str(header))
     pydef = generated.pydef_code.strip()
-    # litgen preserves the C++ header guard as source-layout comments in the
-    # .pyi file. They are not Python API and Doxygen treats '#ifndef' as a
-    # documentation command, so remove only those two generated guard markers.
     stub_lines = generated.stub_code.strip().splitlines()
     stub = "\\n".join(
         line for line in stub_lines if not line.lstrip().startswith(("# #ifndef ", "# #endif"))
     )
-    # Litgen retains the original file-level C++ comment as one comment line
-    # with escaped newlines; Doxygen interprets those escapes as commands.
-    stub = stub.replace(r"\n#", "\n#")
+
+    # litgen copies the source file banner into the stub, including a source
+    # location marker and the C++ header's file-level synopsis. That banner is
+    # not part of the Python API and can contain literal escaped newlines that
+    # Doxygen interprets as commands. Remove it, preserving the first class
+    # declaration and every generated class/member docstring.
+    banner_marker = "<generated_from:kua_python_sdk.hpp>"
+    banner_index = stub.find(banner_marker)
+    if banner_index >= 0:
+        first_class_index = stub.find("class EditorKind", banner_index)
+        if first_class_index < 0:
+            raise RuntimeError("litgen source banner was found, but the first KUA SDK class was not")
+        banner_start = stub.rfind("\\n", 0, banner_index) + 1
+        stub = stub[:banner_start] + stub[first_class_index:]
     required_cpp = [
         "EditorKind", "WindowHandle", "EditorContext", "SelectionItem", "SelectionItemResult",
         "CoreClient", "EditorClient", "Host", "document_is_modified", "document_path",
