@@ -8,7 +8,8 @@ does not expose KiCad or wxWidgets C++ objects to Python.
 
 Requirements: CMake 3.20+, a C++17 compiler, CPython 3.12+ embedding
 development files, and pybind11 3.1.0. CMake fetches the exact pybind11 tag
-when that version is not already installed.
+when that version is not already installed. Changed C++ files must pass the
+repository's pinned clang-format 23.1.5 check.
 
 From the repository root:
 
