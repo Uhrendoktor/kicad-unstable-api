@@ -106,7 +106,7 @@ class BooleanFlagSemanticsTests(unittest.TestCase):
                 "aui_api.cpp",
                 "LoadPerspective(wxString::FromUTF8(perspective), update != 0)",
                 "update",
-                ("zero passes false", "any nonzero value passes true"),
+                ("zero passes `false`", "any nonzero value passes `true`"),
                 "update == 0",
             ),
         )
