@@ -987,12 +987,6 @@ typedef struct KUA_NetClassProperties
 } KUA_NetClassProperties;
 
 /**
- * @brief Editor capability table for ABI v1.
- * @details This table is host-owned, immutable and valid for the loaded
- * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
- * when the capability is unavailable.
- */
-/**
  * @brief Stable KUA keys for raw built-in fields on placed schematic symbols and PCB footprints.
  * @details These values are KUA-owned identifiers; they are not KiCad FIELD_T enum ordinals. Reference, Value,
  * Datasheet and Description are available on both supported item types. Footprint is a stored SCH_SYMBOL field only;
@@ -1013,6 +1007,12 @@ typedef enum KUA_UiDocumentFieldKind
     KUA_UI_DOCUMENT_FIELD_DESCRIPTION = 5
 } KUA_UiDocumentFieldKind;
 
+/**
+ * @brief Editor capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
 typedef struct KUA_EditorApi
 {
     /**
