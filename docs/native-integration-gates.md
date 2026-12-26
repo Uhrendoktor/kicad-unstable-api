@@ -1125,10 +1125,12 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   Exact-head [#51935167585](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51935167585)
   passed Ubuntu, Windows, macOS and Sway. Its post-merge main run
   [#51935367253](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51935367253)
-  was still running when this index snapshot was prepared; verify terminal
-  completion before calling post-merge CI green. The change is source-boundary
-  documentation and regression coverage only; it does not close the root
-  Symbol Editor dispatch gate.
+  initially had its Windows installer-test job cancelled; a targeted retry of
+  that job then completed successfully. The run is now terminal success on
+  Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source editor
+  and C/C++ formatting jobs were skipped by docs/Python-test path filters.
+  The change is source-boundary documentation and regression coverage only;
+  it does not close the root Symbol Editor dispatch gate.
 
 - Current owner-controlled implementation-branch divergence against exact
   main `3816bd48211603eb06d019a986ed1515e2c54896` is:
