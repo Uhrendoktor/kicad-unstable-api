@@ -28,25 +28,10 @@ CAPABILITY_TABLES = {
     "KUA_GraphicsApi": "graphics",
 }
 
-PUBLIC_STRUCTS = {
-    "KUA_EditorContext",
-    "KUA_UiWindowEvent",
-    "KUA_UiCanvasInputEvent",
-    "KUA_AuiPaneOptions",
-    "KUA_AuiPaneState",
-    "KUA_AuiPaneDetails",
-    "KUA_PropertyGridEvent",
-    "KUA_SelectionItemIdentity",
-    "KUA_SelectionSnapshot",
-    "KUA_DocumentIdentity",
-    "KUA_BoardItemCounts",
-    "KUA_ActionDescriptor",
-    "KUA_ExtensionApi",
-    "KUA_HostApi",
-    "KUA_CoreApi",
-    "KUA_DispatchApi",
-}
-PUBLIC_ENUMS_MIN = 1
+EXPECTED_STRUCTS = 16
+EXPECTED_DATA_FIELDS = 94
+EXPECTED_NAMED_ENUMS = 16
+EXPECTED_ENUM_VALUES = 98
 
 EXAMPLE_RE = re.compile(r"(examples/[A-Za-z0-9_./-]+)")
 PARAM_NAME_RE = re.compile(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*$")
@@ -148,7 +133,7 @@ def validate_callable(member: ET.Element, label: str, *, require_return: bool = 
 
     detail = member.find("detaileddescription")
     detail_text = element_text(detail)
-    if require_return and member.get("kind") in {"function", "slot"}:
+    if require_return and member.get("kind") in {"function", "slot", "typedef", "variable"}:
         returns = detail.findall(".//simplesect[@kind='return']") if detail is not None else []
         if not any(element_text(item) for item in returns):
             fail(f"{label}: missing non-empty @return description")
@@ -241,44 +226,62 @@ def validate_lifecycle_and_callbacks(compounds: dict[str, ET.Element]) -> int:
 
 
 def validate_public_types(compounds: dict[str, ET.Element]) -> tuple[int, int]:
-    structures = [name for name in PUBLIC_STRUCTS if name in compounds]
-    if len(structures) != len(PUBLIC_STRUCTS):
-        missing = sorted(PUBLIC_STRUCTS - set(structures))
-        fail(f"Missing public structure compounds in Doxygen XML: {missing}")
+    structures = [
+        (name, compound)
+        for name, compound in compounds.items()
+        if compound.get("kind") == "struct" and name.startswith("KUA_")
+    ]
+    if len(structures) != EXPECTED_STRUCTS:
+        fail(f"Expected {EXPECTED_STRUCTS} public structures, found {len(structures)}")
 
     fields = 0
-    for name in sorted(PUBLIC_STRUCTS):
-        compound = compounds[name]
+    for name, compound in structures:
         if not callable_description(compound):
             fail(f"{name}: missing structure brief")
-        members = [m for m in all_members(compound) if m.get("kind") == "variable"]
-        for member in members:
-            # Function-pointer table entries are validated by the callable pass.
-            if element_text(member.find("argsstring")):
+        for member in all_members(compound):
+            if member.get("kind") != "variable":
+                continue
+            type_text = element_text(member.find("type"))
+            # Doxygen represents C function-pointer table entries as variables
+            # with a trailing argsstring or a pointer-to-function type spelling.
+            if element_text(member.find("argsstring")) or re.search(r"\\(\\s*\\*", type_text):
                 continue
             field_name = element_text(member.find("name"))
             if not callable_description(member):
                 fail(f"{name}.{field_name}: missing public field brief")
             fields += 1
 
-    enums = [compound for compound in compounds.values() if compound.get("kind") == "enum"]
-    if len(enums) < PUBLIC_ENUMS_MIN:
-        fail("Doxygen XML contains no public enum compounds")
-    enum_values = 0
-    for enum in enums:
-        enum_name = element_text(enum.find("compoundname")) or "<anonymous enum>"
+    if fields != EXPECTED_DATA_FIELDS:
+        fail(f"Expected {EXPECTED_DATA_FIELDS} public data fields, found {fields}")
+
+    named_enums = [
+        compound
+        for name, compound in compounds.items()
+        if compound.get("kind") == "enum" and name
+    ]
+    if len(named_enums) != EXPECTED_NAMED_ENUMS:
+        fail(f"Expected {EXPECTED_NAMED_ENUMS} named public enums, found {len(named_enums)}")
+
+    enum_values = [
+        value
+        for compound in compounds.values()
+        for value in compound.findall(".//enumvalue")
+    ]
+    if len(enum_values) != EXPECTED_ENUM_VALUES:
+        fail(f"Expected {EXPECTED_ENUM_VALUES} named and anonymous public enum values, found {len(enum_values)}")
+
+    for enum in named_enums:
+        enum_name = element_text(enum.find("compoundname"))
         if not callable_description(enum):
             fail(f"{enum_name}: missing enum brief")
-        for value in enum.findall(".//enumvalue"):
-            value_name = element_text(value.find("name"))
-            if not callable_description(value):
-                fail(f"{enum_name}.{value_name}: missing enumerator brief")
-            enum_values += 1
-
-    if fields < 90:
-        fail(f"Expected at least 90 documented public structure fields, found {fields}")
-    if enum_values < 80:
-        fail(f"Expected at least 80 documented public enum values, found {enum_values}")
+    for compound in compounds.values():
+        for enum_member in all_members(compound):
+            if enum_member.get("kind") == "enum" and not callable_description(enum_member):
+                fail(f"{element_text(enum_member.find('name')) or 'anonymous enum'}: missing enum brief")
+    for value in enum_values:
+        value_name = element_text(value.find("name"))
+        if not callable_description(value):
+            fail(f"{value_name}: missing enumerator brief")
     return len(structures), fields
 
 
