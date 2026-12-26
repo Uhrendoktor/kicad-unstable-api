@@ -341,15 +341,32 @@ def generated_surface_parity(stub_path):
 
         # Constructors are public API too. The .pyi includes self, whereas
         # inspect.signature(runtime_class) reports the callable constructor.
-        constructor_node = next(
-            (
-                node for node in class_node.body
-                if isinstance(node, ast.FunctionDef) and node.name == "__init__"
-            ),
-            None,
-        )
-        if constructor_node is not None:
-            _assert_signature_matches(constructor_node, runtime_class.__init__, class_name, "__init__")
+        constructor_nodes = [
+            node for node in class_node.body
+            if isinstance(node, ast.FunctionDef) and node.name == "__init__"
+        ]
+        if len(constructor_nodes) > 1:
+            emitted_parameters, _return_type, signature_line = _parse_pybind_signature(
+                runtime_class.__init__, class_name, "__init__"
+            )
+            emitted_names = [parameter[0] for parameter in emitted_parameters]
+            if emitted_names == ["*args", "**kwargs"]:
+                if class_name != "WindowHandle":
+                    raise AssertionError(
+                        f"{class_name}: unexpected generic overloaded constructor signature {signature_line!r}"
+                    )
+                # pybind11 uses a generic wrapper when multiple __init__ overloads
+                # are registered. The smoke fixture exercises both stub overloads
+                # (empty construction and copy construction) with live instances.
+            else:
+                for constructor_node in constructor_nodes:
+                    _assert_signature_matches(
+                        constructor_node, runtime_class.__init__, class_name, "__init__"
+                    )
+        elif constructor_nodes:
+            _assert_signature_matches(
+                constructor_nodes[0], runtime_class.__init__, class_name, "__init__"
+            )
 
         for attribute in class_node.body:
             if isinstance(attribute, ast.AnnAssign) and isinstance(attribute.target, ast.Name):
@@ -393,6 +410,10 @@ def sdk_window_operations():
     if empty_handle.value() != 0 or empty_handle.is_nonzero() or rejected_empty_parent.has_window:
         raise AssertionError("an empty WindowHandle must remain zero and cannot create native controls")
 
+    default_result = kua.WindowCreateResult()
+    if default_result.has_window or default_result.window.value() != 0:
+        raise AssertionError("a default WindowCreateResult must contain an empty handle")
+
     created = client.create(
         kua.current_editor.window(),
         kua.WindowKind.panel,
@@ -402,6 +423,11 @@ def sdk_window_operations():
     )
     if not client.available() or not created.has_window:
         raise AssertionError("KUA native window creation did not return an opaque child handle")
+
+    copied_window = kua.WindowHandle(created.window)
+    copied_result = kua.WindowCreateResult(True, copied_window)
+    if copied_window.value() != created.window.value() or not copied_result.has_window:
+        raise AssertionError("WindowHandle copy and WindowCreateResult value constructors must preserve the token")
 
     shown = int(client.show(created.window, True))
     unchanged = int(client.show(created.window, False))
@@ -417,5 +443,12 @@ def sdk_window_operations():
         changed_text,
         destroyed,
         stale_show,
-        empty_handle.value() == 0 and not empty_handle.is_nonzero() and not rejected_empty_parent.has_window,
+        empty_handle.value() == 0
+        and not empty_handle.is_nonzero()
+        and not rejected_empty_parent.has_window
+        and not default_result.has_window
+        and default_result.window.value() == 0
+        and copied_window.value() == created.window.value()
+        and copied_result.has_window
+        and copied_result.window.value() == created.window.value(),
     )
