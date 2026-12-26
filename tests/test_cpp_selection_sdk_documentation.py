@@ -12,13 +12,14 @@ EXAMPLE = "examples/cpp/selection_subscription_extension.cpp"
 
 
 def doxygen_comment_before(source: str, declaration: str) -> str:
-    """Return the immediately preceding Doxygen comment for one declaration."""
+    """Return the nearest immediately preceding Doxygen comment."""
     index = source.index(declaration)
     prefix = source[:index]
-    match = re.search(r"/\*\*[\s\S]*?\*/\s*$", prefix)
-    if not match:
-        raise AssertionError(f"Missing Doxygen comment before {declaration!r}")
-    return match.group(0)
+    comment_start = prefix.rfind("/**")
+    comment_end = prefix.rfind("*/")
+    if comment_start < 0 or comment_end < comment_start or prefix[comment_end + 2:].strip():
+        raise AssertionError(f"Missing Doxygen comment immediately before {declaration!r}")
+    return prefix[comment_start:comment_end + 2]
 
 
 class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
