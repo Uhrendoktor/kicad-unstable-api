@@ -1,3 +1,206 @@
+/**
+ * @mainpage KUA Native Extension API
+ *
+ * @brief Source-level reference for the in-process native extension ABI.
+ *
+ * KUA exposes a fixed-layout, versioned C ABI to native extension modules
+ * loaded inside the KiCad editor process. The public C/C++ headers are the
+ * source of truth: this site is generated from the Doxygen comments attached
+ * to those declarations. No separate Markdown API reference is maintained.
+ *
+ * @section kua_overview_architecture How the API fits together
+ *
+ * The host passes one process-lifetime @ref KUA_HostApi descriptor to the
+ * extension initializer. That descriptor contains pointers to eight
+ * host-owned capability tables. A NULL table pointer means that capability is
+ * unavailable. The extension exports a @ref KUA_ExtensionApi descriptor to
+ * provide initialization, editor lifecycle notifications and shutdown.
+ *
+ * Handles are opaque, editor/owner-scoped tokens. They are not pointers and
+ * do not extend native object lifetime. Most editor and UI operations are
+ * GUI-thread-only; every member page documents its own threading, return,
+ * ownership, side-effect and failure contract.
+ *
+ * @section kua_overview_capabilities Capability tables
+ *
+ * - @ref kua_core_api — host identity, build provenance and diagnostics.
+ * - @ref kua_dispatch_api — deferred callbacks on the editor GUI thread.
+ * - @ref kua_editor_api — editor/document/view state, selection and action metadata.
+ * - @ref kua_windows_api — native windows, controls, sizers and notebooks.
+ * - @ref kua_menus_api — menus, menu bars, commands and ownership transfer.
+ * - @ref kua_docking_api — wxAUI managers, panes and docking state.
+ * - @ref kua_properties_api — native PropertyGrid content and callbacks.
+ * - @ref kua_graphics_api — GAL overlays, canvas input, view state and geometry queries.
+ *
+ * @section kua_overview_types Types and relationships
+ *
+ * Browse @ref KUA_HostApi for the root descriptor and its capability-table
+ * members, @ref KUA_EditorContext for callback-scoped editor identity, and
+ * @ref KUA_ExtensionApi for the exported extension lifecycle. Each type page
+ * starts with a concise purpose, related types and a member declaration
+ * overview; each member links to its full Doxygen contract.
+ *
+ * The ABI is C composition, not a hierarchy of C++ interfaces: capability
+ * tables are structs of function pointers. Doxygen collaboration graphs show
+ * the real field/type relationships. C++ inheritance and implemented
+ * interfaces are shown only where the public declarations actually define
+ * those relationships. The current C++ convenience layer is documented in
+ * @ref kua_cpp_sdk.
+ *
+ * @section kua_overview_examples Examples and navigation
+ *
+ * Public operations and callback types link to canonical buildable examples
+ * with @c @example and @c @see. Use the generated Files, Groups, Classes,
+ * Namespaces, Examples and Search indexes to navigate the complete declared
+ * surface. Source-browser links lead back to the exact header comments used
+ * to generate each page.
+ *
+ * @section kua_overview_limits Compatibility boundary
+ *
+ * KIFACE, KiCad C++ object layouts and wxWidgets internals are not stable ABIs.
+ * Build against the exact KiCad source/build matching the target installation.
+ * KUA is experimental; its proxy replaces installed KIFACE modules, so use a
+ * disposable KiCad installation or build tree and preserve a rollback path.
+ *
+ * This API is in-process. It is not an external IPC/RPC server or client and
+ * does not provide a stable cross-process wire protocol.
+ */
+
+/**
+ * @file extension_api.h
+ * @brief Fixed-layout C ABI v1 for KUA native extensions.
+ *
+ * @details Declares the process-lifetime root host descriptor, immutable
+ * capability tables, opaque handles, copied value types, callbacks, and the
+ * extension lifecycle descriptor. The field order and the attached Doxygen
+ * contracts define the public ABI.
+ *
+ * @see KUA_HostApi
+ * @see KUA_ExtensionApi
+ * @see KUA_EditorContext
+ */
+
+/** @defgroup kua_capability_tables Capability tables
+ * @brief The eight append-only host capability tables in ABI v1.
+ *
+ * @details Each table is host-owned and immutable for the loaded process
+ * lifetime. The root @ref KUA_HostApi contains a pointer to each table; a NULL
+ * pointer denotes an unavailable capability. All tables are part of the fixed
+ * ABI v1 layout.
+ */
+
+/** @defgroup kua_core_api Core
+ * @ingroup kua_capability_tables
+ * @brief Host identity and diagnostic logging.
+ *
+ * @details The core table exposes the ABI version, host build provenance,
+ * current editor kind, opaque host context and diagnostic logging. The core
+ * pointer is required by ABI v1.
+ * @see KUA_HostApi
+ */
+
+/** @defgroup kua_dispatch_api GUI-thread dispatch
+ * @ingroup kua_capability_tables
+ * @brief Queue extension work for delivery on the editor GUI thread.
+ *
+ * @details Dispatch is deferred: a successful queue result is not callback
+ * completion. The host does not take ownership of the callback's user-data
+ * pointer, and queued delivery may be suppressed during shutdown.
+ * @see KUA_GuiCallback
+ */
+
+/** @defgroup kua_editor_api Editor and document
+ * @ingroup kua_capability_tables
+ * @brief Editor context, document/view state, selection and action metadata.
+ *
+ * @details This table contains editor-scoped and document-scoped operations.
+ * Handles are tied to their owning editor; read each member contract for
+ * editor-specific support, return conventions, threading and side effects.
+ * @see KUA_EditorContext
+ * @see KUA_UiActionDescriptor
+ */
+
+/** @defgroup kua_windows_api Native windows and controls
+ * @ingroup kua_capability_tables
+ * @brief Inspect and manage native windows, controls, sizers and notebook pages.
+ *
+ * @details Window handles are opaque and owner-scoped. The host manages native
+ * editor windows; extensions own only the native resources explicitly created
+ * for them. Read the member contracts for parent/child requirements and
+ * destroy-versus-detach behavior.
+ * @see KUA_WindowsApi
+ * @see kua::borrowed_wx_window
+ */
+
+/** @defgroup kua_menus_api Menus
+ * @ingroup kua_capability_tables
+ * @brief Create and manage extension-owned native menus and menu bars.
+ *
+ * @details Menu ownership is explicit. Borrowed, attached, detached and
+ * submenu handles have different operation constraints; the individual member
+ * contracts describe which forms are accepted and when an operation transfers
+ * ownership.
+ * @see KUA_MenusApi
+ */
+
+/** @defgroup kua_docking_api Docking and AUI panes
+ * @ingroup kua_capability_tables
+ * @brief Integrate extension-owned windows with KiCad's wxAuiManager.
+ *
+ * @details The options type is input to pane creation; state and details types
+ * are copied value snapshots returned by query operations. They do not expose
+ * pointers into the manager's internal pane array.
+ * @see KUA_AuiPaneOptions
+ * @see KUA_AuiPaneState
+ * @see KUA_AuiPaneDetails
+ */
+
+/** @defgroup kua_properties_api PropertyGrid
+ * @ingroup kua_capability_tables
+ * @brief Create and manage native PropertyGrid content and callbacks.
+ *
+ * @details PropertyGrid event callbacks run synchronously on the GUI thread.
+ * Vetoable pre-change callbacks accept an edit only when they return exactly
+ * 1; ownership and callback-token lifetime are documented per member.
+ * @see KUA_PropertiesApi
+ */
+
+/** @defgroup kua_graphics_api GAL graphics and canvas
+ * @ingroup kua_capability_tables
+ * @brief Work with GAL overlays, view state and native canvas input.
+ *
+ * @details Canvas coordinates are reported in distinct screen-pixel,
+ * client-pixel and KiCad world-space internal-unit coordinate systems. Event
+ * snapshots are callback-scoped. Geometric candidate queries are not a
+ * substitute for KiCad's native tool manager.
+ * @see KUA_UiCanvasInputEvent
+ * @see KUA_GraphicsApi
+ */
+
+/** @defgroup kua_host_runtime Host and extension lifecycle
+ * @brief Root ABI descriptors and editor lifecycle context.
+ *
+ * @details @ref KUA_HostApi is the root passed to extension initialization.
+ * @ref KUA_ExtensionApi is the static descriptor exported by a module.
+ * @ref KUA_EditorContext is a callback-scoped value describing an editor
+ * frame; copy its opaque window handle if it must be retained.
+ * @see KUA_HostApi
+ * @see KUA_ExtensionApi
+ * @see KUA_EditorContext
+ */
+
+/** @defgroup kua_cpp_sdk C++ convenience SDK
+ * @brief Header-only C++ helpers layered over the C capability ABI.
+ *
+ * @details The C++ layer provides non-owning typed handle wrappers and small
+ * capability clients, plus @ref kua::borrowed_wx_window for resolving a
+ * borrowed editor-owned wxWindow. These helpers do not change the C ABI, own
+ * native resources or expose KiCad implementation classes. C++ extensions
+ * use wxWidgets directly for plugin-owned UI and must match the runtime loaded
+ * by KiCad.
+ * @see kua::borrowed_wx_window
+ */
+
 #ifndef KICAD_UNSTABLE_API_EXTENSION_API_H
 #define KICAD_UNSTABLE_API_EXTENSION_API_H
 
