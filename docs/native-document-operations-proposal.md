@@ -385,7 +385,7 @@ This is source-only re-verification. It does not claim that KUA has built or liv
 ## Current KiCad master move/commit-boundary re-verification — `1ed62b5` (2026-12-26)
 The preceding PCB transaction/commit-boundary audit ended at KiCad master `b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current `KiCad/kicad-source-mirror` master is `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
 
-The exact [upstream comparison](`https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46`) contains **18 commits / 37 changed paths**. The most relevant changes for interactive schematic move/transform are:
+The exact [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46) contains **18 commits / 37 changed paths**. The most relevant changes for interactive schematic move/transform are:
 
 - `eeschema/tools/sch_edit_tool.cpp` adds file-local helpers that flatten selected groups, collect sheet-pin no-connects and choose grid-aware transform centers. Group, sheet and connectable-item rotate/mirror handling changes, but these helpers are not exported as a service.
 - `eeschema/tools/sch_move_tool.cpp` temporarily marks group members while discovering drag attachments, restores their previous selection/endpoint flags, and preserves the cursor reference point when a group starts moving without mouse warp. It also avoids treating a wire inside a moving group as a fixed attachment.
