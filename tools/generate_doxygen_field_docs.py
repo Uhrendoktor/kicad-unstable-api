@@ -26,7 +26,7 @@ def generate(root: Path, output: Path) -> int:
                 "/**",
                 f" * @field {operation.table_type}::{operation.name} "
                 f"{brief} Full parameters, return semantics and examples: "
-                "@ref host_api_reference.",
+                "@ref kua_behavior_contract.",
                 " */",
                 "",
             ]
