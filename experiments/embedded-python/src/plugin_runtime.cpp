@@ -230,7 +230,7 @@ void plugin_runtime::load_plugin(std::string extension_id,
     validate_extension_path(native_module_path, python_module);
 
     std::unique_lock lock(m_plugins_mutex);
-    if (m_plugins.contains(extension_id))
+    if (m_plugins.find(extension_id) != m_plugins.end())
         throw std::runtime_error("KUA Python plugin is already loaded: " + extension_id);
 
     // KUA's loader opens this exact binary first and retains its KUA ABI entry
