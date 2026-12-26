@@ -13,6 +13,7 @@ INPUT                  = docs/index.md \
                          docs/api/reference.md \
                          docs/api/capability-groups.md \
                          docs/api/typed-handles.md \
+                         docs/api/properties-client.md \
                          docs/api/menu-client.md \
                          docs/api/window-client.md \
                          docs/api/aui-client.md \
@@ -25,6 +26,7 @@ INPUT                  = docs/index.md \
                          include/kicad_unstable_api/plugin_metadata.h \
                          include/kicad_unstable_api/kua.hpp \
                          include/kicad_unstable_api/typed_handles.hpp \
+                         include/kicad_unstable_api/properties_client.hpp \
                          include/kicad_unstable_api/window_client.hpp \
                          include/kicad_unstable_api/menu_client.hpp \
                          include/kicad_unstable_api/aui_client.hpp \
