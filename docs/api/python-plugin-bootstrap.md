@@ -1,3 +1,5 @@
+@page python_plugin_bootstrap Python IPC plugin bootstrap
+
 # Python IPC plugin bootstrap
 
 KUA is a native extension runtime for KiCad. Keep your plugin's UI, workflows
