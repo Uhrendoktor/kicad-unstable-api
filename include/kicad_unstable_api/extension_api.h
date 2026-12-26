@@ -40,15 +40,18 @@ extern "C" {
     } KUA_EditorContext;
 
     /**
+     * @typedef KUA_GuiCallback
      * @brief Void callback used for menu commands and work queued with post_to_gui.
      * @details Use when the host must notify extension code without a return decision. The host catches C++ exceptions;
      * callbacks execute on the editor GUI thread.
      * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
      * @return No value.
+     * @see examples/c/gui-dispatch/gui_dispatch.c
      * @example examples/c/gui-dispatch/gui_dispatch.c
      */
     typedef void (*KUA_GuiCallback)(void* user_data);
     /**
+     * @typedef KUA_UiWindowEventCallback
      * @brief Receives shown, hidden and destroying notifications for native editor windows.
      * @details Use after ui_window_observe when an extension needs to track editor-created dialogs or child windows.
      * Invoked synchronously on the GUI thread; keep it short and do not retain the callback-scoped handle for
@@ -57,10 +60,12 @@ extern "C" {
      * @param event_kind KUA_UiWindowEventKind value describing the lifecycle event.
      * @param user_data Extension-owned context pointer supplied to ui_window_observe.
      * @return No value.
+     * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
      * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind, void* user_data);
     /**
+     * @typedef KUA_UiSelectionEventCallback
      * @brief Callback for coalesced native selection-snapshot changes on an editor frame.
      * @details Invoked synchronously on the GUI thread when the 100 ms sampled selection snapshot changes. Multiple
      * changes inside one sampling interval may coalesce; this is not a TOOL_MANAGER message subscription.
@@ -70,12 +75,14 @@ extern "C" {
      * primary selected item changes.
      * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
      * @return No value.
+     * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
      * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,
                                                  void* user_data);
     /* property_name is UTF-8 data valid only for the duration of this GUI-thread callback. */
     /**
+     * @typedef KUA_UiPropertyGridEventCallback
      * @brief Receives non-vetoable notification events from a native PropertyGrid.
      * @details Use with ui_property_grid_bind_event to react to selection, value, page, label or column events. Runs
      * synchronously on the GUI thread; property_name is callback-scoped UTF-8.
@@ -85,6 +92,7 @@ extern "C" {
      * property.
      * @param user_data Extension-owned context pointer supplied when subscribing.
      * @return No value.
+     * @see examples/c/property-grid-profile/property_grid_profile.c
      * @example examples/c/property-grid-profile/property_grid_profile.c
      */
     typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_kind, const char* property_name,
@@ -95,6 +103,7 @@ extern "C" {
      * return value vetoes the change.
      */
     /**
+     * @typedef KUA_UiPropertyGridChangingCallback
      * @brief Decides whether a pending PropertyGrid edit is accepted.
      * @details Use with ui_property_grid_bind_changing_event to validate user edits before KiCad commits them. Runs
      * synchronously on the GUI thread; both strings are callback-scoped UTF-8. Return exactly 1 to accept; any other
@@ -104,6 +113,7 @@ extern "C" {
      * @param proposed_value UTF-8 text representation of the pending value.
      * @param user_data Extension-owned context pointer supplied when subscribing.
      * @return Exactly 1 to accept the edit; all other values veto it.
+     * @see examples/c/property-grid-profile/property_grid_profile.c
      * @example examples/c/property-grid-profile/property_grid_profile.c
      */
     typedef int32_t (*KUA_UiPropertyGridChangingCallback)(uint64_t grid, const char* property_name,
@@ -284,6 +294,7 @@ typedef struct KUA_UiCanvasInputEvent
 } KUA_UiCanvasInputEvent;
 
 /**
+ * @typedef KUA_UiCanvasInputCallback
  * @brief Receives a native event before KiCad's canvas child handler processes it.
  * @details Runs synchronously on the GUI thread. The event snapshot is borrowed and valid only until the callback
  * returns. Return exactly 1 to consume the native event; every other value allows normal wxWidgets/KiCad processing.
@@ -293,6 +304,7 @@ typedef struct KUA_UiCanvasInputEvent
  * @param event Borrowed coordinate/input snapshot valid only for this callback.
  * @param user_data Extension-owned context supplied when subscribing.
  * @return Exactly 1 to consume the event; all other values pass it through to normal KiCad processing.
+ * @see examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
  * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
  */
 typedef int32_t (*KUA_UiCanvasInputCallback)(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
@@ -3857,12 +3869,14 @@ typedef struct KUA_ExtensionApi
 } KUA_ExtensionApi;
 
 /**
+ * @typedef KUA_GetExtensionApi
  * @brief Function-pointer type for the required KUA_GetExtension module entry point.
  * @details Export a function with this signature from each native extension module; return a static KUA_ExtensionApi
  * descriptor only when requested_abi is supported, otherwise return NULL. The host catches exceptions from this
  * entry point, logs the failure and rejects/unloads the candidate module.
  * @param requested_abi ABI version requested by the host loader.
  * @return Pointer to a static extension descriptor, or NULL for an unsupported ABI.
+ * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
  * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
  */
 typedef const KUA_ExtensionApi* (*KUA_GetExtensionApi)(uint32_t requested_abi);
