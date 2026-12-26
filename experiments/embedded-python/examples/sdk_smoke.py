@@ -10,6 +10,14 @@ def document_path():
     return kua.host.editor.document_path(context.window)
 
 
+def selection_count():
+    return kua.host.editor.selection_count(kua.current_editor.window)
+
+
+def selection_item_at(index):
+    return kua.host.editor.selection_item_at(kua.current_editor.window, index)
+
+
 def document_is_modified():
     return kua.host.editor.document_is_modified(kua.current_editor.window)
 
