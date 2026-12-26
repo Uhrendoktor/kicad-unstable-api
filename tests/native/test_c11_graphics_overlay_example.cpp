@@ -1,5 +1,6 @@
 #include <kicad_unstable_api/plugin_metadata.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
