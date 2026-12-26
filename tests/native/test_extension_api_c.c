@@ -228,16 +228,21 @@ int main(void)
             host.editor->ui_project_get_net_class_name(frame, 1, named_name, (uint32_t)sizeof(named_name));
         const int32_t truncated_read =
             host.editor->ui_project_get_net_class_name(frame, 1, truncated_name, (uint32_t)sizeof(truncated_name));
+        char truncated_name_before[sizeof(truncated_name)];
+        memcpy(truncated_name_before, truncated_name, sizeof(truncated_name));
         const int32_t default_result = host.editor->ui_project_get_net_class_properties(frame, 0, &default_properties);
         const int32_t named_result = host.editor->ui_project_get_net_class_properties(frame, 1, &named_properties);
         memset(&out_of_range, 0x5A, sizeof(out_of_range));
         out_of_range_before = out_of_range;
+        const int32_t out_of_range_name =
+            host.editor->ui_project_get_net_class_name(frame, 2, truncated_name, sizeof(truncated_name));
         if (count != 2 || default_length != 7 || default_read != 7 || strcmp(default_name, "Default") != 0 ||
             named_length != 8 || named_read != 8 || strcmp(named_name, "KUA_Test") != 0 || truncated_read != 8 ||
             truncated_name[0] != 'K' || truncated_name[1] != '\0' || default_result != 1 || named_result != 1 ||
             default_properties.is_default != 1 || default_properties.clearance_iu != 200000 ||
             named_properties.is_default != 0 || named_properties.microvia_drill_iu != -1 ||
-            host.editor->ui_project_get_net_class_name(frame, 2, truncated_name, sizeof(truncated_name)) != 0 ||
+            out_of_range_name != 0 ||
+            memcmp(truncated_name, truncated_name_before, sizeof(truncated_name)) != 0 ||
             host.editor->ui_project_get_net_class_properties(frame, 2, &out_of_range) != 0 ||
             memcmp(&out_of_range, &out_of_range_before, sizeof(out_of_range)) != 0 ||
             host.editor->ui_project_get_net_class_count(0) != -1 ||
