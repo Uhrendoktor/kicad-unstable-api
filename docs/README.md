@@ -1,10 +1,8 @@
-# Documentation map
+# Maintainer documentation map
 
-This page is the entry point for the KUA documentation. It routes readers to the
-contract, examples, build/install guidance, validation evidence and source-backed
-integration proposals. The [root README](../README.md) provides the short project
-overview; the [capability catalogue](api-capability-catalog.md) is the authoritative
-status inventory.
+Plugin authors should start with the [KUA Plugin Developer Documentation](index.md), generated as a searchable Doxygen HTML site with the Doxygen Awesome theme. Its API reference is built from the public C/C++ source comments, alongside the Markdown guides and example walkthroughs.
+
+This page is the maintainer-oriented documentation map. It routes maintainers to the contract, validation evidence, architecture records and source-backed integration proposals. The [root README](../README.md) provides the short project overview; the [capability catalogue](api-capability-catalog.md) is the authoritative status inventory.
 
 ## Start here
 

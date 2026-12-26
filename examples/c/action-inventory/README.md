@@ -29,7 +29,7 @@ buttons, bind menu commands to KiCad actions, or expose translated menu
 labels/tooltips and native `ki::any` action parameters. The API's copied
 toolbar-state metadata does not mutate a toolbar. Native action execution and
 toolbar operations still require a KiCad-owned exported/virtual dispatch
-service; see [the native action dispatch proposal](../../../docs/native-tool-dispatch-proposal.md).
+service; see [the native action dispatch proposal](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/native-tool-dispatch-proposal.md).
 
 ## Build
 
