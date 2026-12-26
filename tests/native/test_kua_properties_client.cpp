@@ -297,6 +297,9 @@ int main()
     const auto bool_value = client.get_bool(*grid, "enabled");
     if (bool_value.status != property_operation_result::applied || !bool_value.value || !*bool_value.value)
         return 17;
+    g_bool_result = 1;
+    if (client.set_bool(*grid, "enabled", false) != property_operation_result::applied || g_last_bool != 0)
+        return 18;
     g_bool_result = 0;
     const auto bool_mismatch = client.get_bool(*grid, "enabled");
     if (bool_mismatch.status != property_operation_result::not_applied || bool_mismatch.value.has_value())
@@ -309,15 +312,29 @@ int main()
         *int_value.value != INT64_C(0x1020304050607080))
         return 20;
     g_int_result = 0;
-    if (client.get_int(*grid, "count").value.has_value())
+    const auto int_mismatch = client.get_int(*grid, "count");
+    if (int_mismatch.status != property_operation_result::not_applied || int_mismatch.value.has_value())
         return 21;
+    g_int_result = 1;
+    if (client.set_int(*grid, "count", 42) != property_operation_result::applied || g_last_int != 42)
+        return 22;
+    g_int_result = 0;
+    if (client.set_int(*grid, "count", 42) != property_operation_result::not_applied)
+        return 23;
     g_float_result = 1;
     const auto float_value = client.get_float(*grid, "rate");
     if (float_value.status != property_operation_result::applied || !float_value.value || *float_value.value != 3.25)
         return 22;
     g_float_result = 0;
-    if (client.get_float(*grid, "rate").value.has_value())
-        return 23;
+    const auto float_mismatch = client.get_float(*grid, "rate");
+    if (float_mismatch.status != property_operation_result::not_applied || float_mismatch.value.has_value())
+        return 24;
+    g_float_result = 1;
+    if (client.set_float(*grid, "rate", 4.5) != property_operation_result::applied || g_last_float != 4.5)
+        return 25;
+    g_float_result = 0;
+    if (client.set_float(*grid, "rate", 4.5) != property_operation_result::not_applied)
+        return 26;
 
     g_delete_result = 1;
     if (client.remove(*grid, "Name") != property_operation_result::applied)
