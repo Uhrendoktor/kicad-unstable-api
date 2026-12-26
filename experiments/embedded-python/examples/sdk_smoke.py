@@ -49,27 +49,162 @@ def increment():
     _calls += 1
     return _calls
 
-def _normalized_annotation(annotation):
-    if annotation is inspect.Signature.empty:
-        return None
-    if annotation is None:
-        return "None"
-    if isinstance(annotation, str):
-        value = annotation
-    elif isinstance(annotation, type):
-        value = annotation.__name__
-    else:
-        value = str(annotation)
-    return value.replace("typing.", "").replace("kua.", "").replace(" ", "")
+def _normalize_type_text(value):
+    """Normalize equivalent C++/pybind and Python annotation spellings."""
+    result = value.strip()
+    result = result.replace("typing.", "").replace("kua::python_sdk::", "")
+    result = result.replace("kua.", "").replace("std::string", "str")
+    result = result.replace("std::int32_t", "int").replace("std::uint32_t", "int")
+    result = result.replace("std::uint64_t", "int").replace("std::size_t", "int")
+    return "".join(result.split())
+
+
+def _split_top_level(value, separator=","):
+    """Split a signature fragment while respecting nested type/default expressions."""
+    result = []
+    start_index = 0
+    stack = []
+    quote = None
+    escaped = False
+    pairs = {")": "(", "]": "[", "}": "{", ">": "<"}
+    for index, character in enumerate(value):
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == quote:
+                quote = None
+            continue
+        if character in ("'", '"'):
+            quote = character
+        elif character in "([{<":
+            stack.append(character)
+        elif character in ")]}>":
+            if stack and stack[-1] == pairs[character]:
+                stack.pop()
+        elif character == separator and not stack:
+            result.append(value[start_index:index].strip())
+            start_index = index + 1
+    tail = value[start_index:].strip()
+    if tail:
+        result.append(tail)
+    return result
+
+
+def _find_top_level_character(value, target):
+    """Find a delimiter outside nested types/containers and quoted defaults."""
+    stack = []
+    quote = None
+    escaped = False
+    pairs = {")": "(", "]": "[", "}": "{", ">": "<"}
+    for index, character in enumerate(value):
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == quote:
+                quote = None
+            continue
+        if character in ("'", '"'):
+            quote = character
+        elif character in "([{<":
+            stack.append(character)
+        elif character in ")]}>":
+            if stack and stack[-1] == pairs[character]:
+                stack.pop()
+        elif character == target and not stack:
+            if target == ":" and (
+                (index > 0 and value[index - 1] == ":")
+                or (index + 1 < len(value) and value[index + 1] == ":")
+            ):
+                continue
+            if target == "=" and (
+                (index > 0 and value[index - 1] in "=!<>")
+                or (index + 1 < len(value) and value[index + 1] == "=")
+            ):
+                continue
+            return index
+    return -1
+
+
+def _parse_pybind_signature(runtime_callable, owner, name):
+    """Read pybind11's runtime signature header from __doc__."""
+    runtime_doc = getattr(runtime_callable, "__doc__", "") or ""
+    signature_line = next((line.strip() for line in runtime_doc.splitlines() if "(" in line), "")
+    if not signature_line:
+        raise AssertionError(f"{owner}.{name}: pybind11 emitted no signature header in __doc__")
+
+    # pybind11 may prefix overloads with "1.", "2.", etc.
+    if ". " in signature_line and signature_line.split(". ", 1)[0].isdigit():
+        signature_line = signature_line.split(". ", 1)[1]
+
+    open_paren = signature_line.find("(")
+    if open_paren < 1:
+        raise AssertionError(f"{owner}.{name}: malformed pybind11 signature: {signature_line!r}")
+
+    depth = 0
+    close_paren = -1
+    quote = None
+    escaped = False
+    for index in range(open_paren, len(signature_line)):
+        character = signature_line[index]
+        if quote is not None:
+            if escaped:
+                escaped = False
+            elif character == "\\":
+                escaped = True
+            elif character == quote:
+                quote = None
+            continue
+        if character in ("'", '"'):
+            quote = character
+        elif character == "(":
+            depth += 1
+        elif character == ")":
+            depth -= 1
+            if depth == 0:
+                close_paren = index
+                break
+    if close_paren < 0:
+        raise AssertionError(f"{owner}.{name}: unbalanced pybind11 signature: {signature_line!r}")
+
+    emitted_name = signature_line[:open_paren].strip().split(".")[-1]
+    if emitted_name != name:
+        raise AssertionError(
+            f"{owner}.{name}: pybind11 signature names {emitted_name!r}: {signature_line!r}"
+        )
+
+    parameters = []
+    parameter_text = signature_line[open_paren + 1 : close_paren]
+    for item in _split_top_level(parameter_text):
+        if item == "/":
+            continue
+        colon = _find_top_level_character(item, ":")
+        equal = _find_top_level_character(item, "=")
+        if colon < 0:
+            parameter_name = item.split("=", 1)[0].strip()
+            annotation = None
+        else:
+            parameter_name = item[:colon].strip()
+            annotation_end = equal if equal >= 0 else len(item)
+            annotation = item[colon + 1 : annotation_end].strip()
+        has_default = equal >= 0
+        parameters.append((parameter_name, annotation, has_default))
+
+    suffix = signature_line[close_paren + 1 :].strip()
+    return_type = suffix[2:].strip() if suffix.startswith("->") else None
+    return parameters, return_type, signature_line
 
 
 def _assert_signature_matches(stub_callable, runtime_callable, owner, name):
     args = stub_callable.args
     positional = list(args.posonlyargs) + list(args.args)
     keyword_only = list(args.kwonlyargs)
-    expected_names = [arg.arg for arg in positional + keyword_only]
-    if expected_names and expected_names[0] in ("self", "cls"):
-        expected_names = expected_names[1:]
+    expected_args = positional + keyword_only
+    if expected_args and expected_args[0].arg in ("self", "cls"):
+        expected_args = expected_args[1:]
 
     positional_default_count = len(args.defaults)
     positional_defaults = (
@@ -83,63 +218,51 @@ def _assert_signature_matches(stub_callable, runtime_callable, owner, name):
     }
     expected_defaults = positional_defaults | keyword_defaults
 
-    try:
-        runtime_signature = inspect.signature(runtime_callable)
-    except (TypeError, ValueError) as error:
-        raise AssertionError(
-            f"{owner}.{name}: runtime callable has no inspectable signature: {error}"
-        ) from error
+    emitted_parameters, emitted_return, signature_line = _parse_pybind_signature(
+        runtime_callable, owner, name
+    )
+    if emitted_parameters and emitted_parameters[0][0] in ("self", "cls"):
+        emitted_parameters = emitted_parameters[1:]
 
-    runtime_parameters = list(runtime_signature.parameters.values())
-    if runtime_parameters and runtime_parameters[0].name in ("self", "cls"):
-        runtime_parameters = runtime_parameters[1:]
-    runtime_names = [parameter.name for parameter in runtime_parameters]
-    if runtime_names != expected_names:
+    expected_names = [arg.arg for arg in expected_args]
+    emitted_names = [parameter[0] for parameter in emitted_parameters]
+    if emitted_names != expected_names:
         raise AssertionError(
-            f"{owner}.{name}: signature parameters differ; "
-            f"stub={expected_names}, runtime={runtime_names}"
+            f"{owner}.{name}: signature parameter names differ; "
+            f"stub={expected_names}, runtime={emitted_names}, signature={signature_line!r}"
         )
 
-    runtime_defaults = {
-        parameter.name for parameter in runtime_parameters
-        if parameter.default is not inspect.Parameter.empty
+    emitted_defaults = {
+        parameter_name for parameter_name, _annotation, has_default in emitted_parameters if has_default
     }
-    if runtime_defaults != expected_defaults:
+    if emitted_defaults != expected_defaults:
         raise AssertionError(
             f"{owner}.{name}: default-argument set differs; "
-            f"stub={sorted(expected_defaults)}, runtime={sorted(runtime_defaults)}"
+            f"stub={sorted(expected_defaults)}, runtime={sorted(emitted_defaults)}, "
+            f"signature={signature_line!r}"
         )
 
-    # pybind11 includes the C++ type information in its generated doc signature.
-    runtime_doc = getattr(runtime_callable, "__doc__", "") or ""
-    signature_line = runtime_doc.splitlines()[0] if runtime_doc else ""
-    compact_signature = signature_line.replace("kua.", "").replace("typing.", "").replace(" ", "")
-    for argument in positional + keyword_only:
-        if argument.annotation is not None:
-            expected_type = (
-                ast.unparse(argument.annotation)
-                .replace("kua.", "")
-                .replace("typing.", "")
-                .replace(" ", "")
-            )
-            if expected_type not in compact_signature:
-                raise AssertionError(
-                    f"{owner}.{name}: runtime signature does not expose stub parameter "
-                    f"type {argument.arg}: {expected_type}; signature={signature_line!r}"
-                )
-    if stub_callable.returns is not None:
-        expected_return = (
-            ast.unparse(stub_callable.returns)
-            .replace("kua.", "")
-            .replace("typing.", "")
-            .replace(" ", "")
-        )
-        if "->" + expected_return not in compact_signature:
+    for expected_arg, (_runtime_name, runtime_type, _has_default) in zip(expected_args, emitted_parameters):
+        if expected_arg.annotation is None:
+            continue
+        expected_type = _normalize_type_text(ast.unparse(expected_arg.annotation))
+        actual_type = _normalize_type_text(runtime_type or "")
+        is_generic_tuple = expected_type.startswith("Tuple[") and actual_type in ("tuple", "Tuple")
+        if expected_type != actual_type and not is_generic_tuple:
             raise AssertionError(
-                f"{owner}.{name}: runtime signature return type differs; "
-                f"stub={expected_return}, signature={signature_line!r}"
+                f"{owner}.{name}: parameter type differs for {expected_arg.arg}; "
+                f"stub={expected_type!r}, runtime={actual_type!r}, signature={signature_line!r}"
             )
 
+    if stub_callable.returns is not None:
+        expected_return = _normalize_type_text(ast.unparse(stub_callable.returns))
+        actual_return = _normalize_type_text(emitted_return or "")
+        is_generic_tuple = expected_return.startswith("Tuple[") and actual_return in ("tuple", "Tuple")
+        if expected_return != actual_return and not is_generic_tuple:
+            raise AssertionError(
+                f"{owner}.{name}: return type differs; "
+                f"stub={expected_return!r}, runtime={actual_return!r}, signature={signature_line!r}"
+            )
 
 def _assert_docstring_matches(expected, actual, owner, name):
     expected_text = " ".join(expected.replace("(final class)", "").split())
@@ -219,7 +342,7 @@ def generated_surface_parity(stub_path):
             None,
         )
         if constructor_node is not None:
-            _assert_signature_matches(constructor_node, runtime_class, class_name, "__init__")
+            _assert_signature_matches(constructor_node, runtime_class.__init__, class_name, "__init__")
 
         for attribute in class_node.body:
             if isinstance(attribute, ast.AnnAssign) and isinstance(attribute.target, ast.Name):
