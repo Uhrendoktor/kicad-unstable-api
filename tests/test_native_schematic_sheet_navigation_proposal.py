@@ -132,5 +132,47 @@ class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
                 self.assertIn(phrase, current)
 
 
+
+    def test_full_upstream_navigation_delta_leaves_exact_path_bridge_unchanged(self) -> None:
+        current = self.document.split(
+            "## 11. Full navigation dependency re-verification — f1071ac to b720909 (2026-12-26)",
+            1,
+        )[1]
+
+        for phrase in (
+            "f1071ac5732b8f95982ed0d2360ede483bc5fa6c",
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "12 commits / 49 changed paths",
+            "dialogs/dialog_lib_fields_table.cpp",
+            "dialogs/dialog_symbol_fields_table.cpp",
+            "fields_grid_table.cpp",
+            "sch_field.cpp",
+            "widgets/sch_properties_panel.cpp",
+            "field URL/text resolution",
+            "api/proto/schematic/schematic_commands.proto",
+            "api/proto/common/commands/editor_commands.proto",
+            "eeschema/api/api_handler_sch.cpp",
+            "eeschema/cross-probing.cpp",
+            "eeschema/tools/sch_navigate_tool.cpp",
+            "eeschema/sch_edit_frame.cpp",
+            "common/kiway.cpp",
+            "include/kiway.h",
+            "include/kiface_base.h",
+            "include/tool/tool_manager.h",
+            "common/tool/tool_manager.cpp",
+            "GetSchematicHierarchy",
+            "FocusOnItems",
+            "HandleInternalApiRequest",
+            "MAIL_SCH_NAVIGATE_TO_SHEET",
+            "read-only snapshots",
+            "SCH_ACTIONS::changeSheet",
+            "source-only re-verification",
+            "does not change the accepted production pin",
+            "or close the root #3 / consumer #31 navigation acceptance gate",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
 if __name__ == "__main__":
     unittest.main()
