@@ -77,9 +77,13 @@ jobs:
           python tools/validate_public_api_docs.py
           PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
           python tools/generate_doxygen_field_docs.py build/plugin-api-fields.dox
+          sed -n '1,18p' build/plugin-api-fields.dox
 
       - name: Generate the Doxygen developer site
-        run: doxygen docs/Doxyfile
+        run: |
+          doxygen docs/Doxyfile
+          echo "Doxygen diagnostics:"
+          cat build/plugin-docs/doxygen-warnings.log || true
 
       - name: Verify Rustdoc-style type, member, relationship and guide pages
         shell: bash
@@ -160,6 +164,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: kua-plugin-developer-docs
-          path: build/plugin-docs/html/
+          path: |
+            build/plugin-docs/html/
+            build/plugin-docs/doxygen-warnings.log
+            build/plugin-api-fields.dox
           if-no-files-found: warn
           retention-days: 14
