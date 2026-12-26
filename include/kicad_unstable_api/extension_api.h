@@ -98,7 +98,7 @@ extern "C" {
 
     /** @brief Identifies the editor context that owns an extension callback or native handle.
      * @ingroup kua_context
- */
+     */
     typedef enum KUA_EditorKind
     {
         /** @brief Editor kind is unavailable or not one of the supported editor frames. */
