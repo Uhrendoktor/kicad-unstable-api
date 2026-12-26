@@ -87,5 +87,57 @@ class SymbolEditorDispatchAuditTests(unittest.TestCase):
                 self.assertIn(f"/blob/e3efa3e925e51ac46897204142e0c7146b124539/{path}", self.latest)
 
 
+    def test_latest_upstream_master_reverification_preserves_symbol_editor_boundary(self) -> None:
+        current = self.document.split(
+            "## 9. Current KiCad master re-verification — b720909 (2026-12-25)", 1
+        )[1]
+
+        for phrase in (
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "e3efa3e925e51ac46897204142e0c7146b124539",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "79 commits ahead",
+            "11 commits / 23 changed paths",
+            "no Eeschema Symbol Editor frame",
+            "symbol_edit_frame.cpp",
+            "api_handler_symbol.cpp",
+            "OpenLibraryItem",
+            "GetOpenDocuments",
+            "SaveDocument",
+            "SaveCopyOfDocument",
+            "RevertDocument",
+            "API_HANDLER_SYMBOL",
+            "Pgm().GetApiServer()",
+            "IFACE::HandleApiRequest()",
+            "byte-identical",
+            "does not select `FRAME_SCH_SYMBOL_EDITOR`",
+            "m_openSymbolHandler",
+            "m_openHandler->HandleInternalApiRequest",
+            "does not identify a target Symbol Editor/player",
+            "It changes no KUA ABI/runtime",
+            "no root #3 / consumer #31 implementation checkbox changes",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, current)
+
+    def test_current_master_symbol_dispatch_source_links_use_the_current_sha(self) -> None:
+        current = self.document.split(
+            "## 9. Current KiCad master re-verification — b720909 (2026-12-25)", 1
+        )[1]
+
+        for path in (
+            "eeschema/eeschema.cpp#L1545-L1558",
+            "eeschema/symbol_editor/symbol_edit_frame.cpp#L415-L441",
+            "eeschema/api/api_handler_symbol.cpp#L56-L74",
+            "eeschema/api/api_handler_symbol.cpp#L207-L374",
+            "api/proto/common/commands/editor_commands.proto#L39-L44",
+            "include/api/api_server.h#L72-L160",
+            "common/api/api_server.cpp#L254-L373",
+            "common/kiway.cpp#L860-L866",
+        ):
+            with self.subTest(path=path):
+                self.assertIn(f"/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/{path}", current)
+
+
 if __name__ == "__main__":
     unittest.main()

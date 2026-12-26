@@ -180,3 +180,29 @@ No KUA ABI, runtime behavior, fixtures, production source pin or live-editor acc
 - [Symbol Editor implementation declaration](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/eeschema/symbol_editor/symbol_edit_frame.h#L70-L116)
 - [Mail command IDs](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/include/mail_type.h#L45-L72)
 - [KiCad hidden-visibility defaults](https://github.com/KiCad/kicad-source-mirror/blob/b7066f886375b186ca8fa469de3a6382f6bba400/CMakeLists.txt#L293-L294)
+
+## 9. Current KiCad master re-verification — b720909 (2026-12-25)
+
+The prior Symbol Editor dispatch audit ended at source mirror commit **e3efa3e925e51ac46897204142e0c7146b124539**. Current KiCad master is **b720909b6cf1e733af35e37b4d6fc0b513bb8731**, **79 commits ahead** of KUA's accepted production/runtime pin **984d9ebb915cfca766b15527c391174a8afaab23**.
+
+The upstream compare from e3efa3e to b720909 contains **11 commits / 23 changed paths**. The delta is limited to 3D preview, board collision-query/DRC geometry and exclusion-marker logic, PCB calculator UI, and PCB toolbar changes. It contains no Eeschema Symbol Editor frame, Symbol Editor handler, editor command schema, common API-server or KIWAY routing path.
+
+### 9.1 Exact dispatch files remain at the production source boundary
+
+The following files are byte-identical between the accepted production pin and current master:
+
+- `eeschema/symbol_editor/symbol_edit_frame.cpp` — live frame construction, `API_HANDLER_SYMBOL` registration with `Pgm().GetApiServer()`, and deregistration during teardown ([current-master registration and teardown](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/eeschema/symbol_editor/symbol_edit_frame.cpp#L415-L441));
+- `eeschema/api/api_handler_symbol.cpp` — typed `OpenLibraryItem`, `GetOpenDocuments`, `SaveDocument`, `SaveCopyOfDocument` and `RevertDocument` handler registration and implementation ([registration](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/eeschema/api/api_handler_symbol.cpp#L56-L74), [operations](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/eeschema/api/api_handler_symbol.cpp#L207-L374));
+- `api/proto/common/commands/editor_commands.proto` — typed request schema ([`OpenLibraryItem`](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/api/proto/common/commands/editor_commands.proto#L39-L44));
+- `include/api/api_server.h` and `common/api/api_server.cpp` — handler registry visibility and socket event/dispatch path ([server API](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/include/api/api_server.h#L72-L160), [request queue and dispatcher](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/common/api/api_server.cpp#L254-L373));
+- `common/kiway.cpp` — synchronous forwarding to the KIFACE virtual ([`KIWAY::ProcessApiRequest`](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/common/kiway.cpp#L860-L866)).
+
+The surrounding `eeschema/eeschema.cpp` file is **not** byte-identical to the accepted production pin. However, the `IFACE::HandleApiRequest()` function body itself is byte-identical: it resolves only the primary `FRAME_SCH` / `SCH_EDIT_FRAME`, otherwise forwards to `m_openHandler->HandleInternalApiRequest(...)`, then returns false. It still does not select `FRAME_SCH_SYMBOL_EDITOR` or dispatch through `m_openSymbolHandler` ([current-master function](https://github.com/KiCad/kicad-source-mirror/blob/b720909b6cf1e733af35e37b4d6fc0b513bb8731/eeschema/eeschema.cpp#L1545-L1558)).
+
+### 9.2 Disposition is unchanged
+
+The Symbol Editor continues to own a live `API_HANDLER_SYMBOL` on the process-wide native socket API server. That typed handler provides useful load/save/revert operations and result semantics, but it does not create an extension-callable, frame-scoped in-process service. The current KIFACE route remains a different execution path and does not target the live Symbol Editor player. `OpenLibraryItem` still carries only a document type and library identifier; it does not identify a target Symbol Editor/player.
+
+A safe KUA operation still requires a KiCad-owned in-process service that accepts the target live Symbol Editor/player identity, marshals execution to that editor's GUI thread, invokes the existing typed operation against the exact handler, and returns a copied result. Do not infer the destination from a process-wide handler search or call unexported `SYMBOL_EDIT_FRAME` methods.
+
+This is source-only re-verification against upstream master `b720909`. It changes no KUA ABI/runtime, accepted production pin, fixtures or live-editor acceptance evidence, and no root #3 / consumer #31 implementation checkbox changes.
