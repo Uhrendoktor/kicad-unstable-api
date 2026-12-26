@@ -277,7 +277,7 @@ int main()
         client.pane_details(*manager, *pane, details) != aui_operation_result::error ||
         state.is_ok != 77 || state.layer != 99 || details.best_width != 88 || details.has_icon != 7 ||
         g_pane_state_calls != 0 || g_pane_details_calls != 0)
-        return 15;
+        return 49;
 
     docking.ui_aui_get_pane_state = fake_pane_state;
     docking.ui_aui_pane_get_details = fake_pane_details;
@@ -287,7 +287,7 @@ int main()
         client.pane_details(aui_manager_handle{}, *pane, details) != aui_operation_result::error ||
         client.pane_details(*manager, window_handle{}, details) != aui_operation_result::error ||
         g_pane_state_calls != 0 || g_pane_details_calls != 0)
-        return 16;
+        return 50;
 
     g_pane_state_value.is_ok = 1;
     g_pane_state_value.is_shown = 1;
@@ -303,20 +303,20 @@ int main()
         g_last_manager != manager_value || g_last_window != window_value || state.is_ok != 1 ||
         state.is_shown != 1 || state.is_docked != 1 || state.direction != KUA_AUI_RIGHT ||
         state.layer != 2 || state.row != 3 || state.position != 4 || g_pane_state_calls != 1)
-        return 17;
+        return 51;
 
     g_pane_state_result = 0;
     if (client.pane_state(*manager, *pane, state) != aui_operation_result::not_applied ||
         state.is_ok != 1 || state.layer != 2 || g_pane_state_calls != 2)
-        return 18;
+        return 52;
     g_pane_state_result = -1;
     if (client.pane_state(*manager, *pane, state) != aui_operation_result::error ||
         state.is_ok != 1 || state.layer != 2)
-        return 19;
+        return 53;
     g_pane_state_result = 2;
     if (client.pane_state(*manager, *pane, state) != aui_operation_result::error ||
         state.is_ok != 1 || state.layer != 2 || g_pane_state_calls != 4)
-        return 20;
+        return 54;
 
     g_pane_details_value.best_width = 640;
     g_pane_details_value.best_height = 480;
@@ -342,20 +342,20 @@ int main()
         details.floating_y != 35 || details.floating_width != 800 || details.floating_height != 600 ||
         details.is_maximized != 1 || details.caption_visible != 1 || details.has_gripper != 1 ||
         details.close_button != 1 || details.pin_button != 1 || details.has_icon != 1 || g_pane_details_calls != 1)
-        return 21;
+        return 55;
 
     g_pane_details_result = 0;
     if (client.pane_details(*manager, *pane, details) != aui_operation_result::not_applied ||
         details.best_width != 640 || details.has_icon != 1 || g_pane_details_calls != 2)
-        return 22;
+        return 56;
     g_pane_details_result = -1;
     if (client.pane_details(*manager, *pane, details) != aui_operation_result::error ||
         details.best_width != 640 || details.has_icon != 1)
-        return 23;
+        return 57;
     g_pane_details_result = 2;
     if (client.pane_details(*manager, *pane, details) != aui_operation_result::error ||
         details.best_width != 640 || details.has_icon != 1 || g_pane_details_calls != 4)
-        return 24;
+        return 58;
 
     KUA_AuiPaneOptions options{};
     options.name = "KUA_Test";
