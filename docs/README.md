@@ -70,14 +70,11 @@ ctest --test-dir build -C Release --output-on-failure
 python -m unittest discover -s tests -p "test_*.py" -v
 ~~~
 
-The Python unit suite includes declaration-driven public API documentation
-contract inventories in **tests/test_public_api_doc_contract_inventory.py**
-and **tests/test_plugin_public_api_doc_contract_inventory.py**. These checks
-cover the public operation/type/callback surface, Doxygen parameter and return
-documentation, API-reference index coverage, and canonical example links without
-asserting private adapter implementation fragments. The C11 sample lifecycle
-contracts are exercised by the compiled CTest target in
-**tests/native/test_c11_sample_lifecycle.cpp**.
+The Python unit suite focuses on behavioral, integration, fixture-integrity, and
+tooling tests. It deliberately does not parse implementation or public-header
+source text to assert code fragments or documentation layout. Native API and
+lifecycle behavior is validated by compiled C/C++ tests and CTest targets,
+including **tests/native/test_c11_sample_lifecycle.cpp**.
 
 Validation evidence has distinct levels. Do not treat them as interchangeable:
 
