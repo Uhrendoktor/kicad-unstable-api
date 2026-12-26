@@ -84,6 +84,11 @@ class CoreClientDocumentationTests(unittest.TestCase):
         self.assertIn("The caller owns all buffers.", source)
         self.assertIn("GUI-thread validation", source)
 
+    def test_current_sheet_path_documents_empty_unavailable_path(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        comment = self._doxygen_comment_before(source, "std::int32_t current_sheet_path(")
+        self.assertIn("empty or unavailable active instance path", comment)
+
 
 if __name__ == "__main__":
     unittest.main()
