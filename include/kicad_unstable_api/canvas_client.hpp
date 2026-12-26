@@ -11,8 +11,43 @@
  * host table, retain model pointers, change selection/view/document state,
  * dispatch to the GUI thread, or promise pixel-visible/topmost picking.
  *
- * @see docs/api/canvas-client.md
+ * @see KUA_GraphicsApi::ui_canvas_query_unique_item_candidate
  * @example tests/native/test_kua_canvas_client.cpp
+ */
+
+/**
+ * @page kua_canvas_candidate_client C++ geometric GAL candidate client
+ * @brief Query copied geometric candidates through the KUA C++ Graphics client.
+ *
+ * @details The header-only client wraps one existing ABI v1 operation and
+ * converts its exact result domain to @ref kua::canvas_candidate_result.
+ * The caller supplies all output storage. The host writes identity, layer
+ * and bounds only for a unique match; no-match and ambiguous results update
+ * only the candidate count; errors leave every output unchanged.
+ *
+ * This query uses native VIEW::Query() candidates and EDA_ITEM::HitTest()
+ * geometry. It is not a pixel-visible or topmost hit-test: hidden per-item
+ * GAL state and exact draw ordering are not available through this contract.
+ * Do not use the result as authoritative hover identity or selection/action
+ * dispatch. The returned UUID and bounds are moment-in-time copies.
+ *
+ * @section kua_canvas_candidate_example Example
+ * @code{.cpp}
+ * kua::canvas_client canvas(host);
+ * char uuid[64]{}, item_class[128]{}, document[64]{}, sheet[512]{};
+ * int32_t layer = 0, has_bounds = 0;
+ * double left = 0.0, top = 0.0, right = 0.0, bottom = 0.0;
+ * uint32_t count = 0;
+ * const auto result = canvas.query_unique_item_candidate(
+ *     kua::editor_frame_handle(context->editor_window), world_x, world_y, 2,
+ *     uuid, sizeof(uuid), item_class, sizeof(item_class), document, sizeof(document),
+ *     sheet, sizeof(sheet), &layer, &has_bounds, &left, &top, &right, &bottom, &count);
+ * if (result == kua::canvas_candidate_result::unique)
+ *     consume_candidate(uuid, item_class, document, sheet, layer);
+ * @endcode
+ *
+ * @see kua::canvas_client
+ * @see KUA_GraphicsApi
  */
 
 #include <kicad_unstable_api/extension_api.h>
