@@ -1157,9 +1157,9 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   [#51935167585](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51935167585)
   passed Ubuntu, Windows, macOS and Sway. Its post-merge run
   [#51935367253](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51935367253)
-  has not yet reached terminal status in the latest observed checks; Windows
-  remains in its build/test lane. Do not treat it as post-merge success until
-  terminal.
+  is terminal success on Ubuntu, Windows, macOS, Sway and merged-branch cleanup.
+  Exact-source live-editor and changed-C/C++ formatting jobs were skipped by
+  docs/test-only path filters.
 - [PR #396](https://github.com/Uhrendoktor/kicad-unstable-api/pull/396) is an
   open conditional export-visibility macro inventory follow-up. It extends
   validation for `KUA_EXTENSION_EXPORT` across Windows/non-Windows
