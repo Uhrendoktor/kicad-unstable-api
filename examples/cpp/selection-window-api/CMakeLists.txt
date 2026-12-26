@@ -10,4 +10,5 @@ kua_add_extension(kua_cpp_selection_window_api
     SOURCES selection_window_api.cpp
 )
 
+target_link_libraries(kua_cpp_selection_window_api PRIVATE pybind11::module)
 kua_apply_wx_build_config(kua_cpp_selection_window_api "${KUA_WX_BUILD_CONFIG}")
