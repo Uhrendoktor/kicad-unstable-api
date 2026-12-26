@@ -79,7 +79,10 @@ class WindowGetterOutputRangeContractTests(unittest.TestCase):
                 self.assertGreaterEqual(position, 0)
                 comment_start = self.public_header.rfind("/**", 0, position)
                 comment = self.public_header[comment_start:position]
-                normalized_comment = " ".join(comment.split())
+                normalized_lines = [
+                    line.strip().lstrip("*").strip() for line in comment.splitlines()
+                ]
+                normalized_comment = " ".join(normalized_lines)
                 self.assertIn("distinct and non-overlapping", normalized_comment)
                 self.assertIn("Aliased or partially overlapping", normalized_comment)
                 self.assertIn("Neither output is modified", normalized_comment)
