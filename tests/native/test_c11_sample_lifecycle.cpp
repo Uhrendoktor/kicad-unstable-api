@@ -319,6 +319,11 @@ size_t find_call(const char* name)
     return found == g_calls.end() ? g_calls.size() : static_cast<size_t>(found - g_calls.begin());
 }
 
+int32_t count_call(const char* name)
+{
+    return static_cast<int32_t>(std::count(g_calls.begin(), g_calls.end(), name));
+}
+
 } // namespace
 
 int main()
@@ -398,6 +403,32 @@ int main()
     CHECK(find_call("unobserve") < find_call("destroy"));
     CHECK(find_call("unobserve") < g_calls.size());
     CHECK(find_call("destroy") < g_calls.size());
+
+#if KUA_C11_SAMPLE_LIFECYCLE_KIND == 1
+    CHECK(count_call("create") == 3);
+    CHECK(count_call("sizer_create") == 1);
+    CHECK(count_call("sizer_add") == 2);
+    CHECK(count_call("set_sizer") == 1);
+    CHECK(count_call("layout") == 1);
+#elif KUA_C11_SAMPLE_LIFECYCLE_KIND == 2
+    CHECK(count_call("create") == 4);
+    CHECK(count_call("notebook_add_page") == 2);
+    CHECK(count_call("notebook_insert_page") == 1);
+    CHECK(count_call("notebook_remove_page") == 1);
+    CHECK(count_call("notebook_delete_page") == 1);
+    CHECK(count_call("notebook_get_page_text") == 1);
+    CHECK(g_notebook_page_count == 1);
+#elif KUA_C11_SAMPLE_LIFECYCLE_KIND == 3
+    CHECK(count_call("create") == 5);
+    CHECK(count_call("text_ctrl_set_value") == 1);
+    CHECK(count_call("check_box_set_value") == 1);
+    CHECK(count_call("choice_append") == 2);
+    CHECK(count_call("get_size") == 1);
+    CHECK(count_call("get_position") == 1);
+    CHECK(count_call("set_focus") == 1);
+#else
+#error "KUA_C11_SAMPLE_LIFECYCLE_KIND must select one of the compiled C11 sample modules"
+#endif
 
     // A second frame is now created and observed independently.
     g_window_callback = nullptr;
