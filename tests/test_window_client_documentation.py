@@ -88,10 +88,10 @@ class WindowClientDocumentationTests(unittest.TestCase):
         self.assertIn("1/-1", set_check_box)
 
         check_box = self._doxygen_comment_before(source, "std::optional<bool> check_box_value(")
+        normalized_check_box = check_box.casefold()
         self.assertIn("@param check_box ", check_box)
         self.assertIn("std::nullopt", check_box)
-        self.assertIn("true", check_box)
-        self.assertIn("false", check_box)
+        self.assertIn("true or false when the host returns 1 or 0 respectively", normalized_check_box)
 
 
 if __name__ == "__main__":
