@@ -1296,3 +1296,84 @@ passed. Post-merge main run
 passed Ubuntu, Windows, macOS, Sway and cleanup. Exact-source KiCad smoke and
 standalone formatting were skipped for this docs/Python-test-only change. No
 KUA runtime, ABI layout or acceptance checkbox changed.
+
+
+## Post-merge validation and current-main integration-index correction — PR #341 — 2026-12-26
+
+PR [#341](https://github.com/Uhrendoktor/kicad-unstable-api/pull/341)
+merged as
+[`26f3daccd06140ef9e143c25325bf02c1277ee44`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/26f3daccd06140ef9e143c25325bf02c1277ee44).
+The final-head PR run
+[#51869859809](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869859809)
+passed Ubuntu, Windows, macOS and Sway. Its post-merge main run
+[#51870035071](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51870035071)
+reached terminal success on Ubuntu, Windows, macOS, Sway and merged-branch
+cleanup. Exact-source KiCad smoke and standalone C/C++ formatting were
+skipped by path filters because the change modifies only integration
+index/history Markdown.
+
+The follow-up index cleanup labels the older `66fe0d5` and `30114e3`
+divergence tables as historical, sets the current baseline to
+`26f3dacc`, and records exact owner-branch divergence against that commit:
+#195 36/89, #201 62/90, #223 1/69, #138 32/177, #145 3/173 and #139
+85/177. The last branch remains the superseded duplicate of #201. No KUA
+capability, ABI/runtime or root/consumer acceptance checkbox changed.
+
+At this checkpoint PR #336 (non-finite GAL overlay rejection) remains separate
+from the docs-only integration-index work. Its portable matrix/formatter is
+green, but exact-source validation has not yet passed the matching wxWidgets
+3.4 development build, production proxy compilation, paired live-editor smoke
+or graceful-shutdown validation. No native acceptance is inferred from those
+pending steps.
+
+
+## Windows/macOS production-build boundary re-verification — PR #342 — 2026-12-26
+
+PR [#342](https://github.com/Uhrendoktor/kicad-unstable-api/pull/342)
+merged as
+[`3d2f7692c4eebd8cbdc45eb3ab61efbb6e5f353f`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/3d2f7692c4eebd8cbdc45eb3ab61efbb6e5f353f).
+The source-only audit compares KiCad master `c00f0ef` to `b720909`
+(5 commits / 8 paths), finding no changes to the platform CI runner,
+toolchain, wxWidgets discovery, signing, KIFACE/CMake targets, KIWAY or KUA
+native build/smoke route. It does not claim Windows/macOS production-proxy
+or live-editor validation.
+
+The final-head PR run
+[#51870613759](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51870613759)
+passed Ubuntu, Windows, macOS and Sway; push run
+[#51870608797](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51870608797)
+passed. Post-merge main run
+[#51870793286](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51870793286)
+reached terminal success on `3d2f769`: Ubuntu, Windows, macOS, Sway and
+merged-branch cleanup passed. Exact-source KiCad smoke and standalone
+C/C++ formatting were skipped because the change modifies only source-audit
+documentation and its regression test.
+
+Current owner-branch divergence against exact main `3d2f769` is #195 36/91,
+#201 62/92, #223 1/71, #138 32/179, #145 3/175 and #139 85/179. Root issue
+#3 remains 67/75 checked (8 open); consumer issue #31 remains 33/59 checked
+(26 open). No implementation capability or acceptance checkbox changed.
+
+
+## Menu command-ID contract clarification — PR #345 — 2026-12-26
+
+PR [#345](https://github.com/Uhrendoktor/kicad-unstable-api/pull/345)
+merged as
+[`fed48710a143b357651b5d185dbd3a245a2778b0`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/fed48710a143b357651b5d185dbd3a245a2778b0).
+It clarifies, and regression-tests, which menu API operations assign command
+IDs to new items, resolve existing items, search submenu hierarchies or only
+bind `wxEVT_MENU` callbacks. The final-head PR run
+[#51870873459](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51870873459)
+passed Ubuntu, Windows, macOS and Sway. An earlier Windows run reported an
+HTTP 503 from the upstream source lookup; the final-head retry passed.
+The post-merge main run
+[#51871373477](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51871373477)
+reached terminal success on Ubuntu, Windows, macOS, Sway and merged-branch
+cleanup. Exact-source KiCad smoke and standalone formatting were skipped
+for this documentation/header-comment/Python-test-only change. No runtime
+or ABI behavior changed.
+
+Current owner-branch divergence against exact main `fed4871` is #195 36/92,
+#201 62/93, #223 1/72, #138 32/180, #145 3/176 and #139 85/180. Root issue
+#3 remains 67/75 checked (8 open); consumer issue #31 remains 33/59 checked
+(26 open).
