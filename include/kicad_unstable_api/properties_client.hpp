@@ -151,7 +151,7 @@ class properties_client final
 
     /** @brief Append a Boolean-valued property; true is passed as 1 and false as 0. */
     [[nodiscard]] property_operation_result append_bool(property_grid_handle grid, const char* label, const char* name,
-                                                       bool value) const noexcept
+                                                        bool value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_bool || !grid || !label || !name)
             return property_operation_result::error;
@@ -162,7 +162,7 @@ class properties_client final
 
     /** @brief Append a signed 64-bit integer property; the host checks native-long range. */
     [[nodiscard]] property_operation_result append_int(property_grid_handle grid, const char* label, const char* name,
-                                                      std::int64_t value) const noexcept
+                                                       std::int64_t value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_int || !grid || !label || !name)
             return property_operation_result::error;
@@ -173,7 +173,7 @@ class properties_client final
 
     /** @brief Append a finite floating-point property; the host rejects non-finite values. */
     [[nodiscard]] property_operation_result append_float(property_grid_handle grid, const char* label, const char* name,
-                                                        double value) const noexcept
+                                                         double value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_float || !grid || !label || !name)
             return property_operation_result::error;
@@ -214,7 +214,7 @@ class properties_client final
 
     /** @brief Set an existing Boolean property; zero result means native type mismatch. */
     [[nodiscard]] property_operation_result set_bool(property_grid_handle grid, const char* name,
-                                                      bool value) const noexcept
+                                                     bool value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_bool || !grid || !name)
             return property_operation_result::error;
@@ -237,7 +237,7 @@ class properties_client final
 
     /** @brief Set an existing signed 64-bit integer property; zero means type mismatch. */
     [[nodiscard]] property_operation_result set_int(property_grid_handle grid, const char* name,
-                                                     std::int64_t value) const noexcept
+                                                    std::int64_t value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_int || !grid || !name)
             return property_operation_result::error;
@@ -260,7 +260,7 @@ class properties_client final
 
     /** @brief Set an existing floating-point property; zero means type mismatch. */
     [[nodiscard]] property_operation_result set_float(property_grid_handle grid, const char* name,
-                                                       double value) const noexcept
+                                                      double value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_float || !grid || !name)
             return property_operation_result::error;
