@@ -3,10 +3,15 @@
   <navindex>
     <tab type="mainpage" visible="yes" title="Overview"/>
     <tab type="pages" visible="yes" title="Guides" intro=""/>
-    <tab type="classes" visible="yes" title="Types">
-      <tab type="classlist" visible="yes" title="Type list" intro=""/>
-      <tab type="classindex" visible="$ALPHABETICAL_INDEX" title="Type index"/>
-      <tab type="classmembers" visible="yes" title="All members" intro=""/>
+    <tab type="structs" visible="yes" title="C ABI types">
+      <tab type="structlist" visible="yes" title="Struct list" intro=""/>
+      <tab type="structindex" visible="$ALPHABETICAL_INDEX" title="Struct index"/>
+    </tab>
+    <tab type="classes" visible="yes" title="C++ classes">
+      <tab type="classlist" visible="yes" title="Class list" intro=""/>
+      <tab type="classindex" visible="$ALPHABETICAL_INDEX" title="Class index"/>
+      <tab type="hierarchy" visible="yes" title="Inheritance" intro=""/>
+      <tab type="classmembers" visible="yes" title="All class members" intro=""/>
     </tab>
     <tab type="namespaces" visible="yes" title="Namespaces">
       <tab type="namespacelist" visible="yes" title="Namespace list" intro=""/>
@@ -54,11 +59,34 @@
     <usedfiles visible="no"/>
   </class>
 
+  <!-- C ABI structs use a Rustdoc-like member overview and detail list. -->
+  <struct>
+    <briefdescription visible="yes"/>
+    <includes visible="$SHOW_HEADERFILE"/>
+    <collaborationgraph visible="yes"/>
+    <memberdecl>
+      <publictypes visible="yes" title="Types"/>
+      <publicattributes visible="yes" title="Members"/>
+      <related visible="yes" title="Related declarations"/>
+      <membergroups visible="yes"/>
+    </memberdecl>
+    <detaileddescription visible="yes"/>
+    <memberdef>
+      <typedefs visible="yes" title="Type aliases"/>
+      <enums visible="yes" title="Enumerations"/>
+      <variables visible="yes" title="Members"/>
+      <related visible="yes" title="Related declarations"/>
+    </memberdef>
+    <allmemberslink visible="yes"/>
+    <usedfiles visible="no"/>
+  </struct>
+
   <namespace>
     <briefdescription visible="yes"/>
     <memberdecl>
       <nestednamespaces visible="yes" title="Nested namespaces"/>
       <classes visible="yes" title="Classes"/>
+      <structs visible="yes" title="Structs"/>
       <typedefs visible="yes" title="Type aliases"/>
       <enums visible="yes" title="Enumerations"/>
       <functions visible="yes" title="Functions"/>
@@ -101,7 +129,8 @@
     <detaileddescription visible="yes" title="Overview"/>
     <memberdecl>
       <nestedgroups visible="yes" title="Subgroups"/>
-      <classes visible="yes" title="Types"/>
+      <classes visible="yes" title="Classes"/>
+      <structs visible="yes" title="Structs"/>
       <typedefs visible="yes" title="Type aliases"/>
       <enums visible="yes" title="Enumerations"/>
       <functions visible="yes" title="Functions"/>
