@@ -1,6 +1,7 @@
 #include <kicad_unstable_api/graphics_client.hpp>
 
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 
