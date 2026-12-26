@@ -660,6 +660,7 @@ typedef struct KUA_CoreApi
      * @param message Diagnostic message written to the host log.
      * @return No value.
      * @example examples/c/action-inventory/action_inventory.c
+     * @see examples/c/action-inventory/action_inventory.c
      */
     void (*log)(int32_t level, const char* message);
 } KUA_CoreApi;
