@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import importlib.metadata
 from pathlib import Path
 import sys
@@ -63,7 +64,7 @@ def generate(header: Path) -> tuple[str, str]:
     generated = litgen.generate_code_for_file(options, str(header))
     pydef = generated.pydef_code.strip()
     stub_lines = generated.stub_code.strip().splitlines()
-    stub = "\\n".join(
+    stub = "\n".join(
         line for line in stub_lines if not line.lstrip().startswith(("# #ifndef ", "# #endif"))
     )
 
@@ -78,7 +79,7 @@ def generate(header: Path) -> tuple[str, str]:
         first_class_index = stub.find("class EditorKind", banner_index)
         if first_class_index < 0:
             raise RuntimeError("litgen source banner was found, but the first KUA SDK class was not")
-        banner_start = stub.rfind("\\n", 0, banner_index) + 1
+        banner_start = stub.rfind("\n", 0, banner_index) + 1
         stub = stub[:banner_start] + stub[first_class_index:]
     required_cpp = [
         "EditorKind", "WindowHandle", "EditorContext", "SelectionItem", "SelectionItemResult",
@@ -150,6 +151,13 @@ def generate(header: Path) -> tuple[str, str]:
         "host: Host | None\n"
         "current_editor: EditorContext | None\n"
     )
+    try:
+        ast.parse(generated_stub)
+    except SyntaxError as error:
+        raise RuntimeError(
+            f"litgen produced an invalid Python stub at line {error.lineno}: {error.msg}"
+        ) from error
+
     return generated_header, generated_stub
 
 def main() -> int:
