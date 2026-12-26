@@ -32,8 +32,7 @@ namespace kua
  * that a token was stored; the host must still validate liveness, editor
  * ownership and thread/context requirements for each operation.
  */
-template <typename Tag>
-class opaque_handle final
+template <typename Tag> class opaque_handle final
 {
   public:
     using value_type = std::uint64_t;
@@ -66,10 +65,7 @@ class opaque_handle final
         return lhs.m_value == rhs.m_value;
     }
 
-    friend constexpr bool operator!=(opaque_handle lhs, opaque_handle rhs) noexcept
-    {
-        return !(lhs == rhs);
-    }
+    friend constexpr bool operator!=(opaque_handle lhs, opaque_handle rhs) noexcept { return !(lhs == rhs); }
 
   private:
     value_type m_value{invalid_value};
