@@ -180,7 +180,7 @@ The [C11 selection-framing example](../../examples/c/selection-framing/README.md
 | --- | --- |
 | `host->menus->ui_menu_popup` | Returns `1` when wxWindow::PopupMenu displays the menu, `0` when the native call declines to display it, and `-1` for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the GUI thread. |
 | `host->windows->ui_window_destroy` | Returns `1` when the native operation succeeds, `0` when wxWindow::Destroy() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->windows->ui_window_show` | Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
+| `host->windows->ui_window_show` | `show == 0` hides the window; any nonzero value shows it. Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no visibility-state change), and `-1` when the window handle is invalid/stale. |
 | `host->windows->ui_window_layout` | Returns `1` when the native operation succeeds, `0` when wxWindow::Layout() returns false for the valid window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->windows->ui_notebook_add_page` | Returns `1` when wxNotebook::AddPage() succeeds and `0` when it returns false; returns `-1` for invalid notebook/page handles or types, different editor frames, a page that is not a direct notebook child, a null label, or a call off the GUI thread. |
 | `host->windows->ui_notebook_insert_page` | Returns `1` when wxNotebook::InsertPage() succeeds and `0` when it returns false; returns `-1` for invalid notebook/page handles or types, different editor frames, an index greater than page_count, a page that is not a direct notebook child, a null label, or a call off the GUI thread. |
@@ -310,7 +310,7 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | `host->windows->ui_window_unobserve` | Remove a window lifecycle observer token. |
 | `host->windows->ui_text_ctrl_set_value` | Set the wxTextCtrl text value. |
 | `host->windows->ui_text_ctrl_get_value` | Copy the current wxTextCtrl text to a bounded UTF-8 buffer; see the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
-| `host->windows->ui_check_box_set_value` | Set the checkbox state; any nonzero value means checked. |
+| `host->windows->ui_check_box_set_value` | `checked == 0` clears the checkbox; any nonzero value checks it. |
 | `host->windows->ui_check_box_get_value` | Return 1 when checked, 0 when unchecked, and -1 for an invalid handle/type; demonstrated by the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
 | `host->windows->ui_choice_append` | Append an item to a wxChoice; returns 1 on success and -1 on failure. |
 | `host->windows->ui_choice_clear` | Remove all items from a wxChoice. |
@@ -318,7 +318,7 @@ Window handles are opaque and editor-scoped. `ui_window_get_handle` wraps a borr
 | `host->windows->ui_choice_set_selection` | Select an item by index; `-1` (`wxNOT_FOUND`) clears the selection. |
 | `host->windows->ui_choice_get_selection` | Return the selected zero-based item index; `-1` means no selection or invalid handle/type. |
 | `host->windows->ui_choice_get_string_selection` | Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string. See the [window hierarchy inspector](../../examples/c/window-hierarchy-inspector/README.md). |
-| `host->windows->ui_window_enable` | Enable or disable the native wxWindow. |
+| `host->windows->ui_window_enable` | `enabled == 0` disables the native wxWindow; any nonzero value enables it. |
 | `host->windows->ui_window_raise` | Raise the native wxWindow above sibling windows. |
 | `host->windows->ui_window_set_focus` | Set native keyboard focus to the wxWindow. |
 | `host->windows->ui_window_set_size` | Set the native wxWindow size in pixels; negative dimensions are rejected. |
@@ -376,8 +376,8 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 | `host->menus->ui_menu_insert` | Insert a normal, check or radio item at an index. |
 | `host->menus->ui_menu_append_separator` | Append a separator. |
 | `host->menus->ui_menu_insert_separator` | Insert a separator at an index. |
-| `host->menus->ui_menu_enable` | Enable or disable an item by command ID. |
-| `host->menus->ui_menu_check` | Set the checked state of a checkable item. |
+| `host->menus->ui_menu_enable` | Enable/disable the item found by command ID: `enabled == 0` disables it; any nonzero value enables it. |
+| `host->menus->ui_menu_check` | Set the checked state of an existing checkable item: `checked == 0` unchecks it; any nonzero value checks it. |
 | `host->menus->ui_menu_is_enabled` | Return 1 or 0 for an existing item; -1 for an invalid menu/item. |
 | `host->menus->ui_menu_is_checked` | Return 1 or 0 for a checkable item; -1 otherwise. |
 | `host->menus->ui_menu_set_label` | Change an item's label by command ID. |
@@ -420,9 +420,9 @@ AUI manager handles are borrowed and tied to the native managed window. Pane-sta
 | `host->docking->ui_aui_update` | Apply pending AUI layout changes. |
 | `host->docking->ui_aui_get_pane_state` | Copy the basic pane state into a size-versioned value struct. |
 | `host->docking->ui_aui_insert_pane` | Insert a window relative to another pane at pane/row/dock level. |
-| `host->docking->ui_aui_pane_show` | Show or hide a pane. |
+| `host->docking->ui_aui_pane_show` | `shown == 0` hides the pane; any nonzero value shows it. Call `ui_aui_update` to apply the pending AUI layout change. |
 | `host->docking->ui_aui_save_perspective` | Return required UTF-8 byte length and copy the serialized manager perspective when a buffer is supplied. |
-| `host->docking->ui_aui_load_perspective` | Load a serialized manager perspective and optionally call Update. |
+| `host->docking->ui_aui_load_perspective` | Load a serialized manager perspective; `update == 0` passes `false` and any nonzero value passes `true` as the native update argument. |
 | `host->docking->ui_aui_get_pane_count` | Return the number of panes currently managed by this AUI manager. |
 | `host->docking->ui_aui_get_pane_window` | Return a borrowed window handle for a pane by current manager index. |
 | `host->docking->ui_aui_pane_get_details` | Copy extended pane sizing, floating geometry and button/flag state. |
