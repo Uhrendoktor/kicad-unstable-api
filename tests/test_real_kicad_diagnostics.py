@@ -113,8 +113,9 @@ def make_editor_log(editor: str, kind: int) -> str:
     records.append(
         f"cpp-wx-shutdown-fallback-probe|editor={kind}|probe_panels_before=1|"
         "parent_handler_revoked=1|panel_handler_revoked=1|button_handler_revoked=1|"
-        "panel_destroy_requested=1|panel_destroyed=1|borrowed_parent_alive=1|"
-        "borrowed_parent_alive_after=1|state_removed=1|poll_attempts=1"
+        "panel_destroy_requested=1|panel_destroyed=1|probe_parent_destroy_requested=1|"
+        "probe_parent_destroyed=1|borrowed_parent_alive=1|borrowed_parent_alive_after=1|"
+        "state_removed=1|poll_attempts=2"
     )
     records.append(
         "cpp-wx-shutdown|editor=0|active_panels_before_shutdown=0|active_panels_after_shutdown=0|"
@@ -196,6 +197,15 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         )
         path.write_text(content, encoding="utf-8")
         with self.assertRaisesRegex(DiagnosticsValidationError, "shutdown-fallback cleanup probe"):
+            validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
+
+    def test_rejects_cpp_wx_shutdown_fallback_when_probe_parent_survives(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "probe_parent_destroyed=1", "probe_parent_destroyed=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "probe_parent_destroyed=1"):
             validate_diagnostics(self.diagnostics_dir, require_cpp_wx_lifecycle=True)
 
     def test_rejects_cpp_wx_shutdown_fallback_when_destroy_was_not_accepted(self) -> None:
