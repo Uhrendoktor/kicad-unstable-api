@@ -1,3 +1,5 @@
+@page example_c_action_inventory C11 native action inventory
+
 # C11 native action inventory
 
 This C11 extension demonstrates the read-only native action-descriptor API in
