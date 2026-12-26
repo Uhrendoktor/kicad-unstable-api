@@ -727,5 +727,75 @@ class ApiDocumentationTests(unittest.TestCase):
 
 
 
+
+    def test_gal_view_snapshots_document_native_units_validation_and_no_write_behavior(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        graphics = typedef_struct_body(source, "KUA_GraphicsApi")
+        implementation = (ROOT / "src" / "editor_api.cpp").read_text(encoding="utf-8")
+        reference = REFERENCE.read_text(encoding="utf-8")
+
+        expected = {
+            "ui_view_get_scale": (
+                ("KIGFX::VIEW::GetScale()", "finite positive", "does not change the view",
+                 "Required, non-null writable output pointer", "no output is written when validation fails",
+                 "GUI thread", "never returns 0"),
+                ("const double value = view->GetScale();", "value <= 0.0", "*scale = value;"),
+                "positive finite value returned by",
+            ),
+            "ui_view_get_center": (
+                ("KIGFX::VIEW::GetCenter()", "world-space", "internal units (IU)",
+                 "output pointers", "distinct", "both finite", "Neither output is written on failure"),
+                ("center_x == center_y", "view->GetCenter()", "std::isfinite(center.x)",
+                 "std::isfinite(center.y)", "*center_x = center.x;", "*center_y = center.y;"),
+                "world-space X/Y coordinates in IU",
+            ),
+            "ui_view_get_screen_pixel_size": (
+                ("KIGFX::VIEW::GetScreenPixelSize()", "screen pixels", "Zero is a valid dimension",
+                 "distinct", "non-negative dimensions", "Neither output is written on failure"),
+                ("width == height", "view->GetScreenPixelSize()", "size.x < 0",
+                 "*width = size.x;", "*height = size.y;"),
+                "integer canvas width/height in screen pixels",
+            ),
+            "ui_view_get_viewport": (
+                ("KIGFX::VIEW::GetViewport()", "left, top, right and bottom", "world-space IU",
+                 "pairwise distinct", "right >= left", "bottom >= top", "No output is written on",
+                 "failure"),
+                ("left == top", "view->GetViewport()", "r < l", "b < t",
+                 "*left = l;", "*top = t;", "*right = r;", "*bottom = b;"),
+                "left/top/right/bottom bounds",
+            ),
+            "ui_view_refresh": (
+                ("EDA_DRAW_PANEL_GAL::Refresh(false)", "requests a canvas repaint",
+                 "without asking wxWidgets to erase the background", "does not change view",
+                 "GUI thread", "never returns 0"),
+                ("canvas->Refresh(false);", "return 1;"),
+                "call EDA_DRAW_PANEL_GAL::Refresh(false)",
+            ),
+        }
+
+        for field, (doc_phrases, source_phrases, reference_phrase) in expected.items():
+            declaration = next(
+                (match for match in FUNCTION_RE.finditer(graphics) if match.group(1) == field),
+                None,
+            )
+            self.assertIsNotNone(declaration, f"Missing graphics operation: {field}")
+            comment = preceding_doxygen_comment(graphics, declaration.start())
+            normalized = " ".join(comment.replace("*", " ").split())
+            reference_line = next(
+                line for line in reference.splitlines() if f"host->graphics->{field}" in line
+            )
+
+            with self.subTest(operation=field):
+                for phrase in doc_phrases:
+                    self.assertIn(phrase, normalized)
+                for phrase in source_phrases:
+                    self.assertIn(phrase, implementation)
+                self.assertIn(reference_phrase, reference_line)
+
+        # The shared resolver verifies that the view belongs to the canvas
+        # resolved from the same live editor-frame handle.
+        self.assertIn("resolve_editor_frame_access(editor_frame_handle, &access)", implementation)
+        self.assertIn("native_canvas->GetView() != native_view", implementation)
+
 if __name__ == "__main__":
     unittest.main()
