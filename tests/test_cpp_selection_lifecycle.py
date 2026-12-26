@@ -44,6 +44,19 @@ def valid_process_log(editor_kind: int) -> str:
 
 
 class CppSelectionLifecycleValidationTests(unittest.TestCase):
+    def test_close_resume_is_queued_on_application_not_closing_frame(self) -> None:
+        source = (ROOT / "src" / "kiface_proxy.cpp").read_text(encoding="utf-8")
+        handler_start = source.index("window->Bind(wxEVT_CLOSE_WINDOW")
+        handler_end = source.index("event.Skip();", handler_start)
+        close_handler = source[handler_start:handler_end]
+
+        self.assertIn("const bool had_selection_observers = pause_selection_observers_for_frame(window);",
+                      close_handler)
+        self.assertIn("if (had_selection_observers && wxTheApp)", close_handler)
+        self.assertEqual(close_handler.count("wxTheApp->CallAfter("), 2)
+        self.assertNotIn("window->CallAfter(", close_handler)
+        self.assertNotIn("live_window->CallAfter(", close_handler)
+
     def test_both_primary_editor_process_logs_pass(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
