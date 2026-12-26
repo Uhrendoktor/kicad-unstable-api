@@ -9,12 +9,20 @@
 #include <kicad_unstable_api/plugin_metadata.h>
 #include <kicad_unstable_api/kua.hpp>
 
+#include <pybind11/pybind11.h>
+
 #include <wx/button.h>
 #include <wx/dialog.h>
 #include <wx/panel.h>
 #include <wx/sizer.h>
 #include <wx/stattext.h>
 #include <wx/weakref.h>
+
+#include <memory>
+#include <string>
+
+namespace py = pybind11;
+
 namespace
 {
 
@@ -129,3 +137,22 @@ void shutdown()
 } // namespace
 
 KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, shutdown);
+
+/**
+ * @brief Expose the wxWidgets example's native component to its Python plugin interpreter.
+ *
+ * The KUA loader still consumes KUA_GetExtension from this same shared module.
+ * CPython imports the module through the independent PyInit entry point. Every
+ * subinterpreter receives its own pybind11 module object and counter state.
+ *
+ * @example examples/cpp/wx_panel_extension.cpp
+ */
+PYBIND11_MODULE(kua_cpp_wxwidgets_example, module, py::multiple_interpreters::per_interpreter_gil())
+{
+    auto counter = std::make_shared<std::uint64_t>(0);
+
+    module.def("plugin_id", []() { return "org.kicad-unstable-api.examples.cpp-wxwidgets"; });
+    module.def("native_ui_owner", []() { return "C++/wxWidgets"; });
+    module.def("native_operation", [](int value) { return value + 17; });
+    module.def("next_counter", [counter]() { return ++(*counter); });
+}
