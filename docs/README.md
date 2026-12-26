@@ -22,19 +22,10 @@ The live project checklists remain [root issue #3](https://github.com/Uhrendokto
 
 ## Native integration audits and proposals
 
-These records describe specific KiCad-owned services, source boundaries and acceptance tests. A proposal is not evidence that KUA implements or has validated the behavior.
+The detailed source audits are grouped into two maintained volumes:
 
-- [Native action discovery and dispatch](native-tool-dispatch-proposal.md)
-- [KIFACE internal API-request boundary](native-kiface-api-request-boundary.md)
-- [Native document operations and project state](native-document-operations-proposal.md)
-- [Schematic sheet navigation](native-schematic-sheet-navigation-proposal.md)
-- [Cross-probe and net highlight](native-cross-probe-proposal.md)
-- [GAL item hit-testing](native-gal-hit-test-proposal.md)
-- [Native preview rendering](native-preview-renderer-proposal.md)
-- [Library-browser provider](library-browser-provider-proposal.md)
-- [Symbol Editor lifecycle and document state](symbol-editor-lifecycle-proposal.md)
-- [Selection observer close-veto lifecycle](native-selection-observer-close-veto-proposal.md)
-- [Cross-platform production validation](native-cross-platform-validation-proposal.md)
+- [Native integration boundaries and source audits](native-integration-boundaries.md) — KIFACE request dispatch, native actions, document operations, sheet navigation, cross-probe, Symbol Editor lifecycle and selection-observer teardown.
+- [Native UI and platform source audits](native-ui-platform-audits.md) — GAL hit-testing, preview rendering, library-browser providers and Windows/macOS production validation.
 
 ## Source of truth
 
