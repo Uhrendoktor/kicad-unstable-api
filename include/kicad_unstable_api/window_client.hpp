@@ -246,7 +246,6 @@ class window_client final
         }
     }
 
-
     /**
      * @brief Append a UTF-8 item to a native wxChoice.
      *
@@ -310,18 +309,19 @@ class window_client final
      *
      * @param choice Live editor-scoped KUA window handle for a wxChoice.
      * @param selection Zero-based item index; -1 clears the selection.
-     * @return applied on success; error for an invalid index, capability/function/handle, native type or host rejection.
-     * The native operation uses 1/-1 and does not use 0.
+     * @return applied on success; error for an invalid index, capability/function/handle, native type or host
+     * rejection. The native operation uses 1/-1 and does not use 0.
      * @details The host validates the index against the current item count and enforces GUI-thread use.
      * @see KUA_WindowsApi::ui_choice_set_selection
      */
-    [[nodiscard]] window_operation_result set_choice_selection(window_handle choice, std::int32_t selection) const noexcept
+    [[nodiscard]] window_operation_result set_choice_selection(window_handle choice,
+                                                               std::int32_t selection) const noexcept
     {
         if (!m_windows || !m_windows->ui_choice_set_selection || !choice)
             return window_operation_result::error;
 
         return m_windows->ui_choice_set_selection(choice.value(), selection) == 1 ? window_operation_result::applied
-                                                                                   : window_operation_result::error;
+                                                                                  : window_operation_result::error;
     }
 
     /**
@@ -348,14 +348,14 @@ class window_client final
      * @param choice Live editor-scoped KUA window handle for a wxChoice.
      * @param buffer Caller-owned output buffer; it must not be null.
      * @param capacity Buffer size in bytes including the terminating NUL; it must be nonzero.
-     * @return applied after writing the NUL-terminated string, possibly truncated; error when the table/function/handle/
-     * buffer is unavailable or the host rejects the call. The native operation uses 1/-1.
+     * @return applied after writing the NUL-terminated string, possibly truncated; error when the
+     * table/function/handle/ buffer is unavailable or the host rejects the call. The native operation uses 1/-1.
      * @details An empty selection copies an empty string. This operation does not provide a length-query form; the
      * caller retains ownership of the buffer. The host enforces GUI-thread use.
      * @see KUA_WindowsApi::ui_choice_get_string_selection
      */
     [[nodiscard]] window_operation_result get_choice_string_selection(window_handle choice, char* buffer,
-                                                                       std::uint32_t capacity) const noexcept
+                                                                      std::uint32_t capacity) const noexcept
     {
         if (!m_windows || !m_windows->ui_choice_get_string_selection || !choice || !buffer || capacity == 0)
             return window_operation_result::error;

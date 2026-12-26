@@ -465,7 +465,6 @@ int main()
     if (client.check_box_value(*child).has_value() || g_check_box_get_calls != 4)
         return 49;
 
-
     // Choice wrappers preserve strict 1/-1 calls, optional counts and ambiguous raw selection indices.
     if (client.append_choice_item(*child, "One") != window_operation_result::error ||
         client.clear_choice(*child) != window_operation_result::error || client.choice_count(*child).has_value() ||
@@ -519,15 +518,13 @@ int main()
     if (client.choice_count(*child).has_value() || g_choice_count_calls != 3)
         return 59;
 
-    if (client.set_choice_selection(*child, 1) != window_operation_result::applied ||
-        g_last_window != created_token || g_choice_last_selection != 1)
+    if (client.set_choice_selection(*child, 1) != window_operation_result::applied || g_last_window != created_token ||
+        g_choice_last_selection != 1)
         return 60;
-    if (client.set_choice_selection(*child, -1) != window_operation_result::applied ||
-        g_choice_last_selection != -1)
+    if (client.set_choice_selection(*child, -1) != window_operation_result::applied || g_choice_last_selection != -1)
         return 61;
     g_choice_set_selection_result = -1;
-    if (client.set_choice_selection(*child, 99) != window_operation_result::error ||
-        g_choice_set_selection_calls != 3)
+    if (client.set_choice_selection(*child, 99) != window_operation_result::error || g_choice_set_selection_calls != 3)
         return 62;
 
     g_choice_selection_result = 2;
