@@ -45,10 +45,10 @@ class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
             "selection_subscription(const selection_subscription&) = delete",
             "selection_subscription& operator=(const selection_subscription&) = delete;",
             "selection_subscription& operator=(selection_subscription&& other)",
-            "bool reset() noexcept",
-            "std::uint64_t handle() const noexcept",
-            "std::uint64_t release() noexcept",
-            "explicit operator bool() const noexcept",
+            "[[nodiscard]] bool reset() noexcept",
+            "[[nodiscard]] std::uint64_t handle() const noexcept",
+            "[[nodiscard]] std::uint64_t release() noexcept",
+            "[[nodiscard]] explicit operator bool() const noexcept",
         )
         for declaration in declarations:
             comment = doxygen_comment_before(self.source, declaration)
