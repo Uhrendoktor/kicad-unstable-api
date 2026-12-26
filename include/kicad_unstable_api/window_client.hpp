@@ -24,6 +24,7 @@ namespace kua
 
 /**
  * @brief C++ interpretation of the native wxWindow operation return values.
+ * @ingroup kua_cpp_sdk
  *
  * @details The mapping is 1 to applied, 0 to not_applied, and -1 (or any
  * unexpected value) to error. The precise reason for a 0 result remains
@@ -54,6 +55,9 @@ namespace detail
 /**
  * @brief Non-owning convenience client for the KUA Windows capability table.
  * @ingroup kua_cpp_sdk
+ * @see KUA_WindowsApi
+ * @see window_handle
+ * @see KUA_HostApi
  *
  * @details The client stores a borrowed pointer to the host-owned capability
  * table. The host descriptor and capability table must remain valid while
