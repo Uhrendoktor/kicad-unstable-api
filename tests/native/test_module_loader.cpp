@@ -25,7 +25,6 @@ void check(bool condition, const std::string& message)
         fail(message);
 }
 
-
 struct PathMappingCase
 {
     std::filesystem::path input;
@@ -36,8 +35,7 @@ void check_original_module_path_cases()
 {
     const std::vector<PathMappingCase> cases{
         {std::filesystem::path("_eeschema.kiface"), std::filesystem::path("_eeschema.original.kiface")},
-        {std::filesystem::path("nested") / "libkicad.so",
-         std::filesystem::path("nested") / "libkicad.original.so"},
+        {std::filesystem::path("nested") / "libkicad.so", std::filesystem::path("nested") / "libkicad.original.so"},
         {std::filesystem::path("release") / "archive.v2.so",
          std::filesystem::path("release") / "archive.v2.original.so"},
         {std::filesystem::path("extension") / "addon", std::filesystem::path("extension") / "addon.original"},
@@ -145,8 +143,7 @@ int main(int argc, char** argv)
         auto set_empty_marker = marker_setter(empty_replacement);
         check(set_empty_marker != nullptr, "empty-replacement unload marker setter was not found");
         set_empty_marker(empty_replacement_marker.c_str());
-        check(!empty_replacement.open(std::filesystem::path{}),
-              "empty replacement path unexpectedly opened");
+        check(!empty_replacement.open(std::filesystem::path{}), "empty replacement path unexpectedly opened");
         check(!empty_replacement, "empty replacement path retained the previous module");
     }
     check_unloaded(empty_replacement_marker, "empty replacement path");
