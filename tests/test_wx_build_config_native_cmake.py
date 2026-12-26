@@ -23,7 +23,6 @@ class NativeWxBuildConfigTests(unittest.TestCase):
         root = Path("build-root").resolve()
         source = Path("kicad-source").resolve()
         build = Path("probe-build").resolve()
-        output = Path("wx.json").resolve()
         cache = {
             "CMAKE_GENERATOR": "Ninja",
             "CMAKE_PREFIX_PATH": "wx-prefix;other-prefix",
@@ -37,7 +36,7 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             "CMAKE_BUILD_TYPE": "Release",
         }
         command = native.build_probe_command(
-            "cmake.exe", cache, root, source, build, output, ["core", "base", "aui"]
+            "cmake.exe", cache, root, source, build, ["core", "base", "aui"]
         )
         values = {item.split("=", 1)[0]: item.split("=", 1)[1]
                   for item in command if item.startswith("-D") and "=" in item}
@@ -58,6 +57,7 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             f"{(root / 'triplets-a').resolve()};{(root / 'triplets-b').resolve()}",
         )
         self.assertIn(f"-DKUA_WX_COMPONENTS=core;base;aui", command)
+        self.assertFalse(any(item.startswith("-DKUA_WX_METADATA_OUTPUT=") for item in command))
 
     def test_exporter_rejects_non_windows_target_before_running_cmake(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -213,10 +213,26 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             }
 
             def fake_run(command, **_kwargs):
-                output_arg = next(
-                    item for item in command if item.startswith("-DKUA_WX_METADATA_OUTPUT=")
-                )
-                Path(output_arg.split("=", 1)[1]).write_text(json.dumps(wx), encoding="utf-8")
+                build_dir = Path(command[command.index("-B") + 1])
+                build_dir.mkdir(parents=True, exist_ok=True)
+                probe_cache = {
+                    "VERSION": wx["version"],
+                    "CONFIGURATION": wx["configuration"],
+                    "PORT": wx["port"],
+                    "UNICODE": "true" if wx["unicode"] else "false",
+                    "DEBUG": "true" if wx["debug"] else "false",
+                    "SHARED": "true" if wx["shared"] else "false",
+                    "COMPONENTS": ";".join(wx["components"]),
+                    "INCLUDE_DIRS": ";".join(wx["include_dirs"]),
+                    "COMPILE_DEFINITIONS": ";".join(wx["compile_definitions"]),
+                    "COMPILE_OPTIONS": ";".join(wx["compile_options"]),
+                    "LIBRARY_DIRS": ";".join(wx["library_dirs"]),
+                    "LIBRARIES": ";".join(wx["libraries"]),
+                    "LINK_OPTIONS": ";".join(wx["link_options"]),
+                }
+                lines = [f"CMAKE_CXX_COMPILER:FILEPATH={compiler}"]
+                lines.extend(f"KUA_PROBE_{key}:INTERNAL={value}" for key, value in probe_cache.items())
+                (build_dir / "CMakeCache.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
                 return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
 
             compiler_info = {
@@ -257,6 +273,7 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             self.assertIn("FindwxWidgets.cmake", metadata["provenance"]["wx_config_source"])
             self.assertIn("original build cache", metadata["provenance"]["wx_link_source"])
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), metadata)
+            self.assertFalse(any(item.startswith("-DKUA_WX_METADATA_OUTPUT=") for item in run.call_args.args[0]))
 
     @unittest.skipUnless(shutil.which("cmake"), "CMake is required for the native wx metadata probe test")
     def test_cmake_probe_resolves_selected_vcpkg_triplet_linkage(self) -> None:
@@ -307,14 +324,12 @@ set_target_properties(wx_fake PROPERTIES
                 "set(VCPKG_LIBRARY_LINKAGE static)\n", encoding="utf-8"
             )
 
-            output = root / "wx.json"
             build = root / "build"
             command = [
                 shutil.which("cmake"),
                 "-S", str(native.PROBE_SOURCE),
                 "-B", str(build),
                 "-DKUA_KICAD_CMAKE_MODULE_PATH=" + str(fake_kicad_cmake),
-                "-DKUA_WX_METADATA_OUTPUT=" + str(output),
                 "-DKUA_WX_COMPONENTS=core;base;aui",
                 "-DKUA_WX_TEST_ALLOW_NON_WINDOWS=ON",
                 "-DVCPKG_TOOLCHAIN=ON",
@@ -326,7 +341,7 @@ set_target_properties(wx_fake PROPERTIES
             ]
             result = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + "\n" + result.stderr)
-            metadata = json.loads(output.read_text(encoding="utf-8"))
+            metadata = native._read_probe_metadata(build / "CMakeCache.txt")
             self.assertEqual(metadata["version"], "3.4.0")
             self.assertEqual(metadata["port"], "msw")
             # The selected overlay includes the base x64-windows triplet, whose
@@ -337,13 +352,10 @@ set_target_properties(wx_fake PROPERTIES
 
             static_command = list(command)
             static_build = root / "build-static"
-            static_output = root / "wx-static.json"
             static_command[static_command.index("-B") + 1] = str(static_build)
             static_command[static_command.index("-DBUILD_SHARED_LIBS=OFF")] = "-DBUILD_SHARED_LIBS=ON"
             for index, value in enumerate(static_command):
-                if value.startswith("-DKUA_WX_METADATA_OUTPUT="):
-                    static_command[index] = "-DKUA_WX_METADATA_OUTPUT=" + str(static_output)
-                elif value == "-DVCPKG_TARGET_TRIPLET=x64-windows":
+                if value == "-DVCPKG_TARGET_TRIPLET=x64-windows":
                     static_command[index] = "-DVCPKG_TARGET_TRIPLET=x64-windows-static"
             static_result = subprocess.run(
                 static_command, capture_output=True, text=True, check=False
@@ -352,16 +364,14 @@ set_target_properties(wx_fake PROPERTIES
                 static_result.returncode, 0,
                 static_result.stdout + "\n" + static_result.stderr,
             )
-            static_metadata = json.loads(static_output.read_text(encoding="utf-8"))
+            static_metadata = native._read_probe_metadata(static_build / "CMakeCache.txt")
             # A static triplet remains static even when BUILD_SHARED_LIBS is ON.
             self.assertFalse(static_metadata["shared"])
 
             unknown_command = list(command)
             unknown_command[unknown_command.index("-B") + 1] = str(root / "build-unknown")
             for index, value in enumerate(unknown_command):
-                if value.startswith("-DKUA_WX_METADATA_OUTPUT="):
-                    unknown_command[index] = "-DKUA_WX_METADATA_OUTPUT=" + str(root / "unknown.json")
-                elif value == "-DVCPKG_TARGET_TRIPLET=x64-windows":
+                if value == "-DVCPKG_TARGET_TRIPLET=x64-windows":
                     unknown_command[index] = "-DVCPKG_TARGET_TRIPLET=custom-windows"
             unknown_result = subprocess.run(
                 unknown_command, capture_output=True, text=True, check=False
