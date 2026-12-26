@@ -2569,12 +2569,16 @@ identifiers remain evidence only for the revisions they actually validated.
   Eeschema sheet-instance path. The final-head Native matrix and strict
   Doxygen validation passed; this adds no C ABI member or native runtime
   operation and had no separate live-editor smoke.
-- **#481 typed C++ Editor sheet-path snapshot facade** remains an open,
-  owner-controlled PR based on main `f429ad1`. It adds C++ wrappers for the
-  existing sheet-path count/index snapshot operations; it does not add a C ABI
-  member, runtime operation or navigation behavior. Keep the existing
-  snapshot-vs-navigation boundary and do not advance a root acceptance gate
-  based on this wrapper alone.
+- **#481 typed C++ Editor sheet-path snapshot facade** merged as
+  `15df3df33dba09bf2335772daa8d51b2802b568a`. It adds C++ wrappers for the
+  already-implemented sheet-path count/index snapshot operations; the C++
+  facade adds no C ABI member, native runtime operation or navigation
+  behavior. The exact-head Native matrix and Doxygen workflow passed in
+  [#51981349716](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981349716)
+  and
+  [#51981349674](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981349674).
+  Keep the snapshot-vs-navigation boundary; this wrapper does not advance a
+  root native-capability acceptance gate.
 - **#469 maintainer README consolidation** merged as
   `18dd3fb468c77ed99c2f6972c1c5da037dc799c0`. It replaces the agent-only
   root stub with a human-facing project guide, keeps `AGENTS.md` as the
