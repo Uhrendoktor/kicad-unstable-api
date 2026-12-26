@@ -40,19 +40,16 @@ static uint64_t g_symbol_editor_root = UINT64_C(0x900);
 static uint64_t g_top_level_window = UINT64_C(0x901);
 
 #define CHECK(condition)                                                                                               \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        if (!(condition))                                                                                              \
-        {                                                                                                              \
-            (void)fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                    \
-            return __LINE__;                                                                                          \
+    do {                                                                                                               \
+        if (!(condition)) {                                                                                            \
+            (void)fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                     \
+            return __LINE__;                                                                                           \
         }                                                                                                              \
     } while (0)
 
 static void record_call(CallKind kind, uint64_t first, uint64_t second)
 {
-    if (g_call_count < sizeof(g_calls) / sizeof(g_calls[0]))
-    {
+    if (g_call_count < sizeof(g_calls) / sizeof(g_calls[0])) {
         g_calls[g_call_count].kind = kind;
         g_calls[g_call_count].first = first;
         g_calls[g_call_count].second = second;
@@ -63,8 +60,7 @@ static void record_call(CallKind kind, uint64_t first, uint64_t second)
 static void test_log(int32_t level, const char* message)
 {
     (void)level;
-    if (g_log_count < sizeof(g_logs) / sizeof(g_logs[0]))
-    {
+    if (g_log_count < sizeof(g_logs) / sizeof(g_logs[0])) {
         (void)snprintf(g_logs[g_log_count], sizeof(g_logs[g_log_count]), "%s", message ? message : "");
         ++g_log_count;
     }
