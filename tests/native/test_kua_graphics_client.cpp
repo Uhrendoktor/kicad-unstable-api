@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <vector>
 
 namespace
 {
@@ -16,6 +17,9 @@ bool g_nonfinite_transform_output{};
 bool g_invalid_viewport_output{};
 double g_values[12]{};
 std::int32_t g_absolute{};
+std::int32_t g_last_layer{};
+std::int32_t g_last_layer_flag{};
+std::uint32_t g_last_point_count{};
 std::uint32_t g_calls{};
 
 std::uint64_t fake_overlay_create(std::uint64_t frame)
@@ -80,6 +84,68 @@ std::int32_t fake_overlay_rectangle(std::uint64_t overlay, double x1, double y1,
     g_values[1] = y1;
     g_values[2] = x2;
     g_values[3] = y2;
+    return g_result;
+}
+
+std::int32_t fake_overlay_segment(std::uint64_t overlay, double x1, double y1, double x2, double y2, double width)
+{
+    ++g_calls;
+    g_last_handle = overlay;
+    g_values[0] = x1;
+    g_values[1] = y1;
+    g_values[2] = x2;
+    g_values[3] = y2;
+    g_values[4] = width;
+    return g_result;
+}
+
+std::int32_t fake_overlay_arc(std::uint64_t overlay, double cx, double cy, double radius, double start, double end)
+{
+    ++g_calls;
+    g_last_handle = overlay;
+    g_values[0] = cx;
+    g_values[1] = cy;
+    g_values[2] = radius;
+    g_values[3] = start;
+    g_values[4] = end;
+    return g_result;
+}
+
+std::int32_t fake_overlay_polygon(std::uint64_t overlay, const double* xy_pairs, std::uint32_t point_count)
+{
+    ++g_calls;
+    g_last_handle = overlay;
+    g_last_point_count = point_count;
+    for (std::uint32_t i = 0; i < point_count * 2 && i < 12; ++i)
+        g_values[i] = xy_pairs[i];
+    return g_result;
+}
+
+std::int32_t fake_overlay_polyline(std::uint64_t overlay, const double* xy_pairs, std::uint32_t point_count)
+{
+    ++g_calls;
+    g_last_handle = overlay;
+    g_last_point_count = point_count;
+    for (std::uint32_t i = 0; i < point_count * 2 && i < 12; ++i)
+        g_values[i] = xy_pairs[i];
+    return g_result;
+}
+
+std::int32_t fake_set_layer_visible(std::uint64_t frame, std::int32_t layer, std::int32_t visible)
+{
+    ++g_calls;
+    g_last_frame = frame;
+    g_last_layer = layer;
+    g_last_layer_flag = visible;
+    return g_result;
+}
+
+std::int32_t fake_set_layer_display_only(std::uint64_t frame, std::int32_t layer, std::int32_t display_only)
+{
+    ++g_calls;
+    g_last_frame = frame;
+    g_last_layer = layer;
+    g_last_layer_flag = display_only;
     return g_result;
 }
 
@@ -228,6 +294,10 @@ int main()
     graphics.overlay_line = fake_overlay_line;
     graphics.overlay_circle = fake_overlay_circle;
     graphics.overlay_rectangle = fake_overlay_rectangle;
+    graphics.overlay_segment = fake_overlay_segment;
+    graphics.overlay_arc = fake_overlay_arc;
+    graphics.overlay_polygon = fake_overlay_polygon;
+    graphics.overlay_polyline = fake_overlay_polyline;
     graphics.ui_view_to_world = fake_view_to_world;
     graphics.ui_view_to_screen = fake_view_to_screen;
     graphics.ui_view_get_scale = fake_view_get_scale;
@@ -238,6 +308,8 @@ int main()
     graphics.ui_view_set_scale = fake_view_set_scale;
     graphics.ui_view_set_center = fake_view_set_center;
     graphics.ui_view_fit_bounds = fake_view_fit_bounds;
+    graphics.ui_view_set_layer_visible = fake_set_layer_visible;
+    graphics.ui_view_set_layer_display_only = fake_set_layer_display_only;
 
     g_overlay_token = 0;
     if (client.create_overlay(kua::editor_frame_handle(7)).has_value() || g_last_frame != 7)
@@ -273,6 +345,38 @@ int main()
             graphics_operation_result::applied ||
         g_values[0] != 1.0 || g_values[3] != 4.0)
         return 13;
+
+    if (client.segment(*overlay, world_point{1.0, 2.0}, world_point{3.0, 4.0}, 5.0) !=
+            graphics_operation_result::applied ||
+        g_values[0] != 1.0 || g_values[3] != 4.0 || g_values[4] != 5.0)
+        return 25;
+    if (client.segment(*overlay, world_point{}, world_point{}, -1.0) != graphics_operation_result::error)
+        return 26;
+    if (client.arc(*overlay, world_point{5.0, 6.0}, 7.0, 30.0, 120.0) != graphics_operation_result::applied ||
+        g_values[2] != 7.0 || g_values[3] != 30.0 || g_values[4] != 120.0)
+        return 27;
+    if (client.arc(*overlay, world_point{}, 1.0, std::numeric_limits<double>::infinity(), 90.0) !=
+        graphics_operation_result::error)
+        return 28;
+
+    const std::vector<world_point> polygon_points{{1.0, 2.0}, {3.0, 4.0}, {5.0, 6.0}};
+    if (client.polygon(*overlay, polygon_points) != graphics_operation_result::applied || g_last_point_count != 3 ||
+        g_values[0] != 1.0 || g_values[1] != 2.0 || g_values[4] != 5.0 || g_values[5] != 6.0)
+        return 29;
+    const std::vector<world_point> too_few_polygon{{1.0, 2.0}, {3.0, 4.0}};
+    const std::vector<world_point> bad_polygon{{1.0, 2.0}, {std::numeric_limits<double>::quiet_NaN(), 4.0},
+                                               {5.0, 6.0}};
+    if (client.polygon(*overlay, too_few_polygon) != graphics_operation_result::error ||
+        client.polygon(*overlay, bad_polygon) != graphics_operation_result::error)
+        return 30;
+
+    const std::vector<world_point> polyline_points{{-1.0, -2.0}, {3.0, 4.0}};
+    if (client.polyline(*overlay, polyline_points) != graphics_operation_result::applied || g_last_point_count != 2 ||
+        g_values[0] != -1.0 || g_values[3] != 4.0)
+        return 31;
+    const std::vector<world_point> too_few_polyline{{1.0, 2.0}};
+    if (client.polyline(*overlay, too_few_polyline) != graphics_operation_result::error)
+        return 32;
 
     g_result = 1;
     if (client.clear_overlay(*overlay) != graphics_operation_result::applied || g_last_handle != overlay_value ||
@@ -326,6 +430,14 @@ int main()
         client.fit_bounds(kua::editor_frame_handle(7), world_viewport{-1.0, -1.0, 1.0, 1.0}, 0.5) !=
             graphics_operation_result::error)
         return 21;
+    if (client.set_layer_visible(kua::editor_frame_handle(7), 42, false) != graphics_operation_result::applied ||
+        g_last_frame != 7 || g_last_layer != 42 || g_last_layer_flag != 0)
+        return 33;
+    if (client.set_layer_display_only(kua::editor_frame_handle(7), 84, true) != graphics_operation_result::applied ||
+        g_last_layer != 84 || g_last_layer_flag != 1)
+        return 34;
+    if (client.set_layer_visible(kua::editor_frame_handle{}, 42, true) != graphics_operation_result::error)
+        return 35;
 
     host.abi_version = 0;
     graphics_client wrong_version(&host);
