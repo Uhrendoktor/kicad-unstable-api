@@ -72,8 +72,9 @@ class FixtureTree final
         if (!output)
             throw std::runtime_error("could not create Python fixture: " + path.string());
 
-        output << "MARKER = \"" << marker << "\"\n"
-                  "COUNTER = 0\n";
+        output << "MARKER = \"" << marker
+               << "\"\\n"
+                  "COUNTER = 0\\n";
         if (!output)
             throw std::runtime_error("could not write Python fixture: " + path.string());
     }
@@ -112,8 +113,7 @@ void verify_interpreter_search_path()
     require(!modules.contains("site"), "subinterpreter unexpectedly imported site/sitecustomize");
 
     const py::list search_paths = sys.attr("path").cast<py::list>();
-    for (const py::handle entry : search_paths)
-    {
+    for (const py::handle entry : search_paths) {
         const std::string path = py::str(entry).cast<std::string>();
         require(path.find("site-packages") == std::string::npos,
                 "subinterpreter exposed an ambient site-packages directory: " + path);
@@ -124,8 +124,7 @@ void verify_interpreter_search_path()
 {
     py::subinterpreter_scoped_activate active(interpreter);
 
-    try
-    {
+    try {
         verify_interpreter_search_path();
         py::module_::import("sys").attr("path").attr("insert")(0, import_root.string());
 
@@ -138,9 +137,7 @@ void verify_interpreter_search_path()
         require(interpreter_id == interpreter.id(), "Python code is running in the wrong subinterpreter");
 
         return {marker, counter, interpreter_id};
-    }
-    catch (const py::error_already_set& error)
-    {
+    } catch (const py::error_already_set& error) {
         // Format Python exceptions while the owning subinterpreter is active.
         throw std::runtime_error(error.what());
     }
@@ -153,8 +150,7 @@ void verify_isolated_runtime()
     require(!modules.contains("site"), "isolated CPython startup unexpectedly imported site/sitecustomize");
 
     const py::list search_paths = sys.attr("path").cast<py::list>();
-    for (const py::handle entry : search_paths)
-    {
+    for (const py::handle entry : search_paths) {
         const std::string path = py::str(entry).cast<std::string>();
         require(path.find("site-packages") == std::string::npos,
                 "isolated CPython startup exposed an ambient site-packages directory: " + path);
@@ -167,15 +163,11 @@ void verify_exception_containment(py::subinterpreter& interpreter)
 
     {
         py::subinterpreter_scoped_activate active(interpreter);
-        try
-        {
+        try {
             py::exec("raise RuntimeError('expected subinterpreter probe exception')");
-        }
-        catch (const py::error_already_set& error)
-        {
+        } catch (const py::error_already_set& error) {
             const std::string message = error.what();
-            caught_expected_exception =
-                message.find("expected subinterpreter probe exception") != std::string::npos;
+            caught_expected_exception = message.find("expected subinterpreter probe exception") != std::string::npos;
         }
     }
 
@@ -196,23 +188,19 @@ void exercise_worker_thread(py::subinterpreter& interpreter, const std::string& 
     std::exception_ptr native_error;
 
     std::thread worker([&] {
-        try
-        {
+        try {
             // A reusable thread state is tied to this worker OS thread. It must
             // be destroyed here, before the owning subinterpreter is destroyed.
             py::subinterpreter_thread_state thread_state(interpreter);
 
             {
                 py::subinterpreter_scoped_activate active(thread_state);
-                try
-                {
+                try {
                     const py::module_ fixture = py::module_::import("plugin_fixture");
                     observed_marker = fixture.attr("MARKER").cast<std::string>();
                     const int counter = fixture.attr("COUNTER").cast<int>();
                     fixture.attr("COUNTER") = counter + 10;
-                }
-                catch (const py::error_already_set& error)
-                {
+                } catch (const py::error_already_set& error) {
                     // Do not let a Python exception object escape the activation
                     // scope that owns its interpreter.
                     python_error = error.what();
@@ -221,25 +209,18 @@ void exercise_worker_thread(py::subinterpreter& interpreter, const std::string& 
 
             // Re-enter the same interpreter on the same thread using the
             // same PyThreadState, as a native event loop would.
-            if (python_error.empty())
-            {
+            if (python_error.empty()) {
                 py::subinterpreter_scoped_activate active(thread_state);
-                try
-                {
+                try {
                     const py::module_ fixture = py::module_::import("plugin_fixture");
                     const std::string marker = fixture.attr("MARKER").cast<std::string>();
-                    if (marker != expected_marker ||
-                        py::subinterpreter::current().id() != interpreter.id())
+                    if (marker != expected_marker || py::subinterpreter::current().id() != interpreter.id())
                         python_error = "worker thread re-entered the wrong plugin interpreter";
-                }
-                catch (const py::error_already_set& error)
-                {
+                } catch (const py::error_already_set& error) {
                     python_error = error.what();
                 }
             }
-        }
-        catch (...)
-        {
+        } catch (...) {
             native_error = std::current_exception();
         }
     });
@@ -289,17 +270,15 @@ void run_policy(GilPolicy policy, const FixtureTree& fixtures)
     require(a_after_worker.counter == 12, "worker thread did not update plugin A's interpreter-local module state");
     require(b_after_worker.counter == 2, "plugin A worker thread mutated plugin B's module state");
 
-    std::cout << "PASS " << policy_name(policy)
-              << ": interpreter ids " << plugin_a.id() << " and " << plugin_b.id()
-              << ", independent import state, exception containment, worker-thread activation and teardown\n";
+    std::cout << "PASS " << policy_name(policy) << ": interpreter ids " << plugin_a.id() << " and " << plugin_b.id()
+              << ", independent import state, exception containment, worker-thread activation and teardown\\n";
 }
 
 } // namespace
 
 int main()
 {
-    try
-    {
+    try {
         // pybind11 owns CPython initialization/finalization. Do not mix this
         // with raw Py_Initialize() / Py_Finalize() calls.
         PyConfig runtime_config;
@@ -320,12 +299,10 @@ int main()
         run_policy(GilPolicy::shared, fixtures);
         run_policy(GilPolicy::own, fixtures);
 
-        std::cout << "PASS embedded CPython subinterpreter feasibility probe\n";
+        std::cout << "PASS embedded CPython subinterpreter feasibility probe\\n";
         return 0;
-    }
-    catch (const std::exception& error)
-    {
-        std::cerr << "FAIL embedded CPython subinterpreter feasibility probe: " << error.what() << '\n';
+    } catch (const std::exception& error) {
+        std::cerr << "FAIL embedded CPython subinterpreter feasibility probe: " << error.what() << '\\n';
         return 1;
     }
 }
