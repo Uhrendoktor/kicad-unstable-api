@@ -28,8 +28,12 @@
  * Enable the runtime in the repository's main build:
  * @code
  * cmake -S . -B build/python -DKUA_BUILD_PYTHON_RUNTIME=ON -DCMAKE_BUILD_TYPE=Release
- * cmake --build build/python --config Release --target kua_python_examples kua_subinterpreter_probe kua_bridge_probe --parallel
- * ctest --test-dir build/python -C Release -R 'kua_python_native_bridge|kua_embedded_python_subinterpreters' --output-on-failure
+ * cmake --build build/python --config Release \
+ *   --target kua_python_examples kua_subinterpreter_probe \
+ *   kua_bridge_probe --parallel
+ * ctest --test-dir build/python -C Release \
+ *   -R 'kua_python_native_bridge|kua_embedded_python_subinterpreters' \
+ *   --output-on-failure
  * @endcode
  *
  * Requirements: CPython 3.12+ embedding/development files, CMake 3.20+,
