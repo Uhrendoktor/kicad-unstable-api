@@ -16,10 +16,10 @@ KUA is an experimental, in-process native extension runtime for KiCad. It expose
 
 The public headers are the source of truth for signatures and ABI layout. Doxygen reads the documentation comments beside those declarations and generates the API pages in this site. m.css renders those pages with the same navigation, styling and search as the guides.
 
-- [Browse C structures, enums, functions and capability tables](extension__api_8h.html)
-- [Browse plugin entry-point and metadata macros](plugin__metadata_8h.html)
-- [Browse the C++ borrowed-window helper](kua_8hpp.html)
-- [Browse all documented headers and symbols](files.html)
+- [Public C ABI header](include/kicad_unstable_api/extension_api.h)
+- [Plugin metadata header](include/kicad_unstable_api/plugin_metadata.h)
+- [C++ SDK header](include/kicad_unstable_api/kua.hpp)
+- Browse all documented headers and symbols in the site's generated **Headers** navigation and symbol search.
 
 Use the [host API behavior reference](docs/api/reference.md) for exact operation semantics, result values, ownership, threading, editor context and limitations. The generated reference is not a substitute for the behavioral contract.
 
