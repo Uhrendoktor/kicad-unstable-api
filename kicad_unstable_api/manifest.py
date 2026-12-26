@@ -1,3 +1,34 @@
+## @page kua_python_plugin_bootstrap Python IPC plugin bootstrap
+# @brief Use the KUA Python helper to register native modules from a Python IPC add-on.
+#
+# The helper deploys a native module into the KiCad user extension directory;
+# the Python add-on keeps its existing UI, settings, document workflows and
+# business logic. It does not convert Python calls into in-process callbacks.
+# The extension is loaded by the KIFACE proxy and communicates through the
+# versioned native C ABI.
+#
+# Register, update and remove a native module using the manifest as the single
+# source of identity:
+#
+# @code{.python}
+# from kicad_unstable_api import register_plugin, unregister_plugin
+#
+# metadata = register_plugin("path/to/kua-plugin.toml")
+# # Later, when the add-on is uninstalled:
+# unregister_plugin("org.example.my-plugin")
+# @endcode
+#
+# Registration validates the manifest, module paths, KUA version metadata and
+# target platform. Installation is transactional: existing files are backed
+# up, replacements are staged, and failures roll back the previous installation.
+# Unregistration removes only the files owned by that plugin identity.
+#
+# Use a disposable KiCad install/build tree for tests; never replace KIFACE
+# modules in a production installation for validation.
+#
+# @see kua_plugin_manifest
+# @see KUA_ExtensionApi
+#
 """Read the canonical TOML manifest shared by Python and native plugin builds.
 
 A manifest follows the familiar pyproject.toml structure::
@@ -10,17 +41,19 @@ A manifest follows the familiar pyproject.toml structure::
     manifest-version = 1
     extension-id = "org.example.my-plugin"
     kua-version = "0.1.0"
-    extension-modules = ["native/my_plugin.so"]
+    extension-modules = ["native/my_plugin"]
 
 Use read_plugin_manifest to validate it, or write_plugin_metadata_header to
 generate the C header from the same extension ID. Module paths are relative to
-the manifest and cannot escape its directory.
+the manifest and cannot escape its directory. A missing filename suffix is
+resolved to the native module suffix for the current operating system.
 """
 from __future__ import annotations
 
 import argparse
 import os
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
@@ -31,6 +64,20 @@ except ModuleNotFoundError:  # Python 3.10
 
 
 _EXTENSION_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+
+
+def _platform_extension_suffix(os_name: str, sys_platform: str) -> str:
+    """Return the native module suffix for the supplied operating system."""
+    if os_name == "nt":
+        return ".dll"
+    if sys_platform == "darwin":
+        return ".dylib"
+    return ".so"
+
+
+def platform_extension_suffix() -> str:
+    """Return the native module suffix for the current Python platform."""
+    return _platform_extension_suffix(os.name, sys.platform)
 
 
 class PluginManifestError(ValueError):
@@ -152,6 +199,8 @@ def read_plugin_manifest(
             raise PluginManifestError(
                 f"Extension module path must stay beneath the manifest directory: {raw_module!r}"
             )
+        if not relative.suffix:
+            relative = relative.with_suffix(platform_extension_suffix())
         source = (root / Path(*relative.parts)).resolve()
         try:
             source.relative_to(root)

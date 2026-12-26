@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 _Static_assert(KUA_EXTENSION_ABI_V1 == 1u, "Unexpected extension ABI version");
 _Static_assert(sizeof(((KUA_HostApi*)0)->abi_version) == sizeof(uint32_t), "ABI version must be fixed-width");
@@ -17,13 +18,35 @@ _Static_assert(sizeof(KUA_CoreApi) >= sizeof(void (*)(int32_t, const char*)),
 _Static_assert(sizeof(KUA_GraphicsApi) >= sizeof(void*),
                "Graphics capability must have a fixed C function-table layout");
 _Static_assert(sizeof(KUA_WindowsApi) >= sizeof(void*), "Windows capability must have a fixed C function-table layout");
+/* New Editor capability members must remain append-only to preserve all prior offsets. */
 _Static_assert(offsetof(KUA_EditorApi, ui_document_get_item_bounds) > offsetof(KUA_EditorApi, ui_action_get_descriptor),
                "Document bounds must be appended to the editor capability");
-_Static_assert(offsetof(KUA_EditorApi, ui_document_get_builtin_field_value) >
+_Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count) >
                    offsetof(KUA_EditorApi, ui_document_get_item_bounds),
-               "Built-in document fields must append to the editor capability");
-_Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1 && KUA_UI_DOCUMENT_FIELD_DESCRIPTION == 5,
-               "KUA field-kind values must remain stable");
+               "Sheet path snapshot operations must append to the editor capability");
+_Static_assert(offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at) >
+                   offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_count),
+               "Indexed sheet path lookup must follow the count operation");
+_Static_assert(offsetof(KUA_EditorApi, ui_project_get_net_class_count) >
+                   offsetof(KUA_EditorApi, ui_schematic_get_sheet_path_at),
+               "Project net-class snapshot operations must append after sheet paths");
+_Static_assert(offsetof(KUA_EditorApi, ui_project_get_net_class_name) >
+                   offsetof(KUA_EditorApi, ui_project_get_net_class_count),
+               "Project net-class name lookup must follow the count operation");
+_Static_assert(offsetof(KUA_EditorApi, ui_project_get_net_class_properties) >
+                   offsetof(KUA_EditorApi, ui_project_get_net_class_name),
+               "Project net-class properties must follow name lookup");
+_Static_assert(sizeof(KUA_NetClassProperties) == 10u * sizeof(int32_t),
+               "Project net-class snapshot must contain ten fixed-width integers");
+_Static_assert(offsetof(KUA_NetClassProperties, diff_pair_via_gap_iu) == 9u * sizeof(int32_t),
+               "Project net-class snapshot field order is part of the C ABI");
+_Static_assert(offsetof(KUA_EditorApi, ui_document_get_builtin_field_value) >
+                   offsetof(KUA_EditorApi, ui_project_get_net_class_properties),
+               "Built-in document fields must append after project net-class snapshots");
+_Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1 && KUA_UI_DOCUMENT_FIELD_VALUE == 2 &&
+                   KUA_UI_DOCUMENT_FIELD_FOOTPRINT == 3 && KUA_UI_DOCUMENT_FIELD_DATASHEET == 4 &&
+                   KUA_UI_DOCUMENT_FIELD_DESCRIPTION == 5,
+               "KUA built-in field kind values must remain stable");
 
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
@@ -43,6 +66,28 @@ static int32_t test_document_get_item_bounds(uint64_t editor_frame, const char* 
     (void)right;
     (void)bottom;
     return 1;
+}
+
+static int32_t test_builtin_field_value(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
+                                        const char* item_uuid, uint32_t field_kind, int32_t* field_found, char* buffer,
+                                        uint32_t capacity)
+{
+    static const char value[] = "value";
+    uint32_t index;
+
+    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL || field_found == NULL ||
+        (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
+        return -1;
+
+    if (buffer && capacity > 0u) {
+        const uint32_t copied = 5u < capacity - 1u ? 5u : capacity - 1u;
+        for (index = 0; index < copied; ++index)
+            buffer[index] = value[index];
+        buffer[copied] = '\0';
+    }
+
+    *field_found = 1;
+    return 5;
 }
 
 static int32_t test_canvas_query_unique_item_candidate(
@@ -73,26 +118,51 @@ static int32_t test_canvas_query_unique_item_candidate(
     return 1;
 }
 
-static int32_t test_builtin_field_value(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
-                                        const char* item_uuid, uint32_t field_kind, int32_t* field_found, char* buffer,
-                                        uint32_t capacity)
+static int32_t test_project_get_net_class_count(uint64_t editor_frame) { return editor_frame != 0 ? 2 : -1; }
+
+static int32_t test_project_get_net_class_name(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity)
 {
-    static const char value[] = "value";
-    uint32_t index;
+    const char* name;
+    size_t length;
+    size_t copied;
 
-    if (editor_frame != 7u || document_uuid == NULL || sheet_path == NULL || item_uuid == NULL || field_found == NULL ||
-        (!buffer && capacity != 0u) || field_kind != KUA_UI_DOCUMENT_FIELD_VALUE)
+    if (editor_frame == 0 || (!buffer && capacity != 0))
         return -1;
+    if (index > 1)
+        return 0;
 
-    if (buffer && capacity > 0u) {
-        const uint32_t copied = 5u < capacity - 1u ? 5u : capacity - 1u;
-        for (index = 0; index < copied; ++index)
-            buffer[index] = value[index];
+    name = index == 0 ? "Default" : "KUA_Test";
+    length = strlen(name);
+    if (buffer && capacity > 0) {
+        copied = length < (size_t)(capacity - 1) ? length : (size_t)(capacity - 1);
+        memcpy(buffer, name, copied);
         buffer[copied] = '\0';
     }
+    return (int32_t)length;
+}
 
-    *field_found = 1;
-    return 5;
+static int32_t test_project_get_net_class_properties(uint64_t editor_frame, uint32_t index,
+                                                     KUA_NetClassProperties* properties)
+{
+    KUA_NetClassProperties snapshot = {0};
+
+    if (editor_frame == 0 || properties == NULL)
+        return -1;
+    if (index > 1)
+        return 0;
+
+    snapshot.is_default = index == 0 ? 1 : 0;
+    snapshot.clearance_iu = index == 0 ? 200000 : 350000;
+    snapshot.track_width_iu = index == 0 ? 200000 : 400000;
+    snapshot.via_diameter_iu = index == 0 ? 600000 : 800000;
+    snapshot.via_drill_iu = index == 0 ? 300000 : 400000;
+    snapshot.microvia_diameter_iu = index == 0 ? 300000 : 350000;
+    snapshot.microvia_drill_iu = index == 0 ? 100000 : -1;
+    snapshot.diff_pair_width_iu = index == 0 ? 200000 : 300000;
+    snapshot.diff_pair_gap_iu = index == 0 ? 250000 : 280000;
+    snapshot.diff_pair_via_gap_iu = index == 0 ? 250000 : 320000;
+    *properties = snapshot;
+    return 1;
 }
 
 static int g_log_called;
@@ -131,6 +201,9 @@ int main(void)
     dispatch.post_to_gui = NULL;
     editor_api.ui_document_get_item_bounds = test_document_get_item_bounds;
     editor_api.ui_document_get_builtin_field_value = test_builtin_field_value;
+    editor_api.ui_project_get_net_class_count = test_project_get_net_class_count;
+    editor_api.ui_project_get_net_class_name = test_project_get_net_class_name;
+    editor_api.ui_project_get_net_class_properties = test_project_get_net_class_properties;
     graphics_api.ui_canvas_query_unique_item_candidate = test_canvas_query_unique_item_candidate;
 
     host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -165,8 +238,50 @@ int main(void)
     if (host.windows != NULL)
         return 5; /* NULL means the optional capability is unavailable. */
 
-    if (host.abi_version != KUA_EXTENSION_ABI_V1 || extension.abi_version != KUA_EXTENSION_ABI_V1)
+    if (host.editor->ui_project_get_net_class_count == NULL || host.editor->ui_project_get_net_class_name == NULL ||
+        host.editor->ui_project_get_net_class_properties == NULL)
         return 6;
+
+    {
+        const uint64_t frame = editor.editor_window;
+        char default_name[16] = {0};
+        char named_name[16] = {0};
+        char truncated_name[2] = {'X', 'X'};
+        KUA_NetClassProperties default_properties = {0};
+        KUA_NetClassProperties named_properties = {0};
+        KUA_NetClassProperties out_of_range = {0};
+        KUA_NetClassProperties out_of_range_before;
+        const int32_t count = host.editor->ui_project_get_net_class_count(frame);
+        const int32_t default_length = host.editor->ui_project_get_net_class_name(frame, 0, NULL, 0);
+        const int32_t default_read =
+            host.editor->ui_project_get_net_class_name(frame, 0, default_name, (uint32_t)sizeof(default_name));
+        const int32_t named_length = host.editor->ui_project_get_net_class_name(frame, 1, NULL, 0);
+        const int32_t named_read =
+            host.editor->ui_project_get_net_class_name(frame, 1, named_name, (uint32_t)sizeof(named_name));
+        const int32_t truncated_read =
+            host.editor->ui_project_get_net_class_name(frame, 1, truncated_name, (uint32_t)sizeof(truncated_name));
+        char truncated_name_before[sizeof(truncated_name)];
+        memcpy(truncated_name_before, truncated_name, sizeof(truncated_name));
+        const int32_t default_result = host.editor->ui_project_get_net_class_properties(frame, 0, &default_properties);
+        const int32_t named_result = host.editor->ui_project_get_net_class_properties(frame, 1, &named_properties);
+        memset(&out_of_range, 0x5A, sizeof(out_of_range));
+        out_of_range_before = out_of_range;
+        const int32_t out_of_range_name =
+            host.editor->ui_project_get_net_class_name(frame, 2, truncated_name, sizeof(truncated_name));
+        if (count != 2 || default_length != 7 || default_read != 7 || strcmp(default_name, "Default") != 0 ||
+            named_length != 8 || named_read != 8 || strcmp(named_name, "KUA_Test") != 0 || truncated_read != 8 ||
+            truncated_name[0] != 'K' || truncated_name[1] != '\0' || default_result != 1 || named_result != 1 ||
+            default_properties.is_default != 1 || default_properties.clearance_iu != 200000 ||
+            named_properties.is_default != 0 || named_properties.microvia_drill_iu != -1 || out_of_range_name != 0 ||
+            memcmp(truncated_name, truncated_name_before, sizeof(truncated_name)) != 0 ||
+            host.editor->ui_project_get_net_class_properties(frame, 2, &out_of_range) != 0 ||
+            memcmp(&out_of_range, &out_of_range_before, sizeof(out_of_range)) != 0 ||
+            host.editor->ui_project_get_net_class_count(0) != -1 ||
+            host.editor->ui_project_get_net_class_name(0, 0, NULL, 0) != -1 ||
+            host.editor->ui_project_get_net_class_properties(0, 0, &out_of_range) != -1 ||
+            host.editor->ui_project_get_net_class_properties(frame, 0, NULL) != -1)
+            return 7;
+    }
 
     {
         int32_t field_found = 77;
@@ -175,26 +290,29 @@ int main(void)
         if (host.editor->ui_document_get_builtin_field_value(
                 7u, "document", "sheet", "item", KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, NULL, 0u) != 5 ||
             field_found != 1)
-            return 7;
+            return 9;
         field_found = 77;
         if (host.editor->ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
                                                              sizeof(field_value)) != 5 ||
             field_found != 1 || field_value[0] != 'v' || field_value[4] != 'e' || field_value[5] != '\0')
-            return 8;
+            return 10;
         field_found = 77;
         if (host.editor->ui_document_get_builtin_field_value(7u, "document", "sheet", "item",
                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, short_value,
                                                              sizeof(short_value)) != 5 ||
             field_found != 1 || short_value[0] != 'v' || short_value[1] != '\0')
-            return 9;
+            return 11;
         field_found = 77;
         if (host.editor->ui_document_get_builtin_field_value(0u, "document", "sheet", "item",
                                                              KUA_UI_DOCUMENT_FIELD_VALUE, &field_found, field_value,
                                                              sizeof(field_value)) != -1 ||
             field_found != 77)
-            return 10;
+            return 12;
     }
+
+    if (host.abi_version != KUA_EXTENSION_ABI_V1 || extension.abi_version != KUA_EXTENSION_ABI_V1)
+        return 8;
 
     (void)test_gui_callback;
     (void)g_post_called;

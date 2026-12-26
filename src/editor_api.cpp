@@ -3,6 +3,11 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
+#include <kiway.h>
+#include <project.h>
+#include <project/project_file.h>
+#include <project/net_settings.h>
+#include <netclass.h>
 #include <eda_draw_frame.h>
 #include <base_screen.h>
 #if defined(KUA_BUILD_EDITOR_PCB)
@@ -17,9 +22,9 @@
 #else
 #include <schematic.h>
 #include <sch_item.h>
-#include <sch_line.h>
 #include <sch_field.h>
 #include <sch_symbol.h>
+#include <sch_line.h>
 #include <sch_screen.h>
 #include <sch_sheet.h>
 #include <sch_sheet_path.h>
@@ -31,6 +36,7 @@
 #include <eda_item.h>
 #include <eda_item_flags.h>
 #include <template_fieldnames.h>
+#include <string_utils.h>
 #include <wx/string.h>
 
 #include <algorithm>
@@ -40,8 +46,11 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace kua::proxy_internal
@@ -321,6 +330,235 @@ bool get_selection_document_identity(EDA_DRAW_FRAME* draw_frame, std::string* do
     return !document_uuid->empty();
 }
 
+#if !defined(KUA_BUILD_EDITOR_PCB)
+struct SchematicSheetPathEntry
+{
+    KIID_PATH path;
+    wxString page_number;
+    size_t traversal_order{};
+};
+
+int compare_schematic_page_numbers(const wxString& left, const wxString& right)
+{
+    if (left == right)
+        return 0;
+
+    long left_numeric = 0;
+    long right_numeric = 0;
+    const bool left_is_numeric = left.ToLong(&left_numeric);
+    const bool right_is_numeric = right.ToLong(&right_numeric);
+
+    if (left_is_numeric && right_is_numeric)
+        return left_numeric < right_numeric ? -1 : 1;
+
+    if (left_is_numeric)
+        return -1;
+
+    if (right_is_numeric)
+        return 1;
+
+    const int natural_order = StrNumCmp(left, right);
+    return natural_order < 0 ? -1 : (natural_order > 0 ? 1 : 0);
+}
+
+bool schematic_path_belongs_to_document(const KIID_PATH& path, const std::string& document_uuid)
+{
+    return !path.empty() && path.front().AsStdString() == document_uuid;
+}
+
+wxString get_schematic_sheet_page_number(const SCH_SHEET* sheet, const KIID_PATH& parent_path)
+{
+    if (!sheet)
+        return wxString();
+
+    // SCH_SHEET_PATH::GetPageNumber() asks the last sheet for the instance
+    // whose parent path is exactly this path. Missing instance metadata yields
+    // an empty page number; the path itself remains part of the native hierarchy.
+    for (const SCH_SHEET_INSTANCE& instance : sheet->GetInstances()) {
+        if (instance.m_Path == parent_path)
+            return instance.m_PageNumber;
+    }
+
+    return wxString();
+}
+
+bool collect_schematic_sheet_path_entries(SCH_SHEET* parent_sheet, SCH_SCREEN* parent_screen,
+                                          const KIID_PATH& parent_path, const std::string& document_uuid,
+                                          std::vector<SchematicSheetPathEntry>* entries,
+                                          std::unordered_set<SCH_SCREEN*>* active_screens,
+                                          std::unordered_set<std::string>* emitted_paths, size_t* traversal_order)
+{
+    if (!parent_sheet || !entries || !active_screens || !emitted_paths || !traversal_order)
+        return false;
+
+    if (!parent_screen)
+        return true;
+
+    // The active set prevents malformed cyclic screen graphs, while removing
+    // the screen on unwind allows one shared screen to be visited per instance.
+    if (!active_screens->insert(parent_screen).second)
+        return false;
+
+    // Match SCH_SCREEN::GetSheets(): collect sheet symbols, then order them
+    // left-to-right, top-to-bottom, with UUID as the deterministic tie-breaker.
+    // SCH_SHEET_LIST::BuildSheetList() uses this order for virtual page numbers.
+    std::vector<SCH_SHEET*> child_sheets;
+    for (SCH_ITEM* item : parent_screen->Items().OfType(SCH_SHEET_T)) {
+        if (item)
+            child_sheets.push_back(static_cast<SCH_SHEET*>(item));
+    }
+
+    std::sort(child_sheets.begin(), child_sheets.end(), [](const SCH_SHEET* left, const SCH_SHEET* right) {
+        const VECTOR2I left_position = left->GetPosition();
+        const VECTOR2I right_position = right->GetPosition();
+
+        if (left_position.x != right_position.x)
+            return left_position.x < right_position.x;
+
+        if (left_position.y != right_position.y)
+            return left_position.y < right_position.y;
+
+        return left->m_Uuid < right->m_Uuid;
+    });
+
+    for (SCH_SHEET* child_sheet : child_sheets) {
+
+        // Match SCH_SHEET_LIST::BuildSheetList()'s direct self-recursion guard.
+        // SCH_SHEET::GetFileName() calls its non-exported GetField(FIELD_T);
+        // read the same mandatory field through the inline field-vector API.
+        const SCH_FIELD* child_file_field = FindField(child_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        const SCH_FIELD* parent_file_field = FindField(parent_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        if (child_file_field && parent_file_field && child_file_field->GetText() == parent_file_field->GetText())
+            continue;
+
+        KIID_PATH full_path = parent_path;
+        full_path.push_back(child_sheet->m_Uuid);
+
+        if (!schematic_path_belongs_to_document(full_path, document_uuid))
+            continue;
+
+        const std::string path_key = full_path.AsString().ToStdString();
+        if (!emitted_paths->insert(path_key).second)
+            continue;
+
+        const wxString page_number = get_schematic_sheet_page_number(child_sheet, parent_path);
+        entries->push_back({full_path, page_number, (*traversal_order)++});
+
+        if (!collect_schematic_sheet_path_entries(child_sheet, child_sheet->GetScreen(), full_path, document_uuid,
+                                                  entries, active_screens, emitted_paths, traversal_order)) {
+            active_screens->erase(parent_screen);
+            return false;
+        }
+    }
+
+    active_screens->erase(parent_screen);
+    return true;
+}
+
+bool build_schematic_sheet_path_snapshot(SCH_SHEET* root_sheet, const std::string& document_uuid,
+                                         std::vector<KIID_PATH>* sheet_paths)
+{
+    if (!root_sheet || document_uuid.empty() || !sheet_paths)
+        return false;
+
+    KIID_PATH root_path;
+    root_path.push_back(root_sheet->m_Uuid);
+
+    if (!schematic_path_belongs_to_document(root_path, document_uuid))
+        return false;
+
+    std::vector<SchematicSheetPathEntry> entries;
+    std::unordered_set<SCH_SCREEN*> active_screens;
+    std::unordered_set<std::string> emitted_paths;
+    size_t traversal_order = 0;
+
+    // The active sheet is the entry in SCHEMATIC::m_topLevelSheets that owns the
+    // current sheet path. SCHEMATIC::Hierarchy() aggregates all top-level roots;
+    // this API intentionally returns only the active root document's subtree.
+    // For a real top-level sheet, SCH_SHEET_PATH::Path() contains the root
+    // UUID. SetPageNumber() removes that final component and stores the root
+    // page against an empty parent path (not a virtual nil-UUID component).
+    KIID_PATH root_parent_path;
+    wxString root_page_number = get_schematic_sheet_page_number(root_sheet, root_parent_path);
+
+    // Depending on parser load/append state, the root sheet_instances record
+    // can remain on the SCH_SCREEN instead of being copied to the root sheet.
+    if (root_page_number.empty()) {
+        if (SCH_SCREEN* root_screen = root_sheet->GetScreen()) {
+            for (const SCH_SHEET_INSTANCE& instance : root_screen->GetSheetInstances()) {
+                if (instance.m_Path.empty() || instance.m_Path == root_path) {
+                    root_page_number = instance.m_PageNumber;
+                    break;
+                }
+            }
+        }
+    }
+
+    emitted_paths.insert(root_path.AsString().ToStdString());
+    entries.push_back({root_path, root_page_number, traversal_order++});
+
+    if (!collect_schematic_sheet_path_entries(root_sheet, root_sheet->GetScreen(), root_path, document_uuid, &entries,
+                                              &active_screens, &emitted_paths, &traversal_order))
+        return false;
+
+    // SCHEMATIC::BuildSheetListSortedByPageNumbers() builds depth-first paths,
+    // assigns virtual page numbers in traversal order, then SortByPageNumbers():
+    // user page number first, virtual page number second, path hash last.
+    std::sort(entries.begin(), entries.end(),
+              [](const SchematicSheetPathEntry& left, const SchematicSheetPathEntry& right) {
+                  const int page_order = compare_schematic_page_numbers(left.page_number, right.page_number);
+
+                  if (page_order != 0)
+                      return page_order < 0;
+
+                  return left.traversal_order < right.traversal_order;
+              });
+
+    sheet_paths->clear();
+    sheet_paths->reserve(entries.size());
+    for (SchematicSheetPathEntry& entry : entries)
+        sheet_paths->push_back(std::move(entry.path));
+
+    return !sheet_paths->empty();
+}
+
+#endif
+
+bool get_schematic_sheet_paths(uint64_t editor_frame_handle, const char* document_uuid,
+                               std::vector<KIID_PATH>* sheet_paths)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_paths)
+        return false;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    (void)editor_frame_handle;
+    return false;
+#else
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return false;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return false;
+
+    auto* schematic_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    auto* schematic = schematic_screen ? static_cast<SCHEMATIC*>(schematic_screen->GetParent()) : nullptr;
+    if (!schematic)
+        return false;
+
+    // Use inline model accessors and the per-sheet instance records. SCHEMATIC's
+    // hierarchy methods and SCH_SHEET_LIST methods are not exported across KIFACE.
+    const SCH_SHEET_PATH& current_sheet = schematic->CurrentSheet();
+    if (current_sheet.empty())
+        return false;
+
+    return build_schematic_sheet_path_snapshot(current_sheet.at(0), actual_document_uuid, sheet_paths);
+#endif
+}
+
 const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& item_id)
 {
     if (!draw_frame)
@@ -350,6 +588,112 @@ const EDA_ITEM* find_focus_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const KIID& 
 #endif
 }
 
+#if !defined(KUA_BUILD_EDITOR_PCB)
+bool resolve_document_sheet_context(EDA_DRAW_FRAME* draw_frame, const std::string& document_uuid,
+                                    const char* sheet_path, SCH_SCREEN** screen_out, SCH_SHEET** sheet_out)
+{
+    if (!draw_frame || document_uuid.empty() || !sheet_path || sheet_path[0] == '\0' || !screen_out || !sheet_out)
+        return false;
+
+    auto* active_screen = static_cast<SCH_SCREEN*>(draw_frame->GetScreen());
+    auto* schematic = active_screen ? static_cast<SCHEMATIC*>(active_screen->GetParent()) : nullptr;
+    if (!schematic)
+        return false;
+
+    const SCH_SHEET_PATH& current_path = schematic->CurrentSheet();
+    if (current_path.empty())
+        return false;
+
+    SCH_SHEET* root_sheet = current_path.at(0);
+    if (!root_sheet || root_sheet->m_Uuid.AsStdString() != document_uuid)
+        return false;
+
+    const wxString requested_text = wxString::FromUTF8(sheet_path);
+    const KIID_PATH requested_path(requested_text);
+    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path ||
+        !schematic_path_belongs_to_document(requested_path, document_uuid))
+        return false;
+
+    SCH_SCREEN* resolved_screen = root_sheet->GetScreen();
+    SCH_SHEET* resolved_sheet = root_sheet;
+    if (!resolved_screen)
+        return false;
+
+    // Follow the exact UUID components through the native sheet-symbol graph.
+    // Reject the same direct-file recursion and active-screen cycles as the
+    // document path enumerator, while allowing different paths to share screens.
+    std::unordered_set<SCH_SCREEN*> active_screens;
+    active_screens.insert(resolved_screen);
+
+    for (size_t component = 1; component < requested_path.size(); ++component) {
+        SCH_SHEET* child_sheet = nullptr;
+        for (SCH_ITEM* item : resolved_screen->Items().OfType(SCH_SHEET_T)) {
+            auto* candidate = item ? static_cast<SCH_SHEET*>(item) : nullptr;
+            if (candidate && candidate->m_Uuid == requested_path[component]) {
+                child_sheet = candidate;
+                break;
+            }
+        }
+
+        if (!child_sheet)
+            return false;
+
+        const SCH_FIELD* child_file_field = FindField(child_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        const SCH_FIELD* parent_file_field = FindField(resolved_sheet->GetFields(), FIELD_T::SHEET_FILENAME);
+        if (child_file_field && parent_file_field && child_file_field->GetText() == parent_file_field->GetText())
+            return false;
+
+        SCH_SCREEN* child_screen = child_sheet->GetScreen();
+        if (!child_screen || !active_screens.insert(child_screen).second)
+            return false;
+
+        resolved_sheet = child_sheet;
+        resolved_screen = child_screen;
+    }
+
+    *screen_out = resolved_screen;
+    *sheet_out = resolved_sheet;
+    return true;
+}
+#endif
+
+const EDA_ITEM* find_document_item_by_uuid(EDA_DRAW_FRAME* draw_frame, const std::string& document_uuid,
+                                           const char* sheet_path, const KIID& item_id, bool* scope_valid)
+{
+    if (!scope_valid)
+        return nullptr;
+
+    *scope_valid = false;
+    if (!draw_frame || !sheet_path)
+        return nullptr;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (sheet_path[0] != '\0')
+        return nullptr;
+
+    auto* pcb_frame = static_cast<PCB_BASE_FRAME*>(draw_frame);
+    BOARD* board = pcb_frame->GetBoard();
+    if (!board || board->m_Uuid.AsStdString() != document_uuid)
+        return nullptr;
+
+    *scope_valid = true;
+    return find_board_item_by_uuid(board, item_id);
+#else
+    SCH_SCREEN* target_screen = nullptr;
+    SCH_SHEET* target_sheet = nullptr;
+    if (!resolve_document_sheet_context(draw_frame, document_uuid, sheet_path, &target_screen, &target_sheet))
+        return nullptr;
+
+    *scope_valid = true;
+    if (SCH_ITEM* item = find_schematic_item_by_uuid(target_screen, item_id))
+        return item;
+
+    // A sheet object identifies the page represented by this exact path; it
+    // is not stored in that page's screen item collection.
+    return target_sheet && target_sheet->m_Uuid == item_id ? target_sheet : nullptr;
+#endif
+}
+
 } // namespace
 
 int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
@@ -376,7 +720,11 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
     return detail::write_utf8_with_length(path, buffer, capacity);
 }
 
-int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+namespace
+{
+// Keep the two identity getters in the same scope as selection, focus and mutation.
+// A screen may represent several instances. Only the editor knows which one is active.
+int32_t read_document_identity(uint64_t editor_frame_handle, bool read_path, char* buffer, uint32_t capacity)
 {
     if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
         return -1;
@@ -387,18 +735,33 @@ int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uin
 
     std::string document_uuid;
     std::string sheet_path;
-    if (!get_selection_document_identity(frame, &document_uuid, &sheet_path) || document_uuid.empty() ||
-        document_uuid.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+    if (!get_selection_document_identity(frame, &document_uuid, &sheet_path))
+        return -1;
+
+    const auto& value = read_path ? sheet_path : document_uuid;
+    if (value.empty() || value.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
         return -1;
 
     if (buffer && capacity > 0) {
-        const size_t copied = std::min(document_uuid.size(), static_cast<size_t>(capacity - 1));
+        const size_t copied = std::min(value.size(), static_cast<size_t>(capacity - 1));
         if (copied)
-            std::memcpy(buffer, document_uuid.data(), copied);
+            std::memcpy(buffer, value.data(), copied);
         buffer[copied] = '\0';
     }
 
-    return static_cast<int32_t>(document_uuid.size());
+    return static_cast<int32_t>(value.size());
+}
+} // namespace
+
+int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+{
+    return read_document_identity(editor_frame_handle, false, buffer, capacity);
+}
+
+int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+{
+    // A board has no sheet path, so the empty-value check rejects it without writing.
+    return read_document_identity(editor_frame_handle, true, buffer, capacity);
 }
 
 int32_t ui_document_is_modified(uint64_t editor_frame_handle)
@@ -435,20 +798,11 @@ int32_t ui_document_get_item_class(uint64_t editor_frame_handle, const char* doc
         actual_document_uuid != document_uuid)
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
-    if (sheet_path[0] != '\0')
+    bool scope_valid = false;
+    const EDA_ITEM* item =
+        find_document_item_by_uuid(draw_frame, actual_document_uuid, sheet_path, KIID(item_uuid_text), &scope_valid);
+    if (!scope_valid)
         return -1;
-#else
-    if (sheet_path[0] == '\0')
-        return -1;
-
-    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
-    const KIID_PATH requested_path(sheet_path_text);
-    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
-        return -1;
-#endif
-
-    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
     if (!item)
         return 0;
 
@@ -491,20 +845,11 @@ int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* do
         actual_document_uuid != document_uuid)
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
-    if (sheet_path[0] != '\0')
+    bool scope_valid = false;
+    const EDA_ITEM* item =
+        find_document_item_by_uuid(draw_frame, actual_document_uuid, sheet_path, KIID(item_uuid_text), &scope_valid);
+    if (!scope_valid)
         return -1;
-#else
-    if (sheet_path[0] == '\0')
-        return -1;
-
-    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
-    const KIID_PATH requested_path(sheet_path_text);
-    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
-        return -1;
-#endif
-
-    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
     if (!item)
         return 0;
 
@@ -523,153 +868,38 @@ int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* do
     return 1;
 }
 
-int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const char* document_uuid,
-                                            const char* sheet_path, const char* item_uuid, uint32_t field_kind,
-                                            int32_t* field_found, char* buffer, uint32_t capacity)
+int32_t ui_schematic_get_sheet_path_count(uint64_t editor_frame_handle, const char* document_uuid, uint32_t* count)
 {
-    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid || !field_found ||
-        (!buffer && capacity != 0))
+    if (!count)
         return -1;
 
-    if (detail::output_ranges_overlap(field_found, sizeof(*field_found), buffer, capacity))
+    std::vector<KIID_PATH> sheet_paths;
+    if (!get_schematic_sheet_paths(editor_frame_handle, document_uuid, &sheet_paths) ||
+        sheet_paths.size() > static_cast<size_t>(std::numeric_limits<uint32_t>::max()))
         return -1;
 
-    FIELD_T native_field = FIELD_T::USER;
-    switch (field_kind) {
-    case KUA_UI_DOCUMENT_FIELD_REFERENCE:
-        native_field = FIELD_T::REFERENCE;
-        break;
-    case KUA_UI_DOCUMENT_FIELD_VALUE:
-        native_field = FIELD_T::VALUE;
-        break;
-    case KUA_UI_DOCUMENT_FIELD_FOOTPRINT:
-        native_field = FIELD_T::FOOTPRINT;
-        break;
-    case KUA_UI_DOCUMENT_FIELD_DATASHEET:
-        native_field = FIELD_T::DATASHEET;
-        break;
-    case KUA_UI_DOCUMENT_FIELD_DESCRIPTION:
-        native_field = FIELD_T::DESCRIPTION;
-        break;
-    default:
-        return -1;
-    }
-
-    const wxString item_uuid_text = wxString::FromUTF8(item_uuid);
-    if (!KIID::SniffTest(item_uuid_text))
-        return -1;
-
-    EDA_DRAW_FRAME* draw_frame = nullptr;
-    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
-        return -1;
-
-    std::string actual_document_uuid;
-    std::string actual_sheet_path;
-    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
-        actual_document_uuid != document_uuid)
-        return -1;
-
-#if defined(KUA_BUILD_EDITOR_PCB)
-    if (sheet_path[0] != '\0')
-        return -1;
-#else
-    if (sheet_path[0] == '\0')
-        return -1;
-
-    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
-    const KIID_PATH requested_path(sheet_path_text);
-    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
-        return -1;
-#endif
-
-    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
-    if (!item) {
-        *field_found = 0;
-        return 0;
-    }
-
-    const wxString* native_text = nullptr;
-#if defined(KUA_BUILD_EDITOR_PCB)
-    if (item->Type() != PCB_FOOTPRINT_T) {
-        *field_found = 0;
-        return 0;
-    }
-
-    const auto* footprint = static_cast<const FOOTPRINT*>(item);
-    for (const PCB_FIELD* field : footprint->GetFields()) {
-        if (field && field->GetId() == native_field) {
-            // Call the inline EDA_TEXT getter only. PCB_FIELD name/metadata helpers
-            // are KIFACE-private and are intentionally not imported by the proxy.
-            native_text = &field->EDA_TEXT::GetText();
-            break;
-        }
-    }
-#else
-    if (item->Type() != SCH_SYMBOL_T) {
-        *field_found = 0;
-        return 0;
-    }
-
-    const auto* symbol = static_cast<const SCH_SYMBOL*>(item);
-    for (const SCH_FIELD& field : symbol->GetFields()) {
-        if (field.GetId() == native_field) {
-            // The raw stored EDA_TEXT value is inline/callable. Path- and variant-
-            // resolved SCH_FIELD accessors are KIFACE-private and are not called here.
-            native_text = &field.EDA_TEXT::GetText();
-            break;
-        }
-    }
-#endif
-
-    if (!native_text) {
-        *field_found = 0;
-        return 0;
-    }
-
-    const int32_t required = detail::write_utf8_with_length(*native_text, buffer, capacity);
-    if (required < 0)
-        return -1;
-
-    *field_found = 1;
-    return required;
+    *count = static_cast<uint32_t>(sheet_paths.size());
+    return 1;
 }
 
-int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+int32_t ui_schematic_get_sheet_path_at(uint64_t editor_frame_handle, const char* document_uuid, uint32_t index,
+                                       char* buffer, uint32_t capacity)
 {
-    if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
+    if (!buffer && capacity != 0)
         return -1;
 
-    EDA_DRAW_FRAME* frame = nullptr;
-    BASE_SCREEN* screen = nullptr;
-    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
+    std::vector<KIID_PATH> sheet_paths;
+    if (!get_schematic_sheet_paths(editor_frame_handle, document_uuid, &sheet_paths))
         return -1;
 
-#if defined(KUA_BUILD_EDITOR_PCB)
-    (void)frame;
-    (void)screen;
-    return -1;
-#else
-    (void)frame;
-    auto* schematic_screen = static_cast<SCH_SCREEN*>(screen);
-    const auto& sheet_instances = schematic_screen->GetSheetInstances();
+    if (index >= sheet_paths.size())
+        return 0;
 
-    // The root sheet's empty instance is intentionally omitted by the file
-    // parser. Its stable KIID path is the root screen UUID by itself.
-    // Non-root shared screens can represent several paths, so do not guess.
-    KIID_PATH unique_path;
-    if (sheet_instances.empty()) {
-        unique_path.push_back(schematic_screen->GetUuid());
-    } else if (sheet_instances.size() == 1) {
-        unique_path = sheet_instances.front().m_Path;
-    } else {
-        return -1;
-    }
-
-    if (unique_path.empty())
+    const wxString path = sheet_paths[index].AsString();
+    if (path.empty())
         return -1;
 
-    return detail::write_utf8_with_length(unique_path.AsString(), buffer, capacity);
-#endif
+    return detail::write_utf8_with_length(path, buffer, capacity);
 }
 
 int32_t ui_board_get_item_counts(uint64_t editor_frame_handle, uint64_t* footprint_count, uint64_t* track_item_count,
@@ -735,6 +965,17 @@ int32_t ui_selection_get_item_identity(uint64_t editor_frame_handle, uint32_t in
         item_class_capacity == 0 || !document_uuid || document_uuid_capacity == 0 || !sheet_path ||
         sheet_path_capacity == 0)
         return -1;
+
+    // Reject exact and partial output-range aliases before resolving the native selection.
+    const void* output_buffers[] = {item_uuid, item_class, document_uuid, sheet_path};
+    const size_t output_sizes[] = {item_uuid_capacity, item_class_capacity, document_uuid_capacity,
+                                   sheet_path_capacity};
+    for (size_t i = 0; i < 4; ++i) {
+        for (size_t j = i + 1; j < 4; ++j) {
+            if (detail::output_ranges_overlap(output_buffers[i], output_sizes[i], output_buffers[j], output_sizes[j]))
+                return -1;
+        }
+    }
 
     EDA_DRAW_FRAME* draw_frame = nullptr;
     if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
@@ -961,8 +1202,8 @@ int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uu
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,
                          double* world_x, double* world_y)
 {
-    if (!gui_thread_callbacks_enabled() || !world_x || !world_y || (absolute != 0 && absolute != 1) ||
-        !std::isfinite(screen_x) || !std::isfinite(screen_y))
+    if (!gui_thread_callbacks_enabled() || !world_x || !world_y || world_x == world_y ||
+        (absolute != 0 && absolute != 1) || !std::isfinite(screen_x) || !std::isfinite(screen_y))
         return -1;
 
     KIGFX::VIEW* view = nullptr;
@@ -981,8 +1222,8 @@ int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double 
 int32_t ui_view_to_screen(uint64_t editor_frame_handle, int32_t absolute, double world_x, double world_y,
                           double* screen_x, double* screen_y)
 {
-    if (!gui_thread_callbacks_enabled() || !screen_x || !screen_y || (absolute != 0 && absolute != 1) ||
-        !std::isfinite(world_x) || !std::isfinite(world_y))
+    if (!gui_thread_callbacks_enabled() || !screen_x || !screen_y || screen_x == screen_y ||
+        (absolute != 0 && absolute != 1) || !std::isfinite(world_x) || !std::isfinite(world_y))
         return -1;
 
     KIGFX::VIEW* view = nullptr;
@@ -1474,6 +1715,229 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     *right = native_right;
     *bottom = native_bottom;
     *candidate_count = 1;
+    return 1;
+}
+
+namespace
+{
+
+int32_t resolve_project_net_settings(uint64_t editor_frame_handle, std::shared_ptr<NET_SETTINGS>* settings)
+{
+    if (!settings || !gui_thread_callbacks_enabled())
+        return -1;
+
+    EditorFrameAccess access{};
+    if (!resolve_editor_frame_access(editor_frame_handle, &access) || !access.kiway)
+        return -1;
+
+    PROJECT& project = access.kiway->Prj();
+    if (project.IsNullProject()) {
+        settings->reset();
+        return 0;
+    }
+
+    std::shared_ptr<NET_SETTINGS> project_settings = project.GetProjectFile().NetSettings();
+    if (!project_settings) {
+        settings->reset();
+        return 0;
+    }
+
+    *settings = std::move(project_settings);
+    return 1;
+}
+
+std::shared_ptr<NETCLASS> project_net_class_at(const NET_SETTINGS& settings, uint32_t index)
+{
+    if (index == 0)
+        return settings.GetDefaultNetclass();
+
+    const auto& classes = settings.GetNetclasses();
+    size_t position = 1;
+    for (const auto& entry : classes) {
+        if (position == index)
+            return entry.second;
+
+        ++position;
+    }
+
+    return {};
+}
+
+} // namespace
+
+int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const char* document_uuid,
+                                            const char* sheet_path, const char* item_uuid, uint32_t field_kind,
+                                            int32_t* field_found, char* buffer, uint32_t capacity)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid || !field_found ||
+        (!buffer && capacity != 0))
+        return -1;
+
+    if (detail::output_ranges_overlap(field_found, sizeof(*field_found), buffer, capacity))
+        return -1;
+
+    FIELD_T native_field = FIELD_T::USER;
+    switch (field_kind) {
+    case KUA_UI_DOCUMENT_FIELD_REFERENCE:
+        native_field = FIELD_T::REFERENCE;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_VALUE:
+        native_field = FIELD_T::VALUE;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_FOOTPRINT:
+        native_field = FIELD_T::FOOTPRINT;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_DATASHEET:
+        native_field = FIELD_T::DATASHEET;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_DESCRIPTION:
+        native_field = FIELD_T::DESCRIPTION;
+        break;
+    default:
+        return -1;
+    }
+
+    const wxString item_uuid_text = wxString::FromUTF8(item_uuid);
+    if (!KIID::SniffTest(item_uuid_text))
+        return -1;
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    std::string actual_document_uuid;
+    std::string actual_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &actual_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return -1;
+
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (sheet_path[0] != '\0')
+        return -1;
+#else
+    if (sheet_path[0] == '\0')
+        return -1;
+
+    const wxString sheet_path_text = wxString::FromUTF8(sheet_path);
+    const KIID_PATH requested_path(sheet_path_text);
+    if (wx_string_to_utf8(requested_path.AsString()) != sheet_path || actual_sheet_path != sheet_path)
+        return -1;
+#endif
+
+    const EDA_ITEM* item = find_focus_item_by_uuid(draw_frame, KIID(item_uuid_text));
+    if (!item) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const wxString* native_text = nullptr;
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (item->Type() != PCB_FOOTPRINT_T) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const auto* footprint = static_cast<const FOOTPRINT*>(item);
+    for (const PCB_FIELD* field : footprint->GetFields()) {
+        if (field && field->GetId() == native_field) {
+            // Call the inline EDA_TEXT getter only. PCB_FIELD name/metadata helpers
+            // are KIFACE-private and are intentionally not imported by the proxy.
+            native_text = &field->EDA_TEXT::GetText();
+            break;
+        }
+    }
+#else
+    if (item->Type() != SCH_SYMBOL_T) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const auto* symbol = static_cast<const SCH_SYMBOL*>(item);
+    for (const SCH_FIELD& field : symbol->GetFields()) {
+        if (field.GetId() == native_field) {
+            // The raw stored EDA_TEXT value is inline/callable. Path- and variant-
+            // resolved SCH_FIELD accessors are KIFACE-private and are not called here.
+            native_text = &field.EDA_TEXT::GetText();
+            break;
+        }
+    }
+#endif
+
+    if (!native_text) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const int32_t required = detail::write_utf8_with_length(*native_text, buffer, capacity);
+    if (required < 0)
+        return -1;
+
+    *field_found = 1;
+    return required;
+}
+
+int32_t ui_project_get_net_class_count(uint64_t editor_frame_handle)
+{
+    std::shared_ptr<NET_SETTINGS> settings;
+    const int32_t resolved = resolve_project_net_settings(editor_frame_handle, &settings);
+    if (resolved <= 0)
+        return resolved;
+
+    if (!settings->GetDefaultNetclass())
+        return -1;
+
+    const size_t count = settings->GetNetclasses().size() + 1;
+    if (count > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return -1;
+
+    return static_cast<int32_t>(count);
+}
+
+int32_t ui_project_get_net_class_name(uint64_t editor_frame_handle, uint32_t index, char* buffer, uint32_t capacity)
+{
+    if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
+        return -1;
+
+    std::shared_ptr<NET_SETTINGS> settings;
+    const int32_t resolved = resolve_project_net_settings(editor_frame_handle, &settings);
+    if (resolved <= 0)
+        return resolved;
+
+    const std::shared_ptr<NETCLASS> net_class = project_net_class_at(*settings, index);
+    if (!net_class)
+        return 0;
+
+    return detail::write_utf8_with_length(net_class->GetName(), buffer, capacity);
+}
+
+int32_t ui_project_get_net_class_properties(uint64_t editor_frame_handle, uint32_t index,
+                                            KUA_NetClassProperties* properties)
+{
+    if (!properties || !gui_thread_callbacks_enabled())
+        return -1;
+
+    std::shared_ptr<NET_SETTINGS> settings;
+    const int32_t resolved = resolve_project_net_settings(editor_frame_handle, &settings);
+    if (resolved <= 0)
+        return resolved;
+
+    const std::shared_ptr<NETCLASS> net_class = project_net_class_at(*settings, index);
+    if (!net_class)
+        return 0;
+
+    KUA_NetClassProperties snapshot{};
+    snapshot.is_default = index == 0 ? 1 : 0;
+    snapshot.clearance_iu = static_cast<int32_t>(net_class->GetClearance());
+    snapshot.track_width_iu = static_cast<int32_t>(net_class->GetTrackWidth());
+    snapshot.via_diameter_iu = static_cast<int32_t>(net_class->GetViaDiameter());
+    snapshot.via_drill_iu = static_cast<int32_t>(net_class->GetViaDrill());
+    snapshot.microvia_diameter_iu = static_cast<int32_t>(net_class->GetuViaDiameter());
+    snapshot.microvia_drill_iu = static_cast<int32_t>(net_class->GetuViaDrill());
+    snapshot.diff_pair_width_iu = static_cast<int32_t>(net_class->GetDiffPairWidth());
+    snapshot.diff_pair_gap_iu = static_cast<int32_t>(net_class->GetDiffPairGap());
+    snapshot.diff_pair_via_gap_iu = static_cast<int32_t>(net_class->GetDiffPairViaGap());
+
+    *properties = snapshot;
     return 1;
 }
 

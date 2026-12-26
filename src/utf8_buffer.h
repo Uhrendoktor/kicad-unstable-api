@@ -2,6 +2,8 @@
 
 #include <wx/string.h>
 
+#include "output_range_overlap.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
@@ -11,25 +13,25 @@
 namespace kua::proxy_internal::detail
 {
 
-// Detect overlap without allowing uintptr_t end-address overflow.
-inline bool output_ranges_overlap(const void* first, size_t first_size, const void* second, size_t second_size)
+// Return the largest prefix of valid UTF-8 that fits within maximum_bytes.
+// The source must be a NUL-terminated, well-formed UTF-8 string.
+inline size_t utf8_complete_prefix_size(const char* source, size_t length, size_t maximum_bytes)
 {
-    if (!first || !second || first_size == 0 || second_size == 0)
-        return false;
+    const size_t count = std::min(length, maximum_bytes);
+    if (count == 0 || count == length)
+        return count;
 
-    const std::uintptr_t first_begin = reinterpret_cast<std::uintptr_t>(first);
-    const std::uintptr_t second_begin = reinterpret_cast<std::uintptr_t>(second);
-    const std::uintptr_t maximum = std::numeric_limits<std::uintptr_t>::max();
-    if (first_size > maximum - first_begin || second_size > maximum - second_begin)
-        return true;
+    // If the first excluded byte is a continuation byte, the copied prefix
+    // ended inside that code point. Back up to its leading byte.
+    size_t prefix_size = count;
+    while (prefix_size > 0 && (static_cast<unsigned char>(source[prefix_size]) & 0xC0) == 0x80)
+        --prefix_size;
 
-    const std::uintptr_t first_end = first_begin + first_size;
-    const std::uintptr_t second_end = second_begin + second_size;
-    return first_begin < second_end && second_begin < first_end;
+    return prefix_size;
 }
 
 // Copy UTF-8 into a fixed-capacity output buffer. The output is always
-// NUL-terminated when capacity is nonzero; long values are truncated.
+// NUL-terminated when capacity is nonzero; truncation never splits a code point.
 inline void write_utf8_truncated(const wxString& value, char* buffer, uint32_t capacity)
 {
     if (!buffer || capacity == 0)
@@ -37,14 +39,15 @@ inline void write_utf8_truncated(const wxString& value, char* buffer, uint32_t c
 
     const wxScopedCharBuffer utf8 = value.utf8_str();
     const char* source = utf8.data();
-    const size_t count = source ? std::min<size_t>(std::strlen(source), capacity - 1) : 0;
+    const size_t length = source ? std::strlen(source) : 0;
+    const size_t count = source ? utf8_complete_prefix_size(source, length, capacity - 1) : 0;
     if (count)
         std::memcpy(buffer, source, count);
     buffer[count] = '\0';
 }
 
 // Return the required UTF-8 byte count (excluding the NUL). A supplied buffer
-// is NUL-terminated and receives as much data as fits.
+// is NUL-terminated and receives the largest complete UTF-8 prefix that fits.
 inline int32_t write_utf8_with_length(const wxString& value, char* buffer, uint32_t capacity)
 {
     const wxScopedCharBuffer utf8 = value.utf8_str();
@@ -54,7 +57,7 @@ inline int32_t write_utf8_with_length(const wxString& value, char* buffer, uint3
         return -1;
 
     if (buffer && capacity > 0) {
-        const size_t copied = std::min(length, static_cast<size_t>(capacity - 1));
+        const size_t copied = utf8_complete_prefix_size(source, length, static_cast<size_t>(capacity - 1));
         if (copied)
             std::memcpy(buffer, source, copied);
         buffer[copied] = '\0';

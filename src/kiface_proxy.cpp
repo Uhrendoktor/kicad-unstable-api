@@ -1,3 +1,28 @@
+/**
+ * @page kua_platform_loader KIFACE proxy loading and installation boundary
+ *
+ * @brief Forward KiCad's existing KIFACE interface and expose the KUA host runtime.
+ *
+ * The proxy is loaded by the same KiCad mechanism as the original Eeschema
+ * and PCB Editor KIFACE modules. It preserves the original module beside the
+ * proxy, loads it by absolute path, resolves its KIFACE_1 entry point and
+ * forwards the KIFACE interface while exposing KUA callbacks at editor
+ * lifecycle boundaries.
+ *
+ * The original module handle remains alive for the process lifetime. The
+ * proxy does not require a custom KiCad executable, command-line injection
+ * or LD_PRELOAD. Installing it replaces the KIFACE files KiCad loads, so
+ * installation must preserve recoverable backups and support rollback.
+ *
+ * Only the primary Eeschema and PCB Editor frames are exposed through the
+ * editor API. Other KIWAY players and dialogs continue to be forwarded to
+ * the original KIFACE but are not treated as primary editor contexts.
+ *
+ * Test installation only in a disposable KiCad install/build tree.
+ *
+ * @see KUA_HostApi
+ * @see KUA_EditorContext
+ */
 #include "kicad_unstable_api/extension_api.h"
 #include "callback_guard.h"
 #include "editor_api.h"
@@ -456,12 +481,11 @@ class KuaWindowEventFilter final : public wxEventFilter
         if (event_kind == KUA_UI_WINDOW_SHOWN)
             ensure_canvas_input_binding_for_window(window);
 
-        std::vector<WindowObserverEntry> observers;
+        std::vector<uint64_t> observers;
         observers.reserve(g_window_observers.size());
         for (const auto& [handle, observer] : g_window_observers) {
-            (void)handle;
             if (window_belongs_to_editor(window, observer.frame))
-                observers.push_back(observer);
+                observers.push_back(handle);
         }
 
         // wxWidgets is still traversing this window's destroy-event handlers.
@@ -475,7 +499,13 @@ class KuaWindowEventFilter final : public wxEventFilter
         if (destroying)
             invalidate_ui_owner_handles(window);
 
-        for (const WindowObserverEntry& observer : observers) {
+        // An earlier callback can remove itself or another observer and free
+        // its user_data. Recheck each token and retain no map references across callbacks.
+        for (const uint64_t token : observers) {
+            const auto current = g_window_observers.find(token);
+            if (current == g_window_observers.end())
+                continue;
+            const WindowObserverEntry observer = current->second;
             const uint64_t window_handle =
                 destroying ? register_ui_handle(window, UiHandleKind::Window, observer.frame, window)
                            : register_ui_window(window, observer.frame);
@@ -2068,24 +2098,21 @@ void log_message(int level, const char* message)
     std::fflush(stderr);
 }
 
-struct DeferredCall
-{
-    KUA_GuiCallback callback{};
-    void* user_data{};
-};
-
 int post_to_gui(KUA_GuiCallback callback, void* user_data)
 {
     if (!callback || !wxTheApp || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
         return 0;
 
-    auto* deferred = new DeferredCall{callback, user_data};
-    wxTheApp->CallAfter([deferred]() {
-        if (g_gui_callbacks_enabled.load(std::memory_order_acquire))
-            kua::proxy_internal::detail::invoke_extension_callback("post_to_gui", deferred->callback,
-                                                                   deferred->user_data);
-        delete deferred;
-    });
+    // wx owns the closure even if shutdown discards the queued event.
+    // The extension still owns user_data until delivery or shutdown.
+    try {
+        wxTheApp->CallAfter([callback, user_data]() {
+            if (g_gui_callbacks_enabled.load(std::memory_order_acquire))
+                kua::proxy_internal::detail::invoke_extension_callback("post_to_gui", callback, user_data);
+        });
+    } catch (...) {
+        return 0;
+    }
     return 1;
 }
 
@@ -2169,8 +2196,11 @@ KUA_HostApi make_host_api_internal()
     constexpr const char* kHostBuildTag = "kicad-unstable-api/synthetic-test-build";
 #endif
 
-    static const KUA_CoreApi core_api = [] {
+    static const KUA_CoreApi core_api = [kHostBuildTag] {
         KUA_CoreApi api{};
+        api.abi_version = KUA_EXTENSION_ABI_V1;
+        api.host_build_tag = kHostBuildTag;
+        api.editor_kind = kEditorKind;
         api.log = &log_message;
         return api;
     }();
@@ -2186,6 +2216,8 @@ KUA_HostApi make_host_api_internal()
         api.ui_document_get_path = &kua::proxy_internal::ui_document_get_path;
         api.ui_document_is_modified = &kua::proxy_internal::ui_document_is_modified;
         api.ui_schematic_get_current_sheet_path = &kua::proxy_internal::ui_schematic_get_current_sheet_path;
+        api.ui_schematic_get_sheet_path_count = &kua::proxy_internal::ui_schematic_get_sheet_path_count;
+        api.ui_schematic_get_sheet_path_at = &kua::proxy_internal::ui_schematic_get_sheet_path_at;
         api.ui_board_get_item_counts = &kua::proxy_internal::ui_board_get_item_counts;
         api.ui_selection_get_count = &kua::proxy_internal::ui_selection_get_count;
         api.ui_selection_get_item_identity = &kua::proxy_internal::ui_selection_get_item_identity;
@@ -2202,6 +2234,9 @@ KUA_HostApi make_host_api_internal()
         api.ui_action_get_count = &ui_action_get_count;
         api.ui_action_get_descriptor = &ui_action_get_descriptor;
         api.ui_document_get_item_bounds = &kua::proxy_internal::ui_document_get_item_bounds;
+        api.ui_project_get_net_class_count = &kua::proxy_internal::ui_project_get_net_class_count;
+        api.ui_project_get_net_class_name = &kua::proxy_internal::ui_project_get_net_class_name;
+        api.ui_project_get_net_class_properties = &kua::proxy_internal::ui_project_get_net_class_properties;
         api.ui_document_get_builtin_field_value = &kua::proxy_internal::ui_document_get_builtin_field_value;
         return api;
     }();
@@ -2767,7 +2802,7 @@ bool resolve_editor_frame_access(uint64_t editor_frame_handle, EditorFrameAccess
 
     // Document and selection APIs need a live editor frame, but not a GAL
     // context. View APIs validate the borrowed canvas/view pair separately.
-    *access = {frame, frame_state->second.canvas, frame_state->second.view};
+    *access = {frame, frame_state->second.canvas, frame_state->second.view, frame_state->second.kiway};
     return true;
 }
 

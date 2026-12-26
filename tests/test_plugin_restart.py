@@ -175,7 +175,7 @@ class PluginRestartTests(unittest.TestCase):
                 side_effect=[main, dialog],
             ),
         ):
-            result = _plugin_restart._filter_linux_transient_windows(
+            result = _plugin_linux_window_control._filter_linux_transient_windows(
                 {1234: ["0x100000", "0x100001"]}
             )
 
@@ -459,7 +459,7 @@ class PluginRestartTests(unittest.TestCase):
             mock.patch.object(_plugin_linux_window_control, "_host_is_alive", return_value=True),
             mock.patch.object(_plugin_restart.subprocess, "run", return_value=completed),
         ):
-            result = _plugin_restart._linux_sway_windows_by_pid(
+            result = _plugin_linux_window_control._linux_sway_windows_by_pid(
                 hosts,
                 executable="/usr/bin/swaymsg",
             )

@@ -140,6 +140,11 @@ class KIFACE_PROXY final : public KIFACE
 
     bool LoadAllLibraries() override { return m_original ? m_original->LoadAllLibraries() : false; }
 
+    bool HandleApiRequest(const std::string& request, std::string& response) override
+    {
+        return m_original ? m_original->HandleApiRequest(request, response) : false;
+    }
+
     void set_program(PGM_BASE* program) { m_program = program; }
 
   private:

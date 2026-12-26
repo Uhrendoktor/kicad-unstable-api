@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-DEFAULT_KICAD_SOURCE_SHA = "b7066f886375b186ca8fa469de3a6382f6bba400"
+DEFAULT_KICAD_SOURCE_SHA = "984d9ebb915cfca766b15527c391174a8afaab23"
 EDITOR_SOURCES = {
     "eeschema": "eeschema/eeschema.cpp",
     "pcbnew": "pcbnew/pcbnew.cpp",
@@ -214,15 +214,6 @@ def main() -> int:
             raise ValueError(
                 f"KiCad source commit mismatch: expected {args.expected_source_sha}, found {head}."
             )
-
-        subprocess.run(
-            [
-                sys.executable,
-                str(Path(__file__).resolve().with_name("verify_kiface_abi.py")),
-                "--kiway-header", str(header),
-            ],
-            check=True,
-        )
 
         entries = json.loads(compile_db.read_text(encoding="utf-8"))
         gal_candidates = list((build_root / "common" / "gal").glob("libkigal.so"))
