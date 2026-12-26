@@ -483,7 +483,7 @@ def sdk_menu_operations():
     if not bar_count.has_value:
         raise AssertionError("native menu-bar count query failed")
 
-    if kua.current_editor.kind() == kua.EditorKind.PCB:
+    if kua.current_editor.kind() == kua.EditorKind.pcb:
         if bar_count.count != 0:
             raise AssertionError("PCB fixture should expose a valid empty menu bar")
         missing_menu = client.menu_at(bar_result.menu_bar, 0)
