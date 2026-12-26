@@ -12,7 +12,7 @@ REFERENCE = ROOT / "docs" / "api" / "reference.md"
 
 def function_comment(header: str, field: str) -> str:
     declaration = re.search(
-        rf"\\(\\*{re.escape(field)}\\)\\s*\\((.*?)\\);",
+        rf"\(\*{re.escape(field)}\)\s*\((.*?)\);",
         header,
         re.DOTALL,
     )
@@ -29,7 +29,7 @@ def function_comment(header: str, field: str) -> str:
 
 def implementation_body(source: str, function: str) -> str:
     declaration = re.search(
-        rf"\\bint32_t\\s+{re.escape(function)}\\s*\\([^)]*\\)\\s*\\{{",
+        rf"\bint32_t\s+{re.escape(function)}\s*\([^)]*\)\s*\{{",
         source,
     )
     if declaration is None:
