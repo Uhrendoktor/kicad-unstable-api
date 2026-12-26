@@ -592,7 +592,7 @@ int main()
         client.set_attribute_string(*grid, "Name", nullptr, "mm") != property_operation_result::error ||
         client.set_attribute_string(*grid, "Name", "unit", nullptr) != property_operation_result::error ||
         client.set_attribute_bool(*grid, "Name", nullptr, true) != property_operation_result::error ||
-        client.set_attribute_int(*grid, "Name", "scale", 4) != property_operation_result::error ||
+        client.set_attribute_int(*grid, "Name", nullptr, 4) != property_operation_result::error ||
         client.set_attribute_float(*grid, nullptr, "scale", 2.0) != property_operation_result::error ||
         client.get_attribute_string(*grid, "Name", "unit", nullptr, 8) != property_operation_result::error ||
         client.get_attribute_string(*grid, "Name", "unit", text, 0) != property_operation_result::error ||
