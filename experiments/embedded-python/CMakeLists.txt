@@ -24,38 +24,39 @@ find_package(Threads REQUIRED)
 # this experiment adds only the pybind11 PyInit_* entry point and per-interpreter
 # test state. The resulting single binary is loaded by the native loader first,
 # then imported by CPython in a dedicated subinterpreter.
-set(KUA_EXAMPLE_PLUGIN_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/plugins")
-file(MAKE_DIRECTORY "${KUA_EXAMPLE_PLUGIN_OUTPUT_DIR}/action-inventory")
-file(MAKE_DIRECTORY "${KUA_EXAMPLE_PLUGIN_OUTPUT_DIR}/schematic-sheet-paths")
+set(KUA_ACTION_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins/action-inventory")
+set(KUA_SHEET_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins/schematic-sheet-paths")
+file(MAKE_DIRECTORY "${KUA_ACTION_PLUGIN_ROOT}")
+file(MAKE_DIRECTORY "${KUA_SHEET_PLUGIN_ROOT}")
 
 configure_file(
     "${KUA_SOURCE_ROOT}/examples/c/action-inventory/kua-plugin.toml"
-    "${CMAKE_CURRENT_BINARY_DIR}/action-inventory-kua-plugin.toml"
+    "${KUA_ACTION_PLUGIN_ROOT}/kua-plugin.toml"
     COPYONLY
 )
 configure_file(
     "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/kua-plugin.toml"
-    "${CMAKE_CURRENT_BINARY_DIR}/schematic-sheet-paths-kua-plugin.toml"
+    "${KUA_SHEET_PLUGIN_ROOT}/kua-plugin.toml"
     COPYONLY
 )
 
-kua_add_extension(kua_py_action_inventory
-    MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/action-inventory-kua-plugin.toml"
-    OUTPUT_DIRECTORY "${KUA_EXAMPLE_PLUGIN_OUTPUT_DIR}/action-inventory"
+kua_add_extension(kua_action_inventory
+    MANIFEST "${KUA_ACTION_PLUGIN_ROOT}/kua-plugin.toml"
+    OUTPUT_DIRECTORY "${KUA_ACTION_PLUGIN_ROOT}/native/extensions"
     SOURCES
         "${KUA_SOURCE_ROOT}/examples/c/action-inventory/action_inventory.c"
         examples/action_inventory_python.cpp
 )
-target_link_libraries(kua_py_action_inventory PRIVATE pybind11::module)
+target_link_libraries(kua_action_inventory PRIVATE pybind11::module)
 
-kua_add_extension(kua_py_schematic_sheet_paths
-    MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/schematic-sheet-paths-kua-plugin.toml"
-    OUTPUT_DIRECTORY "${KUA_EXAMPLE_PLUGIN_OUTPUT_DIR}/schematic-sheet-paths"
+kua_add_extension(kua_schematic_sheet_paths
+    MANIFEST "${KUA_SHEET_PLUGIN_ROOT}/kua-plugin.toml"
+    OUTPUT_DIRECTORY "${KUA_SHEET_PLUGIN_ROOT}/native/extensions"
     SOURCES
         "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/sheet_paths.c"
         examples/sheet_paths_python.cpp
 )
-target_link_libraries(kua_py_schematic_sheet_paths PRIVATE pybind11::module)
+target_link_libraries(kua_schematic_sheet_paths PRIVATE pybind11::module)
 
 add_executable(kua_subinterpreter_probe
     src/subinterpreter_probe.cpp
@@ -69,12 +70,12 @@ target_include_directories(kua_subinterpreter_probe PRIVATE
 target_link_libraries(kua_subinterpreter_probe PRIVATE pybind11::embed Threads::Threads)
 target_compile_features(kua_subinterpreter_probe PRIVATE cxx_std_17)
 target_compile_definitions(kua_subinterpreter_probe PRIVATE
-    KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_py_action_inventory>"
-    KUA_SHEET_PLUGIN_PATH="$<TARGET_FILE:kua_py_schematic_sheet_paths>"
+    KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_action_inventory>"
+    KUA_SHEET_PLUGIN_PATH="$<TARGET_FILE:kua_schematic_sheet_paths>"
 )
 add_dependencies(kua_subinterpreter_probe
-    kua_py_action_inventory
-    kua_py_schematic_sheet_paths
+    kua_action_inventory
+    kua_schematic_sheet_paths
 )
 
 if(CMAKE_DL_LIBS)
