@@ -18,9 +18,8 @@ The Python test suite runs `tools/validate_public_api_docs.py`. It validates all
 The public C and C++ declarations are rendered from the Doxygen comments beside the declarations. Use these generated indexes for quick navigation:
 
 - [All public types](../../annotated.html) — C structs, enums and C++ classes.
-- [API capability groups](../../modules.html) — concise capability-level summaries.
+- [Public API overview](../../group__kua__public__api.html) — concise capability-level summaries.
 - [All members](../../functions.html) — member overview with brief descriptions and links to full contracts.
-- [Class hierarchy](../../hierarchy.html) — actual inheritance where it exists.
 - [Header index](../../files.html) — declarations by source header.
 - [KUA_HostApi](../../structKUA__HostApi.html) — root descriptor and linked capability tables.
 - [borrowed_wx_window](../../classkua_1_1borrowed__wx__window.html) — the C++ helper class and its related C ABI handles.
