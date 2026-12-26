@@ -524,7 +524,7 @@ def _validate_public_c_declaration_inventory(root: Path) -> dict[str, int]:
     lifecycle_callbacks = 0
     for type_name, typedef, structure in structures:
         type_docs = _declaration_comment(
-            source, offsets, comments, typedef, f"{type_name} type"
+            source, offsets, comments, structure, f"{type_name} type"
         )
         _validate_brief(type_docs, f"{type_name} type")
 
