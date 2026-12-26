@@ -25,14 +25,14 @@ namespace kua
 /**
  * @brief C++ interpretation of the native wxWindow operation return values.
  *
- * @details The mapping is 1 to applied, 0 to no_change, and -1 (or any
+ * @details The mapping is 1 to applied, 0 to not_applied, and -1 (or any
  * unexpected value) to error. The precise reason for a 0 result remains
  * operation-specific; consult the C ABI contract for the invoked member.
  */
 enum class window_operation_result : std::int32_t
 {
     error = -1,
-    no_change = 0,
+    not_applied = 0,
     applied = 1
 };
 
@@ -45,7 +45,7 @@ namespace detail
     case 1:
         return window_operation_result::applied;
     case 0:
-        return window_operation_result::no_change;
+        return window_operation_result::not_applied;
     default:
         return window_operation_result::error;
     }
@@ -115,7 +115,7 @@ class window_client final
      *
      * @param window Live editor-scoped KUA window handle.
      * @param visible True to show the window; false to hide it.
-     * @return applied when wxWindow::Show returns true, no_change when it
+     * @return applied when wxWindow::Show returns true, not_applied when it
      * returns false (for example, visibility did not change), or error when
      * the capability/function/handle is invalid or the host rejects the call.
      */
@@ -131,7 +131,7 @@ class window_client final
      * @brief Request native destruction of a KUA-tracked window.
      *
      * @param window Live editor-scoped KUA window handle.
-     * @return applied when wxWindow::Destroy returns true, no_change when
+     * @return applied when wxWindow::Destroy returns true, not_applied when
      * it returns false, or error when validation/call dispatch fails.
      * Handles in the destroyed native window tree are invalidated by the host.
      */
