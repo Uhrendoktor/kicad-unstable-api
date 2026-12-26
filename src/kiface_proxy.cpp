@@ -2169,8 +2169,11 @@ KUA_HostApi make_host_api_internal()
     constexpr const char* kHostBuildTag = "kicad-unstable-api/synthetic-test-build";
 #endif
 
-    static const KUA_CoreApi core_api = [] {
+    static const KUA_CoreApi core_api = [kHostBuildTag] {
         KUA_CoreApi api{};
+        api.abi_version = KUA_EXTENSION_ABI_V1;
+        api.host_build_tag = kHostBuildTag;
+        api.editor_kind = kEditorKind;
         api.log = &log_message;
         return api;
     }();

@@ -247,6 +247,16 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         editor, lines, f"native-ui-ready|editor={editor_kind}|", "native UI readiness"
     )
 
+    core_api_lines = _require_record(
+        editor, lines, f"core-api-ready|editor={editor_kind}|", "Core capability identity"
+    )
+    _require_fields(
+        editor,
+        "Core API identity",
+        core_api_lines,
+        ("abi_match=1", "editor_kind_match=1", "build_tag_match=1", "log=1"),
+    )
+
     submenu_lines = _require_record(
         editor, lines, f"submenu-ready|editor={editor_kind}|", "submenu readiness"
     )
@@ -375,6 +385,7 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
         )
 
     return [
+        f"PASS {editor} Core API identity: {core_api_lines[-1]}",
         f"PASS {editor}: {matching[-1]}",
         f"PASS {editor} graceful KIFACE shutdown: {shutdown_lines[-1]}",
     ]
