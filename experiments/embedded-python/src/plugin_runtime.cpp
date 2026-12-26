@@ -1,0 +1,313 @@
+#include "plugin_runtime.hpp"
+
+#include "module_loader.h"
+
+#include <kicad_unstable_api/extension_api.h>
+
+#include <pybind11/embed.h>
+#include <pybind11/subinterpreter.h>
+
+#include <Python.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cstdint>
+#include <mutex>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+namespace py = pybind11;
+
+namespace kua::embedded_python
+{
+namespace
+{
+
+[[nodiscard]] PyInterpreterConfig make_plugin_interpreter_config()
+{
+    PyInterpreterConfig config{};
+    config.use_main_obmalloc = 0;
+    config.allow_fork = 0;
+    config.allow_exec = 0;
+    config.allow_threads = 1;
+    config.allow_daemon_threads = 0;
+    config.check_multi_interp_extensions = 1;
+    config.gil = PyInterpreterConfig_OWN_GIL;
+    return config;
+}
+
+[[nodiscard]] std::string exception_message(const py::error_already_set& error)
+{
+    // This helper must only be called while the exception's owning interpreter
+    // is active. The returned std::string no longer contains Python objects.
+    return error.what();
+}
+
+[[nodiscard]] py::object import_native_extension(const std::string& module_name,
+                                                 const std::filesystem::path& module_path)
+{
+    const py::module_ machinery = py::module_::import("importlib.machinery");
+    const py::module_ utilities = py::module_::import("importlib.util");
+    const py::object loader = machinery.attr("ExtensionFileLoader")(module_name, module_path.string());
+    const py::object spec = utilities.attr("spec_from_loader")(module_name, loader);
+    if (spec.is_none())
+        throw std::runtime_error("CPython could not create an extension import spec for " + module_path.string());
+
+    const py::object module = utilities.attr("module_from_spec")(spec);
+    const py::dict modules = py::module_::import("sys").attr("modules").cast<py::dict>();
+    modules[py::str(module_name)] = module;
+
+    try {
+        loader.attr("exec_module")(module);
+    } catch (...) {
+        modules.attr("pop")(module_name, py::none());
+        throw;
+    }
+
+    return module;
+}
+
+[[nodiscard]] bool valid_python_identifier(const std::string& name)
+{
+    if (name.empty() || !(std::isalpha(static_cast<unsigned char>(name.front())) || name.front() == '_'))
+        return false;
+
+    return std::all_of(name.begin() + 1, name.end(), [](unsigned char ch) {
+        return std::isalnum(ch) || ch == '_';
+    });
+}
+
+void validate_extension_path(const std::filesystem::path& path, const std::string& module_name)
+{
+    if (!path.is_absolute())
+        throw std::runtime_error("KUA Python test module path must be absolute: " + path.string());
+
+    std::error_code error;
+    const auto canonical = std::filesystem::canonical(path, error);
+    if (error || !std::filesystem::is_regular_file(canonical))
+        throw std::runtime_error("KUA Python test module does not exist: " + path.string());
+
+    if (canonical.stem().string() != module_name)
+        throw std::runtime_error("Python import name '" + module_name +
+                                 "' does not match native module filename '" + canonical.stem().string() + "'");
+}
+
+} // namespace
+
+class process_interpreter final
+{
+  public:
+    explicit process_interpreter(const std::filesystem::path& python_home)
+    {
+        if (Py_IsInitialized() != 0)
+            throw std::runtime_error("CPython is already initialized in this process; KUA requires one owner.");
+
+        PyConfig config;
+        PyConfig_InitIsolatedConfig(&config);
+        config.site_import = 0;
+        config.user_site_directory = 0;
+        config.use_environment = 0;
+        config.install_signal_handlers = 0;
+        config.parse_argv = 0;
+
+        if (!python_home.empty()) {
+            const std::string path = std::filesystem::absolute(python_home).string();
+            const PyStatus status = PyConfig_SetBytesString(&config, &config.home, path.c_str());
+            if (PyStatus_Exception(status) != 0) {
+                const std::string message = status.err_msg ? status.err_msg : "unknown CPython configuration error";
+                PyConfig_Clear(&config);
+                throw std::runtime_error("Cannot configure embedded CPython home: " + message);
+            }
+        }
+
+        // pybind11 owns CPython initialization/finalization and its internal
+        // interpreter registry. Do not mix in raw Py_Initialize/Py_Finalize.
+        m_guard = std::make_unique<py::scoped_interpreter>(&config, 0, nullptr, false);
+    }
+
+    ~process_interpreter() = default;
+
+  private:
+    std::unique_ptr<py::scoped_interpreter> m_guard;
+};
+
+struct plugin_runtime::plugin_record
+{
+    plugin_record(std::string identity, std::string import_name, kua::proxy_internal::NativeModule module,
+                  py::subinterpreter subinterpreter)
+        : extension_id(std::move(identity))
+        , python_module(std::move(import_name))
+        , native_module(std::move(module))
+        , interpreter(std::move(subinterpreter))
+    {}
+
+    std::string extension_id;
+    std::string python_module;
+    kua::proxy_internal::NativeModule native_module;
+    py::subinterpreter interpreter;
+};
+
+plugin_runtime::plugin_runtime(std::filesystem::path python_home)
+    : m_owner_thread(std::this_thread::get_id())
+    , m_process_interpreter(std::make_unique<process_interpreter>(python_home))
+{}
+
+plugin_runtime::~plugin_runtime() noexcept
+{
+    if (std::this_thread::get_id() != m_owner_thread)
+        std::terminate();
+
+    try {
+        std::unique_lock lock(m_plugins_mutex);
+        while (!m_plugins.empty()) {
+            auto it = m_plugins.begin();
+            plugin_record& plugin = *it->second;
+
+            {
+                py::subinterpreter_scoped_activate activate(plugin.interpreter);
+                try {
+                    const py::module_ module = py::module_::import(plugin.python_module.c_str());
+                    if (py::hasattr(module, "shutdown"))
+                        module.attr("shutdown")();
+                    py::module_::import("sys").attr("modules").attr("pop")(plugin.python_module, py::none());
+                    py::module_::import("gc").attr("collect")();
+                } catch (const py::error_already_set& error) {
+                    const std::string message = exception_message(error);
+                    (void)message;
+                }
+            }
+
+            m_plugins.erase(it);
+        }
+
+        m_process_interpreter.reset();
+    } catch (...) {
+        std::terminate();
+    }
+}
+
+void plugin_runtime::require_owner_thread(const char* operation) const
+{
+    if (std::this_thread::get_id() != m_owner_thread)
+        throw std::runtime_error(std::string(operation) + " must execute on the CPython runtime's owning host thread.");
+}
+
+plugin_runtime::plugin_record& plugin_runtime::require_plugin(const std::string& extension_id) const
+{
+    const auto it = m_plugins.find(extension_id);
+    if (it == m_plugins.end())
+        throw std::runtime_error("KUA Python plugin is not loaded: " + extension_id);
+    return *it->second;
+}
+
+void plugin_runtime::with_interpreter_impl(
+    const std::string& extension_id,
+    const std::function<void(py::module_&)>& callback) const
+{
+    std::shared_lock lock(m_plugins_mutex);
+    plugin_record& plugin = require_plugin(extension_id);
+    py::subinterpreter_scoped_activate activate(plugin.interpreter);
+
+    try {
+        py::module_ module = py::module_::import(plugin.python_module.c_str());
+        callback(module);
+    } catch (const py::error_already_set& error) {
+        throw std::runtime_error("Python callback failed for plugin '" + extension_id + "': " + error.what());
+    }
+}
+
+void plugin_runtime::load_plugin(std::string extension_id,
+                                 std::string python_module,
+                                 const std::filesystem::path& native_module_path)
+{
+    require_owner_thread("load_plugin");
+    if (extension_id.empty())
+        throw std::runtime_error("KUA extension ID must not be empty.");
+    if (!valid_python_identifier(python_module))
+        throw std::runtime_error("KUA Python module name must be a valid Python identifier.");
+
+    validate_extension_path(native_module_path, python_module);
+
+    std::unique_lock lock(m_plugins_mutex);
+    if (m_plugins.contains(extension_id))
+        throw std::runtime_error("KUA Python plugin is already loaded: " + extension_id);
+
+    // KUA's loader opens this exact binary first and retains its KUA ABI entry
+    // point. CPython then opens the same file through its PyInit_<module> symbol.
+    kua::proxy_internal::NativeModule native(native_module_path);
+    if (!native)
+        throw std::runtime_error("KUA native loader could not load module: " + native_module_path.string());
+
+    auto getter = reinterpret_cast<KUA_GetExtensionApi>(native.symbol("KUA_GetExtension"));
+    if (!getter)
+        throw std::runtime_error("Dual-entry-point module is missing KUA_GetExtension: " + native_module_path.string());
+
+    const KUA_ExtensionApi* api = getter(KUA_EXTENSION_ABI_V1);
+    if (!api || api->abi_version != KUA_EXTENSION_ABI_V1 || !api->extension_id ||
+        extension_id != api->extension_id)
+        throw std::runtime_error("KUA native extension identity does not match the requested Python plugin: " +
+                                 extension_id);
+
+    const auto module_directory = std::filesystem::canonical(native_module_path).parent_path();
+    const PyInterpreterConfig config = make_plugin_interpreter_config();
+    py::subinterpreter interpreter = py::subinterpreter::create(config);
+
+    try {
+        py::subinterpreter_scoped_activate activate(interpreter);
+        py::module_::import("sys").attr("path").attr("insert")(0, module_directory.string());
+
+        const py::object module = import_native_extension(python_module, std::filesystem::canonical(native_module_path));
+        const std::string python_extension_id = module.attr("plugin_id")().cast<std::string>();
+        if (python_extension_id != extension_id)
+            throw std::runtime_error("Python module identity '" + python_extension_id +
+                                     "' does not match KUA extension ID '" + extension_id + "'.");
+
+        // Prove the module was imported by CPython from the same binary the
+        // KUA native loader already opened.
+        const std::string loaded_path = std::filesystem::canonical(
+            module.attr("__file__").cast<std::string>()).string();
+        if (loaded_path != std::filesystem::canonical(native_module_path).string())
+            throw std::runtime_error("Python import resolved a different module binary: " + loaded_path);
+    } catch (const py::error_already_set& error) {
+        const std::string message = exception_message(error);
+        throw std::runtime_error("Cannot import KUA Python plugin '" + extension_id + "': " + message);
+    }
+
+    auto record = std::make_unique<plugin_record>(
+        extension_id, python_module, std::move(native), std::move(interpreter));
+    m_plugins.emplace(std::move(extension_id), std::move(record));
+}
+
+void plugin_runtime::unload_plugin(const std::string& extension_id)
+{
+    require_owner_thread("unload_plugin");
+    std::unique_lock lock(m_plugins_mutex);
+    auto it = m_plugins.find(extension_id);
+    if (it == m_plugins.end())
+        return;
+
+    {
+        py::subinterpreter_scoped_activate activate(it->second->interpreter);
+        try {
+            const py::module_ module = py::module_::import(it->second->python_module.c_str());
+            if (py::hasattr(module, "shutdown"))
+                module.attr("shutdown")();
+            py::module_::import("sys").attr("modules").attr("pop")(it->second->python_module, py::none());
+            py::module_::import("gc").attr("collect")();
+        } catch (const py::error_already_set& error) {
+            const std::string message = exception_message(error);
+            throw std::runtime_error("Python shutdown failed for plugin '" + extension_id + "': " + message);
+        }
+    }
+
+    m_plugins.erase(it);
+}
+
+std::size_t plugin_runtime::plugin_count() const
+{
+    std::shared_lock lock(m_plugins_mutex);
+    return m_plugins.size();
+}
+
+} // namespace kua::embedded_python

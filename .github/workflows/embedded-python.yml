@@ -1,0 +1,61 @@
+name: Embedded CPython runtime experiment
+
+on:
+  push:
+    branches:
+      - "feat/embedded-cpython-prototype-20261226"
+    paths:
+      - ".github/workflows/embedded-python.yml"
+      - "cmake/KuaExtension.cmake"
+      - "cmake/KuaPythonExtensions.cmake"
+      - "examples/c/action-inventory/**"
+      - "examples/c/schematic-sheet-paths/**"
+      - "experiments/embedded-python/**"
+  pull_request:
+    paths:
+      - ".github/workflows/embedded-python.yml"
+      - "cmake/KuaExtension.cmake"
+      - "cmake/KuaPythonExtensions.cmake"
+      - "examples/c/action-inventory/**"
+      - "examples/c/schematic-sheet-paths/**"
+      - "experiments/embedded-python/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: CPython ${{ matrix.python-version }} / pybind11 3.1.0
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+
+    steps:
+      - name: Check out KUA
+        uses: actions/checkout@v4
+
+      - name: Set up CPython
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Show toolchain
+        run: |
+          python --version
+          cmake --version
+          c++ --version
+
+      - name: Configure embedded runtime and dual-entry-point examples
+        run: |
+          cmake -S experiments/embedded-python -B build/embedded-python \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPython3_EXECUTABLE="$(command -v python)"
+
+      - name: Build runtime and example plugins
+        run: cmake --build build/embedded-python --config Release --parallel 2
+
+      - name: Run multi-plugin interpreter tests
+        run: ctest --test-dir build/embedded-python -C Release --output-on-failure
