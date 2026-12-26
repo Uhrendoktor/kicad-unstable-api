@@ -28,17 +28,8 @@
 #include <cstdint>
 
 /**
- * @namespace kua
- * @brief C++ convenience wrappers over the KUA C capability ABI.
- *
- * @details The namespace contains small non-owning helpers for opaque KUA
- * handles. It does not expose KiCad C++ implementation classes or own native
- * wxWidgets objects.
- */
-namespace kua
-{
-
-/**
+ * @class kua::borrowed_wx_window
+*
  * @brief Non-owning reference to an editor-owned wxWindow identified by a KUA handle.
  *
  * @details This wrapper stores the KUA window token, not a native pointer.
@@ -53,6 +44,20 @@ namespace kua
  * @see editor_window
  * @example examples/cpp/wx_panel_extension.cpp
  */
+ */
+
+/**
+ * @namespace kua
+ * @brief C++ convenience wrappers over the KUA C capability ABI.
+ *
+ * @details The namespace contains small non-owning helpers for opaque KUA
+ * handles. It does not expose KiCad C++ implementation classes or own native
+ * wxWidgets objects.
+ */
+namespace kua
+{
+
+
 class borrowed_wx_window final
 {
   public:
