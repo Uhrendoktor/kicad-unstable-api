@@ -228,3 +228,23 @@ The section above therefore remains current at d51e9b:
 No cross-probe sender/receiver, `HighlightNets` schema, `CROSS_PROBE_CLIENT`, `KIWAY::ExpressMail` or relevant API-handler file changed in this delta. The active #145 implementation branch remains owner-controlled and is not modified here.
 
 This is a source-only current-master check. It changes no KUA ABI/runtime, does not claim live Eeschema/PCB acceptance at d51e9b, and leaves root #3 and consumer #31 cross-probe capability items unchecked.
+
+
+## 11. Current upstream-master re-verification — b720909 (2026-12-26)
+
+The preceding cross-probe audit ended at KiCad source-mirror master `d51e9b12d9b4faa595033c7013ee7b1300b05f2f`. Current upstream master remains `b720909b6cf1e733af35e37b4d6fc0b513bb8731`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...b720909b6cf1e733af35e37b4d6fc0b513bb8731) contains **10 commits / 22 changed paths**. It adds the typed PCB `CheckItemCollisions` query/handler and its geometry tests, preserves DRC exclusion item associations, and changes PCB/3D preview/calculator presentation. The board handler change registers a model-geometry collision query on `API_HANDLER_BOARD`; it is not a cross-probe sender, receiver or transport change.
+
+**None of the 22 changed paths touches the cross-probe route**: `api/proto/internal/cross_probe_commands.proto`, `eeschema/cross-probing.cpp`, `pcbnew/cross-probing.cpp`, `common/api/cross_probe_client.cpp`, `include/api/cross_probe_client.h`, `common/kiway.cpp`, `include/kiway.h`, `eeschema/api/api_handler_sch.cpp`, or `pcbnew/api/api_handler_pcb.cpp`. The touched `pcbnew/api/api_handler_board.cpp` file only registers the new collision-query handler; it does not add a highlight handler or widen the KIFACE in-process allow-list.
+
+The preceding result and behavior conclusions therefore remain current at `b720909`:
+
+- `HighlightNets` still uses the internal protobuf and repeated `net_name` strings. The first KUA operation should remain single-net or empty-for-clear because Eeschema reads only `net_name(0)`, while PCB Editor iterates repeated names.
+- Standalone `CROSS_PROBE_CLIENT::SendToFrame()` still reports the outer API envelope result rather than the nested `HighlightNetsResponse.status`; a successful boolean is not proof of `CPS_OK` or applied highlight.
+- Project-mode `KIWAY::ExpressMail(..., MAIL_CROSS_PROBE, ...)` remains normally synchronous for same-thread sends, but both receiver mail handlers discard the typed `m_apiHandler->Handle(request)` result. The sender receives no acknowledgement of `CPS_DISABLED`, a missing net or application failure.
+- The board-family `CheckItemCollisions` API-server command is a DRC/model-geometry query, not a cross-probe service or a KUA extension route.
+
+The narrow KUA contract remains transport/dispatch acceptance only, not remote application acknowledgement. The active implementation remains owner-controlled in [PR #145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145); no branch, fixture or shared runner from that PR is changed here.
+
+This is source-only re-verification. It changes no KUA ABI/runtime, accepted production pin, or root #3 / consumer #31 acceptance state, and does not claim that KUA has built or live-tested KiCad master `b720909`.
