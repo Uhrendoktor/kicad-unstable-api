@@ -1603,9 +1603,9 @@ remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   **36 / 152**; [#201](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201)
   **62 / 153**; [#223](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223)
   **1 / 132**; [#138](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138)
-  **32 / 240**; [#145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145)
-  **3 / 236**; superseded duplicate [#139](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139)
-  **85 / 240**. Their implementation contents and owner-controlled branches
+  **32 / 239**; [#145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145)
+  **3 / 235**; superseded duplicate [#139](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139)
+  **85 / 239**. Their implementation contents and owner-controlled branches
   are unchanged. #195 still owns the shared loader/live runner.
 - Root issue #3 remains 67/75 checked (8 open), consumer issue #31 remains
   33/59 checked (26 open), and SDK issue #117 remains 15/35 checked
