@@ -79,15 +79,15 @@ jobs:
         run: ctest --test-dir build/embedded-python -C Release --output-on-failure
 
       - name: Configure the portable native SDK client tests
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        if: matrix.python-version == '3.13'
         run: cmake -S . -B build/native-sdk-client-tests -DCMAKE_BUILD_TYPE=Release -DKUA_SMOKE_WITH_WX=OFF
 
       - name: Build native menu client contract test
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        if: matrix.python-version == '3.13'
         run: cmake --build build/native-sdk-client-tests --target kua_menu_client_test --config Release --parallel 2
 
       - name: Run native menu client contract test
-        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        if: matrix.python-version == '3.13'
         run: ctest --test-dir build/native-sdk-client-tests -C Release -R '^cpp_sdk_menu_client$' --output-on-failure
       - name: Publish generated KUA Python SDK bindings and stubs
         if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'

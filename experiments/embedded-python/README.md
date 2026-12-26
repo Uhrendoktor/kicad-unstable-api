@@ -168,8 +168,9 @@ independently of Python by the portable `cpp_sdk_menu_client` CTest case.
 It covers menu-bar and menu handles/counts, valid empty snapshots, bounded
 UTF-8 title/label copies and truncation, enabled/checked false versus error,
 empty handles and unavailable ABI capabilities. The embedded-Python workflow
-builds and runs this native test on Ubuntu alongside the six-cell runtime
-matrix.
+builds and runs this native test once per operating system (Ubuntu, macOS
+and Windows) on the CPython 3.13 matrix cells, alongside the full six-cell
+runtime matrix.
 
 ## Safety and scope boundaries
 
