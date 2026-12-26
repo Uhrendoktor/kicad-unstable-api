@@ -122,7 +122,7 @@ The public C ABI contract starts in [extension_api.h](include/kicad_unstable_api
 - [AUI client](include/kicad_unstable_api/aui_client.hpp)
 - [Properties client](include/kicad_unstable_api/properties_client.hpp)
 - [Canvas client](include/kicad_unstable_api/canvas_client.hpp)
-- [GUI callback adapter](include/kicad_unstable_api/gui_callback_adapter.hpp)
+- [GUI callback adapter and typed Dispatch client](include/kicad_unstable_api/gui_callback_adapter.hpp)
 - [C++ convenience header](include/kicad_unstable_api/kua.hpp)
 
 Start with the compiled [C examples](examples/c/) or [C++ examples](examples/cpp/). Their source comments and the public declarations are the API documentation source of truth; this README is a project overview, not a replacement API reference.
@@ -148,6 +148,8 @@ Open build/docs/html/index.html after generation. The Doxygen field-summary file
 Issues and pull requests are welcome. For bug reports or compatibility problems, include the KiCad version and source revision, operating system, compiler, wxWidgets build configuration, the affected editor (Eeschema or PCB Editor), and a reproducible description or log. For changes to native behavior, include focused tests and distinguish portable test evidence from exact-build/live-editor evidence.
 
 Run the portable build and test commands above before submitting changes. Keep public API contracts and examples beside the declarations and implementations they describe so that the generated reference remains synchronized with the code.
+
+For repository maintenance or automated contributions that change code, tests, workflows or maintainer records, read [AGENTS.md](AGENTS.md) first. It defines repository-specific ownership, documentation and validation rules.
 
 ## License
 
