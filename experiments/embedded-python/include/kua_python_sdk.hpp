@@ -14,6 +14,7 @@
 #include <kicad_unstable_api/extension_api.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -59,6 +60,21 @@ class editor_context final
     std::uint64_t m_window{};
 };
 
+/**
+ * @brief A copied identity snapshot for one selected native editor item.
+ *
+ * The value contains no native item pointer or live document reference. The
+ * UUIDs and sheet path are copied UTF-8 strings and become stale when the
+ * underlying document/editor context changes.
+ */
+struct selection_item final
+{
+    std::string uuid;
+    std::string item_class;
+    std::string document_uuid;
+    std::string sheet_path;
+};
+
 /** @brief Narrow Python client for the host's core diagnostics capability. */
 class core_client final
 {
@@ -97,6 +113,23 @@ class editor_client final
      * @throws std::runtime_error When the editor capability is unavailable.
      */
     [[nodiscard]] std::pair<std::int32_t, std::string> document_path(window_handle editor_frame) const;
+
+    /**
+     * @brief Return the current native selection count, preserving -1 errors.
+     * @details GUI-thread-only. The result is a snapshot count and may change
+     * immediately after this call.
+     */
+    [[nodiscard]] std::int32_t selection_count(window_handle editor_frame) const;
+
+    /**
+     * @brief Copy one selected item's UUID, runtime class, document UUID and sheet path.
+     * @return (1, item) when the selected index is available; (-1, nullopt)
+     * when the index/handle/thread/selection context is invalid.
+     * @details GUI-thread-only. The returned value owns all of its strings and
+     * contains no native item pointer.
+     */
+    [[nodiscard]] std::pair<std::int32_t, std::optional<selection_item>>
+    selection_item_at(window_handle editor_frame, std::uint32_t index) const;
 
   private:
     const KUA_EditorApi* m_api{};
