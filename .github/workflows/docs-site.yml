@@ -111,7 +111,7 @@ jobs:
           test -s "$site/doxygen-awesome.css"
           test -s "$site/search/searchdata.js"
           grep -q "KUA Native Extension API" "$site/index.html"
-          grep -q "eight host-owned capability tables" "$site/group__kua__capability__tables.html"
+          grep -q "eight append-only host capability tables" "$site/group__kua__capability__tables.html"
           grep -q "ui_selection_observe" "$site/structKUA__EditorApi.html"
           grep -q "KUA_EditorApi" "$site/structKUA__HostApi.html"
           grep -q "borrowed_wx_window" "$site/kua_8hpp.html"
