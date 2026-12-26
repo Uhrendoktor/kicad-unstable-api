@@ -637,7 +637,7 @@ def _validate_macro_inventory(header_path: Path, expected: set[str], root: Path)
         name = match.group("name")
         if name not in expected:
             continue
-        comment = _comment_before_declaration(source, offsets, comments, line_number)
+        comment = _comment_before_declaration(source, offsets, comments, line_number + PRELUDE_LINE_COUNT)
         if comment is None:
             raise ApiDocumentationError(f"{name}: missing immediately preceding Doxygen comment")
         docs = _parse_doxygen(comment)
