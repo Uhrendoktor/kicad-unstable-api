@@ -23,7 +23,7 @@ This requires no custom KiCad executable, special command-line arguments, LD_PRE
 
 ## Documentation
 
-Start with the [documentation map](docs/README.md), the canonical index for developer guides, API reference, examples, validation evidence, architecture records, and native integration proposals. The [capability catalogue](docs/api-capability-catalog.md) is the source of truth for implementation status; [outstanding native integration gates](docs/native-integration-gates.md) track open acceptance boundaries. The [public API documentation contract audit](docs/api/public-contract-inventory.md) checks Doxygen metadata and API-reference index coverage against the public C ABI.
+Start with the [KUA Plugin Developer Documentation](docs/index.md), a searchable HTML site generated directly from the public C/C++ Doxygen comments and Markdown guides using Doxygen and the Doxygen Awesome theme. The [maintainer documentation map](docs/README.md) remains the index for architecture, source audits and native integration proposals. The [capability catalogue](docs/api-capability-catalog.md) is the source of truth for implementation status; [outstanding native integration gates](docs/native-integration-gates.md) track open acceptance boundaries.
 
 ## Build and test
 

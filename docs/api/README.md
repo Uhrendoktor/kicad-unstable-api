@@ -98,6 +98,18 @@ wx-config executable must come from the same wxWidgets installation used by
 the target KiCad build.
 
 
+## C++ capability client headers
+
+KUA also provides optional header-only C++ facades over the same v1 C capability tables. These helpers add compile-time type safety and convenience methods; they do not add a separate runtime, change the C ABI, own native objects, queue work to the GUI thread or extend handle lifetimes. The KUA_HostApi descriptor and its capability tables must outlive each client object. The host remains authoritative for editor context, thread checks and stale/foreign-token validation.
+
+- [Typed handle wrappers](typed-handles.md) — distinct, non-owning token types for windows, menus, property grids and AUI managers.
+- [Window client](window-client.md) — common window creation, visibility, destruction and text operations.
+- [Menu client](menu-client.md) — detached menu construction, popup display, command subscriptions and explicit unbind/destruction.
+- [AUI docking client](aui-client.md) — manager lookup, pane enumeration, pane attach/detach, visibility and layout updates.
+- [GUI callback exception adapter](gui-callback-adapter.md) — stable-address C callback trampoline that captures C++ exceptions for later retrieval.
+
+Include only the client header you use. Each guide lists its C ABI mapping, operation-specific result semantics and a minimal C++ example. The resource wrappers are values, not RAII owners: destroying a wrapper does not destroy a window/menu, detach a pane or unsubscribe a callback.
+
 ## Python IPC plugin bootstrap
 
 A separate Python IPC add-on can use the companion [Python plugin bootstrap guide](python-plugin-bootstrap.md) to install, update and remove its native extension modules. That guide is the canonical reference for manifest setup, registration, process handling, optional confirmation and restart, platform-specific window closing, and installation-state checks.
@@ -304,6 +316,6 @@ automatic validation, or automatic persistence for these controls.
 
 ## Build and validate the repository
 
-The repository's own test/build instructions are in the [root README](../../README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
+The repository's own test/build instructions are in the [root README](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
 
 To rerun the current Python unit suite, use `python -m unittest discover -s tests -p "test_*.py" -v`. The suite includes the automated 188-operation and public C declaration documentation inventories described above. C++ SDK declaration coverage and semantic-depth validation remain open in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The repository's registered native tests are run separately with `ctest --test-dir build --output-on-failure`; there is currently no CTest target named `python_api_documentation` or `python_api_shared_helpers_unit`.

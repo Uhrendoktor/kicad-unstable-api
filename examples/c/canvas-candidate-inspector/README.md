@@ -26,7 +26,7 @@ reliably choose among overlapping items. The current public GAL query does not
 expose per-item hidden-state filtering or a guaranteed same-layer render order.
 A result from this sample must therefore not be treated as an authoritative
 hover identity or used for destructive actions without a separate verification
-step. See [the native GAL hit-test boundary](../../../docs/native-gal-hit-test-proposal.md).
+step. See [the native GAL hit-test boundary](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/native-gal-hit-test-proposal.md).
 
 Return values are handled strictly: `1` means the identity and bounds outputs
 are valid, `0` means no candidate (the sample reads no output fields), `2`

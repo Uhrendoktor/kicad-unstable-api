@@ -19,7 +19,7 @@
  * }
  * @endcode
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 
 #include <kicad_unstable_api/extension_api.h>
@@ -43,7 +43,8 @@ namespace kua
  * binary runtime loaded by KiCad.
  *
  * @see editor_window
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
+ * @ingroup kua_cpp_sdk
  */
 class borrowed_wx_window final
 {
@@ -55,7 +56,7 @@ class borrowed_wx_window final
      * initializer. It must remain valid while this wrapper is used.
      * @param window_handle Live KUA window handle representing a native
      * wxWindow owned by the current editor. Zero creates an empty wrapper.
-     * @example examples/cpp/wx_panel_extension.cpp
+     * @see examples/cpp/wx_panel_extension.cpp
      */
     borrowed_wx_window(const KUA_HostApi* host, std::uint64_t window_handle) noexcept
         : m_windows(host ? host->windows : nullptr), m_window_handle(window_handle)
@@ -71,7 +72,7 @@ class borrowed_wx_window final
      * @return Borrowed wxWindow pointer when the handle is live and the call
      * is made on the GUI thread; otherwise nullptr. The caller must not delete
      * or retain the pointer beyond the native window's lifetime.
-     * @example examples/cpp/wx_panel_extension.cpp
+     * @see examples/cpp/wx_panel_extension.cpp
      */
     [[nodiscard]] wxWindow* get() const noexcept
     {
@@ -86,7 +87,7 @@ class borrowed_wx_window final
      *
      * @return The opaque editor-scoped KUA window token, or zero when empty.
      * This value does not expose a native pointer.
-     * @example examples/cpp/wx_panel_extension.cpp
+     * @see examples/cpp/wx_panel_extension.cpp
      */
     [[nodiscard]] std::uint64_t handle() const noexcept { return m_window_handle; }
 
@@ -95,7 +96,7 @@ class borrowed_wx_window final
      *
      * @return True when a handle was supplied. This does not guarantee that
      * the native window is still alive; call get() to resolve and validate it.
-     * @example examples/cpp/wx_panel_extension.cpp
+     * @see examples/cpp/wx_panel_extension.cpp
      */
     [[nodiscard]] explicit operator bool() const noexcept { return m_window_handle != 0 && m_windows != nullptr; }
 
@@ -119,7 +120,8 @@ class borrowed_wx_window final
  * @return Non-owning wrapper for the context's editor window, or an empty
  * wrapper when host/context is null or the context has no window handle.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
+ * @ingroup kua_cpp_sdk
  */
 [[nodiscard]] inline borrowed_wx_window editor_window(const KUA_HostApi* host,
                                                       const KUA_EditorContext* context) noexcept
