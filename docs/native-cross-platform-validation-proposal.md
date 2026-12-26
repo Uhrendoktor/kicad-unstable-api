@@ -152,9 +152,12 @@ contains **five commits / eight changed paths**:
 - `21e3c0d` removes Barcode from the default PCB editor right toolbar.
 - `b720909` preserves every associated item UUID when restoring a DRC exclusion.
 
-The changed paths are limited to `3d-viewer/3d_rendering/opengl/create_scene.cpp`,
-three PCB Calculator panel/layout files, `pcbnew/pcb_marker.cpp`,
-`pcbnew/toolbars_pcb_editor.cpp`, the DRC exclusion regression test, and
+The eight changed paths are exactly `3d-viewer/3d_rendering/opengl/create_scene.cpp`,
+`pcb_calculator/calculator_panels/panel_pth_size.cpp`,
+`pcb_calculator/calculator_panels/panel_pth_size.fbp`,
+`pcb_calculator/calculator_panels/panel_pth_size_base.cpp`,
+`pcbnew/pcb_marker.cpp`, `pcbnew/toolbars_pcb_editor.cpp`,
+`qa/tests/pcbnew/drc/test_drc_unconnected_items_exclusion_loss.cpp`, and
 `utils/preview_handlers/kicad_3d_model_preview_handler/kicad_3d_preview_handler.cpp`.
 The last file is the Windows 3D model shell-preview handler; its change adds
 OpenCascade directional/ambient lighting and does not alter KIFACE loading.
@@ -170,10 +173,10 @@ Windows runner/toolchain/vcpkg setting, macOS toolchain/signing setting,
 wxWidgets exporter contract, compiler/CRT setting, or native editor load path.
 
 The accepted production pin remains `984d9e`; this comparison is not a request
-to silently move that pin to `b720909`. The specific post-pin MSVC include
-caveat for `pcbnew/api/footprint_context.cpp` recorded in section 7 is also
-outside this eight-path delta and remains a separate translation-unit compile
-check at the accepted pin.
+to silently move that pin to `b720909`. The separate post-pin **MSVC include caveat** for `pcbnew/api/footprint_context.cpp`
+recorded in section 7 is also outside this eight-path delta. It remains a
+separate translation-unit compile check at the accepted pin; this latest
+comparison does not supersede that check.
 
 **Disposition:** the five-commit delta does not change the proposed Windows or
 macOS production-proxy implementation/acceptance architecture. Full native
