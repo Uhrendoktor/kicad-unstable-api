@@ -1,6 +1,7 @@
 #include <kicad_unstable_api/properties_client.hpp>
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 
 namespace
@@ -200,6 +201,8 @@ void fake_event_callback(std::uint64_t, std::uint32_t, const char*, void*) {}
 std::int32_t fake_changing_callback(std::uint64_t, const char*, const char*, void*) { return 1; }
 } // namespace
 
+#define KUA_PROPERTIES_TEST_FAILURE(code) (std::fprintf(stderr, "Properties client test failure: %d\\n", code), code)
+
 int main()
 {
     using kua::properties_client;
@@ -211,7 +214,7 @@ int main()
     properties_client null_client(nullptr);
     if (null_client.available() || null_client.panel_for(window_handle(1)).has_value() ||
         null_client.grid_for(window_handle(1)).has_value())
-        return 1;
+        return KUA_PROPERTIES_TEST_FAILURE(1);
 
     KUA_HostApi host{};
     KUA_PropertiesApi properties{};
@@ -219,10 +222,10 @@ int main()
     host.properties = &properties;
     properties_client client(&host);
     if (!client.available())
-        return 2;
+        return KUA_PROPERTIES_TEST_FAILURE(2);
 
     if (client.panel_for(window_handle{}).has_value() || client.grid_for(window_handle(1)).has_value())
-        return 3;
+        return KUA_PROPERTIES_TEST_FAILURE(3);
 
     properties.ui_properties_get_panel = fake_panel;
     properties.ui_properties_get_grid = fake_grid;
@@ -246,51 +249,51 @@ int main()
 
     g_panel_token = 0;
     if (client.panel_for(window_handle(7)).has_value() || g_last_handle != 7)
-        return 4;
+        return KUA_PROPERTIES_TEST_FAILURE(4);
     constexpr std::uint64_t panel_value = UINT64_C(0x1122334455667788);
     g_panel_token = panel_value;
     const auto panel = client.panel_for(window_handle(7));
     if (!panel || panel->value() != panel_value)
-        return 5;
+        return KUA_PROPERTIES_TEST_FAILURE(5);
 
     g_grid_token = 0;
     if (client.grid_for(*panel).has_value() || g_last_handle != panel_value)
-        return 6;
+        return KUA_PROPERTIES_TEST_FAILURE(6);
     constexpr std::uint64_t grid_value = UINT64_C(0x8877665544332211);
     g_grid_token = grid_value;
     const auto grid = client.grid_for(*panel);
     if (!grid || grid->value() != grid_value)
-        return 7;
+        return KUA_PROPERTIES_TEST_FAILURE(7);
 
     if (client.append_string(property_grid_handle{}, "Label", "name", "value") != property_operation_result::error ||
         client.append_string(*grid, nullptr, "name", "value") != property_operation_result::error)
-        return 8;
+        return KUA_PROPERTIES_TEST_FAILURE(8);
     g_result = 1;
     if (client.append_string(*grid, "Text", "Name", "Value") != property_operation_result::applied ||
         g_last_handle != grid_value || std::strcmp(g_last_label, "Text") != 0 ||
         std::strcmp(g_last_name, "Name") != 0 || std::strcmp(g_last_text, "Value") != 0)
-        return 9;
+        return KUA_PROPERTIES_TEST_FAILURE(9);
     if (client.append_bool(*grid, "Enabled", "enabled", true) != property_operation_result::applied || g_last_bool != 1)
-        return 10;
+        return KUA_PROPERTIES_TEST_FAILURE(10);
     if (client.append_bool(*grid, "Enabled", "enabled", false) != property_operation_result::applied ||
         g_last_bool != 0)
-        return 11;
+        return KUA_PROPERTIES_TEST_FAILURE(11);
     if (client.append_int(*grid, "Count", "count", INT64_C(0x1020304050607080)) != property_operation_result::applied ||
         g_last_int != INT64_C(0x1020304050607080))
-        return 12;
+        return KUA_PROPERTIES_TEST_FAILURE(12);
     if (client.append_float(*grid, "Rate", "rate", 2.5) != property_operation_result::applied || g_last_float != 2.5)
-        return 13;
+        return KUA_PROPERTIES_TEST_FAILURE(13);
 
     if (client.set_string(*grid, "Name", "Changed") != property_operation_result::applied ||
         std::strcmp(g_last_text, "Changed") != 0)
-        return 14;
+        return KUA_PROPERTIES_TEST_FAILURE(14);
     char text[6]{};
     if (client.get_string(*grid, "Name", text, sizeof(text)) != property_operation_result::applied ||
         std::strcmp(text, "native") != 0)
-        return 15;
+        return KUA_PROPERTIES_TEST_FAILURE(15);
     if (client.get_string(*grid, "Name", nullptr, sizeof(text)) != property_operation_result::error ||
         client.get_string(*grid, "Name", text, 0) != property_operation_result::error)
-        return 16;
+        return KUA_PROPERTIES_TEST_FAILURE(16);
 
     // These C ABI members document only success 1 and failure -1; zero is unexpected.
     g_result = 0;
@@ -299,77 +302,77 @@ int main()
         client.append_int(*grid, "Count", "count", 7) != property_operation_result::error ||
         client.append_float(*grid, "Rate", "rate", 2.5) != property_operation_result::error ||
         client.set_string(*grid, "Name", "Changed") != property_operation_result::error)
-        return 35;
+        return KUA_PROPERTIES_TEST_FAILURE(35);
     g_result = 1;
     g_string_result = 0;
     if (client.get_string(*grid, "Name", text, sizeof(text)) != property_operation_result::error)
-        return 36;
+        return KUA_PROPERTIES_TEST_FAILURE(36);
     g_string_result = 1;
 
     g_bool_result = 1;
     const auto bool_value = client.get_bool(*grid, "enabled");
     if (bool_value.status != property_operation_result::applied || !bool_value.value || !*bool_value.value)
-        return 17;
+        return KUA_PROPERTIES_TEST_FAILURE(17);
     g_bool_result = 1;
     if (client.set_bool(*grid, "enabled", false) != property_operation_result::applied || g_last_bool != 0)
-        return 18;
+        return KUA_PROPERTIES_TEST_FAILURE(18);
     g_bool_result = 0;
     const auto bool_mismatch = client.get_bool(*grid, "enabled");
     if (bool_mismatch.status != property_operation_result::not_applied || bool_mismatch.value.has_value())
-        return 18;
+        return KUA_PROPERTIES_TEST_FAILURE(18);
     if (client.set_bool(*grid, "enabled", true) != property_operation_result::not_applied)
-        return 19;
+        return KUA_PROPERTIES_TEST_FAILURE(19);
     g_int_result = 1;
     const auto int_value = client.get_int(*grid, "count");
     if (int_value.status != property_operation_result::applied || !int_value.value ||
         *int_value.value != INT64_C(0x1020304050607080))
-        return 20;
+        return KUA_PROPERTIES_TEST_FAILURE(20);
     g_int_result = 0;
     const auto int_mismatch = client.get_int(*grid, "count");
     if (int_mismatch.status != property_operation_result::not_applied || int_mismatch.value.has_value())
-        return 21;
+        return KUA_PROPERTIES_TEST_FAILURE(21);
     g_int_result = 1;
     if (client.set_int(*grid, "count", 42) != property_operation_result::applied || g_last_int != 42)
-        return 22;
+        return KUA_PROPERTIES_TEST_FAILURE(22);
     g_int_result = 0;
     if (client.set_int(*grid, "count", 42) != property_operation_result::not_applied)
-        return 23;
+        return KUA_PROPERTIES_TEST_FAILURE(23);
     g_float_result = 1;
     const auto float_value = client.get_float(*grid, "rate");
     if (float_value.status != property_operation_result::applied || !float_value.value || *float_value.value != 3.25)
-        return 22;
+        return KUA_PROPERTIES_TEST_FAILURE(22);
     g_float_result = 0;
     const auto float_mismatch = client.get_float(*grid, "rate");
     if (float_mismatch.status != property_operation_result::not_applied || float_mismatch.value.has_value())
-        return 24;
+        return KUA_PROPERTIES_TEST_FAILURE(24);
     g_float_result = 1;
     if (client.set_float(*grid, "rate", 4.5) != property_operation_result::applied || g_last_float != 4.5)
-        return 25;
+        return KUA_PROPERTIES_TEST_FAILURE(25);
     g_float_result = 0;
     if (client.set_float(*grid, "rate", 4.5) != property_operation_result::not_applied)
-        return 26;
+        return KUA_PROPERTIES_TEST_FAILURE(26);
 
     g_delete_result = 1;
     if (client.remove(*grid, "Name") != property_operation_result::applied)
-        return 24;
+        return KUA_PROPERTIES_TEST_FAILURE(24);
     g_delete_result = 0;
     if (client.remove(*grid, "missing") != property_operation_result::not_applied)
-        return 25;
+        return KUA_PROPERTIES_TEST_FAILURE(25);
     g_delete_result = -1;
     if (client.remove(*grid, "Name") != property_operation_result::error)
-        return 26;
+        return KUA_PROPERTIES_TEST_FAILURE(26);
 
     g_index_result = 0;
     const auto zero_index = client.property_index(*grid, "Name");
     if (!zero_index || *zero_index != 0)
-        return 27;
+        return KUA_PROPERTIES_TEST_FAILURE(27);
     g_index_result = -1;
     if (client.property_index(*grid, "missing").has_value())
-        return 28;
+        return KUA_PROPERTIES_TEST_FAILURE(28);
 
     g_binding_token = 0;
     if (client.bind_event(*grid, KUA_UI_PROPERTY_GRID_CHANGED, &fake_event_callback, nullptr).has_value())
-        return 29;
+        return KUA_PROPERTIES_TEST_FAILURE(29);
     constexpr std::uint64_t binding_value = UINT64_C(0x1029384756ABCDEF);
     g_binding_token = binding_value;
     int user_data = 7;
@@ -377,26 +380,26 @@ int main()
     if (!event_binding || event_binding->value() != binding_value ||
         g_last_event_kind != KUA_UI_PROPERTY_GRID_CHANGED || g_last_event_callback != &fake_event_callback ||
         g_last_user_data != &user_data)
-        return 30;
+        return KUA_PROPERTIES_TEST_FAILURE(30);
     const auto changing_binding = client.bind_changing_event(*grid, &fake_changing_callback, &user_data);
     if (!changing_binding || changing_binding->value() != binding_value ||
         g_last_changing_callback != &fake_changing_callback || g_last_user_data != &user_data)
-        return 31;
+        return KUA_PROPERTIES_TEST_FAILURE(31);
     if (client.unbind_event(property_grid_event_binding_token{}) != property_operation_result::error ||
         g_unbind_calls != 0)
-        return 32;
+        return KUA_PROPERTIES_TEST_FAILURE(32);
     g_unbind_result = 0;
     if (client.unbind_event(*event_binding) != property_operation_result::error || g_unbind_calls != 1)
-        return 37;
+        return KUA_PROPERTIES_TEST_FAILURE(37);
     g_unbind_result = 1;
     if (client.unbind_event(*event_binding) != property_operation_result::applied ||
         client.unbind_event(*changing_binding) != property_operation_result::applied || g_unbind_calls != 3)
-        return 33;
+        return KUA_PROPERTIES_TEST_FAILURE(33);
 
     host.abi_version = 0;
     properties_client wrong_version(&host);
     if (wrong_version.available() || wrong_version.panel_for(window_handle(7)).has_value())
-        return 34;
+        return KUA_PROPERTIES_TEST_FAILURE(34);
 
     return 0;
 }
