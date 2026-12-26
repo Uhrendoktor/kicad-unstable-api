@@ -19,6 +19,10 @@ def editor_context():
     return context.raw_kind, context.window.value
 
 
+def api_versions():
+    return kua.API_VERSION, kua.HOST_ABI_VERSION
+
+
 def host_metadata():
     host = kua.host
     return host.abi_version, host.host_build_tag, host.raw_editor_kind
