@@ -3088,57 +3088,88 @@ typedef struct KUA_GraphicsApi
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute, double world_x, double world_y,
                                  double* screen_x, double* screen_y);
     /**
-     * @brief Read native GAL VIEW scale.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param scale Required output pointer receiving the native GAL VIEW scale factor.
-     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
-     * non-finite native results.
+     * @brief Read the current primary editor's GAL view scale factor.
+     * @details Returns the read-only value from KIGFX::VIEW::GetScale(); this is the native GAL zoom scale factor,
+     * not a length in pixels or internal units. The getter does not change the view or request a repaint. It is
+     * available only while a primary Eeschema or PCB editor frame has a matching live GAL view and canvas; Symbol
+     * Editor contexts do not provide this view. Call on the GUI thread while host callbacks are enabled.
+     * @param editor_frame Live KUA handle for the primary Eeschema/PCB editor frame that owns the GAL view and canvas.
+     * Stale, foreign, closing or non-primary editor handles are rejected.
+     * @param scale Required, non-null writable output pointer. Receives the native scale factor only on success; no
+     * output is written when validation fails.
+     * @return Returns 1 after writing a finite positive scale factor. Returns -1 for a null output pointer, invalid or
+     * unavailable editor/view/canvas, a call off the GUI thread or while host callbacks are disabled, or a native
+     * scale that is non-finite or non-positive. It never returns 0.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_scale)(uint64_t editor_frame, double* scale);
     /**
-     * @brief Read native GAL VIEW center in IU.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param center_x Required output pointer receiving this native coordinate or dimension.
-     * @param center_y Required output pointer receiving this native coordinate or dimension.
-     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
-     * non-finite native results.
+     * @brief Read the GAL viewport center in world-space internal units (IU).
+     * @details Copies the X and Y coordinates returned by KIGFX::VIEW::GetCenter(). This is a read-only snapshot of
+     * the center of the current view, not a screen-pixel position; it does not pan, zoom or refresh the canvas. It is
+     * available only for a live primary Eeschema/PCB GAL view on the GUI thread while host callbacks are enabled.
+     * @param editor_frame Live KUA handle for the primary Eeschema/PCB editor frame that owns the GAL view and canvas.
+     * Stale, foreign, closing or non-primary editor handles are rejected.
+     * @param center_x Required, non-null writable output pointer for the world-space X coordinate in IU. It must not
+     * equal any other output pointer in this call.
+     * @param center_y Required, non-null writable output pointer for the world-space Y coordinate in IU. It must be
+     * distinct from center_x.
+     * @return Returns 1 after writing both finite coordinates. Returns -1 for null or aliased output pointers, an
+     * invalid or unavailable editor/view/canvas, a call off the GUI thread or while host callbacks are disabled, or
+     * a non-finite native center. Neither output is written on failure; this member never returns 0.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_center)(uint64_t editor_frame, double* center_x, double* center_y);
     /**
-     * @brief Read GAL canvas pixel dimensions.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param width Required output pointer receiving the resulting width in screen pixels.
-     * @param height Required output pointer receiving the resulting height in screen pixels.
-     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
-     * non-finite native results.
+     * @brief Read the current GAL canvas width and height in screen pixels.
+     * @details Copies the integer dimensions returned by KIGFX::VIEW::GetScreenPixelSize(). The values describe the
+     * owning canvas viewport in pixels, not world-space IU. Zero is a valid dimension; negative native dimensions are
+     * rejected. This is a read-only snapshot and does not resize or refresh the canvas.
+     * @param editor_frame Live KUA handle for the primary Eeschema/PCB editor frame whose GAL canvas is queried.
+     * Stale, foreign, closing or non-primary editor handles are rejected.
+     * @param width Required, non-null writable output pointer for the canvas width in pixels. It must not equal
+     * height.
+     * @param height Required, non-null writable output pointer for the canvas height in pixels. It must be distinct
+     * from width.
+     * @return Returns 1 after writing both non-negative dimensions (including zero). Returns -1 for null or aliased
+     * output pointers, an invalid or unavailable editor/view/canvas, a call off the GUI thread or while host callbacks
+     * are disabled, or a negative native dimension. Neither output is written on failure; this member never returns 0.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_screen_pixel_size)(uint64_t editor_frame, int32_t* width, int32_t* height);
     /**
-     * @brief Read current GAL VIEW world-space viewport bounds in IU.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @param left Required output pointer receiving this native coordinate or dimension.
-     * @param top Required output pointer receiving this native coordinate or dimension.
-     * @param right Required output pointer receiving this native coordinate or dimension.
-     * @param bottom Required output pointer receiving this native coordinate or dimension.
-     * @return 1 when all required output values are written; -1 for invalid handles, output pointers, thread or
-     * non-finite native results.
+     * @brief Read the current GAL viewport rectangle in world-space internal units (IU).
+     * @details Copies the left, top, right and bottom extents returned by KIGFX::VIEW::GetViewport(). The rectangle
+     * is a view snapshot, not an item/model bounding box; reading it does not change the camera or request a repaint.
+     * It is available only for a live primary Eeschema/PCB GAL view on the GUI thread while host callbacks are enabled.
+     * @param editor_frame Live KUA handle for the primary Eeschema/PCB editor frame that owns the GAL view and canvas.
+     * Stale, foreign, closing or non-primary editor handles are rejected.
+     * @param left Required, non-null writable output pointer for the left world-space X extent in IU. It must be
+     * distinct from top, right and bottom.
+     * @param top Required, non-null writable output pointer for the top world-space Y extent in IU. It must be
+     * distinct from all other output pointers.
+     * @param right Required, non-null writable output pointer for the right world-space X extent in IU. It must be
+     * distinct from all other output pointers.
+     * @param bottom Required, non-null writable output pointer for the bottom world-space Y extent in IU. It must be
+     * distinct from all other output pointers.
+     * @return Returns 1 after writing all four finite extents when right >= left and bottom >= top. Returns -1 for
+     * null or aliased output pointers, an invalid or unavailable editor/view/canvas, a call off the GUI thread or
+     * while host callbacks are disabled, non-finite native extents, or reversed bounds. No output is written on
+     * failure; this member never returns 0.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_viewport)(uint64_t editor_frame, double* left, double* top, double* right, double* bottom);
     /**
-     * @brief Refresh the owning GAL canvas.
-     * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
-     * live and belong to the same editor context as the other handles in this call.
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
-     * not use `0`.
+     * @brief Request a repaint of the owning primary editor's GAL canvas.
+     * @details Resolves the view/canvas pair for the supplied editor frame and calls
+     * EDA_DRAW_PANEL_GAL::Refresh(false). The call requests a canvas repaint without asking wxWidgets to erase the
+     * background; it does not change view scale/center, layer settings, document contents, selection or undo history.
+     * It must run on the GUI thread while host callbacks are enabled and is not available in Symbol Editor contexts.
+     * @param editor_frame Live KUA handle for the primary Eeschema/PCB editor frame whose GAL canvas is refreshed.
+     * Stale, foreign, closing or non-primary editor handles are rejected.
+     * @return Returns 1 after the native refresh request is issued. Returns -1 when the frame/view/canvas is invalid or
+     * unavailable, the view/canvas pair no longer matches, the call is off the GUI thread, or host callbacks are
+     * disabled. It never returns 0.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_refresh)(uint64_t editor_frame);
