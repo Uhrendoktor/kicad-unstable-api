@@ -408,3 +408,21 @@ None of the 22 changed paths includes `include/tool/tool_manager.h`, `common/too
 The Barcode default-toolbar change and the `CheckItemCollisions` handler registration do not alter the earlier conclusion: action discovery is implemented, but stable action execution, toolbar mutation, Eeschema move/commit handoff, and ABI-safe native transaction ownership still require a KiCad-owned in-process service.
 
 This is source-only re-verification against KiCad master `b720909`. It changes no KUA ABI/runtime, accepted production pin, or root #3 / consumer #31 acceptance state, and does not claim that KUA has built or live-tested KiCad master `b720909`.
+
+
+## Current KiCad master delta re-audit — 2026-12-26
+
+KiCad master advanced 23 commits and 45 changed paths from the prior reviewed source head `c00f0efac3309830e4c27f9150dc68a0b7f4dbe6` to `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`. The Eeschema changes relevant to move/commit behavior are implementation-level corrections:
+
+- `eeschema/tools/sch_edit_tool.cpp` adds private helpers to flatten selected groups, collect sheet-pin no-connects and choose grid-aware transform centers. Rotate/mirror behavior for groups, sheets and connectable members changes; no new KIFACE or extension service is declared.
+- `eeschema/tools/sch_move_tool.cpp` temporarily marks group members while collecting drag attachments, restores their prior selection/endpoint flags, and avoids treating a wire inside a moving group as a fixed attachment. It also updates the reference point when a group starts moving without mouse warp.
+- `eeschema/tools/sch_line_wire_bus_tool.cpp` factors group-member collection and uses per-item connection-point bounds when trimming overlapping wires and adding junctions.
+- `eeschema/bus-wire-junction.cpp` avoids splitting at an existing endpoint and deletes a transient segment when the commit no longer owns it.
+- `eeschema/tools/sch_selection_tool.cpp` avoids exiting group edit when a dragged item is selected.
+- `eeschema/sch_sheet.cpp` tightens the sheet-pin/no-connect overlap query to require an exact position match.
+
+These changes use the existing internal `SCH_COMMIT` and `TOOL_MANAGER` machinery. The interval does not change `eeschema/sch_commit.h`, `eeschema/sch_commit.cpp`, `include/tool/tool_manager.h`, `common/tool/tool_manager.cpp`, `include/kiway.h`, `include/kiface_base.h`, `common/kiway.cpp`, or the KIFACE/API-server request handlers. The added helpers are file-local; they do not expose a stable action dispatcher, a frame-scoped move/commit service, or a new C/KIFACE extension entry point.
+
+The separate `common/local_history.cpp` changes in this interval improve background snapshot failure handling, lost-HEAD detection, project-path handling and notifications. That Git-backed autosave/history behavior is not the interactive schematic `SCH_COMMIT` undo/redo handoff and does not provide an extension transaction API.
+
+**Conclusion unchanged:** action descriptor discovery remains implemented, but stable in-process action execution and undoable interactive move/commit handoff still require a KiCad-owned service with explicit stable parameters and document/frame lifetime rules. This is a source-only master re-audit, not production-pin or live-editor validation; it adds no KUA capability and changes no root #3 / consumer #31 acceptance state.
