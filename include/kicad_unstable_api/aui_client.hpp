@@ -124,7 +124,8 @@ class aui_client final
      * @details The index is not stable across docking changes. Query pane_count()
      * and pane_window() again after mutations or manager updates.
      */
-    [[nodiscard]] std::optional<window_handle> pane_window(aui_manager_handle manager, std::uint32_t index) const noexcept
+    [[nodiscard]] std::optional<window_handle> pane_window(aui_manager_handle manager,
+                                                           std::uint32_t index) const noexcept
     {
         if (!m_docking || !m_docking->ui_aui_get_pane_window || !manager)
             return std::nullopt;
@@ -190,7 +191,7 @@ class aui_client final
      * pending layout changes.
      */
     [[nodiscard]] aui_operation_result show_pane(aui_manager_handle manager, window_handle window,
-                                                  bool shown) const noexcept
+                                                 bool shown) const noexcept
     {
         if (!m_docking || !m_docking->ui_aui_pane_show || !manager || !window)
             return aui_operation_result::error;
