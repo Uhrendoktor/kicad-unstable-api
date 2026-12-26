@@ -1824,9 +1824,9 @@ The eight root integration gates remain unchanged.
   the strong `window_handle`, `std::optional` and
   `window_operation_result`; it does not own windows, queue work or create
   a separate runtime. The contract is documented in
-  [window-client.md](../blob/main/docs/api/window-client.md), with mock-table
+  [window-client.md](api/window-client.md), with mock-table
   forwarding/result coverage in
-  [test_kua_window_client.cpp](../blob/main/tests/native/test_kua_window_client.cpp).
+  [test_kua_window_client.cpp](../tests/native/test_kua_window_client.cpp).
   Post-commit run
   [#51946147989](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51946147989)
   passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
