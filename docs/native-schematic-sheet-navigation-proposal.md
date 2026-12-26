@@ -346,3 +346,12 @@ The exact-path conclusion is therefore unchanged at the full current-master head
 A KiCad-owned, frame-scoped, GUI-thread service accepting a copied full canonical `KIID_PATH`, resolving it against the current hierarchy and invoking native `SCH_ACTIONS::changeSheet` remains the required upstream dependency. It must support empty target sheets without requiring an item or silently zoom-fitting. No KUA path-navigation API can be inferred from this upstream delta.
 
 This is source-only re-verification. It does not change the accepted production pin, add a KUA navigation API, provide live-editor evidence, or close the root #3 / consumer #31 navigation acceptance gate.
+
+
+## Current KiCad master delta re-audit — 2026-12-26
+
+KiCad master advanced 23 commits and 45 changed paths from `c00f0efac3309830e4c27f9150dc68a0b7f4dbe6` to `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`. The only sheet-model path in this delta that is adjacent to navigation is `eeschema/sch_sheet.cpp`: `SCH_SHEET::GetNoConnects()` now filters the R-tree overlap result by exact pin/no-connect position. This affects no-connect association during sheet transforms, not active-sheet selection or path resolution.
+
+The interval does not change `eeschema/tools/sch_navigate_tool.cpp`, `eeschema/sch_edit_frame.cpp`, `eeschema/cross-probing.cpp`, `common/kiway.cpp`, `include/kiway.h`, `include/kiface_base.h`, or the Eeschema API request handler. The group move/rotate/mirror updates in `sch_edit_tool.cpp`, `sch_move_tool.cpp` and `sch_line_wire_bus_tool.cpp` retain the existing internal tool/commit path; they do not add a path-only navigation request or a KIFACE navigation bridge. The filename-based legacy navigation mail and its repeated-screen ambiguity therefore remain unchanged.
+
+**Conclusion unchanged:** KUA still has no canonical full-`KIID_PATH`, empty-target-sheet navigation operation. A KiCad-owned frame-scoped GUI-thread bridge must resolve the copied path against the live hierarchy and invoke the native sheet transition; no KUA navigation API can be inferred from this master delta. This is source-only re-verification and does not change the accepted production pin, provide live-editor evidence, or close the root #3 / consumer #31 navigation gate.
