@@ -1,3 +1,30 @@
+/**
+ * @page kua_platform_loader KIFACE proxy loading and installation boundary
+ *
+ * @brief Forward KiCad's existing KIFACE interface and expose the KUA host runtime.
+ * 
+ * The proxy is loaded by the same KiCad mechanism as the original Eeschema
+ * and PCB Editor KIFACE modules. It preserves the original module beside the
+ * proxy, loads it by absolute path, resolves its KIFACE_1 entry point and
+ * forwards the KIFACE interface while exposing KUA callbacks at editor
+ * lifecycle boundaries.
+ * 
+ * The original module handle remains alive for the process lifetime. The
+ * proxy does not require a custom KiCad executable, command-line injection
+ * or LD_PRELOAD. Installing it replaces the KIFACE files KiCad loads, so
+ * installation must preserve recoverable backups and support rollback.
+ * 
+ * Only the primary Eeschema and PCB Editor frames are exposed through the
+ * editor API. Other KIWAY players and dialogs continue to be forwarded to
+ * the original KIFACE but are not treated as the primary editor context.
+ * 
+ * Do not replace KIFACE modules in a production installation for testing.
+ * Use a disposable KiCad install/build tree and the supported reversible
+ * installer transaction.
+ * 
+ * @see KUA_HostApi
+ * @see KUA_EditorContext
+ */
 #include "kicad_unstable_api/extension_api.h"
 #include "callback_guard.h"
 #include "editor_api.h"
