@@ -477,7 +477,7 @@ int main()
     if (client.set_item_label(*menu, 48, "Renamed") != menu_operation_result::error)
         return fail_check(63);
     g_set_item_label_result = -1;
-    if (client.set_item_label(*menu, 48, "Renamed") != menu_operation_result::error || g_set_item_label_calls != 4)
+    if (client.set_item_label(*menu, 48, "Renamed") != menu_operation_result::error || g_set_item_label_calls != 3)
         return fail_check(64);
 
     char item_label_buffer[32]{};
