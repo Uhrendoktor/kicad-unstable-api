@@ -103,8 +103,7 @@ int main()
         return 3;
 
     if (client.manager_for(window_handle(5)).has_value() ||
-        client.add_pane(aui_manager_handle(1), window_handle(2), KUA_AuiPaneOptions{}) !=
-            aui_operation_result::error)
+        client.add_pane(aui_manager_handle(1), window_handle(2), KUA_AuiPaneOptions{}) != aui_operation_result::error)
         return 4;
 
     docking.ui_aui_get_manager = fake_manager;
