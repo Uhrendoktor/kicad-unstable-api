@@ -351,7 +351,8 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_bind_changing_event || !grid || !callback)
             return std::nullopt;
 
-        const std::uint64_t token = m_properties->ui_property_grid_bind_changing_event(grid.value(), callback, user_data);
+        const std::uint64_t token =
+            m_properties->ui_property_grid_bind_changing_event(grid.value(), callback, user_data);
         if (token == 0)
             return std::nullopt;
 
