@@ -49,96 +49,37 @@ def increment():
     _calls += 1
     return _calls
 
-def _normalized_annotation(annotation):
-    if annotation is inspect.Signature.empty:
-        return None
-    if annotation is None:
-        return "None"
-    if isinstance(annotation, str):
-        value = annotation
-    elif isinstance(annotation, type):
-        value = annotation.__name__
-    else:
-        value = str(annotation)
-    return value.replace("typing.", "").replace("kua.", "").replace(" ", "")
+def _signature(node):
+    """Compare names, types and optional arguments without evaluating SDK defaults."""
+    args = node.args
+    positional = args.posonlyargs + args.args
+    defaults = [None] * (len(positional) - len(args.defaults)) + args.defaults
+
+    def annotation(value):
+        if value is None:
+            return None
+        name = ast.unparse(value).replace("typing.", "").replace("kua.", "")
+        return (name.replace("Tuple[", "tuple[").replace("List[", "list[")
+                .replace("collections.abc.Sequence[", "list[")
+                .replace("SupportsInt | SupportsIndex", "int")
+                .replace("SupportsFloat | SupportsIndex", "float"))
+
+    return ([(arg.arg, annotation(arg.annotation), default is not None)
+             for arg, default in zip(positional + args.kwonlyargs, defaults + args.kw_defaults)
+             if arg.arg not in ("self", "cls")], annotation(node.returns))
 
 
 def _assert_signature_matches(stub_callable, runtime_callable, owner, name):
-    args = stub_callable.args
-    positional = list(args.posonlyargs) + list(args.args)
-    keyword_only = list(args.kwonlyargs)
-    expected_names = [arg.arg for arg in positional + keyword_only]
-    if expected_names and expected_names[0] in ("self", "cls"):
-        expected_names = expected_names[1:]
-
-    positional_default_count = len(args.defaults)
-    positional_defaults = (
-        {arg.arg for arg in positional[len(positional) - positional_default_count :]}
-        if positional_default_count
-        else set()
-    )
-    keyword_defaults = {
-        arg.arg for arg, default in zip(keyword_only, args.kw_defaults)
-        if default is not None
-    }
-    expected_defaults = positional_defaults | keyword_defaults
-
-    try:
-        runtime_signature = inspect.signature(runtime_callable)
-    except (TypeError, ValueError) as error:
+    # pybind11 publishes the signature on the method, not via __signature__.
+    # Object-valued defaults have a non-Python repr, e.g. <kua.Item object at ...>.
+    import re
+    line = (runtime_callable.__doc__ or "").splitlines()[0]
+    line = re.sub(r"<kua\.[^>]+ object at 0x[0-9a-fA-F]+>", "object()", line)
+    actual = ast.parse(f"def {line}: pass").body[0]
+    if actual.name != name or _signature(actual) != _signature(stub_callable):
         raise AssertionError(
-            f"{owner}.{name}: runtime callable has no inspectable signature: {error}"
-        ) from error
-
-    runtime_parameters = list(runtime_signature.parameters.values())
-    if runtime_parameters and runtime_parameters[0].name in ("self", "cls"):
-        runtime_parameters = runtime_parameters[1:]
-    runtime_names = [parameter.name for parameter in runtime_parameters]
-    if runtime_names != expected_names:
-        raise AssertionError(
-            f"{owner}.{name}: signature parameters differ; "
-            f"stub={expected_names}, runtime={runtime_names}"
+            f"{owner}.{name}: expected {_signature(stub_callable)}, got {line!r}"
         )
-
-    runtime_defaults = {
-        parameter.name for parameter in runtime_parameters
-        if parameter.default is not inspect.Parameter.empty
-    }
-    if runtime_defaults != expected_defaults:
-        raise AssertionError(
-            f"{owner}.{name}: default-argument set differs; "
-            f"stub={sorted(expected_defaults)}, runtime={sorted(runtime_defaults)}"
-        )
-
-    # pybind11 includes the C++ type information in its generated doc signature.
-    runtime_doc = getattr(runtime_callable, "__doc__", "") or ""
-    signature_line = runtime_doc.splitlines()[0] if runtime_doc else ""
-    compact_signature = signature_line.replace("kua.", "").replace("typing.", "").replace(" ", "")
-    for argument in positional + keyword_only:
-        if argument.annotation is not None:
-            expected_type = (
-                ast.unparse(argument.annotation)
-                .replace("kua.", "")
-                .replace("typing.", "")
-                .replace(" ", "")
-            )
-            if expected_type not in compact_signature:
-                raise AssertionError(
-                    f"{owner}.{name}: runtime signature does not expose stub parameter "
-                    f"type {argument.arg}: {expected_type}; signature={signature_line!r}"
-                )
-    if stub_callable.returns is not None:
-        expected_return = (
-            ast.unparse(stub_callable.returns)
-            .replace("kua.", "")
-            .replace("typing.", "")
-            .replace(" ", "")
-        )
-        if "->" + expected_return not in compact_signature:
-            raise AssertionError(
-                f"{owner}.{name}: runtime signature return type differs; "
-                f"stub={expected_return}, signature={signature_line!r}"
-            )
 
 
 def _assert_docstring_matches(expected, actual, owner, name):
@@ -219,7 +160,7 @@ def generated_surface_parity(stub_path):
             None,
         )
         if constructor_node is not None:
-            _assert_signature_matches(constructor_node, runtime_class, class_name, "__init__")
+            _assert_signature_matches(constructor_node, runtime_class.__init__, class_name, "__init__")
 
         for attribute in class_node.body:
             if isinstance(attribute, ast.AnnAssign) and isinstance(attribute.target, ast.Name):
