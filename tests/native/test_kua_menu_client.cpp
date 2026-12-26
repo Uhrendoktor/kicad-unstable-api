@@ -348,14 +348,14 @@ int main()
     if (!menu || menu->value() != menu_value || g_create_calls != 2)
         return fail_check(7);
 
-    if (client.get_menu_bar(editor_frame_handle{}) || g_menu_bar_get_calls != 0)
+    if (client.get_menu_bar(kua::editor_frame_handle{}) || g_menu_bar_get_calls != 0)
         return fail_check(71);
     g_menu_bar_token = 0;
-    if (client.get_menu_bar(editor_frame_handle(7)) || g_menu_bar_get_calls != 1 || g_last_frame != 7)
+    if (client.get_menu_bar(kua::editor_frame_handle(7)) || g_menu_bar_get_calls != 1 || g_last_frame != 7)
         return fail_check(72);
     constexpr std::uint64_t menu_bar_value = UINT64_C(0x8877665544332211);
     g_menu_bar_token = menu_bar_value;
-    const auto menu_bar = client.get_menu_bar(editor_frame_handle(7));
+    const auto menu_bar = client.get_menu_bar(kua::editor_frame_handle(7));
     if (!menu_bar || menu_bar->value() != menu_bar_value || g_menu_bar_get_calls != 2)
         return fail_check(73);
 
