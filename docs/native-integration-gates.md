@@ -2611,14 +2611,14 @@ contracts.
 No additional root, consumer or SDK capability acceptance follows from this
 checkpoint. Only merged, exact-head-validated behaviour is accepted.
 
-## Supervisor continuation — current main `d8ed76d` (2026-12-26)
+## Supervisor continuation — current main `cfd0d2f` (2026-12-26)
 
-Current main is `d8ed76df749d79a56a23d2bd600b14ce4eb81098`. This
+Current main is `cfd0d2f1b8df33448b884917130be3f7e57bde30`. This
 checkpoint supersedes older queue snapshots above. Only terminal checks on
 the current PR head are attributed to an owner branch; skipped, cancelled
 or superseded checks are not treated as live-editor acceptance.
 
-### Newly merged SDK and native-boundary slices
+### Newly merged SDK and catalogue slices
 
 - **#445 typed C++ Graphics client** merged as `d8ed76df749d79a56a23d2bd600b14ce4eb81098`.
   It adds the header-only `kua::graphics_client` facade over the existing
@@ -2629,7 +2629,7 @@ or superseded checks are not treated as live-editor acceptance.
   passed Ubuntu, Windows, macOS and Sway; strict Doxygen
   [#51983119945](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983119945)
   passed. Exact-source and changed-C/C++ formatting jobs were skipped by
-  the workflow path conditions. This is wrapper/ABI validation only, not
+  workflow path conditions. This is wrapper/ABI validation only, not
   proof of authoritative pixel-visible/topmost GAL picking, selection
   mutation, tool dispatch or preview contexts/rendering.
 - **#486 Window text/checkbox C++ facade** merged as
@@ -2647,13 +2647,21 @@ or superseded checks are not treated as live-editor acceptance.
   passed. Post-merge Doxygen [#51983320503](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983320503)
   passed. Exact-source was skipped by design; no C ABI member or native
   host operation was added.
+- **#485 C++ Window/Editor capability catalogue refresh** merged as
+  `cfd0d2f1b8df33448b884917130be3f7e57bde30`. The catalogue now
+  records the merged Window client (including text/checkbox methods) and
+  Editor document/sheet-path facade with their operation-specific results.
+  Its Native [#51983548428](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983548428)
+  passed Ubuntu, Windows, macOS and Sway. Exact-source/formatter jobs
+  were skipped for the documentation-only update. No API or runtime code
+  was added by this catalogue refresh.
 - **#445 CMake test-registry correction** now registers
   `cpp_sdk_core_client` only when `KUA_SMOKE_WITH_WX` is off
   (`CMakeLists.txt`, around lines 179–181). The prior exact-source
   registered-but-unbuilt Core-client failure seen on #201/#463 is
   resolved when those owner branches synchronize to this mainline.
 - **#483/#481/#476** remain merged as recorded above: the typed Window
-  control facade, Editor sheet-path snapshot and Editor document-context
+  controls facade, Editor sheet-path snapshot and Editor document-context
   wrappers do not add active-sheet navigation, a C ABI member or a new
   native runtime operation.
 
@@ -2674,7 +2682,7 @@ or superseded checks are not treated as live-editor acceptance.
   panel example; the later `selection_subscription::handle()` has the
   correct selection example. Scope the test lookup to the
   `selection_subscription` class or otherwise make the declaration
-  match unambiguous. The owner should sync to `d8ed76d` after the
+  match unambiguous. The owner should sync to `cfd0d2f` after the
   current exact-source run is terminal; that sync also picks up the
   #445 CTest registration correction. The current PR diff additionally
   changes `.github/workflows/native-loader.yml`,
@@ -2682,15 +2690,13 @@ or superseded checks are not treated as live-editor acceptance.
   the summary saying those shared surfaces are untouched; update the PR
   scope/coordination record or narrow the diff before acceptance.
 - **#463 overlapping window getter outputs** — current owner head
-  `fff9f7023e195e54da269666d7e50db75b13af0f`, based on current main
+  `fff9f7023e195e54da269666d7e50db75b13af0f`, based on
   `d8ed76d`. Doxygen [#51983780904](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983780904)
-  passed. The previous Native run [#51983780927](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983780927)
-  was cancelled when the branch was updated; the new Native run
-  [#51983861373](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983861373)
-  is active: Ubuntu, macOS and Sway passed, while Windows and the
-  labeled exact-source Eeschema/PCB smoke are still running. No
-  no-write/sentinel acceptance claim is made until that exact head's
-  paired-editor assertions pass.
+  passed. Native [#51983861373](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983861373)
+  is active: Ubuntu, Windows, macOS and Sway passed; the labeled
+  exact-source Eeschema/PCB smoke is still running. No no-write/sentinel
+  acceptance claim is made until that exact head's paired-editor assertions
+  pass.
 - **#201 read-only project net-class snapshots** — owner head
   `9d721b9b790a76e940184549910410b7195e1816`, based on old
   `ac540237`. Its previous Native run [#51978644979](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644979)
@@ -2698,16 +2704,8 @@ or superseded checks are not treated as live-editor acceptance.
   `cpp_sdk_core_client` without building `kua_core_client_test`;
   Doxygen [#51978644988](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644988)
   passed. This target mismatch is corrected in current main by #445;
-  #201 must sync to `d8ed76d` and rerun final-head Native, Doxygen
+  #201 must sync to `cfd0d2f` and rerun final-head Native, Doxygen
   and paired Eeschema/PCB net-class snapshots before acceptance.
-- **#485 C++ Window/Editor catalogue update** remains an open
-  owner-controlled documentation PR at head
-  `c0cf905421b15d5ab5920e207c5db9f9a0ff6b25`, still targeting old
-  base `8b5d0ba`. It now records #486's text/checkbox facade and
-  includes the #445 merge in its branch, but its PR diff therefore still
-  lists merged source/build files until the base is retargeted to current
-  main. Its latest Native run was cancelled after a branch update; do not
-  treat that run as final catalogue validation.
 - **#145 cross-probe highlight** remains open on an older base and owns
   the shared Native loader workflow. It still needs ABI-v1 namespace/build
   repair plus paired bidirectional highlight/clear proof; request
