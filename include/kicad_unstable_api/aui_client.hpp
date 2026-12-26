@@ -24,6 +24,8 @@ namespace kua
 
 /**
  * @brief Interpretation of native AUI operations that may return 1, 0 or -1.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_DockingApi
  */
 enum class aui_operation_result : std::int32_t
 {
@@ -55,6 +57,9 @@ namespace detail
 /**
  * @brief Non-owning convenience client for KUA's native AUI docking table.
  * @ingroup kua_cpp_sdk
+ * @see KUA_DockingApi
+ * @see aui_manager_handle
+ * @see window_handle
  *
  * @details The client borrows the immutable KUA_DockingApi table from a v1
  * KUA_HostApi. The host descriptor and table must outlive the client. An
