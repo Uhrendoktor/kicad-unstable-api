@@ -1,3 +1,5 @@
+@page example_c_schematic_sheet_paths C11 Eeschema sheet-instance path enumerator
+
 # C11 Eeschema sheet-instance path enumerator
 
 This C11 example uses the Editor capability to read the active root schematic
