@@ -149,11 +149,11 @@ void test_multibyte_utf8_byte_counts()
 
 void test_utf8_truncation_never_splits_code_points()
 {
-    const wxString two_byte_value("A\\xC3\\xA9Z");
+    const wxString two_byte_value("A\xC3\xA9Z");
     std::array<char, 3> truncated_two_byte{'#', '#', '#'};
     write_utf8_truncated(two_byte_value, truncated_two_byte.data(),
                          static_cast<std::uint32_t>(truncated_two_byte.size()));
-    check(truncated_two_byte[0] == 'A' && truncated_two_byte[1] == '\\0',
+    check(truncated_two_byte[0] == 'A' && truncated_two_byte[1] == '\0',
           "truncating writer must back off before a partially fitting two-byte code point");
     check(truncated_two_byte[2] == '#', "truncating writer must not overwrite bytes after its terminator");
 
@@ -161,21 +161,21 @@ void test_utf8_truncation_never_splits_code_points()
     check(write_utf8_with_length(two_byte_value, with_length_two_byte.data(),
                                  static_cast<std::uint32_t>(with_length_two_byte.size())) == 4,
           "length writer must report the complete UTF-8 byte count when it backs off a partial code point");
-    check(with_length_two_byte[0] == 'A' && with_length_two_byte[1] == '\\0',
+    check(with_length_two_byte[0] == 'A' && with_length_two_byte[1] == '\0',
           "length writer must copy only complete code points");
 
-    const wxString four_byte_value("\\xF0\\x9F\\x8C\\x8DZ");
+    const wxString four_byte_value("\xF0\x9F\x8C\x8DZ");
     std::array<char, 3> truncated_four_byte{'#', '#', '#'};
     write_utf8_truncated(four_byte_value, truncated_four_byte.data(),
                          static_cast<std::uint32_t>(truncated_four_byte.size()));
-    check(truncated_four_byte[0] == '\\0',
+    check(truncated_four_byte[0] == '\0',
           "truncating writer must omit a four-byte code point that cannot fit completely");
 
     std::array<char, 4> with_length_four_byte{'#', '#', '#', '#'};
     check(write_utf8_with_length(four_byte_value, with_length_four_byte.data(),
                                  static_cast<std::uint32_t>(with_length_four_byte.size())) == 5,
           "length writer must retain the full byte count when no four-byte code point fits");
-    check(with_length_four_byte[0] == '\\0',
+    check(with_length_four_byte[0] == '\0',
           "length writer must not emit a partial four-byte code point");
 }
 
