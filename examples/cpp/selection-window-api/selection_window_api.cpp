@@ -1,4 +1,22 @@
 /**
+ * @page example_cpp_selection_window_api C++ selection and borrowed-window API
+ *
+ * @brief Demonstrate selection mutators and conversion between wxWindow pointers and KUA handles.
+ * 
+ * This C++ extension uses KUA for document-scoped selection state and the
+ * borrowed-window helper for the editor root. It demonstrates the reverse
+ * conversion for an extension-owned child window so the native handle can
+ * be passed back to KUA window operations.
+ * 
+ * Build with the exact wxWidgets compiler and binary runtime exported from
+ * the matching KiCad build. The editor root remains borrowed and is never
+ * deleted by the extension.
+ * 
+ * @see kua::borrowed_wx_window
+ * @see KUA_EditorApi
+ * @see KUA_WindowsApi
+ */
+/**
  * @file selection_window_api.cpp
  * @brief Demonstrate selection mutators and borrowed wxWindow handle conversion.
  */

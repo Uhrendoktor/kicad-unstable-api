@@ -1,4 +1,18 @@
 /**
+ * @page example_c_window_controls C11 native window controls
+ *
+ * @brief Create an editor-parented panel with native text, checkbox and choice controls.
+ * 
+ * The extension creates a panel under the editor window, adds standard
+ * wxWidgets controls through the KUA Windows capability, and reads their
+ * values back as copied UTF-8 data and scalar values.
+ * 
+ * The sample owns its child panel and destroys it during cleanup. It does
+ * not retain or delete the editor root or any borrowed native window.
+ * 
+ * @see KUA_WindowsApi
+ */
+/**
  * @file window_controls.c
  * @brief Demonstrate native window and control operations through KUA's C11 ABI.
  *

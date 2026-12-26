@@ -1,3 +1,16 @@
+/**
+ * @page example_c_schematic_sheet_paths C11 schematic sheet paths
+ *
+ * @brief Enumerate full Eeschema sheet-instance paths beneath the root.
+ * 
+ * The sample reads a current indexed snapshot of the active root schematic's
+ * sheet-instance paths. Repeated instances of a shared screen remain distinct
+ * because returned values contain complete path identity.
+ * 
+ * Indexes are snapshot-local and not durable across hierarchy edits.
+ * 
+ * @see KUA_EditorApi
+ */
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stdint.h>

@@ -1,4 +1,18 @@
 /**
+ * @page example_c_notebook_pages C11 notebook pages
+ *
+ * @brief Create a native notebook and manage its page windows.
+ * 
+ * The extension inserts and appends pages, reads and updates labels and
+ * selection, then demonstrates page detachment and deletion. Page windows
+ * must be direct notebook children.
+ * 
+ * Removing a page preserves its window; deleting a page destroys it and
+ * invalidates the associated KUA handle.
+ * 
+ * @see KUA_WindowsApi
+ */
+/**
  * @file notebook_pages.c
  * @brief Demonstrate native wxNotebook page operations through KUA's C11 ABI.
  *

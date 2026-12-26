@@ -797,34 +797,9 @@ def validate_public_c_declaration_docs(root: Path) -> dict[str, int]:
     return declarations
 
 
-def _markdown_first_column_entries(section: str) -> list[str]:
-    entries: list[str] = []
-    for line in section.splitlines():
-        stripped = line.strip()
-        if not stripped.startswith("|"):
-            continue
-        cells = stripped.strip("|").split("|")
-        if not cells:
-            continue
-        first = cells[0].strip()
-        if first.startswith("`host->") and first.endswith("`"):
-            entries.append(first[1:-1])
-    return entries
-
-
-def _extract_function_index(reference: str) -> list[str]:
-    start_heading = "## Function index"
-    end_heading = "## Structs and enums"
-    start = reference.find(start_heading)
-    end = reference.find(end_heading, start + len(start_heading))
-    if start < 0 or end < 0:
-        raise ApiDocumentationError("API reference is missing the Function index or Structs and enums section")
-    return _markdown_first_column_entries(reference[start:end])
-
-
 def validate_public_api_docs(root: Path) -> int:
+    """Validate all public capability contracts directly from source comments."""
     header = root / "include" / "kicad_unstable_api" / "extension_api.h"
-    reference_path = root / "docs" / "api" / "reference.md"
     operations = _parse_operations(header)
 
     keys = [operation.reference_key for operation in operations]
@@ -835,22 +810,12 @@ def validate_public_api_docs(root: Path) -> int:
     if len(set(keys)) != len(keys):
         raise ApiDocumentationError("Duplicate capability-table operation declaration detected")
 
-    reference = reference_path.read_text(encoding="utf-8")
-    documented = _extract_function_index(reference)
-    if len(documented) != len(set(documented)):
-        raise ApiDocumentationError("API reference function index contains duplicate operation rows")
-    if set(documented) != set(keys):
-        missing = sorted(set(keys) - set(documented))
-        stale = sorted(set(documented) - set(keys))
-        raise ApiDocumentationError(
-            f"API reference/function-index mismatch; missing={missing}, stale={stale}"
-        )
-
-    current_surface = f"**Current surface:** {len(operations)} capability operations"
-    if reference.count(current_surface) != 1:
-        raise ApiDocumentationError(
-            f"API reference must state the current surface exactly once as {current_surface!r}"
-        )
+    # The public header is the sole source of operation documentation.
+    # Doxygen generates the member index from these adjacent Doxygen comments;
+    # there is deliberately no second Markdown signature/member table.
+    for table_type, _ in CAPABILITY_TABLES:
+        if not any(item.table_type == table_type for item in operations):
+            raise ApiDocumentationError(f"{table_type} has no documented operations")
 
     return len(operations)
 
@@ -874,7 +839,7 @@ def main(argv: Iterable[str] | None = None) -> int:
         return 1
 
     print(
-        f"Validated Doxygen parameter/return/example contracts and reference index "
+        f"Validated Doxygen parameter/return/example contracts directly from the public header "
         f"for {count} capability operations across {len(CAPABILITY_TABLES)} tables."
     )
     print(

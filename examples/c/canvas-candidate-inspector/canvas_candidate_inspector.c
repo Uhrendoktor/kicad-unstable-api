@@ -1,3 +1,17 @@
+/**
+ * @page example_c_canvas_candidate_inspector C11 canvas candidate inspector
+ *
+ * @brief Query unique geometric candidates beneath the GAL canvas pointer.
+ * 
+ * The sample subscribes to primary-canvas pointer movement and queries
+ * spatial candidates through the public view API. It displays copied UUID,
+ * class, document, sheet, layer and bounds data for a unique candidate.
+ * 
+ * A geometric candidate is not guaranteed to be visible or pixel-topmost.
+ * The query does not inspect hidden-layer state or KiCad draw priority.
+ * 
+ * @see KUA_GraphicsApi
+ */
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stddef.h>

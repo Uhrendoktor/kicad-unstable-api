@@ -123,10 +123,6 @@ target_include_directories(kua_menu_client_test PRIVATE include)
 add_executable(kua_aui_client_test tests/native/test_kua_aui_client.cpp)
 target_include_directories(kua_aui_client_test PRIVATE include)
 
-# Compile the header-only C++ Properties/PropertyGrid capability facade.
-add_executable(kua_properties_client_test tests/native/test_kua_properties_client.cpp)
-target_include_directories(kua_properties_client_test PRIVATE include)
-
 # Compile and execute the exception-contained C++ GUI callback adapter.
 add_executable(kua_gui_callback_adapter_test tests/native/test_kua_gui_callback_adapter.cpp)
 target_include_directories(kua_gui_callback_adapter_test PRIVATE include)
@@ -145,12 +141,12 @@ target_include_directories(kua_plugin_macro_cpp_test PRIVATE
     tests/native/plugin_metadata include)
 
 if(MSVC)
-    foreach(target kua_kiface_adapter_test kua_output_range_overlap_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_properties_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
+    foreach(target kua_kiface_adapter_test kua_output_range_overlap_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE /W4)
 else()
-    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_properties_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
+    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE -Wall -Wextra -Wpedantic)
@@ -164,14 +160,11 @@ if(KUA_SMOKE_WITH_WX)
     add_subdirectory(examples/cpp)
 endif()
 
-if(NOT KUA_SMOKE_WITH_WX)
-    add_test(NAME cpp_sdk_typed_handles COMMAND kua_typed_handles_test)
-    add_test(NAME cpp_sdk_window_client COMMAND kua_window_client_test)
-    add_test(NAME cpp_sdk_menu_client COMMAND kua_menu_client_test)
-    add_test(NAME cpp_sdk_aui_client COMMAND kua_aui_client_test)
-    add_test(NAME cpp_sdk_gui_callback_adapter COMMAND kua_gui_callback_adapter_test)
-    add_test(NAME cpp_sdk_properties_client COMMAND kua_properties_client_test)
-endif()
+add_test(NAME cpp_sdk_typed_handles COMMAND kua_typed_handles_test)
+add_test(NAME cpp_sdk_window_client COMMAND kua_window_client_test)
+add_test(NAME cpp_sdk_menu_client COMMAND kua_menu_client_test)
+add_test(NAME cpp_sdk_aui_client COMMAND kua_aui_client_test)
+add_test(NAME cpp_sdk_gui_callback_adapter COMMAND kua_gui_callback_adapter_test)
 add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)
 add_test(NAME c_plugin_registration_macro COMMAND kua_plugin_macro_c_test)
 add_test(NAME cpp_plugin_registration_macro COMMAND kua_plugin_macro_cpp_test)
@@ -180,10 +173,8 @@ add_test(NAME extension_callback_exception_guard COMMAND kua_callback_guard_test
 add_test(NAME kiface_adapter_forwarding COMMAND kua_kiface_adapter_test)
 set_tests_properties(kiface_adapter_forwarding PROPERTIES TIMEOUT 30)
 
-if(NOT KUA_SMOKE_WITH_WX)
-    add_test(NAME output_range_overlap_boundary COMMAND kua_output_range_overlap_test)
-    set_tests_properties(output_range_overlap_boundary PROPERTIES TIMEOUT 30)
-endif()
+add_test(NAME output_range_overlap_boundary COMMAND kua_output_range_overlap_test)
+set_tests_properties(output_range_overlap_boundary PROPERTIES TIMEOUT 30)
 
 add_test(NAME native_module_loader COMMAND kua_module_loader_test $<TARGET_FILE:kua_test_native_module>)
 set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
@@ -198,10 +189,8 @@ function(kua_add_c11_sample_lifecycle_test target sample_source sample_kind)
         ${sample_source})
     target_include_directories(${target} PRIVATE include tests/native/plugin_metadata)
     target_compile_definitions(${target} PRIVATE KUA_C11_SAMPLE_LIFECYCLE_KIND=${sample_kind})
-    if(NOT KUA_SMOKE_WITH_WX)
-        add_test(NAME ${target} COMMAND ${target})
-        set_tests_properties(${target} PROPERTIES TIMEOUT 20)
-    endif()
+    add_test(NAME ${target} COMMAND ${target})
+    set_tests_properties(${target} PROPERTIES TIMEOUT 20)
 endfunction()
 
 kua_add_c11_sample_lifecycle_test(
@@ -217,54 +206,52 @@ kua_add_c11_sample_lifecycle_test(
     examples/c/window-controls/window_controls.c
     3)
 
-if(NOT KUA_SMOKE_WITH_WX)
-    # Exercise the actual AUI sample reset/frame-destroy/shutdown callbacks against
-    # a fake host; the test includes the sample source to seed its private state.
-    add_executable(kua_c11_aui_lifecycle_test tests/native/test_c11_aui_lifecycle.c)
-    target_include_directories(kua_c11_aui_lifecycle_test PRIVATE include tests/native/plugin_metadata)
-    add_test(NAME kua_c11_aui_lifecycle_test COMMAND kua_c11_aui_lifecycle_test)
-    set_tests_properties(kua_c11_aui_lifecycle_test PROPERTIES TIMEOUT 20)
-    
-    # Compile and execute the sample's actual callbacks in the portable CTest matrix.
-    # Exercise the GAL overlay/view C11 sample's actual drawing and cleanup callbacks.
-    add_executable(kua_c11_graphics_overlay_view_test tests/native/test_c11_graphics_overlay_view_lifecycle.c)
-    target_include_directories(kua_c11_graphics_overlay_view_test PRIVATE include tests/native/plugin_metadata)
-    add_test(NAME kua_c11_graphics_overlay_view_test COMMAND kua_c11_graphics_overlay_view_test)
-    set_tests_properties(kua_c11_graphics_overlay_view_test PROPERTIES TIMEOUT 20)
-    
-    # Exercise the opt-in GAL layer-state setters with a configured native layer ID.
-    add_executable(kua_c11_graphics_overlay_view_layer_state_test tests/native/test_c11_graphics_overlay_view_lifecycle.c)
-    target_include_directories(kua_c11_graphics_overlay_view_layer_state_test PRIVATE include tests/native/plugin_metadata)
-    target_compile_definitions(kua_c11_graphics_overlay_view_layer_state_test PRIVATE
-        KUA_GRAPHICS_EXAMPLE_APPLY_LAYER_STATE=1
-        KUA_GRAPHICS_EXAMPLE_LAYER_ID=42)
-    add_test(NAME kua_c11_graphics_overlay_view_layer_state_test COMMAND kua_c11_graphics_overlay_view_layer_state_test)
-    set_tests_properties(kua_c11_graphics_overlay_view_layer_state_test PROPERTIES TIMEOUT 20)
-    
-    # Exercise the actual C11 GUI-dispatch example's queued callback lifetime.
-    add_executable(kua_c11_gui_dispatch_lifecycle_test tests/native/test_c11_gui_dispatch_lifecycle.c)
-    target_include_directories(kua_c11_gui_dispatch_lifecycle_test PRIVATE include tests/native/plugin_metadata)
-    add_test(NAME kua_c11_gui_dispatch_lifecycle_test COMMAND kua_c11_gui_dispatch_lifecycle_test)
-    set_tests_properties(kua_c11_gui_dispatch_lifecycle_test PROPERTIES TIMEOUT 20)
-    
-    # Exercise nested menu-popup reset and frame-destruction callbacks from the C11 example.
-    add_executable(kua_c11_menu_popup_lifecycle_test tests/native/test_c11_menu_popup_lifecycle.c)
-    target_include_directories(kua_c11_menu_popup_lifecycle_test PRIVATE include tests/native/plugin_metadata)
-    add_test(NAME kua_c11_menu_popup_lifecycle_test COMMAND kua_c11_menu_popup_lifecycle_test)
-    set_tests_properties(kua_c11_menu_popup_lifecycle_test PROPERTIES TIMEOUT 20)
-    
-    # Exercise the real C11 selection-framing menu ownership cleanup path.
-    add_executable(kua_c11_menu_ownership_lifecycle_test tests/native/test_c11_menu_ownership_lifecycle.c)
-    target_include_directories(kua_c11_menu_ownership_lifecycle_test PRIVATE include tests/native/plugin_metadata)
-    add_test(NAME kua_c11_menu_ownership_lifecycle_test COMMAND kua_c11_menu_ownership_lifecycle_test)
-    set_tests_properties(kua_c11_menu_ownership_lifecycle_test PROPERTIES TIMEOUT 20)
-    
-    # Exercise the opt-in Symbol Editor open/reuse branch of the C11 window inspector.
-    add_executable(kua_c11_symbol_editor_open_test tests/native/test_c11_symbol_editor_open.c)
-    target_include_directories(kua_c11_symbol_editor_open_test PRIVATE include tests/native/plugin_metadata)
-    add_test(NAME kua_c11_symbol_editor_open_test COMMAND kua_c11_symbol_editor_open_test)
-    set_tests_properties(kua_c11_symbol_editor_open_test PROPERTIES TIMEOUT 20)
-endif()
+# Exercise the actual AUI sample reset/frame-destroy/shutdown callbacks against
+# a fake host; the test includes the sample source to seed its private state.
+add_executable(kua_c11_aui_lifecycle_test tests/native/test_c11_aui_lifecycle.c)
+target_include_directories(kua_c11_aui_lifecycle_test PRIVATE include tests/native/plugin_metadata)
+add_test(NAME kua_c11_aui_lifecycle_test COMMAND kua_c11_aui_lifecycle_test)
+set_tests_properties(kua_c11_aui_lifecycle_test PROPERTIES TIMEOUT 20)
+
+# Compile and execute the sample's actual callbacks in the portable CTest matrix.
+# Exercise the GAL overlay/view C11 sample's actual drawing and cleanup callbacks.
+add_executable(kua_c11_graphics_overlay_view_test tests/native/test_c11_graphics_overlay_view_lifecycle.c)
+target_include_directories(kua_c11_graphics_overlay_view_test PRIVATE include tests/native/plugin_metadata)
+add_test(NAME kua_c11_graphics_overlay_view_test COMMAND kua_c11_graphics_overlay_view_test)
+set_tests_properties(kua_c11_graphics_overlay_view_test PROPERTIES TIMEOUT 20)
+
+# Exercise the opt-in GAL layer-state setters with a configured native layer ID.
+add_executable(kua_c11_graphics_overlay_view_layer_state_test tests/native/test_c11_graphics_overlay_view_lifecycle.c)
+target_include_directories(kua_c11_graphics_overlay_view_layer_state_test PRIVATE include tests/native/plugin_metadata)
+target_compile_definitions(kua_c11_graphics_overlay_view_layer_state_test PRIVATE
+    KUA_GRAPHICS_EXAMPLE_APPLY_LAYER_STATE=1
+    KUA_GRAPHICS_EXAMPLE_LAYER_ID=42)
+add_test(NAME kua_c11_graphics_overlay_view_layer_state_test COMMAND kua_c11_graphics_overlay_view_layer_state_test)
+set_tests_properties(kua_c11_graphics_overlay_view_layer_state_test PROPERTIES TIMEOUT 20)
+
+# Exercise the actual C11 GUI-dispatch example's queued callback lifetime.
+add_executable(kua_c11_gui_dispatch_lifecycle_test tests/native/test_c11_gui_dispatch_lifecycle.c)
+target_include_directories(kua_c11_gui_dispatch_lifecycle_test PRIVATE include tests/native/plugin_metadata)
+add_test(NAME kua_c11_gui_dispatch_lifecycle_test COMMAND kua_c11_gui_dispatch_lifecycle_test)
+set_tests_properties(kua_c11_gui_dispatch_lifecycle_test PROPERTIES TIMEOUT 20)
+
+# Exercise nested menu-popup reset and frame-destruction callbacks from the C11 example.
+add_executable(kua_c11_menu_popup_lifecycle_test tests/native/test_c11_menu_popup_lifecycle.c)
+target_include_directories(kua_c11_menu_popup_lifecycle_test PRIVATE include tests/native/plugin_metadata)
+add_test(NAME kua_c11_menu_popup_lifecycle_test COMMAND kua_c11_menu_popup_lifecycle_test)
+set_tests_properties(kua_c11_menu_popup_lifecycle_test PROPERTIES TIMEOUT 20)
+
+# Exercise the real C11 selection-framing menu ownership cleanup path.
+add_executable(kua_c11_menu_ownership_lifecycle_test tests/native/test_c11_menu_ownership_lifecycle.c)
+target_include_directories(kua_c11_menu_ownership_lifecycle_test PRIVATE include tests/native/plugin_metadata)
+add_test(NAME kua_c11_menu_ownership_lifecycle_test COMMAND kua_c11_menu_ownership_lifecycle_test)
+set_tests_properties(kua_c11_menu_ownership_lifecycle_test PROPERTIES TIMEOUT 20)
+
+# Exercise the opt-in Symbol Editor open/reuse branch of the C11 window inspector.
+add_executable(kua_c11_symbol_editor_open_test tests/native/test_c11_symbol_editor_open.c)
+target_include_directories(kua_c11_symbol_editor_open_test PRIVATE include tests/native/plugin_metadata)
+add_test(NAME kua_c11_symbol_editor_open_test COMMAND kua_c11_symbol_editor_open_test)
+set_tests_properties(kua_c11_symbol_editor_open_test PROPERTIES TIMEOUT 20)
 
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.

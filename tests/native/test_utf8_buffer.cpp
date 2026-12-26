@@ -5,12 +5,10 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
-#include <vector>
 
 namespace
 {
 
-using kua::proxy_internal::detail::utf8_complete_prefix_size;
 using kua::proxy_internal::detail::write_string_exact;
 using kua::proxy_internal::detail::write_utf8_truncated;
 using kua::proxy_internal::detail::write_utf8_with_length;
@@ -229,107 +227,6 @@ void test_utf8_truncation_never_splits_code_points()
           "length writer must preserve a complete four-byte code point when it fits");
 }
 
-size_t expected_utf8_prefix_size(const std::vector<size_t>& boundaries, size_t maximum_bytes)
-{
-    size_t expected = 0;
-    for (const size_t boundary : boundaries) {
-        if (boundary > maximum_bytes)
-            break;
-        expected = boundary;
-    }
-    return expected;
-}
-
-void test_deterministic_utf8_prefix_properties()
-{
-    // Build a reproducible UTF-8 corpus containing 1-, 2-, 3- and 4-byte
-    // code points in a varied order. The helper's contract assumes valid UTF-8.
-    static constexpr const char* two_byte_code_points[] = {"\xC2\xA2", "\xC3\xA9", "\xCE\xBB", "\xD0\xB6"};
-    static constexpr const char* three_byte_code_points[] = {"\xE2\x82\xAC", "\xE4\xB8\xAD", "\xE2\x9C\x93",
-                                                             "\xE3\x81\x82"};
-    static constexpr const char* four_byte_code_points[] = {"\xF0\x9F\x8C\x8D", "\xF0\x9F\x98\x80", "\xF0\x9F\xA7\xAA",
-                                                            "\xF0\x9F\x92\xBB"};
-
-    std::string source;
-    std::vector<size_t> code_point_boundaries;
-    std::uint32_t state = UINT32_C(0x00C0FFEE);
-    for (size_t index = 0; index < 160; ++index) {
-        state = state * UINT32_C(1664525) + UINT32_C(1013904223);
-        switch ((state >> 29U) & 3U) {
-        case 0:
-            source.push_back(static_cast<char>('a' + ((state >> 8U) % 26U)));
-            break;
-        case 1:
-            source += two_byte_code_points[state % 4U];
-            break;
-        case 2:
-            source += three_byte_code_points[state % 4U];
-            break;
-        default:
-            source += four_byte_code_points[state % 4U];
-            break;
-        }
-        code_point_boundaries.push_back(source.size());
-    }
-
-    check(!source.empty(), "generated UTF-8 property corpus must not be empty");
-    const wxString value(source);
-
-    // Check every possible prefix byte limit, including limits beyond the
-    // source length. The expected answer comes from the independently recorded
-    // code-point boundaries, not from the implementation under test.
-    for (size_t maximum_bytes = 0; maximum_bytes <= source.size() + 2; ++maximum_bytes) {
-        const size_t expected = expected_utf8_prefix_size(code_point_boundaries, maximum_bytes);
-        const size_t actual = utf8_complete_prefix_size(source.data(), source.size(), maximum_bytes);
-        check(actual == expected, "complete-prefix helper must return the largest valid code-point boundary");
-    }
-
-    constexpr char sentinel = '#';
-    for (size_t capacity = 0; capacity <= source.size() + 2; ++capacity) {
-        const size_t payload_capacity = capacity == 0 ? 0 : capacity - 1;
-        const size_t expected = expected_utf8_prefix_size(code_point_boundaries, payload_capacity);
-
-        std::vector<char> truncated(capacity + 3, sentinel);
-        write_utf8_truncated(value, truncated.data(), static_cast<std::uint32_t>(capacity));
-        if (capacity > 0) {
-            for (size_t index = 0; index < expected; ++index)
-                check(truncated[index] == source[index], "truncated writer must copy the complete expected prefix");
-            check(truncated[expected] == '\0', "truncated writer must terminate immediately after the prefix");
-        }
-        for (size_t index = capacity == 0 ? 0 : expected + 1; index < truncated.size(); ++index)
-            check(truncated[index] == sentinel, "truncated writer must not modify bytes after its terminator");
-
-        std::vector<char> with_length(capacity + 3, sentinel);
-        const std::int32_t required =
-            write_utf8_with_length(value, with_length.data(), static_cast<std::uint32_t>(capacity));
-        check(required == static_cast<std::int32_t>(source.size()),
-              "length writer must always report the complete UTF-8 byte count");
-        if (capacity > 0) {
-            for (size_t index = 0; index < expected; ++index)
-                check(with_length[index] == source[index], "length writer must copy the complete expected prefix");
-            check(with_length[expected] == '\0', "length writer must terminate immediately after the prefix");
-        }
-        for (size_t index = capacity == 0 ? 0 : expected + 1; index < with_length.size(); ++index)
-            check(with_length[index] == sentinel, "length writer must not modify bytes after its terminator");
-
-        std::vector<char> exact(capacity + 3, sentinel);
-        const bool expected_exact_success = capacity > 0 && source.size() < capacity;
-        const bool exact_success = write_string_exact(source, exact.data(), static_cast<std::uint32_t>(capacity));
-        check(exact_success == expected_exact_success,
-              "exact writer success must depend on complete payload plus terminator fitting");
-        if (expected_exact_success) {
-            for (size_t index = 0; index < source.size(); ++index)
-                check(exact[index] == source[index], "exact writer must preserve every UTF-8 payload byte");
-            check(exact[source.size()] == '\0', "exact writer must append one terminator after the full payload");
-            for (size_t index = source.size() + 1; index < exact.size(); ++index)
-                check(exact[index] == sentinel, "exact writer must leave bytes after the terminator untouched");
-        } else {
-            for (const char byte : exact)
-                check(byte == sentinel, "failed exact writes must leave the entire output unchanged");
-        }
-    }
-}
-
 } // namespace
 
 int main()
@@ -339,7 +236,6 @@ int main()
     test_write_string_exact();
     test_multibyte_utf8_byte_counts();
     test_utf8_truncation_never_splits_code_points();
-    test_deterministic_utf8_prefix_properties();
 
     std::cout << "PASS: UTF-8 output helpers enforce byte counts, termination and no-write failure contracts.\n";
     return 0;

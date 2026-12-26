@@ -1,3 +1,17 @@
+/**
+ * @page example_c_window_hierarchy_inspector C11 window hierarchy inspector
+ *
+ * @brief Inspect editor top-level windows and their direct child windows.
+ * 
+ * The extension enumerates copied native class names, handles and geometry
+ * for the editor window hierarchy. It uses bounded output arrays and
+ * GUI-thread-only operations.
+ * 
+ * The inspector is read-only. It does not modify, own or retain native
+ * wxWindow pointers; handles are used only while their owners remain alive.
+ * 
+ * @see KUA_WindowsApi
+ */
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stdint.h>
