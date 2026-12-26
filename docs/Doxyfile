@@ -17,6 +17,7 @@ INPUT                  = docs/index.md \
                          docs/api/menu-client.md \
                          docs/api/window-client.md \
                          docs/api/aui-client.md \
+                         docs/api/graphics-client.md \
                          docs/api/gui-callback-adapter.md \
                          docs/api/python-plugin-bootstrap.md \
                          docs/platform-loader.md \
@@ -30,7 +31,8 @@ INPUT                  = docs/index.md \
                          include/kicad_unstable_api/window_client.hpp \
                          include/kicad_unstable_api/menu_client.hpp \
                          include/kicad_unstable_api/aui_client.hpp \
-                         include/kicad_unstable_api/gui_callback_adapter.hpp \\
+                         include/kicad_unstable_api/graphics_client.hpp \
+                         include/kicad_unstable_api/gui_callback_adapter.hpp \
                          include/kicad_unstable_api/canvas_client.hpp
 INPUT_ENCODING         = UTF-8
 FILE_PATTERNS          = *.h *.hpp *.md
