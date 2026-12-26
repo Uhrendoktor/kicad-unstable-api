@@ -37,9 +37,9 @@ This client does not implement native item selection, tool-manager dispatch, pre
 kua::graphics_client graphics(host);
 auto overlay = graphics.create_overlay(editor_frame);
 if (overlay) {
-    graphics.set_style(*overlay, rgba_color{0.1, 0.6, 1.0, 1.0}, rgba_color{0.1, 0.6, 1.0, 0.2}, 2.0, true, true);
-    graphics.circle(*overlay, world_point{0.0, 0.0}, 1000000.0);
-    const auto cursor = graphics.view_to_world(editor_frame, screen_point{mouse_x, mouse_y});
+    graphics.set_style(*overlay, kua::rgba_color{0.1, 0.6, 1.0, 1.0}, kua::rgba_color{0.1, 0.6, 1.0, 0.2}, 2.0, true, true);
+    graphics.circle(*overlay, kua::world_point{0.0, 0.0}, 1000000.0);
+    const auto cursor = graphics.view_to_world(editor_frame, kua::screen_point{mouse_x, mouse_y});
     graphics.refresh(editor_frame);
     graphics.destroy_overlay(*overlay);
 }
