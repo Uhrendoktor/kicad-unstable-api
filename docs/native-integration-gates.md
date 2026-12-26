@@ -1230,9 +1230,10 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   passed the Sway lane; desktop adapter jobs were skipped by the documentation
   path filters. Its post-merge main run
   [#51935903433](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51935903433)
-  had Ubuntu, macOS and Sway pass; Windows was being retried after a cancelled
-  attempt when this snapshot was prepared. PR #396 then advanced main to
-  `a1dcc90`; its separate immediate post-merge run was cancelled as noted above.
+  completed the Windows retry successfully; Ubuntu, Windows, macOS and Sway
+  are all green. Only the optional merged-branch cleanup job was cancelled.
+  PR #396 then advanced main to `a1dcc90`; its separate immediate post-merge
+  run was cancelled as noted above.
 - Current owner-controlled implementation-branch divergence against exact
   main `a1dcc9017a37bf573a0b5d43bf4cf8133de74980` is:
 
