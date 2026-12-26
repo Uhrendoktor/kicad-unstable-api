@@ -3,6 +3,7 @@
 PROJECT_NAME           = "KiCad Unstable API"
 PROJECT_NUMBER         = "1"
 OUTPUT_DIRECTORY       = build/public-api-doxygen
+EXAMPLE_PATH           = examples
 INPUT                  = include/kicad_unstable_api/extension_api.h \
                          include/kicad_unstable_api/kua.hpp \
                          include/kicad_unstable_api/plugin_metadata.h
