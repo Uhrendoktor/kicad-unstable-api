@@ -158,6 +158,7 @@ class borrowed_wx_window final
  * @endcode
  *
  * @example examples/cpp/selection_subscription_extension.cpp
+ * @see KUA_EditorApi
  * @see examples/cpp/selection_subscription_extension.cpp
  */
 class selection_subscription final
