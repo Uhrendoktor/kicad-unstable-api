@@ -35,7 +35,7 @@ class CppTypedHandleDocumentationTests(unittest.TestCase):
             "using property_grid_event_binding_token = opaque_handle<detail::property_grid_event_binding_token_tag>;\n"
             "/**\n"
             " * @brief An extra alias inserted by the declaration inventory regression test.\n"
-            " * @see docs/api/typed-handles.md\n"
+            " * @see kua_typed_handles\n"
             " */\n"
             "using document_handle = opaque_handle<detail::window_handle_tag>;",
             1,
@@ -55,7 +55,7 @@ class CppTypedHandleDocumentationTests(unittest.TestCase):
     def test_public_alias_requires_immediately_preceding_documentation(self) -> None:
         source = self.source.replace(
             "/** @brief Handle identifying a host-tracked wxWindow, including editor-owned parents.\n"
-            " * @see docs/api/typed-handles.md\n"
+            " * @see kua_typed_handles\n"
             " */\n",
             "",
             1,
@@ -86,15 +86,15 @@ class CppTypedHandleDocumentationTests(unittest.TestCase):
         with self.assertRaisesRegex(ApiDocumentationError, "expected one non-empty @return"):
             validate_typed_handle_source(source, ROOT)
 
-    def test_every_handle_declaration_links_to_the_contract_document(self) -> None:
+    def test_every_handle_declaration_links_to_the_source_contract_page(self) -> None:
         source = self.source.replace(
-            " * @see docs/api/typed-handles.md\n */\nusing selection_observer_token",
+            " * @see kua_typed_handles\n */\nusing selection_observer_token",
             " */\nusing selection_observer_token",
             1,
         )
         with self.assertRaisesRegex(
             ApiDocumentationError,
-            "selection_observer_token: missing canonical contract reference",
+            "selection_observer_token: missing canonical source contract page",
         ):
             validate_typed_handle_source(source, ROOT)
 

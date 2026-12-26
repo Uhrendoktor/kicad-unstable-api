@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROPOSAL = ROOT / "docs" / "native-tool-dispatch-proposal.md"
+PROPOSAL = ROOT / "docs" / "native-integration-boundaries.md"
 
 
 class NativeToolDispatchProposalTests(unittest.TestCase):

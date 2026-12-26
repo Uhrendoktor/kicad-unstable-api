@@ -1,3 +1,31 @@
+/**
+ * @page kua_validation_scope Validation and compatibility boundary
+ *
+ * @brief Distinguish portable loader tests from exact-source KiCad validation.
+ *
+ * Portable CI validates the fixed-layout public C ABI, KIFACE forwarding
+ * adapter, module-loading helpers and Python installer transaction on the
+ * configured Linux, Windows and macOS runners. Those tests do not compile
+ * or load the complete production proxy in every platform's KiCad install.
+ *
+ * The production proxy and native API require the exact matching KiCad
+ * source/build and wxWidgets runtime. Live-editor validation must exercise
+ * the primary Eeschema and PCB Editor frames, native API calls, diagnostics
+ * and graceful shutdown against a disposable installation.
+ *
+ * KIFACE, KiCad C++ object layouts and wxWidgets internals are not stable ABIs.
+ * A successful portable ABI build is not evidence of cross-version C++
+ * compatibility. The host build tag is provenance metadata, not an independent
+ * runtime compatibility check.
+ *
+ * Pixel-level GAL rendering, complete native input pass-through, authoritative
+ * visible/topmost item picking and platform signing/production deployment
+ * remain separate acceptance gates. A declaration or example is not proof
+ * that a capability is implemented or validated.
+ *
+ * @see KUA_HostApi
+ * @see kua_platform_loader
+ */
 #include "kiface_adapter.h"
 #include "callback_guard.h"
 #include "module_loader.h"
