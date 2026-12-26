@@ -1,6 +1,6 @@
 # Doxygen configuration for the KUA Rustdoc-style API reference.
 # API signatures and member contracts are read directly from the public headers.
-# All user-facing documentation is authored in Doxygen comments beside source declarations.
+# All user-facing documentation is authored in Doxygen comments beside declarations and examples.
 
 PROJECT_NAME           = "KiCad Unstable API"
 PROJECT_BRIEF          = "Native extension API for KiCad"
@@ -19,10 +19,9 @@ RECURSIVE              = YES
 EXAMPLE_PATH           = .
 EXAMPLE_RECURSIVE      = YES
 EXAMPLE_PATTERNS       = *.c *.cpp *.h *.hpp
-USE_MDFILE_AS_MAINPAGE =
 LAYOUT_FILE            = docs/DoxygenLayout.xml
 
-# Generate one coherent HTML site: API declarations, class/type indexes, and guides.
+# Generate one coherent HTML site directly from source comments and buildable examples.
 GENERATE_HTML          = YES
 HTML_OUTPUT            = html
 GENERATE_XML           = YES
