@@ -120,9 +120,9 @@ they do not imply that adjacent unimplemented capabilities are available.
 
 | Example | Demonstrated API path | Explicit non-goals |
 |---|---|---|
-| [selection-identity-inspector](../examples/c/selection-identity-inspector/README.md) | Coalesced selection snapshots; copied item UUID/class, root document UUID, active sheet-instance path and selected-item bounds | Not a stream of every TOOL_MANAGER selection message; no whole-document enumeration, selection mutation, sheet switching or native action dispatch |
-| [canvas-candidate-inspector](../examples/c/canvas-candidate-inspector/README.md) | Native canvas pointer-move subscription followed by unique geometric-candidate query | Not authoritative pixel-visible/topmost picking; does not consume input, change selection or dispatch native tools |
-| [selection-framing](../examples/c/selection-framing/README.md) | Native menu callback reads selected-item identity and calls `ui_document_focus_items` for 1–256 items in one document/sheet | Changes only the active view; no selection/document mutation, sheet switching or independent preview context |
+| [selection-identity-inspector](../examples/c/selection-identity-inspector/selection_identity_inspector.c) | Coalesced selection snapshots; copied item UUID/class, root document UUID, active sheet-instance path and selected-item bounds | Not a stream of every TOOL_MANAGER selection message; no whole-document enumeration, selection mutation, sheet switching or native action dispatch |
+| [canvas-candidate-inspector](../examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c) | Native canvas pointer-move subscription followed by unique geometric-candidate query | Not authoritative pixel-visible/topmost picking; does not consume input, change selection or dispatch native tools |
+| [selection-framing](../examples/c/selection-framing/selection_framing.c) | Native menu callback reads selected-item identity and calls `ui_document_focus_items` for 1–256 items in one document/sheet | Changes only the active view; no selection/document mutation, sheet switching or independent preview context |
 
 The selection-framing sample verifies selection identity/count after the focus
 operation. Its API contract promises no document-modified or undo-state change;
@@ -306,7 +306,7 @@ Typed action execution, toolbar discovery/mutation and native command
 handoff remain deferred until a KiCad-owned dispatch bridge is available. Do not call hidden
 ACTION_MANAGER methods or implement a competing KUA action/hotkey framework.
 
-A buildable C11 example is available at [action-inventory](../examples/c/action-inventory/README.md).
+A buildable C11 example is available at [action-inventory](../examples/c/action-inventory/action_inventory.c).
 It logs a bounded sample of copied descriptors in each primary editor and deliberately does not
 execute actions, mutate toolbars or retain native action pointers.
 
@@ -347,7 +347,7 @@ callbacks for that window, because a member-owned manager may already have been 
 `wxEVT_DESTROY` is emitted. Plugins create their own wxPanel/window, add it to the existing manager
 and choose pane settings. Never call UnInit on KiCad's manager.
 
-The buildable [C11 AUI pane profile example](../examples/c/aui-pane-profile/README.md) exercises these operations using opaque KUA handles and copied pane values. Its perspective round-trip saves and reloads state immediately on the same manager; it is not a persisted workspace format. The sample owns its child panels but borrows the frame's manager and never calls `UnInit`. On normal editor reset it detaches and destroys both owned panes while KUA UI calls remain enabled; a root-frame `DESTROYING` callback only invalidates local state, and final extension shutdown performs local bookkeeping only because normal GUI callbacks have already been disabled.
+The buildable [C11 AUI pane profile example](../examples/c/aui-pane-profile/aui_pane_profile.c) exercises these operations using opaque KUA handles and copied pane values. Its perspective round-trip saves and reloads state immediately on the same manager; it is not a persisted workspace format. The sample owns its child panels but borrows the frame's manager and never calls `UnInit`. On normal editor reset it detaches and destroys both owned panes while KUA UI calls remain enabled; a root-frame `DESTROYING` callback only invalidates local state, and final extension shutdown performs local bookkeeping only because normal GUI callbacks have already been disabled.
 
 ## 7. Existing Properties panel and property-grid operations
 
@@ -417,7 +417,7 @@ Expose KiCad accessors through typed requests and opaque handles.
 ### Symbol Editor lifecycle
 
 **Partially implemented:** KUA emits `KUA_EDITOR_SYMBOL_EDITOR` for the native `FRAME_SCH_SYMBOL_EDITOR` KIWAY player, registers its top-level window as an independent opaque UI root, and permits generic window/class/top-level enumeration and lifecycle observation. The append-only `ui_symbol_editor_open(eeschema_frame)` host operation now opens or activates that project's native player, returns its stable root handle, and reuses the same handle on repeated calls. It is GUI-thread-only and rejects PCB, stale, child-window and foreign handles. The primary Eeschema/PCB document, selection and GAL accessors remain restricted to their actual primary `EDA_DRAW_FRAME` roots.
-The buildable [C11 window hierarchy inspector](../examples/c/window-hierarchy-inspector/README.md) provides an opt-in `KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR=ON` path that calls `ui_symbol_editor_open` and inspects the returned opaque window root. It demonstrates player open/reuse only; it does not load or edit a library symbol.
+The buildable [C11 window hierarchy inspector](../examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c) provides an opt-in `KUA_WINDOW_HIERARCHY_OPEN_SYMBOL_EDITOR=ON` path that calls `ui_symbol_editor_open` and inspects the returned opaque window root. It demonstrates player open/reuse only; it does not load or edit a library symbol.
 
 Still open: a KUA in-process route to the existing `API_HANDLER_SYMBOL` commands (`OpenLibraryItem`, `SaveDocument`, `SaveCopyOfDocument`, `RevertDocument`), confirmation of the current loaded `LIB_ID`, document-changed/saved notifications and project-switch isolation tests. The latest source audit [PR #337](https://github.com/Uhrendoktor/kicad-unstable-api/pull/337) compared KiCad master `e3efa3e` to `b720909` (11 commits / 23 paths). Although `eeschema.cpp` changed, `IFACE::HandleApiRequest()` remained byte-identical: the KIFACE in-process hook still targets the primary `FRAME_SCH` / `m_openHandler`, not `FRAME_SCH_SYMBOL_EDITOR` or `m_openSymbolHandler`. The typed `API_HANDLER_SYMBOL` still sits on the process-wide socket API server, and `OpenLibraryItem` has no target-player identity. A KiCad-owned in-process service must accept the live Symbol Editor player identity, marshal to its GUI thread and return copied results. This is source-only re-verification; no KUA load/save capability or live-editor acceptance is added. Do not call hidden `SYMBOL_EDIT_FRAME` methods.
 
@@ -466,7 +466,7 @@ Remaining editor/document work:
   item UUID in the matching PCB board or on the exact full Eeschema sheet-instance path beneath the active root
   schematic. The path need not be the currently displayed sheet; separate instance paths remain addressable even
   when they share one `SCH_SCREEN`. The call supports a length query and bounded truncation, rejects malformed or
-  non-existent paths, and returns no native pointer. The buildable [C11 selection identity inspector](../examples/c/selection-identity-inspector/README.md)
+  non-existent paths, and returns no native pointer. The buildable [C11 selection identity inspector](../examples/c/selection-identity-inspector/selection_identity_inspector.c)
   demonstrates the item-class lookup using the copied document UUID, full sheet path and item UUID, then compares it
   with the class from the selection snapshot. `ui_document_get_item_bounds(frame, document_uuid, sheet_path,
   item_uuid, has_bounds, left, top, right, bottom)` independently copies the item's native `BOX2I` bounds in
@@ -554,7 +554,7 @@ Expose existing EDA_DRAW_PANEL_GAL, VIEW and VIEW_OVERLAY:
 - `View.SetLayerVisible/SetLayerDisplayOnly`
 - `Canvas.SubscribeInput/UnsubscribeInput(frame, callback, user_data)` — opt in to pointer enter/leave/move, mouse buttons/double-click/wheel and key down/up/char events on the native canvas subtree.
 
-The buildable [C11 GAL overlay and view example](../examples/c/graphics-overlay-view/README.md) exercises transient overlay creation/cleanup, drawing primitives, coordinate transforms and camera/viewport reads plus fit/restore. Layer visibility/display-only setters are opt-in because the API has no getter to snapshot and restore arbitrary existing layer state. The example is not an authoritative pixel-visible/topmost item hit-test; that boundary remains separate below.
+The buildable [C11 GAL overlay and view example](../examples/c/graphics-overlay-view/graphics_overlay_view.c) exercises transient overlay creation/cleanup, drawing primitives, coordinate transforms and camera/viewport reads plus fit/restore. Layer visibility/display-only setters are opt-in because the API has no getter to snapshot and restore arbitrary existing layer state. The example is not an authoritative pixel-visible/topmost item hit-test; that boundary remains separate below.
 
 KUA overlay geometry uses KiCad internal units (IU). The `ui_view_to_world` and
 `ui_view_to_screen` calls convert between screen-space pixels and world-space IU using the
