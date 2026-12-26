@@ -54,7 +54,7 @@ struct property_read_result
 
 namespace detail
 {
-[[nodiscard]] inline property_operation_result map_property_operation_result(std::int32_t result) noexcept
+[[nodiscard]] inline property_operation_result map_typed_property_result(std::int32_t result) noexcept
 {
     switch (result) {
     case 1:
@@ -64,6 +64,11 @@ namespace detail
     default:
         return property_operation_result::error;
     }
+}
+
+[[nodiscard]] inline property_operation_result map_success_or_error(std::int32_t result) noexcept
+{
+    return result == 1 ? property_operation_result::applied : property_operation_result::error;
 }
 } // namespace detail
 
@@ -141,7 +146,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_append_string || !grid || !label || !name || !value)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(
+        return detail::map_success_or_error(
             m_properties->ui_property_grid_append_string(grid.value(), label, name, value));
     }
 
@@ -152,7 +157,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_append_bool || !grid || !label || !name)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(
+        return detail::map_success_or_error(
             m_properties->ui_property_grid_append_bool(grid.value(), label, name, value ? 1 : 0));
     }
 
@@ -163,7 +168,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_append_int || !grid || !label || !name)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(
+        return detail::map_success_or_error(
             m_properties->ui_property_grid_append_int(grid.value(), label, name, value));
     }
 
@@ -174,7 +179,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_append_float || !grid || !label || !name)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(
+        return detail::map_success_or_error(
             m_properties->ui_property_grid_append_float(grid.value(), label, name, value));
     }
 
@@ -185,7 +190,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_set_string || !grid || !name || !value)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(m_properties->ui_property_grid_set_string(grid.value(), name, value));
+        return detail::map_success_or_error(m_properties->ui_property_grid_set_string(grid.value(), name, value));
     }
 
     /**
@@ -204,7 +209,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_get_string || !grid || !name || !buffer || capacity == 0)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(
+        return detail::map_success_or_error(
             m_properties->ui_property_grid_get_string(grid.value(), name, buffer, capacity));
     }
 
@@ -215,7 +220,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_set_bool || !grid || !name)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(
+        return detail::map_typed_property_result(
             m_properties->ui_property_grid_set_bool(grid.value(), name, value ? 1 : 0));
     }
 
@@ -227,7 +232,7 @@ class properties_client final
 
         std::int32_t value{};
         const std::int32_t result = m_properties->ui_property_grid_get_bool(grid.value(), name, &value);
-        const auto status = detail::map_property_operation_result(result);
+        const auto status = detail::map_typed_property_result(result);
         return {status, status == property_operation_result::applied ? std::optional<bool>(value != 0) : std::nullopt};
     }
 
@@ -238,7 +243,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_set_int || !grid || !name)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(m_properties->ui_property_grid_set_int(grid.value(), name, value));
+        return detail::map_typed_property_result(m_properties->ui_property_grid_set_int(grid.value(), name, value));
     }
 
     /** @brief Read an integer property; value is empty unless the native read succeeds. */
@@ -249,7 +254,7 @@ class properties_client final
 
         std::int64_t value{};
         const std::int32_t result = m_properties->ui_property_grid_get_int(grid.value(), name, &value);
-        const auto status = detail::map_property_operation_result(result);
+        const auto status = detail::map_typed_property_result(result);
         return {status, status == property_operation_result::applied ? std::optional<std::int64_t>(value) : std::nullopt};
     }
 
@@ -260,7 +265,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_set_float || !grid || !name)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(m_properties->ui_property_grid_set_float(grid.value(), name, value));
+        return detail::map_typed_property_result(m_properties->ui_property_grid_set_float(grid.value(), name, value));
     }
 
     /** @brief Read a floating-point property; value is empty unless the native read succeeds. */
@@ -271,7 +276,7 @@ class properties_client final
 
         double value{};
         const std::int32_t result = m_properties->ui_property_grid_get_float(grid.value(), name, &value);
-        const auto status = detail::map_property_operation_result(result);
+        const auto status = detail::map_typed_property_result(result);
         return {status, status == property_operation_result::applied ? std::optional<double>(value) : std::nullopt};
     }
 
@@ -286,7 +291,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_delete || !grid || !name)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(m_properties->ui_property_grid_delete(grid.value(), name));
+        return detail::map_typed_property_result(m_properties->ui_property_grid_delete(grid.value(), name));
     }
 
     /** @brief Return a property's zero-based sibling index, or empty when absent/invalid. */
@@ -339,8 +344,9 @@ class properties_client final
      * owning grid/frame is destroyed.
      * @return A token on success, or empty when unavailable, invalid or rejected.
      */
-    [[nodiscard]] std::optional<property_grid_event_binding_token> bind_changing_event(
-        property_grid_handle grid, KUA_UiPropertyGridChangingCallback callback, void* user_data) const noexcept
+    [[nodiscard]] std::optional<property_grid_event_binding_token>
+    bind_changing_event(property_grid_handle grid, KUA_UiPropertyGridChangingCallback callback,
+                        void* user_data) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_bind_changing_event || !grid || !callback)
             return std::nullopt;
@@ -364,7 +370,7 @@ class properties_client final
         if (!m_properties || !m_properties->ui_property_grid_unbind_event || !binding)
             return property_operation_result::error;
 
-        return detail::map_property_operation_result(m_properties->ui_property_grid_unbind_event(binding.value()));
+        return detail::map_success_or_error(m_properties->ui_property_grid_unbind_event(binding.value()));
     }
 
   private:
