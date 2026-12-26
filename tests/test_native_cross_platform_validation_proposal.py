@@ -121,7 +121,7 @@ class NativeCrossPlatformValidationProposalTests(unittest.TestCase):
             "wxWidgets exporter contract",
             "pcbnew/api/footprint_context.cpp",
             "MSVC include caveat",
-            "Full native Windows/MSVC/vcpkg and macOS/AppleClang proxy compilation",
+            "Windows/MSVC/vcpkg and macOS/AppleClang proxy compilation",
             "source-only re-verification",
             "does not mark either platform as supported",
             "does not change root issue #3's acceptance state",
