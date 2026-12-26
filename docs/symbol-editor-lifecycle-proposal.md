@@ -206,3 +206,38 @@ The Symbol Editor continues to own a live `API_HANDLER_SYMBOL` on the process-wi
 A safe KUA operation still requires a KiCad-owned in-process service that accepts the target live Symbol Editor/player identity, marshals execution to that editor's GUI thread, invokes the existing typed operation against the exact handler, and returns a copied result. Do not infer the destination from a process-wide handler search or call unexported `SYMBOL_EDIT_FRAME` methods.
 
 This is source-only re-verification against upstream master `b720909`. It changes no KUA ABI/runtime, accepted production pin, fixtures or live-editor acceptance evidence, and no root #3 / consumer #31 implementation checkbox changes.
+
+
+## 10. Latest upstream-master re-verification — 1ed62b5 (2026-12-26)
+
+KiCad source-mirror master is now `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`. The accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`. The exact upstream interval from the previous audit head `b720909b6cf1e733af35e37b4d6fc0b513bb8731` to current master is [18 commits / 37 changed paths](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46).
+
+### 10.1 Changed-path disposition
+
+The interval adds Eeschema-side changes, but they do not add a Symbol Editor/player dispatch route:
+
+- `eeschema/eeschema_jobs_handler.cpp` changes the CLI schematic-loading path to load symbol libraries before processing. This is a command-line schematic-job/library-resolution change; it does not register a player-scoped Symbol Editor handler or add a KIFACE request route.
+- `eeschema/sch_sheet.cpp` changes `SCH_SHEET::GetNoConnects()` to filter spatial-query candidates by exact pin/no-connect position. This is sheet-model connectivity geometry, not Symbol Editor window or request dispatch.
+- `eeschema/sch_edit_tool.cpp`, `eeschema/tools/sch_move_tool.cpp`, `eeschema/tools/sch_line_wire_bus_tool.cpp`, `eeschema/tools/sch_selection_tool.cpp`, and related connectivity paths refine schematic editing/move behavior. They do not add a Symbol Editor target identity to the API handler or KIFACE interface.
+
+The compare contains no change to the Symbol Editor frame implementation, Symbol Editor API handler, editor-command schema, common API-server dispatch, or KIWAY/KIFACE routing. The following dispatch-critical files were also fetched at both endpoints; their Git blob SHAs are identical between `b720909` and `1ed62b5`:
+
+- `eeschema/symbol_editor/symbol_edit_frame.cpp` and `.h`;
+- `eeschema/api/api_handler_symbol.cpp` and `.h`;
+- `api/proto/common/commands/editor_commands.proto`;
+- `eeschema/eeschema.cpp`;
+- `include/kiway.h` and `common/kiway.cpp`;
+- `include/api/api_server.h` and `common/api/api_server.cpp`;
+- `include/kiface_base.h`.
+
+### 10.2 Current-master source references and disposition
+
+- [Live Symbol Editor frame registration/teardown](https://github.com/KiCad/kicad-source-mirror/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/eeschema/symbol_editor/symbol_edit_frame.cpp#L415-L441) still registers `API_HANDLER_SYMBOL` with the process-wide `Pgm().GetApiServer()` and deregisters it during frame teardown.
+- [Typed Symbol Editor handler registration](https://github.com/KiCad/kicad-source-mirror/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/eeschema/api/api_handler_symbol.cpp#L56-L74) and [result-bearing operations](https://github.com/KiCad/kicad-source-mirror/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/eeschema/api/api_handler_symbol.cpp#L207-L374) still provide open/list/save/save-copy/revert behavior through the socket-server handler.
+- [The Eeschema `IFACE::HandleApiRequest()` path](https://github.com/KiCad/kicad-source-mirror/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/eeschema/eeschema.cpp#L1545-L1558) remains restricted to the primary `FRAME_SCH` / `m_openHandler` route; it does not select `FRAME_SCH_SYMBOL_EDITOR` or dispatch through `m_openSymbolHandler`.
+- The [`OpenLibraryItem` request](https://github.com/KiCad/kicad-source-mirror/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/api/proto/common/commands/editor_commands.proto#L39-L44) still carries document type and library identifier, not an explicit target Symbol Editor/player identity.
+- The [API-server registry surface](https://github.com/KiCad/kicad-source-mirror/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/include/api/api_server.h#L72-L160) and [request dispatcher](https://github.com/KiCad/kicad-source-mirror/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/common/api/api_server.cpp#L254-L373) remain the process-wide socket route; the [KIWAY forwarding implementation](https://github.com/KiCad/kicad-source-mirror/blob/1ed62b5336bb1915348f6e3bf1c2b564a0921b46/common/kiway.cpp#L860-L866) still calls the KIFACE virtual synchronously rather than routing to the Symbol Editor's registered handler.
+
+**Conclusion unchanged:** the typed Symbol Editor commands exist, but there is still no extension-callable, frame-scoped, GUI-thread in-process service that targets a specific live Symbol Editor and returns copied result values. The required KiCad-owned bridge must accept an explicit player identity, marshal to that editor's GUI thread, invoke the existing typed operation against the matching handler, and copy its result across the boundary. Do not search the process-wide handler registry to guess the target, call unexported `SYMBOL_EDIT_FRAME` methods, or expose KiCad pointers through the KUA ABI.
+
+This is source-only re-verification against upstream master `1ed62b5`. It changes no KUA ABI/runtime, accepted production pin, fixture or live-editor evidence, and does not close the root #3 / consumer #31 Symbol Editor dispatch gate.
