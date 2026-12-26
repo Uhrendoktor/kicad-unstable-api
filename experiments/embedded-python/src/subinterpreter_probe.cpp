@@ -195,11 +195,12 @@ std::uint64_t fake_menu_bar_get_menu(std::uint64_t menu_bar, std::uint32_t index
 
     g_menu_last_bar = menu_bar;
     g_menu_last_index = index;
+    g_menu_last_menu = 0;
     if (menu_bar == 8101 && index == 0)
-        return 8110;
-    if (menu_bar == 8101 && index == 1)
-        return 8120;
-    return 0;
+        g_menu_last_menu = 8110;
+    else if (menu_bar == 8101 && index == 1)
+        g_menu_last_menu = 8120;
+    return g_menu_last_menu;
 }
 
 std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer,
