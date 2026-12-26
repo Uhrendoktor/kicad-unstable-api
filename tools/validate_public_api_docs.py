@@ -754,7 +754,9 @@ def main(argv: Iterable[str] | None = None) -> int:
     arguments = parser.parse_args(list(argv) if argv is not None else None)
 
     try:
-        count = validate_public_api_docs(arguments.root.resolve())
+        root = arguments.root.resolve()
+        count = validate_public_api_docs(root)
+        inventory = validate_public_c_declaration_docs(root)
     except ApiDocumentationError as error:
         print(f"Public API documentation validation failed: {error}", file=sys.stderr)
         return 1
@@ -762,6 +764,14 @@ def main(argv: Iterable[str] | None = None) -> int:
     print(
         f"Validated Doxygen parameter/return/example contracts and reference index "
         f"for {count} capability operations across {len(CAPABILITY_TABLES)} tables."
+    )
+    print(
+        "Validated public C declarations: "
+        f"{inventory['structs']} structs / {inventory['data_fields']} fields, "
+        f"{inventory['named_enums']} named + {inventory['anonymous_enums']} anonymous enums / "
+        f"{inventory['enum_values']} values, {inventory['callback_typedefs']} callback typedefs, "
+        f"{inventory['lifecycle_callbacks']} lifecycle fields, "
+        f"{inventory['plugin_macros']} plugin macros and {inventory['abi_macros']} ABI macros."
     )
     return 0
 
