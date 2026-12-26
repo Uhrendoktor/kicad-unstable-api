@@ -29,9 +29,15 @@ checked for their parameter and brief contracts as well. This supplements the
 188-operation index audit; it does not claim that declarations are implemented
 or validated by live-editor tests.
 
-The C++ borrowed-window SDK's declaration documentation remains a separate
-C++ documentation surface and is tracked under Issue #117 until an equivalent
-validator covers it.
+The C++ borrowed-window SDK has a separate structured inventory check in
+`tools/validate_cpp_sdk_docs.py`, exercised by
+`tests/test_cpp_sdk_documentation.py`. It inventories the public
+`borrowed_wx_window` class and all five public callables, checks exact return
+and parameter types/names, cv/noexcept/explicit qualifiers, immediately
+preceding Doxygen briefs, complete parameter/return tags, and canonical example
+paths. The tests also prove that a new public callable or a signature/documentation
+regression fails the audit. This narrow C++ inventory does not establish semantic
+depth for every contract or validate live-editor behavior.
 
 This is a structured declaration/documentation audit, not a test of private
 implementation fragments or source formatting. Native behavior remains the
