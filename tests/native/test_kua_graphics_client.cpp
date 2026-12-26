@@ -12,6 +12,8 @@ std::uint64_t g_last_handle{};
 std::uint64_t g_last_frame{};
 std::int32_t g_result{1};
 std::int32_t g_view_result{1};
+bool g_nonfinite_transform_output{};
+bool g_invalid_viewport_output{};
 double g_values[12]{};
 std::int32_t g_absolute{};
 std::uint32_t g_calls{};
@@ -89,7 +91,7 @@ std::int32_t fake_view_to_world(std::uint64_t frame, std::int32_t absolute, doub
     g_values[0] = x;
     g_values[1] = y;
     if (g_view_result == 1) {
-        *wx = x * 2.0;
+        *wx = g_nonfinite_transform_output ? std::numeric_limits<double>::quiet_NaN() : x * 2.0;
         *wy = y * 2.0;
     }
     return g_view_result;
@@ -103,7 +105,7 @@ std::int32_t fake_view_to_screen(std::uint64_t frame, std::int32_t absolute, dou
     g_values[0] = x;
     g_values[1] = y;
     if (g_view_result == 1) {
-        *sx = x / 2.0;
+        *sx = g_nonfinite_transform_output ? std::numeric_limits<double>::infinity() : x / 2.0;
         *sy = y / 2.0;
     }
     return g_view_result;
@@ -147,7 +149,7 @@ std::int32_t fake_view_get_viewport(std::uint64_t frame, double* left, double* t
     if (g_view_result == 1) {
         *left = -100.0;
         *top = -200.0;
-        *right = 100.0;
+        *right = g_invalid_viewport_output ? -100.0 : 100.0;
         *bottom = 200.0;
     }
     return g_view_result;
@@ -288,6 +290,11 @@ int main()
     const auto screen = client.view_to_screen(kua::editor_frame_handle(7), world_point{6.0, 8.0}, true);
     if (!screen || screen->x != 3.0 || screen->y != 4.0 || g_absolute != 1)
         return 17;
+    g_nonfinite_transform_output = true;
+    if (client.view_to_world(kua::editor_frame_handle(7), screen_point{3.0, 4.0}).has_value() ||
+        client.view_to_screen(kua::editor_frame_handle(7), world_point{6.0, 8.0}).has_value())
+        return 23;
+    g_nonfinite_transform_output = false;
     g_view_result = -1;
     if (client.view_to_world(kua::editor_frame_handle(7), screen_point{1.0, 2.0}).has_value() ||
         client.view_scale(kua::editor_frame_handle(7)).has_value())
@@ -301,6 +308,10 @@ int main()
     if (!scale || *scale != 0.25 || !center || center->x != 100.0 || center->y != 200.0 || !size ||
         size->width != 0 || size->height != 800 || !viewport || viewport->left != -100.0 || viewport->bottom != 200.0)
         return 19;
+    g_invalid_viewport_output = true;
+    if (client.viewport(kua::editor_frame_handle(7)).has_value())
+        return 24;
+    g_invalid_viewport_output = false;
 
     if (client.refresh(kua::editor_frame_handle(7)) != graphics_operation_result::applied ||
         client.set_view_scale(kua::editor_frame_handle(7), 0.5) != graphics_operation_result::applied ||
