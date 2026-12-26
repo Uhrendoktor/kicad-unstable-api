@@ -340,7 +340,7 @@ class editor_document_client final
      * @see KUA_EditorApi::ui_schematic_get_sheet_path_count
      */
     [[nodiscard]] std::optional<std::uint32_t> sheet_path_count(editor_frame_handle editor_frame,
-                                                                 const char* document_uuid) const noexcept
+                                                                const char* document_uuid) const noexcept
     {
         if (!m_editor || !m_editor->ui_schematic_get_sheet_path_count || !editor_frame || !document_uuid)
             return std::nullopt;
@@ -369,8 +369,7 @@ class editor_document_client final
      * @see KUA_EditorApi::ui_schematic_get_sheet_path_at
      */
     [[nodiscard]] std::int32_t sheet_path_at(editor_frame_handle editor_frame, const char* document_uuid,
-                                             std::uint32_t index, char* buffer,
-                                             std::uint32_t capacity) const noexcept
+                                             std::uint32_t index, char* buffer, std::uint32_t capacity) const noexcept
     {
         if (!m_editor || !m_editor->ui_schematic_get_sheet_path_at || !editor_frame || !document_uuid)
             return -1;
