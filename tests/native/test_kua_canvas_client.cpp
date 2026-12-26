@@ -27,11 +27,11 @@ double* g_bottom{};
 std::uint32_t* g_count{};
 std::uint32_t g_calls{};
 
-std::int32_t fake_query(std::uint64_t frame, double world_x, double world_y, std::int32_t accuracy,
-                        char* uuid, std::uint32_t uuid_capacity, char* item_class, std::uint32_t class_capacity,
-                        char* document, std::uint32_t document_capacity, char* sheet, std::uint32_t sheet_capacity,
-                        std::int32_t* layer, std::int32_t* has_bounds, double* left, double* top, double* right,
-                        double* bottom, std::uint32_t* count)
+std::int32_t fake_query(std::uint64_t frame, double world_x, double world_y, std::int32_t accuracy, char* uuid,
+                        std::uint32_t uuid_capacity, char* item_class, std::uint32_t class_capacity, char* document,
+                        std::uint32_t document_capacity, char* sheet, std::uint32_t sheet_capacity, std::int32_t* layer,
+                        std::int32_t* has_bounds, double* left, double* top, double* right, double* bottom,
+                        std::uint32_t* count)
 {
     ++g_calls;
     g_frame = frame;
@@ -92,14 +92,13 @@ std::int32_t fake_query(std::uint64_t frame, double world_x, double world_y, std
     return 1;
 }
 
-bool unchanged(const char* uuid, const char* item_class, const char* document, const char* sheet,
-               std::int32_t layer, std::int32_t has_bounds, double left, double top, double right, double bottom,
-               std::uint32_t count)
+bool unchanged(const char* uuid, const char* item_class, const char* document, const char* sheet, std::int32_t layer,
+               std::int32_t has_bounds, double left, double top, double right, double bottom, std::uint32_t count)
 {
     return std::strcmp(uuid, "uuid-sentinel") == 0 && std::strcmp(item_class, "class-sentinel") == 0 &&
            std::strcmp(document, "document-sentinel") == 0 && std::strcmp(sheet, "sheet-sentinel") == 0 &&
-           layer == -11 && has_bounds == -12 && left == -13.0 && top == -14.0 && right == -15.0 &&
-           bottom == -16.0 && count == 0xabcdefu;
+           layer == -11 && has_bounds == -12 && left == -13.0 && top == -14.0 && right == -15.0 && bottom == -16.0 &&
+           count == 0xabcdefu;
 }
 } // namespace
 
@@ -111,9 +110,9 @@ int main()
 
     canvas_client null_client(nullptr);
     if (null_client.available() ||
-        null_client.query_unique_item_candidate(editor_frame_handle(1), 0.0, 0.0, 0, nullptr, 0, nullptr, 0,
-                                                nullptr, 0, nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                nullptr, nullptr) != canvas_candidate_result::error)
+        null_client.query_unique_item_candidate(editor_frame_handle(1), 0.0, 0.0, 0, nullptr, 0, nullptr, 0, nullptr, 0,
+                                                nullptr, 0, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                                nullptr) != canvas_candidate_result::error)
         return 1;
 
     KUA_HostApi host{};
@@ -146,21 +145,20 @@ int main()
     std::uint32_t count = 0xabcdefu;
 
     g_result = 1;
-    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 12.5, -24.5, 7, uuid, sizeof(uuid),
-                                           item_class, sizeof(item_class), document, sizeof(document), sheet,
-                                           sizeof(sheet), &layer, &has_bounds, &left, &top, &right, &bottom,
+    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 12.5, -24.5, 7, uuid, sizeof(uuid), item_class,
+                                           sizeof(item_class), document, sizeof(document), sheet, sizeof(sheet), &layer,
+                                           &has_bounds, &left, &top, &right, &bottom,
                                            &count) != canvas_candidate_result::unique)
         return 5;
     if (g_calls != 1 || g_frame != 0x1234 || g_world_x != 12.5 || g_world_y != -24.5 || g_accuracy != 7 ||
         g_uuid != uuid || g_uuid_capacity != sizeof(uuid) || g_class != item_class ||
-        g_class_capacity != sizeof(item_class) || g_document != document ||
-        g_document_capacity != sizeof(document) || g_sheet != sheet || g_sheet_capacity != sizeof(sheet) ||
-        g_layer != &layer || g_has_bounds != &has_bounds || g_left != &left || g_top != &top ||
-        g_right != &right || g_bottom != &bottom || g_count != &count)
+        g_class_capacity != sizeof(item_class) || g_document != document || g_document_capacity != sizeof(document) ||
+        g_sheet != sheet || g_sheet_capacity != sizeof(sheet) || g_layer != &layer || g_has_bounds != &has_bounds ||
+        g_left != &left || g_top != &top || g_right != &right || g_bottom != &bottom || g_count != &count)
         return 6;
     if (std::strcmp(uuid, "item") != 0 || std::strcmp(item_class, "SCH_LINE") != 0 ||
-        std::strcmp(document, "document") != 0 || std::strcmp(sheet, "/root") != 0 || layer != 42 ||
-        has_bounds != 1 || left != 10.0 || top != 20.0 || right != 30.0 || bottom != 40.0 || count != 1)
+        std::strcmp(document, "document") != 0 || std::strcmp(sheet, "/root") != 0 || layer != 42 || has_bounds != 1 ||
+        left != 10.0 || top != 20.0 || right != 30.0 || bottom != 40.0 || count != 1)
         return 7;
 
     std::strcpy(uuid, "uuid-sentinel");
@@ -169,12 +167,15 @@ int main()
     std::strcpy(sheet, "sheet-sentinel");
     layer = -11;
     has_bounds = -12;
-    left = -13.0; top = -14.0; right = -15.0; bottom = -16.0;
+    left = -13.0;
+    top = -14.0;
+    right = -15.0;
+    bottom = -16.0;
     count = 0xabcdefu;
     g_result = 0;
-    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid),
-                                           item_class, sizeof(item_class), document, sizeof(document), sheet,
-                                           sizeof(sheet), &layer, &has_bounds, &left, &top, &right, &bottom,
+    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid), item_class,
+                                           sizeof(item_class), document, sizeof(document), sheet, sizeof(sheet), &layer,
+                                           &has_bounds, &left, &top, &right, &bottom,
                                            &count) != canvas_candidate_result::no_match)
         return 8;
     if (!unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, 0))
@@ -186,12 +187,15 @@ int main()
     std::strcpy(sheet, "sheet-sentinel");
     layer = -11;
     has_bounds = -12;
-    left = -13.0; top = -14.0; right = -15.0; bottom = -16.0;
+    left = -13.0;
+    top = -14.0;
+    right = -15.0;
+    bottom = -16.0;
     count = 0xabcdefu;
     g_result = 2;
-    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid),
-                                           item_class, sizeof(item_class), document, sizeof(document), sheet,
-                                           sizeof(sheet), &layer, &has_bounds, &left, &top, &right, &bottom,
+    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid), item_class,
+                                           sizeof(item_class), document, sizeof(document), sheet, sizeof(sheet), &layer,
+                                           &has_bounds, &left, &top, &right, &bottom,
                                            &count) != canvas_candidate_result::ambiguous)
         return 10;
     if (!unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, 3))
@@ -203,20 +207,23 @@ int main()
     std::strcpy(sheet, "sheet-sentinel");
     layer = -11;
     has_bounds = -12;
-    left = -13.0; top = -14.0; right = -15.0; bottom = -16.0;
+    left = -13.0;
+    top = -14.0;
+    right = -15.0;
+    bottom = -16.0;
     count = 0xabcdefu;
     g_result = -1;
-    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid),
-                                           item_class, sizeof(item_class), document, sizeof(document), sheet,
-                                           sizeof(sheet), &layer, &has_bounds, &left, &top, &right, &bottom,
+    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid), item_class,
+                                           sizeof(item_class), document, sizeof(document), sheet, sizeof(sheet), &layer,
+                                           &has_bounds, &left, &top, &right, &bottom,
                                            &count) != canvas_candidate_result::error ||
         !unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, 0xabcdefu))
         return 12;
 
     g_result = 99;
-    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid),
-                                           item_class, sizeof(item_class), document, sizeof(document), sheet,
-                                           sizeof(sheet), &layer, &has_bounds, &left, &top, &right, &bottom,
+    if (client.query_unique_item_candidate(editor_frame_handle(0x1234), 1.0, 2.0, 0, uuid, sizeof(uuid), item_class,
+                                           sizeof(item_class), document, sizeof(document), sheet, sizeof(sheet), &layer,
+                                           &has_bounds, &left, &top, &right, &bottom,
                                            &count) != canvas_candidate_result::error)
         return 13;
 

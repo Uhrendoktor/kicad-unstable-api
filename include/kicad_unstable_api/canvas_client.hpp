@@ -129,7 +129,8 @@ class canvas_client final
      * @param item_class_capacity Capacity of item_class in bytes, including the terminating NUL.
      * @param document_uuid Caller-owned buffer for the active root document UUID; required for a unique result.
      * @param document_uuid_capacity Capacity of document_uuid in bytes, including the terminating NUL.
-     * @param sheet_path Caller-owned buffer for the active Eeschema sheet-instance path, or empty for PCB; required for a unique result.
+     * @param sheet_path Caller-owned buffer for the active Eeschema sheet-instance path, or empty for PCB; required for
+     * a unique result.
      * @param sheet_path_capacity Capacity of sheet_path in bytes, including the terminating NUL.
      * @param view_layer Receives the first native VIEW layer for the unique candidate.
      * @param has_bounds Receives 1 when the item has a valid native bounding box, otherwise 0.
@@ -138,14 +139,15 @@ class canvas_client final
      * @param right Receives the bounding-box right edge in world-space IU, or zero when has_bounds is 0.
      * @param bottom Receives the bounding-box bottom edge in world-space IU, or zero when has_bounds is 0.
      * @param candidate_count Receives zero, one, or the ambiguous unique-geometry count according to the result.
-     * @return no_match when no geometry matches; unique when exactly one candidate is copied; ambiguous when more than one matches; error when the capability, handle, arguments or native query is invalid.
+     * @return no_match when no geometry matches; unique when exactly one candidate is copied; ambiguous when more than
+     * one matches; error when the capability, handle, arguments or native query is invalid.
      *
      * @example tests/native/test_kua_canvas_client.cpp
      */
     [[nodiscard]] canvas_candidate_result query_unique_item_candidate(
-        editor_frame_handle editor_frame, double world_x, double world_y, std::int32_t accuracy_iu,
-        char* item_uuid, std::uint32_t item_uuid_capacity, char* item_class, std::uint32_t item_class_capacity,
-        char* document_uuid, std::uint32_t document_uuid_capacity, char* sheet_path, std::uint32_t sheet_path_capacity,
+        editor_frame_handle editor_frame, double world_x, double world_y, std::int32_t accuracy_iu, char* item_uuid,
+        std::uint32_t item_uuid_capacity, char* item_class, std::uint32_t item_class_capacity, char* document_uuid,
+        std::uint32_t document_uuid_capacity, char* sheet_path, std::uint32_t sheet_path_capacity,
         std::int32_t* view_layer, std::int32_t* has_bounds, double* left, double* top, double* right, double* bottom,
         std::uint32_t* candidate_count) const noexcept
     {
