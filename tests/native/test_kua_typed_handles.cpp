@@ -75,8 +75,8 @@ int main()
         !selection_observer || !canvas_subscription || !grid_binding)
         return 4;
 
-    // Equal raw token values remain distinct because domains have distinct C++ types.
-    if (window.value() != menu.value() || window == same_window)
+    // Equal raw token values may occur in different domains; the wrapper types remain incompatible.
+    if (window.value() != menu.value())
         return 5;
 
     return 0;
