@@ -682,7 +682,7 @@ typedef struct KUA_DispatchApi
      * @param user_data Extension-owned context pointer passed unchanged to the callback. Keep the pointed-to state
      * alive until the callback runs or shutdown has made further delivery impossible.
      * @return Returns 1 when the callback is queued; returns 0 when callback is NULL, wxTheApp is unavailable, or GUI
-     * callback dispatch has been disabled during shutdown. This entry does not return -1.
+     * callback dispatch is disabled, or queueing fails. This entry does not return -1.
      * @example examples/c/gui-dispatch/gui_dispatch.c
      */
     int32_t (*post_to_gui)(KUA_GuiCallback callback, void* user_data);
@@ -719,7 +719,8 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_document_is_modified)(uint64_t editor_frame);
     /**
-     * @brief Copy the unique active schematic sheet-instance path to a UTF-8 buffer.
+     * @brief Copy the active schematic sheet-instance path to a UTF-8 buffer.
+     * @details Uses the same live full KIID path as selection, even for instances that share one screen.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
@@ -728,7 +729,7 @@ typedef struct KUA_EditorApi
      * writes a C string.
      * @return Returns the required UTF-8 byte length excluding the terminating NUL; a null buffer with zero capacity is
      * a valid length query. Returns `-1` for an invalid buffer/capacity or editor handle, a non-schematic editor, an
-     * empty/ambiguous sheet-instance path, or a calling-thread violation.
+     * empty or unavailable active instance path, or a calling-thread violation.
      * @example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
@@ -1372,6 +1373,8 @@ typedef struct KUA_WindowsApi
     uint64_t (*ui_window_observe)(uint64_t editor_frame, KUA_UiWindowEventCallback callback, void* user_data);
     /**
      * @brief Remove a window lifecycle observer token.
+     * @details Successful removal suppresses further calls even in the current dispatch pass. Keep user data alive
+     * until any callback already in progress has returned.
      * @param observer Opaque observer handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,

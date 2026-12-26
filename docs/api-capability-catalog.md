@@ -428,22 +428,21 @@ The source-backed wrapper sequence and remaining save/unsaved limitations are do
 Implemented read-only baseline:
 - `ui_document_get_path(frame, buffer, capacity)` reads `SCH_SCREEN::GetFileName()` in Eeschema or
   `BOARD::GetFileName()` in PCB Editor. `ui_document_get_identity(frame, buffer, capacity)` returns
-  the root `SCH_SCREEN` UUID or `BOARD` UUID even when the current native selection is empty; pair
+  the root `SCH_SHEET` UUID or `BOARD` UUID even when the current native selection is empty; pair
   the UUID with the frame-scoped opaque handle to attribute events to an editor/document instance. Both
   string APIs return the required UTF-8 byte count and support a
   NULL/zero-capacity length query, NUL-terminates truncated buffers, and returns an empty path for a
   new unsaved document.
 - `ui_document_is_modified(frame)` reads the active `BASE_SCREEN::IsContentModified()` flag.
-- `ui_schematic_get_current_sheet_path(frame, buffer, capacity)` reads the active Eeschema screen's
-  unique `SCH_SHEET_INSTANCE::m_Path` using the exported `KIID_PATH::AsString()` conversion. It uses
-  the same required-byte-count and bounded NUL-terminated UTF-8 buffer contract as the document path
-  getter. A shared `SCH_SCREEN` with zero or multiple sheet instances is rejected as ambiguous; PCB
-  Editor also returns `-1`.
+- `ui_schematic_get_current_sheet_path(frame, buffer, capacity)` reads the live Eeschema
+  `SCHEMATIC::CurrentSheet().PathRef()` used for selection and focus. This identifies the displayed
+  instance even when several paths share a screen. Missing paths and PCB calls return `-1` without
+  writing. This query does not switch sheets.
 - `ui_board_get_item_counts(frame, footprints, tracks, drawings, zones)` snapshots four native PCB
   `BOARD` collection sizes into distinct 64-bit output pointers and returns `-1` in Eeschema.
 - `ui_selection_get_count(frame)` reads the active `EDA_DRAW_FRAME::GetCurrentSelection()` count.
-  `ui_selection_get_item_identity(...)` copies an item KIID, runtime class, root document UUID and,
-  when unambiguous, Eeschema sheet-instance path. `ui_selection_get_item_bounds(...)` returns the
+  `ui_selection_get_item_identity(...)` copies an item KIID, runtime class, root document UUID and
+  the active Eeschema sheet-instance path. `ui_selection_get_item_bounds(...)` returns the
   selected `EDA_ITEM::GetBoundingBox()` as left/top/right/bottom world-space IU coordinates. Its
   `has_bounds` output distinguishes an uninitialized native `BOX2I` (all coordinates are zero)
   from a real zero-area box. The live smoke temporarily adds an editor-owned `SCH_SCREEN` or `BOARD`
