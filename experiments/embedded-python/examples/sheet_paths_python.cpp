@@ -47,8 +47,7 @@ PYBIND11_MODULE(kua_schematic_sheet_paths, module, py::multiple_interpreters::pe
     module.def("sdk_aui_operations", []() { return py::module_::import("sdk_smoke").attr("sdk_aui_operations")(); });
     module.def("sdk_aui_thread_guard",
                []() { return py::module_::import("sdk_smoke").attr("sdk_aui_thread_guard")(); });
-    module.def("sdk_menu_operations",
-               []() { return py::module_::import("sdk_smoke").attr("sdk_menu_operations")(); });
+    module.def("sdk_menu_operations", []() { return py::module_::import("sdk_smoke").attr("sdk_menu_operations")(); });
     module.def("sdk_menu_thread_guard",
                []() { return py::module_::import("sdk_smoke").attr("sdk_menu_thread_guard")(); });
     module.def("sdk_log", [](std::int32_t level, const std::string& message) {

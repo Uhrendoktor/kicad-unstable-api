@@ -203,8 +203,7 @@ std::uint64_t fake_menu_bar_get_menu(std::uint64_t menu_bar, std::uint32_t index
     return g_menu_last_menu;
 }
 
-std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer,
-                                     std::uint32_t capacity)
+std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer, std::uint32_t capacity)
 {
     if (std::this_thread::get_id() != g_gui_thread)
         return -1;
@@ -233,8 +232,7 @@ std::int32_t fake_menu_get_item_count(std::uint64_t menu)
     return -1;
 }
 
-std::int32_t fake_menu_get_label(std::uint64_t menu, std::int32_t command_id, char* buffer,
-                                 std::uint32_t capacity)
+std::int32_t fake_menu_get_label(std::uint64_t menu, std::int32_t command_id, char* buffer, std::uint32_t capacity)
 {
     if (std::this_thread::get_id() != g_gui_thread)
         return -1;
@@ -542,14 +540,13 @@ void verify_example_plugins()
 
     require(runtime.call<bool>(kActionPluginId, "sdk_menu_operations"),
             "action-inventory Python menu snapshot fixture failed");
-    require(g_menu_last_frame == 101 && g_menu_last_bar == 8101 && g_menu_last_menu == 8110 &&
-                g_menu_last_index == 1 && g_menu_last_command == 99,
+    require(g_menu_last_frame == 101 && g_menu_last_bar == 8101 && g_menu_last_menu == 8110 && g_menu_last_index == 1 &&
+                g_menu_last_command == 99,
             "action-inventory Python menu client did not forward frame, bar, menu, index or command ID values");
 
     require(runtime.call<bool>(kSheetPluginId, "sdk_menu_operations"),
             "schematic-sheet-paths Python menu snapshot fixture failed");
-    require(g_menu_last_frame == 202 && g_menu_last_bar == 8202 && g_menu_last_menu == 0 &&
-                g_menu_last_index == 0,
+    require(g_menu_last_frame == 202 && g_menu_last_bar == 8202 && g_menu_last_menu == 0 && g_menu_last_index == 0,
             "schematic-sheet-paths Python menu client did not preserve the empty menu-bar snapshot");
 
     using sdk_window_result = std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t,

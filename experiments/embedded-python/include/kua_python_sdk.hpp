@@ -475,7 +475,6 @@ class AuiClient final
     const KUA_HostApi* m_api;
 };
 
-
 /**
  * @brief Borrowed opaque handle to an editor-owned native menu bar.
  *
