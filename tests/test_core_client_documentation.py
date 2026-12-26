@@ -59,6 +59,8 @@ class CoreClientDocumentationTests(unittest.TestCase):
             "std::optional<bool> document_is_modified(",
             "std::int32_t document_identity(",
             "std::int32_t current_sheet_path(",
+            "std::optional<std::uint32_t> sheet_path_count(",
+            "std::int32_t sheet_path_at(",
         )
         for declaration in declarations:
             comment = self._doxygen_comment_before(source, declaration)
@@ -83,6 +85,29 @@ class CoreClientDocumentationTests(unittest.TestCase):
         self.assertIn("required byte count excluding NUL", source)
         self.assertIn("The caller owns all buffers.", source)
         self.assertIn("GUI-thread validation", source)
+        self.assertIn("sheet_path_count()", editor_page)
+        self.assertIn("sheet_path_at()", editor_page)
+        self.assertIn("Indices are snapshot-local", editor_page)
+
+    def test_current_sheet_path_documents_empty_unavailable_path(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        comment = self._doxygen_comment_before(source, "std::int32_t current_sheet_path(")
+        self.assertIn("empty or unavailable active instance path", comment)
+
+    def test_editor_sheet_path_snapshot_contracts_are_documented(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        count = self._doxygen_comment_before(source, "std::optional<std::uint32_t> sheet_path_count(")
+        self.assertIn("@param editor_frame ", count)
+        self.assertIn("@param document_uuid ", count)
+        self.assertIn("std::nullopt", count)
+        self.assertIn("zero count", count)
+
+        path_at = self._doxygen_comment_before(source, "std::int32_t sheet_path_at(")
+        self.assertIn("@param index ", path_at)
+        self.assertIn("@param buffer ", path_at)
+        self.assertIn("@param capacity ", path_at)
+        self.assertIn("out-of-range index without modifying the buffer", path_at)
+        self.assertIn("hierarchy snapshot", path_at)
 
 
 if __name__ == "__main__":

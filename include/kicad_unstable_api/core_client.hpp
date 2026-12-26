@@ -55,6 +55,13 @@
  * NUL-terminated and may contain a truncated prefix; capacity includes the
  * NUL byte. The caller owns all buffers.
  *
+ * @c sheet_path_count() returns the number of paths in a copied hierarchy
+ * snapshot (including distinct instances that share one screen). A missing or
+ * rejected operation is represented by @c std::nullopt. @c sheet_path_at()
+ * preserves the C ABI result domain: required UTF-8 byte length, zero for an
+ * out-of-range index without writes, or -1 on error. Indices are snapshot-local;
+ * neither method changes the active sheet or retains native state.
+ *
  * @c document_is_modified() maps native 1/0 to true/false and returns
  * @c std::nullopt for a missing operation, invalid frame, wrong thread or
  * unexpected host status.
@@ -305,7 +312,8 @@ class editor_document_client final
      * @param buffer Caller-owned output buffer, or null for a length query when capacity is zero.
      * @param capacity Buffer size in bytes, including NUL when a buffer is supplied.
      * @return Required UTF-8 byte count excluding NUL; returns -1 for an unavailable operation, non-schematic editor,
-     * invalid/stale frame or calling-thread violation. A null buffer with zero capacity is a valid length query.
+     * invalid/stale frame, an empty or unavailable active instance path, or a calling-thread violation. A null buffer
+     * with zero capacity is a valid length query.
      * @details This query describes the active full sheet-instance path and does not change the active sheet.
      * @see KUA_EditorApi::ui_schematic_get_current_sheet_path
      */
@@ -316,6 +324,57 @@ class editor_document_client final
             return -1;
 
         return m_editor->ui_schematic_get_current_sheet_path(editor_frame.value(), buffer, capacity);
+    }
+
+    /**
+     * @brief Count the full sheet-instance paths in the active root schematic.
+     *
+     * @param editor_frame Live primary Eeschema frame handle.
+     * @param document_uuid Root schematic UUID returned by document_identity().
+     * @return The snapshot path count, including the root, or std::nullopt when the table/operation/frame/document
+     * is unavailable, the editor is not Eeschema, or the host rejects the call. A successful zero count remains a
+     * present value and is distinct from std::nullopt.
+     * @details The wrapper uses local output storage and returns a value only when the host returns status 1. The
+     * host validates the document identity and GUI-thread context. The snapshot is read-only and preserves distinct
+     * sheet-instance paths even when multiple instances share one SCH_SCREEN.
+     * @see KUA_EditorApi::ui_schematic_get_sheet_path_count
+     */
+    [[nodiscard]] std::optional<std::uint32_t> sheet_path_count(editor_frame_handle editor_frame,
+                                                                const char* document_uuid) const noexcept
+    {
+        if (!m_editor || !m_editor->ui_schematic_get_sheet_path_count || !editor_frame || !document_uuid)
+            return std::nullopt;
+
+        std::uint32_t count{};
+        if (m_editor->ui_schematic_get_sheet_path_count(editor_frame.value(), document_uuid, &count) != 1)
+            return std::nullopt;
+
+        return count;
+    }
+
+    /**
+     * @brief Query or copy one sheet-instance path from the current hierarchy snapshot.
+     *
+     * @param editor_frame Live primary Eeschema frame handle.
+     * @param document_uuid Root schematic UUID returned by document_identity().
+     * @param index Zero-based index in the current sheet-path snapshot.
+     * @param buffer Caller-owned output buffer, or null for a length query when capacity is zero.
+     * @param capacity Buffer size in bytes, including NUL when a buffer is supplied.
+     * @return Required UTF-8 byte count excluding NUL, zero for an out-of-range index without modifying the buffer,
+     * or -1 when the operation/table/frame/document is unavailable, the editor is not Eeschema, or the host rejects
+     * the call.
+     * @details A null buffer with zero capacity performs a length query. A supplied buffer is NUL-terminated and
+     * may contain a truncated prefix. The index is scoped to the current hierarchy snapshot and is not durable
+     * across hierarchy edits. This query does not switch the active sheet.
+     * @see KUA_EditorApi::ui_schematic_get_sheet_path_at
+     */
+    [[nodiscard]] std::int32_t sheet_path_at(editor_frame_handle editor_frame, const char* document_uuid,
+                                             std::uint32_t index, char* buffer, std::uint32_t capacity) const noexcept
+    {
+        if (!m_editor || !m_editor->ui_schematic_get_sheet_path_at || !editor_frame || !document_uuid)
+            return -1;
+
+        return m_editor->ui_schematic_get_sheet_path_at(editor_frame.value(), document_uuid, index, buffer, capacity);
     }
 
   private:
