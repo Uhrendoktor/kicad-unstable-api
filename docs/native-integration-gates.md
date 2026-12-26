@@ -802,9 +802,11 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   runs CTest, and checks rejection of malformed schema, compiler/path/system/
   architecture/port mismatches, static runtime metadata and missing or empty
   dependency paths. Final-head [#51926407141](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51926407141)
-  passed Ubuntu, Windows, macOS and Sway. Post-merge [#51926400425](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51926400425)
-  passed Sway while platform, exact-source and formatter jobs were skipped by
-  workflow conditions. This validates the CMake metadata consumer behavior;
+  passed Ubuntu, Windows, macOS and Sway. Post-merge
+  [#51926809676](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51926809676)
+  passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. The exact-source
+  and formatter jobs were skipped by workflow conditions. This validates the
+  CMake metadata consumer behavior;
   it does not claim a live KiCad C++ wx editor module or cross-platform native
   production-proxy acceptance.
 
