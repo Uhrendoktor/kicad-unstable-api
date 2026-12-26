@@ -81,6 +81,15 @@ if child.has_window:
     windows.show(child.window, True)
     windows.set_text(child.window, "Updated panel label")
     windows.destroy(child.window)
+aui = kua.host.aui()
+manager = aui.manager_for(context.window())
+if manager.has_manager:
+    count = aui.pane_count(manager.manager)
+    if count.has_value:
+        for index in range(count.count):
+            pane = aui.pane_window(manager.manager, index)
+            if pane.has_window:
+                print("Managed pane", pane.window.value())
 ```
 
 `EditorContext` and `WindowHandle` are copied value wrappers. A handle is an
@@ -99,6 +108,15 @@ invalidates the handle and its descendant handles through the host's normal
 lifecycle registry. These methods are synchronous, GUI-thread-only calls;
 they do not automatically dispatch to the GUI thread or extend the native
 window's lifetime.
+
+`kua.host.aui()` exposes a read-only view over the existing KUA Docking
+capability: `manager_for(window)`, `pane_count(manager)` and
+`pane_window(manager, index)`. Manager/window values are opaque, editor-scoped
+tokens, not wxAuiManager or wxWindow pointers. `AuiCountResult.has_value`
+distinguishes an unavailable/error response from a valid count of zero. Pane
+indices are snapshots and must be queried again after layout changes. The
+current Python facade does not expose AUI mutation, perspective persistence or
+event callbacks.
 
 Return semantics are intentionally preserved:
 

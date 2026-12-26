@@ -397,6 +397,50 @@ def sdk_documentation():
         kua.EditorClient.document_path.__doc__,
     )
 
+def sdk_aui_operations():
+    global _aui_manager_snapshot
+    client = kua.host.aui()
+    empty_manager = kua.AuiManagerHandle()
+    empty_count = client.pane_count(empty_manager)
+    if empty_manager.value() != 0 or empty_manager.is_nonzero() or empty_count.has_value:
+        raise AssertionError("an empty AUI manager handle must remain invalid")
+
+    manager_result = client.manager_for(kua.current_editor.window())
+    if not client.available() or not manager_result.has_manager:
+        raise AssertionError("native AUI manager lookup failed for the current editor")
+    _aui_manager_snapshot = manager_result.manager
+
+    count = client.pane_count(manager_result.manager)
+    first = client.pane_window(manager_result.manager, 0)
+    second = client.pane_window(manager_result.manager, 1)
+    missing = client.pane_window(manager_result.manager, 99)
+    return (
+        client.available(),
+        manager_result.has_manager,
+        manager_result.manager.value(),
+        count.has_value,
+        count.count,
+        first.has_window,
+        first.window.value(),
+        second.has_window,
+        second.window.value(),
+        missing.has_window,
+        empty_count.has_value,
+    )
+
+
+_aui_manager_snapshot = None
+
+
+def sdk_aui_thread_guard():
+    client = kua.host.aui()
+    return (
+        client.available()
+        and _aui_manager_snapshot is not None
+        and not client.pane_count(_aui_manager_snapshot).has_value
+    )
+
+
 def sdk_window_operations():
     client = kua.host.window()
     empty_handle = kua.WindowHandle()

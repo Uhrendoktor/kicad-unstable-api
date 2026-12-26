@@ -53,6 +53,10 @@ std::uint32_t g_window_show_calls{};
 std::uint32_t g_window_destroy_calls{};
 std::uint32_t g_window_set_text_calls{};
 
+std::uint64_t g_aui_last_window{};
+std::uint64_t g_aui_last_manager{};
+std::uint32_t g_aui_last_index{};
+
 void fake_core_log(std::int32_t level, const char* message)
 {
     std::lock_guard lock(g_log_mutex);
@@ -99,6 +103,46 @@ std::int32_t fake_window_set_text(std::uint64_t window, const char* text)
         return -1;
     g_window_set_text = text;
     return 1;
+}
+
+std::uint64_t fake_aui_get_manager(std::uint64_t window)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return 0;
+
+    g_aui_last_window = window;
+    if (window == 101)
+        return 9101;
+    if (window == 202)
+        return 9202;
+    return 0;
+}
+
+std::int32_t fake_aui_get_pane_count(std::uint64_t manager)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    g_aui_last_manager = manager;
+    if (manager == 9101)
+        return 2;
+    if (manager == 9202)
+        return 0;
+    return -1;
+}
+
+std::uint64_t fake_aui_get_pane_window(std::uint64_t manager, std::uint32_t index)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return 0;
+
+    g_aui_last_manager = manager;
+    g_aui_last_index = index;
+    if (manager == 9101 && index == 0)
+        return 1101;
+    if (manager == 9101 && index == 1)
+        return 1102;
+    return 0;
 }
 
 std::string fake_document_path(std::uint64_t editor_frame)
@@ -244,6 +288,11 @@ void verify_example_plugins()
     editor_api.ui_selection_get_count = &fake_selection_get_count;
     editor_api.ui_selection_get_item_identity = &fake_selection_get_item_identity;
 
+    KUA_DockingApi docking_api{};
+    docking_api.ui_aui_get_manager = &fake_aui_get_manager;
+    docking_api.ui_aui_get_pane_count = &fake_aui_get_pane_count;
+    docking_api.ui_aui_get_pane_window = &fake_aui_get_pane_window;
+
     KUA_HostApi action_host{};
     action_host.abi_version = KUA_EXTENSION_ABI_V1;
     action_host.host_build_tag = "embedded-python-sdk-action-host";
@@ -251,6 +300,7 @@ void verify_example_plugins()
     action_host.core = &core_api;
     action_host.editor = &editor_api;
     action_host.windows = &windows_api;
+    action_host.docking = &docking_api;
 
     KUA_HostApi sheet_host{};
     sheet_host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -259,6 +309,7 @@ void verify_example_plugins()
     sheet_host.core = &core_api;
     sheet_host.editor = &editor_api;
     sheet_host.windows = &windows_api;
+    sheet_host.docking = &docking_api;
 
     kua::embedded_python::plugin_runtime runtime;
 
@@ -318,13 +369,28 @@ void verify_example_plugins()
                                                                  std::string(KUA_PYTHON_SDK_STUB_PATH));
     const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "sdk_generated_surface_parity",
                                                                 std::string(KUA_PYTHON_SDK_STUB_PATH));
-    constexpr sdk_surface_counts kExpectedSurface{12, 22, 9, 16, 4};
+    constexpr sdk_surface_counts kExpectedSurface{17, 29, 15, 16, 4};
     require(action_surface == kExpectedSurface,
             "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(sheet_surface == kExpectedSurface,
             "schematic-sheet-paths runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(action_surface == sheet_surface,
             "the two plugin subinterpreters expose different generated KUA SDK surfaces");
+
+    using sdk_aui_result =
+        std::tuple<bool, bool, std::uint64_t, bool, std::uint32_t, bool, std::uint64_t, bool, std::uint64_t,
+                   bool, bool>;
+    const auto action_aui = runtime.call<sdk_aui_result>(kActionPluginId, "sdk_aui_operations");
+    require(action_aui == sdk_aui_result{true, true, 9101, true, 2, true, 1101, true, 1102, false, false},
+            "action-inventory Python AUI client did not preserve manager/count/pane tokens or invalid sentinels");
+    require(g_aui_last_window == 101 && g_aui_last_manager == 9101 && g_aui_last_index == 99,
+            "action-inventory Python AUI client did not forward editor, manager and pane index values");
+
+    const auto sheet_aui = runtime.call<sdk_aui_result>(kSheetPluginId, "sdk_aui_operations");
+    require(sheet_aui == sdk_aui_result{true, true, 9202, true, 0, false, 0, false, 0, false, false},
+            "schematic-sheet-paths Python AUI client did not distinguish a valid zero-pane manager");
+    require(g_aui_last_window == 202 && g_aui_last_manager == 9202 && g_aui_last_index == 99,
+            "schematic-sheet-paths Python AUI client forwarded incorrect editor/manager/index values");
 
     using sdk_window_result = std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t,
                                          std::int32_t, std::int32_t, bool>;
@@ -464,6 +530,8 @@ void verify_example_plugins()
                         "Python editor client failed to preserve the host's off-GUI-thread rejection");
                 require(runtime.call<std::int32_t>(kActionPluginId, "sdk_selection_count") == -1,
                         "Python selection client failed to preserve off-GUI-thread rejection");
+                require(runtime.call<bool>(kActionPluginId, "sdk_aui_thread_guard"),
+                        "Python AUI client failed to preserve off-GUI-thread rejection");
                 const auto selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
                 if (selection.status != -1 || selection.has_item)
                     throw std::runtime_error("Python selection identity did not preserve off-GUI-thread rejection");
@@ -480,6 +548,8 @@ void verify_example_plugins()
             [&] {
                 require(runtime.call<std::int32_t>(kSheetPluginId, "sdk_document_is_modified") == -1,
                         "sheet Python editor client failed to preserve off-GUI-thread rejection");
+                require(runtime.call<bool>(kSheetPluginId, "sdk_aui_thread_guard"),
+                        "sheet Python AUI client failed to preserve off-GUI-thread rejection");
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
                     const auto value = runtime.call<std::int64_t>(kSheetPluginId, "next_counter");
                     if (value != static_cast<std::int64_t>(i + 2))
