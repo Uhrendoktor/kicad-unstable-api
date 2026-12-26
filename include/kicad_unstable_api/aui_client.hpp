@@ -663,7 +663,6 @@ class aui_client final
             m_docking->ui_aui_pane_set_flags(manager.value(), window.value(), flag_mask, flag_values));
     }
 
-
     /**
      * @brief Copy a bounded RGBA8 icon into one managed pane.
      *
@@ -688,8 +687,8 @@ class aui_client final
             height == 0 || width > 256 || height > 256)
             return aui_operation_result::error;
 
-        const std::uint64_t expected_bytes = static_cast<std::uint64_t>(width) *
-                                             static_cast<std::uint64_t>(height) * 4u;
+        const std::uint64_t expected_bytes =
+            static_cast<std::uint64_t>(width) * static_cast<std::uint64_t>(height) * 4u;
         if (expected_bytes != byte_count)
             return aui_operation_result::error;
 

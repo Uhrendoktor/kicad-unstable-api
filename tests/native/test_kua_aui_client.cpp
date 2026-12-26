@@ -110,7 +110,6 @@ std::int32_t fake_clear_icon(std::uint64_t manager, std::uint64_t window)
     return g_clear_icon_result;
 }
 
-
 std::int32_t g_save_perspective_result{17};
 std::int32_t g_load_perspective_result{1};
 std::int32_t g_save_pane_info_result{10};
@@ -757,7 +756,6 @@ int main()
         g_load_pane_info_calls != 4)
         return 102;
 
-
     // Missing icon callbacks and invalid caller-owned RGBA8 buffers are rejected locally.
     const std::uint8_t icon_pixels[8] = {255, 0, 0, 255, 0, 255, 0, 128};
     if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) != aui_operation_result::error ||
@@ -794,8 +792,7 @@ int main()
     if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) != aui_operation_result::error)
         return 107;
     g_set_icon_result = 2;
-    if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) !=
-            aui_operation_result::error ||
+    if (client.set_pane_icon(*manager, *pane, icon_pixels, 2, 1, sizeof(icon_pixels)) != aui_operation_result::error ||
         g_set_icon_calls != 4)
         return 108;
 
@@ -803,8 +800,8 @@ int main()
         client.clear_pane_icon(*manager, window_handle{}) != aui_operation_result::error || g_clear_icon_calls != 0)
         return 109;
     g_clear_icon_result = 1;
-    if (client.clear_pane_icon(*manager, *pane) != aui_operation_result::applied ||
-        g_last_manager != manager_value || g_last_window != window_value)
+    if (client.clear_pane_icon(*manager, *pane) != aui_operation_result::applied || g_last_manager != manager_value ||
+        g_last_window != window_value)
         return 110;
     g_clear_icon_result = 0;
     if (client.clear_pane_icon(*manager, *pane) != aui_operation_result::not_applied)
