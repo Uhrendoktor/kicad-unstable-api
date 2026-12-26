@@ -16,14 +16,14 @@ if(KUA_BLOCKS_SOURCE_DIR)
         "${_kua_platformdirs}")
 endif()
 
-kua_add_python_extension(kua_action_inventory
-    MANIFEST "${KUA_SOURCE_ROOT}/examples/c/action-inventory/kua-plugin.toml"
+kua_add_python_extension(kua_action_inventory_python
+    MANIFEST "${CMAKE_CURRENT_LIST_DIR}/action-inventory/kua-plugin.toml"
     SOURCES "${KUA_SOURCE_ROOT}/examples/c/action-inventory/action_inventory.c"
     BINDINGS action_inventory_python.cpp
     ENTRY sdk_smoke.py ${_kua_extra_packages})
 
-kua_add_python_extension(kua_schematic_sheet_paths
-    MANIFEST "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/kua-plugin.toml"
+kua_add_python_extension(kua_schematic_sheet_paths_python
+    MANIFEST "${CMAKE_CURRENT_LIST_DIR}/schematic-sheet-paths/kua-plugin.toml"
     SOURCES "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/sheet_paths.c"
     BINDINGS sheet_paths_python.cpp
     ENTRY sdk_smoke.py)
@@ -34,4 +34,4 @@ kua_add_python_extension(kua_block_selection
     ENTRY blocks/blocks.py)
 
 add_custom_target(kua_python_examples
-    DEPENDS kua_action_inventory kua_schematic_sheet_paths kua_block_selection)
+    DEPENDS kua_action_inventory_python kua_schematic_sheet_paths_python kua_block_selection)

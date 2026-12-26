@@ -4,12 +4,12 @@ add_executable(kua_subinterpreter_probe subinterpreter_probe.cpp)
 target_link_libraries(kua_subinterpreter_probe PRIVATE kua_python_runtime)
 target_compile_definitions(kua_subinterpreter_probe PRIVATE
     $<$<BOOL:${KUA_BLOCKS_SOURCE_DIR}>:KUA_TEST_BLOCKS>
-    KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_action_inventory>"
-    KUA_SHEET_PLUGIN_PATH="$<TARGET_FILE:kua_schematic_sheet_paths>"
+    KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_action_inventory_python>"
+    KUA_SHEET_PLUGIN_PATH="$<TARGET_FILE:kua_schematic_sheet_paths_python>"
     KUA_PYTHON_SDK_STUB_PATH="${KUA_PYTHON_SDK_GENERATED_STUB}")
 add_dependencies(kua_subinterpreter_probe
-    kua_action_inventory
-    kua_schematic_sheet_paths)
+    kua_action_inventory_python
+    kua_schematic_sheet_paths_python)
 kua_enable_warnings(kua_subinterpreter_probe)
 
 # This process intentionally has no CPython link dependency. It verifies the
