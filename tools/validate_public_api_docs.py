@@ -627,8 +627,8 @@ def _validate_macro_inventory(header_path: Path, expected: set[str], root: Path)
     # Scan physical directive lines. The macro name and parameter list are
     # confined to the defining directive; the replacement list may continue.
     macro_pattern = re.compile(
-        r"^[ \\t]*#[ \\t]*define[ \\t]+(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
-        r"[ \\t]*\\((?P<parameters>[^)]*)\\)"
+        r"^[ \t]*#[ \t]*define[ \t]+(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
+        r"[ \t]*\((?P<parameters>[^)]*)\)"
     )
     for line_number, line_text in enumerate(source.splitlines(), start=1):
         match = macro_pattern.match(line_text)
@@ -637,8 +637,7 @@ def _validate_macro_inventory(header_path: Path, expected: set[str], root: Path)
         name = match.group("name")
         if name not in expected:
             continue
-        line = source.count("\n", 0, match.start()) + 1
-        comment = _comment_before_declaration(source, offsets, comments, line)
+        comment = _comment_before_declaration(source, offsets, comments, line_number)
         if comment is None:
             raise ApiDocumentationError(f"{name}: missing immediately preceding Doxygen comment")
         docs = _parse_doxygen(comment)
