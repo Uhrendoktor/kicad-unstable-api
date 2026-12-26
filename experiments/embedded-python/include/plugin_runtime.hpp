@@ -43,12 +43,18 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <filesystem>
 #include <memory>
 #include <shared_mutex>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <unordered_map>
+#include <utility>
+
+#include <pybind11/pybind11.h>
+#include <pybind11/subinterpreter.h>
 
 namespace kua::embedded_python
 {
@@ -115,43 +121,87 @@ class plugin_runtime final
                      const std::filesystem::path& native_module);
 
     /**
-     * @brief Call a zero-argument Python function and return its UTF-8 string result.
+     * @brief Execute a callback with the plugin's Python module in its interpreter.
      *
+     * The callback runs synchronously while the plugin interpreter is active
+     * and its GIL is held. The module reference is valid only for the callback.
+     * Return copied native C++ values only: references, pointers and pybind11
+     * handles are rejected so interpreter-owned objects cannot escape.
+     *
+     * @tparam Callback Callable accepting `pybind11::module_&`.
      * @param extension_id Loaded plugin identity.
-     * @param function_name Exported zero-argument function name.
-     * @return A copied standard-library string; no Python object crosses the
-     * interpreter boundary.
+     * @param callback Synchronous callback invoked with the imported module.
+     * @return The callback's native C++ value, or void.
      *
-     * @throws std::runtime_error If the plugin/function is unavailable or the
-     * Python call raises an exception.
+     * @throws std::runtime_error If the plugin is unavailable or Python raises
+     * an exception during the callback.
      */
-    [[nodiscard]] std::string call_string(const std::string& extension_id,
-                                          const std::string& function_name) const;
+    template <typename Callback>
+    auto with_interpreter(const std::string& extension_id, Callback&& callback) const
+        -> std::invoke_result_t<Callback&&, pybind11::module_&>
+    {
+        using result_type = std::invoke_result_t<Callback&&, pybind11::module_&>;
+        using value_type = std::remove_cv_t<std::remove_reference_t<result_type>>;
+
+        static_assert(std::is_void_v<result_type> ||
+                          (!std::is_reference_v<result_type> && !std::is_pointer_v<result_type> &&
+                           !std::is_base_of_v<pybind11::handle, value_type>),
+                      "with_interpreter callbacks must return native C++ values, not references, pointers or "
+                      "pybind11 objects.");
+
+        std::shared_lock lock(m_plugins_mutex);
+        plugin_record& plugin = require_plugin(extension_id);
+        pybind11::subinterpreter_scoped_activate activate(plugin.interpreter);
+
+        try {
+            pybind11::module_ module = pybind11::module_::import(plugin.python_module.c_str());
+            if constexpr (std::is_void_v<result_type>) {
+                std::invoke(std::forward<Callback>(callback), module);
+            } else {
+                return std::invoke(std::forward<Callback>(callback), module);
+            }
+        } catch (const pybind11::error_already_set& error) {
+            throw std::runtime_error("Python callback failed for plugin '" + extension_id + "': " + error.what());
+        }
+    }
 
     /**
-     * @brief Call a zero-argument Python function and return its integer result.
+     * @brief Call an exported Python function with pybind11 argument/result conversion.
      *
+     * This is the normal invocation API. Any number of C++ arguments may be
+     * forwarded and converted by pybind11. The result is cast to `Result`
+     * before leaving the interpreter; use `void` to discard the Python result.
+     * Python handles, references and pointers cannot be returned.
+     *
+     * @tparam Result Native C++ result type, or void.
+     * @tparam Args Native C++ argument types supported by pybind11.
      * @param extension_id Loaded plugin identity.
-     * @param function_name Exported zero-argument function name.
-     * @return A copied signed 64-bit integer.
+     * @param function_name Exported Python function name.
+     * @param args Arguments forwarded to the Python function.
+     * @return A copied native C++ value, or void.
      *
-     * @throws std::runtime_error If the plugin/function is unavailable or the
-     * Python call raises an exception or returns a non-integer value.
+     * @throws std::runtime_error If the plugin/function is unavailable or
+     * Python raises an exception.
      */
-    [[nodiscard]] std::int64_t call_integer(const std::string& extension_id,
-                                            const std::string& function_name) const;
+    template <typename Result, typename... Args>
+    [[nodiscard]] Result call(const std::string& extension_id,
+                              const std::string& function_name,
+                              Args&&... args) const
+    {
+        auto invoke = [&](pybind11::module_& module) -> Result {
+            if constexpr (std::is_void_v<Result>) {
+                module.attr(function_name.c_str())(std::forward<Args>(args)...);
+            } else {
+                return module.attr(function_name.c_str())(std::forward<Args>(args)...).template cast<Result>();
+            }
+        };
 
-    /**
-     * @brief Call a Python function with one integer argument.
-     *
-     * @param extension_id Loaded plugin identity.
-     * @param function_name Exported function name.
-     * @param value Integer argument passed by value.
-     * @return A copied signed 64-bit integer.
-     */
-    [[nodiscard]] std::int64_t call_integer(const std::string& extension_id,
-                                            const std::string& function_name,
-                                            std::int64_t value) const;
+        if constexpr (std::is_void_v<Result>) {
+            with_interpreter(extension_id, invoke);
+        } else {
+            return with_interpreter(extension_id, invoke);
+        }
+    }
 
     /**
      * @brief Unload one plugin interpreter after all concurrent calls finish.
