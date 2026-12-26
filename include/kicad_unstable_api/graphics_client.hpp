@@ -257,7 +257,7 @@ class graphics_client final
     [[nodiscard]] graphics_operation_result polygon(overlay_handle overlay,
                                                      const std::vector<world_point>& points) const noexcept
     {
-        if (!m_graphics || !m_graphics->overlay_polygon || !overlay || points.size() < 3 || points.size() > 4096)
+        if (!m_graphics || !m_graphics->overlay_polygon || !overlay || points.size() < 3U || points.size() > 4096U)
             return graphics_operation_result::error;
 
         std::vector<double> xy_pairs;
@@ -288,7 +288,7 @@ class graphics_client final
     [[nodiscard]] graphics_operation_result polyline(overlay_handle overlay,
                                                       const std::vector<world_point>& points) const noexcept
     {
-        if (!m_graphics || !m_graphics->overlay_polyline || !overlay || points.size() < 2 || points.size() > 4096)
+        if (!m_graphics || !m_graphics->overlay_polyline || !overlay || points.size() < 2U || points.size() > 4096U)
             return graphics_operation_result::error;
 
         std::vector<double> xy_pairs;
