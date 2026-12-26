@@ -580,6 +580,19 @@ def sdk_menu_thread_guard():
     )
 
 
+def sdk_window_children():
+    client = kua.host.window()
+    snapshot = client.children(kua.current_editor.window())
+    invalid = client.children(kua.WindowHandle())
+    return (
+        client.available(),
+        snapshot.has_snapshot,
+        [child.value() for child in snapshot.children],
+        invalid.has_snapshot,
+        len(invalid.children),
+    )
+
+
 def sdk_window_operations():
     client = kua.host.window()
     empty_handle = kua.WindowHandle()

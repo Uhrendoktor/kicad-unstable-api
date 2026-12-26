@@ -85,7 +85,7 @@ def generate(header: Path) -> tuple[str, str]:
         "EditorKind", "WindowHandle", "EditorContext", "SelectionItem", "SelectionItemResult",
         "CoreClient", "EditorClient", "Host", "document_is_modified", "document_path",
         "selection_count", "selection_item_at", "WindowKind", "WindowOperationResult", "WindowCreateResult",
-        "WindowClient", "create", "show", "destroy", "set_text", "window",
+        "WindowClient", "WindowChildrenResult", "create", "show", "destroy", "set_text", "children", "window",
         "AuiManagerHandle", "AuiManagerResult", "AuiCountResult", "AuiWindowResult", "AuiClient",
         "manager_for", "pane_count", "pane_window", "aui",
         "MenuBarHandle", "MenuHandle", "MenuBarResult", "MenuResult", "MenuCountResult",
@@ -98,8 +98,8 @@ def generate(header: Path) -> tuple[str, str]:
         "class SelectionItem", "class SelectionItemResult", "class CoreClient",
         "class EditorClient", "class Host", "def document_is_modified",
         "def document_path", "def selection_count", "def selection_item_at", "class WindowKind", "class WindowOperationResult",
-        "class WindowCreateResult", "class WindowClient", "def window", "def create", "def show",
-        "def destroy", "def set_text", "class AuiManagerHandle", "class AuiManagerResult",
+        "class WindowCreateResult", "class WindowChildrenResult", "class WindowClient", "def window", "def create", "def show",
+        "def destroy", "def set_text", "def children", "class AuiManagerHandle", "class AuiManagerResult",
         "class AuiCountResult", "class AuiWindowResult", "class AuiClient", "def manager_for",
         "def pane_count", "def pane_window", "def aui",
         "class MenuBarHandle", "class MenuHandle", "class MenuBarResult", "class MenuResult",
@@ -110,7 +110,7 @@ def generate(header: Path) -> tuple[str, str]:
     missing_cpp = [token for token in required_cpp if token not in pydef]
     missing_stub = [token for token in required_stub if token not in stub]
     required_docs = [
-        "modified state", "UTF-8", "GUI-thread-only", "copied identity",
+        "modified state", "UTF-8", "GUI-thread-only", "copied direct-child snapshot", "copied identity",
         "AUI manager", "valid zero pane count", "current zero-based pane index",
         "native menu snapshots", "empty menu bar", "empty menu", "bounded output buffer",
     ]

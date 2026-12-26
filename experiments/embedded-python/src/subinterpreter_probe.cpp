@@ -52,6 +52,8 @@ std::uint32_t g_window_create_calls{};
 std::uint32_t g_window_show_calls{};
 std::uint32_t g_window_destroy_calls{};
 std::uint32_t g_window_set_text_calls{};
+std::uint64_t g_window_children_parent{};
+std::uint32_t g_window_children_calls{};
 
 std::uint64_t g_aui_last_window{};
 std::uint64_t g_aui_last_manager{};
@@ -109,6 +111,24 @@ std::int32_t fake_window_set_text(std::uint64_t window, const char* text)
         return -1;
     g_window_set_text = text;
     return 1;
+}
+
+std::int32_t fake_window_get_children(std::uint64_t parent, std::uint64_t* handles, std::uint32_t capacity)
+{
+    ++g_window_children_calls;
+    g_window_children_parent = parent;
+    if (std::this_thread::get_id() != g_gui_thread)
+        return -1;
+
+    constexpr std::uint64_t kSchematicChildren[] = {10101, 10102};
+    if (parent == 101) {
+        if (handles)
+            std::copy_n(kSchematicChildren, std::min<std::uint32_t>(2, capacity), handles);
+        return 2;
+    }
+    if (parent == 202)
+        return 0;
+    return -1;
 }
 
 std::uint64_t fake_aui_get_manager(std::uint64_t window)
@@ -416,6 +436,7 @@ void verify_example_plugins()
     windows_api.ui_window_show = &fake_window_show;
     windows_api.ui_window_destroy = &fake_window_destroy;
     windows_api.ui_window_set_text = &fake_window_set_text;
+    windows_api.ui_window_get_children = &fake_window_get_children;
 
     KUA_EditorApi editor_api{};
     editor_api.ui_document_get_path = &fake_document_get_path;
@@ -516,13 +537,31 @@ void verify_example_plugins()
                                                                  std::string(KUA_PYTHON_SDK_STUB_PATH));
     const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "sdk_generated_surface_parity",
                                                                 std::string(KUA_PYTHON_SDK_STUB_PATH));
-    constexpr sdk_surface_counts kExpectedSurface{25, 43, 25, 16, 4};
+    constexpr sdk_surface_counts kExpectedSurface{26, 44, 27, 16, 4};
     require(action_surface == kExpectedSurface,
             "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(sheet_surface == kExpectedSurface,
             "schematic-sheet-paths runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(action_surface == sheet_surface,
             "the two plugin subinterpreters expose different generated KUA SDK surfaces");
+
+    using sdk_window_children_result =
+        std::tuple<bool, bool, std::vector<std::uint64_t>, bool, std::int32_t>;
+    g_window_children_calls = 0;
+    const auto action_children =
+        runtime.call<sdk_window_children_result>(kActionPluginId, "sdk_window_children");
+    require(action_children == sdk_window_children_result{true, true, {10101, 10102}, false, 0},
+            "action-inventory child-window snapshot did not preserve copied tokens or invalid-parent status");
+    require(g_window_children_parent == 101 && g_window_children_calls == 2,
+            "action-inventory child-window snapshot did not query and copy using its editor parent");
+
+    g_window_children_calls = 0;
+    const auto sheet_children =
+        runtime.call<sdk_window_children_result>(kSheetPluginId, "sdk_window_children");
+    require(sheet_children == sdk_window_children_result{true, true, {}, false, 0},
+            "schematic-sheet-paths did not distinguish a valid zero-child snapshot from an invalid parent");
+    require(g_window_children_parent == 202 && g_window_children_calls == 1,
+            "schematic-sheet-paths child-window snapshot did not query its own editor parent");
 
     using sdk_aui_result = std::tuple<bool, bool, std::uint64_t, bool, std::uint32_t, bool, std::uint64_t, bool,
                                       std::uint64_t, bool, bool>;

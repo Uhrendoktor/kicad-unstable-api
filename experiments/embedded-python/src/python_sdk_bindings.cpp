@@ -140,7 +140,9 @@ WindowOperationResult map_window_operation_result(std::int32_t result) noexcept
 }
 } // namespace
 
-WindowClient::WindowClient(const KUA_WindowsApi* api) noexcept : m_api(api) {}
+WindowClient::WindowClient(const KUA_HostApi* host) noexcept
+    : m_host(host), m_api(host && host->abi_version == KUA_EXTENSION_ABI_V1 ? host->windows : nullptr)
+{}
 
 bool WindowClient::available() const noexcept { return m_api != nullptr; }
 
@@ -177,6 +179,23 @@ WindowOperationResult WindowClient::set_text(WindowHandle window, const std::str
     if (!m_api || !m_api->ui_window_set_text || !window.is_nonzero())
         return WindowOperationResult::Error;
     return map_window_operation_result(m_api->ui_window_set_text(window.value(), text.c_str()));
+}
+
+WindowChildrenResult WindowClient::children(WindowHandle parent) const
+{
+    if (!m_host || !m_api || !parent.is_nonzero())
+        return WindowChildrenResult{false, {}};
+
+    const auto snapshot = ::kua::window_client(m_host).children(::kua::window_handle(parent.value()));
+    if (!snapshot)
+        return WindowChildrenResult{false, {}};
+
+    std::vector<WindowHandle> children;
+    children.reserve(snapshot->size());
+    for (const auto handle : *snapshot)
+        children.emplace_back(WindowHandle(handle.value()));
+
+    return WindowChildrenResult{true, std::move(children)};
 }
 
 AuiManagerHandle::AuiManagerHandle() noexcept : m_value(0) {}
@@ -374,7 +393,7 @@ std::uint32_t Host::raw_editor_kind() const noexcept { return m_api ? m_api->edi
 CoreClient Host::core() const noexcept { return CoreClient(m_api ? m_api->core : nullptr); }
 
 EditorClient Host::editor() const noexcept { return EditorClient(m_api ? m_api->editor : nullptr); }
-WindowClient Host::window() const noexcept { return WindowClient(m_api ? m_api->windows : nullptr); }
+WindowClient Host::window() const noexcept { return WindowClient(m_api); }
 AuiClient Host::aui() const noexcept { return AuiClient(m_api); }
 MenuClient Host::menus() const noexcept { return MenuClient(m_api); }
 

@@ -18,10 +18,12 @@
 #include <kicad_unstable_api/extension_api.h>
 #include <kicad_unstable_api/aui_client.hpp>
 #include <kicad_unstable_api/menu_client.hpp>
+#include <kicad_unstable_api/window_client.hpp>
 
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace kua
 {
@@ -257,6 +259,22 @@ struct WindowCreateResult final
 };
 
 /**
+ * @brief Result of a copied direct-child window snapshot.
+ *
+ * A valid parent with no direct children has has_snapshot true and an empty
+ * vector. An unavailable capability, invalid parent, wrong thread, malformed
+ * zero token or repeatedly changing snapshot has has_snapshot false.
+ */
+struct WindowChildrenResult final
+{
+    /** @brief True when the host returned a complete child snapshot. */
+    bool has_snapshot;
+
+    /** @brief Copied opaque child handles; valid only when has_snapshot is true. */
+    std::vector<WindowHandle> children;
+};
+
+/**
  * @brief Narrow client for creating and controlling KUA-tracked native windows.
  *
  * The client retains only the host-owned capability table. It never exposes
@@ -311,10 +329,21 @@ class WindowClient final
      */
     WindowOperationResult set_text(WindowHandle window, const std::string& text) const noexcept;
 
+    /**
+     * @brief Return a copied direct-child snapshot of a live parent window.
+     * @param parent Live editor-scoped parent handle.
+     * @return WindowChildrenResult with has_snapshot true, including a valid empty list.
+     * @details GUI-thread-only. The native client retries once if the count grows
+     * during copy and fails rather than returning a truncated second snapshot.
+     * Child values are copied opaque handles, not native pointers or ownership.
+     */
+    WindowChildrenResult children(WindowHandle parent) const;
+
   private:
-    explicit WindowClient(const KUA_WindowsApi* api) noexcept;
+    explicit WindowClient(const KUA_HostApi* host) noexcept;
     friend class Host;
 
+    const KUA_HostApi* m_host;
     const KUA_WindowsApi* m_api;
 };
 
