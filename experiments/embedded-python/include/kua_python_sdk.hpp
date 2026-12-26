@@ -16,6 +16,7 @@
  */
 
 #include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/aui_client.hpp>
 
 #include <cstdint>
 #include <string>
@@ -66,6 +67,7 @@ class WindowHandle final
     friend class EditorContext;
     friend struct WindowCreateResult;
     friend class WindowClient;
+    friend class AuiClient;
 
     std::uint64_t m_value;
 };
@@ -345,10 +347,126 @@ class Host final
     EditorClient editor() const noexcept;
     /** @brief Return a value client for KUA-owned native windows and controls. */
     WindowClient window() const noexcept;
+    /** @brief Return a read-only value client for native AUI manager and pane snapshots. */
+    AuiClient aui() const noexcept;
 
   private:
     explicit Host(const KUA_HostApi* api) noexcept;
     friend class kua::embedded_python::plugin_runtime;
+
+    const KUA_HostApi* m_api;
+};
+
+
+/**
+ * @brief A typed value wrapper for an opaque, editor-scoped native AUI manager token.
+ *
+ * Python can construct only the empty zero-valued sentinel. Nonzero manager
+ * tokens are returned by KUA after resolving a live managed window; the value
+ * is not a wxAuiManager pointer and does not own the manager.
+ */
+class AuiManagerHandle final
+{
+  public:
+    /** @brief Construct an empty zero-valued manager handle. */
+    AuiManagerHandle() noexcept;
+
+    AuiManagerHandle(const AuiManagerHandle&) = default;
+    AuiManagerHandle& operator=(const AuiManagerHandle&) = default;
+
+    /** @brief Return the stored opaque manager token, including zero when empty. */
+    std::uint64_t value() const noexcept;
+
+    /** @brief True when the stored token is nonzero; this does not prove liveness. */
+    bool is_nonzero() const noexcept;
+
+  private:
+    explicit AuiManagerHandle(std::uint64_t value) noexcept;
+    friend class AuiClient;
+
+    std::uint64_t m_value;
+};
+
+/** @brief Result of resolving a native AUI manager for one editor-owned window. */
+struct AuiManagerResult final
+{
+    /** @brief True only when the host returned a nonzero manager token. */
+    bool has_manager;
+
+    /** @brief Opaque borrowed manager token; empty when has_manager is false. */
+    AuiManagerHandle manager;
+};
+
+/**
+ * @brief Result of counting panes in a native AUI manager.
+ *
+ * has_value distinguishes an unavailable/error result from a valid manager
+ * with zero panes. A valid zero pane count has_value true and count equal to 0.
+ */
+struct AuiCountResult final
+{
+    /** @brief True when the native host returned a nonnegative pane count. */
+    bool has_value;
+
+    /** @brief Copied pane count; meaningful only when has_value is true. */
+    std::uint32_t count;
+};
+
+/** @brief Result of resolving the KUA window handle at one current pane index. */
+struct AuiWindowResult final
+{
+    /** @brief True only when the host returned a nonzero window token. */
+    bool has_window;
+
+    /** @brief Opaque borrowed KUA window token; empty when has_window is false. */
+    WindowHandle window;
+};
+
+/**
+ * @brief Read-only Python client for the native KUA AUI docking capability.
+ *
+ * The client retains only the process-lifetime host descriptor. Manager and
+ * window values are opaque, editor-scoped tokens; no wxAuiManager or wxWindow
+ * pointer crosses the binding. All calls are synchronous and GUI-thread-only.
+ * The native host remains authoritative for liveness, editor identity and
+ * thread validation.
+ */
+class AuiClient final
+{
+  public:
+    AuiClient(const AuiClient&) = default;
+
+    /** @brief Test whether the host supplied the ABI-v1 Docking table. */
+    bool available() const noexcept;
+
+    /**
+     * @brief Resolve the borrowed AUI manager associated with an editor-owned window.
+     * @param window Live editor-scoped KUA window handle managed by native AUI.
+     * @return AuiManagerResult with has_manager true and an opaque token on success.
+     * @details GUI-thread-only. An empty input or unresolved manager returns has_manager false.
+     */
+    AuiManagerResult manager_for(WindowHandle window) const noexcept;
+
+    /**
+     * @brief Return the current pane count for an AUI manager.
+     * @param manager Live editor-scoped AUI manager token returned by manager_for().
+     * @return AuiCountResult; has_value is true for every nonnegative count, including zero.
+     * @details GUI-thread-only. The pane count is a snapshot and may change after docking operations.
+     */
+    AuiCountResult pane_count(AuiManagerHandle manager) const noexcept;
+
+    /**
+     * @brief Resolve the KUA window handle for one pane at its current zero-based pane index.
+     * @param manager Live editor-scoped AUI manager token.
+     * @param index Current zero-based pane index.
+     * @return AuiWindowResult with has_window true and an opaque WindowHandle on success.
+     * @details GUI-thread-only. Indices are not stable across docking changes; query again after layout mutations.
+     */
+    AuiWindowResult pane_window(AuiManagerHandle manager, std::uint32_t index) const noexcept;
+
+  private:
+    explicit AuiClient(const KUA_HostApi* api) noexcept;
+    friend class Host;
 
     const KUA_HostApi* m_api;
 };

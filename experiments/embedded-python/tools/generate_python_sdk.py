@@ -86,6 +86,8 @@ def generate(header: Path) -> tuple[str, str]:
         "CoreClient", "EditorClient", "Host", "document_is_modified", "document_path",
         "selection_count", "selection_item_at", "WindowKind", "WindowOperationResult", "WindowCreateResult",
         "WindowClient", "create", "show", "destroy", "set_text", "window",
+        "AuiManagerHandle", "AuiManagerResult", "AuiCountResult", "AuiWindowResult", "AuiClient",
+        "manager_for", "pane_count", "pane_window", "aui",
     ]
     required_stub = [
         "class EditorKind", "class WindowHandle", "class EditorContext",
@@ -93,11 +95,16 @@ def generate(header: Path) -> tuple[str, str]:
         "class EditorClient", "class Host", "def document_is_modified",
         "def document_path", "def selection_count", "def selection_item_at", "class WindowKind", "class WindowOperationResult",
         "class WindowCreateResult", "class WindowClient", "def window", "def create", "def show",
-        "def destroy", "def set_text",
+        "def destroy", "def set_text", "class AuiManagerHandle", "class AuiManagerResult",
+        "class AuiCountResult", "class AuiWindowResult", "class AuiClient", "def manager_for",
+        "def pane_count", "def pane_window", "def aui",
     ]
     missing_cpp = [token for token in required_cpp if token not in pydef]
     missing_stub = [token for token in required_stub if token not in stub]
-    required_docs = ["modified state", "UTF-8", "GUI-thread-only", "copied identity"]
+    required_docs = [
+        "modified state", "UTF-8", "GUI-thread-only", "copied identity",
+        "AUI manager", "valid zero pane count", "current zero-based pane index",
+    ]
     missing_docs = [token for token in required_docs if token not in pydef]
     nested_sdk = 'def_submodule("python_sdk"' in pydef or "class python_sdk" in stub
     invalid_integer_types = [token for token in ("std.int", "std.uint") if token in stub]

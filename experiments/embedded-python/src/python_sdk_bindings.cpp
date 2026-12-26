@@ -179,6 +179,54 @@ WindowOperationResult WindowClient::set_text(WindowHandle window, const std::str
     return map_window_operation_result(m_api->ui_window_set_text(window.value(), text.c_str()));
 }
 
+AuiManagerHandle::AuiManagerHandle() noexcept : m_value(0) {}
+
+AuiManagerHandle::AuiManagerHandle(std::uint64_t value) noexcept : m_value(value) {}
+
+std::uint64_t AuiManagerHandle::value() const noexcept { return m_value; }
+
+bool AuiManagerHandle::is_nonzero() const noexcept { return m_value != 0; }
+
+AuiClient::AuiClient(const KUA_HostApi* api) noexcept : m_api(api) {}
+
+bool AuiClient::available() const noexcept { return ::kua::aui_client(m_api).available(); }
+
+AuiManagerResult AuiClient::manager_for(WindowHandle window) const noexcept
+{
+    if (!m_api || !window.is_nonzero())
+        return AuiManagerResult{false, AuiManagerHandle{}};
+
+    const auto manager = ::kua::aui_client(m_api).manager_for(::kua::window_handle(window.value()));
+    if (!manager)
+        return AuiManagerResult{false, AuiManagerHandle{}};
+
+    return AuiManagerResult{true, AuiManagerHandle(manager->value())};
+}
+
+AuiCountResult AuiClient::pane_count(AuiManagerHandle manager) const noexcept
+{
+    if (!m_api || !manager.is_nonzero())
+        return AuiCountResult{false, 0};
+
+    const auto count = ::kua::aui_client(m_api).pane_count(::kua::aui_manager_handle(manager.value()));
+    if (!count)
+        return AuiCountResult{false, 0};
+
+    return AuiCountResult{true, *count};
+}
+
+AuiWindowResult AuiClient::pane_window(AuiManagerHandle manager, std::uint32_t index) const noexcept
+{
+    if (!m_api || !manager.is_nonzero())
+        return AuiWindowResult{false, WindowHandle{}};
+
+    const auto window = ::kua::aui_client(m_api).pane_window(::kua::aui_manager_handle(manager.value()), index);
+    if (!window)
+        return AuiWindowResult{false, WindowHandle{}};
+
+    return AuiWindowResult{true, WindowHandle(window->value())};
+}
+
 Host::Host(const KUA_HostApi* api) noexcept : m_api(api) {}
 
 std::uint32_t Host::abi_version() const noexcept { return m_api ? m_api->abi_version : 0; }
@@ -211,6 +259,7 @@ CoreClient Host::core() const noexcept { return CoreClient(m_api ? m_api->core :
 
 EditorClient Host::editor() const noexcept { return EditorClient(m_api ? m_api->editor : nullptr); }
 WindowClient Host::window() const noexcept { return WindowClient(m_api ? m_api->windows : nullptr); }
+AuiClient Host::aui() const noexcept { return AuiClient(m_api); }
 
 } // namespace python_sdk
 } // namespace kua
