@@ -87,6 +87,23 @@ class WindowGetterOutputRangeContractTests(unittest.TestCase):
                 self.assertIn("Aliased or partially overlapping", normalized_comment)
                 self.assertIn("Neither output is modified", normalized_comment)
 
+    def test_live_editor_smoke_requires_partially_overlapping_outputs_to_preserve_sentinels(self) -> None:
+        normalized = " ".join(self.live_smoke.split())
+        for fragment in (
+            "partial_size_height = reinterpret_cast<int32_t*>(partial_size_storage.data() + 1)",
+            "reject_partial_size_outputs == -1 && partial_size_storage == partial_size_storage_sentinel",
+            "partial_position_y = reinterpret_cast<int32_t*>(partial_position_storage.data() + sizeof(int32_t) - 1)",
+            "reject_partial_position_outputs == -1 && partial_position_storage == partial_position_storage_sentinel",
+        ):
+            with self.subTest(fragment=fragment):
+                self.assertIn(fragment, normalized)
+
+        aggregate = normalized.split("common_window_ops_ok =", 1)[1].split(
+            "native_controls_ok =", 1
+        )[0]
+        self.assertIn("reject_partial_size_outputs == -1", aggregate)
+        self.assertIn("reject_partial_position_outputs == -1", aggregate)
+
     def test_live_editor_smoke_requires_aliased_outputs_to_preserve_sentinels(self) -> None:
         normalized = " ".join(self.live_smoke.split())
         self.assertIn(

@@ -111,6 +111,81 @@ std::int32_t fake_check_box_get(std::uint64_t check_box)
     return g_check_box_get_result;
 }
 
+std::int32_t g_choice_append_result{1};
+std::int32_t g_choice_clear_result{1};
+std::int32_t g_choice_count_result{3};
+std::int32_t g_choice_set_selection_result{1};
+std::int32_t g_choice_selection_result{1};
+std::int32_t g_choice_string_result{1};
+std::uint32_t g_choice_append_calls{};
+std::uint32_t g_choice_clear_calls{};
+std::uint32_t g_choice_count_calls{};
+std::uint32_t g_choice_set_selection_calls{};
+std::uint32_t g_choice_selection_calls{};
+std::uint32_t g_choice_string_calls{};
+const char* g_choice_item{};
+std::int32_t g_choice_last_selection{};
+char* g_choice_string_buffer{};
+std::uint32_t g_choice_string_capacity{};
+const char* g_choice_string_value = "Second item";
+
+std::int32_t fake_choice_append(std::uint64_t choice, const char* item)
+{
+    ++g_choice_append_calls;
+    g_last_window = choice;
+    g_choice_item = item;
+    return g_choice_append_result;
+}
+
+std::int32_t fake_choice_clear(std::uint64_t choice)
+{
+    ++g_choice_clear_calls;
+    g_last_window = choice;
+    return g_choice_clear_result;
+}
+
+std::int32_t fake_choice_count(std::uint64_t choice)
+{
+    ++g_choice_count_calls;
+    g_last_window = choice;
+    return g_choice_count_result;
+}
+
+std::int32_t fake_choice_set_selection(std::uint64_t choice, std::int32_t selection)
+{
+    ++g_choice_set_selection_calls;
+    g_last_window = choice;
+    g_choice_last_selection = selection;
+    return g_choice_set_selection_result;
+}
+
+std::int32_t fake_choice_selection(std::uint64_t choice)
+{
+    ++g_choice_selection_calls;
+    g_last_window = choice;
+    return g_choice_selection_result;
+}
+
+std::int32_t fake_choice_string_selection(std::uint64_t choice, char* buffer, std::uint32_t capacity)
+{
+    ++g_choice_string_calls;
+    g_last_window = choice;
+    g_choice_string_buffer = buffer;
+    g_choice_string_capacity = capacity;
+    if (g_choice_string_result != 1)
+        return g_choice_string_result;
+    if (!buffer || capacity == 0)
+        return -1;
+
+    std::uint32_t length = 0;
+    while (g_choice_string_value[length] != '\0')
+        ++length;
+    const std::uint32_t copied = capacity - 1 < length ? capacity - 1 : length;
+    std::memcpy(buffer, g_choice_string_value, copied);
+    buffer[copied] = '\0';
+    return 1;
+}
+
 std::int32_t g_enable_result{1};
 std::int32_t g_raise_result{1};
 std::int32_t g_focus_result{1};
@@ -390,6 +465,103 @@ int main()
     if (client.check_box_value(*child).has_value() || g_check_box_get_calls != 4)
         return 49;
 
+    // Choice wrappers preserve strict 1/-1 calls, optional counts and ambiguous raw selection indices.
+    if (client.append_choice_item(*child, "One") != window_operation_result::error ||
+        client.clear_choice(*child) != window_operation_result::error || client.choice_count(*child).has_value() ||
+        client.set_choice_selection(*child, 0) != window_operation_result::error ||
+        client.choice_selection(*child) != -1 ||
+        client.get_choice_string_selection(*child, initial_control_buffer, sizeof(initial_control_buffer)) !=
+            window_operation_result::error ||
+        g_choice_append_calls != 0 || g_choice_clear_calls != 0 || g_choice_count_calls != 0 ||
+        g_choice_set_selection_calls != 0 || g_choice_selection_calls != 0 || g_choice_string_calls != 0)
+        return 51;
+
+    windows.ui_choice_append = fake_choice_append;
+    windows.ui_choice_clear = fake_choice_clear;
+    windows.ui_choice_get_count = fake_choice_count;
+    windows.ui_choice_set_selection = fake_choice_set_selection;
+    windows.ui_choice_get_selection = fake_choice_selection;
+    windows.ui_choice_get_string_selection = fake_choice_string_selection;
+
+    if (client.append_choice_item(window_handle{}, "One") != window_operation_result::error ||
+        client.clear_choice(window_handle{}) != window_operation_result::error ||
+        client.choice_count(window_handle{}).has_value() ||
+        client.set_choice_selection(window_handle{}, 0) != window_operation_result::error ||
+        client.choice_selection(window_handle{}) != -1 ||
+        client.get_choice_string_selection(window_handle{}, initial_control_buffer, sizeof(initial_control_buffer)) !=
+            window_operation_result::error ||
+        g_choice_append_calls != 0 || g_choice_clear_calls != 0 || g_choice_count_calls != 0 ||
+        g_choice_set_selection_calls != 0 || g_choice_selection_calls != 0 || g_choice_string_calls != 0)
+        return 52;
+
+    const char* appended_choice_item = "Board";
+    if (client.append_choice_item(*child, appended_choice_item) != window_operation_result::applied ||
+        g_last_window != created_token || g_choice_item != appended_choice_item)
+        return 53;
+    g_choice_append_result = -1;
+    if (client.append_choice_item(*child, "Rejected") != window_operation_result::error ||
+        client.append_choice_item(*child, nullptr) != window_operation_result::error || g_choice_append_calls != 2)
+        return 54;
+
+    if (client.clear_choice(*child) != window_operation_result::applied || g_last_window != created_token)
+        return 55;
+    g_choice_clear_result = -1;
+    if (client.clear_choice(*child) != window_operation_result::error || g_choice_clear_calls != 2)
+        return 56;
+
+    if (client.choice_count(*child) != std::optional<std::uint32_t>{3} || g_last_window != created_token)
+        return 57;
+    g_choice_count_result = 0;
+    if (client.choice_count(*child) != std::optional<std::uint32_t>{0})
+        return 58;
+    g_choice_count_result = -1;
+    if (client.choice_count(*child).has_value() || g_choice_count_calls != 3)
+        return 59;
+
+    if (client.set_choice_selection(*child, 1) != window_operation_result::applied || g_last_window != created_token ||
+        g_choice_last_selection != 1)
+        return 60;
+    if (client.set_choice_selection(*child, -1) != window_operation_result::applied || g_choice_last_selection != -1)
+        return 61;
+    g_choice_set_selection_result = -1;
+    if (client.set_choice_selection(*child, 99) != window_operation_result::error || g_choice_set_selection_calls != 3)
+        return 62;
+
+    g_choice_selection_result = 2;
+    if (client.choice_selection(*child) != 2 || g_last_window != created_token)
+        return 63;
+    g_choice_selection_result = -1;
+    if (client.choice_selection(*child) != -1 || g_choice_selection_calls != 2)
+        return 64;
+
+    char choice_text[32]{};
+    if (client.get_choice_string_selection(*child, choice_text, sizeof(choice_text)) !=
+            window_operation_result::applied ||
+        std::strcmp(choice_text, "Second item") != 0 || g_last_window != created_token ||
+        g_choice_string_buffer != choice_text || g_choice_string_capacity != sizeof(choice_text))
+        return 65;
+    char short_choice_text[5]{};
+    if (client.get_choice_string_selection(*child, short_choice_text, sizeof(short_choice_text)) !=
+            window_operation_result::applied ||
+        std::strcmp(short_choice_text, "Seco") != 0 || g_choice_string_buffer != short_choice_text ||
+        g_choice_string_capacity != sizeof(short_choice_text))
+        return 66;
+    g_choice_string_value = "";
+    if (client.get_choice_string_selection(*child, choice_text, sizeof(choice_text)) !=
+            window_operation_result::applied ||
+        std::strcmp(choice_text, "") != 0)
+        return 67;
+    const std::uint32_t choice_string_calls_before_invalid = g_choice_string_calls;
+    if (client.get_choice_string_selection(*child, nullptr, sizeof(choice_text)) != window_operation_result::error ||
+        client.get_choice_string_selection(*child, choice_text, 0) != window_operation_result::error ||
+        g_choice_string_calls != choice_string_calls_before_invalid)
+        return 68;
+    g_choice_string_result = -1;
+    if (client.get_choice_string_selection(*child, choice_text, sizeof(choice_text)) !=
+            window_operation_result::error ||
+        g_choice_string_calls != choice_string_calls_before_invalid + 1)
+        return 69;
+
     host.abi_version = 0;
     window_client wrong_version(&host);
     if (wrong_version.available() || wrong_version.show(*child, true) != window_operation_result::error ||
@@ -397,8 +569,15 @@ int main()
         wrong_version.get_text_control_value(*child, control_buffer, sizeof(control_buffer)) !=
             window_operation_result::error ||
         wrong_version.set_check_box_value(*child, true) != window_operation_result::error ||
-        wrong_version.check_box_value(*child).has_value())
-        return 50;
+        wrong_version.check_box_value(*child).has_value() ||
+        wrong_version.append_choice_item(*child, "One") != window_operation_result::error ||
+        wrong_version.clear_choice(*child) != window_operation_result::error ||
+        wrong_version.choice_count(*child).has_value() ||
+        wrong_version.set_choice_selection(*child, 0) != window_operation_result::error ||
+        wrong_version.choice_selection(*child) != -1 ||
+        wrong_version.get_choice_string_selection(*child, control_buffer, sizeof(control_buffer)) !=
+            window_operation_result::error)
+        return 70;
 
     return 0;
 }

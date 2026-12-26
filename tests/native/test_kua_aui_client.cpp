@@ -80,6 +80,82 @@ std::int32_t fake_update(std::uint64_t manager)
     return g_update_result;
 }
 
+std::int32_t g_insert_pane_result{1};
+std::int32_t g_apply_preset_result{1};
+std::int32_t g_maximize_pane_result{1};
+std::int32_t g_restore_pane_result{1};
+std::int32_t g_restore_maximized_result{1};
+std::int32_t g_dock_location_result{1};
+std::uint32_t g_insert_pane_calls{};
+std::uint32_t g_apply_preset_calls{};
+std::uint32_t g_maximize_pane_calls{};
+std::uint32_t g_restore_pane_calls{};
+std::uint32_t g_restore_maximized_calls{};
+std::uint32_t g_dock_location_calls{};
+std::uint64_t g_last_insert_location{};
+std::uint32_t g_last_insert_level{};
+std::uint32_t g_last_preset{};
+std::uint32_t g_last_direction{};
+std::int32_t g_last_layer{};
+std::int32_t g_last_row{};
+std::int32_t g_last_position{};
+
+std::int32_t fake_insert_pane(std::uint64_t manager, std::uint64_t window, std::uint64_t relative_to,
+                              std::uint32_t level)
+{
+    ++g_insert_pane_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_last_insert_location = relative_to;
+    g_last_insert_level = level;
+    return g_insert_pane_result;
+}
+
+std::int32_t fake_apply_preset(std::uint64_t manager, std::uint64_t window, std::uint32_t preset)
+{
+    ++g_apply_preset_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_last_preset = preset;
+    return g_apply_preset_result;
+}
+
+std::int32_t fake_maximize_pane(std::uint64_t manager, std::uint64_t window)
+{
+    ++g_maximize_pane_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    return g_maximize_pane_result;
+}
+
+std::int32_t fake_restore_pane(std::uint64_t manager, std::uint64_t window)
+{
+    ++g_restore_pane_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    return g_restore_pane_result;
+}
+
+std::int32_t fake_restore_maximized(std::uint64_t manager)
+{
+    ++g_restore_maximized_calls;
+    g_last_manager = manager;
+    return g_restore_maximized_result;
+}
+
+std::int32_t fake_set_dock_location(std::uint64_t manager, std::uint64_t window, std::uint32_t direction,
+                                    std::int32_t layer, std::int32_t row, std::int32_t position)
+{
+    ++g_dock_location_calls;
+    g_last_manager = manager;
+    g_last_window = window;
+    g_last_direction = direction;
+    g_last_layer = layer;
+    g_last_row = row;
+    g_last_position = position;
+    return g_dock_location_result;
+}
+
 std::int32_t g_pane_state_result{1};
 std::int32_t g_pane_details_result{1};
 std::uint32_t g_pane_state_calls{};
@@ -355,6 +431,128 @@ int main()
         details.has_icon != 1 || g_pane_details_calls != 4)
         return 58;
 
+    // Missing lifecycle/placement callbacks and invalid handles are rejected locally.
+    if (client.insert_pane(*manager, *pane, *pane, kua::aui_insert_level::pane) != aui_operation_result::error ||
+        client.apply_pane_preset(*manager, *pane, kua::aui_pane_preset::toolbar) != aui_operation_result::error ||
+        client.maximize_pane(*manager, *pane) != aui_operation_result::error ||
+        client.restore_pane(*manager, *pane) != aui_operation_result::error ||
+        client.restore_maximized_pane(*manager) != aui_operation_result::error ||
+        client.set_pane_dock_location(*manager, *pane, kua::aui_direction::left, 0, 0, 0) !=
+            aui_operation_result::error)
+        return 59;
+
+    docking.ui_aui_insert_pane = fake_insert_pane;
+    docking.ui_aui_pane_apply_preset = fake_apply_preset;
+    docking.ui_aui_maximize_pane = fake_maximize_pane;
+    docking.ui_aui_restore_pane = fake_restore_pane;
+    docking.ui_aui_restore_maximized_pane = fake_restore_maximized;
+    docking.ui_aui_pane_set_dock_location = fake_set_dock_location;
+
+    if (client.insert_pane(aui_manager_handle{}, *pane, *pane, kua::aui_insert_level::pane) !=
+            aui_operation_result::error ||
+        client.insert_pane(*manager, window_handle{}, *pane, kua::aui_insert_level::pane) !=
+            aui_operation_result::error ||
+        client.insert_pane(*manager, *pane, window_handle{}, kua::aui_insert_level::pane) !=
+            aui_operation_result::error ||
+        client.apply_pane_preset(aui_manager_handle{}, *pane, kua::aui_pane_preset::toolbar) !=
+            aui_operation_result::error ||
+        client.maximize_pane(aui_manager_handle{}, *pane) != aui_operation_result::error ||
+        client.restore_pane(*manager, window_handle{}) != aui_operation_result::error ||
+        client.restore_maximized_pane(aui_manager_handle{}) != aui_operation_result::error ||
+        client.set_pane_dock_location(*manager, window_handle{}, kua::aui_direction::left, 0, 0, 0) !=
+            aui_operation_result::error ||
+        g_insert_pane_calls != 0 || g_apply_preset_calls != 0 || g_maximize_pane_calls != 0 ||
+        g_restore_pane_calls != 0 || g_restore_maximized_calls != 0 || g_dock_location_calls != 0)
+        return 60;
+
+    if (client.insert_pane(*manager, *pane, *pane, kua::aui_insert_level::row) != aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value || g_last_insert_location != window_value ||
+        g_last_insert_level != KUA_AUI_INSERT_ROW)
+        return 61;
+    g_insert_pane_result = 0;
+    if (client.insert_pane(*manager, *pane, *pane, kua::aui_insert_level::dock) != aui_operation_result::not_applied ||
+        g_last_insert_level != KUA_AUI_INSERT_DOCK)
+        return 62;
+    g_insert_pane_result = -1;
+    if (client.insert_pane(*manager, *pane, *pane, kua::aui_insert_level::pane) != aui_operation_result::error)
+        return 63;
+    g_insert_pane_result = 2;
+    if (client.insert_pane(*manager, *pane, *pane, kua::aui_insert_level::pane) != aui_operation_result::error ||
+        g_insert_pane_calls != 4)
+        return 64;
+
+    if (client.apply_pane_preset(*manager, *pane, kua::aui_pane_preset::default_pane) !=
+            aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value ||
+        g_last_preset != KUA_AUI_PANE_PRESET_DEFAULT)
+        return 65;
+    g_apply_preset_result = 0;
+    if (client.apply_pane_preset(*manager, *pane, kua::aui_pane_preset::center) != aui_operation_result::not_applied ||
+        g_last_preset != KUA_AUI_PANE_PRESET_CENTER)
+        return 66;
+    g_apply_preset_result = -1;
+    if (client.apply_pane_preset(*manager, *pane, kua::aui_pane_preset::toolbar) != aui_operation_result::error)
+        return 67;
+    g_apply_preset_result = 2;
+    if (client.apply_pane_preset(*manager, *pane, kua::aui_pane_preset::toolbar) != aui_operation_result::error ||
+        g_apply_preset_calls != 4)
+        return 68;
+
+    if (client.maximize_pane(*manager, *pane) != aui_operation_result::applied || g_last_manager != manager_value ||
+        g_last_window != window_value)
+        return 69;
+    g_maximize_pane_result = 0;
+    if (client.maximize_pane(*manager, *pane) != aui_operation_result::not_applied)
+        return 70;
+    g_maximize_pane_result = -1;
+    if (client.maximize_pane(*manager, *pane) != aui_operation_result::error)
+        return 71;
+    g_maximize_pane_result = 2;
+    if (client.maximize_pane(*manager, *pane) != aui_operation_result::error || g_maximize_pane_calls != 4)
+        return 72;
+
+    if (client.restore_pane(*manager, *pane) != aui_operation_result::applied || g_last_manager != manager_value ||
+        g_last_window != window_value)
+        return 73;
+    g_restore_pane_result = 0;
+    if (client.restore_pane(*manager, *pane) != aui_operation_result::not_applied)
+        return 74;
+    g_restore_pane_result = -1;
+    if (client.restore_pane(*manager, *pane) != aui_operation_result::error)
+        return 75;
+    g_restore_pane_result = 2;
+    if (client.restore_pane(*manager, *pane) != aui_operation_result::error || g_restore_pane_calls != 4)
+        return 76;
+
+    if (client.restore_maximized_pane(*manager) != aui_operation_result::applied || g_last_manager != manager_value)
+        return 77;
+    g_restore_maximized_result = 0;
+    if (client.restore_maximized_pane(*manager) != aui_operation_result::error)
+        return 78;
+    g_restore_maximized_result = -1;
+    if (client.restore_maximized_pane(*manager) != aui_operation_result::error || g_restore_maximized_calls != 3)
+        return 79;
+
+    if (client.set_pane_dock_location(*manager, *pane, kua::aui_direction::right, 2, 3, 4) !=
+            aui_operation_result::applied ||
+        g_last_manager != manager_value || g_last_window != window_value || g_last_direction != KUA_AUI_RIGHT ||
+        g_last_layer != 2 || g_last_row != 3 || g_last_position != 4)
+        return 80;
+    g_dock_location_result = 0;
+    if (client.set_pane_dock_location(*manager, *pane, kua::aui_direction::center, 0, 0, 0) !=
+            aui_operation_result::not_applied ||
+        g_last_direction != KUA_AUI_CENTER)
+        return 81;
+    g_dock_location_result = -1;
+    if (client.set_pane_dock_location(*manager, *pane, kua::aui_direction::floating, 1, 0, 0) !=
+        aui_operation_result::error)
+        return 82;
+    g_dock_location_result = 2;
+    if (client.set_pane_dock_location(*manager, *pane, kua::aui_direction::left, 0, 0, 0) !=
+            aui_operation_result::error ||
+        g_dock_location_calls != 4)
+        return 83;
+
     KUA_AuiPaneOptions options{};
     options.name = "KUA_Test";
     options.caption = "KUA Test";
@@ -505,6 +703,14 @@ int main()
         wrong_version.pane_caption(*manager, *pane, wrong_caption, sizeof(wrong_caption)) != -1 ||
         wrong_version.pane_state(*manager, *pane, wrong_state) != aui_operation_result::error ||
         wrong_version.pane_details(*manager, *pane, wrong_details) != aui_operation_result::error ||
+        wrong_version.insert_pane(*manager, *pane, *pane, kua::aui_insert_level::pane) != aui_operation_result::error ||
+        wrong_version.apply_pane_preset(*manager, *pane, kua::aui_pane_preset::toolbar) !=
+            aui_operation_result::error ||
+        wrong_version.maximize_pane(*manager, *pane) != aui_operation_result::error ||
+        wrong_version.restore_pane(*manager, *pane) != aui_operation_result::error ||
+        wrong_version.restore_maximized_pane(*manager) != aui_operation_result::error ||
+        wrong_version.set_pane_dock_location(*manager, *pane, kua::aui_direction::left, 0, 0, 0) !=
+            aui_operation_result::error ||
         wrong_state.is_ok != 91 || wrong_details.best_width != 92 ||
         wrong_version.set_pane_caption(*manager, *pane, "Caption") != aui_operation_result::error ||
         wrong_version.set_pane_sizes(*manager, *pane, 1, 1, 1, 1, 1, 1) != aui_operation_result::error ||

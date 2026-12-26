@@ -1,5 +1,7 @@
 #include "real_smoke_test_support.h"
 
+#include <array>
+#include <cstdint>
 #include <cstring>
 #include <string>
 
@@ -217,6 +219,15 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     int32_t aliased_size_output = aliased_size_sentinel;
     const int32_t reject_aliased_size_outputs =
         panel ? state.host->windows->ui_window_get_size(panel, &aliased_size_output, &aliased_size_output) : -1;
+    // These distinct, deliberately unaligned pointers overlap by three bytes.
+    // The API must reject them before either output pointer can be dereferenced.
+    alignas(int32_t) std::array<std::uint8_t, 2 * sizeof(int32_t)> partial_size_storage{};
+    std::memset(partial_size_storage.data(), 0xA5, partial_size_storage.size());
+    const auto partial_size_storage_sentinel = partial_size_storage;
+    auto* partial_size_width = reinterpret_cast<int32_t*>(partial_size_storage.data());
+    auto* partial_size_height = reinterpret_cast<int32_t*>(partial_size_storage.data() + 1);
+    const int32_t reject_partial_size_outputs =
+        panel ? state.host->windows->ui_window_get_size(panel, partial_size_width, partial_size_height) : -1;
     const int32_t reject_negative_width = panel ? state.host->windows->ui_window_set_size(panel, -7, 213) : -1;
     const int32_t reject_negative_height = panel ? state.host->windows->ui_window_set_size(panel, 321, -9) : -1;
     int32_t width_after_invalid_sizes = -1;
@@ -234,14 +245,27 @@ WindowSmokeResult run_window_controls_smoke(SmokeRuntime& state, uint64_t frame_
     const int32_t reject_aliased_position_outputs =
         panel ? state.host->windows->ui_window_get_position(panel, &aliased_position_output, &aliased_position_output)
               : -1;
+    // These distinct, deliberately unaligned pointers overlap by one byte.
+    // The API must reject them before either output pointer can be dereferenced.
+    alignas(int32_t) std::array<std::uint8_t, 2 * sizeof(int32_t)> partial_position_storage{};
+    std::memset(partial_position_storage.data(), 0x5A, partial_position_storage.size());
+    const auto partial_position_storage_sentinel = partial_position_storage;
+    auto* partial_position_x = reinterpret_cast<int32_t*>(partial_position_storage.data());
+    auto* partial_position_y =
+        reinterpret_cast<int32_t*>(partial_position_storage.data() + sizeof(int32_t) - 1);
+    const int32_t reject_partial_position_outputs =
+        panel ? state.host->windows->ui_window_get_position(panel, partial_position_x, partial_position_y) : -1;
     common_window_ops_ok = disable_window > 0 && enable_window > 0 && raise_window > 0 && focus_text > 0 &&
                            set_window_size > 0 && get_window_size > 0 && window_width == 321 && window_height == 213 &&
                            reject_negative_width == -1 && reject_negative_height == -1 && get_size_after_invalid > 0 &&
                            width_after_invalid_sizes == 321 && height_after_invalid_sizes == 213 &&
                            reject_aliased_size_outputs == -1 && aliased_size_output == aliased_size_sentinel &&
-                           set_window_position > 0 && get_window_position > 0 && window_x == 37 && window_y == 41 &&
+                           reject_partial_size_outputs == -1 &&
+                           partial_size_storage == partial_size_storage_sentinel && set_window_position > 0 &&
+                           get_window_position > 0 && window_x == 37 && window_y == 41 &&
                            reject_aliased_position_outputs == -1 &&
-                           aliased_position_output == aliased_position_sentinel;
+                           aliased_position_output == aliased_position_sentinel && reject_partial_position_outputs == -1 &&
+                           partial_position_storage == partial_position_storage_sentinel;
     native_controls_ok =
         text_control_ok && check_box_ok && choice_control_ok && common_window_ops_ok && unsupported_window_kind == 0;
 
