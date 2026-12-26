@@ -725,6 +725,12 @@ typedef struct KUA_NetClassProperties
     int32_t diff_pair_via_gap_iu;
 } KUA_NetClassProperties;
 
+/**
+ * @brief Editor capability table for ABI v1.
+ * @details This table is host-owned, immutable and valid for the loaded
+ * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
+ * when the capability is unavailable.
+ */
 typedef struct KUA_EditorApi
 {
     /**
