@@ -20,6 +20,7 @@ kua_add_extension(kua_cpp_wxwidgets_example
     SOURCES wx_panel_extension.cpp
 )
 
+target_link_libraries(kua_cpp_wxwidgets_example PRIVATE pybind11::module)
 kua_apply_wx_build_config(kua_cpp_wxwidgets_example "${KUA_WX_BUILD_CONFIG}")
 
 add_subdirectory(selection-window-api)
