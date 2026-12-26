@@ -903,3 +903,55 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   remains 33/59 checked (26 open); SDK issue #117 remains 14/35 checked
   (21 open). PRs #378/#379 are validation/test-harness changes only; they
   add no accepted KUA capability or change to these issue acceptance counts.
+
+
+## Current mainline continuation — main 51b0a8d (2026-12-26)
+
+This entry supersedes the older mainline checkpoints above. Current main is
+`51b0a8d781a343fb0afa149130c69fb97941e0ee`.
+
+- [PR #381](https://github.com/Uhrendoktor/kicad-unstable-api/pull/381)
+  merged as `51b0a8d`, restoring a structured public C-ABI documentation
+  audit without private implementation-fragment assertions. The validator
+  parses the eight capability tables into a C AST and checks all 188
+  operations for a Doxygen brief, exact parameter names/order and non-empty
+  parameter descriptions, a return description, and existing canonical
+  example paths. It compares the extracted operation set with the API
+  reference function index and published operation count. The parser blanks
+  comments only in its parser-input copy, preserving line positions and
+  string/character literals.
+- Final rebased PR matrix
+  [#51929043919](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51929043919)
+  and post-merge main run
+  [#51929299515](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51929299515)
+  passed Ubuntu, Windows, macOS and Sway; post-merge branch cleanup passed.
+  Exact-source KiCad smoke and formatting jobs were skipped by their workflow
+  conditions for this docs/test-only change.
+- **Coverage remains partial:** #381 does not inventory public structs and
+  fields, enum values, callback typedefs, lifecycle descriptor fields, C++
+  SDK declarations or plugin/ABI macros. SDK issue #117's broad documentation
+  automation checkbox and the distinct all-operations semantic-depth
+  requirement therefore remain open. No issue acceptance checkbox or
+  capability count changes as a result of #381.
+- A broader generated-Doxygen-XML candidate remains off main at
+  `test/doxygen-xml-api-contract-inventory-20261226`
+  (`a107cc6978b8c79b98ba6f35543e2147670955fe`). It covers the additional
+  public type/callback/C++/macro categories, but is 26 commits ahead and 7
+  behind this mainline and changes the shared
+  `.github/workflows/native-loader.yml`, public headers and documentation.
+  PR #195 owns that shared loader/runner. Treat the candidate as a coordination
+  and rebase item; do not merge its workflow changes or transplant them into
+  #195 without the owner's review.
+- Read-only tree curation on this mainline found 216 tracked files, 61
+  Markdown/text-like paths under the repo-entropy extension filter, no
+  duplicate Git blob contents for files up to 2 MB, and 19 README.md files
+  (mostly intentional example-specific guides). The workspace `repo-entropy`
+  script was not run locally in this environment; its root-relative link
+  resolver misclassifies nested relative links as broken. The repository's
+  source-relative Markdown navigation test is the reliable link-integrity
+  gate. Historical audit/proposal documents remain intentional records, not
+  deletion candidates based only on age or legacy wording.
+- Root issue #3 remains 67/75 checked (8 open), consumer issue #31 remains
+  33/59 checked (26 open), and SDK issue #117 remains 14/35 checked
+  (21 open). PR #381 changes documentation validation only; it adds no
+  accepted KUA capability or issue acceptance checkbox.
