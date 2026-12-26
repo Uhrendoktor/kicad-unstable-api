@@ -351,13 +351,13 @@ def generated_surface_parity(stub_path):
             )
             emitted_names = [parameter[0] for parameter in emitted_parameters]
             if emitted_names == ["*args", "**kwargs"]:
-                if class_name != "WindowHandle":
+                if class_name not in ("WindowHandle", "AuiManagerHandle") or len(constructor_nodes) != 2:
                     raise AssertionError(
                         f"{class_name}: unexpected generic overloaded constructor signature {signature_line!r}"
                     )
                 # pybind11 uses a generic wrapper when multiple __init__ overloads
-                # are registered. The smoke fixture exercises both stub overloads
-                # (empty construction and copy construction) with live instances.
+                # are registered. The smoke fixture exercises each generated
+                # empty/copy overload and rejects any private numeric-token constructor.
             else:
                 for constructor_node in constructor_nodes:
                     _assert_signature_matches(
@@ -410,6 +410,13 @@ def sdk_aui_operations():
         raise AssertionError("native AUI manager lookup failed for the current editor")
     _aui_manager_snapshot = manager_result.manager
 
+    copied_manager = kua.AuiManagerHandle(manager_result.manager)
+    try:
+        kua.AuiManagerHandle(9101)
+        numeric_manager_constructor_rejected = False
+    except TypeError:
+        numeric_manager_constructor_rejected = True
+
     count = client.pane_count(manager_result.manager)
     first = client.pane_window(manager_result.manager, 0)
     second = client.pane_window(manager_result.manager, 1)
@@ -425,7 +432,9 @@ def sdk_aui_operations():
         second.has_window,
         second.window.value(),
         missing.has_window,
-        empty_count.has_value,
+        not empty_count.has_value
+        and copied_manager.value() == manager_result.manager.value()
+        and numeric_manager_constructor_rejected,
     )
 
 

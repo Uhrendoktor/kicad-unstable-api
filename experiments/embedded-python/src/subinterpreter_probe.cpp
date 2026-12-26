@@ -380,13 +380,13 @@ void verify_example_plugins()
     using sdk_aui_result = std::tuple<bool, bool, std::uint64_t, bool, std::uint32_t, bool, std::uint64_t, bool,
                                       std::uint64_t, bool, bool>;
     const auto action_aui = runtime.call<sdk_aui_result>(kActionPluginId, "sdk_aui_operations");
-    require(action_aui == sdk_aui_result{true, true, 9101, true, 2, true, 1101, true, 1102, false, false},
+    require(action_aui == sdk_aui_result{true, true, 9101, true, 2, true, 1101, true, 1102, false, true},
             "action-inventory Python AUI client did not preserve manager/count/pane tokens or invalid sentinels");
     require(g_aui_last_window == 101 && g_aui_last_manager == 9101 && g_aui_last_index == 99,
             "action-inventory Python AUI client did not forward editor, manager and pane index values");
 
     const auto sheet_aui = runtime.call<sdk_aui_result>(kSheetPluginId, "sdk_aui_operations");
-    require(sheet_aui == sdk_aui_result{true, true, 9202, true, 0, false, 0, false, 0, false, false},
+    require(sheet_aui == sdk_aui_result{true, true, 9202, true, 0, false, 0, false, 0, false, true},
             "schematic-sheet-paths Python AUI client did not distinguish a valid zero-pane manager");
     require(g_aui_last_window == 202 && g_aui_last_manager == 9202 && g_aui_last_index == 99,
             "schematic-sheet-paths Python AUI client forwarded incorrect editor/manager/index values");
