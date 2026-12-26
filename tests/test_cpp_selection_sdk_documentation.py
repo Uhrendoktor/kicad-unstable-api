@@ -43,8 +43,8 @@ class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
             "selection_subscription(selection_subscription&& other)",
             "~selection_subscription() noexcept",
             "selection_subscription(const selection_subscription&) = delete",
-            "operator=(const selection_subscription&) = delete",
-            "operator=(selection_subscription&& other)",
+            "selection_subscription& operator=(const selection_subscription&) = delete;",
+            "selection_subscription& operator=(selection_subscription&& other)",
             "bool reset() noexcept",
             "std::uint64_t handle() const noexcept",
             "std::uint64_t release() noexcept",
@@ -56,7 +56,7 @@ class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
             self.assertRegex(comment, r"@see\s+" + re.escape(EXAMPLE), declaration)
 
     def test_registration_helper_documents_borrowing_and_thread_contract(self) -> None:
-        comment = doxygen_comment_before(self.source, "inline selection_subscription observe_selection(")
+        comment = doxygen_comment_before(self.source, "[[nodiscard]] inline selection_subscription observe_selection(")
         self.assertIn("@brief", comment)
         self.assertIn("@param host ", comment)
         self.assertIn("@param editor_frame ", comment)
@@ -88,7 +88,7 @@ class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
         self.assertIn("stage_cpp_selection_subscription_extension", runner)
         self.assertIn("validate_selection_lifecycle(temp_root)", runner)
         self.assertIn("kua_cpp_selection_subscription_example", workflow)
-        self.assertIn("tools/validate_cpp_selection_lifecycle.py", runner)
+        self.assertIn("validate_cpp_selection_lifecycle", runner)
 
     def test_example_disarms_host_revoked_tokens_without_reusing_native_api(self) -> None:
         example = (ROOT / EXAMPLE).read_text(encoding="utf-8")
