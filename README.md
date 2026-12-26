@@ -115,7 +115,7 @@ Use the exact target build and follow the validation requirements for the editor
 
 The public C ABI contract starts in [extension_api.h](include/kicad_unstable_api/extension_api.h). Plugin entry-point and identity conventions are in [plugin_metadata.h](include/kicad_unstable_api/plugin_metadata.h). The C++ helpers are documented beside their declarations:
 
-- [Core client](include/kicad_unstable_api/core_client.hpp)
+- [Core and typed Editor document clients](include/kicad_unstable_api/core_client.hpp)
 - [Typed handles](include/kicad_unstable_api/typed_handles.hpp)
 - [Window client](include/kicad_unstable_api/window_client.hpp)
 - [Menu client](include/kicad_unstable_api/menu_client.hpp)
