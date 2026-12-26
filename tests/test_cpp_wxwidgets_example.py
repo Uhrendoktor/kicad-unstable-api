@@ -74,6 +74,23 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         self.assertTrue(expected_module_path.endswith("/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so"))
 
 
+    def test_lifecycle_page_explains_matching_wx_runtime_and_borrowed_parent(self) -> None:
+        source = (EXAMPLE_DIR / "wx_panel_extension.cpp").read_text(encoding="utf-8")
+        page = source.split("@page kua_cpp_wx_parent_lifecycle", 1)[1].split("*/", 1)[0]
+        self.assertIn(
+            "The extension creates one child panel per editor root and is compiled against",
+            page,
+        )
+        self.assertIn("the exact wxWidgets build selected for the host runtime.", page)
+        self.assertIn(
+            "The host owns the editor parent; the extension must never delete, reparent or retain it",
+            page,
+        )
+        self.assertNotIn(
+            "The host owns the editor\n * The example is compiled",
+            page,
+        )
+
     def test_pinned_wx_build_compiles_the_example_target(self) -> None:
         root_cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
         workflow = NATIVE_WORKFLOW.read_text(encoding="utf-8")
