@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "header": "include/kicad_unstable_api/kua.hpp",
+  "public_class_count": 1,
+  "public_member_count": 4,
+  "public_free_function_count": 1,
+  "declarations": [
+    {
+      "name": "kua::borrowed_wx_window",
+      "kind": "class",
+      "signature_regex": "^\\s*class\\s+borrowed_wx_window\\s+final\\b",
+      "parameters": [],
+      "returns": false,
+      "example_paths": ["examples/cpp/wx_panel_extension.cpp"]
+    },
+    {
+      "name": "kua::borrowed_wx_window::borrowed_wx_window",
+      "kind": "constructor",
+      "signature_regex": "^\\s*borrowed_wx_window\\(\\s*const\\s+KUA_HostApi\\s*\\*\\s*host\\s*,\\s*std::uint64_t\\s+window_handle\\s*\\)\\s*noexcept\\b",
+      "parameters": ["host", "window_handle"],
+      "returns": false,
+      "example_paths": ["examples/cpp/wx_panel_extension.cpp"]
+    },
+    {
+      "name": "kua::borrowed_wx_window::get",
+      "kind": "method",
+      "signature_regex": "^\\s*\\[\\[nodiscard\\]\\]\\s+wxWindow\\s*\\*\\s+get\\(\\)\\s+const\\s+noexcept\\b",
+      "parameters": [],
+      "returns": true,
+      "example_paths": ["examples/cpp/wx_panel_extension.cpp"]
+    },
+    {
+      "name": "kua::borrowed_wx_window::handle",
+      "kind": "method",
+      "signature_regex": "^\\s*\\[\\[nodiscard\\]\\]\\s+std::uint64_t\\s+handle\\(\\)\\s+const\\s+noexcept\\b",
+      "parameters": [],
+      "returns": true,
+      "example_paths": ["examples/cpp/wx_panel_extension.cpp"]
+    },
+    {
+      "name": "kua::borrowed_wx_window::operator bool",
+      "kind": "method",
+      "signature_regex": "^\\s*\\[\\[nodiscard\\]\\]\\s+explicit\\s+operator\\s+bool\\(\\)\\s+const\\s+noexcept\\b",
+      "parameters": [],
+      "returns": true,
+      "example_paths": ["examples/cpp/wx_panel_extension.cpp"]
+    },
+    {
+      "name": "kua::editor_window",
+      "kind": "function",
+      "signature_regex": "^\\s*\\[\\[nodiscard\\]\\]\\s+inline\\s+borrowed_wx_window\\s+editor_window\\(\\s*const\\s+KUA_HostApi\\s*\\*\\s*host\\s*,\\s*const\\s+KUA_EditorContext\\s*\\*\\s*context\\s*\\)\\s*noexcept\\b",
+      "parameters": ["host", "context"],
+      "returns": true,
+      "example_paths": ["examples/cpp/wx_panel_extension.cpp"]
+    }
+  ]
+}
