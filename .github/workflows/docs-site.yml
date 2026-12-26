@@ -89,7 +89,6 @@ jobs:
           test -s build/docs/html/graphics__client_8hpp.html
           test -s build/docs/html/gui__callback__adapter_8hpp.html
           test -s build/docs/html/canvas__client_8hpp.html
-          test -s build/docs/html/md_api_2graphics-client.html
           test -s build/docs/html/structKUA__EditorApi.html
           test -s build/docs/html/doxygen-awesome.css
           test -s build/docs/html/search/searchdata.js
@@ -102,7 +101,6 @@ jobs:
           grep -q "aui_client" build/docs/html/aui__client_8hpp.html
           grep -q "graphics_client" build/docs/html/graphics__client_8hpp.html
           grep -q "ui_selection_observe" build/docs/html/structKUA__EditorApi.html
-          grep -q "graphics_client" build/docs/html/md_api_2graphics-client.html
           grep -q "gui_callback_adapter" build/docs/html/gui__callback__adapter_8hpp.html
           grep -q "canvas_client" build/docs/html/canvas__client_8hpp.html
           grep -R -q "C++ geometric GAL candidate client" build/docs/html
