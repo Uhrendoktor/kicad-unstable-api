@@ -45,6 +45,7 @@ def make_editor_log(editor: str, kind: int) -> str:
         "invalids=1",
     )
     records = [
+        f"core-api-ready|editor={kind}|abi_match=1|editor_kind_match=1|build_tag_match=1|log=1",
         f"native-ui-ready|editor={kind}|" + "|".join(NATIVE_FIELDS),
         f"action-descriptors-ready|editor={kind}|count_nonzero=1|descriptor=1|name=1|group=1|"
         "scope=1|flags=1|toolbar=1|reserved=1|invalids=1",
@@ -121,11 +122,32 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
 
     def test_accepts_complete_eeschema_and_pcbnew_diagnostics(self) -> None:
         results = validate_diagnostics(self.diagnostics_dir)
-        self.assertEqual(len(results), 6)
+        self.assertEqual(len(results), 8)
+        self.assertTrue(any("PASS eeschema Core API identity:" in line for line in results))
+        self.assertTrue(any("PASS pcbnew Core API identity:" in line for line in results))
         self.assertTrue(any("PASS eeschema:" in line for line in results))
         self.assertTrue(any("PASS pcbnew:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor discovery:" in line for line in results))
         self.assertTrue(any("PASS Eeschema Symbol Editor root cleanup:" in line for line in results))
+
+    def test_rejects_missing_core_api_identity_evidence(self) -> None:
+        path = self.diagnostics_dir / "eeschema-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "core-api-ready|editor=1|abi_match=1|editor_kind_match=1|build_tag_match=1|log=1",
+            "core-api-failed|editor=1|abi_match=0|editor_kind_match=1|build_tag_match=1|log=1",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "Core capability identity"):
+            validate_diagnostics(self.diagnostics_dir)
+
+    def test_rejects_mismatched_core_build_tag(self) -> None:
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "build_tag_match=1", "build_tag_match=0"
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "build_tag_match=1"):
+            validate_diagnostics(self.diagnostics_dir)
 
     def test_rejects_missing_symbol_editor_lifecycle_evidence(self) -> None:
         path = self.diagnostics_dir / "eeschema-extension.log"
