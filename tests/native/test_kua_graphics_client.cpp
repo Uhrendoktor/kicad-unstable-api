@@ -236,7 +236,7 @@ std::int32_t fake_view_get_viewport(std::uint64_t frame, double* left, double* t
     if (g_view_result == 1) {
         *left = -100.0;
         *top = -200.0;
-        *right = g_invalid_viewport_output ? -100.0 : 100.0;
+        *right = g_invalid_viewport_output ? -101.0 : 100.0;
         *bottom = 200.0;
     }
     return g_view_result;
