@@ -62,7 +62,8 @@ def run_output(command: Sequence[str], cwd: Path | None = None) -> str:
     return result.stdout.strip()
 
 
-def read_cmake_cache(path: Path) -> dict[str, str]:
+def read_cmake_cache(path: Path, *, require_compiler: bool = True) -> dict[str, str]:
+    """Read CMake cache entries; validate compiler identity when reading a build cache."""
     if not path.is_file():
         raise ConfigError(f"KiCad CMake cache does not exist: {path}")
     values: dict[str, str] = {}
@@ -72,8 +73,7 @@ def read_cmake_cache(path: Path) -> dict[str, str]:
         key, value = line.split("=", 1)
         key = key.split(":", 1)[0]
         values[key] = value
-    compiler = values.get("CMAKE_CXX_COMPILER")
-    if not compiler:
+    if require_compiler and not values.get("CMAKE_CXX_COMPILER"):
         raise ConfigError(f"CMAKE_CXX_COMPILER is missing from {path}")
     return values
 
