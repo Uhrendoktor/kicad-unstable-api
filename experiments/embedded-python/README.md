@@ -1,145 +1,29 @@
-# Embedded CPython and KUA Python SDK experiment
+# Embedded CPython validation
 
-This opt-in experiment proves a first in-process Python SDK slice on top of
-KUA's native extension loader. It is not enabled by the normal KUA build and
-does not expose KiCad or wxWidgets C++ objects to Python.
+The [native module helper](../../cmake/python_module.cpp) describes the mixed extension build.
+The [Blocks selection example](examples/blocks/selection.cpp) and [Python hooks](examples/blocks/blocks.py)
+are compiled and packaged by the same CMake helper as external plugins. The
+[SDK declarations](include/kua_python_sdk.hpp) generate the bindings and
+`kua.pyi`. The [host implementation](src/python_host.cpp) documents lifecycle order.
 
-## Build and test
+## Maintainer checks
 
-Requirements: CMake 3.20+, a C++17 compiler, CPython 3.12+ embedding
-development files, pybind11 3.1.0, and the pinned binding generator/parser.
-Install the code-generation toolchain before configuring:
+Use a C++17 compiler, CMake 3.20 or newer and CPython 3.12 or 3.13 with
+development files. From the repository root, run
 
 ```sh
 python -m pip install -r experiments/embedded-python/requirements-codegen.txt
-```
-
-CMake fetches the exact pybind11 tag when that version is not already installed.
-Changed C++ files must pass the repository's pinned clang-format 23.1.5 check.
-
-From the repository root:
-
-```sh
 cmake -S experiments/embedded-python -B build/embedded-python -DCMAKE_BUILD_TYPE=Release
-cmake --build build/embedded-python --config Release --parallel
+cmake --build build/embedded-python --config Release --parallel 2
 ctest --test-dir build/embedded-python -C Release --output-on-failure
 ```
 
-The CI matrix builds and runs CPython 3.12 and 3.13 on Ubuntu, macOS and
-Windows. The probe compiles the existing action-inventory and
-schematic-sheet-paths C examples as dual-entry-point shared libraries. Each
-binary exports its ordinary `KUA_GetExtension` descriptor and a pybind11
-`PyInit_*` entry point. The runtime first opens the binary through the KUA
-native loader, then imports the same file in that plugin's own-GIL
-subinterpreter.
-The runtime probe also parses the generated `kua.pyi` in each subinterpreter
-and compares every public SDK class, method name/signature/default, field,
-enum member, constructor, and documented method/class docstring against the
-live pybind11 module. Generation itself parses the completed stub with
-Python's AST parser before publishing it.
+The native bridge test starts without a Python link dependency. The interpreter
+test loads two modules, compares their runtime API with the generated stub and
+checks event routing, reset, exception containment and teardown. Both use
+fixture host tables. To exercise a Blocks checkout, install `platformdirs` in
+the build interpreter and configure with `-DKUA_BLOCKS_SOURCE_DIR=/path/to/kicad-blocks`.
+This additionally tests pin parsing, symbol generation and import isolation.
 
-## Python API currently exposed
-
-The runtime registers a built-in `kua` module independently in each
-subinterpreter. All Python-visible classes, methods, argument names and
-docstrings are generated from `include/kua_python_sdk.hpp` by litgen 0.23.0.
-CMake generates `generated/kua_python_sdk_bindings.generated.hpp`
-and `generated/kua.pyi` in the build tree before compiling the embedded
-module. The Python stub is the API reference source: the existing Doxygen
-developer-site workflow parses that generated `.pyi` file directly and
-publishes the Python classes, signatures, and Doxygen-derived docstrings as
-HTML. No custom AST-to-Markdown renderer or second documentation catalogue is
-maintained. The parser dependency is pinned to srcml-caller 0.6.1. `kua.API_VERSION` versions the Python binding surface
-independently from `kua.HOST_ABI_VERSION`, which identifies the underlying
-KUA C host ABI. Additive Python API changes keep the same API version; breaking
-Python surface changes require a version increment. The import name remains
-`kua` for the supported package line. For a plugin loaded with a valid
-`KUA_HostApi`, the runtime injects `kua.host`. Native editor lifecycle code
-can publish a copied `KUA_EditorContext` through
-`plugin_runtime::set_editor_context`, exposed as `kua.current_editor`.
-
-A Python plugin can then use:
-
-```python
-import kua
-
-context = kua.current_editor
-window = context.window()  # opaque WindowHandle, never wxWindow*
-editor_kind = context.kind()
-
-modified = kua.host.editor().document_is_modified(window)
-path_status, path = kua.host.editor().document_path(window)
-selection_count = kua.host.editor().selection_count(window)
-identity = kua.host.editor().selection_item_at(window, 0)
-if identity.status == 1 and identity.has_item:
-    print(identity.item.uuid, identity.item.item_class, identity.item.document_uuid, identity.item.sheet_path)
-kua.host.core().log(1, f"Document: {path} (status={path_status})")
-
-windows = kua.host.window()
-child = windows.create(context.window(), kua.WindowKind.panel, -1, "Plugin panel", 0)
-if child.has_window:
-    windows.show(child.window, True)
-    windows.set_text(child.window, "Updated panel label")
-    windows.destroy(child.window)
-```
-
-`EditorContext` and `WindowHandle` are copied value wrappers. A handle is an
-opaque editor-scoped token, not a native pointer and not a lifetime guarantee.
-The host checks its liveness whenever a C ABI operation is called.
-
-`kua.host.window()` is a narrow client for KUA-owned child controls. Its
-`create()` method accepts only the documented `WindowKind` values and returns
-a copied `WindowCreateResult`: `has_window` indicates success, and `window`
-contains an opaque `WindowHandle`, never a native pointer. `show()`,
-`destroy()` and `set_text()` preserve the native result mapping:
-`Applied = 1`, `NotApplied = 0`, and `Error = -1`. A successful destroy
-invalidates the handle and its descendant handles through the host's normal
-lifecycle registry. These methods are synchronous, GUI-thread-only calls;
-they do not automatically dispatch to the GUI thread or extend the native
-window's lifetime.
-
-Return semantics are intentionally preserved:
-
-- `document_is_modified()` returns exactly `1` (modified), `0` (clean), or
-  `-1` (invalid handle, wrong thread or unavailable document).
-- `document_path()` returns `(required_utf8_bytes, copied_path)`; an error
-  retains the C ABI `-1` status rather than becoming an empty/false result.
-- `core.log(level, message)` forwards a UTF-8 message to the native host.
-- `selection_count(frame)` returns the current selected-item count or the C ABI `-1` error.
-- `selection_item_at(frame, index)` returns a generated `SelectionItemResult`.
-  A `status == 1` and `has_item == True` means its copied `item` contains
-  `uuid`, `item_class`, `document_uuid` and `sheet_path`; errors preserve the
-  native `-1` status and set `has_item == False`. The value never contains a
-  native item pointer. The current binding
-  uses bounded output capacities of 128 bytes for each UUID/class and 1024 bytes
-  for the sheet path, matching the existing native example. An identity that
-  exceeds those limits is rejected by the C ABI and represented by `status == -1` and `has_item == False`.
-
-Document and GUI operations retain the C ABI's GUI-thread requirements. Call
-them from native editor callbacks or dispatch Python work through the native
-host's GUI dispatch capability. The prototype does not yet bridge arbitrary
-Python callables to native event subscriptions or provide a general async
-callback scheduler.
-
-## Safety and scope boundaries
-
-- No `wxWindow*`, KiCad object pointer, or native ownership is exposed.
-- The host and editor clients retain only the process-lifetime `KUA_HostApi`
-  function table. C ABI status values and thread checks remain authoritative.
-- Each subinterpreter owns its own `kua` module, host facade, current editor
-  snapshot and Python import cache. No Python object is shared between plugins.
-- This is not a security sandbox: native libraries and C/C++ global state are
-  still process-shared.
-- The current SDK slice covers editor context, opaque window tokens, core
-  logging, copied document path/modified-state queries, copied selection
-  identity snapshots, and initial native window create/show/destroy/text
-  operations. Window hierarchy enumeration, sizers/notebooks, menus, AUI,
-  Properties, graphics, selection event subscriptions, native-to-Python event
-  callbacks, and editor reset/teardown notifications remain follow-up work.
-- The fixture uses mocked KUA host tables. Live KiCad integration and native
-  GUI object ownership remain outside this standalone build.
-
-The Python SDK is a thin binding to existing KUA capabilities, not a
-replacement UI framework. wxWidgets UI creation and ownership remain in the
-plugin's native C++ component. Generated files are build outputs and must never
-be edited by hand; change the documented C++ façade and rebuild to regenerate them.
+A push prefixed with `[full-editor-validation] [mixed-python]` opts into live
+Eeschema and PCB Editor checks in the existing native loader workflow.

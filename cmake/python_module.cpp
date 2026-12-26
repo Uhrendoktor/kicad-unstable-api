@@ -10,6 +10,12 @@
  * source defines void kua_bind_plugin(pybind11::module_&) for plugin-owned
  * functions. Keep GUI state in C++, and interpreter data on the module.
  * SOURCES supplies an existing KUA native extension when needed.
+ * For locked pure Python dependencies, add PYPROJECT pyproject.toml and
+ * optional EXTRAS names. A sibling uv.lock and uv 0.13.15 are required.
+ * Set UV_OFFLINE=1 for cached wheels. Native wheels need separate lifecycle
+ * validation and cannot be loaded from the generated archive.
+ * Reuse the same KUA_PYTHON_HOST_LIBRARY build across installed plugins.
+ * @see experiments/embedded-python/examples/blocks/selection.cpp
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 #include <pybind11/pybind11.h>

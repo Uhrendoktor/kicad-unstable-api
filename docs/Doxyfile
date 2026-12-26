@@ -27,6 +27,10 @@ INPUT                  = include/kicad_unstable_api/extension_api.h \
                          examples \
                          src/kiface_proxy.cpp \
                          src/extension_runtime.cpp \
+                         cmake/python_module.cpp \
+                         experiments/embedded-python/examples/blocks/selection.cpp \
+                         experiments/embedded-python/examples/blocks/blocks.py \
+                         experiments/embedded-python/src/python_host.cpp \
                          build/docs/python-sdk-generated/kua.pyi \
                          build/plugin-api-fields.dox
 INPUT_ENCODING         = UTF-8

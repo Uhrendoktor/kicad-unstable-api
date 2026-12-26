@@ -7,7 +7,7 @@
  * @file plugin_runtime.hpp
  * @brief Experimental process-wide CPython host with one subinterpreter per native KUA plugin.
  *
- * The class is intentionally standalone until the lifecycle tests pass. It
+ * The process-wide host and the standalone lifecycle probe share this class. It
  * loads an existing KUA native module first, verifies its C ABI descriptor,
  * then imports that same binary through its pybind11 entry point in a private
  * subinterpreter. Each plugin gets a separate import root and module cache.
