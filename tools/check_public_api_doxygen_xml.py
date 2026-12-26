@@ -32,7 +32,7 @@ EXPECTED_DATA_FIELDS = 94
 EXPECTED_NAMED_ENUMS = 16
 EXPECTED_ENUM_VALUES = 98
 
-EXAMPLE_RE = re.compile(r"(examples/[A-Za-z0-9_./-]+)")
+EXAMPLE_RE = re.compile(r"((?:examples|tests/native)/[A-Za-z0-9_./-]+)")
 PARAM_NAME_RE = re.compile(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*$")
 
 
