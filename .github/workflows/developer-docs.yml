@@ -28,6 +28,7 @@ on:
       - "kicad_unstable_api/manifest.py"
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
+      - "tools/generate_doxygen_field_docs.py"
   workflow_dispatch:
 
 permissions:
