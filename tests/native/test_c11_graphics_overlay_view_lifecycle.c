@@ -186,8 +186,8 @@ static int32_t test_pixel_size(uint64_t frame, int32_t* width, int32_t* height)
     return 1;
 }
 
-static int32_t test_to_screen(uint64_t frame, int32_t absolute, double world_x, double world_y,
-                              double* screen_x, double* screen_y)
+static int32_t test_to_screen(uint64_t frame, int32_t absolute, double world_x, double world_y, double* screen_x,
+                              double* screen_y)
 {
     if (frame == 0 || absolute != 1 || !screen_x || !screen_y)
         return -1;
@@ -198,8 +198,8 @@ static int32_t test_to_screen(uint64_t frame, int32_t absolute, double world_x, 
     return 1;
 }
 
-static int32_t test_to_world(uint64_t frame, int32_t absolute, double screen_x, double screen_y,
-                             double* world_x, double* world_y)
+static int32_t test_to_world(uint64_t frame, int32_t absolute, double screen_x, double screen_y, double* world_x,
+                             double* world_y)
 {
     if (frame == 0 || absolute != 1 || !world_x || !world_y)
         return -1;
@@ -282,8 +282,8 @@ static int32_t test_segment(uint64_t overlay, double x1, double y1, double x2, d
     return overlay == kOverlay && width >= 0.0 && g_fail_call != CALL_SEGMENT ? 1 : -1;
 }
 
-static int32_t test_arc(uint64_t overlay, double center_x, double center_y, double radius,
-                        double start_degrees, double end_degrees)
+static int32_t test_arc(uint64_t overlay, double center_x, double center_y, double radius, double start_degrees,
+                        double end_degrees)
 {
     (void)start_degrees;
     (void)end_degrees;
@@ -310,10 +310,8 @@ static int32_t test_bitmap_text(uint64_t overlay, const char* text, int32_t x, i
     (void)y;
     (void)angle_degrees;
     record_call(CALL_BITMAP_TEXT, overlay, 0, (double)glyph_width, (double)glyph_height);
-    return overlay == kOverlay && text && glyph_width > 0 && glyph_height > 0 &&
-                   g_fail_call != CALL_BITMAP_TEXT
-               ? 1
-               : -1;
+    return overlay == kOverlay && text && glyph_width > 0 && glyph_height > 0 && g_fail_call != CALL_BITMAP_TEXT ? 1
+                                                                                                                 : -1;
 }
 
 static int32_t test_layer_visible(uint64_t frame, int32_t layer, int32_t visible)
@@ -368,8 +366,7 @@ static void reset_harness(void)
     g_host = NULL;
 }
 
-static void configure_host(KUA_HostApi* host, KUA_CoreApi* core, KUA_WindowsApi* windows,
-                           KUA_GraphicsApi* graphics)
+static void configure_host(KUA_HostApi* host, KUA_CoreApi* core, KUA_WindowsApi* windows, KUA_GraphicsApi* graphics)
 {
     (void)memset(host, 0, sizeof(*host));
     (void)memset(core, 0, sizeof(*core));
