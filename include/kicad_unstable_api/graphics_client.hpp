@@ -180,10 +180,9 @@ class graphics_client final
             !detail::valid_color(fill) || !std::isfinite(line_width) || line_width < 0.0)
             return graphics_operation_result::error;
 
-        return detail::map_graphics_operation_result(
-            m_graphics->overlay_set_style(overlay.value(), stroke.red, stroke.green, stroke.blue, stroke.alpha, fill.red,
-                                          fill.green, fill.blue, fill.alpha, line_width, stroke_enabled ? 1 : 0,
-                                          fill_enabled ? 1 : 0));
+        return detail::map_graphics_operation_result(m_graphics->overlay_set_style(
+            overlay.value(), stroke.red, stroke.green, stroke.blue, stroke.alpha, fill.red, fill.green, fill.blue,
+            fill.alpha, line_width, stroke_enabled ? 1 : 0, fill_enabled ? 1 : 0));
     }
 
     /** @brief Draw a line between two world-space points in IU. */
@@ -206,13 +205,13 @@ class graphics_client final
             !std::isfinite(radius) || radius < 0.0)
             return graphics_operation_result::error;
 
-        return detail::map_graphics_operation_result(m_graphics->overlay_circle(overlay.value(), center.x, center.y,
-                                                                                 radius));
+        return detail::map_graphics_operation_result(
+            m_graphics->overlay_circle(overlay.value(), center.x, center.y, radius));
     }
 
     /** @brief Draw a rectangle from two world-space corner points in IU. */
     [[nodiscard]] graphics_operation_result rectangle(overlay_handle overlay, world_point first,
-                                                       world_point second) const noexcept
+                                                      world_point second) const noexcept
     {
         if (!m_graphics || !m_graphics->overlay_rectangle || !overlay || !detail::finite_point(first) ||
             !detail::finite_point(second))
@@ -224,7 +223,7 @@ class graphics_client final
 
     /** @brief Draw a stroked segment with explicit non-negative width in world-space IU. */
     [[nodiscard]] graphics_operation_result segment(overlay_handle overlay, world_point start, world_point end,
-                                                     double width) const noexcept
+                                                    double width) const noexcept
     {
         if (!m_graphics || !m_graphics->overlay_segment || !overlay || !detail::finite_point(start) ||
             !detail::finite_point(end) || !std::isfinite(width) || width < 0.0)
@@ -236,7 +235,7 @@ class graphics_client final
 
     /** @brief Draw an arc; angles are in degrees and radius is in world-space IU. */
     [[nodiscard]] graphics_operation_result arc(overlay_handle overlay, world_point center, double radius,
-                                                 double start_degrees, double end_degrees) const noexcept
+                                                double start_degrees, double end_degrees) const noexcept
     {
         if (!m_graphics || !m_graphics->overlay_arc || !overlay || !detail::finite_point(center) ||
             !std::isfinite(radius) || radius < 0.0 || !std::isfinite(start_degrees) || !std::isfinite(end_degrees))
@@ -255,7 +254,7 @@ class graphics_client final
      * non-finite, or the host rejects the operation.
      */
     [[nodiscard]] graphics_operation_result polygon(overlay_handle overlay,
-                                                     const std::vector<world_point>& points) const noexcept
+                                                    const std::vector<world_point>& points) const noexcept
     {
         if (!m_graphics || !m_graphics->overlay_polygon || !overlay || points.size() < 3U || points.size() > 4096U)
             return graphics_operation_result::error;
@@ -286,7 +285,7 @@ class graphics_client final
      * non-finite, or the host rejects the operation.
      */
     [[nodiscard]] graphics_operation_result polyline(overlay_handle overlay,
-                                                      const std::vector<world_point>& points) const noexcept
+                                                     const std::vector<world_point>& points) const noexcept
     {
         if (!m_graphics || !m_graphics->overlay_polyline || !overlay || points.size() < 2U || points.size() > 4096U)
             return graphics_operation_result::error;
@@ -320,9 +319,9 @@ class graphics_client final
      * @param glyph_height Positive native GAL glyph height.
      * @return applied on success; error for invalid parameters or host rejection.
      */
-    [[nodiscard]] graphics_operation_result bitmap_text(overlay_handle overlay, const char* utf8_text,
-                                                        std::int32_t x, std::int32_t y, double angle_degrees,
-                                                        std::int32_t glyph_width, std::int32_t glyph_height) const noexcept
+    [[nodiscard]] graphics_operation_result bitmap_text(overlay_handle overlay, const char* utf8_text, std::int32_t x,
+                                                        std::int32_t y, double angle_degrees, std::int32_t glyph_width,
+                                                        std::int32_t glyph_height) const noexcept
     {
         if (!m_graphics || !m_graphics->overlay_bitmap_text || !overlay || !utf8_text ||
             std::strlen(utf8_text) > 4096 || !std::isfinite(angle_degrees) || glyph_width <= 0 || glyph_height <= 0)
@@ -346,8 +345,8 @@ class graphics_client final
             return std::nullopt;
 
         world_point result{};
-        const std::int32_t status = m_graphics->ui_view_to_world(frame.value(), absolute ? 1 : 0, point.x, point.y,
-                                                                 &result.x, &result.y);
+        const std::int32_t status =
+            m_graphics->ui_view_to_world(frame.value(), absolute ? 1 : 0, point.x, point.y, &result.x, &result.y);
         if (status != 1 || !detail::finite_point(result))
             return std::nullopt;
 
@@ -369,8 +368,8 @@ class graphics_client final
             return std::nullopt;
 
         screen_point result{};
-        const std::int32_t status = m_graphics->ui_view_to_screen(frame.value(), absolute ? 1 : 0, point.x, point.y,
-                                                                  &result.x, &result.y);
+        const std::int32_t status =
+            m_graphics->ui_view_to_screen(frame.value(), absolute ? 1 : 0, point.x, point.y, &result.x, &result.y);
         if (status != 1 || !detail::finite_point(result))
             return std::nullopt;
 
@@ -397,8 +396,7 @@ class graphics_client final
             return std::nullopt;
 
         world_point center{};
-        if (m_graphics->ui_view_get_center(frame.value(), &center.x, &center.y) != 1 ||
-            !detail::finite_point(center))
+        if (m_graphics->ui_view_get_center(frame.value(), &center.x, &center.y) != 1 || !detail::finite_point(center))
             return std::nullopt;
 
         return center;
@@ -453,18 +451,18 @@ class graphics_client final
     }
 
     /** @brief Set the world-space GAL viewport center in IU and request a refresh. */
-    [[nodiscard]] graphics_operation_result set_view_center(editor_frame_handle frame, world_point center) const noexcept
+    [[nodiscard]] graphics_operation_result set_view_center(editor_frame_handle frame,
+                                                            world_point center) const noexcept
     {
         if (!m_graphics || !m_graphics->ui_view_set_center || !frame || !detail::finite_point(center))
             return graphics_operation_result::error;
 
-        return detail::map_graphics_operation_result(
-            m_graphics->ui_view_set_center(frame.value(), center.x, center.y));
+        return detail::map_graphics_operation_result(m_graphics->ui_view_set_center(frame.value(), center.x, center.y));
     }
 
     /** @brief Set one native GAL layer visible or hidden; this is not an AUI docking layer. */
     [[nodiscard]] graphics_operation_result set_layer_visible(editor_frame_handle frame, std::int32_t layer,
-                                                               bool visible) const noexcept
+                                                              bool visible) const noexcept
     {
         if (!m_graphics || !m_graphics->ui_view_set_layer_visible || !frame)
             return graphics_operation_result::error;
@@ -475,7 +473,7 @@ class graphics_client final
 
     /** @brief Enable or disable native GAL display-only mode for one layer. */
     [[nodiscard]] graphics_operation_result set_layer_display_only(editor_frame_handle frame, std::int32_t layer,
-                                                                    bool display_only) const noexcept
+                                                                   bool display_only) const noexcept
     {
         if (!m_graphics || !m_graphics->ui_view_set_layer_display_only || !frame)
             return graphics_operation_result::error;
