@@ -2047,25 +2047,30 @@ but CTest discovered the full portable registry, reporting unbuilt
 executables as `Not Run` and stopping before Eeschema/PCB startup.
 
 - [PR #433 — align exact-source CTest registry](https://github.com/Uhrendoktor/kicad-unstable-api/pull/433)
-  is open at head `eaa46c1`, **1 ahead / 2 behind** exact main. It
-  conditionally registers portable-only tests when
-  `KUA_SMOKE_WITH_WX=OFF` and preserves the full portable CTest suite.
-  PR-event run
+  is open at synchronized head `56a181c`, **2 ahead / 0 behind** exact
+  main. It conditionally registers standalone C++ clients, output-range
+  and C11 lifecycle tests only when `KUA_SMOKE_WITH_WX=OFF`, while
+  retaining the full portable CTest suite. Original-head PR-event run
   [#51948442183](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51948442183)
-  has Ubuntu, Windows, macOS and Sway passed; its exact-source job has
-  progressed through matching wxWidgets/KiCad source setup and runtime
-  ABI checks to compiling both production KIFACE proxies. At this index
-  refresh it has **not yet reached CTest, Eeschema or PCB Editor**, so do
-  not claim live-editor acceptance.
-- The current exact-source workflow build list does not compile
-  `kua_gui_callback_adapter_test`, added by merged #432. The #433
-  owner acknowledged in discussion that its
-  `cpp_sdk_gui_callback_adapter` registration must also be moved into
-  the portable-only condition when synchronizing with current main.
-  Likewise, the new Properties test in #431 must stay portable-only unless
-  the exact-source build command is explicitly expanded. The #433 branch
-  and the shared `.github/workflows/native-loader.yml` remain owner
-  controlled; no runner/workflow edit was made here.
+  is terminal success on Ubuntu, Windows, macOS, Sway and exact-source.
+  The exact-source lane passed pinned KiCad nightly and wxWidgets 3.4
+  setup, metadata/runtime ABI checks, original KIFACE import checks,
+  both production proxy builds, wxWidgets 3.2-only import rejection,
+  smoke-extension build/link validation, all seven selected CTest
+  registrations, real Eeschema and PCB Editor GAL smoke, diagnostics,
+  graceful KIFACE shutdown, stack symbolication and artifact upload.
+  This confirms the CMake registry correction on that PR head.
+- The owner then synchronized the branch with exact main using commit
+  `56a181c`; synchronized-head PR run
+  [#51950924599](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51950924599)
+  is in progress and remains the final merge gate. The merged #432
+  callback-adapter executable is now retained as a target but its
+  standalone CTest registration is placed in the portable-only group.
+  The Properties client in #431 is not in the exact-source target list
+  and must likewise keep `cpp_sdk_properties_client` portable-only
+  unless that workflow build list is deliberately expanded. The shared
+  `.github/workflows/native-loader.yml` remains #195-owned and was not
+  modified by #433.
 - [PR #421](https://github.com/Uhrendoktor/kicad-unstable-api/pull/421)
   is closed unmerged as a duplicate of canonical owner branch #201.
   Its exact-source attempt compiled both production proxies but stopped
@@ -2088,6 +2093,7 @@ Their divergence against exact main
 | [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 248** | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
 | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 252** | Superseded duplicate of #201; do not merge. |
 | [#418 — CommonMark link parser](https://github.com/Uhrendoktor/kicad-unstable-api/pull/418) | **7 / 12** | Test-parser change is behind main and modifies the shared native-loader workflow owned by #195; no explicit owner handoff/approval is recorded. Do not merge until coordinated and synchronized. |
+| [#433 — exact-source CTest registry](https://github.com/Uhrendoktor/kicad-unstable-api/pull/433) | **2 / 0** | Original exact-source run passed both live editors, CTest, diagnostics and graceful shutdown. Synchronized-head run #51950924599 is still pending. |
 
 Root issue #3 remains **67/75 checked (8 open)**; consumer issue #31
 remains **33/59 checked (26 open)**; SDK issue #117 is
