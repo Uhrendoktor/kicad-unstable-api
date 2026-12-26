@@ -5,13 +5,11 @@
  * 
  * The sample reads a current indexed snapshot of the active root schematic's
  * sheet-instance paths. Repeated instances of a shared screen remain distinct
- * because the returned values contain the complete path identity.
+ * because returned values contain complete path identity.
  * 
- * Indexes are snapshot-local and are not durable across hierarchy edits.
- * The sample does not switch the active sheet or retain KiCad object pointers.
+ * Indexes are snapshot-local and not durable across hierarchy edits.
  * 
  * @see KUA_EditorApi
- * @see KUA_HostApi::editor
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 
