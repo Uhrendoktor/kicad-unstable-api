@@ -73,6 +73,7 @@ namespace detail
 
 /**
  * @brief Non-owning convenience client for KUA's Properties capability table.
+ * @ingroup kua_cpp_sdk
  *
  * @details The client borrows the immutable KUA_PropertiesApi table from a
  * v1 KUA_HostApi. The host descriptor and table must outlive the client.
