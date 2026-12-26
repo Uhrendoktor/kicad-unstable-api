@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PROPOSAL = ROOT / "docs" / "native-gal-hit-test-proposal.md"
+PROPOSAL = ROOT / "docs" / "native-ui-platform-audits.md"
 
 
 class NativeGalHitTestProposalTests(unittest.TestCase):

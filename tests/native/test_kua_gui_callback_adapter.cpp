@@ -7,6 +7,29 @@
 
 static_assert(std::is_same_v<KUA_GuiCallback, void (*)(void*)>);
 
+namespace
+{
+std::int32_t g_fake_post_result = 1;
+KUA_GuiCallback g_queued_callback{};
+void* g_queued_user_data{};
+std::uint32_t g_post_calls{};
+
+std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* user_data)
+{
+    ++g_post_calls;
+    g_queued_callback = callback;
+    g_queued_user_data = user_data;
+    return g_fake_post_result;
+}
+
+void raw_gui_callback(void* user_data)
+{
+    auto* call_count = static_cast<int*>(user_data);
+    if (call_count)
+        ++*call_count;
+}
+} // namespace
+
 int main()
 {
     int call_count = 0;
@@ -74,6 +97,70 @@ int main()
     recoverable.callback()(recoverable.user_data());
     if (!recovered || recoverable.has_exception())
         return 10;
+
+    // The Dispatch facade borrows the optional table from a v1 host.
+    kua::dispatch_client null_dispatch(nullptr);
+    if (null_dispatch.available() ||
+        null_dispatch.post(static_cast<KUA_GuiCallback>(nullptr), nullptr) != kua::dispatch_result::unavailable)
+        return 11;
+
+    KUA_DispatchApi empty_dispatch_api{};
+    KUA_HostApi missing_dispatch_host{};
+    missing_dispatch_host.abi_version = KUA_EXTENSION_ABI_V1;
+    kua::dispatch_client missing_dispatch(&missing_dispatch_host);
+    if (missing_dispatch.available() ||
+        missing_dispatch.post(static_cast<KUA_GuiCallback>(nullptr), nullptr) != kua::dispatch_result::unavailable)
+        return 12;
+
+    KUA_HostApi wrong_version_host{};
+    wrong_version_host.abi_version = 0;
+    wrong_version_host.dispatch = &empty_dispatch_api;
+    kua::dispatch_client wrong_version(&wrong_version_host);
+    if (wrong_version.available())
+        return 13;
+
+    KUA_DispatchApi dispatch_api{};
+    dispatch_api.post_to_gui = &fake_post_to_gui;
+    KUA_HostApi host{};
+    host.abi_version = KUA_EXTENSION_ABI_V1;
+    host.dispatch = &dispatch_api;
+    kua::dispatch_client dispatch(&host);
+    if (!dispatch.available())
+        return 14;
+
+    int queued_call_count = 0;
+    auto queued_adapter = kua::make_gui_callback_adapter([&queued_call_count] { ++queued_call_count; });
+    g_fake_post_result = 1;
+    const auto queued = dispatch.post(queued_adapter);
+    if (queued != kua::dispatch_result::queued || g_post_calls != 1 || g_queued_callback != queued_adapter.callback() ||
+        g_queued_user_data != queued_adapter.user_data() || queued_call_count != 0)
+        return 15;
+
+    // The fake host captures but does not invoke callbacks inline. Delivery is a
+    // separate event-loop action, and the adapter remains owned by this scope.
+    g_queued_callback(g_queued_user_data);
+    if (queued_call_count != 1 || queued_adapter.has_exception())
+        return 16;
+
+    g_fake_post_result = 0;
+    const auto rejected = dispatch.post(queued_adapter);
+    if (rejected != kua::dispatch_result::rejected || g_post_calls != 2 || queued_call_count != 1)
+        return 17;
+
+    g_fake_post_result = 2;
+    const auto unexpected = dispatch.post(queued_adapter);
+    if (unexpected != kua::dispatch_result::unexpected_status || g_post_calls != 3 || queued_call_count != 1)
+        return 18;
+
+    // The raw callback overload preserves the callback and user-data addresses.
+    int raw_call_count = 0;
+    g_fake_post_result = 1;
+    if (dispatch.post(&raw_gui_callback, &raw_call_count) != kua::dispatch_result::queued || g_post_calls != 4 ||
+        g_queued_callback != &raw_gui_callback || g_queued_user_data != &raw_call_count || raw_call_count != 0)
+        return 19;
+    g_queued_callback(g_queued_user_data);
+    if (raw_call_count != 1)
+        return 20;
 
     return 0;
 }

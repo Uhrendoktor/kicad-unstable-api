@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `8a5c56fe28293229fa171e58c23937efdc59c620` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `94a51f4060d0ff1bd8211aaf38a49344aa97a64a` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `8a5c56fe28293229fa171e58c23937efdc59c620` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `94a51f4060d0ff1bd8211aaf38a49344aa97a64a` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -21,15 +21,15 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 
 | Capability | Current KUA position | Missing contract / dependency | Acceptance boundary |
 |---|---|---|---|
-| Exact Eeschema sheet-instance navigation | **Upstream bridge required.** KUA can enumerate complete sheet-instance KIID paths and address item data using an explicit path, including non-displayed instances. It cannot yet switch to an arbitrary exact path. The current-master re-verification [#338](https://github.com/Uhrendoktor/kicad-unstable-api/pull/338) covers `f1071ac` → `b720909` (12 commits / 49 paths) and confirms that none of the changed paths touches the schematic navigation, KIAPI/KIFACE/KIWAY or TOOL_MANAGER route. | KiCad must accept a value-only full KIID path inside Eeschema, resolve it against the current hierarchy, and execute the native sheet-navigation transaction. A filename or shared-screen match is insufficient. | Switch between two instances sharing one screen and a nested sheet; preserve native Back/Forward, zoom and tool-cancel semantics; reject wrong-root/missing paths without partial state changes; verify unchanged document-modified state and clean shutdown. `FocusOnItems` remains item-bearing and zoom-fits; the legacy mail receiver remains filename-first. See [sheet-navigation proposal](native-schematic-sheet-navigation-proposal.md). |
-| Native action dispatch and toolbar mutation | **Upstream bridge required.** Read-only action descriptors are available; executing actions and mutating native toolbar state are not. The merged source-only re-audit [#334](https://github.com/Uhrendoktor/kicad-unstable-api/pull/334) confirms that `CheckItemCollisions` remains a board API-server command and the default-toolbar edit adds no extension mutation service. | KiCad must expose a supported, per-build dispatch service for a live editor/tool manager with typed action parameters and explicit result semantics. Do not call non-exported `TOOL_MANAGER::doRunAction()` / `ACTION_MANAGER` internals or synthesize wx events as a substitute. | Execute a bounded set of real actions in both primary editors; verify GUI-thread and frame scoping, invalid-action/parameter handling, native state changes and graceful close. Toolbar mutation needs its own native ownership/update proof. See [tool-dispatch proposal](native-tool-dispatch-proposal.md). |
-| Interactive placement and undoable commits | **Upstream bridge required.** KUA must not stage editor model pointers or reproduce KiCad's snapping, cursor, cancel and undo state machines. | A separate document-scoped KiCad service must hand schematic objects and their commit to the native `SCH_ACTIONS::move` path and use PCB's native interactive-move path. `SCH_COMMIT` and `BOARD_COMMIT` must stay inside their owning editor module. The latest PCB transaction audit [#328](https://github.com/Uhrendoktor/kicad-unstable-api/pull/328) and dispatch audit #334 leave this in-process transaction bridge requirement unchanged. | Live Eeschema and PCB placement follows native cursor/grid/magnetic snapping, confirm, Escape rollback and one-step undo; busy/re-entrant cases fail without partial edits; document identity and lifecycle are verified. See [tool-dispatch proposal](native-tool-dispatch-proposal.md) and [document-operations proposal](native-document-operations-proposal.md). |
-| Broad document, object, project and analysis APIs | **Partially implemented; broader bridge required.** KUA has copied item class/bounds lookups keyed by document UUID, item UUID and full schematic sheet path. Built-in-field and net-class snapshots remain owner-controlled work on stale open PRs #138 and #201; neither is accepted on current main. These narrow slices do not constitute a general object or project API. | KiCad should provide a frame/document-scoped, GUI-thread dispatch service to existing typed native handlers. KUA should map approved operations to versioned, fixed-layout value DTOs. The current `HandleApiRequest` hook is synchronous and narrowly allow-listed; it is not the socket server's handler registry or a generic handler bridge. Do not tunnel arbitrary protobuf `Any` payloads. | For each exposed DTO: specify identity/scope, missing-vs-empty semantics, units, ownership, size/version rules and no-write behavior; test Eeschema full sheet-path disambiguation (including shared screens), PCB board/item identity, invalid inputs, parity against native values and graceful shutdown. Add setters/commits only with explicit native transactions. See [document-operations proposal](native-document-operations-proposal.md) and [KIFACE request-boundary audit](native-kiface-api-request-boundary.md). |
-| Native Symbol Editor library-item dispatch | **Upstream bridge required; C11 player open/reuse is separate and accepted as example coverage only.** The C11 window-hierarchy inspector calls `ui_symbol_editor_open` and enumerates its opaque root, but does not load or edit a library symbol. | The merged [Symbol Editor dispatch audits #292 and #337](https://github.com/Uhrendoktor/kicad-unstable-api/pull/337) and latest upstream-master re-verification [#395](https://github.com/Uhrendoktor/kicad-unstable-api/pull/395) confirm the boundary through KiCad master `1ed62b5` (18 commits / 37 paths since `b720909`): `API_HANDLER_SYMBOL` remains registered with the process-wide socket API server, while the Eeschema KIFACE internal hook still targets the primary `FRAME_SCH` route and does not select `FRAME_SCH_SYMBOL_EDITOR`. The Symbol Editor frame, handler, command schema, API-server dispatch and KIWAY/KIFACE routing files are unchanged in that upstream interval. A KUA implementation needs a KiCad-owned in-process service with explicit player identity, GUI-thread dispatch and copied result semantics; do not call hidden `SYMBOL_EDIT_FRAME` methods. | Prove open/load by exact `LIB_ID`, save/save-copy/revert results, busy/read-only handling, project-switch isolation and unchanged main-document state in a live Symbol Editor. Keep this separate from the already-merged C11 open/reuse example. See [Symbol Editor lifecycle proposal](symbol-editor-lifecycle-proposal.md).
-| Native library-browser provider registration | **Not implemented; consumer scope #31 section 7, not a root #3 capability gate.** Configured library tables, native IO-format plugins and exported `LIB_TREE_ITEM` metadata do not provide an extension-owned browser-provider registry. | KiCad must own the authoritative provider registry, chooser/search/tree presentation, preview and action lifecycle, and multi-provider/project/editor cleanup contract. Extension-supplied result records must cross through copied values/opaque lifetime tokens; native tree/chooser C++ classes remain inside KiCad. | Register and unregister an extension provider; verify search/tree results, exact LIB_ID selection/preview/action, coexistence with configured tables and other providers, project/editor switch, provider unload, cancellation and graceful close. Do not equate library-table CRUD, IO plugins or configured-LIB_ID placement with provider registration. See [library-browser provider proposal](library-browser-provider-proposal.md) and consumer issue #31 section 7. |
-| Exact visible/topmost GAL item hit-test | **Upstream bridge required.** The existing unique geometric-candidate query is deliberately conservative; it does not promise the pixel-visible topmost item. The merged [source re-audit #326](https://github.com/Uhrendoktor/kicad-unstable-api/pull/326) (five commits / eight paths from `c00f0ef` to `b720909`) confirms that the DRC marker UUID-vector correction does not change `VIEW::Query()`, GAL draw-priority ordering, or the Eeschema/PCB point-selection collectors; the visible/topmost hit-test dependency therefore remains open. | KiCad needs a view-owned hit-test helper that filters per-item hidden state and applies actual draw ordering within layers. Public `VIEW::Query()` plus `EDA_ITEM::HitTest()` alone does not establish that ordering. | Overlapping items, hidden items, display-only layers and multiple render layers must return the actual visible topmost model item; return copied identity/bounds/layer only and preserve selection/document state. See [GAL hit-test proposal](native-gal-hit-test-proposal.md). |
-| Cross-probe net highlight / clear | **Proposed on stale owner PR #145; not implemented or validated on current main.** The first slice remains single-net highlight and empty-name clear, not selection synchronization or a generic multi-net framework. Merged source-only re-verification [#340](https://github.com/Uhrendoktor/kicad-unstable-api/pull/340) compares `d51e9b` → `b720909` (10 commits / 22 paths) and confirms the cross-probe schema, senders, receivers, standalone client and KIWAY route are unchanged. | Preserve standalone IPC versus project-manager KIWAY routing and native preferences. Standalone `SendToFrame()` success reports the outer API envelope, not the embedded `CPS_*` response; project-mode `ExpressMail()` is synchronous on the default route but discards the receiver result. Eeschema still reads only `net_name(0)`, while PCB iterates repeated names. A KUA result can therefore report dispatch/request success only, not remote application. | Require final-head bidirectional highlight and clear in Eeschema and PCB Editor; unchanged selection and modified state; stale-handle rejection and graceful KIFACE shutdown. Do not call the project-manager dispatch result “highlighted”. See [cross-probe proposal](native-cross-probe-proposal.md) and [PR #145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145). |
-| Full native Windows and macOS production proxies | **Outstanding validation gate.** The three-platform adapter/ABI/installer matrix is not a full production-proxy build or live editor load. Linux remains the exact-source production baseline. The native Windows wx metadata exporter is implemented, but has not been validated inside KiCad's native MSVC/vcpkg build environment. | Build each proxy in the matching upstream KiCad platform toolchain with the same source, generated headers, compiler/runtime and wx configuration. Verify platform module naming, import/link dependencies, native loader path and signing/bundle policy. | On each platform build and load both complete KIFACE proxies in the actual editor, run both editor smokes and diagnostics, close normally, verify stale handles and restore original modules. Treat Windows signature verification only when enabled by the target build; distinguish macOS ad-hoc local loading from Developer ID/notarization. See [cross-platform validation proposal](native-cross-platform-validation-proposal.md) and [platform-loader guide](platform-loader.md). |
+| Exact Eeschema sheet-instance navigation | **Upstream bridge required.** KUA can enumerate complete sheet-instance KIID paths and address item data using an explicit path, including non-displayed instances. It cannot yet switch to an arbitrary exact path. The current-master re-verification [#338](https://github.com/Uhrendoktor/kicad-unstable-api/pull/338) covers `f1071ac` → `b720909` (12 commits / 49 paths) and confirms that none of the changed paths touches the schematic navigation, KIAPI/KIFACE/KIWAY or TOOL_MANAGER route. | KiCad must accept a value-only full KIID path inside Eeschema, resolve it against the current hierarchy, and execute the native sheet-navigation transaction. A filename or shared-screen match is insufficient. | Switch between two instances sharing one screen and a nested sheet; preserve native Back/Forward, zoom and tool-cancel semantics; reject wrong-root/missing paths without partial state changes; verify unchanged document-modified state and clean shutdown. `FocusOnItems` remains item-bearing and zoom-fits; the legacy mail receiver remains filename-first. See [sheet-navigation proposal](native-integration-boundaries.md#native-eeschema-sheet-navigation-and-active-path-switching). |
+| Native action dispatch and toolbar mutation | **Upstream bridge required.** Read-only action descriptors are available; executing actions and mutating native toolbar state are not. The merged source-only re-audit [#334](https://github.com/Uhrendoktor/kicad-unstable-api/pull/334) confirms that `CheckItemCollisions` remains a board API-server command and the default-toolbar edit adds no extension mutation service. | KiCad must expose a supported, per-build dispatch service for a live editor/tool manager with typed action parameters and explicit result semantics. Do not call non-exported `TOOL_MANAGER::doRunAction()` / `ACTION_MANAGER` internals or synthesize wx events as a substitute. | Execute a bounded set of real actions in both primary editors; verify GUI-thread and frame scoping, invalid-action/parameter handling, native state changes and graceful close. Toolbar mutation needs its own native ownership/update proof. See [tool-dispatch proposal](native-integration-boundaries.md#native-action-discovery-dispatch-and-commit-boundary). |
+| Interactive placement and undoable commits | **Upstream bridge required.** KUA must not stage editor model pointers or reproduce KiCad's snapping, cursor, cancel and undo state machines. | A separate document-scoped KiCad service must hand schematic objects and their commit to the native `SCH_ACTIONS::move` path and use PCB's native interactive-move path. `SCH_COMMIT` and `BOARD_COMMIT` must stay inside their owning editor module. The latest PCB transaction audit [#328](https://github.com/Uhrendoktor/kicad-unstable-api/pull/328) and dispatch audit #334 leave this in-process transaction bridge requirement unchanged. | Live Eeschema and PCB placement follows native cursor/grid/magnetic snapping, confirm, Escape rollback and one-step undo; busy/re-entrant cases fail without partial edits; document identity and lifecycle are verified. See [tool-dispatch proposal](native-integration-boundaries.md#native-action-discovery-dispatch-and-commit-boundary) and [document-operations proposal](native-integration-boundaries.md#native-document-operations-project-state-and-analysis-dispatch-boundary). |
+| Broad document, object, project and analysis APIs | **Partially implemented; broader bridge required.** KUA has copied item class/bounds lookups keyed by document UUID, item UUID and full schematic sheet path. Built-in-field and net-class snapshots remain owner-controlled work on stale open PRs #138 and #201; neither is accepted on current main. These narrow slices do not constitute a general object or project API. | KiCad should provide a frame/document-scoped, GUI-thread dispatch service to existing typed native handlers. KUA should map approved operations to versioned, fixed-layout value DTOs. The current `HandleApiRequest` hook is synchronous and narrowly allow-listed; it is not the socket server's handler registry or a generic handler bridge. Do not tunnel arbitrary protobuf `Any` payloads. | For each exposed DTO: specify identity/scope, missing-vs-empty semantics, units, ownership, size/version rules and no-write behavior; test Eeschema full sheet-path disambiguation (including shared screens), PCB board/item identity, invalid inputs, parity against native values and graceful shutdown. Add setters/commits only with explicit native transactions. See [document-operations proposal](native-integration-boundaries.md#native-document-operations-project-state-and-analysis-dispatch-boundary) and [KIFACE request-boundary audit](native-integration-boundaries.md#kiface-internal-api-request-boundary). |
+| Native Symbol Editor library-item dispatch | **Upstream bridge required; C11 player open/reuse is separate and accepted as example coverage only.** The C11 window-hierarchy inspector calls `ui_symbol_editor_open` and enumerates its opaque root, but does not load or edit a library symbol. | The merged [Symbol Editor dispatch audits #292 and #337](https://github.com/Uhrendoktor/kicad-unstable-api/pull/337) and latest upstream-master re-verification [#395](https://github.com/Uhrendoktor/kicad-unstable-api/pull/395) confirm the boundary through KiCad master `1ed62b5` (18 commits / 37 paths since `b720909`): `API_HANDLER_SYMBOL` remains registered with the process-wide socket API server, while the Eeschema KIFACE internal hook still targets the primary `FRAME_SCH` route and does not select `FRAME_SCH_SYMBOL_EDITOR`. The Symbol Editor frame, handler, command schema, API-server dispatch and KIWAY/KIFACE routing files are unchanged in that upstream interval. A KUA implementation needs a KiCad-owned in-process service with explicit player identity, GUI-thread dispatch and copied result semantics; do not call hidden `SYMBOL_EDIT_FRAME` methods. | Prove open/load by exact `LIB_ID`, save/save-copy/revert results, busy/read-only handling, project-switch isolation and unchanged main-document state in a live Symbol Editor. Keep this separate from the already-merged C11 open/reuse example. See [Symbol Editor lifecycle proposal](native-integration-boundaries.md#native-symbol-editor-lifecycle-integration).
+| Native library-browser provider registration | **Not implemented; consumer scope #31 section 7, not a root #3 capability gate.** Configured library tables, native IO-format plugins and exported `LIB_TREE_ITEM` metadata do not provide an extension-owned browser-provider registry. | KiCad must own the authoritative provider registry, chooser/search/tree presentation, preview and action lifecycle, and multi-provider/project/editor cleanup contract. Extension-supplied result records must cross through copied values/opaque lifetime tokens; native tree/chooser C++ classes remain inside KiCad. | Register and unregister an extension provider; verify search/tree results, exact LIB_ID selection/preview/action, coexistence with configured tables and other providers, project/editor switch, provider unload, cancellation and graceful close. Do not equate library-table CRUD, IO plugins or configured-LIB_ID placement with provider registration. See [library-browser provider proposal](native-ui-platform-audits.md#native-library-browser-integration-point) and consumer issue #31 section 7. |
+| Exact visible/topmost GAL item hit-test | **Upstream bridge required.** The existing unique geometric-candidate query is deliberately conservative; it does not promise the pixel-visible topmost item. The merged [source re-audit #326](https://github.com/Uhrendoktor/kicad-unstable-api/pull/326) (five commits / eight paths from `c00f0ef` to `b720909`) confirms that the DRC marker UUID-vector correction does not change `VIEW::Query()`, GAL draw-priority ordering, or the Eeschema/PCB point-selection collectors; the visible/topmost hit-test dependency therefore remains open. | KiCad needs a view-owned hit-test helper that filters per-item hidden state and applies actual draw ordering within layers. Public `VIEW::Query()` plus `EDA_ITEM::HitTest()` alone does not establish that ordering. | Overlapping items, hidden items, display-only layers and multiple render layers must return the actual visible topmost model item; return copied identity/bounds/layer only and preserve selection/document state. See [GAL hit-test proposal](native-ui-platform-audits.md#native-gal-item-hit-test-and-hover-contract). |
+| Cross-probe net highlight / clear | **Proposed on stale owner PR #145; not implemented or validated on current main.** The first slice remains single-net highlight and empty-name clear, not selection synchronization or a generic multi-net framework. Merged source-only re-verification [#340](https://github.com/Uhrendoktor/kicad-unstable-api/pull/340) compares `d51e9b` → `b720909` (10 commits / 22 paths) and confirms the cross-probe schema, senders, receivers, standalone client and KIWAY route are unchanged. | Preserve standalone IPC versus project-manager KIWAY routing and native preferences. Standalone `SendToFrame()` success reports the outer API envelope, not the embedded `CPS_*` response; project-mode `ExpressMail()` is synchronous on the default route but discards the receiver result. Eeschema still reads only `net_name(0)`, while PCB iterates repeated names. A KUA result can therefore report dispatch/request success only, not remote application. | Require final-head bidirectional highlight and clear in Eeschema and PCB Editor; unchanged selection and modified state; stale-handle rejection and graceful KIFACE shutdown. Do not call the project-manager dispatch result “highlighted”. See [cross-probe proposal](native-integration-boundaries.md#native-cross-probe-and-net-highlight-boundary) and [PR #145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145). |
+| Full native Windows and macOS production proxies | **Outstanding validation gate.** The three-platform adapter/ABI/installer matrix is not a full production-proxy build or live editor load. Linux remains the exact-source production baseline. The native Windows wx metadata exporter is implemented, but has not been validated inside KiCad's native MSVC/vcpkg build environment. | Build each proxy in the matching upstream KiCad platform toolchain with the same source, generated headers, compiler/runtime and wx configuration. Verify platform module naming, import/link dependencies, native loader path and signing/bundle policy. | On each platform build and load both complete KIFACE proxies in the actual editor, run both editor smokes and diagnostics, close normally, verify stale handles and restore original modules. Treat Windows signature verification only when enabled by the target build; distinguish macOS ad-hoc local loading from Developer ID/notarization. See [cross-platform validation proposal](native-ui-platform-audits.md#native-windows-and-macos-production-proxy-validation) and [platform-loader guide](platform-loader.md). |
 
 ## Historical active implementation snapshot — main 7a57e71 (superseded)
 
@@ -141,15 +141,15 @@ Do not describe the following as complete:
 
 ## Source proposals
 
-- [Action discovery, dispatch and native commit boundary](native-tool-dispatch-proposal.md)
-- [Document operations, project state and analysis dispatch](native-document-operations-proposal.md)
-- [Exact Eeschema sheet-instance navigation](native-schematic-sheet-navigation-proposal.md)
-- [Cross-probe and net highlight](native-cross-probe-proposal.md)
-- [Visible/topmost GAL hit-testing](native-gal-hit-test-proposal.md)
-- [Native KIFACE request-boundary audit](native-kiface-api-request-boundary.md)
-- [Windows/macOS production-proxy validation](native-cross-platform-validation-proposal.md)
-- [Native symbol, schematic and footprint preview renderer boundary](native-preview-renderer-proposal.md) — consumer scope #31 section 2; source-only, no KUA preview API implemented.
-- [Native library-browser/provider registration boundary](library-browser-provider-proposal.md) — consumer scope #31 section 7; source-only, no KUA provider API implemented.
+- [Action discovery, dispatch and native commit boundary](native-integration-boundaries.md#native-action-discovery-dispatch-and-commit-boundary)
+- [Document operations, project state and analysis dispatch](native-integration-boundaries.md#native-document-operations-project-state-and-analysis-dispatch-boundary)
+- [Exact Eeschema sheet-instance navigation](native-integration-boundaries.md#native-eeschema-sheet-navigation-and-active-path-switching)
+- [Cross-probe and net highlight](native-integration-boundaries.md#native-cross-probe-and-net-highlight-boundary)
+- [Visible/topmost GAL hit-testing](native-ui-platform-audits.md#native-gal-item-hit-test-and-hover-contract)
+- [Native KIFACE request-boundary audit](native-integration-boundaries.md#kiface-internal-api-request-boundary)
+- [Windows/macOS production-proxy validation](native-ui-platform-audits.md#native-windows-and-macos-production-proxy-validation)
+- [Native symbol, schematic and footprint preview renderer boundary](native-ui-platform-audits.md#native-preview-renderer-and-ownership-boundary) — consumer scope #31 section 2; source-only, no KUA preview API implemented.
+- [Native library-browser/provider registration boundary](native-ui-platform-audits.md#native-library-browser-integration-point) — consumer scope #31 section 7; source-only, no KUA provider API implemented.
 
 
 ## Mainline continuation — prior checkpoint main 66fe0d5 (2026-12-26)
@@ -1474,7 +1474,7 @@ upstream source-mirror master remains
   pure boundary validator, not full fuzz coverage or pointer-safety proof.
 - [PR #406](https://github.com/Uhrendoktor/kicad-unstable-api/pull/406)
   merged as `89e5ed6`. It adds the source-backed
-  `native-selection-observer-close-veto-proposal.md` and focused tests.
+  `native-integration-boundaries.md#selection-observer-lifecycle-close-begin-veto-and-shutdown` and focused tests.
   Exact-head run
   [#51938816111](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51938816111)
   and post-merge run
@@ -1765,7 +1765,7 @@ The eight root integration gates remain unchanged.
   remains open at head `03202e2`, **16 ahead / 2 behind** main. The
   Doxygen site build [#51945738705](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51945738705)
   failed on an unresolved `\\ref` to
-  `docs/native-tool-dispatch-proposal.md` from
+  `docs/native-integration-boundaries.md#native-action-discovery-dispatch-and-commit-boundary` from
   `examples/c/action-inventory/README.md:32`; that maintainer proposal is
   not part of the curated Doxygen input list. The general matrix
   [#51945738746](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51945738746)
@@ -1881,7 +1881,7 @@ The eight root integration gates remain unchanged.
   Doxygen site build
   [#51945738705](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51945738705)
   failed on an unresolved `\\ref` to
-  `docs/native-tool-dispatch-proposal.md` from
+  `docs/native-integration-boundaries.md#native-action-discovery-dispatch-and-commit-boundary` from
   `examples/c/action-inventory/README.md:32`; that maintainer proposal is
   not part of the curated Doxygen input list. The general matrix
   [#51945738746](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51945738746)
@@ -2282,3 +2282,302 @@ owner-controlled validation and outstanding platform gates; the absence of
 unchecked task boxes is a tracking-format change, not a blanket acceptance
 claim. Do not copy historical checklist totals into a current status summary.
 No capability acceptance is advanced by this index refresh.
+
+
+## Current mainline revalidation — main 94a51f4 (2026-12-26)
+
+This section supersedes the older current-queue snapshots above. Historical
+commit, head and check identifiers remain evidence for the revisions they
+actually tested; they are not current-head acceptance. The current mainline
+head at this checkpoint is
+`94a51f4060d0ff1bd8211aaf38a49344aa97a64a`.
+
+### Newly integrated and combined-runtime evidence
+
+- **#458 borrowed-window API relationship** merged as
+  `ea1d52dbcdd72c426bb416b51536724a637d3aa9`. The source-authored
+  `@see KUA_WindowsApi` relationship and generated-page assertion restore
+  the wrapper-to-capability link.
+- **#459 maintainer integration index refresh** merged as
+  `7cb150d25cddd73b74c15aa4eccc8fe1ccd88d62`; it does not accept an API.
+- **#461 borrowed-window relationship regression guard** merged as
+  `390d5fe2e3495cfcc40c70308e057d2f91e19fc1`.
+- **#195 C++ wx parent/child teardown** merged on main as
+  `14f9e28cd7c1ab76ac1cd8c70f7684fb0ffdd695`. Its synchronized exact-head
+  Native run [#51972467364](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51972467364)
+  and Doxygen run
+  [#51972467437](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51972467437)
+  passed. The exact-source job built both production KIFACE proxies,
+  rejected wxWidgets 3.2-only imports, built and linked the wxWidgets 3.4
+  smoke extension, passed paired real Eeschema/PCB Editor lifecycle smoke,
+  validated diagnostics, graceful KIFACE shutdown and stack symbolication,
+  and uploaded artifact
+  [#17922722551](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51972467364/artifacts/17922722551).
+  This accepts the bounded borrowed-parent/child teardown test slice; it
+  does not accept #223's separate RAII selection subscription, close-veto
+  recovery, cancellation or full callback-lifecycle semantics.
+- **#462 typed C++ Core capability client** merged as current main
+  `94a51f4060d0ff1bd8211aaf38a49344aa97a64a`. Its final exact-head Native
+  PR run [#51975158461](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975158461)
+  passed the native C++ Core client test, all 247 Python unit tests, the
+  Ubuntu/Windows/macOS adapter and ABI lanes, and Sway. The facade is a
+  non-owning header-only wrapper over the existing Core table; it adds no
+  C ABI operation and is not an exact-source runtime feature. Strict
+  generated-site validation was unavailable on that final head because
+  the Doxygen workflow had been deleted; this index refresh restores that
+  workflow and adds an explicit Core client source-page assertion.
+- The combined merged #437/#442 runtime validation is terminal success:
+  [run #51970642884](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51970642884)
+  on temporary validation commit
+  `247c20692a4e86bbd018221c0caf29fa89c7bae3`. Ubuntu, Windows, macOS,
+  Sway and exact-source KiCad/Eeschema/PCB validation passed. Both editors
+  loaded the production proxies, passed seven unique sheet-instance paths,
+  Core identity/UI diagnostics, canvas candidate diagnostics,
+  observer/window/AUI/menu/PropertyGrid cleanup, Symbol Editor root cleanup,
+  stale-handle checks and graceful KIFACE shutdown. Artifact:
+  [#17921189960](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51970642884/artifacts/17921189960).
+  This closes the combined-tree exact-source gap for merged #437/#442 only.
+- Main Native run
+  [#51975881307](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975881307)
+  for `94a51f4` completed successfully. Treat it as mainline portable
+  validation; the ordinary main-push policy skipped exact-source and
+  changed-C/C++ formatting jobs. It does not replace the exact-source
+  evidence cited above or the open-PR checks below.
+
+### CI and documentation gate status
+
+Commit `6af3c5bfe3adb147a9b2654882303ebabd3944d8` removed
+`.github/workflows/docs-site.yml`, leaving only the native-loader workflow.
+That removed the only automated path for the public API source validators,
+strict Doxygen generation and generated-page assertions. The repository
+entry instructions still require source-comment documentation and describe
+that workflow as the generated-site check.
+
+This supervisor PR restores the existing path-filtered
+`Plugin developer documentation` workflow rather than adding a second
+native-loader workflow. It preserves the previous narrow pull-request/main
+path filters, pinned Doxygen theme, strict warnings-as-errors build,
+source-contract validators, generated-page assertions and artifact upload.
+It also adds a generated-page assertion for the newly merged
+`core_client.hpp` source page. The restored workflow's PR-event result is
+pending until this branch's check completes; do not report Doxygen as
+revalidated before that result is terminal success. The native-loader
+workflow is not modified.
+
+### Current owner-controlled PR gates
+
+- **#201 project net-class snapshots** — current owner head
+  `24807aaaa687eb7edbe226ebee222a054ce4b50d`, based on
+  `14f9e28` and one mainline commit behind current main. The public
+  `KUA_NetClassProperties` type, append-only Editor callbacks, Default-first
+  enumeration, raw IU values, unset `-1` sentinel, bounded UTF-8 name
+  copying and no-write error contract are present. Its current Native PR
+  run [#51975734191](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975734191)
+  remains in progress: Sway passed, the three desktop jobs report one
+  remaining changed-range `clang-format==23.1.5` violation at
+  `tests/native/test_extension_api_c.c:243:92`, and the exact-source job
+  has not reached a terminal result. Push run
+  [#51975729163](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975729163)
+  passed but does not replace PR-event acceptance. No current-head Doxygen
+  run exists since the workflow deletion. Keep #138 and #145 downstream
+  of this accepted ABI tail.
+- **#463 window getter overlapping-output rejection** — current head
+  `2f97d323b640a0f6957d61aad652d90cee5f335d`, based on
+  `14f9e28` and one mainline commit behind current main. This is a narrow
+  independent hardening slice for `ui_window_get_size` and
+  `ui_window_get_position`: reject aliased/partially overlapping outputs
+  before native-window resolution and leave caller storage unchanged.
+  Its paired-editor fixture checks sentinel preservation. Native PR run
+  [#51975903278](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975903278)
+  is still in progress; Ubuntu/macOS have passed, while Windows, Sway and
+  the exact-source KiCad live-editor job are not terminal. Do not merge or
+  count the fix as accepted until the final-head matrix and paired-editor
+  smoke pass.
+- **#445 typed Graphics C++ client** remains stacked on retired Canvas base
+  `4bb8046cb19b4178120ec2b3264564a0f08aa726` and is not mergeable against
+  current main. Its older checks predate the merged #437/#442 runtime tree
+  and restored source-only documentation CI. Owner synchronization must
+  preserve both Canvas and Graphics client generated-page checks, the
+  persistent polyline style side effect contract and all CMake test target
+  registrations. Exact-source remains skipped by design for this
+  header-only wrapper.
+- **#223 C++ RAII selection subscriptions** remains stale on head
+  `a3286ddff964cc6b38dfd60d5ad9db5641f15223`. The #195 shared runner
+  prerequisite is now merged; #223 still needs a synchronized head that
+  stages and loads its own module/manifest and proves callback delivery,
+  self-unsubscription, absence of later callbacks, shutdown revocation and
+  retryable stale-token recovery. Close-veto recovery remains a separate
+  unresolved host lifecycle contract; do not claim that a borrowed wx event
+  hook is a supported substitute.
+- **#138 built-in document field snapshots** remains stale on head
+  `9bd92692a5dbe1fba672ec2f4ebd18a40740a5f0` and downstream of #201.
+  Preserve the active-sheet/full-path distinction; either prove Reference
+  and Description for both placed-item kinds or narrow the documented field
+  set. No current-head final validation exists.
+- **#145 cross-probe highlight** remains stale on head
+  `acc743caa597961d69152a6e9bf7c6514bd467d4` and downstream of #201/#138.
+  It still requires the internal protobuf namespace/header migration,
+  formatting repair and final paired bidirectional highlight/clear proof.
+  The result contract is request/dispatch success only, not receiver
+  acknowledgement.
+- **#454 embedded CPython subinterpreter experiment** remains a separate
+  WIP, outside the native-binding acceptance sequence.
+- **#465 subinterpreter-safe Python SDK foundation** is a separate draft
+  WIP stacked on #454. Its imports and copied-value host facade are outside
+  the in-process native C ABI acceptance gates; neither Python PR changes
+  native KiCad binding acceptance.
+
+### Remaining upstream and SDK acceptance boundaries
+
+No new KUA capability acceptance follows from this index refresh. Root #3,
+consumer #31 and SDK #117 remain the acceptance sources of truth. The
+upstream typed action/toolbar dispatch service, full-path native sheet
+navigation, authoritative visible/topmost GAL picking, reusable preview
+contexts/rendering, native Eeschema move/commit handoff, document-scoped
+SCH_COMMIT/BOARD_COMMIT, Symbol Editor library-item dispatch and native
+library-browser provider registry remain outside the delivered KUA contract.
+Preserve those KiCad-owned service boundaries and require a supported
+in-process contract plus exact live-editor proof rather than private KiCad
+symbols or KUA-owned state-machine substitutes.
+
+The full Windows/macOS production-proxy build-and-load gate remains
+outstanding. Cross-platform adapter/ABI checks are not equivalent to loading
+both production proxies inside each platform's actual KiCad build.
+
+Issue #117 also retains the partial callback/resource lifecycle contract:
+fixed `KUA_Status`, cancellation, reentrancy, in-flight work, queued-work
+cleanup, resource RAII and close-veto recovery are not all implemented.
+No root, consumer or SDK acceptance checkbox is advanced by this refresh.
+
+
+
+## Supervisor continuation — current main 749cb0b (2026-12-26)
+
+Current main is
+`749cb0b75050c3c19d7f125ed2f36a4b352286a4`, following the #466 Dispatch
+client merge, the #470 Core-client catalogue update and the #471 generated
+Dispatch-page assertion. This section supersedes earlier current-queue
+snapshots for the mainline head shown above. Historical PR heads and check
+identifiers remain evidence only for the revisions they actually validated.
+
+### Newly merged SDK and lifecycle slices
+
+- **#466 typed C++ Dispatch client** merged as
+  `7512c943aa060eee14486293fc4c2640988c4cac`. Its header-only `kua::dispatch_client` wraps the existing
+  ABI-v1 `KUA_DispatchApi`, distinguishes `queued`, `rejected`,
+  `unavailable` and defensive `unexpected_status`, and documents queue
+  acceptance versus callback completion, non-owning `user_data` lifetime
+  and shutdown suppression. Final-head Native matrix
+  [#51977063082](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977063082)
+  passed Ubuntu, Windows, macOS and Sway; strict Doxygen
+  [#51977063077](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977063077)
+  passed. Exact-source was skipped by design because this wrapper adds no
+  host runtime operation or C ABI member. It does not provide cancellation,
+  queued-work cleanup or callback/resource RAII.
+- **#468 borrowed wx parent lifecycle wording** merged as
+  `811c0af3a9ec3036ed3469f4036c76c93c544036`. Its focused Native
+  [#51976829667](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976829667)
+  and Doxygen
+  [#51976829691](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976829691)
+  PR-event checks passed. This is a source-comment/test-only correction,
+  not a runtime change.
+- **#437 sheet identity/window callback lifetime** and **#442 typed Canvas
+  candidate client** are merged. Combined-tree exact-source validation
+  [#51970642884](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51970642884)
+  passed the paired Eeschema/PCB production-proxy smoke, including seven
+  sheet-instance paths, active selection/sheet identity, callback revocation,
+  canvas candidate diagnostics, stale-handle checks and graceful shutdown.
+  Artifact:
+  [#17921189960](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51970642884/artifacts/17921189960).
+  This does not add active sheet navigation or authoritative pixel-visible /
+  topmost GAL picking.
+
+### CI state on this mainline
+
+- **#467 restored the existing Plugin developer documentation workflow**
+  and refreshed the integration index. Post-merge main Doxygen
+  [#51976807519](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976807519)
+  passed source-contract validation, C++ SDK documentation validation,
+  strict Doxygen generation with warnings-as-errors, generated-page
+  assertions and artifact upload
+  [#17923675339](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976807519/artifacts/17923675339).
+- The main Native push on `4d587a0`,
+  [#51977440251](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977440251),
+  passed Ubuntu, Windows, macOS and Sway. Its exact-source KiCad and
+  changed-C/C++ formatter jobs were skipped by path conditions; this is
+  portable/ABI validation, not a production-proxy live-editor pass. The
+  later main push after #466 was cancelled on Windows in
+  [#51977311503](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977311503).
+  The current `749cb0b` main Native run
+  [#51977837554](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977837554)
+  is still in progress and must reach a terminal result before this head is
+  described as fully validated. The final PR-event matrix for #466 above
+  is green.
+
+### Current owner-controlled implementation gates
+
+- **#201 project net-class snapshots** — owner head
+  `24807aaaa687eb7edbe226ebee222a054ce4b50d`, based on
+  `14f9e28`, not yet synchronized to this mainline. Native PR run
+  [#51975734191](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975734191)
+  still fails the pinned `clang-format==23.1.5` changed-range check at
+  `tests/native/test_extension_api_c.c:243:92`; Sway passed. Its exact-source
+  job remains in progress at the matching wxWidgets 3.4 build. No final-head
+  paired-editor result or acceptance exists. Keep #138 and #145 downstream.
+- **#463 window getter overlapping-output rejection** — owner head
+  `2f97d323b640a0f6957d61aad652d90cee5f335d`, also based on
+  `14f9e28`. Native PR run
+  [#51975903278](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975903278)
+  has passed Ubuntu, Windows, macOS and Sway; exact-source validation is
+  still building the matching wxWidgets 3.4 environment and has not reached
+  paired live-editor smoke. Do not accept or integrate before that job is
+  terminal on the current head.
+- **#223 C++ RAII selection subscriptions** remains open on stale head
+  `a3286ddff964cc6b38dfd60d5ad9db5641f15223`. The #195 shared runner
+  prerequisite is merged, but #223 still needs a synchronized owner head
+  that stages its own module/manifest and proves callback delivery,
+  self-unsubscription, no later callbacks, shutdown revocation and
+  retryable stale-token recovery. Close-veto recovery remains unresolved.
+- **#138 built-in document field snapshots** and **#145 cross-probe
+  highlight** remain stale owner PRs downstream of #201; neither has
+  synchronized final-head acceptance. #138 still needs the declared
+  active-sheet/full-path field scope and native parity proof. #145 still
+  needs the internal protobuf namespace migration and paired bidirectional
+  highlight/clear proof.
+- **#445 typed Graphics C++ client** remains owner-controlled and
+  unmergeable against current main; preserve its Canvas/Graphics generated
+  page and client-test registrations during owner synchronization.
+- **#470 capability-catalogue update** merged as
+  `4d587a07087bcdde96ac76c1929165ad6b3ed0fd`. It records the already-merged
+  C++ Core client in the catalogue; it adds no host runtime operation.
+- **#471 generated C++ Dispatch page assertion** merged as
+  `749cb0b75050c3c19d7f125ed2f36a4b352286a4`. It extends the existing
+  Doxygen workflow to assert the `gui_callback_adapter.hpp` source page and
+  `kua_cpp_gui_dispatch.html` output, without changing runtime/API code.
+  Post-merge main Doxygen
+  [#51977837582](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977837582)
+  passed. The same head's Native push remains in progress as noted above.
+- **#469 maintainer README consolidation** remains an open documentation
+  PR. Its changed files do not overlap this integration-gates ledger update;
+  preserve that branch.
+- **#454/#465 CPython subinterpreter/runtime and Python SDK work** remain
+  separate WIP proposals, not accepted native-binding slices.
+
+### Remaining upstream and platform acceptance boundaries
+
+The KiCad-owned typed action/toolbar dispatch service, full-path native
+sheet-navigation service, authoritative hidden-state/render-order GAL
+picking, reusable preview contexts/rendering, native Eeschema move/commit
+handoff, document-scoped `SCH_COMMIT`/`BOARD_COMMIT`, Symbol Editor
+library-item dispatch and library-browser provider registry remain outside
+the delivered KUA contract. Do not substitute private KiCad symbols or a
+KUA-owned state machine for these services.
+
+Full Windows/macOS production-proxy compilation, load and paired live-editor
+smoke also remain outstanding; adapter/ABI checks are not equivalent.
+Issue #117 retains the incomplete `KUA_Status`, cancellation, reentrancy,
+in-flight/queued-work cleanup, callback/resource RAII and close-veto
+contracts.
+
+No additional root, consumer or SDK capability acceptance follows from this
+checkpoint. Only merged, exact-head-validated behaviour is accepted.

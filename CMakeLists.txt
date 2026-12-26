@@ -115,6 +115,10 @@ target_include_directories(kua_typed_handles_test PRIVATE include)
 add_executable(kua_window_client_test tests/native/test_kua_window_client.cpp)
 target_include_directories(kua_window_client_test PRIVATE include)
 
+# Compile the header-only C++ Core capability facade without wxWidgets.
+add_executable(kua_core_client_test tests/native/test_kua_core_client.cpp)
+target_include_directories(kua_core_client_test PRIVATE include)
+
 # Compile the header-only C++ menu capability facade without wxWidgets.
 add_executable(kua_menu_client_test tests/native/test_kua_menu_client.cpp)
 target_include_directories(kua_menu_client_test PRIVATE include)
@@ -149,12 +153,12 @@ target_include_directories(kua_plugin_macro_cpp_test PRIVATE
     tests/native/plugin_metadata include)
 
 if(MSVC)
-    foreach(target kua_kiface_adapter_test kua_output_range_overlap_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_properties_client_test kua_canvas_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
+    foreach(target kua_kiface_adapter_test kua_output_range_overlap_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_core_client_test kua_menu_client_test kua_aui_client_test kua_properties_client_test kua_canvas_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
         target_compile_options(${target} PRIVATE /W4 /permissive-)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE /W4)
 else()
-    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_menu_client_test kua_aui_client_test kua_properties_client_test kua_canvas_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
+    foreach(target kua_kiface_adapter_test kua_module_loader_test kua_test_native_module kua_real_smoke_extension kua_callback_guard_test kua_typed_handles_test kua_window_client_test kua_core_client_test kua_menu_client_test kua_aui_client_test kua_properties_client_test kua_canvas_client_test kua_gui_callback_adapter_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test)
         target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic)
     endforeach()
     target_compile_options(kua_extension_api_c_test PRIVATE -Wall -Wextra -Wpedantic)
@@ -177,6 +181,7 @@ if(NOT KUA_SMOKE_WITH_WX)
     add_test(NAME cpp_sdk_properties_client COMMAND kua_properties_client_test)
     add_test(NAME cpp_sdk_canvas_client COMMAND kua_canvas_client_test)
 endif()
+add_test(NAME cpp_sdk_core_client COMMAND kua_core_client_test)
 add_test(NAME c_extension_api_header COMMAND kua_extension_api_c_test)
 add_test(NAME c_plugin_registration_macro COMMAND kua_plugin_macro_c_test)
 add_test(NAME cpp_plugin_registration_macro COMMAND kua_plugin_macro_cpp_test)
