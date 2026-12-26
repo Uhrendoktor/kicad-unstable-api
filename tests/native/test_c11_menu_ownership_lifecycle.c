@@ -190,12 +190,13 @@ int main(void)
     g_menu_count = 0;
     g_menu_at_index[1] = UINT64_C(0x300);
     on_editor_reset(KUA_EDITOR_SCHEMATIC);
-    CHECK(g_call_count == 5);
+    CHECK(g_call_count == 6);
     CHECK(g_calls[0].kind == CALL_UNBIND);
     CHECK(g_calls[1].kind == CALL_COUNT);
     CHECK(g_calls[2].kind == CALL_GET_MENU && g_calls[2].second == 1);
     CHECK(g_calls[3].kind == CALL_REMOVE && g_calls[3].second == 1);
     CHECK(g_calls[4].kind == CALL_DESTROY && g_calls[4].first == UINT64_C(0x300));
+    CHECK(g_calls[5].kind == CALL_UNOBSERVE);
     CHECK(watch->active == 0);
 
     /* Failed removal retains the menu owner and observer so a later reset can retry. */
@@ -209,8 +210,8 @@ int main(void)
     CHECK(watch->menu_attached == 1);
     CHECK(watch->menu == UINT64_C(0x300));
     CHECK(watch->window_observer == UINT64_C(0x500));
-    CHECK(g_call_count == 4);
-    CHECK(g_calls[3].kind == CALL_REMOVE);
+    CHECK(g_call_count == 5);
+    CHECK(g_calls[4].kind == CALL_REMOVE);
 
     g_remove_result = 1;
     on_editor_reset(KUA_EDITOR_SCHEMATIC);
