@@ -128,8 +128,8 @@ class editor_client final
      * @details GUI-thread-only. The returned value owns all of its strings and
      * contains no native item pointer.
      */
-    [[nodiscard]] std::pair<std::int32_t, std::optional<selection_item>>
-    selection_item_at(window_handle editor_frame, std::uint32_t index) const;
+    [[nodiscard]] std::pair<std::int32_t, std::optional<selection_item>> selection_item_at(window_handle editor_frame,
+                                                                                           std::uint32_t index) const;
 
   private:
     const KUA_EditorApi* m_api{};

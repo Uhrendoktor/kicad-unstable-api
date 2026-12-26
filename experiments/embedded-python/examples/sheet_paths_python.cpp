@@ -29,12 +29,9 @@ PYBIND11_MODULE(kua_schematic_sheet_paths, module, py::multiple_interpreters::pe
     // These functions are deliberately implemented in the pure-Python fixture:
     // it imports the common built-in 'kua' module in this plugin interpreter.
 
-    module.def("sdk_selection_count", []() {
-        return py::module_::import("sdk_smoke").attr("selection_count")();
-    });
-    module.def("sdk_selection_item_at", [](std::uint32_t index) {
-        return py::module_::import("sdk_smoke").attr("selection_item_at")(index);
-    });
+    module.def("sdk_selection_count", []() { return py::module_::import("sdk_smoke").attr("selection_count")(); });
+    module.def("sdk_selection_item_at",
+               [](std::uint32_t index) { return py::module_::import("sdk_smoke").attr("selection_item_at")(index); });
     module.def("sdk_document_path", []() { return py::module_::import("sdk_smoke").attr("document_path")(); });
     module.def("sdk_document_is_modified",
                []() { return py::module_::import("sdk_smoke").attr("document_is_modified")(); });

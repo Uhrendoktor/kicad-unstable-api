@@ -95,15 +95,10 @@ std::int32_t fake_selection_get_count(std::uint64_t editor_frame)
     return -1;
 }
 
-std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame,
-                                              std::uint32_t index,
-                                              char* item_uuid,
-                                              std::uint32_t item_uuid_capacity,
-                                              char* item_class,
-                                              std::uint32_t item_class_capacity,
-                                              char* document_uuid,
-                                              std::uint32_t document_uuid_capacity,
-                                              char* sheet_path,
+std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame, std::uint32_t index, char* item_uuid,
+                                              std::uint32_t item_uuid_capacity, char* item_class,
+                                              std::uint32_t item_class_capacity, char* document_uuid,
+                                              std::uint32_t document_uuid_capacity, char* sheet_path,
                                               std::uint32_t sheet_path_capacity)
 {
     if (std::this_thread::get_id() != g_gui_thread || !item_uuid || item_uuid_capacity == 0 || !item_class ||
@@ -283,13 +278,11 @@ void verify_example_plugins()
     require(runtime.call<std::int32_t>(kSheetPluginId, "sdk_selection_count") == 1,
             "sheet plugin Python SDK returned an incorrect native selection count");
 
-    using selection_result =
-        std::pair<std::int32_t, std::optional<kua::python_sdk::selection_item>>;
+    using selection_result = std::pair<std::int32_t, std::optional<kua::python_sdk::selection_item>>;
     const auto action_item = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
     require(action_item.first == 1 && action_item.second.has_value(),
             "action plugin did not return a copied selected-item identity");
-    require(action_item.second->uuid == "selection-symbol-001" &&
-                action_item.second->item_class == "SCH_SYMBOL" &&
+    require(action_item.second->uuid == "selection-symbol-001" && action_item.second->item_class == "SCH_SYMBOL" &&
                 action_item.second->document_uuid == "schematic-root-001" &&
                 action_item.second->sheet_path == "/root/1",
             "action plugin selected-item value did not preserve the four UTF-8 identity fields");
@@ -297,8 +290,7 @@ void verify_example_plugins()
     const auto sheet_item = runtime.call<selection_result>(kSheetPluginId, "sdk_selection_item_at", 0);
     require(sheet_item.first == 1 && sheet_item.second.has_value(),
             "sheet plugin did not return a copied selected-item identity");
-    require(sheet_item.second->uuid == "selection-track-001" &&
-                sheet_item.second->item_class == "PCB_TRACK" &&
+    require(sheet_item.second->uuid == "selection-track-001" && sheet_item.second->item_class == "PCB_TRACK" &&
                 sheet_item.second->document_uuid == "board-root-001" && sheet_item.second->sheet_path.empty(),
             "sheet plugin selection identity did not preserve PCB document/sheet semantics");
 

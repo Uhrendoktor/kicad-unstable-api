@@ -74,8 +74,8 @@ std::int32_t editor_client::selection_count(window_handle editor_frame) const
     return m_api->ui_selection_get_count(editor_frame.value());
 }
 
-std::pair<std::int32_t, std::optional<selection_item>> editor_client::selection_item_at(
-    window_handle editor_frame, std::uint32_t index) const
+std::pair<std::int32_t, std::optional<selection_item>> editor_client::selection_item_at(window_handle editor_frame,
+                                                                                        std::uint32_t index) const
 {
     if (!m_api || !m_api->ui_selection_get_item_identity)
         throw std::runtime_error("KUA selection-identity capability is unavailable.");
@@ -92,16 +92,14 @@ std::pair<std::int32_t, std::optional<selection_item>> editor_client::selection_
     std::array<char, kDocumentUuidCapacity> document_uuid{};
     std::array<char, kSheetPathCapacity> sheet_path{};
 
-    const std::int32_t result =
-        m_api->ui_selection_get_item_identity(editor_frame.value(), index, uuid.data(), kUuidCapacity,
-                                              item_class.data(), kClassCapacity, document_uuid.data(),
-                                              kDocumentUuidCapacity, sheet_path.data(), kSheetPathCapacity);
+    const std::int32_t result = m_api->ui_selection_get_item_identity(
+        editor_frame.value(), index, uuid.data(), kUuidCapacity, item_class.data(), kClassCapacity,
+        document_uuid.data(), kDocumentUuidCapacity, sheet_path.data(), kSheetPathCapacity);
     if (result != 1)
         return {result, std::nullopt};
 
-    return {result,
-            selection_item{std::string(uuid.data()), std::string(item_class.data()), std::string(document_uuid.data()),
-                           std::string(sheet_path.data())}};
+    return {result, selection_item{std::string(uuid.data()), std::string(item_class.data()),
+                                   std::string(document_uuid.data()), std::string(sheet_path.data())}};
 }
 
 std::string host::host_build_tag() const
