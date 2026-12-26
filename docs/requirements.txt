@@ -1,4 +1,7 @@
-Sphinx==9.1.1
-myst-parser==5.2.0
-furo==2025.12.19
-pycparser>=2.21
+# m.css Doxygen renderer dependencies.
+# The m.css source itself is pinned in developer-docs.yml.
+Jinja2>=3.1,<4
+Pygments>=2.17,<3
+
+# Used by the AST-backed public C API documentation validator.
+pycparser>=2.21,<3
