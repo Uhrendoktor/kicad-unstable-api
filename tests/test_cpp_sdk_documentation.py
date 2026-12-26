@@ -25,7 +25,7 @@ class CppSdkDocumentationTests(unittest.TestCase):
 
     def test_borrowed_window_links_to_its_backing_windows_capability(self) -> None:
         source = self.source.replace(
-            " * @see KUA_WindowsApi\\n",
+            " * @see KUA_WindowsApi",
             "",
             1,
         )
