@@ -126,6 +126,21 @@ void test_multibyte_utf8_byte_counts()
     check(write_utf8_with_length(value, nullptr, 0) == 4,
           "null-buffer Unicode length query must still report the full UTF-8 byte count");
 
+    std::array<char, 3> truncated_inside_character{'#', '#', '#'};
+    write_utf8_truncated(value, truncated_inside_character.data(),
+                         static_cast<std::uint32_t>(truncated_inside_character.size()));
+    check(truncated_inside_character[0] == 'A' && truncated_inside_character[1] == '\\0' &&
+              truncated_inside_character[2] == '#',
+          "truncating writer must back off rather than split a multibyte UTF-8 character");
+
+    std::array<char, 3> length_inside_character{'#', '#', '#'};
+    check(write_utf8_with_length(value, length_inside_character.data(),
+                                 static_cast<std::uint32_t>(length_inside_character.size())) == 4,
+          "length writer must preserve the full required byte count when output ends before a character");
+    check(length_inside_character[0] == 'A' && length_inside_character[1] == '\\0' &&
+              length_inside_character[2] == '#',
+          "length writer must back off rather than emit an incomplete UTF-8 character");
+
     std::array<char, 4> with_length{};
     check(write_utf8_with_length(value, with_length.data(), static_cast<std::uint32_t>(with_length.size())) == 4,
           "length writer must report UTF-8 byte length rather than character count");
