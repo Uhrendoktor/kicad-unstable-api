@@ -67,7 +67,7 @@ static int32_t initialize(const KUA_HostApi* host)
  * @param context Callback-scoped editor identity and borrowed KUA root-window
  * handle. No KiCad native object pointers are exposed in this structure.
  *
- * @return No value. The callback runs synchronously on the GUI thread.
+ * @details The callback runs synchronously on the GUI thread and does not retain the callback-scoped context pointer.
  */
 static void on_editor_window_created(const KUA_EditorContext* context)
 {
