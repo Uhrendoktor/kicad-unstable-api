@@ -153,7 +153,6 @@ std::int32_t fake_load_pane_info(std::uint64_t manager, std::uint64_t window, co
     return g_load_pane_info_result;
 }
 
-
 std::int32_t g_insert_pane_result{1};
 std::int32_t g_apply_preset_result{1};
 std::int32_t g_maximize_pane_result{1};
@@ -626,7 +625,6 @@ int main()
             aui_operation_result::error ||
         g_dock_location_calls != 4)
         return 83;
-
 
     // Missing serialization functions and invalid handles/buffers are rejected locally.
     if (client.save_perspective(*manager, nullptr, 0) != -1 ||

@@ -19,7 +19,6 @@
 #include <cstdint>
 #include <optional>
 
-
 /**
  * @page kua_cpp_aui_serialized_state C++ AUI serialized state client
  * @brief Save and restore native AUI perspectives and individual pane state.
@@ -498,7 +497,6 @@ class aui_client final
         return detail::map_aui_operation_result(
             m_docking->ui_aui_pane_set_caption(manager.value(), window.value(), caption));
     }
-
 
     /**
      * @brief Return or copy the manager's serialized UTF-8 perspective.
