@@ -25,7 +25,8 @@ class CppSdkDocumentationTests(unittest.TestCase):
 
     def test_missing_parameter_description_is_rejected(self) -> None:
         source = self.source.replace(
-            "* @param window_handle Live KUA window handle representing a native",
+            "* @param window_handle Live KUA window handle representing a native\n"
+            "     * wxWindow owned by the current editor. Zero creates an empty wrapper.",
             "* @param window_handle",
             1,
         )
