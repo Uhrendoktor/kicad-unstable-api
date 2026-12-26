@@ -1,3 +1,13 @@
+/**
+ * @file extension_api.h
+ * @brief Fixed-layout C ABI v1 for KUA native extensions.
+ *
+ * @details Defines the public C-compatible editor context, opaque handles,
+ * result values, callback types and host capability function tables. The
+ * field order and documented return contracts in this header are the ABI
+ * source of truth for native extension modules.
+ */
+
 #ifndef KICAD_UNSTABLE_API_EXTENSION_API_H
 #define KICAD_UNSTABLE_API_EXTENSION_API_H
 
