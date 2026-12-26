@@ -12,13 +12,16 @@ KUA is an experimental, in-process native extension runtime for KiCad. It expose
 - **[Host API behavior reference](docs/api/reference.md)** — exact operation results, ownership, context, threading and limits.
 - **[Native extension examples](examples/README.md)** — buildable C11 and C++/wxWidgets projects.
 
-## API declarations
+## API declarations generated from source comments
 
-The public headers are the source of truth for signatures and ABI layout. Doxygen builds a searchable HTML reference from those headers under the `/doxygen/` section of this site; the Sphinx portal links to the C ABI, plugin metadata and C++ header pages. The behavior reference explains how those operations behave at runtime.
+The public headers are the source of truth for signatures and ABI layout. Doxygen reads the documentation comments beside those declarations and generates the API pages in this site. m.css renders those pages with the same navigation, styling and search as the guides.
 
-- [C ABI and capability tables](docs/api/generated-c-abi.rst)
-- [Plugin entry-point macros](docs/api/generated-plugin-metadata.rst)
-- [C++ borrowed-window helper](docs/api/generated-cpp-sdk.rst)
+- [Browse C structures, enums, functions and capability tables](extension__api_8h.html)
+- [Browse plugin entry-point and metadata macros](plugin__metadata_8h.html)
+- [Browse the C++ borrowed-window helper](kua_8hpp.html)
+- [Browse all documented headers and symbols](files.html)
+
+Use the [host API behavior reference](docs/api/reference.md) for exact operation semantics, result values, ownership, threading, editor context and limitations. The generated reference is not a substitute for the behavioral contract.
 
 ## Deployment and compatibility
 
@@ -28,20 +31,3 @@ The public headers are the source of truth for signatures and ABI layout. Doxyge
 ## About these docs
 
 This site is the plugin-author documentation, not the internal architecture tracker. Source audits, unimplemented native service proposals, capability roadmaps and coordination issues remain in the repository's [maintainer documentation map](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/maintainer-index.md). A proposal or declaration is not a supported capability: use only behavior documented in the API reference and confirmed by the current validation evidence.
-
-```{toctree}
-:hidden:
-:maxdepth: 3
-
-docs/README
-docs/api/README
-docs/api/plugin-manifest
-docs/api/python-plugin-bootstrap
-docs/api/reference
-docs/api/validation-scope
-docs/api/generated-c-abi
-docs/api/generated-plugin-metadata
-docs/api/generated-cpp-sdk
-docs/platform-loader
-examples/README
-```
