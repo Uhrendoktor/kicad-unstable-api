@@ -116,9 +116,7 @@ class plugin_runtime final
      * export KUA_GetExtension, has a different extension ID, is missing the
      * Python entry point, or its Python module reports a different plugin ID.
      */
-    void load_plugin(std::string extension_id,
-                     std::string python_module,
-                     const std::filesystem::path& native_module);
+    void load_plugin(std::string extension_id, std::string python_module, const std::filesystem::path& native_module);
 
     /**
      * @brief Execute a callback with the plugin's Python module in its interpreter.
@@ -150,9 +148,7 @@ class plugin_runtime final
                       "pybind11 objects.");
 
         if constexpr (std::is_void_v<result_type>) {
-            auto invoke = [&](pybind11::module_& module) {
-                std::invoke(std::forward<Callback>(callback), module);
-            };
+            auto invoke = [&](pybind11::module_& module) { std::invoke(std::forward<Callback>(callback), module); };
             with_interpreter_impl(extension_id, invoke);
         } else {
             std::optional<result_type> result;
@@ -183,9 +179,7 @@ class plugin_runtime final
      * Python raises an exception.
      */
     template <typename Result, typename... Args>
-    [[nodiscard]] Result call(const std::string& extension_id,
-                              const std::string& function_name,
-                              Args&&... args) const
+    [[nodiscard]] Result call(const std::string& extension_id, const std::string& function_name, Args&&... args) const
     {
         auto invoke = [&](pybind11::module_& module) -> Result {
             if constexpr (std::is_void_v<Result>) {

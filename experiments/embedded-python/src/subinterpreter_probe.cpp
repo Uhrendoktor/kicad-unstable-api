@@ -30,8 +30,7 @@ void require(bool condition, const std::string& message)
         throw std::runtime_error(message);
 }
 
-template <typename Callback>
-void run_worker(Callback&& callback, std::atomic<int>& failures)
+template <typename Callback> void run_worker(Callback&& callback, std::atomic<int>& failures)
 {
     try {
         callback();

@@ -73,9 +73,7 @@ namespace
     if (name.empty() || !(std::isalpha(static_cast<unsigned char>(name.front())) || name.front() == '_'))
         return false;
 
-    return std::all_of(name.begin() + 1, name.end(), [](unsigned char ch) {
-        return std::isalnum(ch) || ch == '_';
-    });
+    return std::all_of(name.begin() + 1, name.end(), [](unsigned char ch) { return std::isalnum(ch) || ch == '_'; });
 }
 
 void validate_extension_path(const std::filesystem::path& path, const std::string& module_name)
@@ -89,8 +87,8 @@ void validate_extension_path(const std::filesystem::path& path, const std::strin
         throw std::runtime_error("KUA Python test module does not exist: " + path.string());
 
     if (canonical.stem().string() != module_name)
-        throw std::runtime_error("Python import name '" + module_name +
-                                 "' does not match native module filename '" + canonical.stem().string() + "'");
+        throw std::runtime_error("Python import name '" + module_name + "' does not match native module filename '" +
+                                 canonical.stem().string() + "'");
 }
 
 } // namespace
@@ -136,10 +134,8 @@ struct plugin_runtime::plugin_record
 {
     plugin_record(std::string identity, std::string import_name, kua::proxy_internal::NativeModule module,
                   py::subinterpreter subinterpreter)
-        : extension_id(std::move(identity))
-        , python_module(std::move(import_name))
-        , native_module(std::move(module))
-        , interpreter(std::move(subinterpreter))
+        : extension_id(std::move(identity)), python_module(std::move(import_name)), native_module(std::move(module)),
+          interpreter(std::move(subinterpreter))
     {}
 
     std::string extension_id;
@@ -149,8 +145,8 @@ struct plugin_runtime::plugin_record
 };
 
 plugin_runtime::plugin_runtime(std::filesystem::path python_home)
-    : m_owner_thread(std::this_thread::get_id())
-    , m_process_interpreter(std::make_unique<process_interpreter>(python_home))
+    : m_owner_thread(std::this_thread::get_id()),
+      m_process_interpreter(std::make_unique<process_interpreter>(python_home))
 {}
 
 plugin_runtime::~plugin_runtime() noexcept
@@ -201,9 +197,8 @@ plugin_runtime::plugin_record& plugin_runtime::require_plugin(const std::string&
     return *it->second;
 }
 
-void plugin_runtime::with_interpreter_impl(
-    const std::string& extension_id,
-    const std::function<void(py::module_&)>& callback) const
+void plugin_runtime::with_interpreter_impl(const std::string& extension_id,
+                                           const std::function<void(py::module_&)>& callback) const
 {
     std::shared_lock lock(m_plugins_mutex);
     plugin_record& plugin = require_plugin(extension_id);
@@ -217,8 +212,7 @@ void plugin_runtime::with_interpreter_impl(
     }
 }
 
-void plugin_runtime::load_plugin(std::string extension_id,
-                                 std::string python_module,
+void plugin_runtime::load_plugin(std::string extension_id, std::string python_module,
                                  const std::filesystem::path& native_module_path)
 {
     require_owner_thread("load_plugin");
@@ -244,8 +238,7 @@ void plugin_runtime::load_plugin(std::string extension_id,
         throw std::runtime_error("Dual-entry-point module is missing KUA_GetExtension: " + native_module_path.string());
 
     const KUA_ExtensionApi* api = getter(KUA_EXTENSION_ABI_V1);
-    if (!api || api->abi_version != KUA_EXTENSION_ABI_V1 || !api->extension_id ||
-        extension_id != api->extension_id)
+    if (!api || api->abi_version != KUA_EXTENSION_ABI_V1 || !api->extension_id || extension_id != api->extension_id)
         throw std::runtime_error("KUA native extension identity does not match the requested Python plugin: " +
                                  extension_id);
 
@@ -257,7 +250,8 @@ void plugin_runtime::load_plugin(std::string extension_id,
         py::subinterpreter_scoped_activate activate(interpreter);
         py::module_::import("sys").attr("path").attr("insert")(0, module_directory.string());
 
-        const py::object module = import_native_extension(python_module, std::filesystem::canonical(native_module_path));
+        const py::object module =
+            import_native_extension(python_module, std::filesystem::canonical(native_module_path));
         const std::string python_extension_id = module.attr("plugin_id")().cast<std::string>();
         if (python_extension_id != extension_id)
             throw std::runtime_error("Python module identity '" + python_extension_id +
@@ -265,8 +259,8 @@ void plugin_runtime::load_plugin(std::string extension_id,
 
         // Prove the module was imported by CPython from the same binary the
         // KUA native loader already opened.
-        const std::string loaded_path = std::filesystem::canonical(
-            module.attr("__file__").cast<std::string>()).string();
+        const std::string loaded_path =
+            std::filesystem::canonical(module.attr("__file__").cast<std::string>()).string();
         if (loaded_path != std::filesystem::canonical(native_module_path).string())
             throw std::runtime_error("Python import resolved a different module binary: " + loaded_path);
     } catch (const py::error_already_set& error) {
@@ -274,8 +268,8 @@ void plugin_runtime::load_plugin(std::string extension_id,
         throw std::runtime_error("Cannot import KUA Python plugin '" + extension_id + "': " + message);
     }
 
-    auto record = std::make_unique<plugin_record>(
-        extension_id, python_module, std::move(native), std::move(interpreter));
+    auto record =
+        std::make_unique<plugin_record>(extension_id, python_module, std::move(native), std::move(interpreter));
     m_plugins.emplace(std::move(extension_id), std::move(record));
 }
 
