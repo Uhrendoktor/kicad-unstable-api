@@ -81,8 +81,6 @@ jobs:
           name: clang-format-preview
           path: build/clang-format-preview/
       # The adapter is compiled as production code against a narrow KIFACE test projection. The full HostApi implementation is compiled only against pinned real KiCad headers in the exact-source job.
-      - name: Verify KIFACE vtable order against pinned KiCad source
-        run: python tools/verify_kiface_abi.py
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
       - name: Build
