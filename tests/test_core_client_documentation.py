@@ -78,6 +78,8 @@ class CoreClientDocumentationTests(unittest.TestCase):
     def test_editor_document_page_states_copy_and_validation_contracts(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         self.assertIn("@page kua_editor_document_cpp_client", source)
+        editor_page = source.split("@page kua_editor_document_cpp_client", 1)[1]
+        self.assertNotIn("@example tests/native/test_kua_core_client.cpp", editor_page)
         self.assertIn("required byte count excluding NUL", source)
         self.assertIn("The caller owns all buffers.", source)
         self.assertIn("GUI-thread validation", source)
