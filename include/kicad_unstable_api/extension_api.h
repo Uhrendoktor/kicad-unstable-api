@@ -49,8 +49,8 @@
  *
  * @section kua_overview_examples Examples and navigation
  *
- * Public operations and callback types link to canonical buildable examples
- * with @c @example and @c @see. Use the generated Files, Groups, Classes,
+ * Public operations and callback types link to canonical buildable examples.
+ * Use the generated Files, Groups, Classes,
  * Namespaces, Examples and Search indexes to navigate the complete declared
  * surface. Source-browser links lead back to the exact header comments used
  * to generate each page.
