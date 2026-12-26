@@ -1649,7 +1649,7 @@ typedef struct KUA_MenusApi
      * @brief Append a normal, check or radio menu item.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID assigned to the newly appended item; this call does not look up an existing item.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param kind Value from the relevant KUA enum (for example KUA_UiWindowKind, KUA_UiMenuItemKind or
@@ -1664,7 +1664,8 @@ typedef struct KUA_MenusApi
      * @brief Delete a menu item by command ID; submenu handles are detached back to the caller when supported.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID of an existing item in this menu or its submenu hierarchy; the operation fails if no item
+     * matches.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -1698,7 +1699,8 @@ typedef struct KUA_MenusApi
      * @brief Bind a command ID to a callback and return an unbind token.
      * @param frame Opaque frame handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID used to match `wxEVT_MENU` events routed through this frame.
+     * No existing menu item is required; a second KUA binding for the same frame and ID is rejected.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
      * must obey the callback threading and lifetime contract.
      * @param user_data Extension-owned context pointer passed unchanged to each menu-command callback. Keep it alive
@@ -1792,7 +1794,7 @@ typedef struct KUA_MenusApi
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID assigned to the newly inserted item; this call does not look up an existing item.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param kind Value from the relevant KUA enum (for example KUA_UiWindowKind, KUA_UiMenuItemKind or
@@ -1826,7 +1828,8 @@ typedef struct KUA_MenusApi
      * @brief Enable or disable an item by command ID.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID of an existing item resolved by this menu's native lookup; the operation fails if no
+     * item matches.
      * @param enabled Zero disables the menu item; any nonzero value enables it. The native call receives
      * `enabled != 0`.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
@@ -1839,7 +1842,8 @@ typedef struct KUA_MenusApi
      * @brief Set the checked state of a checkable item.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID of an existing checkable item resolved by this menu's native lookup; the operation fails
+     * if the item is absent or not checkable.
      * @param checked Zero clears the menu item's checked state; any nonzero value sets it checked. The item must exist
      * and be checkable; the native call receives `checked != 0`.
      * @return Returns `1` when the item's checked state matches the requested value after the call, `0` when it does
@@ -1851,7 +1855,7 @@ typedef struct KUA_MenusApi
      * @brief Query whether a menu item is enabled.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID of an existing item resolved by this menu's native lookup; returns `-1` if no item matches.
      * @return Returns `1` when the item is enabled, `0` when it is disabled, and `-1` when the menu handle is invalid,
      * the item ID is absent, or the call is made from the wrong thread.
      * @example examples/c/selection-framing/selection_framing.c
@@ -1861,7 +1865,8 @@ typedef struct KUA_MenusApi
      * @brief Query whether a checkable menu item is checked.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID of an existing checkable item resolved by this menu's native lookup; returns `-1`
+     * if absent or not checkable.
      * @return Returns `1` when checked, `0` when unchecked, and `-1` when the menu/item is invalid or the item is not
      * checkable.
      * @example examples/c/selection-framing/selection_framing.c
@@ -1871,7 +1876,8 @@ typedef struct KUA_MenusApi
      * @brief Change an item's label by command ID.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID of an existing item resolved by this menu's native lookup; the operation fails if no
+     * item matches.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
@@ -1883,7 +1889,8 @@ typedef struct KUA_MenusApi
      * @brief Copy an item's label into a bounded UTF-8 buffer.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID of an existing item resolved by this menu's native lookup; the operation fails if no
+     * item matches.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
      * form permits it.
      * @param capacity Destination buffer capacity in bytes, including space for the terminating NUL when the operation
@@ -1910,7 +1917,8 @@ typedef struct KUA_MenusApi
      * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
      * on success.
      * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID assigned to the new submenu item; it must not already exist
+     * in the parent menu's child-item hierarchy.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1`
@@ -1925,7 +1933,8 @@ typedef struct KUA_MenusApi
      * on success.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @param submenu Opaque handle to a KUA-owned detached submenu; ownership transfers to parent_menu on success.
-     * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
+     * @param id Command ID assigned to the new submenu item; it must not already exist
+     * in the parent menu's child-item hierarchy.
      * @param label UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1`
