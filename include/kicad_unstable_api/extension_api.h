@@ -2989,21 +2989,22 @@ typedef struct KUA_GraphicsApi
      * @brief Set stroke/fill RGBA values, line width and enable flags.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @param stroke_r RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param stroke_g RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param stroke_b RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param stroke_a RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param fill_r RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param fill_g RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param fill_b RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param fill_a RGBA colour channel in the inclusive range 0.0 to 1.0.
-     * @param line_width Non-negative stroke width in KiCad world coordinates (internal units, IU).
+     * @param stroke_r Finite RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_g Finite RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_b Finite RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param stroke_a Finite RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_r Finite RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_g Finite RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_b Finite RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param fill_a Finite RGBA colour channel in the inclusive range 0.0 to 1.0.
+     * @param line_width Finite, non-negative stroke width in KiCad world coordinates (internal units, IU).
      * @param stroke_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true
      * unless this operation documents a stricter convention.
      * @param fill_enabled Boolean value represented as int32_t; zero means false and any nonzero value means true
      * unless this operation documents a stricter convention.
-     * @return Returns `1` after applying the style and refreshing the canvas; returns `-1` for a negative line width,
-     * an RGBA component outside `[0,1]`, or an unresolved overlay/canvas. It never returns `0`.
+     * @return Returns `1` after applying the style and refreshing the canvas; returns `-1` for a non-finite colour
+     * channel/line width, a negative line width, a channel outside `[0,1]`, or an unresolved overlay/canvas. It
+     * never returns `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_set_style)(uint64_t overlay, double stroke_r, double stroke_g, double stroke_b, double stroke_a,
@@ -3013,12 +3014,12 @@ typedef struct KUA_GraphicsApi
      * @brief Draw a line between two world-coordinate points.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @param x1 X coordinate in KiCad world space (IU).
-     * @param y1 Y coordinate in KiCad world space (IU).
-     * @param x2 X coordinate in KiCad world space (IU).
-     * @param y2 Y coordinate in KiCad world space (IU).
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * @param x1 Finite X coordinate in KiCad world space (IU).
+     * @param y1 Finite Y coordinate in KiCad world space (IU).
+     * @param x2 Finite X coordinate in KiCad world space (IU).
+     * @param y2 Finite Y coordinate in KiCad world space (IU).
+     * @return Returns `1` when the operation completes; returns `-1` for non-finite coordinates, a stale/unowned
+     * handle, an unavailable canvas, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
@@ -3027,11 +3028,11 @@ typedef struct KUA_GraphicsApi
      * @brief Draw a circle in world coordinates.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @param cx X coordinate in KiCad world space (IU).
-     * @param cy Y coordinate in KiCad world space (IU).
-     * @param radius Non-negative radius in KiCad world coordinates (IU).
-     * @return Returns `1` after adding the circle and refreshing the canvas; returns `-1` for a negative radius or an
-     * unresolved overlay/canvas. It never returns `0`.
+     * @param cx Finite X coordinate in KiCad world space (IU).
+     * @param cy Finite Y coordinate in KiCad world space (IU).
+     * @param radius Finite, non-negative radius in KiCad world coordinates (IU).
+     * @return Returns `1` after adding the circle and refreshing the canvas; returns `-1` for non-finite center/radius,
+     * a negative radius, or an unresolved overlay/canvas. It never returns `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
@@ -3039,12 +3040,12 @@ typedef struct KUA_GraphicsApi
      * @brief Draw a rectangle from two world-coordinate corners.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @param x1 X coordinate in KiCad world space (IU).
-     * @param y1 Y coordinate in KiCad world space (IU).
-     * @param x2 X coordinate in KiCad world space (IU).
-     * @param y2 Y coordinate in KiCad world space (IU).
-     * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
-     * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
+     * @param x1 Finite X coordinate in KiCad world space (IU).
+     * @param y1 Finite Y coordinate in KiCad world space (IU).
+     * @param x2 Finite X coordinate in KiCad world space (IU).
+     * @param y2 Finite Y coordinate in KiCad world space (IU).
+     * @return Returns `1` when the operation completes; returns `-1` for non-finite corner coordinates, a stale/unowned
+     * handle, an unavailable canvas, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */

@@ -1,6 +1,7 @@
 #include "real_smoke_test_support.h"
 
 #include <cmath>
+#include <limits>
 
 #if defined(KUA_SMOKE_WITH_WX)
 #include <wx/app.h>
@@ -153,6 +154,62 @@ int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* eve
     }
 
     return 0;
+}
+
+
+bool run_overlay_nonfinite_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
+{
+    if (!state.host || !state.host->graphics || !context || !context->editor_window ||
+        !state.host->graphics->overlay_create || !state.host->graphics->overlay_destroy ||
+        !state.host->graphics->overlay_clear || !state.host->graphics->overlay_set_style ||
+        !state.host->graphics->overlay_line || !state.host->graphics->overlay_circle ||
+        !state.host->graphics->overlay_rectangle)
+        return false;
+
+    const KUA_GraphicsApi* graphics = state.host->graphics;
+    const uint64_t overlay = graphics->overlay_create(context->editor_window);
+    if (!overlay)
+        return false;
+
+    bool ok = graphics->overlay_set_style(overlay, 0.11, 0.22, 0.33, 0.44, 0.55, 0.66, 0.77, 0.88, 1234.0, 1, 1) == 1;
+    const double invalid_values[] = {
+        std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::infinity(),
+        -std::numeric_limits<double>::infinity(),
+    };
+
+    for (double invalid : invalid_values) {
+        for (int parameter = 0; parameter < 9; ++parameter) {
+            double values[] = {0.11, 0.22, 0.33, 0.44, 0.55, 0.66, 0.77, 0.88, 1234.0};
+            values[parameter] = invalid;
+            ok = graphics->overlay_set_style(overlay, values[0], values[1], values[2], values[3], values[4], values[5],
+                                              values[6], values[7], values[8], 1, 1) == -1 && ok;
+        }
+
+        for (int parameter = 0; parameter < 4; ++parameter) {
+            double values[] = {-100.0, -200.0, 300.0, 400.0};
+            values[parameter] = invalid;
+            ok = graphics->overlay_line(overlay, values[0], values[1], values[2], values[3]) == -1 && ok;
+        }
+
+        for (int parameter = 0; parameter < 3; ++parameter) {
+            double values[] = {10.0, 20.0, 30.0};
+            values[parameter] = invalid;
+            ok = graphics->overlay_circle(overlay, values[0], values[1], values[2]) == -1 && ok;
+        }
+
+        for (int parameter = 0; parameter < 4; ++parameter) {
+            double values[] = {-100.0, -200.0, 300.0, 400.0};
+            values[parameter] = invalid;
+            ok = graphics->overlay_rectangle(overlay, values[0], values[1], values[2], values[3]) == -1 && ok;
+        }
+    }
+
+    // The structural contract test verifies these rejections precede native overlay lookup,
+    // so failed calls cannot enqueue geometry or alter the overlay's style.
+    const int32_t cleared = graphics->overlay_clear(overlay);
+    const int32_t destroyed = graphics->overlay_destroy(overlay);
+    return ok && cleared == 1 && destroyed == 1;
 }
 
 } // namespace
@@ -405,7 +462,10 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
     const int32_t stale_menu_count = menu ? state.host->menus->ui_menu_get_item_count(menu) : -2;
     result.input_ops_ok = result.input_ops_ok && menu_destroyed == 1 && stale_menu_count == -1;
 
-    char details[768]{};
+    const bool overlay_numeric_ok = run_overlay_nonfinite_smoke(state, context);
+    result.input_ops_ok = result.input_ops_ok && overlay_numeric_ok;
+
+    char details[832]{};
     std::snprintf(details, sizeof(details),
                   "subscribed=%d|hit_test=%d|move=%d|coordinates=%d|pointer_enter=%d|pointer_leave=%d|"
                   "enter_coordinates=%d|leave_coordinates=%d|enter_passed=%d|leave_passed=%d|"
@@ -416,7 +476,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   "callbacks_stopped=%d|"
                   "mouse_move_generated=%d|right_click_generated=%d|key_generated=%d|"
                   "native_motion=%d|native_right_down=%d|native_right_up=%d|native_key_down=%d|handler_removed=%d|"
-                  "menu_destroyed=%d|stale_menu=%d|callbacks=%d|input_ok=%d",
+                  "menu_destroyed=%d|stale_menu=%d|callbacks=%d|overlay_numeric=%d|input_ok=%d",
                   result.subscription_registered ? 1 : 0, result.hit_test_ok ? 1 : 0, result.pointer_move_seen ? 1 : 0,
                   result.pointer_coordinates_ok ? 1 : 0, probe.pointer_enter_seen ? 1 : 0,
                   probe.pointer_leave_seen ? 1 : 0, probe.pointer_enter_coordinates_ok ? 1 : 0,
@@ -431,7 +491,7 @@ CanvasInputSmokeResult run_canvas_input_smoke(SmokeRuntime& state, const KUA_Edi
                   result.right_click_generated ? 1 : 0, result.key_generated ? 1 : 0, native_handlers.motion_count,
                   native_handlers.right_down_count, native_handlers.right_up_count, native_handlers.key_down_count,
                   native_handler_removed ? 1 : 0, menu_destroyed, stale_menu_count, probe.callback_count,
-                  result.input_ops_ok ? 1 : 0);
+                  overlay_numeric_ok ? 1 : 0, result.input_ops_ok ? 1 : 0);
     record(result.input_ops_ok ? "canvas-input-smoke-ok" : "canvas-input-smoke-failed",
            context ? context->editor_kind : KUA_EDITOR_UNKNOWN, details);
 #else

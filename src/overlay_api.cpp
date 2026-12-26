@@ -45,8 +45,10 @@ int32_t overlay_clear(uint64_t handle)
 int32_t overlay_set_style(uint64_t handle, double sr, double sg, double sb, double sa, double fr, double fg, double fb,
                           double fa, double width, int32_t stroke, int32_t fill)
 {
-    if (width < 0.0 || sr < 0.0 || sr > 1.0 || sg < 0.0 || sg > 1.0 || sb < 0.0 || sb > 1.0 || sa < 0.0 || sa > 1.0 ||
-        fr < 0.0 || fr > 1.0 || fg < 0.0 || fg > 1.0 || fb < 0.0 || fb > 1.0 || fa < 0.0 || fa > 1.0)
+    if (!std::isfinite(sr) || !std::isfinite(sg) || !std::isfinite(sb) || !std::isfinite(sa) || !std::isfinite(fr) ||
+        !std::isfinite(fg) || !std::isfinite(fb) || !std::isfinite(fa) || !std::isfinite(width) || width < 0.0 ||
+        sr < 0.0 || sr > 1.0 || sg < 0.0 || sg > 1.0 || sb < 0.0 || sb > 1.0 || sa < 0.0 || sa > 1.0 || fr < 0.0 ||
+        fr > 1.0 || fg < 0.0 || fg > 1.0 || fb < 0.0 || fb > 1.0 || fa < 0.0 || fa > 1.0)
         return -1;
     EDA_DRAW_PANEL_GAL* canvas = nullptr;
     auto* overlay = find_overlay(handle, &canvas);
@@ -63,6 +65,9 @@ int32_t overlay_set_style(uint64_t handle, double sr, double sg, double sb, doub
 
 int32_t overlay_line(uint64_t handle, double x1, double y1, double x2, double y2)
 {
+    if (!std::isfinite(x1) || !std::isfinite(y1) || !std::isfinite(x2) || !std::isfinite(y2))
+        return -1;
+
     EDA_DRAW_PANEL_GAL* canvas = nullptr;
     auto* overlay = find_overlay(handle, &canvas);
     if (!overlay || !canvas)
@@ -74,7 +79,7 @@ int32_t overlay_line(uint64_t handle, double x1, double y1, double x2, double y2
 
 int32_t overlay_circle(uint64_t handle, double cx, double cy, double radius)
 {
-    if (radius < 0.0)
+    if (!std::isfinite(cx) || !std::isfinite(cy) || !std::isfinite(radius) || radius < 0.0)
         return -1;
     EDA_DRAW_PANEL_GAL* canvas = nullptr;
     auto* overlay = find_overlay(handle, &canvas);
@@ -87,6 +92,9 @@ int32_t overlay_circle(uint64_t handle, double cx, double cy, double radius)
 
 int32_t overlay_rectangle(uint64_t handle, double x1, double y1, double x2, double y2)
 {
+    if (!std::isfinite(x1) || !std::isfinite(y1) || !std::isfinite(x2) || !std::isfinite(y2))
+        return -1;
+
     EDA_DRAW_PANEL_GAL* canvas = nullptr;
     auto* overlay = find_overlay(handle, &canvas);
     if (!overlay || !canvas)
