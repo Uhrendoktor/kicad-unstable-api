@@ -16,7 +16,7 @@ class WxBuildConfigExporterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             cache = Path(temporary) / "CMakeCache.txt"
             cache.write_text(
-                "KUA_PROBE_VERSION:INTERNAL=3.4.0\\n",
+                "KUA_PROBE_VERSION:INTERNAL=3.4.0\n",
                 encoding="utf-8",
             )
 
