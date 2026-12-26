@@ -43,6 +43,7 @@ namespace kua
  * binary runtime loaded by KiCad.
  *
  * @see editor_window
+ * @see KUA_WindowsApi
  * @see examples/cpp/wx_panel_extension.cpp
  * @ingroup kua_cpp_sdk
  */
