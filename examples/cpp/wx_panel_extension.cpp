@@ -46,7 +46,7 @@ wxWeakRef<wxButton> g_button;
  *
  * @return No value.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 void on_button(wxCommandEvent& event)
 {
@@ -63,7 +63,7 @@ void on_button(wxCommandEvent& event)
  *
  * @return Nonzero to accept the extension; zero to reject it.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 int32_t initialize(const KUA_HostApi* host)
 {
@@ -83,7 +83,7 @@ int32_t initialize(const KUA_HostApi* host)
  *
  * @return No value. The callback is GUI-thread-only.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 void on_editor_window_created(const KUA_EditorContext* context)
 {
@@ -127,7 +127,7 @@ void on_editor_window_created(const KUA_EditorContext* context)
  * @return No value. Native module code remains mapped after this callback;
  * the extension must still revoke callbacks and clear state.
  *
- * @example examples/cpp/wx_panel_extension.cpp
+ * @see examples/cpp/wx_panel_extension.cpp
  */
 void shutdown()
 {
