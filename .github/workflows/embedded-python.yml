@@ -3,6 +3,7 @@ name: Embedded CPython runtime experiment
 on:
   push:
     branches:
+      - "main"
       - "feat/embedded-cpython-prototype-20261226"
     paths:
       - ".github/workflows/embedded-python.yml"
