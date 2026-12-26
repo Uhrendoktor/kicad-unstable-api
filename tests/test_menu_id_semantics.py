@@ -23,7 +23,7 @@ def function_comment(header: str, field: str) -> str:
     comment_start = prefix.rfind("/**", 0, comment_end)
     if comment_start < 0:
         raise AssertionError(f"Missing Doxygen comment attached to {field}")
-    if prefix[comment_end + 2 : declaration.start()].strip() not in ("int32_t", "uint64_t"):
+    if prefix[comment_end + 2 : declaration.start()].strip():
         raise AssertionError(f"Doxygen comment is not attached to {field}")
     return prefix[comment_start : comment_end + 2]
 
