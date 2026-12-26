@@ -10,6 +10,7 @@ on:
       - "include/kicad_unstable_api/**"
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
+      - "experiments/embedded-python/**"
   push:
     branches:
       - main
@@ -21,6 +22,7 @@ on:
       - "include/kicad_unstable_api/**"
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
+      - "experiments/embedded-python/**"
   workflow_dispatch:
 
 permissions:
@@ -51,6 +53,16 @@ jobs:
           python -m pip install pycparser
           doxygen --version
           dot -V
+
+      - name: Install pinned KUA Python SDK code generator
+        run: python -m pip install --disable-pip-version-check -r experiments/embedded-python/requirements-codegen.txt
+
+      - name: Generate the KUA Python SDK stub for Doxygen
+        run: |
+          python experiments/embedded-python/tools/generate_python_sdk.py \
+            --header experiments/embedded-python/include/kua_python_sdk.hpp \
+            --output-header build/docs/python-sdk-generated/kua_python_sdk_bindings.generated.hpp \
+            --output-stub build/docs/python-sdk-generated/kua.pyi
 
       - name: Check out pinned Doxygen Awesome theme
         env:
@@ -100,6 +112,9 @@ jobs:
           grep -q "gui_callback_adapter" build/docs/html/gui__callback__adapter_8hpp.html
           grep -q "canvas_client" build/docs/html/canvas__client_8hpp.html
           grep -R -q "C++ geometric GAL candidate client" build/docs/html
+          grep -R -q "EditorClient" build/docs/html --include="*.html"
+          grep -R -q "document_is_modified" build/docs/html --include="*.html"
+          grep -R -q "selection_item_at" build/docs/html --include="*.html"
           if test -s build/docs/doxygen-warnings.log; then
             cat build/docs/doxygen-warnings.log
             exit 1

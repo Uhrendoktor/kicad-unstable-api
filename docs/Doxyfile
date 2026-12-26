@@ -31,17 +31,18 @@ INPUT                  = docs/index.md \
                          include/kicad_unstable_api/menu_client.hpp \
                          include/kicad_unstable_api/aui_client.hpp \
                          include/kicad_unstable_api/gui_callback_adapter.hpp \\
-                         include/kicad_unstable_api/canvas_client.hpp
+                         include/kicad_unstable_api/canvas_client.hpp \
+                         build/docs/python-sdk-generated/kua.pyi
 INPUT_ENCODING         = UTF-8
-FILE_PATTERNS          = *.h *.hpp *.md
+FILE_PATTERNS          = *.h *.hpp *.md *.py *.pyi
 RECURSIVE              = YES
-EXCLUDE_PATTERNS       = */.git/* */build/*
+EXCLUDE_PATTERNS       = */.git/*
 
 EXAMPLE_PATH           = examples tests/native
 EXAMPLE_RECURSIVE      = YES
 EXAMPLE_PATTERNS       = *.c *.cpp *.h *.hpp
 
-EXTENSION_MAPPING      = h=C hpp=C++
+EXTENSION_MAPPING      = h=C hpp=C++ py=Python pyi=Python
 MARKDOWN_SUPPORT       = YES
 AUTOLINK_SUPPORT       = YES
 USE_MDFILE_AS_MAINPAGE = docs/index.md
