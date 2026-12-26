@@ -86,7 +86,7 @@ void verify_example_plugins()
     runtime.call<void>(kActionPluginId, "set_counter", 7);
     require(runtime.call<std::int64_t>(kActionPluginId, "next_counter") == 8,
             "void invocation did not execute a Python setter");
-    runtime.call<void>(kActionPluginId, "set_counter", 2);
+    runtime.call<void>(kActionPluginId, "set_counter", 0);
 
     // The function object and its captured state are created separately by
     // PYBIND11_MODULE in each subinterpreter. They must not be shared.
