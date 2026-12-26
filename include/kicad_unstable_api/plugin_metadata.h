@@ -1,3 +1,12 @@
+/**
+ * @file plugin_metadata.h
+ * @brief Public macros for defining a KUA native extension module.
+ *
+ * @details These macros define the extension descriptor and exported entry
+ * point using the identity header generated from the plugin's
+ * `kua-plugin.toml` manifest.
+ */
+
 #ifndef KICAD_UNSTABLE_API_PLUGIN_METADATA_H
 #define KICAD_UNSTABLE_API_PLUGIN_METADATA_H
 
