@@ -15,7 +15,7 @@
  * Set UV_OFFLINE=1 for cached wheels. Native wheels need separate lifecycle
  * validation and cannot be loaded from the generated archive.
  * Reuse the same KUA_PYTHON_HOST_LIBRARY build across installed plugins.
- * @see experiments/embedded-python/examples/blocks/selection.cpp
+ * @see examples/python/blocks/selection.cpp
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 #include <pybind11/pybind11.h>

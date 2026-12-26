@@ -137,3 +137,19 @@ Acceptance status is live in Issues [#3](https://github.com/Uhrendoktor/kicad-un
 [#117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). Do not
 copy static checklist counts into this instruction file; read the current
 issue bodies before reporting status.
+
+
+## Optional mixed C++/Python runtime validation
+
+The CPython runtime is integrated into the root CMake project and is opt-in. For its portable tests, install CPython 3.12+, pybind11 3.1.0 and the pinned generator dependencies, then run:
+
+```sh
+python -m pip install -r tools/python-sdk-codegen-requirements.txt pybind11==3.1.0
+cmake -S . -B build/python -DKUA_BUILD_PYTHON_RUNTIME=ON \
+  -DPython3_EXECUTABLE="$(command -v python)" \
+  -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+cmake --build build/python --target kua_python_examples kua_subinterpreter_probe kua_bridge_probe
+ctest --test-dir build/python -R "kua_python_native_bridge|kua_embedded_python_subinterpreters" --output-on-failure
+```
+
+The Python SDK generator reads declarations from `include/kicad_unstable_api/python_sdk.hpp`; generated bindings and `kua.pyi` are build outputs. The subinterpreter probe checks their complete API parity against the imported module. Keep this optional runtime check separate from exact-source live-editor acceptance.

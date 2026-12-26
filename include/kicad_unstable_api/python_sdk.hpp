@@ -1,8 +1,7 @@
-#ifndef KUA_EMBEDDED_PYTHON_SDK_HPP
-#define KUA_EMBEDDED_PYTHON_SDK_HPP
+#pragma once
 
 /**
- * @file kua_python_sdk.hpp
+ * @file python_sdk.hpp
  * @brief C++14-compatible, documented façade used to generate the KUA Python SDK.
  *
  * The public declarations in this header are the single source of truth for

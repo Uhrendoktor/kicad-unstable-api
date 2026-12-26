@@ -8,7 +8,7 @@
  * context per call. Do not retain native objects, cast integers to pointers or
  * keep a process-global "last host" across editor kinds.
  */
-#include "kua_python_sdk.hpp"
+#include <kicad_unstable_api/python_sdk.hpp>
 #include <kicad_unstable_api/editor_client.hpp>
 #include <pybind11/pybind11.h>
 
