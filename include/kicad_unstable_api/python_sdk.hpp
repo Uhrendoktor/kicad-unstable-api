@@ -1,4 +1,5 @@
-#pragma once
+#ifndef KUA_EMBEDDED_PYTHON_SDK_HPP
+#define KUA_EMBEDDED_PYTHON_SDK_HPP
 
 /**
  * @file python_sdk.hpp
