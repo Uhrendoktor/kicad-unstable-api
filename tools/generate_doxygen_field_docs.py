@@ -26,7 +26,6 @@ def generate(root: Path, output: Path) -> int:
         table_operations = [item for item in operations if item.table_type == table_type]
         if not table_operations:
             continue
-        lines.append(f" * @name {table_type} members")
         for operation in table_operations:
             brief = " ".join(operation.brief.split())
             lines.append(
