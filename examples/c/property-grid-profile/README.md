@@ -1,3 +1,5 @@
+@page example_c_property_grid_profile C11 PropertyGrid profile example
+
 # C11 PropertyGrid profile example
 
 This buildable C11 extension demonstrates the existing `KUA_PropertiesApi` against the native Properties panel owned by the active Eeschema or PCB Editor frame.
