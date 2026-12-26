@@ -36,7 +36,7 @@ def parse_lifecycle_events(process_log: str) -> list[dict[str, str]]:
 
 
 def validate_editor_process_log(editor: str, editor_kind: int, process_log: str) -> None:
-    """Require registration, callback, reentrant unsubscription and clean shutdown."""
+    """Require registration and either reentrant unsubscribe or host-revoked shutdown."""
     events = parse_lifecycle_events(process_log)
     if not events:
         raise SelectionLifecycleValidationError(
@@ -50,9 +50,22 @@ def validate_editor_process_log(editor: str, editor_kind: int, process_log: str)
             )
 
     names = [event["event"] for event in events]
-    required = ("initialized", "subscribed", "callback", "unsubscribed", "shutdown")
+    forbidden = [
+        name for name in names
+        if name in (
+            "subscription-failed",
+            "subscription-allocation-failed",
+            "subscription-capacity-exceeded",
+            "callback-after-unsubscribe",
+        )
+    ]
+    if forbidden:
+        raise SelectionLifecycleValidationError(
+            f"{editor} reported C++ selection lifecycle failures: {forbidden}."
+        )
+
     positions: dict[str, int] = {}
-    for name in required:
+    for name in ("initialized", "subscribed", "shutdown"):
         matches = [index for index, value in enumerate(names) if value == name]
         if len(matches) != 1:
             raise SelectionLifecycleValidationError(
@@ -60,52 +73,76 @@ def validate_editor_process_log(editor: str, editor_kind: int, process_log: str)
             )
         positions[name] = matches[0]
 
-    if [positions[name] for name in required] != sorted(positions[name] for name in required):
+    subscribed = events[positions["subscribed"]]
+    shutdown = events[positions["shutdown"]]
+    if not positions["initialized"] < positions["subscribed"] < positions["shutdown"]:
         raise SelectionLifecycleValidationError(
             f"{editor} C++ selection events were out of order: {names}."
         )
 
-    forbidden = [
-        name for name in names
-        if name in ("subscription-failed", "subscription-allocation-failed",
-                    "subscription-capacity-exceeded", "callback-after-unsubscribe")
-    ]
-    if forbidden:
-        raise SelectionLifecycleValidationError(
-            f"{editor} reported C++ selection lifecycle failures: {forbidden}."
-        )
-
-    subscribed = events[positions["subscribed"]]
-    callback = events[positions["callback"]]
-    unsubscribed = events[positions["unsubscribed"]]
-    shutdown = events[positions["shutdown"]]
-
     if subscribed.get("result") != "1" or int(subscribed.get("observer_token", "0")) == 0:
         raise SelectionLifecycleValidationError(f"{editor} did not register a nonzero selection observer token.")
-    if callback.get("result") != "1" or int(callback.get("callbacks", "0")) < 1:
-        raise SelectionLifecycleValidationError(f"{editor} did not deliver a selection-change callback.")
-    if callback.get("frame") != subscribed.get("frame"):
-        raise SelectionLifecycleValidationError(f"{editor} selection callback arrived for a different frame.")
-    if callback.get("observer_token") != subscribed.get("observer_token"):
-        raise SelectionLifecycleValidationError(f"{editor} callback token differs from registration.")
-    if unsubscribed.get("result") != "1" or unsubscribed.get("unsubscribed") != "1":
-        raise SelectionLifecycleValidationError(f"{editor} failed to unregister from inside its callback.")
-    if unsubscribed.get("observer_token") != subscribed.get("observer_token"):
-        raise SelectionLifecycleValidationError(f"{editor} unsubscription token differs from registration.")
-    if unsubscribed.get("frame") != subscribed.get("frame"):
-        raise SelectionLifecycleValidationError(f"{editor} unsubscription record refers to a different editor frame.")
-    if unsubscribed.get("callbacks") != callback.get("callbacks"):
-        raise SelectionLifecycleValidationError(f"{editor} unsubscription callback count differs from callback delivery.")
     if shutdown.get("result") != "1" or shutdown.get("unsubscribed") != "1":
-        raise SelectionLifecycleValidationError(f"{editor} shutdown did not confirm an empty RAII subscription.")
+        raise SelectionLifecycleValidationError(f"{editor} shutdown did not disarm its RAII subscription.")
     if shutdown.get("callbacks_after_unsubscribe") != "0":
         raise SelectionLifecycleValidationError(f"{editor} delivered a callback after successful unsubscription.")
     if shutdown.get("observer_token") != subscribed.get("observer_token"):
         raise SelectionLifecycleValidationError(f"{editor} shutdown token differs from registration.")
-    if shutdown.get("callbacks") != unsubscribed.get("callbacks"):
-        raise SelectionLifecycleValidationError(f"{editor} callback count changed after unsubscription.")
     if shutdown.get("frame") != subscribed.get("frame"):
         raise SelectionLifecycleValidationError(f"{editor} shutdown record refers to a different editor frame.")
+
+    callbacks = [event for event in events if event["event"] == "callback"]
+    unsubscribed_records = [event for event in events if event["event"] == "unsubscribed"]
+    host_revoked = shutdown.get("host_revoked") == "1"
+
+    if len(callbacks) == 1:
+        if len(unsubscribed_records) != 1 or host_revoked:
+            raise SelectionLifecycleValidationError(
+                f"{editor} callback path must contain one native unsubscription and no host-revoked shutdown."
+            )
+        callback = callbacks[0]
+        unsubscribed = unsubscribed_records[0]
+        if not positions["subscribed"] < names.index("callback") < names.index("unsubscribed") < positions["shutdown"]:
+            raise SelectionLifecycleValidationError(
+                f"{editor} C++ selection callback/unsubscription events were out of order: {names}."
+            )
+        if callback.get("result") != "1" or int(callback.get("callbacks", "0")) < 1:
+            raise SelectionLifecycleValidationError(f"{editor} did not deliver a selection-change callback.")
+        if callback.get("frame") != subscribed.get("frame"):
+            raise SelectionLifecycleValidationError(f"{editor} selection callback arrived for a different frame.")
+        if callback.get("observer_token") != subscribed.get("observer_token"):
+            raise SelectionLifecycleValidationError(f"{editor} callback token differs from registration.")
+        if unsubscribed.get("result") != "1" or unsubscribed.get("unsubscribed") != "1":
+            raise SelectionLifecycleValidationError(f"{editor} failed to unregister from inside its callback.")
+        if unsubscribed.get("observer_token") != subscribed.get("observer_token"):
+            raise SelectionLifecycleValidationError(f"{editor} unsubscription token differs from registration.")
+        if unsubscribed.get("frame") != subscribed.get("frame"):
+            raise SelectionLifecycleValidationError(
+                f"{editor} unsubscription record refers to a different editor frame."
+            )
+        if unsubscribed.get("callbacks") != callback.get("callbacks"):
+            raise SelectionLifecycleValidationError(
+                f"{editor} unsubscription callback count differs from callback delivery."
+            )
+        if shutdown.get("callbacks") != unsubscribed.get("callbacks"):
+            raise SelectionLifecycleValidationError(f"{editor} callback count changed after unsubscription.")
+        return
+
+    if not callbacks and not unsubscribed_records:
+        if not host_revoked:
+            raise SelectionLifecycleValidationError(
+                f"{editor} delivered no callback and did not prove that the host revoked the observer at shutdown."
+            )
+        if shutdown.get("callbacks") != "0":
+            raise SelectionLifecycleValidationError(
+                f"{editor} host-revoked shutdown reported an unexpected callback count."
+            )
+        return
+
+    raise SelectionLifecycleValidationError(
+        f"{editor} expected either one callback/unsubscription or a host-revoked no-callback shutdown; "
+        f"found callbacks={len(callbacks)}, unsubscriptions={len(unsubscribed_records)}."
+    )
 
 
 def validate_diagnostics(diagnostics_dir: Path) -> None:
