@@ -35,3 +35,6 @@ For popup menu creation, command callbacks and unbinding with these tokens, see 
 
 
 For AUI manager lookup, pane enumeration and layout operations using these tokens, see the [C++ AUI docking client](aui-client.md).
+
+
+For GAL overlay geometry and value-only view transforms using these tokens, see the [C++ Graphics client](graphics-client.md).
