@@ -1,0 +1,87 @@
+# Embedded CPython and KUA Python SDK experiment
+
+This opt-in experiment proves a first in-process Python SDK slice on top of
+KUA's native extension loader. It is not enabled by the normal KUA build and
+does not expose KiCad or wxWidgets C++ objects to Python.
+
+## Build and test
+
+Requirements: CMake 3.20+, a C++17 compiler, CPython 3.12+ embedding
+development files, and pybind11 3.1.0. CMake fetches the exact pybind11 tag
+when that version is not already installed.
+
+From the repository root:
+
+```sh
+cmake -S experiments/embedded-python -B build/embedded-python -DCMAKE_BUILD_TYPE=Release
+cmake --build build/embedded-python --config Release --parallel
+ctest --test-dir build/embedded-python -C Release --output-on-failure
+```
+
+The CI matrix builds and runs CPython 3.12 and 3.13 on Ubuntu, macOS and
+Windows. The probe compiles the existing action-inventory and
+schematic-sheet-paths C examples as dual-entry-point shared libraries. Each
+binary exports its ordinary `KUA_GetExtension` descriptor and a pybind11
+`PyInit_*` entry point. The runtime first opens the binary through the KUA
+native loader, then imports the same file in that plugin's own-GIL
+subinterpreter.
+
+## Python API currently exposed
+
+The runtime registers a built-in `kua` module independently in each
+subinterpreter. For a plugin loaded with a valid `KUA_HostApi`, it injects
+`kua.host`. Native editor lifecycle code can publish a copied
+`KUA_EditorContext` through `plugin_runtime::set_editor_context`, exposed as
+`kua.current_editor`.
+
+A Python plugin can then use:
+
+```python
+import kua
+
+context = kua.current_editor
+window = context.window  # opaque WindowHandle, never wxWindow*
+editor_kind = context.kind
+
+modified = kua.host.editor.document_is_modified(window)
+path_status, path = kua.host.editor.document_path(window)
+kua.host.core.log(1, f"Document: {path} (status={path_status})")
+```
+
+`EditorContext` and `WindowHandle` are copied value wrappers. A handle is an
+opaque editor-scoped token, not a native pointer and not a lifetime guarantee.
+The host checks its liveness whenever a C ABI operation is called.
+
+Return semantics are intentionally preserved:
+
+- `document_is_modified()` returns exactly `1` (modified), `0` (clean), or
+  `-1` (invalid handle, wrong thread or unavailable document).
+- `document_path()` returns `(required_utf8_bytes, copied_path)`; an error
+  retains the C ABI `-1` status rather than becoming an empty/false result.
+- `core.log(level, message)` forwards a UTF-8 message to the native host.
+
+Document and GUI operations retain the C ABI's GUI-thread requirements. Call
+them from native editor callbacks or dispatch Python work through the native
+host's GUI dispatch capability. The prototype does not yet bridge arbitrary
+Python callables to native event subscriptions or provide a general async
+callback scheduler.
+
+## Safety and scope boundaries
+
+- No `wxWindow*`, KiCad object pointer, or native ownership is exposed.
+- The host and editor clients retain only the process-lifetime `KUA_HostApi`
+  function table. C ABI status values and thread checks remain authoritative.
+- Each subinterpreter owns its own `kua` module, host facade, current editor
+  snapshot and Python import cache. No Python object is shared between plugins.
+- This is not a security sandbox: native libraries and C/C++ global state are
+  still process-shared.
+- The current SDK slice covers editor context, opaque window tokens, core
+  logging and copied document path/modified-state queries. Selection,
+  windows/menus, AUI, Properties, graphics, native-to-Python event callbacks,
+  and editor reset/teardown notifications remain follow-up work.
+- The fixture uses mocked KUA host tables. Live KiCad integration and native
+  GUI object ownership remain outside this standalone build.
+
+The Python SDK is a thin binding to existing KUA capabilities, not a
+replacement UI framework. wxWidgets UI creation and ownership remain in the
+plugin's native C++ component.
