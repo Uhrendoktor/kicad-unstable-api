@@ -1,0 +1,34 @@
+"""Pure-Python smoke fixture for the embedded KUA SDK module."""
+
+import kua
+
+_calls = 0
+
+
+def document_path():
+    context = kua.current_editor
+    return kua.host.editor.document_path(context.window)
+
+
+def document_is_modified():
+    return kua.host.editor.document_is_modified(kua.current_editor.window)
+
+
+def editor_context():
+    context = kua.current_editor
+    return context.raw_kind, context.window.value
+
+
+def host_metadata():
+    host = kua.host
+    return host.abi_version, host.host_build_tag, host.raw_editor_kind
+
+
+def log(level, message):
+    kua.host.core.log(level, message)
+
+
+def increment():
+    global _calls
+    _calls += 1
+    return _calls
