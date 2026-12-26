@@ -654,6 +654,7 @@ typedef struct KUA_CoreApi
     /** @brief Reserved host context pointer. Treat as opaque; do not modify or retain. */
     void* user_data;
     /**
+     * @var KUA_CoreApi::log
      * @brief Write a diagnostic message to the host log.
      * @param level Host diagnostic severity level.
      * @param message Diagnostic message written to the host log.
