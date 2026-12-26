@@ -33,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: plugin-developer-docs-\${{ github.ref }}
+  group: plugin-developer-docs-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
