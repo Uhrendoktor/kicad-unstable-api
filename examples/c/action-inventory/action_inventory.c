@@ -4,11 +4,10 @@
  * @brief Enumerate copied native action descriptors in the primary editors.
  * 
  * This read-only sample queries action counts and copies descriptors for
- * Eeschema and PCB Editor. It reports names and metadata without executing
- * commands, mutating toolbars or exposing native TOOL_ACTION pointers.
+ * Eeschema and PCB Editor. It does not execute commands, mutate toolbars or
+ * expose native TOOL_ACTION pointers.
  * 
  * @see KUA_EditorApi
- * @see KUA_EditorContext
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 
