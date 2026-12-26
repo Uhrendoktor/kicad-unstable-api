@@ -1,6 +1,6 @@
 /*
  * Compile the real GAL overlay/view C11 example into this harness and execute
- * its setup, drawing, camera restoration and cleanup callbacks against a fake
+ * its initialization, drawing, view restoration and cleanup callbacks against a fake
  * KUA host. No private source fragments are asserted.
  */
 #include <kicad_unstable_api/plugin_metadata.h>
