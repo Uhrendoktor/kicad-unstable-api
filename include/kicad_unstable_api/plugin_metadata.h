@@ -70,6 +70,7 @@
  * @param SHUTDOWN Optional teardown callback matching the `shutdown` signature.
  * It runs during host shutdown after normal callbacks are disabled; pass `0`
  * when unused.
+ * @see tests/native/test_plugin_macro.c
  * @example tests/native/test_plugin_macro.c
  */
 #define KUA_DEFINE_PLUGIN(EDITOR_WINDOW_CREATED, EDITOR_RESET, SHUTDOWN)                                               \
