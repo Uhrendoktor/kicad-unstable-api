@@ -963,6 +963,7 @@ int32_t ui_selection_get_item_identity(uint64_t editor_frame_handle, uint32_t in
         sheet_path_capacity == 0)
         return -1;
 
+    // Reject exact and partial output-range aliases before resolving the native selection.
     const void* output_buffers[] = {item_uuid, item_class, document_uuid, sheet_path};
     const size_t output_sizes[] = {item_uuid_capacity, item_class_capacity, document_uuid_capacity,
                                   sheet_path_capacity};
