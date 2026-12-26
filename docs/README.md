@@ -65,6 +65,7 @@ Run the repository checks from its root:
 cmake -S . -B build
 cmake --build build --config Release
 ctest --test-dir build -C Release --output-on-failure
+python -m pip install ".[test]"
 python -m unittest discover -s tests -p "test_*.py" -v
 ~~~
 
