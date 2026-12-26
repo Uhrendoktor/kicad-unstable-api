@@ -344,8 +344,9 @@ int main()
     if (!overlay || overlay->value() != overlay_value)
         return 6;
 
-    if (client.set_style(*overlay, rgba_color{1.0, 0.5, 0.0, 1.0}, rgba_color{0.1, 0.2, 0.3, 0.4}, 2.5, true, false) !=
-        graphics_operation_result::applied ||
+    const rgba_color stroke{1.0, 0.5, 0.0, 1.0};
+    const rgba_color fill{0.1, 0.2, 0.3, 0.4};
+    if (client.set_style(*overlay, stroke, fill, 2.5, true, false) != graphics_operation_result::applied ||
         g_values[0] != 1.0 || g_values[8] != 2.5 || g_values[9] != 1.0 || g_values[10] != 0.0)
         return 7;
     const std::uint32_t before_invalid_style = g_calls;
