@@ -1,0 +1,75 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+HEADER = ROOT / "include" / "kicad_unstable_api" / "gui_callback_adapter.hpp"
+
+
+class CppDispatchClientDocumentationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.source = HEADER.read_text(encoding="utf-8")
+
+    def _doxygen_comment_before(self, declaration: str) -> str:
+        offset = self.source.index(declaration)
+        comment_start = self.source.rfind("/**", 0, offset)
+        self.assertGreaterEqual(
+            comment_start, 0, f"{declaration} needs an immediately preceding Doxygen comment"
+        )
+        comment_end = self.source.find("*/", comment_start)
+        self.assertGreater(comment_end, comment_start)
+        self.assertEqual(self.source[comment_end + 2:offset].strip(), "")
+        return self.source[comment_start:comment_end + 2]
+
+    def test_public_dispatch_declarations_have_doxygen_briefs(self) -> None:
+        declarations = (
+            "enum class dispatch_result",
+            "class dispatch_client final",
+            "explicit dispatch_client(const KUA_HostApi* host) noexcept",
+            "bool available() const noexcept",
+            "dispatch_result post(KUA_GuiCallback callback, void* user_data) const noexcept",
+            "dispatch_result post(gui_callback_adapter<Callable>& callback) const noexcept",
+        )
+        for declaration in declarations:
+            with self.subTest(declaration=declaration):
+                self.assertIn("@brief", self._doxygen_comment_before(declaration))
+
+    def test_post_overloads_document_parameters_and_result(self) -> None:
+        raw = self._doxygen_comment_before(
+            "dispatch_result post(KUA_GuiCallback callback, void* user_data) const noexcept"
+        )
+        self.assertIn("@param callback ", raw)
+        self.assertIn("@param user_data ", raw)
+        self.assertIn("@return", raw)
+        self.assertIn("@details", raw)
+
+        adapter = self._doxygen_comment_before(
+            "dispatch_result post(gui_callback_adapter<Callable>& callback) const noexcept"
+        )
+        self.assertIn("@tparam Callable ", adapter)
+        self.assertIn("@param callback ", adapter)
+        self.assertIn("@return", adapter)
+
+    def test_constructor_documents_unavailability_without_return_tag(self) -> None:
+        constructor = self._doxygen_comment_before(
+            "explicit dispatch_client(const KUA_HostApi* host) noexcept"
+        )
+        self.assertIn("@param host ", constructor)
+        self.assertIn("@details", constructor)
+        self.assertNotIn("@return", constructor)
+
+    def test_dispatch_outcomes_and_async_lifetime_boundary_are_documented(self) -> None:
+        for value in ("queued", "rejected", "unavailable", "unexpected_status"):
+            with self.subTest(value=value):
+                self.assertIn(f"    {value},", self.source)
+        page = self.source.split("@page kua_cpp_gui_dispatch", 1)[1]
+        self.assertIn("it does not mean that the callback has run", page)
+        self.assertIn("there is no cancellation token", page)
+        self.assertIn("does not copy, own or cancel extension user_data", page)
+        self.assertIn("@see KUA_DispatchApi", page)
+
+
+if __name__ == "__main__":
+    unittest.main()
