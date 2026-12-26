@@ -32,7 +32,7 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
         self.assertNotIn("first line", parsed)
         self.assertNotIn("trailing comment", parsed)
 
-    def test_public_capability_documentation_matches_header_and_reference(self) -> None:
+    def test_public_capability_documentation_is_derived_from_header_comments(self) -> None:
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--root", str(ROOT)],
             capture_output=True,
@@ -42,6 +42,17 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
         )
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("188 capability operations across 8 tables", result.stdout)
+        self.assertIn("from public header comments", result.stdout)
+
+    def test_generated_api_site_does_not_consume_markdown_pages(self) -> None:
+        doxyfile = (ROOT / "docs" / "Doxyfile").read_text(encoding="utf-8")
+        input_section = doxyfile.split("INPUT", 1)[1].split("INPUT_ENCODING", 1)[0]
+
+        self.assertIn("include/kicad_unstable_api", input_section)
+        self.assertNotIn(".md", input_section)
+        self.assertNotIn("docs/", input_section)
+        self.assertNotIn("USE_MDFILE_AS_MAINPAGE", doxyfile)
+        self.assertNotIn("*.md", doxyfile)
 
     def test_public_c_type_enum_callback_and_macro_inventories_are_documented(self) -> None:
         inventory = validate_public_c_declaration_docs(ROOT)
