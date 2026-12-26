@@ -82,29 +82,73 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           site="build/plugin-docs/html"
-          test -s "$site/index.html"
-          test -s "$site/modules.html"
-          test -s "$site/annotated.html"
-          test -s "$site/hierarchy.html"
-          test -s "$site/functions.html"
-          test -s "$site/files.html"
-          test -s "$site/examples.html"
-          test -s "$site/structKUA__HostApi.html"
-          test -s "$site/structKUA__EditorApi.html"
-          test -s "$site/structKUA__WindowsApi.html"
-          test -s "$site/classkua_1_1borrowed__wx__window.html"
-          test -s "$site/doxygen-awesome.css"
-          test -s "$site/doxygen-awesome-sidebar-only.css"
-          grep -q "KUA_EditorApi" "$site/structKUA__HostApi.html"
-          grep -q "ui_selection_observe" "$site/structKUA__EditorApi.html"
-          grep -q "ui_window_get_native_window" "$site/structKUA__WindowsApi.html"
-          grep -R -q "KUA plugin developer documentation" "$site"
-          grep -R -q "Minimal manifest" "$site"
-          grep -R -q "Selection identity inspector" "$site"
-          test -s "$site/search/search.js"
+          echo "Generated Doxygen site tree:"
+          find "$site" -maxdepth 3 -type f | sort | sed -n '1,220p'
+
+          require_file() {
+            local path="$1"
+            if [[ ! -s "$path" ]]; then
+              echo "::error::Missing generated documentation file: $path"
+              return 1
+            fi
+          }
+
+          require_text() {
+            local text="$1"
+            local path="$2"
+            if ! grep -F -q "$text" "$path"; then
+              echo "::error::Expected text '$text' not found in $path"
+              return 1
+            fi
+          }
+
+          require_file "$site/index.html"
+          require_file "$site/modules.html"
+          require_file "$site/annotated.html"
+          require_file "$site/hierarchy.html"
+          require_file "$site/functions.html"
+          require_file "$site/files.html"
+          require_file "$site/examples.html"
+          require_file "$site/structKUA__HostApi.html"
+          require_file "$site/structKUA__EditorApi.html"
+          require_file "$site/structKUA__WindowsApi.html"
+          require_file "$site/classkua_1_1borrowed__wx__window.html"
+          require_file "$site/doxygen-awesome.css"
+          require_file "$site/doxygen-awesome-sidebar-only.css"
+
+          require_text "KUA_EditorApi" "$site/structKUA__HostApi.html"
+          require_text "ui_selection_observe" "$site/structKUA__EditorApi.html"
+          require_text "ui_window_get_native_window" "$site/structKUA__WindowsApi.html"
+          require_text "KUA plugin developer documentation" "$site/index.html"
+
+          manifest_page="$(find "$site" -maxdepth 1 -type f -name '*plugin-manifest*.html' -print -quit)"
+          if [[ -z "$manifest_page" ]]; then
+            echo "::error::Doxygen did not generate the plugin manifest guide page"
+            exit 1
+          fi
+          require_text "Minimal manifest" "$manifest_page"
+
+          example_page="$(find "$site" -maxdepth 1 -type f -iname '*selection*identity*inspector*.html' -print -quit)"
+          if [[ -z "$example_page" ]]; then
+            echo "::error::Doxygen did not generate the selection identity inspector page"
+            exit 1
+          fi
+
+          if ! find "$site" -type f -path '*/search/*.js' -print -quit | grep -q .; then
+            echo "::error::Doxygen search JavaScript files are missing"
+            exit 1
+          fi
 
       - name: Upload plugin developer documentation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kua-plugin-developer-docs
+          path: build/plugin-docs/html/
+          if-no-files-found: warn
+          retention-days: 14
         uses: actions/upload-artifact@v4
         with:
           name: kua-plugin-developer-docs
