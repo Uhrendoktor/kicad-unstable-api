@@ -2274,29 +2274,30 @@ maintainer integration-index refresh from PR #440.
   input until #442 merges), format all changed C/C++ ranges, then rerun the
   actual PR-event Doxygen and platform/Sway checks. Keep Markdown out of
   Doxygen INPUT and preserve all maintainer records.
-- **#445 typed Graphics C++ client**, head
-  `3e065d8416b6c0bf3dfa8eb5d9be8619a19dadf0`, remains stacked on #442.
-  Current-head portable/Sway and Doxygen runs
-  [#51963298136](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51963298136)
-  and
-  [#51963298302](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51963298302)
-  passed, and its earlier formatting failures were corrected. It is not ready
-  to merge: the standalone user-facing Markdown guide is still included in
-  Doxygen, no source-authored Graphics client page replaces it, and
-  `polyline()` does not yet document that the host persistently sets
-  stroke=true/fill=false without restoring the previous overlay style. Keep
-  it stacked until #442 merges and these documentation contracts are migrated.
+- **#445 typed Graphics C++ client**, current head
+  `21868fa6f990483769dd348f007b795cd4353f70`, remains stacked on #442.
+  The source-authored `@page kua_graphics_client` now replaces the standalone
+  `graphics-client.md` manual, and the public `polyline()` method comment
+  documents the persistent host side effect (stroke=true/fill=false; prior
+  flags are not restored). Doxygen PR run
+  [#51965544670](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965544670)
+  passed. Native PR run
+  [#51965544650](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965544650)
+  has Ubuntu, macOS and Sway passed; Windows is still active. Exact-source is
+  skipped by design for this portable C++ wrapper. After #442 merges, retarget
+  this stack to main, retain the Canvas/Graphics header and generated-page
+  assertions, and rerun the PR-event Doxygen/portable matrix.
 - **#437 sheet identity/window observer lifetime**, current head
-  `3e14150b7d0c1faaf10d992e919993dd951195de`, is synchronized to the mainline
-  before the #440 documentation-index merge. Its fresh Doxygen PR run
-  [#51965058398](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965058398)
-  passed; native-loader PR run
-  [#51965058459](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965058459)
-  is still running, including exact-source validation. The prior Doxygen
-  failure on the older head was caused by the source-reference stub landing
-  ahead of the #443 validator migration; it is superseded by the successful
-  current-head Doxygen run. Preserve #439's Core initializer and diagnostics;
-  require a fresh combined-head native-loader success before merging.
+  `41b838921f5ebd82a0f907445ebdf34d3d7abeda`, is synchronized to main before
+  the #440 index merge. Doxygen PR run
+  [#51965539883](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965539883)
+  passed. Native PR run
+  [#51965539810](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965539810)
+  has macOS, Ubuntu and Sway green; Windows and exact-source are still active.
+  The preceding head's exact-source job was cancelled after the branch moved,
+  so it is not acceptance evidence. Preserve #439's Core initializer and
+  diagnostics, and require terminal platform plus paired Eeschema/PCB smoke,
+  diagnostics and graceful shutdown on the final head before merging.
 - **#195 wx parent lifecycle**, **#223 RAII selection subscriptions**,
   **#201 project net-class snapshots**, **#138 built-in document fields**, and
   **#145 cross-probe highlight** remain distinct owner-controlled workstreams.
