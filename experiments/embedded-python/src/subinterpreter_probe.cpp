@@ -15,16 +15,6 @@
 namespace py = pybind11;
 namespace fs = std::filesystem;
 
-PYBIND11_EMBEDDED_MODULE(
-    kua_runtime_probe,
-    module,
-    py::multiple_interpreters::per_interpreter_gil())
-{
-    module.def("interpreter_id", []() -> std::int64_t {
-        return py::subinterpreter::current().id();
-    });
-}
-
 namespace
 {
 
@@ -128,8 +118,8 @@ class FixtureTree final
         const int counter = fixture.attr("COUNTER").cast<int>();
         fixture.attr("COUNTER") = counter + 1;
 
-        const auto interpreter_id =
-            py::module_::import("kua_runtime_probe").attr("interpreter_id")().cast<std::int64_t>();
+        const auto interpreter_id = py::subinterpreter::current().id();
+        require(interpreter_id == interpreter.id(), "Python code is running in the wrong subinterpreter");
 
         return {marker, counter, interpreter_id};
     }
@@ -178,8 +168,7 @@ void verify_exception_containment(py::subinterpreter& interpreter)
     // The interpreter remains usable after an exception has been handled.
     {
         py::subinterpreter_scoped_activate active(interpreter);
-        const auto interpreter_id =
-            py::module_::import("kua_runtime_probe").attr("interpreter_id")().cast<std::int64_t>();
+        const auto interpreter_id = py::subinterpreter::current().id();
         require(interpreter_id == interpreter.id(), "interpreter identity changed after exception handling");
     }
 }
@@ -223,7 +212,8 @@ void exercise_worker_thread(py::subinterpreter& interpreter, const std::string& 
                 {
                     const py::module_ fixture = py::module_::import("plugin_fixture");
                     const std::string marker = fixture.attr("MARKER").cast<std::string>();
-                    if (marker != expected_marker)
+                    if (marker != expected_marker ||
+                        py::subinterpreter::current().id() != interpreter.id())
                         python_error = "worker thread re-entered the wrong plugin interpreter";
                 }
                 catch (const py::error_already_set& error)
