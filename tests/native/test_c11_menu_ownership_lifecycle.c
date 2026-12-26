@@ -38,19 +38,16 @@ static int32_t g_remove_result;
 static int32_t g_destroy_result;
 
 #define CHECK(condition)                                                                                               \
-    do                                                                                                                 \
-    {                                                                                                                  \
-        if (!(condition))                                                                                              \
-        {                                                                                                              \
-            (void)fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                    \
-            return __LINE__;                                                                                          \
+    do {                                                                                                               \
+        if (!(condition)) {                                                                                            \
+            (void)fprintf(stderr, "check failed at %s:%d: %s\\n", __FILE__, __LINE__, #condition);                     \
+            return __LINE__;                                                                                           \
         }                                                                                                              \
     } while (0)
 
 static void record_call(CallKind kind, uint64_t first, uint64_t second)
 {
-    if (g_call_count < sizeof(g_calls) / sizeof(g_calls[0]))
-    {
+    if (g_call_count < sizeof(g_calls) / sizeof(g_calls[0])) {
         g_calls[g_call_count].kind = kind;
         g_calls[g_call_count].first = first;
         g_calls[g_call_count].second = second;
