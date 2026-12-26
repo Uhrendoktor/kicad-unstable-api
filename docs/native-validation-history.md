@@ -1177,3 +1177,100 @@ passed Ubuntu, Windows, macOS and Sway. Post-merge main run
 passed Ubuntu, Windows, macOS, Sway and merged-branch cleanup. Exact-source
 smoke and standalone formatting were skipped for this docs/test-only change.
 No KUA ABI/runtime capability or root/consumer acceptance checkbox changed.
+
+
+## Native GAL view contract documentation — PR #333 — 2026-12-26
+
+PR [#333](https://github.com/Uhrendoktor/kicad-unstable-api/pull/333)
+merged as
+[`7e0a58c8c16bfaf2c4c185794baeda62fc007c4c`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/7e0a58c8c16bfaf2c4c185794baeda62fc007c4c).
+It clarifies the native semantics of `ui_view_get_scale`,
+`ui_view_get_center`, `ui_view_get_screen_pixel_size`,
+`ui_view_get_viewport` and `ui_view_refresh`, including native units,
+output buffer rules and refresh side effects. A focused regression checks
+Doxygen, adapter and reference mappings. Final-head PR run
+[#51868563080](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868563080)
+passed Ubuntu, Windows, macOS and Sway. This documentation/test change adds no
+new GAL capability; exact-source smoke and standalone formatter skipped by
+path filters.
+
+## Capability catalogue and integration-index synchronization — PR #335 — 2026-12-26
+
+PR [#335](https://github.com/Uhrendoktor/kicad-unstable-api/pull/335)
+merged as
+[`cab51c9febc891f8ea3d2fe886c2b56fbb6f5de4`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/cab51c9febc891f8ea3d2fe886c2b56fbb6f5de4).
+It corrects the native GAL layer-ID contract in the catalogue, carries forward
+the #330 preview boundary audit, refreshes the integration-gate index and
+validation history through #332/#334, and recalculates owner-branch divergence
+against exact main `66fe0d5`. Final-head PR run
+[#51868551340](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868551340)
+passed Ubuntu, Windows, macOS and Sway. It changes no capability count or
+root/consumer acceptance state.
+
+## Symbol Editor dispatch boundary re-verification — PR #337 — 2026-12-26
+
+PR [#337](https://github.com/Uhrendoktor/kicad-unstable-api/pull/337)
+merged as
+[`d9cbd9a014a076190637ec9d689b66b119101867`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/d9cbd9a014a076190637ec9d689b66b119101867).
+The source-only audit compares KiCad master
+`e3efa3e925e51ac46897204142e0c7146b124539` to
+`b720909b6cf1e733af35e37b4d6fc0b513bb8731` (11 commits / 23 paths).
+The KIFACE in-process hook remains on the primary Eeschema frame and does
+not dispatch to a Symbol Editor player; `API_HANDLER_SYMBOL` remains on the
+process-wide socket API server. A KiCad-owned frame-scoped, GUI-thread
+service with player identity remains required. Corrected final-head PR run
+[#51868689103](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868689103)
+passed Ubuntu, Windows, macOS and Sway; post-merge main run
+[#51868839470](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868839470)
+passed Ubuntu, Windows, macOS, Sway and cleanup. No Symbol Editor API or
+acceptance capability is claimed.
+
+## Exact Eeschema sheet-instance navigation re-verification — PR #338 — 2026-12-26
+
+PR [#338](https://github.com/Uhrendoktor/kicad-unstable-api/pull/338)
+merged as
+[`cac6e1aab2a37d978e0adfc87db428bfcdfa8e86`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/cac6e1aab2a37d978e0adfc87db428bfcdfa8e86).
+The end-to-end source comparison from KiCad master
+`f1071ac5732b8f95982ed0d2360ede483bc5fa6c` to
+`b720909b6cf1e733af35e37b4d6fc0b513bb8731` contains 12 commits / 49 paths.
+The nine Eeschema changes are field/property presentation paths; none touches
+the navigation, schematic API handler, KIAPI/KIFACE/KIWAY route or
+TOOL_MANAGER. `FocusOnItems` still requires a valid item on the target path
+and zoom-fits its bounds; no path-only/empty-sheet in-process service exists.
+The legacy `MAIL_SCH_NAVIGATE_TO_SHEET` receiver remains filename-first.
+The corrected exact-head PR run
+[#51868774525](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868774525)
+passed Ubuntu, Windows, macOS and Sway; the push/Sway run
+[#51868769975](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51868769975)
+passed. Post-merge main run
+[#51869011259](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869011259)
+passed Ubuntu, Windows, macOS, Sway and cleanup. This is source-only; the
+navigation gate remains open.
+
+## Cross-probe result and transport boundary re-verification — PR #340 — 2026-12-26
+
+PR [#340](https://github.com/Uhrendoktor/kicad-unstable-api/pull/340)
+merged as
+[`30114e3aba400b4cf9da94a9b2a9a9cb40582bba`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/30114e3aba400b4cf9da94a9b2a9a9cb40582bba).
+It re-verifies KiCad master `d51e9b` to `b720909` (10 commits / 22 paths).
+None of the changed paths touches the cross-probe schema, senders/receivers,
+standalone client, KIWAY route or KIFACE internal allow-list. The result
+contract remains outer-envelope-only in standalone mode and synchronous but
+result-less on the default project KIWAY route; Eeschema still reads only
+`net_name(0)`, while PCB handles repeated names. Final-head PR run
+[#51869142334](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869142334)
+passed Ubuntu, Windows, macOS and Sway; push/Sway run
+[#51869138517](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869138517)
+passed. Post-merge main run
+[#51869311583](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869311583)
+passed Ubuntu, Windows, macOS, Sway and cleanup. This is source-only; no KUA
+cross-probe API or runtime capability is claimed.
+
+## Current-main integration index refresh — PR #341 — 2026-12-26
+
+The integration index was refreshed against exact main
+`30114e3aba400b4cf9da94a9b2a9a9cb40582bba`, incorporating source-only audits
+#338 and #340, the #333/#335/#337 documentation/audit merges, and the current
+owner-branch divergence snapshot. This update changes no KUA capability or
+acceptance checkbox. Root issue #3 remains 67/75 checked (8 open); consumer
+issue #31 remains 33/59 checked (26 open).
