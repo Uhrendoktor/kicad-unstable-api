@@ -45,8 +45,7 @@ enum class property_operation_result : std::int32_t
  * absent value or invalid call leaves it empty, so callers cannot mistake an
  * untouched output parameter for a successfully read value.
  */
-template <typename T>
-struct property_read_result
+template <typename T> struct property_read_result
 {
     property_operation_result status{property_operation_result::error};
     std::optional<T> value{};
@@ -141,7 +140,7 @@ class properties_client final
 
     /** @brief Append a string-valued property; all strings are consumed synchronously. */
     [[nodiscard]] property_operation_result append_string(property_grid_handle grid, const char* label,
-                                                           const char* name, const char* value) const noexcept
+                                                          const char* name, const char* value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_string || !grid || !label || !name || !value)
             return property_operation_result::error;
@@ -151,8 +150,8 @@ class properties_client final
     }
 
     /** @brief Append a Boolean-valued property; true is passed as 1 and false as 0. */
-    [[nodiscard]] property_operation_result append_bool(property_grid_handle grid, const char* label,
-                                                        const char* name, bool value) const noexcept
+    [[nodiscard]] property_operation_result append_bool(property_grid_handle grid, const char* label, const char* name,
+                                                       bool value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_bool || !grid || !label || !name)
             return property_operation_result::error;
@@ -162,8 +161,8 @@ class properties_client final
     }
 
     /** @brief Append a signed 64-bit integer property; the host checks native-long range. */
-    [[nodiscard]] property_operation_result append_int(property_grid_handle grid, const char* label,
-                                                        const char* name, std::int64_t value) const noexcept
+    [[nodiscard]] property_operation_result append_int(property_grid_handle grid, const char* label, const char* name,
+                                                      std::int64_t value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_int || !grid || !label || !name)
             return property_operation_result::error;
@@ -173,8 +172,8 @@ class properties_client final
     }
 
     /** @brief Append a finite floating-point property; the host rejects non-finite values. */
-    [[nodiscard]] property_operation_result append_float(property_grid_handle grid, const char* label,
-                                                          const char* name, double value) const noexcept
+    [[nodiscard]] property_operation_result append_float(property_grid_handle grid, const char* label, const char* name,
+                                                        double value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_float || !grid || !label || !name)
             return property_operation_result::error;
@@ -185,7 +184,7 @@ class properties_client final
 
     /** @brief Set a string-valued property. */
     [[nodiscard]] property_operation_result set_string(property_grid_handle grid, const char* name,
-                                                        const char* value) const noexcept
+                                                       const char* value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_set_string || !grid || !name || !value)
             return property_operation_result::error;
@@ -204,7 +203,7 @@ class properties_client final
      * arguments/handles. This operation does not use a zero/type-mismatch result.
      */
     [[nodiscard]] property_operation_result get_string(property_grid_handle grid, const char* name, char* buffer,
-                                                        std::uint32_t capacity) const noexcept
+                                                       std::uint32_t capacity) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_string || !grid || !name || !buffer || capacity == 0)
             return property_operation_result::error;
@@ -255,7 +254,8 @@ class properties_client final
         std::int64_t value{};
         const std::int32_t result = m_properties->ui_property_grid_get_int(grid.value(), name, &value);
         const auto status = detail::map_typed_property_result(result);
-        return {status, status == property_operation_result::applied ? std::optional<std::int64_t>(value) : std::nullopt};
+        return {status,
+                status == property_operation_result::applied ? std::optional<std::int64_t>(value) : std::nullopt};
     }
 
     /** @brief Set an existing floating-point property; zero means type mismatch. */
@@ -295,7 +295,8 @@ class properties_client final
     }
 
     /** @brief Return a property's zero-based sibling index, or empty when absent/invalid. */
-    [[nodiscard]] std::optional<std::uint32_t> property_index(property_grid_handle grid, const char* name) const noexcept
+    [[nodiscard]] std::optional<std::uint32_t> property_index(property_grid_handle grid,
+                                                              const char* name) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_get_property_index || !grid || !name)
             return std::nullopt;
@@ -319,8 +320,9 @@ class properties_client final
      *
      * @details property_name is callback-scoped UTF-8 and must be copied if retained.
      */
-    [[nodiscard]] std::optional<property_grid_event_binding_token> bind_event(
-        property_grid_handle grid, std::uint32_t event_kind, KUA_UiPropertyGridEventCallback callback,
+    [[nodiscard]] std::optional<property_grid_event_binding_token> bind_event(property_grid_handle grid,
+                                                                              std::uint32_t event_kind,
+                                                                              KUA_UiPropertyGridEventCallback callback,
         void* user_data) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_bind_event || !grid || !callback)
