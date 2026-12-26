@@ -1,0 +1,52 @@
+# Generate a searchable HTML API reference from the public KUA extension headers.
+# Run from the repository root: doxygen docs/Doxyfile
+
+PROJECT_NAME           = "KiCad Unstable API"
+PROJECT_BRIEF          = "Public native extension ABI and C++ helper declarations"
+OUTPUT_DIRECTORY       = build/docs/doxygen
+CREATE_SUBDIRS         = NO
+
+INPUT                  = include/kicad_unstable_api/extension_api.h \
+                         include/kicad_unstable_api/plugin_metadata.h \
+                         include/kicad_unstable_api/kua.hpp
+INPUT_ENCODING         = UTF-8
+FILE_PATTERNS          = *.h *.hpp
+RECURSIVE              = NO
+EXAMPLE_PATH           = examples
+EXAMPLE_RECURSIVE      = YES
+
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+GENERATE_LATEX         = NO
+GENERATE_XML           = NO
+
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = YES
+HIDE_UNDOC_MEMBERS     = NO
+HIDE_UNDOC_CLASSES     = NO
+OPTIMIZE_OUTPUT_FOR_C  = NO
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = NO
+SEARCH_INCLUDES        = NO
+EXPAND_ONLY_PREDEF     = NO
+SKIP_FUNCTION_MACROS   = NO
+
+MARKDOWN_SUPPORT       = YES
+AUTOLINK_SUPPORT       = YES
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+
+WARNINGS               = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_NO_PARAMDOC       = NO
+WARN_AS_ERROR          = NO
+WARN_LOGFILE           = build/docs/doxygen-warnings.log
+
+QUIET                  = YES
+FULL_PATH_NAMES        = NO
+STRIP_FROM_PATH        = include
+GENERATE_TREEVIEW      = NO
+DISABLE_INDEX          = NO

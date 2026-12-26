@@ -79,7 +79,7 @@ cmake --build build/examples-cpp --target kua_cpp_wxwidgets_example kua_cpp_sele
   --config Release --parallel
 ```
 
-See the [native extension developer guide](../docs/api/README.md#c-and-wxwidgets) for the exported metadata contract and the [cross-platform validation proposal](../docs/native-cross-platform-validation-proposal.md) for platform-specific production-build gaps. If a target toolchain does not provide a matching `wx-config` and compiler/build metadata, do not replace the missing evidence with arbitrary include/library paths.
+See the [native extension developer guide](../docs/api/README.md#c-and-wxwidgets) for the exported metadata contract and the [cross-platform production validation status](../docs/api/validation-scope.md) for platform-specific production-build gaps. If a target toolchain does not provide a matching `wx-config` and compiler/build metadata, do not replace the missing evidence with arbitrary include/library paths.
 
 ## Install and exercise
 
@@ -90,3 +90,35 @@ Use a disposable KiCad installation while testing. Do not copy an example over K
 ## Validation scope
 
 The standard CI compiles the C11 examples and checks the C++/wxWidgets example against the selected build configuration before live-editor smoke. A successful example compile proves the source/build contract, not every behavior described by the sample. Consult the linked capability documentation and exact-source validation history for runtime acceptance; do not infer native action dispatch, exact topmost hit-testing, sheet switching, undoable move handoff or other explicitly unimplemented operations from these examples.
+
+
+## Walkthrough pages
+
+Each linked page describes the behavior demonstrated by the sample and its important limits.
+
+```{toctree}
+:maxdepth: 1
+:caption: C11 walkthroughs
+
+c/action-inventory/README
+c/canvas-candidate-inspector/README
+c/graphics-overlay-view/README
+c/selection-framing/README
+c/menu-popup-replace/README
+c/selection-identity-inspector/README
+c/schematic-sheet-paths/README
+c/window-hierarchy-inspector/README
+c/gui-dispatch/README
+c/window-controls/README
+c/notebook-pages/README
+c/sizer-layout/README
+c/property-grid-profile/README
+c/aui-pane-profile/README
+```
+
+```{toctree}
+:maxdepth: 1
+:caption: C++ and wxWidgets
+
+cpp/selection-window-api/README
+```

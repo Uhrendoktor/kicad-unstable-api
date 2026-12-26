@@ -2,9 +2,9 @@
 
 KUA loads native extension modules into the KiCad process through its experimental KIFACE proxy. Extensions use the versioned C ABI by default for KiCad functionality, especially high-churn or internal APIs. A direct KiCad dependency is an exceptional opt-in for a documented, explicitly exported, low-churn public API and requires exact-build coupling. C++ extensions may use wxWidgets directly for their own UI when built against the wxWidgets binary configuration loaded by KiCad; KUA does not provide wxWidgets wrappers.
 
-Start with this guide, then use the [host API reference](reference.md), the [public C header](../../include/kicad_unstable_api/extension_api.h), and the [native extension examples](../../examples/README.md). C++ extensions may include [kua.hpp](../../include/kicad_unstable_api/kua.hpp) for the borrowed wxWindow helper; all wxWidgets functionality is used directly from wxWidgets.
+Start with this guide, then use the [plugin manifest and CMake helper](plugin-manifest.md), the [host API behavior reference](reference.md), the [generated C declarations](generated-c-abi.rst), and the [native extension examples](../../examples/README.md). C++ extensions may include [kua.hpp](../../include/kicad_unstable_api/kua.hpp) for the borrowed wxWindow helper; its declarations are shown in the [generated C++ SDK reference](generated-cpp-sdk.rst). All wxWidgets functionality is used directly from wxWidgets.
 
-The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The public header and host adapter on this branch use the fixed-layout capability-table ABI v1. This replaces the unused flat prototype in place.
+The target architecture for the low-level C boundary, C++ SDK and direct wxWidgets interop is recorded in [ADR 0001](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/adr/0001-c11-capability-abi-native-cpp-sdk.md) and tracked in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The public header and host adapter on this branch use the fixed-layout capability-table ABI v1. This replaces the unused flat prototype in place.
 
 The public header is the IDE/Doxygen-facing contract; the fixed v1 capability tables expose 188 operations. Every public C and C++ declaration must document its purpose, each argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects, and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
@@ -19,7 +19,7 @@ The Python test suite runs `tools/validate_public_api_docs.py`. It validates all
 
 A small C11 example of multi-item view framing is available at [selection-framing](../../examples/c/selection-framing/README.md). It adds a native menu command that frames the current selection through `ui_document_focus_items`, without changing the selection or document. The [sheet-path enumerator](../../examples/c/schematic-sheet-paths/README.md) lists the current Eeschema root's full sheet-instance paths, including repeated instances of a shared screen.
 
-The documentation map maintains the [current validation levels and platform support boundaries](../README.md#validation-and-support-boundaries).
+The documentation map maintains the [current validation levels and platform support boundaries](validation-scope.md).
 
 ## Return values in the current ABI v1
 
@@ -35,7 +35,7 @@ ABI v1 does **not** use one universal operation-status convention. The declared 
 
 Callback return values are separate from host-operation results. For example, a `KUA_UiCanvasInputCallback` consumes the native event only when it returns exactly `1`; every other value lets KiCad process the event.
 
-The public header and the [normative per-function return contracts](reference.md#return-value-conventions) are authoritative. In the current header, no `KUA_Status` type is defined: the fixed-width `KUA_Status` described by [ADR 0001](../adr/0001-c11-capability-abi-native-cpp-sdk.md) is a target-architecture decision, not an implemented ABI-v1 guarantee. Until a deliberate ABI-level standardization is made, preserve each operation's exact documented result rather than assuming a common status enum.
+The public header and the [normative per-function return contracts](reference.md#return-value-conventions) are authoritative. In the current header, no `KUA_Status` type is defined: the fixed-width `KUA_Status` described by [ADR 0001](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/adr/0001-c11-capability-abi-native-cpp-sdk.md) is a target-architecture decision, not an implemented ABI-v1 guarantee. Until a deliberate ABI-level standardization is made, preserve each operation's exact documented result rather than assuming a common status enum.
 
 ## C examples
 
@@ -302,8 +302,8 @@ automatic validation, or automatic persistence for these controls.
 
 `KUA_EXTENSION_ABI_V1` selects the complete fixed v1 root, capability-table and public-structure layouts. Check `host->abi_version` once during initialization and verify that each required capability pointer and function pointer is non-NULL. Fixed v1 structures such as `KUA_ExtensionApi`, `KUA_AuiPaneOptions`, `KUA_AuiPaneState`, `KUA_AuiPaneDetails`, `KUA_UiActionDescriptor` and `KUA_EditorContext` have no per-instance `struct_size` field. `KUA_EditorContext` is host-populated and callback-scoped; copy its KUA window handle if it must be retained.
 
-## Build and validate the repository
+## Maintainers: build and validate KUA itself
 
-The repository's own test/build instructions are in the [root README](../../README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
+This section is for contributors changing KUA itself, not for extension authors building their plugin. Repository build/test instructions are in the [repository README](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/README.md). The exact-source production proxy builder reuses a matching KiCad build's `compile_commands.json`; the real-editor smoke must run only against a disposable build tree and restores original KIFACE modules after the test.
 
 To rerun the current Python unit suite, use `python -m unittest discover -s tests -p "test_*.py" -v`. The suite includes the automated 188-operation and public C declaration documentation inventories described above. C++ SDK declaration coverage and semantic-depth validation remain open in [Issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). The repository's registered native tests are run separately with `ctest --test-dir build --output-on-failure`; there is currently no CTest target named `python_api_documentation` or `python_api_shared_helpers_unit`.

@@ -3,7 +3,9 @@
 KUA is a native extension runtime for KiCad. Keep your plugin's UI, workflows
 and business logic in the Python IPC add-on; add a small native module only for
 the KiCad calls that need KUA. The bootstrap package handles safe installation
-and updates.
+and updates. See the [plugin manifest and CMake helper guide](plugin-manifest.md)
+for the canonical extension identity and native build flow, and the
+[native extension developer guide](README.md) for ABI/lifecycle behavior.
 
 ## The shortest path
 

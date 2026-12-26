@@ -59,7 +59,7 @@ The proxy source overrides all KIFACE slots in the inspected source revision. Th
 
 ## What CI proves
 
-The [documentation map](README.md#validation-and-support-boundaries) separates portable CI,
+The [validation scope](api/validation-scope.md) separates portable CI,
 exact-source production checks and full platform-production acceptance. These levels are not
 interchangeable:
 
@@ -70,12 +70,12 @@ interchangeable:
 - **Exact-source Linux checks** compile both complete KIFACE proxies against the matching pinned
   KiCad production headers and editor build flags, then run reversible Eeschema and PCB Editor
   smoke tests with diagnostics and graceful-shutdown checks. Dated run evidence is kept in the
-  [native validation history](native-validation-history.md). The live smoke proves the exercised
+  [validation scope](api/validation-scope.md). The live smoke proves the exercised
   API paths and lifecycle behavior; it does not prove pixel-level GAL rendering or full native
   input pass-through.
 - **Windows/macOS production acceptance** still requires native-toolchain production builds,
   module loading in both real editors, runtime diagnostics and platform-specific signing/load
-  checks. See the [native cross-platform validation proposal](native-cross-platform-validation-proposal.md).
+  checks. See the [maintainer cross-platform validation proposal](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/native-cross-platform-validation-proposal.md).
 
 Do not infer full Windows/macOS production support from a passing portable adapter matrix. The
 [native-loader workflow](../.github/workflows/native-loader.yml) is the canonical CI definition;
