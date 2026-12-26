@@ -127,6 +127,19 @@ std::uint32_t g_label_capacity{};
 char* g_help_buffer{};
 std::uint32_t g_help_capacity{};
 
+std::int32_t g_attribute_set_result{1};
+std::int32_t g_attribute_get_result{1};
+std::uint32_t g_attribute_set_calls{};
+std::uint32_t g_attribute_get_calls{};
+std::uint32_t g_attribute_clear_calls{};
+const char* g_last_attribute{};
+const char* g_last_attribute_text{};
+char* g_attribute_buffer{};
+std::uint32_t g_attribute_capacity{};
+std::int32_t g_attribute_bool_value{1};
+std::int64_t g_attribute_int_value{INT64_C(0x1020304050607080)};
+double g_attribute_float_value{6.25};
+
 std::int32_t fake_set_label(std::uint64_t grid, const char* name, const char* label)
 {
     ++g_label_set_calls;
@@ -173,6 +186,107 @@ std::int32_t fake_get_help(std::uint64_t grid, const char* name, char* buffer, s
         buffer[capacity - 1] = '\0';
     }
     return g_help_get_result;
+}
+
+
+std::int32_t fake_set_attribute_string(std::uint64_t grid, const char* name, const char* attribute,
+                                       const char* value)
+{
+    ++g_attribute_set_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    g_last_attribute_text = value;
+    return g_attribute_set_result;
+}
+
+std::int32_t fake_get_attribute_string(std::uint64_t grid, const char* name, const char* attribute,
+                                       char* buffer, std::uint32_t capacity)
+{
+    ++g_attribute_get_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    g_attribute_buffer = buffer;
+    g_attribute_capacity = capacity;
+    if (g_attribute_get_result == 1) {
+        constexpr char value[] = "dark-mode";
+        std::strncpy(buffer, value, capacity - 1);
+        buffer[capacity - 1] = '\0';
+    }
+    return g_attribute_get_result;
+}
+
+std::int32_t fake_set_attribute_bool(std::uint64_t grid, const char* name, const char* attribute, std::int32_t value)
+{
+    ++g_attribute_set_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    g_attribute_bool_value = value;
+    return g_attribute_set_result;
+}
+
+std::int32_t fake_get_attribute_bool(std::uint64_t grid, const char* name, const char* attribute, std::int32_t* value)
+{
+    ++g_attribute_get_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    if (g_attribute_get_result == 1)
+        *value = g_attribute_bool_value;
+    return g_attribute_get_result;
+}
+
+std::int32_t fake_set_attribute_int(std::uint64_t grid, const char* name, const char* attribute, std::int64_t value)
+{
+    ++g_attribute_set_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    g_attribute_int_value = value;
+    return g_attribute_set_result;
+}
+
+std::int32_t fake_get_attribute_int(std::uint64_t grid, const char* name, const char* attribute, std::int64_t* value)
+{
+    ++g_attribute_get_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    if (g_attribute_get_result == 1)
+        *value = g_attribute_int_value;
+    return g_attribute_get_result;
+}
+
+std::int32_t fake_set_attribute_float(std::uint64_t grid, const char* name, const char* attribute, double value)
+{
+    ++g_attribute_set_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    g_attribute_float_value = value;
+    return g_attribute_set_result;
+}
+
+std::int32_t fake_get_attribute_float(std::uint64_t grid, const char* name, const char* attribute, double* value)
+{
+    ++g_attribute_get_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    if (g_attribute_get_result == 1)
+        *value = g_attribute_float_value;
+    return g_attribute_get_result;
+}
+
+std::int32_t fake_clear_attribute(std::uint64_t grid, const char* name, const char* attribute)
+{
+    ++g_attribute_clear_calls;
+    g_last_handle = grid;
+    g_last_name = name;
+    g_last_attribute = attribute;
+    return g_attribute_set_result;
 }
 
 std::int32_t fake_set_bool(std::uint64_t grid, const char* name, std::int32_t value)
@@ -290,6 +404,14 @@ int main()
     if (client.panel_for(window_handle{}).has_value() || client.grid_for(window_handle(1)).has_value())
         return KUA_PROPERTIES_TEST_FAILURE(3);
 
+
+    if (client.set_attribute_string(property_grid_handle{}, "Name", "unit", "mm") != property_operation_result::error ||
+        client.set_attribute_bool(property_grid_handle(7), "Name", "enabled", true) !=
+            property_operation_result::error ||
+        client.get_attribute_bool(property_grid_handle(7), "Name", "visible").status != property_operation_result::error ||
+        client.clear_attribute(property_grid_handle(7), "Name", "unit") != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(56);
+
     properties.ui_properties_get_panel = fake_panel;
     properties.ui_properties_get_grid = fake_grid;
     properties.ui_property_grid_append_string = fake_append_string;
@@ -309,6 +431,16 @@ int main()
     properties.ui_property_grid_bind_event = fake_bind_event;
     properties.ui_property_grid_bind_changing_event = fake_bind_changing;
     properties.ui_property_grid_unbind_event = fake_unbind_event;
+
+    properties.ui_property_grid_set_attribute_string = fake_set_attribute_string;
+    properties.ui_property_grid_get_attribute_string = fake_get_attribute_string;
+    properties.ui_property_grid_set_attribute_bool = fake_set_attribute_bool;
+    properties.ui_property_grid_get_attribute_bool = fake_get_attribute_bool;
+    properties.ui_property_grid_set_attribute_int = fake_set_attribute_int;
+    properties.ui_property_grid_get_attribute_int = fake_get_attribute_int;
+    properties.ui_property_grid_set_attribute_float = fake_set_attribute_float;
+    properties.ui_property_grid_get_attribute_float = fake_get_attribute_float;
+    properties.ui_property_grid_clear_attribute = fake_clear_attribute;
 
     g_panel_token = 0;
     if (client.panel_for(window_handle(7)).has_value() || g_last_handle != 7)
@@ -456,6 +588,145 @@ int main()
         std::strcmp(help_buffer, "keep") != 0 || g_help_get_calls != 4)
         return KUA_PROPERTIES_TEST_FAILURE(54);
 
+
+    // Attribute setters use strict 1/-1 mapping; typed reads preserve 1/0/-1 and expose values only on success.
+    if (client.set_attribute_string(property_grid_handle{}, "Name", "unit", "mm") != property_operation_result::error ||
+        client.set_attribute_string(*grid, nullptr, "unit", "mm") != property_operation_result::error ||
+        client.set_attribute_string(*grid, "Name", nullptr, "mm") != property_operation_result::error ||
+        client.set_attribute_string(*grid, "Name", "unit", nullptr) != property_operation_result::error ||
+        client.set_attribute_bool(*grid, "Name", nullptr, true) != property_operation_result::error ||
+        client.set_attribute_int(*grid, "Name", "scale", 4) != property_operation_result::error ||
+        client.set_attribute_float(*grid, nullptr, "scale", 2.0) != property_operation_result::error ||
+        client.get_attribute_string(*grid, "Name", "unit", nullptr, 8) != property_operation_result::error ||
+        client.get_attribute_string(*grid, "Name", "unit", text, 0) != property_operation_result::error ||
+        client.get_attribute_bool(property_grid_handle{}, "Name", "enabled").status != property_operation_result::error ||
+        client.get_attribute_int(*grid, "Name", nullptr).status != property_operation_result::error ||
+        client.get_attribute_float(*grid, nullptr, "rate").status != property_operation_result::error ||
+        client.clear_attribute(*grid, "Name", nullptr) != property_operation_result::error ||
+        g_attribute_set_calls != 0 || g_attribute_get_calls != 0 || g_attribute_clear_calls != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(57);
+
+    g_attribute_set_result = 1;
+    if (client.set_attribute_string(*grid, "Name", "unit", "mm") != property_operation_result::applied ||
+        g_last_handle != grid_value || std::strcmp(g_last_name, "Name") != 0 ||
+        std::strcmp(g_last_attribute, "unit") != 0 || std::strcmp(g_last_attribute_text, "mm") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(58);
+    if (client.set_attribute_bool(*grid, "Name", "visible", true) != property_operation_result::applied ||
+        g_attribute_bool_value != 1 || std::strcmp(g_last_attribute, "visible") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(59);
+    if (client.set_attribute_int(*grid, "Name", "precision", INT64_C(0x1020304050607080)) !=
+            property_operation_result::applied ||
+        g_attribute_int_value != INT64_C(0x1020304050607080))
+        return KUA_PROPERTIES_TEST_FAILURE(60);
+    if (client.set_attribute_float(*grid, "Name", "scale", 2.75) != property_operation_result::applied ||
+        g_attribute_float_value != 2.75 || g_attribute_set_calls != 4)
+        return KUA_PROPERTIES_TEST_FAILURE(61);
+
+    g_attribute_set_result = 0;
+    if (client.set_attribute_string(*grid, "Name", "unit", "mm") != property_operation_result::error ||
+        client.set_attribute_bool(*grid, "Name", "visible", false) != property_operation_result::error ||
+        client.set_attribute_int(*grid, "Name", "precision", 2) != property_operation_result::error ||
+        client.set_attribute_float(*grid, "Name", "scale", 1.0) != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(62);
+    g_attribute_set_result = -1;
+    if (client.set_attribute_string(*grid, "Name", "unit", "mm") != property_operation_result::error ||
+        client.set_attribute_bool(*grid, "Name", "visible", false) != property_operation_result::error ||
+        client.set_attribute_int(*grid, "Name", "precision", 2) != property_operation_result::error ||
+        client.set_attribute_float(*grid, "Name", "scale", 1.0) != property_operation_result::error ||
+        g_attribute_set_calls != 12)
+        return KUA_PROPERTIES_TEST_FAILURE(63);
+
+    g_attribute_set_result = 1;
+    if (client.clear_attribute(property_grid_handle{}, "Name", "unit") != property_operation_result::error ||
+        g_attribute_clear_calls != 0 ||
+        client.clear_attribute(*grid, "Name", "unit") != property_operation_result::applied ||
+        g_last_handle != grid_value || std::strcmp(g_last_attribute, "unit") != 0 || g_attribute_clear_calls != 1)
+        return KUA_PROPERTIES_TEST_FAILURE(64);
+    g_attribute_set_result = 0;
+    if (client.clear_attribute(*grid, "Name", "unit") != property_operation_result::error)
+        return KUA_PROPERTIES_TEST_FAILURE(65);
+    g_attribute_set_result = -1;
+    if (client.clear_attribute(*grid, "Name", "unit") != property_operation_result::error ||
+        g_attribute_clear_calls != 3)
+        return KUA_PROPERTIES_TEST_FAILURE(66);
+
+    char attribute_buffer[32] = "unchanged";
+    g_attribute_get_result = 1;
+    if (client.get_attribute_string(*grid, "Name", "unit", attribute_buffer, sizeof(attribute_buffer)) !=
+            property_operation_result::applied ||
+        std::strcmp(attribute_buffer, "dark-mode") != 0 || g_last_handle != grid_value ||
+        std::strcmp(g_last_attribute, "unit") != 0 || g_attribute_buffer != attribute_buffer ||
+        g_attribute_capacity != sizeof(attribute_buffer))
+        return KUA_PROPERTIES_TEST_FAILURE(67);
+    char short_attribute[5]{};
+    if (client.get_attribute_string(*grid, "Name", "unit", short_attribute, sizeof(short_attribute)) !=
+            property_operation_result::applied ||
+        std::strcmp(short_attribute, "dark") != 0 || g_attribute_capacity != sizeof(short_attribute))
+        return KUA_PROPERTIES_TEST_FAILURE(68);
+    std::strcpy(attribute_buffer, "keep");
+    g_attribute_get_result = 0;
+    if (client.get_attribute_string(*grid, "Name", "unit", attribute_buffer, sizeof(attribute_buffer)) !=
+            property_operation_result::not_applied ||
+        std::strcmp(attribute_buffer, "keep") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(69);
+    g_attribute_get_result = -1;
+    if (client.get_attribute_string(*grid, "Name", "unit", attribute_buffer, sizeof(attribute_buffer)) !=
+            property_operation_result::error ||
+        std::strcmp(attribute_buffer, "keep") != 0)
+        return KUA_PROPERTIES_TEST_FAILURE(70);
+
+    g_attribute_get_result = 1;
+    g_attribute_bool_value = 1;
+    const auto attribute_bool = client.get_attribute_bool(*grid, "Name", "visible");
+    if (attribute_bool.status != property_operation_result::applied || !attribute_bool.value ||
+        !*attribute_bool.value)
+        return KUA_PROPERTIES_TEST_FAILURE(71);
+    g_attribute_bool_value = 0;
+    const auto false_attribute_bool = client.get_attribute_bool(*grid, "Name", "visible");
+    if (false_attribute_bool.status != property_operation_result::applied || !false_attribute_bool.value ||
+        *false_attribute_bool.value)
+        return KUA_PROPERTIES_TEST_FAILURE(72);
+    g_attribute_get_result = 0;
+    const auto missing_attribute_bool = client.get_attribute_bool(*grid, "Name", "visible");
+    if (missing_attribute_bool.status != property_operation_result::not_applied ||
+        missing_attribute_bool.value.has_value())
+        return KUA_PROPERTIES_TEST_FAILURE(73);
+    g_attribute_get_result = -1;
+    const auto invalid_attribute_bool = client.get_attribute_bool(*grid, "Name", "visible");
+    if (invalid_attribute_bool.status != property_operation_result::error || invalid_attribute_bool.value.has_value())
+        return KUA_PROPERTIES_TEST_FAILURE(74);
+
+    g_attribute_get_result = 1;
+    const auto attribute_int = client.get_attribute_int(*grid, "Name", "precision");
+    if (attribute_int.status != property_operation_result::applied || !attribute_int.value ||
+        *attribute_int.value != INT64_C(0x1020304050607080))
+        return KUA_PROPERTIES_TEST_FAILURE(75);
+    g_attribute_get_result = 0;
+    const auto missing_attribute_int = client.get_attribute_int(*grid, "Name", "precision");
+    if (missing_attribute_int.status != property_operation_result::not_applied || missing_attribute_int.value.has_value())
+        return KUA_PROPERTIES_TEST_FAILURE(76);
+    g_attribute_get_result = -1;
+    const auto invalid_attribute_int = client.get_attribute_int(*grid, "Name", "precision");
+    if (invalid_attribute_int.status != property_operation_result::error || invalid_attribute_int.value.has_value())
+        return KUA_PROPERTIES_TEST_FAILURE(77);
+
+    g_attribute_get_result = 1;
+    const auto attribute_float = client.get_attribute_float(*grid, "Name", "scale");
+    if (attribute_float.status != property_operation_result::applied || !attribute_float.value ||
+        *attribute_float.value != 6.25)
+        return KUA_PROPERTIES_TEST_FAILURE(78);
+    g_attribute_get_result = 0;
+    const auto missing_attribute_float = client.get_attribute_float(*grid, "Name", "scale");
+    if (missing_attribute_float.status != property_operation_result::not_applied ||
+        missing_attribute_float.value.has_value())
+        return KUA_PROPERTIES_TEST_FAILURE(79);
+    g_attribute_get_result = -1;
+    const auto invalid_attribute_float = client.get_attribute_float(*grid, "Name", "scale");
+    if (invalid_attribute_float.status != property_operation_result::error || invalid_attribute_float.value.has_value())
+        return KUA_PROPERTIES_TEST_FAILURE(80);
+    if (g_attribute_get_calls != 14)
+        return KUA_PROPERTIES_TEST_FAILURE(81);
+
     g_bool_result = 1;
     const auto bool_value = client.get_bool(*grid, "enabled");
     if (bool_value.status != property_operation_result::applied || !bool_value.value || !*bool_value.value)
@@ -552,7 +823,17 @@ int main()
             property_operation_result::error ||
         wrong_version.set_help(*grid, "Name", "Help") != property_operation_result::error ||
         wrong_version.get_help(*grid, "Name", wrong_property_buffer, sizeof(wrong_property_buffer)) !=
-            property_operation_result::error)
+            property_operation_result::error ||
+        wrong_version.set_attribute_string(*grid, "Name", "unit", "mm") != property_operation_result::error ||
+        wrong_version.get_attribute_string(*grid, "Name", "unit", wrong_property_buffer, sizeof(wrong_property_buffer)) !=
+            property_operation_result::error ||
+        wrong_version.set_attribute_bool(*grid, "Name", "visible", true) != property_operation_result::error ||
+        wrong_version.get_attribute_bool(*grid, "Name", "visible").status != property_operation_result::error ||
+        wrong_version.set_attribute_int(*grid, "Name", "precision", 2) != property_operation_result::error ||
+        wrong_version.get_attribute_int(*grid, "Name", "precision").status != property_operation_result::error ||
+        wrong_version.set_attribute_float(*grid, "Name", "scale", 2.0) != property_operation_result::error ||
+        wrong_version.get_attribute_float(*grid, "Name", "scale").status != property_operation_result::error ||
+        wrong_version.clear_attribute(*grid, "Name", "unit") != property_operation_result::error)
         return KUA_PROPERTIES_TEST_FAILURE(55);
 
     return 0;
