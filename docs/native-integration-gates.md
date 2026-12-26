@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `e1319898770286cac208604767fb89a6443d1d1b` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `94ee4aea494b80f968f915287d13407bbbe03b72` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `e1319898770286cac208604767fb89a6443d1d1b` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `94ee4aea494b80f968f915287d13407bbbe03b72` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -2307,6 +2307,96 @@ quality only. PR #436 and #437 remain pending current-head validation and
 main synchronization. PR #433's CTest registration repair remains merged,
 but that generic harness validation does not accept the project net-class
 feature. No root or consumer acceptance checkbox changed.
+
+No owner-controlled feature branch or shared workflow was modified by this
+index update.
+
+
+## Current mainline revalidation — main 94ee4aea (2026-12-26)
+
+This section supersedes earlier status notes for PRs #419, #422, #436 and
+#437. Exact current main is
+94ee4aea494b80f968f915287d13407bbbe03b72. Its only commit after
+e131989 is a new root AGENTS.md defining source-comment-first
+documentation, the authoritative ABI-header boundary, and agent ownership.
+No ABI or runtime source changed in that commit.
+
+### Current source-documentation policy
+
+The root AGENTS.md now explicitly says:
+- The complete include/kicad_unstable_api/extension_api.h is the
+  authoritative ABI v1 declaration source. Preserve all structs, field
+  order, callback types, signatures and operation comments.
+- Author-facing API and developer documentation belongs beside real
+  C/C++/Python/example sources in Doxygen comments and compiled examples.
+- Markdown is reserved for AI-agent instructions (the root README and agent
+  instructions); do not add Markdown API manuals, walkthroughs or copied
+  signature tables. Doxygen inputs must not include *.md.
+- Keep the 188-operation declaration validator, Doxygen field-summary
+  generator, exact-source KiCad smoke and owner branch boundaries intact.
+The existing docs/native-integration-gates.md is kept as a maintainer/
+agent acceptance ledger, not an API manual.
+
+### Latest merged and owner-branch state
+
+- PR #435 merged as e131989. It extends Doxygen documentation and structured
+  validator coverage for the 14 opaque-handle aliases. Exact PR run
+  #51954387867 and push run #51954383481 passed. It is documentation/
+  contract auditing only, not a new ABI or runtime capability. SDK issue
+  #117 remains 18/35 checked.
+- PR #436 — typed C++ Properties client is open at head b52e7a9,
+  15 ahead / 3 behind current main. PR-event run #51956304573 is terminal
+  success: Ubuntu, Windows, macOS and Sway passed. All 23/23 portable CTests
+  passed after the owner fixed the test fixture buffer from 6 to 7 bytes;
+  the former six-byte buffer could only hold the five-byte prefix nativ plus
+  NUL while the assertion expected native. The client now has pinned
+  formatting, correct operation-specific result mapping, and its CTest
+  registration plus the #432 GUI-callback adapter CTest in the portable-only
+  group. Exact-source KiCad smoke is skipped for this header-only C++ wrapper;
+  synchronize with current main before merge.
+- PR #437 — active sheet identity and window observer revocation is open at
+  head 81c67fd, 1 ahead / 3 behind main. PR-event run #51954527123 passed
+  Ubuntu, Windows, macOS and Sway. Its exact-source push run #51954483316
+  remains in progress: matching wxWidgets 3.4 built and both production
+  KIFACE proxies are compiling against the pinned KiCad headers/GAL.
+  CTest and live Eeschema/PCB smoke have not yet been reported. The change
+  uses SCHEMATIC::CurrentSheet() for active instance identity and rechecks
+  observer tokens before each window callback. Require final exact
+  CTest/editor evidence and synchronize with current main before merge.
+- PR #419 is closed unmerged after its owner confirmed an accidental
+  replacement of the canonical ABI header with Doxygen prose. Its 138-line
+  header omitted KUA_CoreApi, KUA_DispatchApi, KUA_EditorApi and every
+  capability table. The owner states that a source-only Doxygen follow-up
+  will be stacked on #422; the full ABI header on main remains authoritative.
+- PR #422 — Doxygen Awesome developer site remains open at head 75e364a,
+  1 ahead / 4 behind main. The prior strict Doxygen site and portable/Sway
+  runs #51949387861 and #51949387837 passed on the older 8b3c8c4 base. The
+  owner has said a source-only Doxygen follow-up will be stacked on this
+  branch to move author-facing prose beside source declarations/examples
+  and keep Markdown only for agent instructions. Do not treat those older
+  checks as synchronized-head validation.
+- PR #195 remains open, dirty and owns .github/workflows/native-loader.yml.
+  No workflow or #195 branch changes were made by this continuation.
+
+### Implementation handoffs against current main
+
+| PR | Ahead / behind | Current disposition |
+|---|---:|---|
+| #195 — C++ wx parent lifecycle and shutdown fallback | 36 / 168 | Owns shared loader/live runner; dirty and stale. |
+| #201 — project net-class snapshots | 62 / 169 | Canonical net-class owner branch; stale, requires synchronized exact-source Eeschema/PCB checks emitting both project-netclass readiness events. #421 is closed unmerged; #433 only repairs generic CTest registration. |
+| #223 — C++ RAII selection subscriptions | 1 / 148 | Dedicated module/manifest, callback/self-unsubscribe, host-revoked shutdown diagnostics and supported close-veto recovery remain unresolved. |
+| #138 — built-in document field snapshots | 32 / 256 | Downstream of net-class integration; active-sheet path limit and Reference/Description readback parity remain. |
+| #145 — cross-probe highlight | 3 / 252 | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
+| #139 — predecessor net-class branch | 85 / 256 | Superseded duplicate of #201; do not merge. |
+| #418 — CommonMark link parser | 7 / 16 | Changes the shared native-loader workflow; no recorded #195 handoff, so do not merge while the ownership conflict remains. |
+
+Root issue #3 remains 67/75 checked (8 open); consumer issue #31
+remains 33/59 checked (26 open); SDK issue #117 remains 18/35 checked
+(17 open). #435 is a documentation validator increment; #436 is the
+Properties client with its portable suite green; #437 remains pending
+exact-source CTest/live-editor evidence. #433's merged CTest registry repair
+is generic harness validation, not net-class feature acceptance. No root or
+consumer acceptance checkbox changed.
 
 No owner-controlled feature branch or shared workflow was modified by this
 index update.
