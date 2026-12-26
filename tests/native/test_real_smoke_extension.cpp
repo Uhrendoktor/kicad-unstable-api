@@ -179,8 +179,31 @@ void schedule_graceful_exit(uint32_t editor_kind, wxWeakRef<wxWindow> weak_frame
 int initialize(const KUA_HostApi* host)
 {
     auto& state = runtime();
-    record("initialize-entered", host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN));
-    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->dispatch || !host->editor ||
+    const uint32_t editor_kind = host ? host->editor_kind : static_cast<uint32_t>(KUA_EDITOR_UNKNOWN);
+    record("initialize-entered", editor_kind);
+
+    const bool core_abi_matches =
+        host && host->core && host->abi_version == KUA_EXTENSION_ABI_V1 &&
+        host->core->abi_version == KUA_EXTENSION_ABI_V1 && host->core->abi_version == host->abi_version;
+    const bool core_editor_kind_matches =
+        host && host->core &&
+        (host->editor_kind == KUA_EDITOR_SCHEMATIC || host->editor_kind == KUA_EDITOR_PCB) &&
+        host->core->editor_kind == host->editor_kind;
+    const bool core_build_tag_matches =
+        host && host->core && host->host_build_tag && host->host_build_tag[0] != '\0' &&
+        host->core->host_build_tag && std::strcmp(host->core->host_build_tag, host->host_build_tag) == 0;
+    const bool core_log_available = host && host->core && host->core->log;
+    const bool core_api_matches =
+        core_abi_matches && core_editor_kind_matches && core_build_tag_matches && core_log_available;
+
+    char core_details[192]{};
+    std::snprintf(core_details, sizeof(core_details),
+                  "abi_match=%d|editor_kind_match=%d|build_tag_match=%d|log=%d",
+                  core_abi_matches ? 1 : 0, core_editor_kind_matches ? 1 : 0,
+                  core_build_tag_matches ? 1 : 0, core_log_available ? 1 : 0);
+    record(core_api_matches ? "core-api-ready" : "core-api-failed", editor_kind, core_details);
+
+    if (!core_api_matches || !host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->core || !host->dispatch || !host->editor ||
         !host->windows || !host->menus || !host->docking || !host->properties || !host->graphics ||
         !host->graphics->overlay_create || !host->graphics->overlay_destroy || !host->graphics->overlay_set_style ||
         !host->graphics->overlay_line || !host->windows->ui_window_get_handle ||
