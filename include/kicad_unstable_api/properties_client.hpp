@@ -320,10 +320,9 @@ class properties_client final
      *
      * @details property_name is callback-scoped UTF-8 and must be copied if retained.
      */
-    [[nodiscard]] std::optional<property_grid_event_binding_token> bind_event(property_grid_handle grid,
-                                                                              std::uint32_t event_kind,
-                                                                              KUA_UiPropertyGridEventCallback callback,
-        void* user_data) const noexcept
+    [[nodiscard]] std::optional<property_grid_event_binding_token> bind_event(
+        property_grid_handle grid, std::uint32_t event_kind,
+        KUA_UiPropertyGridEventCallback callback, void* user_data) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_bind_event || !grid || !callback)
             return std::nullopt;
