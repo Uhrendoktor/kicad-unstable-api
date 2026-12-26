@@ -77,6 +77,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     std::string last_actual_sheet;
 #if defined(KUA_SMOKE_WITH_WX)
     const kua::canvas_client candidate_client(state.host);
+    // Pass the frame per call so the invalid-handle probe can supply zero rather than reuse a captured frame.
     const auto query_candidate =
         [&candidate_client](std::uint64_t query_frame, double world_x, double world_y, std::int32_t accuracy_iu,
                             char* item_uuid, std::uint32_t item_uuid_capacity, char* item_class,
