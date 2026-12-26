@@ -8,10 +8,9 @@
  * GUI-thread-only operations.
  * 
  * The inspector is read-only. It does not modify, own or retain native
- * wxWindow pointers; handles are used only while their native owners live.
+ * wxWindow pointers; handles are used only while their owners remain alive.
  * 
  * @see KUA_WindowsApi
- * @see KUA_HostApi::windows
  */
 #include <kicad_unstable_api/plugin_metadata.h>
 
