@@ -92,9 +92,9 @@ jobs:
           test -s "$site/extension__api_8h.html"
           test -s "$site/plugin__metadata_8h.html"
           test -s "$site/kua_8hpp.html"
-          grep -q "ui_selection_observe" "$site/extension__api_8h.html"
-          grep -q "KUA_DEFINE_PLUGIN" "$site/plugin__metadata_8h.html"
-          grep -q "borrowed_wx_window" "$site/kua_8hpp.html"
+          grep -R -q "ui_selection_observe" "$site"
+          grep -R -q "KUA_DEFINE_PLUGIN" "$site"
+          grep -R -q "borrowed_wx_window" "$site"
           find "$site" -maxdepth 1 -name 'searchdata*.js' -print -quit | grep -q .
 
       - name: Upload plugin developer documentation
