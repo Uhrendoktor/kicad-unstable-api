@@ -2,14 +2,14 @@
  * @page example_c_gui_dispatch C11 GUI-thread dispatch
  *
  * @brief Queue extension work for delivery on the editor GUI thread.
- * 
+ *
  * The sample uses KUA_DispatchApi::post_to_gui to transfer work to the
  * wxWidgets event loop. It distinguishes queue acceptance from callback
  * completion and tracks extension-owned user data.
- * 
+ *
  * The host does not copy or own user_data and may suppress queued delivery
  * during shutdown. Keep callback state alive until delivery or host revocation.
- * 
+ *
  * @see KUA_DispatchApi
  * @see KUA_GuiCallback
  */

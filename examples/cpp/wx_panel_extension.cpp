@@ -2,15 +2,15 @@
  * @page example_cpp_wx_panel_extension C++ wxWidgets panel extension
  *
  * @brief Parent extension-owned wxWidgets UI to a borrowed editor window.
- * 
+ *
  * The extension obtains a temporary native parent pointer with
  * kua::editor_window() and creates a plugin-owned dialog and controls.
  * The editor window remains borrowed and must never be deleted or retained
  * after its owner begins destruction.
- * 
+ *
  * Compile with the wxWidgets headers, compiler configuration and binary
  * runtime exported from the exact KiCad build.
- * 
+ *
  * @see kua::borrowed_wx_window
  * @see KUA_WindowsApi
  */

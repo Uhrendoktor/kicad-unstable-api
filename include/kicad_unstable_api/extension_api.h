@@ -163,7 +163,7 @@
  * @see KUA_HostApi
  * @see KUA_ExtensionApi
  */
- 
+
 /** @defgroup kua_cpp_sdk C++ convenience SDK
  * @brief Small non-owning C++ helpers layered over the C capability ABI.
  * @details The helper API adds type-safe convenience for handles and borrowed
@@ -262,7 +262,7 @@
  * @see KUA_ExtensionApi
  * @see KUA_EditorContext
  */
- 
+
 #ifndef KICAD_UNSTABLE_API_EXTENSION_API_H
 #define KICAD_UNSTABLE_API_EXTENSION_API_H
 

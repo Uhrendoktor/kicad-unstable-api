@@ -15,7 +15,6 @@
  * @example tests/native/test_kua_typed_handles.cpp
  */
 
-
 /**
  * @page kua_typed_handles Typed handle contract
  * @brief Value-only C++ wrappers for the opaque 64-bit tokens in the KUA C ABI.

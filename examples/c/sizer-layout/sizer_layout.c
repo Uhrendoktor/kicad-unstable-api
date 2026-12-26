@@ -2,14 +2,14 @@
  * @page example_c_sizer_layout C11 sizer layout
  *
  * @brief Build a native flex-grid sizer inside an editor-parented panel.
- * 
+ *
  * The extension creates a panel and child controls, attaches them to a
  * wxFlexGridSizer, configures proportions and borders, and triggers layout.
  * It uses opaque KUA handles and native wxSizer ownership.
- * 
+ *
  * Destroying the panel cleans up the attached sizer and its child windows.
  * The editor frame and its root window remain borrowed.
- * 
+ *
  * @see KUA_WindowsApi
  */
 /**

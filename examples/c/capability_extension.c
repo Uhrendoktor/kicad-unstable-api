@@ -2,24 +2,24 @@
  * @page kua_examples Native extension examples
  *
  * @brief Small buildable C11 and C++ projects for the KUA v1 ABI.
- * 
+ *
  * These examples exercise the public capability tables from native modules.
  * They demonstrate editor lifecycle, opaque handles and extension-owned UI.
  * Each project owns its own application state and business logic.
- * 
+ *
  * The C11 samples cover editor queries, selection, view overlays, windows,
  * menus, docking, notebooks, PropertyGrid and GUI-thread dispatch. The C++
  * samples demonstrate direct wxWidgets use and borrowed editor-window access.
- * 
+ *
  * Configure the C11 projects with:
  * @code{.sh}
  * cmake -S examples/c -B build/examples-c -DCMAKE_BUILD_TYPE=Release
  * cmake --build build/examples-c --config Release --parallel
  * @endcode
- * 
+ *
  * Build C++ samples against the exact wxWidgets configuration exported by
  * the KiCad build that will load the extension.
- * 
+ *
  * @see KUA_HostApi
  * @see KUA_ExtensionApi
  * @see kua::borrowed_wx_window
