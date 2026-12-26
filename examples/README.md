@@ -1,3 +1,5 @@
+@page native_extension_examples Native extension examples
+
 # Native extension examples
 
 These projects are buildable examples for the fixed-layout KUA ABI v1. They are intentionally small integration samples, not a complete KiCad plugin framework. Each example owns its plugin behavior and reads or invokes only the KUA capabilities documented for it.
