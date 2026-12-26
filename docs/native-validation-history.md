@@ -1377,3 +1377,37 @@ Current owner-branch divergence against exact main `fed4871` is #195 36/92,
 #201 62/93, #223 1/72, #138 32/180, #145 3/176 and #139 85/180. Root issue
 #3 remains 67/75 checked (8 open); consumer issue #31 remains 33/59 checked
 (26 open).
+
+
+## Non-finite GAL overlay input rejection — PR #336 — 2026-12-26
+
+PR [#336](https://github.com/Uhrendoktor/kicad-unstable-api/pull/336)
+merged as
+[`c05f94199101b507069c90892ae4bc9d308d4a14`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/c05f94199101b507069c90892ae4bc9d308d4a14).
+It adds finite-number guards before overlay lookup for RGBA/width style values,
+line geometry, circle center/radius and rectangle geometry; NaN and ±infinity
+are rejected with `-1` without mutating native overlay state. The live smoke
+tries each non-finite class for every affected parameter and validates
+rejection plus overlay clear/destroy cleanup.
+
+The final-head PR run
+[#51869469087](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869469087)
+reached terminal success on head `f6a9ac3a7046bc8c3b444946df0b20283af58d0c`.
+It passed the platform formatter/KIFACE adapter/ABI/installer matrix and
+Sway, matched the packaged KiCad source and wxWidgets 3.4 runtime metadata,
+compiled both production KIFACE proxies, rejected wxWidgets 3.2-only imports,
+built and linked the live smoke extension, exercised real Eeschema and PCB
+Editor, validated native diagnostics, completed graceful KIFACE shutdown,
+symbolicated the load stack and uploaded artifact `17882093930`. Both editor
+records include `overlay_numeric=1` and `input_ok=1`.
+
+Post-merge main run
+[#51873226866](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51873226866)
+reached terminal success on `c05f941`: Ubuntu, Windows, macOS, Sway and
+merged-branch cleanup passed. The main push workflow skipped its
+exact-source job by workflow condition; the final-head PR run above is the
+accepted live-editor evidence.
+
+The change hardens existing operations; it adds no new native capability
+and changes no root/consumer acceptance checkbox. Root issue #3 remains
+67/75 checked (8 open); consumer issue #31 remains 33/59 checked (26 open).
