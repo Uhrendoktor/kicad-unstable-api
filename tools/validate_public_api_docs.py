@@ -430,6 +430,12 @@ PUBLIC_CALLBACK_TYPEDEFS = {
 PUBLIC_ABI_MACROS = {"KUA_EXTENSION_ABI_V1"}
 PUBLIC_PLUGIN_MACROS = {"KUA_DEFINE_PLUGIN_WITH_INIT", "KUA_DEFINE_PLUGIN"}
 PUBLIC_CONDITIONAL_EXPORT_MACROS = {"KUA_EXTENSION_EXPORT"}
+PUBLIC_CONDITIONAL_EXPORT_REPLACEMENTS = {
+    "KUA_EXTENSION_EXPORT": (
+        "__declspec(dllexport)",
+        '__attribute__((visibility("default")))',
+    ),
+}
 
 
 def _walk_ast(node: c_ast.Node) -> Iterable[c_ast.Node]:
@@ -710,6 +716,14 @@ def _validate_conditional_macro_inventory(
         if not first_replacement or not second_replacement or first_replacement == second_replacement:
             raise ApiDocumentationError(
                 f"{name}: expected two non-empty, distinct platform replacement values"
+            )
+
+        expected_replacements = PUBLIC_CONDITIONAL_EXPORT_REPLACEMENTS.get(name)
+        if expected_replacements is None or (
+            first_replacement, second_replacement
+        ) != expected_replacements:
+            raise ApiDocumentationError(
+                f"{name}: Windows and non-Windows replacement values do not match the public export contract"
             )
 
         if first_index < 1 or second_index != first_index + 2:
