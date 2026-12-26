@@ -1,0 +1,111 @@
+name: Plugin developer documentation
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/docs-site.yml"
+      - "README.md"
+      - "docs/**"
+      - "examples/**"
+      - "include/kicad_unstable_api/**"
+      - "tools/validate_public_api_docs.py"
+      - "tools/validate_cpp_sdk_docs.py"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/docs-site.yml"
+      - "README.md"
+      - "docs/**"
+      - "examples/**"
+      - "include/kicad_unstable_api/**"
+      - "tools/validate_public_api_docs.py"
+      - "tools/validate_cpp_sdk_docs.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-developer-docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Generate and validate Doxygen site
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install documentation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends doxygen graphviz
+          python -m pip install pycparser
+          doxygen --version
+          dot -V
+
+      - name: Check out pinned Doxygen Awesome theme
+        env:
+          THEME_COMMIT: 46483f1e5a70ffb9ecd3b82d0a1cd1b24edf13da
+        run: |
+          mkdir -p build/doxygen-awesome
+          git -C build/doxygen-awesome init
+          git -C build/doxygen-awesome remote add origin https://github.com/jothepro/doxygen-awesome-css.git
+          git -C build/doxygen-awesome fetch --depth 1 origin "$THEME_COMMIT"
+          git -C build/doxygen-awesome checkout --detach FETCH_HEAD
+
+      - name: Validate source documentation contracts
+        run: |
+          python tools/validate_public_api_docs.py
+          PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
+
+      - name: Generate styled HTML documentation
+        shell: bash
+        run: |
+          if ! doxygen docs/Doxyfile; then
+            cat build/docs/doxygen-warnings.log || true
+            exit 1
+          fi
+
+      - name: Verify generated developer site
+        run: |
+          test -s build/docs/html/index.html
+          test -s build/docs/html/files.html
+          test -s build/docs/html/extension__api_8h.html
+          test -s build/docs/html/plugin__metadata_8h.html
+          test -s build/docs/html/kua_8hpp.html
+          test -s build/docs/html/typed__handles_8hpp.html
+          test -s build/docs/html/window__client_8hpp.html
+          test -s build/docs/html/menu__client_8hpp.html
+          test -s build/docs/html/aui__client_8hpp.html
+          test -s build/docs/html/gui__callback__adapter_8hpp.html
+          test -s build/docs/html/doxygen-awesome.css
+          test -s build/docs/html/search/searchdata.js
+          grep -R -q "Developing a KUA native extension" build/docs/html
+          grep -q "KUA_HostApi" build/docs/html/extension__api_8h.html
+          grep -q "borrowed_wx_window" build/docs/html/kua_8hpp.html
+          grep -q "window_handle" build/docs/html/typed__handles_8hpp.html
+          grep -q "window_client" build/docs/html/window__client_8hpp.html
+          grep -q "menu_client" build/docs/html/menu__client_8hpp.html
+          grep -q "aui_client" build/docs/html/aui__client_8hpp.html
+          grep -q "gui_callback_adapter" build/docs/html/gui__callback__adapter_8hpp.html
+          if test -s build/docs/doxygen-warnings.log; then
+            cat build/docs/doxygen-warnings.log
+            exit 1
+          fi
+
+      - name: Upload generated developer documentation
+        uses: actions/upload-artifact@v4
+        with:
+          name: kua-plugin-developer-docs
+          path: build/docs/html/
+          if-no-files-found: error
+          retention-days: 14

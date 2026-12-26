@@ -62,7 +62,7 @@ KUA_DEFINE_PLUGIN(on_editor_window_created, 0, 0);
 and exported `KUA_GetExtension` entry point. Use
 `KUA_DEFINE_PLUGIN_WITH_INIT(initialize, on_editor_window_created, 0, 0)`
 when initialization must inspect or retain the host function table. The full
-native API example is in [Developing a KUA native extension](README.md).
+native API example is in [Developing a KUA native extension](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/api/README.md).
 
 ### 4. Build with the CMake helper
 
@@ -297,5 +297,5 @@ print("KUA version:", state["version"] if state["installed"] else "not installed
   experimental integration.
 
 For the complete C ABI, threading, handle-lifetime and native UI contracts,
-see [Developing a KUA native extension](README.md) and the
+see [Developing a KUA native extension](https://github.com/Uhrendoktor/kicad-unstable-api/blob/main/docs/api/README.md) and the
 [host API reference](reference.md).
