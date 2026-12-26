@@ -19,12 +19,13 @@ from tools.validate_cpp_selection_lifecycle import (
 
 
 def event(name: str, editor_kind: int, frame: int, token: int, *, count: int = -1,
-          callbacks: int = 0, after: int = 0, unsubscribed: int = 0, result: int = 1) -> str:
+          callbacks: int = 0, after: int = 0, unsubscribed: int = 0, result: int = 1,
+          host_revoked: int = 0) -> str:
     return (
         "[kicad-unstable-api:1] KUA_CPP_SELECTION|"
         f"event={name}|editor_kind={editor_kind}|frame={frame}|observer_token={token}|"
         f"selection_count={count}|callbacks={callbacks}|callbacks_after_unsubscribe={after}|"
-        f"unsubscribed={unsubscribed}|result={result}"
+        f"unsubscribed={unsubscribed}|result={result}|host_revoked={host_revoked}"
     )
 
 
@@ -61,11 +62,21 @@ class CppSelectionLifecycleValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(SelectionLifecycleValidationError, "was not loaded"):
             validate_editor_process_log("eeschema", 1, "KiCad started without the C++ RAII extension.")
 
-    def test_rejects_missing_selection_callback(self) -> None:
-        log = valid_process_log(1).replace(
-            event("callback", 1, 1001, 2001, count=2, callbacks=1) + "\n", ""
-        )
-        with self.assertRaisesRegex(SelectionLifecycleValidationError, "callback"):
+    def test_accepts_host_revoked_subscription_when_no_callback_was_delivered(self) -> None:
+        log = "\n".join((
+            event("initialized", 1, 0, 0),
+            event("subscribed", 1, 1001, 2001),
+            event("shutdown", 1, 1001, 2001, callbacks=0, unsubscribed=1, host_revoked=1),
+        ))
+        validate_editor_process_log("eeschema", 1, log)
+
+    def test_rejects_no_callback_shutdown_without_host_revocation(self) -> None:
+        log = "\n".join((
+            event("initialized", 1, 0, 0),
+            event("subscribed", 1, 1001, 2001),
+            event("shutdown", 1, 1001, 2001, callbacks=0, unsubscribed=0, result=0),
+        ))
+        with self.assertRaisesRegex(SelectionLifecycleValidationError, "did not prove that the host revoked"):
             validate_editor_process_log("eeschema", 1, log)
 
     def test_rejects_failed_unsubscription(self) -> None:
