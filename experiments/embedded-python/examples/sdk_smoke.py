@@ -56,7 +56,12 @@ def _normalize_type_text(value):
     result = result.replace("kua.", "").replace("std::string", "str")
     result = result.replace("std::int32_t", "int").replace("std::uint32_t", "int")
     result = result.replace("std::uint64_t", "int").replace("std::size_t", "int")
-    return "".join(result.split())
+    result = "".join(result.split())
+    # pybind11 advertises the integer caster's accepted Python protocols;
+    # the generated public stub intentionally exposes the value type as int.
+    if result == "SupportsInt|SupportsIndex":
+        return "int"
+    return result
 
 
 def _split_top_level(value, separator=","):
