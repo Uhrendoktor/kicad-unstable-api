@@ -1,3 +1,16 @@
+/**
+ * @page example_c_menu_popup_replace C11 menu replacement and popup
+ *
+ * @brief Exercise menu-bar replacement, native menu ownership and popup.
+ * 
+ * The extension creates a KUA-owned menu, installs it in an editor menu bar,
+ * binds commands, updates labels and state, then opens a detached popup.
+ * It demonstrates replacement and restoration without deleting KiCad-owned
+ * menus or retaining native menu pointers.
+ * 
+ * @see KUA_MenusApi
+ * @see KUA_HostApi::menus
+ */
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stdint.h>
