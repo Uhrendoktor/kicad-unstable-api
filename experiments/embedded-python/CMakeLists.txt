@@ -65,6 +65,7 @@ add_executable(kua_subinterpreter_probe
 )
 target_include_directories(kua_subinterpreter_probe PRIVATE
     "${KUA_SOURCE_ROOT}/src"
+    "${KUA_SOURCE_ROOT}/include"
     include
 )
 target_link_libraries(kua_subinterpreter_probe PRIVATE pybind11::embed Threads::Threads)
