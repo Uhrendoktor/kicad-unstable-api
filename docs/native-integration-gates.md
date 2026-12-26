@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `573f04083617dce8dc5f53e993e08de2d31fa925` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `d71ac949b2cff3bf880b98fb40603ba8aba17f42` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `573f04083617dce8dc5f53e993e08de2d31fa925` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `d71ac949b2cff3bf880b98fb40603ba8aba17f42` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -33,16 +33,16 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 
 ## Active narrow implementation slices
 
-**Audit starting point:** main `573f04083617dce8dc5f53e993e08de2d31fa925` (2026-12-26). Every open-PR result below is head-specific; successful checks on an older head do not validate a stale or subsequently changed branch. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
+**Audit starting point:** main `d71ac949b2cff3bf880b98fb40603ba8aba17f42` (2026-12-26). Every open-PR result below is head-specific; successful checks on an older head do not validate a stale or subsequently changed branch. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
 
 | PR | Current head / original merge base | State and remaining gate |
 |---|---|---|
-| [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | `d285b31f230a4f0e730b853993e284aa7a1d38e3` / `00acabd609f4c4f72eee8698df0c6c528fe519b0`; **36 ahead / 106 behind** main | Owns `.github/workflows/native-loader.yml`, `tools/smoke_real_kicad.py`, shared diagnostics and live runner. Exact-source success [#51805407024](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51805407024) applies to this old head only. Rebase to current main and rerun full matrix plus final-head Eeschema/PCB lifecycle smoke. #195 must stage the RAII module/manifest and deterministic observer stimulus for #223; no other PR should change its shared runner. |
-| [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | `a3b2e75263ab48a47c8396c10b83fb0f7e3e7bcb` / `ccf1ee3d33f2d243a24fe7191016b3b059752ca3`; **62 ahead / 107 behind** main | Current replacement for #139 but not merge-ready. Before rebase, add the short-name output-buffer sentinel and explicit zero-result/no-write wording to function Doxygen and canonical reference. Then preserve the append-only Editor ABI order, synchronize and rerun full platform plus exact-source Eeschema/PCB validation on the final head. Its old exact-source run [#51806366166](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51806366166) is historical evidence only. Preserve the merged C11 Symbol Editor catalogue entry. |
-| [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | `a3286ddff964cc6b38dfd60d5ad9db5641f15223` / `29b44c05e240b7bbf1e9ef018472b75b2a79ddcf`; **1 ahead / 86 behind** main | Exact-source run [#51827820356](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51827820356) passed production proxies and generic Eeschema/PCB smoke on this old head. The inspected artifact stages only the generic smoke extension; it contains no RAII module/manifest or RAII callback/self-unsubscribe records. Requires #195-owned live module staging, deterministic selection stimulus, correlated lifecycle validation, rebase and final-head rerun. |
-| [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | `9bd92692a5dbe1fba672ec2f4ebd18a40740a5f0` / `85c41bf2a57a4662257af49d4d41fe06deb3f882`; **32 ahead / 194 behind** main | Downstream of #201's three net-class Editor callbacks. Current review requires the full-path resolver for non-active sheet identities (or an explicitly narrower active-sheet-only contract) and live parity checks for Reference/Description on both placed-item kinds, or narrower supported-field documentation. No current-head acceptance exists. |
-| [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | `acc743caa597961d69152a6e9bf7c6514bd467d4` / `2e9a43632cc4e392f2b278e1f51e99466f416e26`; **3 ahead / 190 behind** main | Downstream of #201 then #138. Port the protobuf include/type to `api/internal` / `kiapi::internal::HighlightNets`, repair prior paired-smoke/format blockers, then prove bidirectional highlight/clear on the final head. Its result contract must report dispatch/request success only: standalone IPC checks the outer envelope, while KIWAY delivery has no receiver acknowledgement. No current-head validation exists. |
-| [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | `0e502fd07b4099e1690eafeb7af5446943d08a4e` / `85c41bf2a57a4662257af49d4d41fe06deb3f882`; **85 ahead / 194 behind** main | Superseded duplicate of #201 and still open in GitHub; do not merge. The owner should close it after #201 is accepted as its replacement. |
+| [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | `d285b31f230a4f0e730b853993e284aa7a1d38e3` / `00acabd609f4c4f72eee8698df0c6c528fe519b0`; **36 ahead / 109 behind** main | Owns `.github/workflows/native-loader.yml`, `tools/smoke_real_kicad.py`, shared diagnostics and live runner. Exact-source success [#51805407024](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51805407024) applies to this old head only. Rebase to current main and rerun full matrix plus final-head Eeschema/PCB lifecycle smoke. #195 must stage the RAII module/manifest and deterministic observer stimulus for #223; no other PR should change its shared runner. |
+| [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | `a3b2e75263ab48a47c8396c10b83fb0f7e3e7bcb` / `ccf1ee3d33f2d243a24fe7191016b3b059752ca3`; **62 ahead / 110 behind** main | Current replacement for #139 but not merge-ready. Before rebase, add the short-name output-buffer sentinel and explicit zero-result/no-write wording to function Doxygen and canonical reference. Then preserve the append-only Editor ABI order, synchronize and rerun full platform plus exact-source Eeschema/PCB validation on the final head. Its old exact-source run [#51806366166](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51806366166) is historical evidence only. Preserve the merged C11 Symbol Editor catalogue entry. |
+| [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | `a3286ddff964cc6b38dfd60d5ad9db5641f15223` / `29b44c05e240b7bbf1e9ef018472b75b2a79ddcf`; **1 ahead / 89 behind** main | Exact-source run [#51827820356](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51827820356) passed production proxies and generic Eeschema/PCB smoke on this old head. The inspected artifact stages only the generic smoke extension; it contains no RAII module/manifest or RAII callback/self-unsubscribe records. Requires #195-owned live module staging, deterministic selection stimulus, correlated lifecycle validation, rebase and final-head rerun. |
+| [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | `9bd92692a5dbe1fba672ec2f4ebd18a40740a5f0` / `85c41bf2a57a4662257af49d4d41fe06deb3f882`; **32 ahead / 197 behind** main | Downstream of #201's three net-class Editor callbacks. Current review requires the full-path resolver for non-active sheet identities (or an explicitly narrower active-sheet-only contract) and live parity checks for Reference/Description on both placed-item kinds, or narrower supported-field documentation. No current-head acceptance exists. |
+| [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | `acc743caa597961d69152a6e9bf7c6514bd467d4` / `2e9a43632cc4e392f2b278e1f51e99466f416e26`; **3 ahead / 193 behind** main | Downstream of #201 then #138. Port the protobuf include/type to `api/internal` / `kiapi::internal::HighlightNets`, repair prior paired-smoke/format blockers, then prove bidirectional highlight/clear on the final head. Its result contract must report dispatch/request success only: standalone IPC checks the outer envelope, while KIWAY delivery has no receiver acknowledgement. No current-head validation exists. |
+| [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | `0e502fd07b4099e1690eafeb7af5446943d08a4e` / `85c41bf2a57a4662257af49d4d41fe06deb3f882`; **85 ahead / 197 behind** main | Superseded duplicate of #201 and still open in GitHub; do not merge. The owner should close it after #201 is accepted as its replacement. |
 
 **Integration order:** #195 retains shared runner ownership. #201's contract repair and acceptance precede #138's built-in-field append, which precedes #145's cross-probe append. #223's live module proof is sequenced through #195. #139 is not a competing merge path.
 
@@ -617,7 +617,7 @@ upstream source audit pin remains KiCad master
   capability or root/consumer acceptance checkbox.
 
 
-## Current mainline continuation — main 573f040 (2026-12-26)
+## Historical mainline continuation — main 573f040 (2026-12-26; superseded by PR #364)
 
 This index is refreshed against exact main
 `573f04083617dce8dc5f53e993e08de2d31fa925`. The accepted production KiCad pin remains
@@ -662,3 +662,58 @@ source audit is `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   remains 33/59 checked (26 open); SDK issue #117 remains 14/35 checked
   (21 open). PR #360 is source-documentation only; no KUA capability or
   root/consumer acceptance checkbox changed.
+
+
+## Current mainline continuation — main d71ac94 (2026-12-26)
+
+This index is refreshed against exact main
+`d71ac949b2cff3bf880b98fb40603ba8aba17f42`. The accepted production KiCad pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`; the latest upstream master
+source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+
+- [PR #362](https://github.com/Uhrendoktor/kicad-unstable-api/pull/362)
+  merged as `0a2c129`, replacing the GUI-dispatch source-inspection guard
+  with a compiled CTest that executes the real `gui_dispatch.c` callbacks.
+  It checks queued-not-inline delivery, pending-state protection, normal
+  completion, rejected queue handling and safe callback suppression after
+  shutdown. Final-head run
+  [#51919382374](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51919382374)
+  and post-merge run
+  [#51919602930](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51919602930)
+  passed Ubuntu, Windows, macOS and Sway.
+- [PR #363](https://github.com/Uhrendoktor/kicad-unstable-api/pull/363)
+  merged as `d71ac94`, replacing menu-popup source-order checks with a
+  compiled CTest that executes the real `menu_popup_replace.c` callbacks.
+  It checks reset deferral during a nested popup, ordered menu cleanup,
+  frame destruction during popup without post-return UI calls, and rejected
+  deferred-post fallback. Final-head run
+  [#51919862540](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51919862540)
+  and post-merge run
+  [#51920059720](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51920059720)
+  passed Ubuntu, Windows, macOS and Sway.
+- PR #353/#354/#356 remain the merged public API inventory and four other C
+  sample lifecycle replacements. Together with #362/#363, the GUI-dispatch
+  and menu-popup gaps in owner PR #346 are also replaced on main.
+- [PR #346](https://github.com/Uhrendoktor/kicad-unstable-api/pull/346)
+  remains open and owner-controlled at head
+  `e305262eb5568a5f6a24543c0fb0e33f08f68403`, still based on `7219d9c`.
+  Remaining deleted checks include menu ownership/append-insert semantics,
+  Symbol Editor, graphics/canvas-input event contracts, C++ selection/window
+  and wxWidgets example checks, and schematic fixture assertions. These
+  still require retention, behavioral replacement or documented rationale.
+- Current owner-controlled implementation-branch divergence against exact
+  main `d71ac949b2cff3bf880b98fb40603ba8aba17f42` is:
+
+  | PR | Ahead / behind | Current disposition |
+  |---|---:|---|
+  | [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 109** | Owns the shared loader/runner; final-head lifecycle and #223 live-module proof remain. |
+  | [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 110** | Net-class snapshots; short-buffer no-write sentinel and final-head acceptance remain. |
+  | [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 89** | Live module/manifest, deterministic callback and self-unsubscribe proof remain sequenced through #195. |
+  | [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 197** | Downstream of #201; full-path/field parity and current-head acceptance remain. |
+  | [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 193** | Downstream of #201 then #138; protobuf namespace port, paired smoke/format repairs and final-head acceptance remain. |
+  | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 197** | Superseded duplicate of #201; do not merge. |
+
+- Root issue #3 remains 67/75 checked (8 open); consumer issue #31
+  remains 33/59 checked (26 open); SDK issue #117 remains 14/35 checked
+  (21 open). PR #362/#363 add regression coverage only; they change no KUA
+  capability or root/consumer acceptance checkbox.
