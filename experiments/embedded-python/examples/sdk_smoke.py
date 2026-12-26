@@ -450,6 +450,134 @@ def sdk_aui_thread_guard():
     )
 
 
+def sdk_menu_operations():
+    global _menu_bar_snapshot, _menu_snapshot
+    client = kua.host.menus()
+    empty_bar = kua.MenuBarHandle()
+    empty_menu = kua.MenuHandle()
+    if (
+        empty_bar.value() != 0
+        or empty_bar.is_nonzero()
+        or empty_menu.value() != 0
+        or empty_menu.is_nonzero()
+        or client.menu_bar_count(empty_bar).has_value
+        or client.item_count(empty_menu).has_value
+    ):
+        raise AssertionError("empty menu handles must remain invalid zero-valued sentinels")
+
+    bar_result = client.menu_bar_for(kua.current_editor.window())
+    if not client.available() or not bar_result.has_menu_bar:
+        raise AssertionError("native menu-bar lookup failed for the current editor")
+    _menu_bar_snapshot = bar_result.menu_bar
+
+    copied_bar = kua.MenuBarHandle(bar_result.menu_bar)
+    try:
+        kua.MenuBarHandle(8101)
+        numeric_bar_constructor_rejected = False
+    except TypeError:
+        numeric_bar_constructor_rejected = True
+
+    bar_count = client.menu_bar_count(bar_result.menu_bar)
+    if not bar_count.has_value:
+        raise AssertionError("native menu-bar count query failed")
+
+    if kua.current_editor.kind() == kua.EditorKind.PCB:
+        if bar_count.count != 0:
+            raise AssertionError("PCB fixture should expose a valid empty menu bar")
+        missing_menu = client.menu_at(bar_result.menu_bar, 0)
+        missing_title = client.menu_bar_title(bar_result.menu_bar, 0)
+        if missing_menu.has_menu or missing_title.has_text:
+            raise AssertionError("empty menu bar unexpectedly returned a menu or title")
+        _menu_snapshot = None
+        return (
+            copied_bar.value() == bar_result.menu_bar.value()
+            and numeric_bar_constructor_rejected
+            and client.menu_bar_count(bar_result.menu_bar).has_value
+        )
+
+    if bar_count.count != 2:
+        raise AssertionError("schematic fixture should expose File and Edit menus")
+    file_menu = client.menu_at(bar_result.menu_bar, 0)
+    edit_menu = client.menu_at(bar_result.menu_bar, 1)
+    missing_menu = client.menu_at(bar_result.menu_bar, 99)
+    file_title = client.menu_bar_title(bar_result.menu_bar, 0)
+    edit_title = client.menu_bar_title(bar_result.menu_bar, 1)
+    if (
+        not file_menu.has_menu
+        or not edit_menu.has_menu
+        or missing_menu.has_menu
+        or not file_title.has_text
+        or file_title.text != "File"
+        or not edit_title.has_text
+        or edit_title.text != "Edit"
+    ):
+        raise AssertionError("menu-bar attached-menu or copied-title queries returned invalid data")
+
+    copied_menu = kua.MenuHandle(file_menu.menu)
+    try:
+        kua.MenuHandle(8110)
+        numeric_menu_constructor_rejected = False
+    except TypeError:
+        numeric_menu_constructor_rejected = True
+    _menu_snapshot = file_menu.menu
+
+    file_count = client.item_count(file_menu.menu)
+    edit_count = client.item_count(edit_menu.menu)
+    open_label = client.item_label(file_menu.menu, 42)
+    save_label = client.item_label(file_menu.menu, 43)
+    missing_label = client.item_label(file_menu.menu, 99)
+    open_enabled = client.item_enabled(file_menu.menu, 42)
+    save_enabled = client.item_enabled(file_menu.menu, 43)
+    open_checked = client.item_checked(file_menu.menu, 42)
+    save_checked = client.item_checked(file_menu.menu, 43)
+    missing_enabled = client.item_enabled(file_menu.menu, 99)
+    if (
+        not file_count.has_value
+        or file_count.count != 3
+        or not edit_count.has_value
+        or edit_count.count != 0
+        or not open_label.has_text
+        or open_label.text != "Open"
+        or not save_label.has_text
+        or save_label.text != "Save"
+        or missing_label.has_text
+        or not open_enabled.has_value
+        or not open_enabled.value
+        or not save_enabled.has_value
+        or save_enabled.value
+        or not open_checked.has_value
+        or open_checked.value
+        or not save_checked.has_value
+        or not save_checked.value
+        or missing_enabled.has_value
+    ):
+        raise AssertionError("read-only menu item count, label or enabled/checked snapshot was invalid")
+
+    return (
+        copied_bar.value() == bar_result.menu_bar.value()
+        and copied_menu.value() == file_menu.menu.value()
+        and numeric_bar_constructor_rejected
+        and numeric_menu_constructor_rejected
+    )
+
+
+_menu_bar_snapshot = None
+_menu_snapshot = None
+
+
+def sdk_menu_thread_guard():
+    client = kua.host.menus()
+    return (
+        client.available()
+        and _menu_bar_snapshot is not None
+        and not client.menu_bar_count(_menu_bar_snapshot).has_value
+        and (
+            _menu_snapshot is None
+            or not client.item_count(_menu_snapshot).has_value
+        )
+    )
+
+
 def sdk_window_operations():
     client = kua.host.window()
     empty_handle = kua.WindowHandle()

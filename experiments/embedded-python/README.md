@@ -90,6 +90,17 @@ if manager.has_manager:
             pane = aui.pane_window(manager.manager, index)
             if pane.has_window:
                 print("Managed pane", pane.window.value())
+
+menus = kua.host.menus()
+menu_bar = menus.menu_bar_for(context.window())
+if menu_bar.has_menu_bar:
+    count = menus.menu_bar_count(menu_bar.menu_bar)
+    if count.has_value:
+        for index in range(count.count):
+            title = menus.menu_bar_title(menu_bar.menu_bar, index)
+            menu = menus.menu_at(menu_bar.menu_bar, index)
+            if title.has_text and menu.has_menu:
+                print("Native menu", title.text, menus.item_count(menu.menu).count)
 ```
 
 `EditorContext` and `WindowHandle` are copied value wrappers. A handle is an
@@ -117,6 +128,17 @@ distinguishes an unavailable/error response from a valid count of zero. Pane
 indices are snapshots and must be queried again after layout changes. The
 current Python facade does not expose AUI mutation, perspective persistence or
 event callbacks.
+
+`kua.host.menus()` exposes read-only queries over the existing KUA Menus
+capability: `menu_bar_for(frame)`, `menu_bar_count(menu_bar)`,
+`menu_at(menu_bar, index)`, `menu_bar_title(menu_bar, index)`,
+`item_count(menu)`, `item_label(menu, command_id)`, `item_enabled(menu, command_id)`
+and `item_checked(menu, command_id)`. Menu-bar and menu values are borrowed,
+editor-scoped opaque tokens; they are not wxMenuBar/wxMenu pointers or ownership.
+Count results distinguish an unavailable/error result from a valid count of
+zero. Text is copied into owned Python strings using a bounded 512-byte buffer,
+so unusually long UTF-8 titles/labels may be truncated. Menu mutation, popup
+loops, and command callback binding are not exposed in this slice.
 
 Return semantics are intentionally preserved:
 
