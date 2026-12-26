@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `2ca854d6f25c0546a7297b14fe34eb3dc9056d4e` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `537eb775b0d19167f5b1b17b2f39e5f574c261df` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `2ca854d6f25c0546a7297b14fe34eb3dc9056d4e` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `537eb775b0d19167f5b1b17b2f39e5f574c261df` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -1576,7 +1576,7 @@ index update.
 These owner-controlled feature branches and the shared
 `.github/workflows/native-loader.yml` were not modified by this update.
 
-## Current mainline continuation — main 2ca854d (2026-12-26)
+## Previous mainline continuation — main 2ca854d (2026-12-26)
 
 This index reflects exact main
 `2ca854d6f25c0546a7297b14fe34eb3dc9056d4e`. PR #413 merged as
@@ -1611,3 +1611,86 @@ source-mirror master remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   only; no native API, capability, ABI/runtime behavior or accepted
   checklist item changed. Owner-controlled implementation branches and
   `.github/workflows/native-loader.yml` remain untouched.
+
+
+## Current mainline continuation — main 537eb775 (2026-12-26)
+
+This index is refreshed against exact main
+`537eb775b0d19167f5b1b17b2f39e5f574c261df`. The accepted production KiCad
+source pin remains `984d9ebb915cfca766b15527c391174a8afaab23`; KiCad
+source-mirror master remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+The current native integration gates and their required upstream service
+contracts are unchanged.
+
+- [PR #416](https://github.com/Uhrendoktor/kicad-unstable-api/pull/416)
+  merged as `e72f829`. It extends UTF-8 output-writer regression coverage
+  with three-byte scalar truncation and positive-fit cases for both writers.
+  Exact-head run
+  [#51941957816](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51941957816)
+  and post-merge run
+  [#51941949576](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51941949576)
+  passed. The change is test coverage only; the production truncation
+  correction remains the earlier merged #407.
+- [PR #417](https://github.com/Uhrendoktor/kicad-unstable-api/pull/417)
+  merged as this main commit. It removes hand-built CMake JSON serializers
+  from the wx build-config probe and consumer fixture: CMake exports typed
+  `KUA_PROBE_*` cache values and Python's standard-library `json` module
+  emits the JSON documents. The cache helper keeps strict compiler/source
+  checks for real KiCad build caches while allowing metadata-only synthetic
+  fixtures to use parser-only mode. Final-head run
+  [#51942620255](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51942620255)
+  passed Ubuntu, Windows, macOS and Sway. Descendant-main run
+  [#51942881787](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51942881787)
+  is terminal success on this exact main: Ubuntu, Windows, macOS, Sway and
+  merged-branch cleanup passed. Exact-source live-editor and standalone
+  changed-C/C++ formatting jobs were skipped by their path conditions.
+  This is build-tool simplification, not a KUA runtime or capability change.
+- [PR #418](https://github.com/Uhrendoktor/kicad-unstable-api/pull/418)
+  remains open at head `4004743`, currently **7 commits ahead / 3 behind**
+  exact main. Its CommonMark link-parser exact-head run
+  [#51942187028](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51942187028)
+  passed Ubuntu, Windows, macOS and Sway. The diff also changes
+  `.github/workflows/native-loader.yml`, which PR #195 owns for the live
+  runner; the requested owner handoff/approval is not recorded. Do not merge
+  until that shared-workflow ownership boundary is resolved and the PR is
+  synchronized to current main.
+- [PR #419](https://github.com/Uhrendoktor/kicad-unstable-api/pull/419)
+  remains open at head `87aa273`, currently **3 commits ahead / 1 behind**
+  exact main. It introduces a separate Sphinx plugin-author site and does
+  not modify the native-loader workflow or public ABI. Its docs build
+  [#51942747614](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51942747614)
+  fails strict Sphinx due to missing extra paths, invalid/duplicate C
+  declarations, and unresolved MyST source references. Its push matrix
+  [#51942747561](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51942747561)
+  fails the same three generated-`.rst` link checks on Ubuntu, macOS and
+  Windows; these are Python documentation-link assertions, not installer
+  transaction failures. The validation findings are recorded in PR comment
+  [#8092201976](https://github.com/Uhrendoktor/kicad-unstable-api/pull/419#issuecomment-8092201976).
+  The branch remains owner-controlled and was not modified here.
+
+### Current implementation handoffs
+
+The owner-controlled feature branches remain separate from this index and
+from the helper/documentation work above. Their exact divergence against
+main `537eb775b0d19167f5b1b17b2f39e5f574c261df` is:
+
+| PR | Ahead / behind | Current disposition |
+|---|---:|---|
+| [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 155** | Owns the shared loader/live runner. Tested child/editor-parent lifecycle evidence exists; hidden fallback `probe_parent` cleanup remains an owner repair. |
+| [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 156** | Short-buffer before/after sentinel and matching zero-result/no-write Doxygen/reference guarantee remain. |
+| [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 135** | Dedicated module/manifest, deterministic callback/self-unsubscribe, host-revoked shutdown diagnostics and supported close-veto recovery remain unresolved. |
+| [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 243** | Downstream of #201; active-sheet path limit and Reference/Description readback parity remain. |
+| [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 239** | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
+| [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 243** | Superseded duplicate of #201; do not merge. |
+
+Root issue #3 remains 67/75 checked (8 open), consumer issue #31 remains
+33/59 checked (26 open), and SDK issue #117 remains 15/35 checked
+(20 open). PRs #416/#417 add test coverage or build-tool simplification;
+PRs #418/#419 remain unmerged tooling/documentation work. None of these
+changes supplies the remaining KiCad-owned editor hooks, full live-editor
+acceptance, cross-platform production proxy proof or the outstanding SDK
+semantic contracts. No root/consumer/SDK capability checkbox is changed
+by this index update.
+
+These owner-controlled feature branches and the shared
+`.github/workflows/native-loader.yml` were not modified by this update.
