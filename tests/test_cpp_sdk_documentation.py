@@ -1,0 +1,67 @@
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+from tools.validate_public_api_docs import ApiDocumentationError
+from tools.validate_cpp_sdk_docs import (
+    validate_cpp_sdk_docs,
+    validate_cpp_sdk_source,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+HEADER = ROOT / "include" / "kicad_unstable_api" / "kua.hpp"
+
+
+class CppSdkDocumentationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.source = HEADER.read_text(encoding="utf-8")
+
+    def test_every_public_cpp_sdk_declaration_has_a_complete_doc_contract(self) -> None:
+        self.assertEqual(
+            validate_cpp_sdk_docs(ROOT),
+            {"classes": 1, "public_callables": 5},
+        )
+
+    def test_missing_parameter_description_is_rejected(self) -> None:
+        source = self.source.replace(
+            "* @param window_handle Live KUA window handle representing a native",
+            "* @param window_handle",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "descriptions are empty"):
+            validate_cpp_sdk_source(source, ROOT)
+
+    def test_missing_return_description_is_rejected(self) -> None:
+        source = self.source.replace(
+            "* @return The opaque editor-scoped KUA window token, or zero when empty.",
+            "* @result The opaque editor-scoped KUA window token, or zero when empty.",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "expected one non-empty @return"):
+            validate_cpp_sdk_source(source, ROOT)
+
+    def test_undocumented_public_callable_cannot_be_added_silently(self) -> None:
+        source = self.source.replace(
+            "  private:",
+            "    [[nodiscard]] bool ready() const noexcept { return true; }\n\n  private:",
+            1,
+        )
+        with self.assertRaisesRegex(
+            ApiDocumentationError,
+            "Unexpected public C\\+\\+ SDK callable declaration: ready",
+        ):
+            validate_cpp_sdk_source(source, ROOT)
+
+    def test_public_callable_signature_is_part_of_the_inventory(self) -> None:
+        source = self.source.replace(
+            "std::uint64_t handle() const noexcept",
+            "std::uintptr_t handle() const noexcept",
+            1,
+        )
+        with self.assertRaisesRegex(ApiDocumentationError, "return type"):
+            validate_cpp_sdk_source(source, ROOT)
+
+
+if __name__ == "__main__":
+    unittest.main()
