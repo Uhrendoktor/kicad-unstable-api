@@ -177,7 +177,7 @@ std::int32_t fake_get_item_label(std::uint64_t menu, std::int32_t id, char* buff
     const std::uint32_t copied = capacity - 1 < length ? capacity - 1 : length;
     std::memcpy(buffer, label, copied);
     buffer[copied] = '\0';
-    return fail_check(1);
+    return 1;
 }
 
 std::int32_t fake_append_separator(std::uint64_t menu)
