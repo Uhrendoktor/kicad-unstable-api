@@ -757,7 +757,7 @@ class ApiDocumentationTests(unittest.TestCase):
                 "integer canvas width/height in screen pixels",
             ),
             "ui_view_get_viewport": (
-                ("KIGFX::VIEW::GetViewport()", "left, top, right and bottom", "world-space IU",
+                ("KIGFX::VIEW::GetViewport()", "left, top, right and bottom", "world-space internal units (IU)",
                  "pairwise distinct", "right >= left", "bottom >= top", "No output is written on",
                  "failure"),
                 ("left == top", "view->GetViewport()", "r < l", "b < t",
@@ -769,7 +769,7 @@ class ApiDocumentationTests(unittest.TestCase):
                  "without asking wxWidgets to erase the background", "does not change view",
                  "GUI thread", "never returns 0"),
                 ("canvas->Refresh(false);", "return 1;"),
-                "call EDA_DRAW_PANEL_GAL::Refresh(false)",
+                "EDA_DRAW_PANEL_GAL::Refresh(false)",
             ),
         }
 
