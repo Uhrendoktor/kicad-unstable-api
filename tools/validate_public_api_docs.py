@@ -624,11 +624,10 @@ def _validate_macro_inventory(header_path: Path, expected: set[str], root: Path)
     offsets = _line_offsets(source)
     found: dict[str, tuple[tuple[str, ...], ParsedDoxygen]] = {}
 
-    # Scan physical directive lines. The macro name and parameter list are
-    # confined to the defining directive; the replacement list may continue.
+    # Scan physical directive lines. Function-like macros have an
+    # immediately adjacent parameter list; object-like macros do not.
     macro_pattern = re.compile(
-        r"^[ \t]*#[ \t]*define[ \t]+(?P<name>[A-Za-z_][A-Za-z0-9_]*)"
-        r"[ \t]*\((?P<parameters>[^)]*)\)"
+        r"^[ \t]*#[ \t]*define[ \t]+(?P<name>[A-Za-z_][A-Za-z0-9_]*)(?P<parameters>\([^)]*\))?"
     )
     for line_number, line_text in enumerate(source.splitlines(), start=1):
         match = macro_pattern.match(line_text)
