@@ -111,6 +111,8 @@ class AuiClientDocumentationTests(unittest.TestCase):
         for declaration, (member, parameters) in methods.items():
             comment = self._doxygen_comment_before(source, declaration)
             self.assertIn("@param manager ", comment)
+            if "pane_info" in declaration:
+                self.assertIn("@param window ", comment)
             self.assertIn("@return", comment)
             self.assertIn(f"@see KUA_DockingApi::{member}", comment)
             for parameter in parameters:
