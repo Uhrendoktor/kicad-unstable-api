@@ -94,6 +94,29 @@ jobs:
       - name: Test installer transaction
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
+  # Validate the public API documentation from generated XML, independently of
+  # implementation/header text scraping and the platform adapter test matrix.
+  public-api-doxygen:
+    name: Generated public API documentation contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Doxygen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends doxygen
+      - name: Generate XML and validate public API contracts
+        run: python tools/check_public_api_doxygen_xml.py
+      - name: Upload generated documentation diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-api-doxygen-diagnostics
+          path: build/public-api-doxygen/
+          if-no-files-found: warn
+          retention-days: 7
+
   # The default inner loop above is capped at five minutes and never builds KiCad.
   # Full editor smoke uses the official KiCad nightly binary package built from
   # the exact pinned source commit. Only KUA's proxies and smoke fixture compile.
