@@ -70,6 +70,8 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
         self.assertIn("there is no cancellation token", page)
         self.assertIn("does not copy, own or cancel extension user_data", page)
         self.assertIn("@see KUA_DispatchApi", page)
+        self.assertIn("@see kua::dispatch_client", page)
+        self.assertIn("@see kua::dispatch_result", page)
 
 
 if __name__ == "__main__":
