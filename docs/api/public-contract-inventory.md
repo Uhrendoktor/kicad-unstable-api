@@ -10,6 +10,7 @@ Run the validator from the repository root:
 ```sh
 python tools/validate_public_api_docs.py
 python -m unittest discover -s tests -p 'test_public_api_contract_docs.py' -v
+python -m unittest discover -s tests -p 'test_cpp_typed_handles_documentation.py' -v
 ```
 
 The validator parses the public C header with a C grammar and walks the eight
@@ -42,6 +43,16 @@ preceding Doxygen briefs, complete parameter/return tags, and canonical example
 paths. The tests also prove that a new public callable or a signature/documentation
 regression fails the audit. This narrow C++ inventory does not establish semantic
 depth for every contract or validate live-editor behavior.
+
+The public C++ opaque-handle facade in `include/kicad_unstable_api/typed_handles.hpp`
+has a separate declaration inventory in `tools/validate_cpp_typed_handles_docs.py`,
+exercised by `tests/test_cpp_typed_handles_documentation.py`. It checks the
+`opaque_handle<Tag>` class, all handle aliases and private-domain tag declarations,
+the invalid-value constant, public constructor/accessor/comparison signatures,
+their immediately preceding Doxygen parameter/return contracts, and references to
+the canonical contract document and test. This is a declaration/documentation
+audit only: it does not validate host token liveness, native resource ownership,
+or live-editor invalidation behavior.
 
 This is a structured declaration/documentation audit, not a test of private
 implementation fragments or source formatting. Native behavior remains the
