@@ -142,9 +142,11 @@ CleanupCounts cleanup_panel_state(const std::shared_ptr<PanelState>& state)
 
 struct FallbackDestroyVerifier final : wxTimer
 {
-    FallbackDestroyVerifier(wxWeakRef<wxPanel> panel_ref, wxWeakRef<wxWindow> host_parent_ref, uint32_t editor,
-                            const CleanupCounts& cleanup, bool host_parent_alive_before, bool state_was_removed)
-        : panel(std::move(panel_ref)), host_parent(std::move(host_parent_ref)), editor_kind(editor), counts(cleanup),
+    FallbackDestroyVerifier(wxWeakRef<wxPanel> panel_ref, wxWeakRef<wxPanel> probe_parent_ref,
+                            wxWeakRef<wxWindow> host_parent_ref, uint32_t editor, const CleanupCounts& cleanup,
+                            bool host_parent_alive_before, bool state_was_removed)
+        : panel(std::move(panel_ref)), probe_parent(std::move(probe_parent_ref)),
+          host_parent(std::move(host_parent_ref)), editor_kind(editor), counts(cleanup),
           borrowed_parent_alive_before(host_parent_alive_before), state_removed(state_was_removed)
     {}
 
@@ -156,33 +158,54 @@ struct FallbackDestroyVerifier final : wxTimer
         ++poll_attempts;
         const bool panel_destroyed = panel.get() == nullptr;
         const bool borrowed_parent_alive_after = host_parent.get() != nullptr;
-        const bool timed_out = poll_attempts >= 40;
+        const bool timed_out = poll_attempts >= 80;
+
+        // First wait for the probe child to finish its deferred wx destruction.
         if (!panel_destroyed && borrowed_parent_alive_after && !timed_out && StartOnce(10))
             return;
 
-        char details[384]{};
+        // Only after the child is gone, explicitly destroy the hidden probe parent.
+        // Track the accepted Destroy request separately from weak-reference expiry.
+        if (panel_destroyed && borrowed_parent_alive_after && !probe_parent_destroy_attempted) {
+            probe_parent_destroy_attempted = true;
+            if (wxPanel* native_probe_parent = probe_parent.get())
+                probe_parent_destroy_requested = native_probe_parent->Destroy();
+        }
+
+        const bool probe_parent_destroyed = probe_parent.get() == nullptr;
+        if (panel_destroyed && probe_parent_destroy_requested && !probe_parent_destroyed &&
+            borrowed_parent_alive_after && !timed_out && StartOnce(10))
+            return;
+
+        char details[512]{};
         std::snprintf(details, sizeof(details),
                       "probe_panels_before=1|parent_handler_revoked=%d|panel_handler_revoked=%d|"
                       "button_handler_revoked=%d|panel_destroy_requested=%d|panel_destroyed=%d|"
+                      "probe_parent_destroy_requested=%d|probe_parent_destroyed=%d|"
                       "borrowed_parent_alive=%d|borrowed_parent_alive_after=%d|state_removed=%d|poll_attempts=%d",
                       counts.parent_handlers_revoked, counts.panel_handlers_revoked, counts.button_handlers_revoked,
-                      counts.panels_destroy_requested, panel_destroyed ? 1 : 0, borrowed_parent_alive_before ? 1 : 0,
+                      counts.panels_destroy_requested, panel_destroyed ? 1 : 0, probe_parent_destroy_requested ? 1 : 0,
+                      probe_parent_destroyed ? 1 : 0, borrowed_parent_alive_before ? 1 : 0,
                       borrowed_parent_alive_after ? 1 : 0, state_removed ? 1 : 0, poll_attempts);
         write_record("cpp-wx-shutdown-fallback-probe", editor_kind, details);
         record_written = true;
         if (counts.parent_handlers_revoked == 1 && counts.panel_handlers_revoked == 1 &&
             counts.button_handlers_revoked == 1 && counts.panels_destroy_requested == 1 && panel_destroyed &&
-            borrowed_parent_alive_before && borrowed_parent_alive_after && state_removed)
+            probe_parent_destroy_requested && probe_parent_destroyed && borrowed_parent_alive_before &&
+            borrowed_parent_alive_after && state_removed)
             ++g_fallback_probe_records_completed;
         Stop();
     }
 
     wxWeakRef<wxPanel> panel;
+    wxWeakRef<wxPanel> probe_parent;
     wxWeakRef<wxWindow> host_parent;
     uint32_t editor_kind{};
     CleanupCounts counts{};
     bool borrowed_parent_alive_before{};
     bool state_removed{};
+    bool probe_parent_destroy_attempted{};
+    bool probe_parent_destroy_requested{};
     int poll_attempts{};
     bool record_written{};
 };
@@ -315,6 +338,7 @@ void run_shutdown_fallback_probe(const KUA_EditorContext* context, wxWindow* nat
     button->Bind(wxEVT_BUTTON, &PanelState::on_button, state.get());
 
     const wxWeakRef<wxPanel> weak_probe_panel = state->panel;
+    const wxWeakRef<wxPanel> weak_probe_parent(probe_parent);
     const wxWeakRef<wxWindow> weak_host_parent(state->borrowed_parent.get());
     const bool borrowed_parent_alive_before = weak_host_parent.get() != nullptr;
     const CleanupCounts counts = cleanup_panel_state(state);
@@ -323,11 +347,12 @@ void run_shutdown_fallback_probe(const KUA_EditorContext* context, wxWindow* nat
     if (state_removed)
         g_panels.erase(found);
 
-    auto verifier = std::make_shared<FallbackDestroyVerifier>(weak_probe_panel, weak_host_parent, context->editor_kind,
-                                                              counts, borrowed_parent_alive_before, state_removed);
+    auto verifier = std::make_shared<FallbackDestroyVerifier>(
+        weak_probe_panel, weak_probe_parent, weak_host_parent, context->editor_kind, counts,
+        borrowed_parent_alive_before, state_removed);
     g_fallback_verifiers.push_back(verifier);
-    // The timer polls on later GUI turns; the panel's weak reference must go
-    // null before this fallback result can be accepted by the diagnostics gate.
+    // The timer first waits for the child, then destroys and verifies the
+    // hidden probe parent while the borrowed editor parent remains alive.
     if (!verifier->StartOnce(10))
         verifier->Notify();
     g_shutdown_fallback_probe_done = true;
