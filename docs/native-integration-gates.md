@@ -2583,7 +2583,7 @@ No additional root, consumer or SDK capability acceptance follows from this
 checkpoint. Only merged, exact-head-validated behaviour is accepted.
 
 
-## Supervisor continuation — current main `f429ad1` (2026-12-26)
+## Supervisor continuation — current main `15df3df` (2026-12-26)
 
 This checkpoint supersedes the older current-head status entries above.
 It records only merged changes and the exact owner-controlled heads/checks
@@ -2591,7 +2591,7 @@ observed at this checkpoint. A green portable matrix, skipped exact-source
 job, or an earlier/superseded head is not live-editor acceptance.
 
 Current main:
-`f429ad17daf05e7b16603f29ee829c7f0320d016`.
+`15df3df33dba09bf2335772daa8d51b2802b568a`.
 
 ### Newly merged, bounded SDK/documentation slices
 
@@ -2632,81 +2632,88 @@ Current main:
   because this PR changes documentation, generated-site assertions and
   header comments only. Duplicate PR #480 was closed without merging in
   favor of the more complete #479.
+- **#481 typed C++ Editor sheet-path snapshot extension** merged as
+  `15df3df33dba09bf2335772daa8d51b2802b568a`. It extends the existing
+  `kua::editor_document_client` with typed wrappers for the already-present
+  `ui_schematic_get_sheet_path_count` and
+  `ui_schematic_get_sheet_path_at` callbacks. The facade preserves the
+  optional count and UTF-8 byte-length/out-of-range/error return domains;
+  enumeration is a snapshot and does not navigate or switch the active sheet.
+  Final-head Native [#51981349716](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981349716)
+  passed Ubuntu, Windows, macOS and Sway; strict Doxygen
+  [#51981349674](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981349674)
+  passed. The exact-source job was skipped by design for this header-only
+  extension-side wrapper; no new native operation or C ABI member was added.
 - The strict generated-site Doxygen workflow restored by #467 and the
-  generated Dispatch page assertions added by #471 are present on main.
-  The capability catalogue now lists the merged Core, Dispatch and Editor
-  C++ facades. These are wrappers over existing C ABI capabilities; they
-  do not imply completion of the underlying editor/service feature set.
+  generated Dispatch/Editor page assertions added by #471/#479 are present
+  on main. The catalogue lists the merged Core, Dispatch and Editor C++
+  facades, including the sheet-path wrapper. These are wrappers over existing
+  C ABI capabilities; they do not imply completion of underlying
+  editor/service feature sets.
 
 ### Current owner-controlled validation queue
 
 - **#201 read-only project net-class snapshots** — owner head
   `9d721b9b790a76e940184549910410b7195e1816`, based on
-  `ac540237024cccafe8d39c9c7b2eed9e6ece1086` (behind current main).
-  PR-event Native run
-  [#51978644979](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644979)
-  has Ubuntu, Windows, macOS and Sway passed; the exact-source job is still
-  building matching wxWidgets 3.4 development packages at this checkpoint.
-  Strict Doxygen run
+  `ac540237024cccafe8d39c9c7b2eed9e6ece1086` and therefore behind current
+  main `15df3df`. Strict Doxygen
   [#51978644988](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644988)
-  passed. Earlier formatter and stale wx-diagnostics-validator failures
-  were on superseded heads; the current exact-source run must reach terminal
-  success on a synchronized head before accepting the Default/named class,
-  unset microvia drill sentinel, error-output no-write and unchanged
-  modified-state contract. The exact-source CTest prerequisite involving
-  `cpp_sdk_core_client` remains coordinated with the shared CMake/workflow
-  owners; proposed PR #477 was closed without merging.
-- **#223 C++ RAII selection subscriptions** — latest owner head
-  `dbe048485f186cffb383f5059b5b8583d275ce34`, based on
-  `77d0ee46b5d9a75152c6359bec3a4414fabf26af` (behind current main).
-  Current-head PR-event Native run
-  [#51981263040](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981263040)
-  is queued; strict Doxygen run
-  [#51981263059](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981263059)
-  is running. The immediately preceding head's Native run was cancelled
-  after three desktop lanes failed changed-range formatting in
-  `examples/cpp/selection_subscription_extension.cpp:80-86` and
-  `src/kiface_proxy.cpp:1180,1195-1196`; the owner pushed a newer head,
-  so those diagnostics are historical rather than current-head status.
-  Exact callback delivery, self-unsubscribe, shutdown and cancellation/
-  reentrancy proof remains required; #195 accepts only the bounded
-  parent/child teardown and shutdown-fallback slice.
-- **#463 overlapping window getter outputs** — latest owner head
-  `ebb99963b6518d81d72e387b2705b591a2bd4049`, based on current main
-  `f429ad1`. Strict Doxygen run
-  [#51981099369](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981099369)
-  passed. PR-event Native run
-  [#51981099395](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981099395)
-  is still running: Ubuntu passed, Sway passed, Windows is at installer
-  transaction testing and macOS is completing. Exact-source smoke is
-  skipped on this run, so paired Eeschema/PCB overlap/no-write acceptance
-  remains outstanding. The immediately preceding head had a source-comment
-  test normalization issue (Doxygen `*` continuation marker) and its run
-  was superseded; owner has been sent the exact diagnostic.
-- **#481 Editor sheet-path snapshots** — owner head
-  `1f1f722d10abc205c59102ebc222e247725619a8`, based on current main.
-  Strict Doxygen run
-  [#51980871388](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51980871388)
-  passed. Native PR run
-  [#51980871372](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51980871372)
-  failed changed-range clang-format 23.1.5 on
-  `include/kicad_unstable_api/core_client.hpp:342,372` and
-  `tests/native/test_kua_core_client.cpp:272-280`; Sway passed and exact
-  source was skipped because this extends a header-only facade. Owner has
-  the two-file formatter diagnosis and formatted-range artifact
-  [#17924532618](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51980871372/artifacts/17924532618).
-- **#445 typed Graphics C++ client** remains stacked on retired Canvas
-  base `4bb8046cb19b4178120ec2b3264564a0f08aa726`; its prior evidence is
+  passed. Native [#51978644979](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644979)
+  is terminal failure despite Ubuntu, Windows, macOS and Sway adapter lanes
+  passing: the exact-source job built both production proxies, then CTest
+  reported `cpp_sdk_core_client` as `Not Run` because
+  `kua_core_client_test` was not in the workflow's explicit
+  `KUA_SMOKE_WITH_WX=ON` build target list (7/8 tests passed). The live
+  Eeschema/PCB run and diagnostics did not execute. Artifact
+  [#17925196052](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644979/artifacts/17925196052)
+  preserves the production proxies and diagnostics. This is a shared
+  harness blocker, not evidence against the net-class implementation.
+  The owner must sync to current main, coordinate the CTest target fix with
+  #445/#145 owners, then rerun current-head Native/Doxygen/exact-source
+  validation before acceptance.
+- **#223 C++ RAII selection subscriptions** — current owner head
+  `ef6d2ba6bda17e366a20ea4dd0cd41d48aa33599`, based on old
+  `77d0ee46b5d9a75152c6359bec3a4414fabf26af`. Strict Doxygen
+  [#51981652512](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981652512)
+  passed. Native [#51981652444](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981652444)
+  remains active: Ubuntu, Windows and macOS fail pinned clang-format
+  23.1.5 in `examples/cpp/selection_subscription_extension.cpp:80-86`
+  and `src/kiface_proxy.cpp:1180,1195-1196`; Sway passed, while the
+  exact-source job is still running. The owner has the formatter preview
+  artifact [#17924764522](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981594569/artifacts/17924764522).
+  The generic exact-source runner does not stage/load the selection
+  subscription module/manifest, so even a generic paired-editor smoke
+  would not prove callback delivery, self-unsubscribe, no later callbacks,
+  shutdown revocation or stale-token recovery. The branch also needs
+  synchronization to current main. Close-veto recovery remains unresolved.
+- **#463 overlapping window getter outputs** — owner head
+  `ebb99963b6518d81d72e387b2705b591a2bd4049`, based on
+  `f429ad17daf05e7b16603f29ee829c7f0320d016` (behind current main by
+  #481). Native [#51981099395](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981099395)
+  and Doxygen [#51981099369](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981099369)
+  are terminal success; all four platform/Sway lanes passed. The exact-source
+  job was skipped because this head lacks the `full-editor-validation`
+  label. Previous exact-source run
+  [#51975903278](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975903278)
+  is terminal failure: both proxies and the smoke extension compiled, but
+  CTest could not run `cpp_sdk_core_client` because its executable was not
+  built into the exact-source target list. No Eeschema/PCB overlap/sentinel
+  diagnostics were executed. Coordinate that shared target-registration
+  correction with #445/#145 owners, sync to current main, and rerun the
+  labeled exact-source gate before accepting the no-write behavior.
+- **#445 typed Graphics C++ client** remains stacked on retired Canvas base
+  `4bb8046cb19b4178120ec2b3264564a0f08aa726`; its previous evidence is
   stale relative to current main. Preserve Canvas/Graphics generated-page
   assertions and the persistent polyline stroke/fill side-effect contract
   during owner synchronization.
 - **#138 built-in document field snapshots** and **#145 cross-probe
-  highlight** remain sequenced downstream of #201 and remain on older
-  bases. Preserve active-sheet/full-path limitations and request/dispatch
-  success (not receiver acknowledgement) respectively. No current-head
-  final paired-editor acceptance is recorded here.
-- **#454/#465 CPython subinterpreter work** remains experimental/WIP and
-  outside production native-binding acceptance.
+  highlight** remain sequenced downstream of #201 and based on older main.
+  Preserve active-sheet/full-path limitations and request/dispatch success
+  (not receiver acknowledgement) respectively. No current-head final
+  paired-editor acceptance is recorded.
+- **#454/#465 CPython subinterpreter/runtime and Python SDK work** remain
+  separate experimental/WIP proposals and are outside production
+  native-binding acceptance.
 
 ### Shared CTest/workflow ownership and acceptance boundary
 
