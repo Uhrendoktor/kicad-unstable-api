@@ -93,12 +93,13 @@ std::int32_t fake_query(std::uint64_t frame, double world_x, double world_y, std
 }
 
 bool unchanged(const char* uuid, const char* item_class, const char* document, const char* sheet, std::int32_t layer,
-               std::int32_t has_bounds, double left, double top, double right, double bottom, std::uint32_t count)
+               std::int32_t has_bounds, double left, double top, double right, double bottom, std::uint32_t count,
+               std::uint32_t expected_count)
 {
     return std::strcmp(uuid, "uuid-sentinel") == 0 && std::strcmp(item_class, "class-sentinel") == 0 &&
            std::strcmp(document, "document-sentinel") == 0 && std::strcmp(sheet, "sheet-sentinel") == 0 &&
            layer == -11 && has_bounds == -12 && left == -13.0 && top == -14.0 && right == -15.0 && bottom == -16.0 &&
-           count == 0xabcdefu;
+           count == expected_count;
 }
 } // namespace
 
@@ -178,7 +179,7 @@ int main()
                                            &has_bounds, &left, &top, &right, &bottom,
                                            &count) != canvas_candidate_result::no_match)
         return 8;
-    if (!unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, 0))
+    if (!unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, count, 0))
         return 9;
 
     std::strcpy(uuid, "uuid-sentinel");
@@ -198,7 +199,7 @@ int main()
                                            &has_bounds, &left, &top, &right, &bottom,
                                            &count) != canvas_candidate_result::ambiguous)
         return 10;
-    if (!unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, 3))
+    if (!unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, count, 3))
         return 11;
 
     std::strcpy(uuid, "uuid-sentinel");
@@ -217,7 +218,7 @@ int main()
                                            sizeof(item_class), document, sizeof(document), sheet, sizeof(sheet), &layer,
                                            &has_bounds, &left, &top, &right, &bottom,
                                            &count) != canvas_candidate_result::error ||
-        !unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, 0xabcdefu))
+        !unchanged(uuid, item_class, document, sheet, layer, has_bounds, left, top, right, bottom, count, 0xabcdefu))
         return 12;
 
     g_result = 99;
