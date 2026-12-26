@@ -221,7 +221,8 @@ std::int32_t fake_set_attribute_bool(std::uint64_t grid, const char* name, const
     g_last_handle = grid;
     g_last_name = name;
     g_last_attribute = attribute;
-    g_attribute_bool_value = value;
+    if (g_attribute_set_result == 1)
+        g_attribute_bool_value = value;
     return g_attribute_set_result;
 }
 
@@ -242,7 +243,8 @@ std::int32_t fake_set_attribute_int(std::uint64_t grid, const char* name, const 
     g_last_handle = grid;
     g_last_name = name;
     g_last_attribute = attribute;
-    g_attribute_int_value = value;
+    if (g_attribute_set_result == 1)
+        g_attribute_int_value = value;
     return g_attribute_set_result;
 }
 
@@ -263,7 +265,8 @@ std::int32_t fake_set_attribute_float(std::uint64_t grid, const char* name, cons
     g_last_handle = grid;
     g_last_name = name;
     g_last_attribute = attribute;
-    g_attribute_float_value = value;
+    if (g_attribute_set_result == 1)
+        g_attribute_float_value = value;
     return g_attribute_set_result;
 }
 
@@ -711,7 +714,7 @@ int main()
     g_attribute_get_result = 1;
     const auto attribute_float = client.get_attribute_float(*grid, "Name", "scale");
     if (attribute_float.status != property_operation_result::applied || !attribute_float.value ||
-        *attribute_float.value != 6.25)
+        *attribute_float.value != 2.75)
         return KUA_PROPERTIES_TEST_FAILURE(78);
     g_attribute_get_result = 0;
     const auto missing_attribute_float = client.get_attribute_float(*grid, "Name", "scale");
