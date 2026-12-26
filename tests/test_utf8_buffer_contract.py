@@ -42,6 +42,10 @@ class Utf8BufferContractTests(unittest.TestCase):
                 "else()\n"
                 "    target_compile_options(kua_utf8_buffer_contract PRIVATE -Wall -Wextra -Wpedantic)\n"
                 "endif()\n"
+                "if((CMAKE_SYSTEM_NAME STREQUAL \"Linux\" OR APPLE) AND CMAKE_CXX_COMPILER_ID MATCHES \"GNU|Clang\")\n"
+                "    target_compile_options(kua_utf8_buffer_contract PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)\n"
+                "    target_link_options(kua_utf8_buffer_contract PRIVATE -fsanitize=address,undefined)\n"
+                "endif()\n"
                 "add_test(NAME utf8_buffer_contract COMMAND kua_utf8_buffer_contract)\n"
             )
             (project / "CMakeLists.txt").write_text(cmake_source, encoding="utf-8")
