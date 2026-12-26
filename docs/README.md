@@ -1,6 +1,6 @@
 # KUA plugin developer documentation map
 
-Use this page to navigate the KUA guides and API material. The [site home](../index.md) gives the recommended quick start.
+Use this page to navigate the KUA guides and generated API reference. The [site home](../index.md) gives the recommended quick start.
 
 ## Choose a path
 
@@ -10,9 +10,12 @@ Use this page to navigate the KUA guides and API material. The [site home](../in
 | Define the identity shared by native C/C++ and Python | [Plugin manifest and CMake helper](api/plugin-manifest.md) |
 | Install or update a native module from a Python IPC add-on | [Python plugin bootstrap](api/python-plugin-bootstrap.md) |
 | Understand exact return values, handles, threading and operation limits | [Host API behavior reference](api/reference.md) |
-| Browse the public C declarations | [C ABI header](../include/kicad_unstable_api/extension_api.h) |
-| Browse plugin metadata macros | [Plugin metadata header](../include/kicad_unstable_api/plugin_metadata.h) |
-| Use the C++ borrowed-window convenience helper | [C++ SDK header](../include/kicad_unstable_api/kua.hpp) |
+| Browse the public C and C++ types | [Generated type index](../annotated.html) |
+| Browse the root host descriptor and capability tables | [KUA_HostApi](../structKUA__HostApi.html) |
+| Browse the C++ borrowed-window helper | [borrowed_wx_window](../classkua_1_1borrowed__wx__window.html) |
+| Browse all class members | [All members](../functions.html) |
+| Browse actual inheritance relationships | [Class hierarchy](../hierarchy.html) |
+| Browse the public header index | [Headers](../files.html) |
 | Build a working sample | [Native extension examples](../examples/README.md) |
 | Install KUA safely and understand platform constraints | [Deployment and compatibility mechanics](platform-loader.md) |
 
@@ -22,8 +25,8 @@ Use this page to navigate the KUA guides and API material. The [site home](../in
 - [Manifest and native build](api/plugin-manifest.md) — canonical TOML schema, generated identity header, CMake integration and module output paths.
 - [Python IPC bootstrap](api/python-plugin-bootstrap.md) — safe KIFACE and extension-module installation transactions.
 - [Host API behavior reference](api/reference.md) — normative operation-level return, ownership, context, threading and side-effect semantics.
-- [Generated C declarations](../include/kicad_unstable_api/extension_api.h) — C structures, enums, callbacks and capability tables.
-- [Plugin macros](../include/kicad_unstable_api/plugin_metadata.h) and [C++ helper declarations](../include/kicad_unstable_api/kua.hpp).
+- [API capability groups](../modules.html) — descriptions of the Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables.
+- [Generated type index](../annotated.html) — the structs, classes and documented members extracted from source comments.
 - [Validation scope](api/validation-scope.md) — current compatibility assumptions and what the CI/live-editor checks prove.
 
 The public [C ABI header](../include/kicad_unstable_api/extension_api.h) is authoritative for exact C signatures and fixed field order. The [C++ SDK header](../include/kicad_unstable_api/kua.hpp) is authoritative for its C++ declarations. The behavior reference and examples explain how to use those declarations; keep all three aligned when the public surface changes.
@@ -40,13 +43,13 @@ A passing portable CI matrix proves the KIFACE adapter, ABI layout, module loade
 
 Install Python 3.12 or newer, Doxygen and Graphviz, then run these commands from the repository root:
 
-\`\`\`sh
+```sh
 python -m venv .venv-docs
 . .venv-docs/bin/activate
 python -m pip install -r docs/requirements.txt
-git clone https://github.com/mosra/m.css.git build/m.css
-git -C build/m.css checkout 0a460a7a9973a41db48f735e7b49e4da9a876325
-python build/m.css/documentation/doxygen.py docs/mcss.conf.py
-\`\`\`
+git clone https://github.com/jothepro/doxygen-awesome-css.git build/doxygen-awesome-css
+git -C build/doxygen-awesome-css checkout 46483f1e5a70ffb9ecd3b82d0a1cd1b24edf13da
+doxygen docs/Doxyfile
+```
 
-Open \`build/plugin-docs/html/index.html\`. The same steps run in the repository's **Plugin developer documentation** GitHub Actions workflow, which uploads the generated site as a downloadable artifact.
+Open build/plugin-docs/html/index.html. The same steps run in the repository's **Plugin developer documentation** GitHub Actions workflow, which uploads the generated site as a downloadable artifact.
