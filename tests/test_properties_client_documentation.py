@@ -45,7 +45,8 @@ class PropertiesClientDocumentationTests(unittest.TestCase):
             self.assertIn("Caller-owned", comment)
             self.assertIn("nonzero", comment)
             self.assertIn("truncated to fit", comment)
-            self.assertIn("no length-query form", comment)
+            self.assertIn("length-query form", comment)
+            self.assertIn("does not use 0", comment)
 
 
 if __name__ == "__main__":
