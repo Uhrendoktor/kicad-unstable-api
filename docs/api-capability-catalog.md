@@ -584,6 +584,25 @@ the frame begins closing, or host shutdown starts. Native `VIEW` and `VIEW_OVERL
 never cross the C ABI. Overlays are view-owned transient drawing; plugins decide what and when to draw.
 
 
+### Project net-class snapshots
+
+**Read-only project net-class snapshots are implemented in the Editor capability.**
+The adapter resolves the project from the frame's KIWAY, reads the native
+`NET_SETTINGS` map and copies the default/named class names plus nine explicit
+PCB routing dimensions. Index zero is the default class; subsequent entries
+follow native lexical order. The fixed-layout `KUA_NetClassProperties` DTO
+contains values in internal units (IU), with `-1` for an unspecified
+dimension. No KiCad settings/class pointer crosses the ABI and no inheritance,
+effective values, net assignments or mutations are included.
+
+The name getter supports a NULL/zero required-length query. When a supplied
+buffer is too small, it returns the required length without writing any byte;
+a missing index returns zero without changing the buffer. A buildable C11
+example is available at
+[`examples/c/project-netclass-inspector`](../examples/c/project-netclass-inspector/README.md).
+The native adapter has not yet been rerun against the pinned production headers
+on this branch, so live-editor acceptance remains pending.
+
 ### Native canvas item hit-testing
 
 **Partial candidate query / authoritative hit-test not implemented:** [PR #87](https://github.com/Uhrendoktor/kicad-unstable-api/pull/87) contains the pinned-source audit; this slice adds `ui_canvas_query_unique_item_candidate` as a conservative KUA-side geometry-candidate query. It uses `VIEW::Query()` for broad-phase spatial candidates and `EDA_ITEM::HitTest()` for native model geometry, deduplicates items rendered on multiple layers, and returns copied UUID/class/document/sheet/layer/bounds values only when exactly one unique geometry candidate matches. Ambiguous overlaps return a count rather than choosing an unverified result. The API does **not** claim that a candidate is currently visible or topmost: the public `VIEW::Query()` does not filter per-item `HIDDEN` state, `VIEW::IsVisible()` checks a different flag, and same-layer R-tree results are not explicitly ordered by draw priority. A KiCad-owned view helper is still needed to apply private hidden-state and actual draw ordering before KUA can provide exact visible/topmost picking suitable for reliable hover overlays. The latest re-audit [PR #326](https://github.com/Uhrendoktor/kicad-unstable-api/pull/326), following [PR #310](https://github.com/Uhrendoktor/kicad-unstable-api/pull/310), compares KiCad `c00f0ef` to `b720909` (5 commits / 8 paths) and confirms that none of the changed paths touches GAL `VIEW::Query()`, renderer/draw-priority ordering or Eeschema/PCB point-selection collectors. The DRC exclusion-marker UUID restoration fix is unrelated to per-item hidden state or painter order. This remains a source-only boundary audit, not a KUA visible/topmost hit-test capability. The production KIFACE avoids hidden `_ZTI8EDA_ITEM` imports by using `VIEW_ITEM` model-kind flags for a guarded static downcast. Passive item picking remains separate from native TOOL_MANAGER dispatch. A separate typed KIAPI `HitTest` command tests one caller-specified KIID against a point/tolerance; it is not candidate enumeration, and KUA does not wrap it yet.

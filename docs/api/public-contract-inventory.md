@@ -19,7 +19,7 @@ compares the extracted operation set with the reference's function index and
 checks the published operation count.
 
 The same structured parse now also inventories the fixed-layout public C
-declarations: all 16 structs and their 94 data fields; 16 named enums, the
+declarations: all 17 structs and their 104 data fields; 16 named enums, the
 anonymous AUI flag enum and all 98 enumerators; all seven public callback
 typedefs; and the four lifecycle callback fields in `KUA_ExtensionApi`.
 Doxygen brief/parameter/return/example contracts are checked for callable
@@ -30,7 +30,7 @@ export-visibility macro `KUA_EXTENSION_EXPORT` is counted once while both
 Windows (`__declspec(dllexport)`) and non-Windows
 `__attribute__((visibility("default")))` definitions are checked against the
 shared Doxygen brief before the conditional group. This supplements the
-188-operation index audit; it does not claim that declarations are implemented
+191-operation index audit; it does not claim that declarations are implemented
 or validated by live-editor tests.
 
 The C++ borrowed-window SDK has a separate structured inventory check in

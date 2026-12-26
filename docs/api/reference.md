@@ -2,7 +2,7 @@
 
 This reference describes the fixed-layout `KUA_HostApi` root descriptor and its capability tables in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The public header is the source of truth for exact C signatures and field order. `abi_version` selects the complete fixed v1 layout; a NULL capability pointer means that capability is unavailable. Fixed v1 structures do not use blanket `struct_size` checks. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
 
-**Current surface:** 188 capability operations in `KUA_EXTENSION_ABI_V1`, grouped into Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables. The ABI version selects the complete v1 layout; optional capabilities are represented by NULL table pointers. Do not reinterpret a different ABI version as v1.
+**Current surface:** 191 capability operations in `KUA_EXTENSION_ABI_V1`, grouped into Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics tables. The ABI version selects the complete v1 layout; optional capabilities are represented by NULL table pointers. Do not reinterpret a different ABI version as v1.
 
 ## Common contract
 
@@ -103,6 +103,20 @@ This section is normative for the integer result returned by each listed host-ta
 | --- | --- |
 | `host->editor->ui_schematic_get_sheet_path_count` | Returns `1` and writes the full active-root schematic path count; returns `-1` for a null count pointer, invalid/stale editor frame, mismatched root document UUID, PCB Editor, or a call off the GUI thread. The count output is untouched on `-1`. |
 | `host->editor->ui_schematic_get_sheet_path_at` | Returns the required UTF-8 byte length excluding NUL, `0` for an out-of-range index without modifying the buffer, or `-1` for invalid arguments/handles, a mismatched root document UUID, PCB Editor, or a call off the GUI thread. A NULL buffer is valid only with zero capacity; a non-NULL buffer is NUL-terminated and truncated to capacity minus one. |
+
+### Project net-class snapshots
+
+The project is resolved through the owning primary editor frame's KIWAY. Index
+zero is the default class and the remaining names follow the native map's
+lexical order. These are copied explicit values only: `-1` means a dimension
+is unspecified; inherited/effective values and net assignments are not
+calculated.
+
+| Function | Contract |
+|---|---|
+| `host->editor->ui_project_get_net_class_count` | Return the number of explicit classes including the default class; return zero when no project net settings are loaded, or -1 when the frame/KIWAY/thread cannot be resolved. |
+| `host->editor->ui_project_get_net_class_name` | Return the required UTF-8 byte length excluding NUL. NULL/zero is a length query. A short buffer is left completely unchanged; an out-of-range index or unavailable settings returns zero without writing. |
+| `host->editor->ui_project_get_net_class_properties` | Copy the nine explicit electrical dimensions and the default-class flag into `KUA_NetClassProperties`; returns 1 on success, 0 for a missing index/settings, or -1 on invalid context/output. |
 
 ### Bounded UTF-8 output returning `1` or `-1`
 
@@ -513,6 +527,9 @@ These are read-only snapshots for the active primary editor frame, not persisten
 | `host->editor->ui_document_get_item_bounds` | Copy the native bounding box of one UUID-resolved item in the matching document and supplied full Eeschema sheet-instance path beneath the active root (or PCB board), independent of selection. The sheet need not be currently displayed; shared-screen paths remain distinct. Returns 1 with `has_bounds` and world-space IU coordinates, 0 when the UUID is not found on that path, and -1 for invalid arguments, handles, scope, overlapping outputs or wrong-thread calls. |
 | `host->editor->ui_selection_observe` | Subscribe to coalesced selected-item/primary-item snapshot changes sampled every 100 ms on the GUI thread; the callback receives `KUA_UI_SELECTION_CHANGED` and the current selection count. It does not classify individual TOOL_MANAGER messages. |
 | `host->editor->ui_selection_unobserve` | Remove a selection observer token; frame destruction also removes all tokens associated with that frame. |
+| `host->editor->ui_project_get_net_class_count` | Return the explicit project net-class count including the default class. |
+| `host->editor->ui_project_get_net_class_name` | Copy one class name or return its required UTF-8 length; a short buffer is not modified. |
+| `host->editor->ui_project_get_net_class_properties` | Copy explicit raw PCB routing dimensions into `KUA_NetClassProperties`; no inheritance is computed. |
 
 ### GAL view state and transforms
 
@@ -575,6 +592,7 @@ The public header also defines:
 - `KUA_HostApi`: host-populated root descriptor containing the ABI version, host/editor metadata and named capability-table pointers. `abi_version` selects the complete fixed layout. A NULL capability pointer means unavailable; a non-NULL table contains every member defined by ABI v1. `KUA_ExtensionApi` is a fixed-layout extension-populated descriptor.
 - `KUA_UiActionDescriptor`: fixed-layout ABI v1 output snapshot. Name and optional group name are returned separately in UTF-8 buffers. Reserved fields are zero.
 - `KUA_UiActionScope`, `KUA_UiActionFlags`, and `KUA_UiActionToolbarState`: copied native action metadata enumerations/bit masks. Icon IDs are KiCad build-specific numeric identifiers, not image data.
+- `KUA_NetClassProperties`: copied explicit electrical dimensions for one project net class; dimensions are raw IU values and `-1` means unspecified.
 - `KUA_UiWindowEventKind`, `KUA_UiCanvasInputEventKind`, `KUA_UiCanvasInputModifier`, `KUA_UiCanvasInputButton`, `KUA_UiCanvasInputEvent`, `KUA_UiCanvasInputCallback`, `KUA_UiPropertyGridEventKind`, `KUA_UiWindowKind`, `KUA_UiSizerKind`, `KUA_UiMenuItemKind`, AUI direction/preset/insert enums and AUI flag constants.
 
 ## Known limits
