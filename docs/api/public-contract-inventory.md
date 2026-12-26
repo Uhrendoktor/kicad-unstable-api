@@ -27,8 +27,9 @@ typedefs and lifecycle fields, while each type, field and enumerator must have
 a non-empty brief. The plugin registration macros and ABI version macro are
 checked for their parameter and brief contracts as well. The conditional
 export-visibility macro `KUA_EXTENSION_EXPORT` is counted once while both
-Windows and non-Windows definitions are checked against the shared Doxygen
-brief before the conditional group. This supplements the
+Windows (`__declspec(dllexport)`) and non-Windows
+`__attribute__((visibility("default")))` definitions are checked against the
+shared Doxygen brief before the conditional group. This supplements the
 188-operation index audit; it does not claim that declarations are implemented
 or validated by live-editor tests.
 
