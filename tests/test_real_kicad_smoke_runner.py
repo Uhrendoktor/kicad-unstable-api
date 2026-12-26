@@ -502,7 +502,7 @@ class RealKiCadSmokeRunnerTests(unittest.TestCase):
                 )
                 order_log = (root / "cross-probe-connectivity-init-order.log").read_text(encoding="utf-8")
                 self.assertIn("stage=after-eeschema-native-ui-ready-before-pcb-launch|exit_code=0", order_log)
-                self.assertIn("live-api-netlist-probe|present=1", order_log)
+                self.assertIn("live-api-netlist-probe|net=KUA_XPROBE_NET|present=1", order_log)
                 validate_netlist.assert_called_once_with(
                     Path("/workspace/fixture.kicad_sch"),
                     root / "cross-probe-schematic.net",
