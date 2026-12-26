@@ -1268,14 +1268,27 @@ cross-probe API or runtime capability is claimed.
 
 ## Current-main integration index refresh — PR #341 — 2026-12-26
 
-The integration-index branch was initially prepared against main
-`30114e3aba400b4cf9da94a9b2a9a9cb40582bba`, then synchronized after PR #339
-merged as `7f3c8af187ecfa7ae783ea83d1311a5847e86d16`. The current snapshot
-includes source-only audits #338/#340, documentation/audit merges #333/#335/#337,
-PR #339's Boolean-contract documentation, and the updated owner-branch
-divergence figures. It changes no KUA capability or acceptance checkbox.
+PR [#341](https://github.com/Uhrendoktor/kicad-unstable-api/pull/341)
+merged as
+[`26f3daccd06140ef9e143c25325bf02c1277ee44`](https://github.com/Uhrendoktor/kicad-unstable-api/commit/26f3daccd06140ef9e143c25325bf02c1277ee44).
+It synchronizes `docs/native-integration-gates.md` and this validation history
+against main `7f3c8af`, after #339 merged. The follow-up active owner-branch
+divergence table is recalculated against exact main `26f3dacc`; older tables
+are explicitly historical checkpoints.
+
+Exact-head PR run
+[#51869859809](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51869859809)
+passed Ubuntu, Windows, macOS and Sway. Post-merge main run
+[#51870035071](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51870035071)
+reached terminal success on `26f3dacc`: Ubuntu, Windows, macOS, Sway and
+merged-branch cleanup passed. Exact-source KiCad smoke and standalone
+C/C++ formatting were skipped because the index refresh is documentation-only.
+
+Current divergence counts against exact main `26f3dacc` are #195 36/89,
+#201 62/90, #223 1/69, #138 32/177, #145 3/173 and #139 85/177.
 Root issue #3 remains 67/75 checked (8 open); consumer issue #31 remains
-33/59 checked (26 open).
+33/59 checked (26 open); SDK issue #117 remains 14/35 checked (21 open).
+No capability, ABI/runtime behavior or acceptance checkbox changed.
 
 
 ## Explicit native wx Boolean flag contracts — PR #339 — 2026-12-26
