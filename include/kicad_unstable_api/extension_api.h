@@ -3418,9 +3418,9 @@ typedef struct KUA_GraphicsApi
      * (IU). It is written only after the transform succeeds.
      * @param world_y Non-NULL output pointer receiving the transformed Y coordinate in KiCad world-space internal units
      * (IU). It is written only after the transform succeeds.
-     * @return Returns `1` after writing both world-coordinate outputs. Returns `-1` for NULL or aliased output pointers,
-     * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
-     * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
+     * @return Returns `1` after writing both world-coordinate outputs. Returns `-1` for NULL or aliased output
+     * pointers, `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or
+     * a GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_world)(uint64_t editor_frame, int32_t absolute, double screen_x, double screen_y,
@@ -3437,9 +3437,9 @@ typedef struct KUA_GraphicsApi
      * written only after the transform succeeds.
      * @param screen_y Non-NULL output pointer receiving the transformed Y coordinate in canvas screen pixels. It is
      * written only after the transform succeeds.
-     * @return Returns `1` after writing both screen-coordinate outputs. Returns `-1` for NULL or aliased output pointers,
-     * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
-     * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
+     * @return Returns `1` after writing both screen-coordinate outputs. Returns `-1` for NULL or aliased output
+     * pointers, `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or
+     * a GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute, double world_x, double world_y,

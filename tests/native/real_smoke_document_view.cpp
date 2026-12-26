@@ -543,10 +543,10 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     std::memcpy(identity_partial_overlap_before, identity_partial_overlap, sizeof(identity_partial_overlap));
     const bool selection_identity_partial_overlap_rejected =
         selection_probe_index >= 0 &&
-        state.host->editor->ui_selection_get_item_identity(
-            frame_window, static_cast<uint32_t>(selection_probe_index), identity_partial_overlap, 128,
-            identity_partial_overlap + 64, 128, identity_partial_overlap + 512, 64,
-            identity_partial_overlap + 1024, 4096) == -1 &&
+        state.host->editor->ui_selection_get_item_identity(frame_window, static_cast<uint32_t>(selection_probe_index),
+                                                           identity_partial_overlap, 128, identity_partial_overlap + 64,
+                                                           128, identity_partial_overlap + 512, 64,
+                                                           identity_partial_overlap + 1024, 4096) == -1 &&
         std::memcmp(identity_partial_overlap, identity_partial_overlap_before, sizeof(identity_partial_overlap)) == 0;
     const bool selection_identity_aliases_rejected =
         selection_identity_exact_alias_rejected && selection_identity_partial_overlap_rejected;
@@ -1140,9 +1140,8 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
         point_to_world > 0 && point_to_screen > 0 && std::fabs(point_screen_x - test_screen_x) <= 1e-6 &&
         std::fabs(point_screen_y - test_screen_y) <= 1e-6 && vector_to_world > 0 && vector_to_screen > 0 &&
         std::fabs(vector_screen_x - test_vector_x) <= 1e-6 && std::fabs(vector_screen_y - test_vector_y) <= 1e-6;
-    const bool view_invalids_ok =
-        invalid_view_handle == -1 && invalid_absolute == -1 && invalid_non_finite == -1 && invalid_output == -1 &&
-        view_output_aliases_rejected;
+    const bool view_invalids_ok = invalid_view_handle == -1 && invalid_absolute == -1 && invalid_non_finite == -1 &&
+                                  invalid_output == -1 && view_output_aliases_rejected;
 
     double view_scale = 0.0;
     double view_center_x = 0.0;

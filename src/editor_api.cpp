@@ -966,7 +966,7 @@ int32_t ui_selection_get_item_identity(uint64_t editor_frame_handle, uint32_t in
     // Reject exact and partial output-range aliases before resolving the native selection.
     const void* output_buffers[] = {item_uuid, item_class, document_uuid, sheet_path};
     const size_t output_sizes[] = {item_uuid_capacity, item_class_capacity, document_uuid_capacity,
-                                  sheet_path_capacity};
+                                   sheet_path_capacity};
     for (size_t i = 0; i < 4; ++i) {
         for (size_t j = i + 1; j < 4; ++j) {
             if (detail::output_ranges_overlap(output_buffers[i], output_sizes[i], output_buffers[j], output_sizes[j]))
