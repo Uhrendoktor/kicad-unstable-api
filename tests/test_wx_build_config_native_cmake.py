@@ -210,6 +210,8 @@ class NativeWxBuildConfigTests(unittest.TestCase):
                 "library_dirs": [str(import_library.parent)],
                 "libraries": [str(import_library)],
                 "link_options": [],
+                "raw_cxxflags": '/DNAME="compile value with spaces" /W3',
+                "raw_link_flags": '/WX /WHOLEARCHIVE:"link value with spaces.lib"',
             }
 
             def fake_run(command, **_kwargs):
@@ -229,6 +231,8 @@ class NativeWxBuildConfigTests(unittest.TestCase):
                     "LIBRARY_DIRS": ";".join(wx["library_dirs"]),
                     "LIBRARIES": ";".join(wx["libraries"]),
                     "LINK_OPTIONS": ";".join(wx["link_options"]),
+                    "RAW_CXXFLAGS": wx["raw_cxxflags"],
+                    "RAW_LINK_FLAGS": wx["raw_link_flags"],
                 }
                 lines = [f"CMAKE_CXX_COMPILER:FILEPATH={compiler}"]
                 lines.extend(f"KUA_PROBE_{key}:INTERNAL={value}" for key, value in probe_cache.items())
@@ -269,6 +273,8 @@ class NativeWxBuildConfigTests(unittest.TestCase):
             self.assertEqual(metadata["wxwidgets"]["port"], "msw")
             self.assertTrue(metadata["wxwidgets"]["shared"])
             self.assertEqual(metadata["wxwidgets"]["libraries"], [str(import_library)])
+            self.assertEqual(metadata["wxwidgets"]["raw_cxxflags"], wx["raw_cxxflags"])
+            self.assertEqual(metadata["wxwidgets"]["raw_link_flags"], wx["raw_link_flags"])
             self.assertIsNone(metadata["provenance"]["wx_config"])
             self.assertIn("FindwxWidgets.cmake", metadata["provenance"]["wx_config_source"])
             self.assertIn("original build cache", metadata["provenance"]["wx_link_source"])
@@ -294,8 +300,8 @@ set(wxWidgets_CONFIGURATION "mswu")
 set(wxWidgets_INCLUDE_DIRS "{include.as_posix()}")
 set(wxWidgets_LIBRARY_DIRS "{library_dir.as_posix()}")
 set(wxWidgets_DEFINITIONS "UNICODE;_UNICODE;__WXMSW__")
-set(wxWidgets_CXX_FLAGS "")
-set(wxWidgets_LINK_FLAGS "")
+set(wxWidgets_CXX_FLAGS [=[/DNAME="compile value with spaces" /W3]=])
+set(wxWidgets_LINK_FLAGS [=[/WX /WHOLEARCHIVE:"link value with spaces.lib"]=])
 set(wxWidgets_LIBRARIES wx_fake)
 add_library(wx_fake UNKNOWN IMPORTED)
 set_target_properties(wx_fake PROPERTIES
@@ -342,6 +348,10 @@ set_target_properties(wx_fake PROPERTIES
             result = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stdout + "\n" + result.stderr)
             metadata = native._read_probe_metadata(build / "CMakeCache.txt")
+            self.assertEqual(metadata["raw_cxxflags"], '/DNAME="compile value with spaces" /W3')
+            self.assertEqual(metadata["raw_link_flags"], '/WX /WHOLEARCHIVE:"link value with spaces.lib"')
+            self.assertIn("/W3", metadata["compile_options"])
+            self.assertIn("/WHOLEARCHIVE:link value with spaces.lib", metadata["link_options"])
             self.assertEqual(metadata["version"], "3.4.0")
             self.assertEqual(metadata["port"], "msw")
             # The selected overlay includes the base x64-windows triplet, whose
