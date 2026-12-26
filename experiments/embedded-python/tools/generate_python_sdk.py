@@ -69,6 +69,9 @@ def generate(header: Path) -> tuple[str, str]:
     stub = "\\n".join(
         line for line in stub_lines if not line.lstrip().startswith(("# #ifndef ", "# #endif"))
     )
+    # Litgen retains the original file-level C++ comment as one comment line
+    # with escaped newlines; Doxygen interprets those escapes as commands.
+    stub = stub.replace(r"\n#", "\n#")
     required_cpp = [
         "EditorKind", "WindowHandle", "EditorContext", "SelectionItem", "SelectionItemResult",
         "CoreClient", "EditorClient", "Host", "document_is_modified", "document_path",
