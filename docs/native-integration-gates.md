@@ -1448,3 +1448,72 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
 
 These owner-controlled implementation branches and the shared
 `.github/workflows/native-loader.yml` were not modified by this continuation.
+
+## Current mainline continuation — main b518d8d (2026-12-26)
+
+This entry refreshes the integration record against exact main
+`b518d8d8c3b3c5fb8297e7e8f65e81c3a43b70b7`. The accepted production KiCad
+source pin remains `984d9ebb915cfca766b15527c391174a8afaab23`; the latest
+upstream master source audit remains
+`1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+
+- [PR #405](https://github.com/Uhrendoktor/kicad-unstable-api/pull/405)
+  merged as `86a71db`. It refines the close-veto boundary: the public C ABI
+  window observer has no close-outcome callback, while a direct borrowed-wx
+  event hook on a KiCad-owned frame is only a technically investigable route,
+  not a documented or validated guarantee. Its exact-head run
+  [#51937996721](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51937996721)
+  passed Ubuntu, Windows, macOS and Sway. Its immediate post-merge run was
+  cancelled amid overlapping mainline activity; the subsequent descendant-main
+  run for #404 below validates the combined current tree.
+- [PR #404](https://github.com/Uhrendoktor/kicad-unstable-api/pull/404)
+  merged as `b518d8d`. It extracts the pure
+  `output_ranges_overlap` predicate into dependency-free
+  `src/output_range_overlap.h` and adds a focused native CTest target.
+  The deterministic tests cover null/empty ranges, identical/contained/
+  intersecting/adjacent half-open ranges, integer end-address overflow, and
+  20,000 seeded property comparisons. Linux and macOS compile/link this target
+  with ASan+UBSan; Windows runs the same portable CTest without sanitizer
+  flags. Exact-head PR run
+  [#51938107390](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51938107390)
+  passed Ubuntu, Windows, macOS and Sway. The descendant-main push run
+  [#51938379058](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51938379058)
+  is terminal success on Ubuntu, Windows, macOS, Sway and merged-branch
+  cleanup.
+- **SDK #117 partial evidence only:** #404 advances the sanitizer/property
+  testing requirement for one pure pointer-range validator. It does not cover
+  all boundary validators, fuzz entry points, invalid/foreign handles,
+  wrong-thread calls, callbacks or resource lifetimes. The corresponding
+  checklist item remains unchecked; sanitizer coverage does not make invalid
+  pointers safe and no ABI/runtime behavior or accepted capability changed.
+- PR #403 is a separate open test-only change for the UTF-8 output helpers.
+  Its branch is based directly on this mainline snapshot and does not overlap
+  #404's changed files. At this index refresh, its exact-head workflow was
+  still running with Ubuntu, macOS and Sway successful and Windows in
+  progress; no terminal all-platform result or merge is claimed. Review comment
+  [#6514018184](https://github.com/Uhrendoktor/kicad-unstable-api/pull/403#pullrequestreview-6514018184)
+  asks for a capacity that cuts through a multi-byte code point: current byte
+  prefix copying can produce invalid UTF-8 (for example `41 C3 00` from
+  `AéZ` at capacity 3). The test PR should settle whether writers back off to
+  the preceding complete code-point boundary while preserving the full
+  required-byte count.
+- Current owner-controlled implementation-branch divergence against exact
+  main `b518d8d8c3b3c5fb8297e7e8f65e81c3a43b70b7` is:
+
+  | PR | Ahead / behind | Current disposition |
+  |---|---:|---|
+  | [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 143** | Owns shared loader/runner. Hidden fallback `probe_parent` cleanup remains an owner repair; keep #223 live-module proof sequenced through this runner. |
+  | [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 144** | Short-buffer sentinel and explicit zero-result/no-write Doxygen/reference wording remain, followed by final-head validation. |
+  | [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 123** | Dedicated module/manifest, deterministic callback/self-unsubscribe, host-revoked shutdown diagnostics and a documented close-veto recovery path remain. |
+  | [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 231** | Downstream of #201; active-sheet path limit and Reference/Description readback parity remain. |
+  | [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 227** | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
+  | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 231** | Superseded duplicate of #201; do not merge. |
+
+- Root issue #3 remains 67/75 checked (8 open), consumer issue #31 remains
+  33/59 checked (26 open), and SDK issue #117 remains 15/35 checked
+  (20 open). PR #404 adds test/sanitizer coverage only; this continuation
+  changes no root or consumer acceptance checkbox, KUA capability or ABI
+  contract.
+
+These owner-controlled feature branches and the shared
+`.github/workflows/native-loader.yml` were not modified by this update.
