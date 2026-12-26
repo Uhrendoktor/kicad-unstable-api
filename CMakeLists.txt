@@ -199,5 +199,16 @@ target_include_directories(kua_c11_symbol_editor_open_test PRIVATE include tests
 add_test(NAME kua_c11_symbol_editor_open_test COMMAND kua_c11_symbol_editor_open_test)
 set_tests_properties(kua_c11_symbol_editor_open_test PROPERTIES TIMEOUT 20)
 
+# Execute the real GAL overlay/view sample against a deterministic fake host.
+add_executable(kua_c11_graphics_overlay_lifecycle_test tests/native/test_c11_graphics_overlay_lifecycle.c)
+target_include_directories(kua_c11_graphics_overlay_lifecycle_test PRIVATE include tests/native/plugin_metadata)
+if(MSVC)
+    target_compile_options(kua_c11_graphics_overlay_lifecycle_test PRIVATE /W4)
+else()
+    target_compile_options(kua_c11_graphics_overlay_lifecycle_test PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+add_test(NAME kua_c11_graphics_overlay_lifecycle_test COMMAND kua_c11_graphics_overlay_lifecycle_test)
+set_tests_properties(kua_c11_graphics_overlay_lifecycle_test PROPERTIES TIMEOUT 20)
+
 # The complete Python unit suite is run once by the CI workflow and is
 # documented separately from these native CTest targets.
