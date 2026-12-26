@@ -2428,3 +2428,143 @@ than private KiCad symbols or KUA-owned state-machine substitutes.
 The current mainline and open-PR state above is a maintainer status record,
 not a blanket completion statement. No root, consumer or SDK acceptance
 checkbox is advanced by this refresh.
+
+
+## Current mainline revalidation — main 94a51f4 (2026-12-26)
+
+This section supersedes the earlier current-queue snapshot above, including
+the #195 and #462 open-PR dispositions recorded under main `6af3c5b`.
+Historical heads and Actions runs remain evidence only for the exact commits
+they tested. Current main is
+`94a51f4060d0ff1bd8211aaf38a49344aa97a64a`.
+
+### Newly merged, validated slices
+
+- **#195 C++ wx parent lifecycle and paired live-editor proof** merged as
+  `14f9e28cd7c1ab76ac1cd8c70f7684fb0ffdd695`. The final PR-event Native run
+  [#51972467364](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51972467364)
+  and Doxygen run
+  [#51972467437](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51972467437)
+  both passed on owner head
+  `127493d6276a47e279c900ece352b5df3342a6e0`. The exact-source lane built
+  both production KIFACE proxies, rejected wxWidgets 3.2-only imports,
+  linked the smoke extension against wxWidgets 3.4, passed real Eeschema and
+  PCB Editor smoke, diagnostics validation, graceful shutdown, stack
+  symbolication and artifact upload
+  [#17922722551](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51972467364/artifacts/17922722551).
+  This accepts the bounded C++ borrowed-parent/child teardown and shutdown
+  fallback probe covered by that PR. It does not complete #223 RAII
+  subscriptions, reentrancy/cancellation/in-flight work, or close-veto
+  recovery. The owner performed the merge; no owner branch was changed here.
+- **#462 typed C++ Core client** merged as current main
+  `94a51f4060d0ff1bd8211aaf38a49344aa97a64a`. Its final PR-event Native run
+  [#51975158461](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975158461)
+  passed Ubuntu, Windows, macOS and Sway, including the Core CTest and all
+  247 Python unit tests. The merged facade is header-only, non-owning, reads
+  copied editor identity/build metadata and forwards host diagnostics; it
+  adds no exported entry point and does not change the fixed C ABI. Exact
+  KiCad live-editor smoke was skipped by workflow gating, as expected for
+  this portable facade. No current-head generated Doxygen site result exists:
+  the Doxygen workflow had already been removed from main. Do not equate
+  portable compile/unit tests with production KiCad runtime or generated
+  documentation acceptance. The owner performed the merge.
+- The combined #437/#442 runtime validation remains terminal success on
+  temporary validation head `247c20692a4e86bbd018221c0caf29fa89c7bae3`,
+  run [#51970642884](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51970642884),
+  including paired real-editor checks and artifact
+  [#17921189960](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51970642884/artifacts/17921189960).
+- Current main Native push run
+  [#51975881307](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975881307)
+  is on `94a51f4`. Ubuntu, macOS and Sway are green; Windows is still in
+  the installer-transaction test at this checkpoint. Exact-source and
+  formatter jobs are skipped by the ordinary main-push conditions. The
+  separate PR-event validations below remain authoritative for their
+  respective feature heads.
+
+### Current CI and documentation boundary
+
+Commit `6af3c5b` removed `.github/workflows/docs-site.yml`. The current
+workflow set contains only `.github/workflows/native-loader.yml`, which
+does not run Doxygen. PR #195's pre-merge Doxygen result above is valid for
+its exact owner head; the merged #462 Core client's corrected final head has
+no strict generated-site run. Strict Doxygen warnings-as-errors and
+generated-page assertions are therefore not part of current mainline
+automated CI. Restore those checks within the canonical CI path, coordinated
+with the owner of the shared native-loader workflow; do not create a second
+competing workflow or modify the shared workflow while its owner-controlled
+PR checks are active. No workflow was edited in this refresh.
+
+### Current owner-controlled PR gates
+
+- **#463 overlapping window getter outputs** — latest owner head
+  `2f97d323b640a0f6957d61aad652d90cee5f335d`, based on
+  `14f9e28cd7c1ab76ac1cd8c70f7684fb0ffdd695`. The current PR-event Native
+  run [#51975903278](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975903278)
+  has Ubuntu, macOS and Sway passed; Windows and exact-source KiCad smoke
+  were active (Windows installer test / exact-source prerequisite build).
+  A preceding exact-source attempt, run #51975558924 on the superseded
+  head, was cancelled when the owner advanced the branch; it is not a pass.
+  The successful push run on current head does not replace the active PR
+  event or paired-editor gate. The change rejects aliased/partially
+  overlapping size and position output ranges before native window
+  resolution and tests no-write sentinels. Require the current head's
+  exact-source Eeschema/PCB result to reach terminal success before
+  acceptance.
+- **#201 read-only project net-class snapshots** — latest owner head
+  `24807aaaa687eb7edbe226ebee222a054ce4b50d`, based on
+  `14f9e28cd7c1ab76ac1cd8c70f7684fb0ffdd695`. Current PR-event Native
+  run [#51975734191](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975734191)
+  has Sway passed, but Ubuntu, Windows and macOS fail the changed-range
+  formatter check. The job log localizes the only remaining violation to
+  `tests/native/test_extension_api_c.c:243`, where the named-properties
+  `is_default` / `microvia_drill_iu` condition needs pinned clang-format
+  23.1.5 wrapping. The other eight changed C/C++ files pass. Preview artifact:
+  [#17923265142](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975734191/artifacts/17923265142).
+  Exact-source job `160700642786` was concurrently building the matching
+  wxWidgets 3.4 development packages at this checkpoint; retain that
+  result as pending, not accepted. The owner has been sent the exact
+  formatter location in PR comment #8097916877. The earlier formatter
+  success on head `4ae7423` is superseded and does not validate `24807aaa`.
+  Preserve the required Default/named-class values, unset microvia drill
+  sentinel, error-output no-write behavior and unchanged modified state.
+  #138/#145 remain downstream of this ABI tail.
+- **#445 typed Graphics C++ client** remains stacked on retired Canvas head
+  `4bb8046cb19b4178120ec2b3264564a0f08aa726`; its previous checks are
+  stale relative to current main. Preserve Canvas/Graphics generated-page
+  assertions and the persistent polyline stroke/fill side-effect contract
+  when the owner synchronizes it. No branch or CMake/Doxygen integration
+  file was changed here.
+- **#223 C++ RAII selection subscriptions** remains stale on head
+  `a3286ddff964cc6b38dfd60d5ad9db5641f15223`. It still requires sequencing
+  after the now-merged #195 module/manifest staging plus real callback,
+  self-unsubscribe, shutdown and lifecycle validation. #195 does not accept
+  close-veto restoration or complete cancellation/reentrancy semantics.
+- **#138 built-in document field snapshots** remains stale on head
+  `9bd92692a5dbe1fba672ec2f4ebd18a40740a5f0` and downstream of #201.
+  Keep active-sheet/full-path limitations explicit and prove Reference and
+  Description for both placed-item kinds or narrow the field contract.
+- **#145 cross-probe highlight** remains stale on head
+  `acc743caa597961d69152a6e9bf7c6514bd467d4` and downstream of #201/#138.
+  It requires the internal protobuf namespace/header migration, formatting
+  repair and paired highlight/empty-name clear proof. Report dispatch/request
+  success only, not receiver acknowledgement.
+- **#454 embedded CPython subinterpreter prototype** remains a separate WIP
+  draft. **#465 subinterpreter-safe Python SDK foundation** is another WIP
+  draft stacked on #454. Both are experimental and outside production
+  native-binding acceptance; do not treat them as C ABI acceptance or merge
+  them into the main native feature sequence.
+
+### Acceptance boundary
+
+No root #3, consumer #31 or SDK #117 acceptance checkbox is advanced by
+these merges or this ledger refresh. The merged #195 and #462 changes are
+bounded increments, not completion of the full extension scope. The
+upstream typed action/toolbar dispatch service, full-path native sheet
+navigation, authoritative visible/topmost GAL picking, preview
+context/rendering, native Eeschema move/commit handoff, document-scoped
+SCH_COMMIT/BOARD_COMMIT, and library/project/analysis services remain
+unimplemented by KUA pending supported KiCad-owned in-process contracts and
+paired live-editor proof. Preserve the native-service boundary; do not
+substitute private KiCad C++ symbols or KUA-owned state machines.
+
+This is a maintainer status record, not a blanket completion statement.
