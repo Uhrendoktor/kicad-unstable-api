@@ -37,6 +37,14 @@ constexpr const char* kSheetPluginId = "org.kicad-unstable-api.schematic-sheet-p
 constexpr const char* kSheetModuleName = "kua_schematic_sheet_paths";
 
 std::thread::id g_gui_thread;
+struct Observer
+{
+    KUA_UiSelectionEventCallback callback{};
+    void* data{};
+};
+Observer observers[2];
+KUA_GuiCallback queued{};
+void* queued_data{};
 std::mutex g_log_mutex;
 std::vector<std::pair<std::int32_t, std::string>> g_log_messages;
 
@@ -272,10 +280,26 @@ void verify_example_plugins()
     editor_api.ui_selection_get_count = &fake_selection_get_count;
     editor_api.ui_selection_get_item_identity = &fake_selection_get_item_identity;
 
+    editor_api.ui_selection_observe = [](std::uint64_t frame, KUA_UiSelectionEventCallback callback, void* data) {
+        const auto index = frame == 202 ? 1 : 0;
+        observers[index] = {callback, data};
+        return std::uint64_t(1 + index);
+    };
+    editor_api.ui_selection_unobserve = [](std::uint64_t token) {
+        observers[token - 1] = {};
+        return 1;
+    };
+    KUA_DispatchApi dispatch{};
+    dispatch.post_to_gui = [](KUA_GuiCallback callback, void* data) {
+        queued = callback;
+        queued_data = data;
+        return 1;
+    };
     KUA_GraphicsApi graphics{};
     install_editor_fixture(editor_api, graphics);
     KUA_HostApi action_host{};
     action_host.graphics = &graphics;
+    action_host.dispatch = &dispatch;
     action_host.abi_version = KUA_EXTENSION_ABI_V1;
     action_host.host_build_tag = "embedded-python-sdk-action-host";
     action_host.editor_kind = KUA_EDITOR_SCHEMATIC;
@@ -303,9 +327,20 @@ void verify_example_plugins()
     smoke(kActionPluginId, "check_blocks");
     smoke(kSheetPluginId, "check_no_blocks");
 #endif
+    const auto previous = observers[0];
+    previous.callback(101, KUA_UI_SELECTION_CHANGED, 2, previous.data);
+    observers[1].callback(202, KUA_UI_SELECTION_CHANGED, 1, observers[1].data);
+    smoke(kActionPluginId, "queue_gui");
     runtime.set_editor_context(kActionPluginId, {});
+    require(!observers[0].callback, "reset did not revoke selection subscription");
     smoke(kActionPluginId, "check_reset");
     runtime.set_editor_context(kActionPluginId, {KUA_EDITOR_SCHEMATIC, 101});
+
+    previous.callback(101, KUA_UI_SELECTION_CHANGED, 2, previous.data);
+    queued(queued_data);
+    const auto events = [&](const char* id) { return runtime.call<std::vector<int>>(id, "events"); };
+    require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
+    require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
 
     require(runtime.plugin_count() == 2, "runtime did not register both existing example plugins");
 
@@ -357,7 +392,7 @@ void verify_example_plugins()
                                                                  std::string(KUA_PYTHON_SDK_STUB_PATH));
     const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "generated_surface_parity",
                                                                 std::string(KUA_PYTHON_SDK_STUB_PATH));
-    constexpr sdk_surface_counts kExpectedSurface{10, 38, 15, 4, 4};
+    constexpr sdk_surface_counts kExpectedSurface{10, 39, 15, 4, 4};
     require(action_surface == kExpectedSurface,
             "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(sheet_surface == kExpectedSurface,
@@ -482,6 +517,7 @@ void verify_example_plugins()
                 require(runtime.call<std::int32_t>(kActionPluginId, "document_is_modified") == -1,
                         "Python editor client failed to preserve the host's off-GUI-thread rejection");
                 smoke(kActionPluginId, "check_wrong_thread");
+                smoke(kActionPluginId, "queue_gui");
                 require(runtime.call<std::int32_t>(kActionPluginId, "selection_count") == -1,
                         "Python selection client failed to preserve off-GUI-thread rejection");
                 const auto selection = runtime.call<selection_result>(kActionPluginId, "selection_item_at", 0);
@@ -519,9 +555,14 @@ void verify_example_plugins()
     require(runtime.call<std::int64_t>(kSheetPluginId, "next_counter") == kCallsPerPlugin + 2,
             "schematic-sheet-paths final interpreter counter is incorrect");
 
+    queued(queued_data);
+    require(events(kActionPluginId).back() == 12, "worker dispatch failed to activate the owner interpreter on GUI");
+    smoke(kActionPluginId, "queue_gui");
     runtime.unload_plugin(kSheetPluginId);
     require(runtime.plugin_count() == 1, "schematic-sheet-paths interpreter did not unload");
     runtime.unload_plugin(kActionPluginId);
+    queued(queued_data);
+    require(!observers[0].callback && !observers[1].callback, "unload retained a Python observer");
     require(runtime.plugin_count() == 0, "action-inventory interpreter did not unload");
 
     std::cout << "PASS existing KUA C example plugins: native loading, CPython extension import, "

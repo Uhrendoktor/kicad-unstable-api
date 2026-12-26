@@ -18,6 +18,7 @@
 #include <kicad_unstable_api/extension_api.h>
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 #include <string>
@@ -28,7 +29,8 @@ namespace kua
 namespace embedded_python
 {
 class plugin_runtime;
-}
+struct editor_session;
+} // namespace embedded_python
 namespace python_sdk
 {
 
@@ -154,6 +156,13 @@ class EditorContext final
     /** @brief Return the copied opaque editor-window token. */
     WindowHandle window() const noexcept;
 
+    /**
+     * @brief Defer a no-argument Python callable to this editor's GUI thread.
+     * @return True when queued. Reset and shutdown discard outstanding calls.
+     * @details May be called from a worker. Exceptions are reported to the host log.
+     */
+    bool post_to_gui(std::function<void()> callback) const;
+
     /** @brief Copy the active file path. Empty for an unsaved document. */
     std::string path() const;
 
@@ -223,12 +232,12 @@ class EditorContext final
 
   private:
     explicit EditorContext(const KUA_EditorContext& context, const KUA_HostApi* host,
-                           const std::shared_ptr<int>& lifetime) noexcept;
+                           const std::shared_ptr<embedded_python::editor_session>& lifetime) noexcept;
     friend class kua::embedded_python::plugin_runtime;
 
     const KUA_HostApi* host() const;
     const KUA_HostApi* m_host;
-    std::weak_ptr<int> m_lifetime;
+    std::weak_ptr<embedded_python::editor_session> m_lifetime;
     std::uint32_t m_editor_kind;
     std::uint64_t m_window;
 };

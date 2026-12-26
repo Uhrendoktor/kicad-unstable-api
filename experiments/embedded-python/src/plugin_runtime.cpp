@@ -3,7 +3,9 @@
 
 #include "module_loader.h"
 
-#include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/editor_client.hpp>
+#include <kicad_unstable_api/gui_callback_adapter.hpp>
+#include <deque>
 
 #include <pybind11/embed.h>
 #include <pybind11/subinterpreter.h>
@@ -138,6 +140,91 @@ class process_interpreter final
     std::unique_ptr<py::scoped_interpreter> m_guard;
 };
 
+// Host callbacks can be suppressed or delivered after reset. Pass a non-reused
+// cookie rather than a pointer to Python state. Only the GUI thread touches
+// the registry, and only the active interpreter touches pending callables.
+struct editor_session
+{
+    static inline thread_local std::uintptr_t next_cookie{};
+    static inline thread_local std::unordered_map<void*, std::weak_ptr<editor_session>> active;
+    void* cookie = reinterpret_cast<void*>(++next_cookie);
+    py::subinterpreter& interpreter;
+    const KUA_HostApi* host;
+    std::string module;
+    editor_client editor;
+    std::optional<selection_observer_token> observer;
+    std::deque<std::function<void()>> pending;
+
+    editor_session(py::subinterpreter& owner, const KUA_HostApi* api, const std::string& name, std::uint64_t frame)
+        : interpreter(owner), host(api), module(name), editor(api, editor_frame_handle(frame))
+    {}
+
+    ~editor_session()
+    {
+        active.erase(cookie);
+        if (observer)
+            (void)editor.unobserve(*observer);
+    }
+
+    template <class F> static void deliver(void* key, F call) noexcept
+    {
+        const auto it = active.find(key);
+        if (it == active.end())
+            return;
+        auto session = it->second.lock();
+        if (!session)
+            return;
+        try {
+            py::subinterpreter_scoped_activate activate(session->interpreter);
+            try {
+                call(*session);
+            } catch (const std::exception& error) {
+                if (session->host && session->host->core && session->host->core->log)
+                    session->host->core->log(3, error.what());
+            }
+        } catch (...) {
+            // Native dispatch cannot unwind through the C ABI.
+        }
+    }
+
+    static void selection_changed(std::uint64_t frame, std::uint32_t event, std::int32_t, void* key) noexcept
+    {
+        deliver(key, [&](editor_session& session) {
+            if (event == KUA_UI_SELECTION_CHANGED && session.editor.frame().value() == frame)
+                py::module_::import(session.module.c_str()).attr("plugin").attr("on_selection_changed")();
+        });
+    }
+
+    static void run_pending(void* key) noexcept
+    {
+        deliver(key, [](editor_session& session) {
+            if (session.pending.empty())
+                return;
+            auto call = std::move(session.pending.front());
+            session.pending.pop_front();
+            call();
+        });
+    }
+};
+
+} // namespace kua::embedded_python
+
+bool kua::python_sdk::EditorContext::post_to_gui(std::function<void()> callback) const
+{
+    auto session = m_lifetime.lock();
+    if (!session || !callback)
+        return false;
+    session->pending.push_back(std::move(callback));
+    if (dispatch_client(m_host).post(&embedded_python::editor_session::run_pending, session->cookie) ==
+        dispatch_result::queued)
+        return true;
+    session->pending.pop_back();
+    return false;
+}
+
+namespace kua::embedded_python
+{
+
 struct plugin_runtime::plugin_record
 {
     plugin_record(std::string identity, std::string import_name, kua::proxy_internal::NativeModule module,
@@ -150,8 +237,21 @@ struct plugin_runtime::plugin_record
     std::string python_module;
     kua::proxy_internal::NativeModule native_module;
     std::shared_ptr<python_sdk::Host> host_client;
-    std::shared_ptr<int> editor_lifetime;
     py::subinterpreter interpreter;
+    std::shared_ptr<editor_session> editor_lifetime;
+
+    void stop()
+    {
+        editor_lifetime.reset();
+        const py::module_ module = py::module_::import(python_module.c_str());
+        if (py::hasattr(module, "plugin") && py::hasattr(module.attr("plugin"), "shutdown"))
+            module.attr("plugin").attr("shutdown")();
+        if (py::hasattr(module, "shutdown"))
+            module.attr("shutdown")();
+        py::module_::import("sys").attr("modules").attr("pop")(python_module, py::none());
+        clear_python_sdk_state();
+        py::module_::import("gc").attr("collect")();
+    }
 };
 
 plugin_runtime::plugin_runtime(std::filesystem::path python_home)
@@ -173,12 +273,7 @@ plugin_runtime::~plugin_runtime() noexcept
             {
                 py::subinterpreter_scoped_activate activate(plugin.interpreter);
                 try {
-                    const py::module_ module = py::module_::import(plugin.python_module.c_str());
-                    if (py::hasattr(module, "shutdown"))
-                        module.attr("shutdown")();
-                    py::module_::import("sys").attr("modules").attr("pop")(plugin.python_module, py::none());
-                    clear_python_sdk_state();
-                    py::module_::import("gc").attr("collect")();
+                    plugin.stop();
                 } catch (const py::error_already_set& error) {
                     const std::string message = exception_message(error);
                     (void)message;
@@ -322,12 +417,27 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
 
     try {
         py::module_ sdk = py::module_::import("kua");
+        const auto module = py::module_::import(plugin.python_module.c_str());
+        const auto entry = py::getattr(module, "plugin", py::none());
+        const bool resetting = static_cast<bool>(plugin.editor_lifetime);
         plugin.editor_lifetime.reset();
         sdk.attr("current_editor") = py::none();
+        if (resetting && py::hasattr(entry, "on_editor_reset"))
+            entry.attr("on_editor_reset")();
         if (context.editor_window) {
-            plugin.editor_lifetime = std::make_shared<int>();
             const auto* host = plugin.host_client ? plugin.host_client->m_api : nullptr;
-            sdk.attr("current_editor") = py::cast(python_sdk::EditorContext(context, host, plugin.editor_lifetime));
+            auto session =
+                std::make_shared<editor_session>(plugin.interpreter, host, plugin.python_module, context.editor_window);
+            editor_session::active.emplace(session->cookie, session);
+            if (py::hasattr(entry, "on_selection_changed")) {
+                session->observer = session->editor.observe(&editor_session::selection_changed, session->cookie);
+                if (!session->observer)
+                    throw std::runtime_error("KUA selection observation unavailable for " + extension_id);
+            }
+            sdk.attr("current_editor") = py::cast(python_sdk::EditorContext(context, host, session));
+            plugin.editor_lifetime = std::move(session);
+            if (py::hasattr(entry, "on_editor_created"))
+                entry.attr("on_editor_created")();
         }
     } catch (const py::error_already_set& error) {
         throw std::runtime_error("Cannot publish editor context to KUA Python plugin '" + extension_id +
@@ -343,22 +453,18 @@ void plugin_runtime::unload_plugin(const std::string& extension_id)
     if (it == m_plugins.end())
         return;
 
+    std::string failure;
     {
         py::subinterpreter_scoped_activate activate(it->second->interpreter);
         try {
-            const py::module_ module = py::module_::import(it->second->python_module.c_str());
-            if (py::hasattr(module, "shutdown"))
-                module.attr("shutdown")();
-            py::module_::import("sys").attr("modules").attr("pop")(it->second->python_module, py::none());
-            clear_python_sdk_state();
-            py::module_::import("gc").attr("collect")();
+            it->second->stop();
         } catch (const py::error_already_set& error) {
-            const std::string message = exception_message(error);
-            throw std::runtime_error("Python shutdown failed for plugin '" + extension_id + "': " + message);
+            failure = exception_message(error);
         }
     }
-
     m_plugins.erase(it);
+    if (!failure.empty())
+        throw std::runtime_error("Python shutdown failed for plugin '" + extension_id + "': " + failure);
 }
 
 std::size_t plugin_runtime::plugin_count() const

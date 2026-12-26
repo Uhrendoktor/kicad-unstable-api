@@ -61,6 +61,7 @@ def _signature(node):
         name = ast.unparse(value).replace("typing.", "").replace("kua.", "")
         return (name.replace("Tuple[", "tuple[").replace("List[", "list[")
                 .replace("collections.abc.Sequence[", "list[")
+                .replace("collections.abc.Callable[", "Callable[")
                 .replace("SupportsInt | SupportsIndex", "int")
                 .replace("SupportsFloat | SupportsIndex", "float"))
 
@@ -271,3 +272,33 @@ def check_blocks():
 def check_no_blocks():
     import importlib.util
     assert importlib.util.find_spec("kicad_blocks") is None
+
+
+def initialize(native):
+    global native_module
+    native_module = native
+
+
+_events = []
+
+
+def on_editor_created():
+    assert native_module.plugin_id()
+    _events.append(kua.current_editor.window().value())
+
+
+def on_editor_reset():
+    assert kua.current_editor is None
+    _events.append(0)
+
+
+def on_selection_changed():
+    _events.append(len(kua.current_editor.selection()))
+
+
+def queue_gui():
+    assert kua.current_editor.post_to_gui(lambda: _events.append(len(kua.current_editor.selection()) + 10))
+
+
+def events():
+    return _events

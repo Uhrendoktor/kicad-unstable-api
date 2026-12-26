@@ -115,6 +115,7 @@ def generate(header: Path) -> tuple[str, str]:
         '#include "kua_python_sdk.hpp"\n'
         "#include <pybind11/embed.h>\n"
         "#include <pybind11/stl.h>\n"
+        "#include <pybind11/functional.h>\n"
         "#include <memory>\n"
         "#include <string>\n"
         "#include <utility>\n"
@@ -139,7 +140,7 @@ def generate(header: Path) -> tuple[str, str]:
         "from __future__ import annotations\n"
         "import enum\n"
         "import typing\n"
-        "from typing import Any, Dict, List, Literal, Optional, Tuple, Union\n\n"
+        "from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, Union\n\n"
     )
     generated_stub = (
         stub_imports

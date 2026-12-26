@@ -55,7 +55,7 @@ item_ref address(const SelectionItem& item) { return {{item.document_uuid, item.
 } // namespace
 
 EditorContext::EditorContext(const KUA_EditorContext& context, const KUA_HostApi* host,
-                             const std::shared_ptr<int>& lifetime) noexcept
+                             const std::shared_ptr<embedded_python::editor_session>& lifetime) noexcept
     : m_host(host), m_lifetime(lifetime), m_editor_kind(context.editor_kind), m_window(context.editor_window)
 {}
 
