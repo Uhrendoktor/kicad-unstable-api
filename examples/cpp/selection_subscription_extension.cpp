@@ -35,7 +35,7 @@ std::vector<std::unique_ptr<struct SelectionObserverState>> g_observers;
  * callback. The selection_subscription owns only its opaque token; it does
  * not own this object.
  *
- * @example examples/cpp/selection_subscription_extension.cpp
+ * @see examples/cpp/selection_subscription_extension.cpp
  */
 struct SelectionObserverState
 {
@@ -45,11 +45,8 @@ struct SelectionObserverState
     std::int32_t callback_count{};
     std::int32_t callbacks_after_unsubscribe{};
     bool unsubscribed{};
-    // Close-veto recovery: after the host has revoked a token, reset() on the
-    // stale wrapper returns false and move assignment preserves that token.
-    // Destroy/recreate this optional owner instead of assigning into it:
-    // subscription.reset();
-    // subscription.emplace(kua::observe_selection(g_host, editor_frame, &on_selection_changed, state));
+    // The host pauses polling during close dispatch and automatically resumes
+    // the same token when KiCad vetoes the close. Accepted destruction revokes it.
     std::optional<kua::selection_subscription> subscription;
 };
 
@@ -65,14 +62,16 @@ struct SelectionObserverState
  * @param callbacks_after_unsubscribe Number of callbacks delivered after reset() succeeded.
  * @param unsubscribed Whether reset() has removed the observer.
  * @param result Operation result, encoded as 1 for success or 0 for failure.
+ * @param host_revoked Whether shutdown disarmed a token already revoked by the host.
  *
  * @return No value.
  *
- * @example examples/cpp/selection_subscription_extension.cpp
+ * @see examples/cpp/selection_subscription_extension.cpp
  */
 void log_lifecycle_event(const char* event, std::uint32_t editor_kind, std::uint64_t editor_frame,
                          std::uint64_t observer_token, std::int32_t selection_count, std::int32_t callbacks,
-                         std::int32_t callbacks_after_unsubscribe, bool unsubscribed, bool result)
+                         std::int32_t callbacks_after_unsubscribe, bool unsubscribed, bool result,
+                         bool host_revoked = false)
 {
     if (!g_host || !g_host->core || !g_host->core->log)
         return;
@@ -80,11 +79,12 @@ void log_lifecycle_event(const char* event, std::uint32_t editor_kind, std::uint
     char message[384];
     std::snprintf(message, sizeof(message),
                   "KUA_CPP_SELECTION|event=%s|editor_kind=%u|frame=%llu|observer_token=%llu|selection_count=%d|"
-                  "callbacks=%d|callbacks_after_unsubscribe=%d|unsubscribed=%d|result=%d",
+                  "callbacks=%d|callbacks_after_unsubscribe=%d|unsubscribed=%d|result=%d|host_revoked=%d",
                   event ? event : "unknown", static_cast<unsigned>(editor_kind),
                   static_cast<unsigned long long>(editor_frame), static_cast<unsigned long long>(observer_token),
                   static_cast<int>(selection_count), static_cast<int>(callbacks),
-                  static_cast<int>(callbacks_after_unsubscribe), unsubscribed ? 1 : 0, result ? 1 : 0);
+                  static_cast<int>(callbacks_after_unsubscribe), unsubscribed ? 1 : 0, result ? 1 : 0,
+                  host_revoked ? 1 : 0);
     g_host->core->log(1, message);
 }
 
@@ -102,7 +102,7 @@ void log_lifecycle_event(const char* event, std::uint32_t editor_kind, std::uint
  * inside this callback. The state object is not destroyed here: reset() stops
  * future notifications but does not wait for the current callback to return.
  *
- * @example examples/cpp/selection_subscription_extension.cpp
+ * @see examples/cpp/selection_subscription_extension.cpp
  */
 void on_selection_changed(std::uint64_t editor_frame, std::uint32_t event_kind, std::int32_t selection_count,
                           void* user_data)
@@ -138,7 +138,7 @@ void on_selection_changed(std::uint64_t editor_frame, std::uint32_t event_kind, 
  * @return Nonzero to accept the extension; zero when the required capability
  * table is unavailable or callback storage cannot be reserved.
  *
- * @example examples/cpp/selection_subscription_extension.cpp
+ * @see examples/cpp/selection_subscription_extension.cpp
  */
 std::int32_t initialize(const KUA_HostApi* host)
 {
@@ -170,7 +170,7 @@ std::int32_t initialize(const KUA_HostApi* host)
  * stable address. The module refuses excess editor frames rather than allowing
  * vector growth to invalidate callback user_data.
  *
- * @example examples/cpp/selection_subscription_extension.cpp
+ * @see examples/cpp/selection_subscription_extension.cpp
  */
 void on_editor_window_created(const KUA_EditorContext* context)
 {
@@ -211,23 +211,32 @@ void on_editor_window_created(const KUA_EditorContext* context)
  *
  * @return No value. This callback runs on the KiCad GUI thread during host shutdown.
  *
- * @details A frame normally revokes its observer when close begins. An observer
- * that already unregistered from its selection callback is empty here and reset()
- * succeeds idempotently. If close is later vetoed before this callback runs,
- * the optional owner must be destroyed and re-emplaced around a fresh
- * observe_selection() call; do not move-assign into the stale token.
- * Callback state remains alive until this function has confirmed the token is
- * empty and the callback dispatch stack has unwound.
+ * @details A close veto preserves the same observer token; the host resumes its
+ * timer automatically after close-event dispatch. Accepted frame destruction
+ * revokes the token before extension shutdown. An observer that already
+ * unregistered from its selection callback is empty here and reset() succeeds
+ * idempotently. A still-live local wrapper can therefore contain a token that
+ * the host has already revoked. In that case reset() reports a stale-token
+ * failure; release() disarms the local wrapper without issuing another native
+ * call. Callback state remains alive until host dispatch is disabled.
  *
- * @example examples/cpp/selection_subscription_extension.cpp
+ * @see examples/cpp/selection_subscription_extension.cpp
  */
 void shutdown()
 {
     for (const auto& state : g_observers) {
-        const bool removed = !state->subscription || state->subscription->reset();
+        bool removed = !state->subscription || state->subscription->reset();
+        bool host_revoked = false;
+        if (!removed && state->subscription) {
+            // Host shutdown has already disabled dispatch and cleared native
+            // observer entries before calling this extension callback.
+            host_revoked = state->subscription->release() == state->observer_token;
+            removed = host_revoked;
+        }
         state->unsubscribed = state->unsubscribed || removed;
         log_lifecycle_event("shutdown", state->editor_kind, state->editor_frame, state->observer_token, -1,
-                            state->callback_count, state->callbacks_after_unsubscribe, state->unsubscribed, removed);
+                            state->callback_count, state->callbacks_after_unsubscribe, state->unsubscribed, removed,
+                            host_revoked);
     }
 
     g_observers.clear();
