@@ -465,7 +465,6 @@ class window_client final
                                                                                  : window_operation_result::error;
     }
 
-
     /**
      * @brief Move a native window within its parent's coordinate system.
      *
@@ -509,7 +508,6 @@ class window_client final
         return m_windows->ui_window_get_position(window.value(), x, y) == 1 ? window_operation_result::applied
                                                                             : window_operation_result::error;
     }
-
 
   private:
     const KUA_WindowsApi* m_windows{};
