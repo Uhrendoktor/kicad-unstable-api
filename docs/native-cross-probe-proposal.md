@@ -248,3 +248,14 @@ The preceding result and behavior conclusions therefore remain current at `b7209
 The narrow KUA contract remains transport/dispatch acceptance only, not remote application acknowledgement. The active implementation remains owner-controlled in [PR #145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145); no branch, fixture or shared runner from that PR is changed here.
 
 This is source-only re-verification. It changes no KUA ABI/runtime, accepted production pin, or root #3 / consumer #31 acceptance state, and does not claim that KUA has built or live-tested KiCad master `b720909`.
+
+## Current upstream-master re-verification — `1ed62b5` (2026-12-26)
+The preceding cross-probe audit ended at KiCad master `b720909b6cf1e733af35e37b4d6fc0b513bb8731`. Current upstream `KiCad/kicad-source-mirror` master is `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`; the accepted KUA production/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison](`https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...1ed62b5336bb1915348f6e3bf1c2b564a0921b46`) contains **18 commits / 37 changed paths**. The delta updates schematic group editing/moving/selection, bus-wire junction handling, sheet no-connect matching, symbol/library import behavior, local history and PADS/board import. It does **not** change any cross-probe protocol, sender, receiver, client, or transport route.
+
+In particular, none of the changed paths includes `api/proto/internal/cross_probe_commands.proto`, `eeschema/cross-probing.cpp`, `pcbnew/cross-probing.cpp`, `common/api/cross_probe_client.cpp`, `include/api/cross_probe_client.h`, `common/kiway.cpp`, `include/kiway.h`, `eeschema/api/api_handler_sch.cpp`, or `pcbnew/api/api_handler_pcb.cpp`. The schematic move/group edits are unrelated to the `HighlightNets` sender/receiver schema and do not add a response path for the typed receiver result.
+
+The previous cross-probe conclusions therefore remain current at `1ed62b5`: Eeschema reads only the first `net_name`, PCB Editor iterates repeated net names, and the project-mode mail receiver still discards the typed `HighlightNetsResponse.status`. A successful outer transport/dispatch result is still not proof that the remote highlight was applied. Acknowledgement, clear/unsubscribe lifecycle, and paired-editor live validation remain outstanding.
+
+This is source-only re-verification. It does not change the accepted production pin, KUA ABI/runtime, or root #3 / consumer #31 acceptance state, and it does not claim that KUA has built or live-tested KiCad master `1ed62b5`.
