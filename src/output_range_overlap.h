@@ -9,9 +9,7 @@ namespace kua::proxy_internal::detail
 
 // Detect overlap without allowing uintptr_t end-address overflow.
 // An unrepresentable end address is treated conservatively as overlap.
-inline bool output_ranges_overlap(const void* first,
-                                  std::size_t first_size,
-                                  const void* second,
+inline bool output_ranges_overlap(const void* first, std::size_t first_size, const void* second,
                                   std::size_t second_size)
 {
     if (!first || !second || first_size == 0 || second_size == 0)
