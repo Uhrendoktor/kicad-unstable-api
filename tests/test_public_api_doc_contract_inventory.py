@@ -273,7 +273,7 @@ class PublicApiDocumentationInventoryTests(unittest.TestCase):
             return self.ops[name][2]
 
         def normalized(name: str) -> str:
-            return " ".join(comment(name).replace("`", "").lower().split())
+            return " ".join(comment(name).replace("`", "").replace("*", " ").lower().split())
 
         def rows(name: str) -> str:
             return "\n".join(line for line in self.reference.splitlines() if "host->" in line and f"->{name}" in line).lower()
