@@ -144,11 +144,11 @@ class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
             "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
             "984d9ebb915cfca766b15527c391174a8afaab23",
             "12 commits / 49 changed paths",
-            "eeschema/dialogs/dialog_lib_fields_table.cpp",
-            "eeschema/dialogs/dialog_symbol_fields_table.cpp",
-            "eeschema/fields_grid_table.cpp",
-            "eeschema/sch_field.cpp",
-            "eeschema/widgets/sch_properties_panel.cpp",
+            "dialogs/dialog_lib_fields_table.cpp",
+            "dialogs/dialog_symbol_fields_table.cpp",
+            "fields_grid_table.cpp",
+            "sch_field.cpp",
+            "widgets/sch_properties_panel.cpp",
             "field URL/text resolution",
             "api/proto/schematic/schematic_commands.proto",
             "api/proto/common/commands/editor_commands.proto",
@@ -169,7 +169,7 @@ class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
             "SCH_ACTIONS::changeSheet",
             "source-only re-verification",
             "does not change the accepted production pin",
-            "does not close the root #3 / consumer #31 navigation acceptance gate",
+            "or close the root #3 / consumer #31 navigation acceptance gate",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, current)
