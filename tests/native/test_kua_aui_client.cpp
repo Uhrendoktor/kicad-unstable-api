@@ -191,18 +191,24 @@ int main()
         return 22;
     if (client.show_pane(*manager, *pane, false) != aui_operation_result::applied || g_last_shown)
         return 23;
+    g_show_result = 0;
+    if (client.show_pane(*manager, *pane, true) != aui_operation_result::error)
+        return 24;
     g_show_result = -1;
     if (client.show_pane(*manager, *pane, true) != aui_operation_result::error ||
-        client.show_pane(aui_manager_handle{}, *pane, true) != aui_operation_result::error || g_show_calls != 3)
-        return 24;
+        client.show_pane(aui_manager_handle{}, *pane, true) != aui_operation_result::error || g_show_calls != 4)
+        return 25;
 
     g_update_result = 1;
     if (client.update(*manager) != aui_operation_result::applied || g_last_manager != manager_value)
-        return 25;
+        return 26;
+    g_update_result = 0;
+    if (client.update(*manager) != aui_operation_result::error)
+        return 27;
     g_update_result = -1;
     if (client.update(*manager) != aui_operation_result::error ||
-        client.update(aui_manager_handle{}) != aui_operation_result::error || g_update_calls != 2)
-        return 26;
+        client.update(aui_manager_handle{}) != aui_operation_result::error || g_update_calls != 3)
+        return 28;
 
     host.abi_version = 0;
     aui_client wrong_version(&host);

@@ -45,6 +45,11 @@ namespace detail
         return aui_operation_result::error;
     }
 }
+
+[[nodiscard]] inline aui_operation_result map_aui_success_or_error(std::int32_t result) noexcept
+{
+    return result == 1 ? aui_operation_result::applied : aui_operation_result::error;
+}
 } // namespace detail
 
 /**
@@ -196,7 +201,7 @@ class aui_client final
         if (!m_docking || !m_docking->ui_aui_pane_show || !manager || !window)
             return aui_operation_result::error;
 
-        return detail::map_aui_operation_result(
+        return detail::map_aui_success_or_error(
             m_docking->ui_aui_pane_show(manager.value(), window.value(), shown ? 1 : 0));
     }
 
@@ -212,7 +217,7 @@ class aui_client final
         if (!m_docking || !m_docking->ui_aui_update || !manager)
             return aui_operation_result::error;
 
-        return detail::map_aui_operation_result(m_docking->ui_aui_update(manager.value()));
+        return detail::map_aui_success_or_error(m_docking->ui_aui_update(manager.value()));
     }
 
   private:
