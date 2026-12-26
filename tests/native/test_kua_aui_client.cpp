@@ -700,9 +700,10 @@ int main()
     if (client.save_pane_info(*manager, *pane, short_pane_info, sizeof(short_pane_info)) != 10 ||
         std::strcmp(short_pane_info, "pane") != 0 || g_pane_info_capacity != sizeof(short_pane_info))
         return 96;
+    std::strcpy(pane_info_buffer, "keep");
     g_save_pane_info_result = 0;
     if (client.save_pane_info(*manager, *pane, pane_info_buffer, sizeof(pane_info_buffer)) != 0 ||
-        g_pane_info_output != pane_info_buffer)
+        g_pane_info_output != pane_info_buffer || std::strcmp(pane_info_buffer, "keep") != 0)
         return 97;
     g_save_pane_info_result = -1;
     if (client.save_pane_info(*manager, *pane, pane_info_buffer, sizeof(pane_info_buffer)) != -1 ||
