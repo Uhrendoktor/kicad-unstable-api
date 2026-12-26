@@ -70,12 +70,14 @@ ctest --test-dir build -C Release --output-on-failure
 python -m unittest discover -s tests -p "test_*.py" -v
 ~~~
 
-The Python unit suite includes the public API documentation inventory
-( **tests/test_api_documentation.py** ); that inventory is not registered as a
-CTest test. It checks that public operations have Doxygen parameter/return
-documentation, that the API reference index covers each capability-table
-operation exactly once, and that canonical examples are linked to the operations
-they demonstrate.
+The Python unit suite includes declaration-driven public API documentation
+contract inventories in **tests/test_public_api_doc_contract_inventory.py**
+and **tests/test_plugin_public_api_doc_contract_inventory.py**. These checks
+cover the public operation/type/callback surface, Doxygen parameter and return
+documentation, API-reference index coverage, and canonical example links without
+asserting private adapter implementation fragments. The C11 sample lifecycle
+contracts are exercised by the compiled CTest target in
+**tests/native/test_c11_sample_lifecycle.cpp**.
 
 Validation evidence has distinct levels. Do not treat them as interchangeable:
 
