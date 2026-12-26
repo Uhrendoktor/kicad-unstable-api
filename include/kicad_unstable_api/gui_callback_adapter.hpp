@@ -38,6 +38,8 @@
  *
  * @see KUA_DispatchApi
  * @see KUA_GuiCallback
+ * @see kua::dispatch_client
+ * @see kua::dispatch_result
  * @see gui_callback_adapter
  * @see tests/native/test_kua_gui_callback_adapter.cpp
  */
