@@ -47,7 +47,7 @@
  * @see KUA_NetClassProperties
  * @see KUA_EditorApi
  */
- 
+
 #include <kicad_unstable_api/plugin_metadata.h>
 
 #include <stdint.h>
