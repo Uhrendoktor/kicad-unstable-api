@@ -1,5 +1,7 @@
 #include "real_smoke_test_support.h"
 
+#include <kicad_unstable_api/canvas_client.hpp>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -74,6 +76,22 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
     std::string last_actual_document;
     std::string last_actual_sheet;
 #if defined(KUA_SMOKE_WITH_WX)
+    const kua::canvas_client candidate_client(state.host);
+    const auto query_candidate =
+        [&candidate_client, editor_frame](double world_x, double world_y, std::int32_t accuracy_iu,
+                                          char* item_uuid, std::uint32_t item_uuid_capacity,
+                                          char* item_class, std::uint32_t item_class_capacity,
+                                          char* document_uuid, std::uint32_t document_uuid_capacity,
+                                          char* sheet_path, std::uint32_t sheet_path_capacity,
+                                          std::int32_t* view_layer, std::int32_t* has_bounds, double* left,
+                                          double* top, double* right, double* bottom,
+                                          std::uint32_t* candidate_count) {
+            return static_cast<std::int32_t>(candidate_client.query_unique_item_candidate(
+                kua::editor_frame_handle(editor_frame), world_x, world_y, accuracy_iu, item_uuid,
+                item_uuid_capacity, item_class, item_class_capacity, document_uuid, document_uuid_capacity,
+                sheet_path, sheet_path_capacity, view_layer, has_bounds, left, top, right, bottom,
+                candidate_count));
+        };
     std::vector<const EDA_ITEM*> model_items;
     KIGFX::VIEW* native_view = context_view(state.host, context);
     auto add_item = [&model_items](const EDA_ITEM* item) {
@@ -88,7 +106,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
 
     if (prerequisites_ok && context && context_draw_frame(state.host, context) && native_view && document_uuid &&
         expected_sheet_path && state.host && state.host->graphics && state.host->editor &&
-        state.host->graphics->ui_canvas_query_unique_item_candidate) {
+        candidate_client.available()) {
         // Snapshot the owning frame's active document and sheet at query time;
         // SCH_SCREEN sheet-instance enumeration may be ordered independently.
         char fresh_document_uuid[128]{};
@@ -216,7 +234,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                     int32_t has_bounds = -72;
                     double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
                     uint32_t count = 0xabcdefu;
-                    const int32_t query_result = state.host->graphics->ui_canvas_query_unique_item_candidate(
+                    const int32_t query_result = query_candidate(
                         editor_frame, point.x, point.y, 2, uuid, sizeof(uuid), class_name, sizeof(class_name),
                         root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top,
                         &box_right, &box_bottom, &count);
@@ -283,7 +301,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             int32_t layer = -71, has_bounds = -72;
             double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
             uint32_t count = 0xabcdefu;
-            const int32_t no_hit = state.host->graphics->ui_canvas_query_unique_item_candidate(
+            const int32_t no_hit = query_candidate(
                 editor_frame, point.x, point.y, 0, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid,
                 sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
                 &box_bottom, &count);
@@ -303,7 +321,7 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
             int32_t layer = -71, has_bounds = -72;
             double box_left = -73.0, box_top = -74.0, box_right = -75.0, box_bottom = -76.0;
             uint32_t count = 0xabcdefu;
-            const int32_t nan_result = state.host->graphics->ui_canvas_query_unique_item_candidate(
+            const int32_t nan_result = query_candidate(
                 editor_frame, std::numeric_limits<double>::quiet_NaN(), 0.0, 2, uuid, sizeof(uuid), class_name,
                 sizeof(class_name), root_uuid, sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left,
                 &box_top, &box_right, &box_bottom, &count);
@@ -314,17 +332,17 @@ bool run_canvas_item_candidate_smoke(SmokeRuntime& state, const KUA_EditorContex
                 box_top == -74.0 && box_right == -75.0 && box_bottom == -76.0 && count == 0xabcdefu;
 
             char overlap[128] = "overlap-sentinel";
-            const int32_t overlap_result = state.host->graphics->ui_canvas_query_unique_item_candidate(
+            const int32_t overlap_result = query_candidate(
                 editor_frame, 0.0, 0.0, 0, overlap, sizeof(overlap), overlap, sizeof(overlap), root_uuid,
                 sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
                 &box_bottom, &count);
             const bool overlap_no_write =
                 overlap_result == -1 && std::string(overlap) == "overlap-sentinel" && count == 0xabcdefu;
-            const int32_t invalid_handle = state.host->graphics->ui_canvas_query_unique_item_candidate(
+            const int32_t invalid_handle = query_candidate(
                 0, 0.0, 0.0, 0, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid, sizeof(root_uuid), sheet,
                 sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right, &box_bottom, &count);
             const bool invalid_handle_no_write = invalid_handle == -1 && count == 0xabcdefu;
-            const int32_t invalid_accuracy = state.host->graphics->ui_canvas_query_unique_item_candidate(
+            const int32_t invalid_accuracy = query_candidate(
                 editor_frame, 0.0, 0.0, -1, uuid, sizeof(uuid), class_name, sizeof(class_name), root_uuid,
                 sizeof(root_uuid), sheet, sizeof(sheet), &layer, &has_bounds, &box_left, &box_top, &box_right,
                 &box_bottom, &count);

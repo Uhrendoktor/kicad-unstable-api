@@ -61,6 +61,11 @@ provides a non-owning borrowed_wx_window wrapper. It stores a KUA window handle
 and resolves the native wxWindow pointer on each get() call. It does not own,
 delete or extend the lifetime of the parent window.
 
+The narrow [C++ canvas candidate client](canvas-client.md) wraps the existing
+geometric `ui_canvas_query_unique_item_candidate` operation with a typed editor
+handle and result enum. It reports geometric candidates only; it is not an
+authoritative pixel-visible/topmost GAL hit-test.
+
 Use wxWidgets directly for dialogs, controls, sizers, events, menus, AUI,
 notebooks and drawing. KUA does not provide wxWidgets wrappers. The extension
 must use the wxWidgets version, port/toolkit, build options and compiler/runtime

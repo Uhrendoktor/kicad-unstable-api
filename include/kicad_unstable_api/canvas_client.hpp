@@ -1,0 +1,143 @@
+#ifndef KICAD_UNSTABLE_API_CANVAS_CLIENT_HPP
+#define KICAD_UNSTABLE_API_CANVAS_CLIENT_HPP
+
+/**
+ * @file canvas_client.hpp
+ * @brief Small header-only C++ client for KUA's geometric GAL candidate query.
+ *
+ * @details This facade wraps only the existing
+ * KUA_GraphicsApi::ui_canvas_query_unique_item_candidate operation. Results are
+ * copied into caller-owned buffers and values. The client does not own the
+ * host table, retain model pointers, change selection/view/document state,
+ * dispatch to the GUI thread, or promise pixel-visible/topmost picking.
+ *
+ * @see docs/api/canvas-client.md
+ * @example tests/native/test_kua_canvas_client.cpp
+ */
+
+#include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/typed_handles.hpp>
+
+#include <cstdint>
+
+namespace kua
+{
+
+/**
+ * @brief Exact result domain of the C ABI geometric candidate query.
+ *
+ * @details A query reports no match, one unique geometric candidate, multiple
+ * ambiguous candidates, or an error. Ambiguous results never select a winner.
+ */
+enum class canvas_candidate_result : std::int32_t
+{
+    error = -1,
+    no_match = 0,
+    unique = 1,
+    ambiguous = 2
+};
+
+/**
+ * @brief Non-owning convenience client for the geometric GAL candidate query.
+ *
+ * @details The client borrows the immutable KUA_GraphicsApi table from a v1
+ * KUA_HostApi. The host descriptor and graphics table must remain valid while
+ * this client is used. It wraps one existing C ABI operation and preserves
+ * that operation's caller-buffer and no-write semantics.
+ *
+ * Calls are synchronous and must be made on the owning editor's GUI thread.
+ * A nonzero editor-frame token is still validated by the host for liveness and
+ * editor ownership. The client does not queue calls or retain any output data.
+ */
+class canvas_client final
+{
+  public:
+    /**
+     * @brief Borrow the Graphics capability table from a v1 host descriptor.
+     *
+     * @param host Process-lifetime host descriptor supplied to extension initialization.
+     * A null descriptor, non-v1 ABI or unavailable graphics table creates an unavailable client.
+     */
+    explicit canvas_client(const KUA_HostApi* host) noexcept
+        : m_graphics(host && host->abi_version == KUA_EXTENSION_ABI_V1 ? host->graphics : nullptr)
+    {}
+
+    /** @brief Test whether the geometric candidate-query function is available. */
+    [[nodiscard]] bool available() const noexcept
+    {
+        return m_graphics && m_graphics->ui_canvas_query_unique_item_candidate;
+    }
+
+    /**
+     * @brief Query the unique native geometric candidate at a GAL-world point.
+     *
+     * @details This is a typed wrapper around the existing C operation. It
+     * uses native VIEW::Query() candidates and EDA_ITEM::HitTest() geometry;
+     * it is not an authoritative pixel-visible or topmost hit test. Hidden
+     * per-item GAL state and exact draw ordering are not available through
+     * this contract. The call does not mutate the view, selection, document,
+     * active tool or undo history.
+     *
+     * The host writes identity/layer/bounds only for one unique candidate.
+     * For no match it writes only candidate_count=0. For ambiguous overlaps
+     * it writes only candidate_count with the number of unique geometries.
+     * On error it writes no output. This client forwards the caller's buffers
+     * and scalar outputs unchanged so those no-write rules remain observable.
+     *
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param world_x Finite GAL-world X coordinate in internal units (IU).
+     * @param world_y Finite GAL-world Y coordinate in internal units (IU).
+     * @param accuracy_iu Non-negative native IU hit-test tolerance.
+     * @param item_uuid Caller-owned buffer for the unique item's UUID; required for a unique result.
+     * @param item_uuid_capacity Capacity of item_uuid in bytes, including the terminating NUL.
+     * @param item_class Caller-owned buffer for the unique item's native class name; required for a unique result.
+     * @param item_class_capacity Capacity of item_class in bytes, including the terminating NUL.
+     * @param document_uuid Caller-owned buffer for the active root document UUID; required for a unique result.
+     * @param document_uuid_capacity Capacity of document_uuid in bytes, including the terminating NUL.
+     * @param sheet_path Caller-owned buffer for the active Eeschema sheet-instance path, or empty for PCB; required for a unique result.
+     * @param sheet_path_capacity Capacity of sheet_path in bytes, including the terminating NUL.
+     * @param view_layer Receives the first native VIEW layer for the unique candidate.
+     * @param has_bounds Receives 1 when the item has a valid native bounding box, otherwise 0.
+     * @param left Receives the bounding-box left edge in world-space IU, or zero when has_bounds is 0.
+     * @param top Receives the bounding-box top edge in world-space IU, or zero when has_bounds is 0.
+     * @param right Receives the bounding-box right edge in world-space IU, or zero when has_bounds is 0.
+     * @param bottom Receives the bounding-box bottom edge in world-space IU, or zero when has_bounds is 0.
+     * @param candidate_count Receives zero, one, or the ambiguous unique-geometry count according to the result.
+     * @return no_match when no geometry matches; unique when exactly one candidate is copied; ambiguous when more than one matches; error when the capability, handle, arguments or native query is invalid.
+     *
+     * @example tests/native/test_kua_canvas_client.cpp
+     */
+    [[nodiscard]] canvas_candidate_result query_unique_item_candidate(
+        editor_frame_handle editor_frame, double world_x, double world_y, std::int32_t accuracy_iu,
+        char* item_uuid, std::uint32_t item_uuid_capacity, char* item_class, std::uint32_t item_class_capacity,
+        char* document_uuid, std::uint32_t document_uuid_capacity, char* sheet_path, std::uint32_t sheet_path_capacity,
+        std::int32_t* view_layer, std::int32_t* has_bounds, double* left, double* top, double* right, double* bottom,
+        std::uint32_t* candidate_count) const noexcept
+    {
+        if (!available() || !editor_frame)
+            return canvas_candidate_result::error;
+
+        const std::int32_t result = m_graphics->ui_canvas_query_unique_item_candidate(
+            editor_frame.value(), world_x, world_y, accuracy_iu, item_uuid, item_uuid_capacity, item_class,
+            item_class_capacity, document_uuid, document_uuid_capacity, sheet_path, sheet_path_capacity, view_layer,
+            has_bounds, left, top, right, bottom, candidate_count);
+
+        switch (result) {
+        case 0:
+            return canvas_candidate_result::no_match;
+        case 1:
+            return canvas_candidate_result::unique;
+        case 2:
+            return canvas_candidate_result::ambiguous;
+        default:
+            return canvas_candidate_result::error;
+        }
+    }
+
+  private:
+    const KUA_GraphicsApi* m_graphics{};
+};
+
+} // namespace kua
+
+#endif // KICAD_UNSTABLE_API_CANVAS_CLIENT_HPP

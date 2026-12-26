@@ -35,3 +35,6 @@ For popup menu creation, command callbacks and unbinding with these tokens, see 
 
 
 For AUI manager lookup, pane enumeration and layout operations using these tokens, see the [C++ AUI docking client](aui-client.md).
+
+
+For the existing GAL geometric-candidate query and its no-write output semantics, see the [C++ canvas candidate client](canvas-client.md).
