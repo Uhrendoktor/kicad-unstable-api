@@ -28,12 +28,20 @@ class WindowClientDocumentationTests(unittest.TestCase):
             "window_operation_result set_size(",
             "window_operation_result set_position(",
         )
-        for declaration in declarations:
+        abi_members = {
+            "window_operation_result enable(": "ui_window_enable",
+            "window_operation_result raise(": "ui_window_raise",
+            "window_operation_result set_focus(": "ui_window_set_focus",
+            "window_operation_result set_size(": "ui_window_set_size",
+            "window_operation_result set_position(": "ui_window_set_position",
+        }
+        for declaration, member in abi_members.items():
             comment = self._doxygen_comment_before(source, declaration)
             self.assertIn("@brief", comment, declaration)
             self.assertIn("@param window ", comment, declaration)
             self.assertIn("@return", comment, declaration)
             self.assertIn("GUI-thread", comment, declaration)
+            self.assertIn(f"@see KUA_WindowsApi::{member}", comment, declaration)
 
         enable = self._doxygen_comment_before(source, "window_operation_result enable(")
         self.assertIn("@param enabled ", enable)
