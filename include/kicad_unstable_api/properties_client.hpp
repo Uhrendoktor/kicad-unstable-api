@@ -313,7 +313,7 @@ class properties_client final
      *
      * @param grid Live PropertyGrid token.
      * @param event_kind KUA_UI_PROPERTY_GRID_* event kind.
-     * @param callback Non-null callback invoked synchronously on the GUI thread.
+     * @param cb Non-null callback invoked synchronously on the GUI thread.
      * @param user_data Extension-owned context retained by the host until unbound
      * or the owning grid/frame is destroyed; keep it alive across all callbacks.
      * @return A token on success, or empty when unavailable, invalid or rejected.
@@ -322,13 +322,13 @@ class properties_client final
      */
     [[nodiscard]] std::optional<property_grid_event_binding_token> bind_event(
         property_grid_handle grid, std::uint32_t event_kind,
-        KUA_UiPropertyGridEventCallback callback, void* user_data) const noexcept
+        KUA_UiPropertyGridEventCallback cb, void* user_data) const noexcept
     {
-        if (!m_properties || !m_properties->ui_property_grid_bind_event || !grid || !callback)
+        if (!m_properties || !m_properties->ui_property_grid_bind_event || !grid || !cb)
             return std::nullopt;
 
         const std::uint64_t token =
-            m_properties->ui_property_grid_bind_event(grid.value(), event_kind, callback, user_data);
+            m_properties->ui_property_grid_bind_event(grid.value(), event_kind, cb, user_data);
         if (token == 0)
             return std::nullopt;
 
