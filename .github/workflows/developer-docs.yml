@@ -82,7 +82,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           site="build/plugin-docs/html"
+          echo "Generated site files:"
+          find build/plugin-docs -maxdepth 3 -type f -printf '%P\n' | sort | head -n 120
           test -s "$site/index.html"
           test -s "$site/pages.html"
           test -s "$site/files.html"
