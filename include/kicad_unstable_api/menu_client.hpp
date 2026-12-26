@@ -227,8 +227,8 @@ class menu_client final
      * operation has no length-query form.
      * @see KUA_MenusApi::ui_menu_bar_get_label
      */
-    [[nodiscard]] menu_operation_result copy_menu_bar_title(menu_bar_handle menu_bar, std::uint32_t index,
-                                                            char* buffer, std::uint32_t capacity) const noexcept
+    [[nodiscard]] menu_operation_result copy_menu_bar_title(menu_bar_handle menu_bar, std::uint32_t index, char* buffer,
+                                                            std::uint32_t capacity) const noexcept
     {
         if (!m_menus || !m_menus->ui_menu_bar_get_label || !menu_bar || !buffer || capacity == 0)
             return menu_operation_result::error;
