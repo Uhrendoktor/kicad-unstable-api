@@ -8,6 +8,23 @@ namespace
 {
 std::uint64_t g_menu_token{};
 std::uint64_t g_binding_token{};
+std::uint64_t g_menu_bar_token{};
+std::uint64_t g_menu_bar_menu_token{};
+std::uint64_t g_last_menu_bar{};
+std::uint32_t g_last_menu_bar_index{};
+char* g_last_menu_bar_label_buffer{};
+std::uint32_t g_last_menu_bar_label_capacity{};
+const char* g_last_menu_bar_title{};
+std::int32_t g_menu_bar_count_result{2};
+std::int32_t g_menu_bar_set_label_result{1};
+std::int32_t g_menu_bar_get_label_result{1};
+std::int32_t g_menu_delete_result{1};
+std::uint32_t g_menu_bar_get_calls{};
+std::uint32_t g_menu_bar_count_calls{};
+std::uint32_t g_menu_bar_get_menu_calls{};
+std::uint32_t g_menu_bar_set_label_calls{};
+std::uint32_t g_menu_bar_get_label_calls{};
+std::uint32_t g_menu_delete_calls{};
 std::uint64_t g_last_frame{};
 std::uint64_t g_last_menu{};
 std::uint64_t g_last_window{};
@@ -36,6 +53,61 @@ std::uint64_t fake_create(std::uint64_t frame)
     ++g_create_calls;
     g_last_frame = frame;
     return g_menu_token;
+}
+
+std::uint64_t fake_menu_bar_get(std::uint64_t frame)
+{
+    ++g_menu_bar_get_calls;
+    g_last_frame = frame;
+    return g_menu_bar_token;
+}
+
+std::int32_t fake_menu_bar_count(std::uint64_t menu_bar)
+{
+    ++g_menu_bar_count_calls;
+    g_last_menu_bar = menu_bar;
+    return g_menu_bar_count_result;
+}
+
+std::uint64_t fake_menu_bar_get_menu(std::uint64_t menu_bar, std::uint32_t index)
+{
+    ++g_menu_bar_get_menu_calls;
+    g_last_menu_bar = menu_bar;
+    g_last_menu_bar_index = index;
+    return g_menu_bar_menu_token;
+}
+
+std::int32_t fake_menu_bar_set_label(std::uint64_t menu_bar, std::uint32_t index, const char* title)
+{
+    ++g_menu_bar_set_label_calls;
+    g_last_menu_bar = menu_bar;
+    g_last_menu_bar_index = index;
+    g_last_menu_bar_title = title;
+    return g_menu_bar_set_label_result;
+}
+
+std::int32_t fake_menu_bar_get_label(std::uint64_t menu_bar, std::uint32_t index, char* buffer,
+                                     std::uint32_t capacity)
+{
+    ++g_menu_bar_get_label_calls;
+    g_last_menu_bar = menu_bar;
+    g_last_menu_bar_index = index;
+    g_last_menu_bar_label_buffer = buffer;
+    g_last_menu_bar_label_capacity = capacity;
+    if (g_menu_bar_get_label_result == 1 && buffer && capacity > 0) {
+        const char title[] = "Tools";
+        std::strncpy(buffer, title, capacity - 1);
+        buffer[capacity - 1] = '\0';
+    }
+    return g_menu_bar_get_label_result;
+}
+
+std::int32_t fake_menu_delete(std::uint64_t menu, std::int32_t command_id)
+{
+    ++g_menu_delete_calls;
+    g_last_menu = menu;
+    g_last_command_id = command_id;
+    return g_menu_delete_result;
 }
 
 std::int32_t fake_append(std::uint64_t menu, std::int32_t id, const char* label, const char* help, std::uint32_t kind)
@@ -243,7 +315,13 @@ int main()
 
     if (client.create(window_handle(7)).has_value() ||
         client.bind(window_handle(7), 12, fake_callback, nullptr).has_value() ||
-        client.popup(window_handle(7), menu_handle(9), -1, -1) != menu_operation_result::error)
+        client.popup(window_handle(7), menu_handle(9), -1, -1) != menu_operation_result::error ||
+        client.get_menu_bar(window_handle(7)).has_value() ||
+        client.menu_bar_count(kua::menu_bar_handle(3)).has_value() ||
+        client.menu_bar_menu_at(kua::menu_bar_handle(3), 0).has_value() ||
+        client.set_menu_bar_title(kua::menu_bar_handle(3), 0, "File") != menu_operation_result::error ||
+        client.copy_menu_bar_title(kua::menu_bar_handle(3), 0, nullptr, 0) != menu_operation_result::error ||
+        client.delete_item(menu_handle(9), 1) != menu_operation_result::error)
         return fail_check(4);
 
     menus.ui_menu_create = fake_create;
@@ -252,6 +330,12 @@ int main()
     menus.ui_menu_unbind = fake_unbind;
     menus.ui_menu_popup = fake_popup;
     menus.ui_menu_destroy = fake_destroy;
+    menus.ui_menu_bar_get = fake_menu_bar_get;
+    menus.ui_menu_bar_get_menu_count = fake_menu_bar_count;
+    menus.ui_menu_bar_get_menu = fake_menu_bar_get_menu;
+    menus.ui_menu_bar_set_label = fake_menu_bar_set_label;
+    menus.ui_menu_bar_get_label = fake_menu_bar_get_label;
+    menus.ui_menu_delete = fake_menu_delete;
 
     if (client.create(window_handle{}).has_value() || g_create_calls != 0)
         return fail_check(5);
@@ -264,6 +348,89 @@ int main()
     const auto menu = client.create(window_handle(7));
     if (!menu || menu->value() != menu_value || g_create_calls != 2)
         return fail_check(7);
+
+    if (client.get_menu_bar(editor_frame_handle{}) || g_menu_bar_get_calls != 0)
+        return fail_check(71);
+    g_menu_bar_token = 0;
+    if (client.get_menu_bar(editor_frame_handle(7)) || g_menu_bar_get_calls != 1 || g_last_frame != 7)
+        return fail_check(72);
+    constexpr std::uint64_t menu_bar_value = UINT64_C(0x8877665544332211);
+    g_menu_bar_token = menu_bar_value;
+    const auto menu_bar = client.get_menu_bar(editor_frame_handle(7));
+    if (!menu_bar || menu_bar->value() != menu_bar_value || g_menu_bar_get_calls != 2)
+        return fail_check(73);
+
+    if (client.menu_bar_count(kua::menu_bar_handle{}) || g_menu_bar_count_calls != 0)
+        return fail_check(74);
+    g_menu_bar_count_result = -1;
+    if (client.menu_bar_count(*menu_bar) || g_last_menu_bar != menu_bar_value || g_menu_bar_count_calls != 1)
+        return fail_check(75);
+    g_menu_bar_count_result = 0;
+    if (client.menu_bar_count(*menu_bar) != std::optional<std::uint32_t>{0})
+        return fail_check(76);
+    g_menu_bar_count_result = 2;
+    if (client.menu_bar_count(*menu_bar) != std::optional<std::uint32_t>{2})
+        return fail_check(77);
+
+    if (client.menu_bar_menu_at(kua::menu_bar_handle{}, 0) || g_menu_bar_get_menu_calls != 0)
+        return fail_check(78);
+    g_menu_bar_menu_token = 0;
+    if (client.menu_bar_menu_at(*menu_bar, 1) || g_last_menu_bar != menu_bar_value ||
+        g_last_menu_bar_index != 1 || g_menu_bar_get_menu_calls != 1)
+        return fail_check(79);
+    constexpr std::uint64_t attached_menu_value = UINT64_C(0x8877665544332212);
+    g_menu_bar_menu_token = attached_menu_value;
+    const auto attached_menu = client.menu_bar_menu_at(*menu_bar, 1);
+    if (!attached_menu || attached_menu->value() != attached_menu_value || g_menu_bar_get_menu_calls != 2)
+        return fail_check(80);
+
+    if (client.set_menu_bar_title(kua::menu_bar_handle{}, 0, "File") != menu_operation_result::error ||
+        client.set_menu_bar_title(*menu_bar, 0, nullptr) != menu_operation_result::error ||
+        g_menu_bar_set_label_calls != 0)
+        return fail_check(81);
+    g_menu_bar_set_label_result = 1;
+    const char* menu_title = "Project";
+    if (client.set_menu_bar_title(*menu_bar, 3, menu_title) != menu_operation_result::applied ||
+        g_last_menu_bar != menu_bar_value || g_last_menu_bar_index != 3 || g_last_menu_bar_title != menu_title)
+        return fail_check(82);
+    g_menu_bar_set_label_result = -1;
+    if (client.set_menu_bar_title(*menu_bar, 3, "Project") != menu_operation_result::error)
+        return fail_check(83);
+
+    char menu_title_buffer[16]{};
+    if (client.copy_menu_bar_title(kua::menu_bar_handle{}, 0, menu_title_buffer, sizeof(menu_title_buffer)) !=
+            menu_operation_result::error ||
+        client.copy_menu_bar_title(*menu_bar, 0, nullptr, sizeof(menu_title_buffer)) != menu_operation_result::error ||
+        client.copy_menu_bar_title(*menu_bar, 0, menu_title_buffer, 0) != menu_operation_result::error ||
+        g_menu_bar_get_label_calls != 0)
+        return fail_check(84);
+    g_menu_bar_get_label_result = 1;
+    if (client.copy_menu_bar_title(*menu_bar, 4, menu_title_buffer, sizeof(menu_title_buffer)) !=
+            menu_operation_result::applied ||
+        std::strcmp(menu_title_buffer, "Tools") != 0 || g_last_menu_bar != menu_bar_value ||
+        g_last_menu_bar_index != 4 || g_last_menu_bar_label_buffer != menu_title_buffer ||
+        g_last_menu_bar_label_capacity != sizeof(menu_title_buffer))
+        return fail_check(85);
+    char short_menu_title[3]{};
+    if (client.copy_menu_bar_title(*menu_bar, 4, short_menu_title, sizeof(short_menu_title)) !=
+            menu_operation_result::applied ||
+        std::strcmp(short_menu_title, "To") != 0 || g_last_menu_bar_label_buffer != short_menu_title ||
+        g_last_menu_bar_label_capacity != sizeof(short_menu_title))
+        return fail_check(86);
+    g_menu_bar_get_label_result = -1;
+    if (client.copy_menu_bar_title(*menu_bar, 4, menu_title_buffer, sizeof(menu_title_buffer)) !=
+        menu_operation_result::error)
+        return fail_check(87);
+
+    if (client.delete_item(menu_handle{}, 44) != menu_operation_result::error || g_menu_delete_calls != 0)
+        return fail_check(88);
+    g_menu_delete_result = 1;
+    if (client.delete_item(*menu, 44) != menu_operation_result::applied || g_last_menu != menu_value ||
+        g_last_command_id != 44)
+        return fail_check(89);
+    g_menu_delete_result = -1;
+    if (client.delete_item(*menu, 44) != menu_operation_result::error || g_menu_delete_calls != 3)
+        return fail_check(90);
 
     if (client.append_item(menu_handle{}, 10, "Item", nullptr, menu_item_kind::normal) !=
             menu_operation_result::error ||
@@ -517,7 +684,14 @@ int main()
         wrong_version.item_enabled(*menu, 1).has_value() || wrong_version.item_checked(*menu, 1).has_value() ||
         wrong_version.set_item_label(*menu, 1, "Item") != menu_operation_result::error ||
         wrong_version.get_item_label(*menu, 1, item_label_buffer, sizeof(item_label_buffer)) !=
-            menu_operation_result::error)
+            menu_operation_result::error ||
+        wrong_version.get_menu_bar(window_handle(7)).has_value() ||
+        wrong_version.menu_bar_count(*menu_bar).has_value() ||
+        wrong_version.menu_bar_menu_at(*menu_bar, 0).has_value() ||
+        wrong_version.set_menu_bar_title(*menu_bar, 0, "File") != menu_operation_result::error ||
+        wrong_version.copy_menu_bar_title(*menu_bar, 0, item_label_buffer, sizeof(item_label_buffer)) !=
+            menu_operation_result::error ||
+        wrong_version.delete_item(*menu, 44) != menu_operation_result::error)
         return fail_check(70);
 
     return 0;
