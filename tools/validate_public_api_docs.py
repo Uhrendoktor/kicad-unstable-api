@@ -625,8 +625,8 @@ def _validate_macro_inventory(header_path: Path, expected: set[str], root: Path)
     found: dict[str, tuple[tuple[str, ...], ParsedDoxygen]] = {}
 
     macro_pattern = re.compile(
-        r"(?m)^[ \\t]*#[ \\t]*define[ \\t]+(?P<name>[A-Za-z_]\\w*)"
-        r"(?:\\((?P<parameters>[^)]*)\\))?"
+        r"(?m)^[ \t]*#[ \t]*define[ \t]+(?P<name>[A-Za-z_]\w*)"
+        r"(?:\((?P<parameters>[^)]*)\))?"
     )
     for match in macro_pattern.finditer(source):
         name = match.group("name")
