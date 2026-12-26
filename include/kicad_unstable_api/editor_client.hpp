@@ -3,7 +3,6 @@
 /**
  * @file editor_client.hpp
  * @brief Frame-scoped C++17 access to Editor values, selection and navigation.
- * @example tests/native/test_kua_editor_client.cpp
  */
 #include <kicad_unstable_api/extension_api.h>
 #include <kicad_unstable_api/typed_handles.hpp>

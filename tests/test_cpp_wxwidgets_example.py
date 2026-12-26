@@ -20,13 +20,9 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         helper = EXTENSION_HELPER.read_text(encoding="utf-8")
         manifest = EXAMPLE_MANIFEST.read_text(encoding="utf-8")
 
-        self.assertIn(
-            'configure_file(\n'
-            '    "${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.toml"\n'
-            '    "${CMAKE_CURRENT_BINARY_DIR}/kua-plugin.toml"\n'
-            '    COPYONLY\n)',
-            cmake,
-        )
+        self.assertIn("kua_add_extension(kua_cpp_wxwidgets_example STAGE WX", cmake)
+        self.assertIn('set(_kua_manifest "${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.toml")', helper)
+        self.assertIn('configure_file("${_kua_manifest}" "${_staged_manifest}" COPYONLY)', helper)
         self.assertIn(
             'extension-modules = ["native/extensions/kua_cpp_wxwidgets_example"]',
             manifest,
@@ -39,7 +35,7 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         self.assertIn('set(_kua_suffix ".dll")', helper)
         self.assertIn('set(_kua_suffix ".dylib")', helper)
         self.assertIn('SUFFIX "${_kua_suffix}"', helper)
-        self.assertIn('OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"', cmake)
+        self.assertIn('set(KUA_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions")', helper)
 
     def test_cpp_wx_fallback_checks_destroy_result_and_deferred_weakref(self) -> None:
         source = (EXAMPLE_DIR / "wx_panel_extension.cpp").read_text(encoding="utf-8")
@@ -70,7 +66,7 @@ class CppWxWidgetsExampleTests(unittest.TestCase):
         expected_module_path = "--cpp-wx-example-extension build/smoke-extension/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so"
         self.assertIn(expected_module_path, workflow)
         cpp_example_cmake = (EXAMPLE_DIR / "CMakeLists.txt").read_text(encoding="utf-8")
-        self.assertIn('OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions"', cpp_example_cmake)
+        self.assertIn("kua_add_extension(kua_cpp_wxwidgets_example STAGE WX", cpp_example_cmake)
         self.assertTrue(expected_module_path.endswith("/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so"))
 
 
