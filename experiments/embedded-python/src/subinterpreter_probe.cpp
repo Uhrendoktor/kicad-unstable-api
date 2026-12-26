@@ -251,10 +251,12 @@ void verify_example_plugins()
             "Doxygen documentation was not carried into the generated Python method docstrings");
 
     using sdk_surface_counts = std::tuple<std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t>;
-    const auto action_surface = runtime.call<sdk_surface_counts>(
-        kActionPluginId, "sdk_generated_surface_parity", std::string(KUA_PYTHON_SDK_STUB_PATH));
-    const auto sheet_surface = runtime.call<sdk_surface_counts>(
-        kSheetPluginId, "sdk_generated_surface_parity", std::string(KUA_PYTHON_SDK_STUB_PATH));
+    const auto action_surface =
+        runtime.call<sdk_surface_counts>(kActionPluginId, "sdk_generated_surface_parity",
+                                         std::string(KUA_PYTHON_SDK_STUB_PATH));
+    const auto sheet_surface =
+        runtime.call<sdk_surface_counts>(kSheetPluginId, "sdk_generated_surface_parity",
+                                         std::string(KUA_PYTHON_SDK_STUB_PATH));
     constexpr sdk_surface_counts kExpectedSurface{8, 16, 7, 4, 4};
     require(action_surface == kExpectedSurface,
             "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
