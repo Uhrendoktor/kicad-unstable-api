@@ -77,8 +77,9 @@ class core_client final
      * @brief Borrow the Core capability table from a v1 host descriptor.
      *
      * @param host Process-lifetime host descriptor supplied to extension initialization.
-     * @return A client bound to the v1 Core table, or an unavailable client
-     * when the descriptor or Core capability is null or has a different ABI version.
+     * @details A compatible v1 Core table is borrowed when present. A null
+     * descriptor, incompatible host/Core ABI version or missing Core table
+     * creates an unavailable client.
      * @see KUA_HostApi
      */
     explicit core_client(const KUA_HostApi* host) noexcept
