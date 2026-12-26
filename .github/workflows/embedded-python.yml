@@ -27,11 +27,12 @@ permissions:
 
 jobs:
   build-and-test:
-    name: CPython ${{ matrix.python-version }} / pybind11 3.1.0 / C++17
-    runs-on: ubuntu-latest
+    name: CPython ${{ matrix.python-version }} / pybind11 3.1.0 / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-15, windows-latest]
         python-version: ["3.12", "3.13"]
 
     steps:
@@ -61,6 +62,7 @@ jobs:
           c++ --version
 
       - name: Configure embedded runtime and dual-entry-point examples
+        shell: bash
         run: |
           cmake -S experiments/embedded-python -B build/embedded-python \
             -DCMAKE_BUILD_TYPE=Release \
