@@ -1,3 +1,18 @@
+/**
+ * @file plugin_metadata.h
+ * @brief Public macros for defining a KUA native extension module.
+ *
+ * @details The macros bind the generated plugin identity to one exported
+ * KUA_ExtensionApi descriptor and its KUA_GetExtension ABI entry point.
+ * KUA_PLUGIN_EXTENSION_ID is generated from kua-plugin.toml so native and
+ * companion Python deployment share one canonical plugin identity.
+ *
+ * @see KUA_ExtensionApi
+ * @see KUA_EXTENSION_ABI_V1
+ * @see KUA_DEFINE_PLUGIN_WITH_INIT
+ * @see KUA_DEFINE_PLUGIN
+ */
+
 #ifndef KICAD_UNSTABLE_API_PLUGIN_METADATA_H
 #define KICAD_UNSTABLE_API_PLUGIN_METADATA_H
 
