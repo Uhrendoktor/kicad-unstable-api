@@ -313,7 +313,8 @@ class graphics_client final
      *
      * @param overlay Live overlay token.
      * @param utf8_text Non-null, NUL-terminated UTF-8 text of at most 4096 bytes; consumed synchronously.
-     * @param position Integer world-space IU position.
+     * @param x Integer X coordinate in world-space IU.
+     * @param y Integer Y coordinate in world-space IU.
      * @param angle_degrees Finite rotation angle in degrees.
      * @param glyph_width Positive native GAL glyph width.
      * @param glyph_height Positive native GAL glyph height.
