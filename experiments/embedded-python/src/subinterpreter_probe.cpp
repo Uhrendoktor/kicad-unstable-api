@@ -45,7 +45,7 @@ void fake_core_log(std::int32_t level, const char* message)
 std::string fake_document_path(std::uint64_t editor_frame)
 {
     if (editor_frame == 101)
-        return "/project/action-" "\\xCE\\xA9" ".kicad_sch";
+        return "/project/action-" "\xCE\xA9" ".kicad_sch";
     if (editor_frame == 202)
         return "/project/board.kicad_pcb";
     return {};
@@ -66,7 +66,7 @@ std::int32_t fake_document_get_path(std::uint64_t editor_frame, char* buffer, st
 
     const auto copied = std::min(path.size(), static_cast<std::size_t>(capacity - 1));
     std::copy_n(path.data(), copied, buffer);
-    buffer[copied] = '\\0';
+    buffer[copied] = '\0';
     return static_cast<std::int32_t>(path.size());
 }
 
@@ -193,8 +193,8 @@ void verify_example_plugins()
         runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "sdk_document_path");
     const auto sheet_path =
         runtime.call<std::pair<std::int32_t, std::string>>(kSheetPluginId, "sdk_document_path");
-    require(action_path == std::make_pair(static_cast<std::int32_t>(std::string("/project/action-\\xCE\\xA9.kicad_sch").size()),
-                                          std::string("/project/action-\\xCE\\xA9.kicad_sch")),
+    require(action_path == std::make_pair(static_cast<std::int32_t>(std::string("/project/action-\xCE\xA9.kicad_sch").size()),
+                                          std::string("/project/action-\xCE\xA9.kicad_sch")),
             "action-inventory Python SDK did not copy the UTF-8 document path or preserve its byte length");
     require(sheet_path == std::make_pair(static_cast<std::int32_t>(std::string("/project/board.kicad_pcb").size()),
                                          std::string("/project/board.kicad_pcb")),
