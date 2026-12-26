@@ -237,9 +237,9 @@ def validate_public_types(compounds: dict[str, ET.Element]) -> tuple[int, int]:
             if member.get("kind") != "variable":
                 continue
             type_text = element_text(member.find("type"))
-            # Doxygen represents C function-pointer table entries as variables
-            # with a trailing argsstring or a pointer-to-function type spelling.
-            if element_text(member.find("argsstring")) or re.search(r"\(\s*\*", type_text):
+            # Doxygen emits fixed-array extents in argsstring too; only skip
+            # actual function-pointer declarations, identified by their type.
+            if re.search(r"\(\s*\*", type_text):
                 continue
             field_name = element_text(member.find("name"))
             if not callable_description(member):
