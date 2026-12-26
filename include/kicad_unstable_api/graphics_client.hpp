@@ -13,7 +13,6 @@
  * @example tests/native/test_kua_graphics_client.cpp
  */
 
-
 /**
  * @page kua_graphics_client C++ Graphics and GAL overlay client
  * @brief Header-only C++ facade for the existing KUA Graphics capability.
