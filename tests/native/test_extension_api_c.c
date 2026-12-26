@@ -240,9 +240,7 @@ int main(void)
             named_length != 8 || named_read != 8 || strcmp(named_name, "KUA_Test") != 0 || truncated_read != 8 ||
             truncated_name[0] != 'K' || truncated_name[1] != '\0' || default_result != 1 || named_result != 1 ||
             default_properties.is_default != 1 || default_properties.clearance_iu != 200000 ||
-            named_properties.is_default != 0 ||
-            named_properties.microvia_drill_iu != -1 ||
-            out_of_range_name != 0 ||
+            named_properties.is_default != 0 || named_properties.microvia_drill_iu != -1 || out_of_range_name != 0 ||
             memcmp(truncated_name, truncated_name_before, sizeof(truncated_name)) != 0 ||
             host.editor->ui_project_get_net_class_properties(frame, 2, &out_of_range) != 0 ||
             memcmp(&out_of_range, &out_of_range_before, sizeof(out_of_range)) != 0 ||
