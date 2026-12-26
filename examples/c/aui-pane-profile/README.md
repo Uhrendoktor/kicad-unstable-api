@@ -1,3 +1,5 @@
+@page example_c_aui_pane_profile C11 AUI pane profile example
+
 # C11 AUI pane profile example
 
 This buildable C11 extension demonstrates the existing `KUA_DockingApi` against the Eeschema and PCB Editor frames' native `wxAuiManager`.
