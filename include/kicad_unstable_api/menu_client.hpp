@@ -24,6 +24,8 @@ namespace kua
 
 /**
  * @brief Native menu item kinds accepted by KUA menu append.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_UiMenuItemKind
  */
 enum class menu_item_kind : std::uint32_t
 {
@@ -34,6 +36,8 @@ enum class menu_item_kind : std::uint32_t
 
 /**
  * @brief Interpretation of menu operation results returned by the C ABI.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_MenusApi
  *
  * @details Maps native result 1 to applied, 0 to not_applied, and -1 or an
  * unexpected value to error. Some members document only 1/-1; for those
@@ -64,6 +68,9 @@ namespace detail
 /**
  * @brief Non-owning convenience client for KUA's native menu capability.
  * @ingroup kua_cpp_sdk
+ * @see KUA_MenusApi
+ * @see menu_handle
+ * @see menu_binding_token
  *
  * @details The client borrows the immutable KUA_MenusApi table from a v1
  * KUA_HostApi. The host descriptor and capability table must remain valid
