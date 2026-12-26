@@ -227,6 +227,122 @@ AuiWindowResult AuiClient::pane_window(AuiManagerHandle manager, std::uint32_t i
     return AuiWindowResult{true, WindowHandle(window->value())};
 }
 
+MenuBarHandle::MenuBarHandle() noexcept : m_value(0) {}
+MenuBarHandle::MenuBarHandle(std::uint64_t value) noexcept : m_value(value) {}
+std::uint64_t MenuBarHandle::value() const noexcept { return m_value; }
+bool MenuBarHandle::is_nonzero() const noexcept { return m_value != 0; }
+
+MenuHandle::MenuHandle() noexcept : m_value(0) {}
+MenuHandle::MenuHandle(std::uint64_t value) noexcept : m_value(value) {}
+std::uint64_t MenuHandle::value() const noexcept { return m_value; }
+bool MenuHandle::is_nonzero() const noexcept { return m_value != 0; }
+
+MenuClient::MenuClient(const KUA_HostApi* api) noexcept : m_api(api) {}
+
+bool MenuClient::available() const noexcept { return ::kua::menu_client(m_api).available(); }
+
+MenuBarResult MenuClient::menu_bar_for(WindowHandle frame) const noexcept
+{
+    if (!m_api || !frame.is_nonzero())
+        return MenuBarResult{false, MenuBarHandle{}};
+
+    const auto menu_bar = ::kua::menu_client(m_api).get_menu_bar(::kua::editor_frame_handle(frame.value()));
+    if (!menu_bar)
+        return MenuBarResult{false, MenuBarHandle{}};
+
+    return MenuBarResult{true, MenuBarHandle(menu_bar->value())};
+}
+
+MenuCountResult MenuClient::menu_bar_count(MenuBarHandle menu_bar) const noexcept
+{
+    if (!m_api || !menu_bar.is_nonzero())
+        return MenuCountResult{false, 0};
+
+    const auto count = ::kua::menu_client(m_api).menu_bar_count(::kua::menu_bar_handle(menu_bar.value()));
+    if (!count)
+        return MenuCountResult{false, 0};
+
+    return MenuCountResult{true, *count};
+}
+
+MenuResult MenuClient::menu_at(MenuBarHandle menu_bar, std::uint32_t index) const noexcept
+{
+    if (!m_api || !menu_bar.is_nonzero())
+        return MenuResult{false, MenuHandle{}};
+
+    const auto menu = ::kua::menu_client(m_api).menu_bar_menu_at(::kua::menu_bar_handle(menu_bar.value()), index);
+    if (!menu)
+        return MenuResult{false, MenuHandle{}};
+
+    return MenuResult{true, MenuHandle(menu->value())};
+}
+
+MenuTextResult MenuClient::menu_bar_title(MenuBarHandle menu_bar, std::uint32_t index) const
+{
+    if (!m_api || !menu_bar.is_nonzero())
+        return MenuTextResult{false, {}};
+
+    std::array<char, 512> buffer{};
+    const auto status = ::kua::menu_client(m_api).copy_menu_bar_title(
+        ::kua::menu_bar_handle(menu_bar.value()), index, buffer.data(), static_cast<std::uint32_t>(buffer.size()));
+    if (status != ::kua::menu_operation_result::applied)
+        return MenuTextResult{false, {}};
+
+    const auto end = std::find(buffer.begin(), buffer.end(), '\0');
+    return MenuTextResult{true, std::string(buffer.begin(), end)};
+}
+
+MenuCountResult MenuClient::item_count(MenuHandle menu) const noexcept
+{
+    if (!m_api || !menu.is_nonzero())
+        return MenuCountResult{false, 0};
+
+    const auto count = ::kua::menu_client(m_api).item_count(::kua::menu_handle(menu.value()));
+    if (!count)
+        return MenuCountResult{false, 0};
+
+    return MenuCountResult{true, *count};
+}
+
+MenuTextResult MenuClient::item_label(MenuHandle menu, std::int32_t command_id) const
+{
+    if (!m_api || !menu.is_nonzero())
+        return MenuTextResult{false, {}};
+
+    std::array<char, 512> buffer{};
+    const auto status = ::kua::menu_client(m_api).get_item_label(
+        ::kua::menu_handle(menu.value()), command_id, buffer.data(), static_cast<std::uint32_t>(buffer.size()));
+    if (status != ::kua::menu_operation_result::applied)
+        return MenuTextResult{false, {}};
+
+    const auto end = std::find(buffer.begin(), buffer.end(), '\0');
+    return MenuTextResult{true, std::string(buffer.begin(), end)};
+}
+
+MenuBoolResult MenuClient::item_enabled(MenuHandle menu, std::int32_t command_id) const noexcept
+{
+    if (!m_api || !menu.is_nonzero())
+        return MenuBoolResult{false, false};
+
+    const auto value = ::kua::menu_client(m_api).item_enabled(::kua::menu_handle(menu.value()), command_id);
+    if (!value)
+        return MenuBoolResult{false, false};
+
+    return MenuBoolResult{true, *value};
+}
+
+MenuBoolResult MenuClient::item_checked(MenuHandle menu, std::int32_t command_id) const noexcept
+{
+    if (!m_api || !menu.is_nonzero())
+        return MenuBoolResult{false, false};
+
+    const auto value = ::kua::menu_client(m_api).item_checked(::kua::menu_handle(menu.value()), command_id);
+    if (!value)
+        return MenuBoolResult{false, false};
+
+    return MenuBoolResult{true, *value};
+}
+
 Host::Host(const KUA_HostApi* api) noexcept : m_api(api) {}
 
 std::uint32_t Host::abi_version() const noexcept { return m_api ? m_api->abi_version : 0; }
@@ -260,6 +376,7 @@ CoreClient Host::core() const noexcept { return CoreClient(m_api ? m_api->core :
 EditorClient Host::editor() const noexcept { return EditorClient(m_api ? m_api->editor : nullptr); }
 WindowClient Host::window() const noexcept { return WindowClient(m_api ? m_api->windows : nullptr); }
 AuiClient Host::aui() const noexcept { return AuiClient(m_api); }
+MenuClient Host::menus() const noexcept { return MenuClient(m_api); }
 
 } // namespace python_sdk
 } // namespace kua

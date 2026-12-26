@@ -17,6 +17,7 @@
 
 #include <kicad_unstable_api/extension_api.h>
 #include <kicad_unstable_api/aui_client.hpp>
+#include <kicad_unstable_api/menu_client.hpp>
 
 #include <cstdint>
 #include <string>
@@ -68,6 +69,7 @@ class WindowHandle final
     friend struct WindowCreateResult;
     friend class WindowClient;
     friend class AuiClient;
+    friend class MenuClient;
 
     std::uint64_t m_value;
 };
@@ -317,6 +319,7 @@ class WindowClient final
 };
 
 class AuiClient;
+class MenuClient;
 
 /**
  * @brief Per-plugin Python facade over a process-lifetime KUA_HostApi table.
@@ -351,6 +354,8 @@ class Host final
     WindowClient window() const noexcept;
     /** @brief Return a read-only value client for native AUI manager and pane snapshots. */
     AuiClient aui() const noexcept;
+    /** @brief Return a read-only value client for native editor menu snapshots. */
+    MenuClient menus() const noexcept;
 
   private:
     explicit Host(const KUA_HostApi* api) noexcept;
@@ -465,6 +470,221 @@ class AuiClient final
 
   private:
     explicit AuiClient(const KUA_HostApi* api) noexcept;
+    friend class Host;
+
+    const KUA_HostApi* m_api;
+};
+
+
+/**
+ * @brief Borrowed opaque handle to an editor-owned native menu bar.
+ *
+ * The handle is not a wxMenuBar pointer and does not own the native menu bar.
+ * Python can construct only the empty zero-valued sentinel or copy an existing
+ * handle returned by MenuClient.
+ */
+class MenuBarHandle final
+{
+  public:
+    /** @brief Construct an empty zero-valued menu-bar handle. */
+    MenuBarHandle() noexcept;
+
+    MenuBarHandle(const MenuBarHandle&) = default;
+
+    /** @brief Return the opaque numeric token; this is never a native pointer. */
+    std::uint64_t value() const noexcept;
+
+    /** @brief True when the token is nonzero; this does not prove that it is live. */
+    bool is_nonzero() const noexcept;
+
+  private:
+    explicit MenuBarHandle(std::uint64_t value) noexcept;
+    friend class MenuClient;
+
+    std::uint64_t m_value;
+};
+
+/**
+ * @brief Borrowed opaque handle to a menu attached to an editor-owned menu bar.
+ *
+ * The menu remains owned by the native menu bar; this value does not own it.
+ * Python can construct only the empty zero-valued sentinel or copy a handle
+ * returned by MenuClient.
+ */
+class MenuHandle final
+{
+  public:
+    /** @brief Construct an empty zero-valued menu handle. */
+    MenuHandle() noexcept;
+
+    MenuHandle(const MenuHandle&) = default;
+
+    /** @brief Return the opaque numeric token; this is never a native pointer. */
+    std::uint64_t value() const noexcept;
+
+    /** @brief True when the token is nonzero; this does not prove that it is live. */
+    bool is_nonzero() const noexcept;
+
+  private:
+    explicit MenuHandle(std::uint64_t value) noexcept;
+    friend class MenuClient;
+
+    std::uint64_t m_value;
+};
+
+/** @brief Result of resolving an editor's borrowed native menu bar. */
+struct MenuBarResult final
+{
+    /** @brief True only when the host returned a nonzero menu-bar token. */
+    bool has_menu_bar;
+
+    /** @brief Borrowed editor-scoped menu-bar handle; empty when has_menu_bar is false. */
+    MenuBarHandle menu_bar;
+};
+
+/** @brief Result of resolving a menu attached at a current menu-bar index. */
+struct MenuResult final
+{
+    /** @brief True only when the host returned a nonzero attached-menu token. */
+    bool has_menu;
+
+    /** @brief Borrowed menu handle; empty when has_menu is false. */
+    MenuHandle menu;
+};
+
+/**
+ * @brief Result of a menu-bar or menu item count query.
+ *
+ * has_value distinguishes an unavailable/error result from a valid count of
+ * zero, including an empty menu bar or an empty menu.
+ */
+struct MenuCountResult final
+{
+    /** @brief True when the native host returned a nonnegative count. */
+    bool has_value;
+
+    /** @brief Copied current count; meaningful only when has_value is true. */
+    std::uint32_t count;
+};
+
+/**
+ * @brief Result of copying a native menu title or item label.
+ *
+ * Text is copied into Python-owned storage. The native menu client uses a
+ * bounded 512-byte output buffer, so longer UTF-8 labels may be truncated.
+ */
+struct MenuTextResult final
+{
+    /** @brief True when the host successfully copied the text. */
+    bool has_text;
+
+    /** @brief Owned UTF-8 string; empty when has_text is false. */
+    std::string text;
+};
+
+/**
+ * @brief Result of querying a menu item's enabled or checked state.
+ *
+ * has_value distinguishes false from an unavailable, missing or invalid item.
+ */
+struct MenuBoolResult final
+{
+    /** @brief True when the host returned an exact enabled/checked state. */
+    bool has_value;
+
+    /** @brief Copied state; meaningful only when has_value is true. */
+    bool value;
+};
+
+/**
+ * @brief Read-only Python client for the existing KUA native Menus capability.
+ *
+ * This first facade exposes menu-bar lookup, attached-menu lookup, counts,
+ * copied UTF-8 titles/labels, and enabled/checked state. Handles are borrowed
+ * editor-scoped tokens, not wxMenuBar/wxMenu pointers or ownership. All
+ * operations are synchronous and GUI-thread-only; the native host enforces
+ * liveness, editor identity and thread validation.
+ *
+ * Menu mutations, popup loops and command callback binding are intentionally
+ * not exposed by this read-only client.
+ */
+class MenuClient final
+{
+  public:
+    MenuClient(const MenuClient&) = default;
+
+    /** @brief Test whether the host supplied the ABI-v1 Menus table. */
+    bool available() const noexcept;
+
+    /**
+     * @brief Resolve the borrowed menu bar for an editor frame.
+     * @param frame Live editor-root window handle.
+     * @return MenuBarResult; has_menu_bar is true only for a valid nonzero handle.
+     * @details GUI-thread-only. Handles remain owned and tracked by the native host.
+     */
+    MenuBarResult menu_bar_for(WindowHandle frame) const noexcept;
+
+    /**
+     * @brief Return the current number of menus attached to a menu bar.
+     * @param menu_bar Borrowed editor-scoped menu-bar handle.
+     * @return MenuCountResult; has_value is true for every nonnegative count, including zero.
+     * @details GUI-thread-only; a count of zero is a valid empty menu bar.
+     */
+    MenuCountResult menu_bar_count(MenuBarHandle menu_bar) const noexcept;
+
+    /**
+     * @brief Resolve the attached menu at one current zero-based menu-bar index.
+     * @param menu_bar Borrowed editor-scoped menu-bar handle.
+     * @param index Current zero-based menu-bar index.
+     * @return MenuResult with an attached borrowed menu handle, or an empty result.
+     * @details GUI-thread-only. Menu indices may change after native menu operations.
+     */
+    MenuResult menu_at(MenuBarHandle menu_bar, std::uint32_t index) const noexcept;
+
+    /**
+     * @brief Copy the UTF-8 title at one current menu-bar index.
+     * @param menu_bar Borrowed editor-scoped menu-bar handle.
+     * @param index Current zero-based menu-bar index.
+     * @return MenuTextResult with an owned UTF-8 title, or has_text false on error.
+     * @details Uses a bounded output buffer; titles exceeding its capacity may be truncated.
+     */
+    MenuTextResult menu_bar_title(MenuBarHandle menu_bar, std::uint32_t index) const;
+
+    /**
+     * @brief Return the current number of items in a menu.
+     * @param menu Borrowed editor-scoped menu handle.
+     * @return MenuCountResult; has_value is true for every nonnegative count, including zero.
+     * @details GUI-thread-only; zero is a valid count for an empty menu.
+     */
+    MenuCountResult item_count(MenuHandle menu) const noexcept;
+
+    /**
+     * @brief Copy the UTF-8 label for one command ID in a menu.
+     * @param menu Borrowed editor-scoped menu handle.
+     * @param command_id Existing native menu command identifier.
+     * @return MenuTextResult with an owned UTF-8 label, or has_text false on error.
+     * @details Uses a bounded output buffer; labels exceeding its capacity may be truncated.
+     */
+    MenuTextResult item_label(MenuHandle menu, std::int32_t command_id) const;
+
+    /**
+     * @brief Query whether one existing menu item is enabled.
+     * @param menu Borrowed editor-scoped menu handle.
+     * @param command_id Existing native menu command identifier.
+     * @return MenuBoolResult; has_value distinguishes false from a missing/error result.
+     */
+    MenuBoolResult item_enabled(MenuHandle menu, std::int32_t command_id) const noexcept;
+
+    /**
+     * @brief Query whether one existing checkable menu item is checked.
+     * @param menu Borrowed editor-scoped menu handle.
+     * @param command_id Existing native menu command identifier.
+     * @return MenuBoolResult; has_value distinguishes false from a missing/error result.
+     */
+    MenuBoolResult item_checked(MenuHandle menu, std::int32_t command_id) const noexcept;
+
+  private:
+    explicit MenuClient(const KUA_HostApi* api) noexcept;
     friend class Host;
 
     const KUA_HostApi* m_api;

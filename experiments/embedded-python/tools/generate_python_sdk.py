@@ -88,6 +88,10 @@ def generate(header: Path) -> tuple[str, str]:
         "WindowClient", "create", "show", "destroy", "set_text", "window",
         "AuiManagerHandle", "AuiManagerResult", "AuiCountResult", "AuiWindowResult", "AuiClient",
         "manager_for", "pane_count", "pane_window", "aui",
+        "MenuBarHandle", "MenuHandle", "MenuBarResult", "MenuResult", "MenuCountResult",
+        "MenuTextResult", "MenuBoolResult", "MenuClient", "menus", "menu_bar_for",
+        "menu_bar_count", "menu_at", "menu_bar_title", "item_count", "item_label",
+        "item_enabled", "item_checked",
     ]
     required_stub = [
         "class EditorKind", "class WindowHandle", "class EditorContext",
@@ -98,12 +102,17 @@ def generate(header: Path) -> tuple[str, str]:
         "def destroy", "def set_text", "class AuiManagerHandle", "class AuiManagerResult",
         "class AuiCountResult", "class AuiWindowResult", "class AuiClient", "def manager_for",
         "def pane_count", "def pane_window", "def aui",
+        "class MenuBarHandle", "class MenuHandle", "class MenuBarResult", "class MenuResult",
+        "class MenuCountResult", "class MenuTextResult", "class MenuBoolResult", "class MenuClient",
+        "def menus", "def menu_bar_for", "def menu_bar_count", "def menu_at", "def menu_bar_title",
+        "def item_count", "def item_label", "def item_enabled", "def item_checked",
     ]
     missing_cpp = [token for token in required_cpp if token not in pydef]
     missing_stub = [token for token in required_stub if token not in stub]
     required_docs = [
         "modified state", "UTF-8", "GUI-thread-only", "copied identity",
         "AUI manager", "valid zero pane count", "current zero-based pane index",
+        "native menu snapshots", "empty menu bar", "empty menu", "bounded output buffer",
     ]
     missing_docs = [token for token in required_docs if token not in pydef]
     nested_sdk = 'def_submodule("python_sdk"' in pydef or "class python_sdk" in stub
