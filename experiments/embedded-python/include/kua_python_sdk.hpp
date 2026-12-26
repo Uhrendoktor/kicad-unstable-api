@@ -21,18 +21,21 @@
 #include <string>
 #include <utility>
 
-namespace kua {
-namespace embedded_python {
+namespace kua
+{
+namespace embedded_python
+{
 class plugin_runtime;
 }
-namespace python_sdk {
+namespace python_sdk
+{
 
 /** @brief The recognized editor kinds exposed by the Python SDK. */
 enum class EditorKind : std::uint32_t
 {
-    Unknown = KUA_EDITOR_UNKNOWN,       /**< No recognized editor context. */
-    Schematic = KUA_EDITOR_SCHEMATIC,   /**< Eeschema editor. */
-    PCB = KUA_EDITOR_PCB,               /**< Pcbnew editor. */
+    Unknown = KUA_EDITOR_UNKNOWN,           /**< No recognized editor context. */
+    Schematic = KUA_EDITOR_SCHEMATIC,       /**< Eeschema editor. */
+    PCB = KUA_EDITOR_PCB,                   /**< Pcbnew editor. */
     SymbolEditor = KUA_EDITOR_SYMBOL_EDITOR /**< Symbol editor. */
 };
 

@@ -10,20 +10,16 @@
 
 namespace py = pybind11;
 
-namespace kua {
-namespace python_sdk {
+namespace kua
+{
+namespace python_sdk
+{
 
 WindowHandle::WindowHandle(std::uint64_t value) noexcept : m_value(value) {}
 
-std::uint64_t WindowHandle::value() const noexcept
-{
-    return m_value;
-}
+std::uint64_t WindowHandle::value() const noexcept { return m_value; }
 
-bool WindowHandle::is_nonzero() const noexcept
-{
-    return m_value != 0;
-}
+bool WindowHandle::is_nonzero() const noexcept { return m_value != 0; }
 
 EditorContext::EditorContext(const KUA_EditorContext& context) noexcept
     : m_editor_kind(context.editor_kind), m_window(context.editor_window)
@@ -43,15 +39,9 @@ EditorKind EditorContext::kind() const noexcept
     }
 }
 
-std::uint32_t EditorContext::raw_kind() const noexcept
-{
-    return m_editor_kind;
-}
+std::uint32_t EditorContext::raw_kind() const noexcept { return m_editor_kind; }
 
-WindowHandle EditorContext::window() const noexcept
-{
-    return WindowHandle(m_window);
-}
+WindowHandle EditorContext::window() const noexcept { return WindowHandle(m_window); }
 
 CoreClient::CoreClient(const KUA_CoreApi* api) noexcept : m_api(api) {}
 
@@ -134,10 +124,7 @@ SelectionItemResult EditorClient::selection_item_at(WindowHandle editor_frame, s
 
 Host::Host(const KUA_HostApi* api) noexcept : m_api(api) {}
 
-std::uint32_t Host::abi_version() const noexcept
-{
-    return m_api ? m_api->abi_version : 0;
-}
+std::uint32_t Host::abi_version() const noexcept { return m_api ? m_api->abi_version : 0; }
 
 std::string Host::host_build_tag() const
 {
@@ -161,20 +148,11 @@ EditorKind Host::editor_kind() const noexcept
     }
 }
 
-std::uint32_t Host::raw_editor_kind() const noexcept
-{
-    return m_api ? m_api->editor_kind : 0;
-}
+std::uint32_t Host::raw_editor_kind() const noexcept { return m_api ? m_api->editor_kind : 0; }
 
-CoreClient Host::core() const noexcept
-{
-    return CoreClient(m_api ? m_api->core : nullptr);
-}
+CoreClient Host::core() const noexcept { return CoreClient(m_api ? m_api->core : nullptr); }
 
-EditorClient Host::editor() const noexcept
-{
-    return EditorClient(m_api ? m_api->editor : nullptr);
-}
+EditorClient Host::editor() const noexcept { return EditorClient(m_api ? m_api->editor : nullptr); }
 
 } // namespace python_sdk
 } // namespace kua
