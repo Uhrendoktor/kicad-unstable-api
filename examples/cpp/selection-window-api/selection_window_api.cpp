@@ -8,9 +8,9 @@
  * conversion for an extension-owned child window so the native handle can
  * be passed back to KUA window operations.
  * 
- * Build with the exact wxWidgets compiler, include paths and binary runtime
- * exported from the matching KiCad build. The editor root remains borrowed
- * and is never deleted by the extension.
+ * Build with the exact wxWidgets compiler and binary runtime exported from
+ * the matching KiCad build. The editor root remains borrowed and is never
+ * deleted by the extension.
  * 
  * @see kua::borrowed_wx_window
  * @see KUA_EditorApi
