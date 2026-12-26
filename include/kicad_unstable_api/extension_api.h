@@ -415,6 +415,7 @@ typedef enum KUA_AuiDirection
 
 /**
  * @brief Convenience layouts accepted by ui_aui_pane_apply_preset.
+ * @details Values are copied across the ABI; no wxAuiPaneInfo pointer is exposed.
  * @see examples/c/aui-pane-profile/aui_pane_profile.c
  */
 typedef enum KUA_AuiPanePreset
