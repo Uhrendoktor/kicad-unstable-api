@@ -147,10 +147,9 @@ class core_client final
      * not invent or reinterpret severity constants.
      * @param message NUL-terminated UTF-8 message consumed during this call.
      * A null pointer is ignored.
-     * @return No value. The C ABI callback is void, so the client cannot
-     * report whether the host persisted or displayed the diagnostic.
-     *
-     * @details Core logging is not GUI-thread-only. The call is synchronous;
+     * @details No result is returned because the C ABI callback is void;
+     * the client cannot report whether the host persisted or displayed the
+     * diagnostic. Core logging is not GUI-thread-only. The call is synchronous;
      * the host does not retain the message pointer after returning.
      * @see KUA_CoreApi::log
      * @see kua_behavior_contract
