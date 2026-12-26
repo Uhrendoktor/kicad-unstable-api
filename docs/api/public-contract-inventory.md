@@ -9,7 +9,8 @@ Run the validator from the repository root:
 
 ```sh
 python tools/validate_public_api_docs.py
-python -m unittest discover -s tests -p 'test_public_api_contract_docs.py' -v
+python tools/validate_cpp_sdk_docs.py
+python -m unittest discover -s tests -p 'test_*docs.py' -v
 ```
 
 The validator parses the public C header with a C grammar and walks the eight
@@ -29,9 +30,15 @@ checked for their parameter and brief contracts as well. This supplements the
 188-operation index audit; it does not claim that declarations are implemented
 or validated by live-editor tests.
 
-The C++ borrowed-window SDK's declaration documentation remains a separate
-C++ documentation surface and is tracked under Issue #117 until an equivalent
-validator covers it.
+The public C++ SDK surface in `include/kicad_unstable_api/kua.hpp` is checked
+separately against the reviewed `cpp-sdk-contract-manifest.json`. The manifest
+covers one public class, four public members and one free function. The validator
+requires each signature exactly once, a non-empty Doxygen brief, exact `@param`
+name/order and non-empty descriptions, a non-empty `@return` for return-bearing
+declarations, and the canonical C++ example path. It also checks the public
+member/free-function counts so an unmanifested declaration cannot be added
+silently. This validates inventory and tag presence, not the semantic depth of
+every prose contract or native runtime behavior.
 
 This is a structured declaration/documentation audit, not a test of private
 implementation fragments or source formatting. Native behavior remains the
