@@ -128,7 +128,7 @@ bool get_first_selection_identity(SelectionWindowWatch* watch, SelectionIdentity
  * the original selected state while demonstrating both values of the
  * selected argument to ui_selection_set_item_selected.
  *
- * @example examples/cpp/selection-window-api/selection_window_api.cpp
+ * @see examples/cpp/selection-window-api/selection_window_api.cpp
  */
 void reselect_first_item(void* user_data)
 {
@@ -160,7 +160,7 @@ void reselect_first_item(void* user_data)
  * The command requires at least one selected item so the sample can obtain
  * the correct root document UUID and full Eeschema sheet-instance path.
  *
- * @example examples/cpp/selection-window-api/selection_window_api.cpp
+ * @see examples/cpp/selection-window-api/selection_window_api.cpp
  */
 void clear_selection(void* user_data)
 {
@@ -266,7 +266,7 @@ void on_window_event(uint64_t window, uint32_t event_kind, void* user_data)
 /**
  * @brief Validate capabilities used by this example.
  *
- * @example examples/cpp/selection-window-api/selection_window_api.cpp
+ * @see examples/cpp/selection-window-api/selection_window_api.cpp
  */
 int32_t initialize(const KUA_HostApi* host)
 {
@@ -299,7 +299,7 @@ int32_t initialize(const KUA_HostApi* host)
  * back to the same borrowed pointer. The panel is destroyed during editor reset;
  * the root itself is never owned or destroyed by the extension.
  *
- * @example examples/cpp/selection-window-api/selection_window_api.cpp
+ * @see examples/cpp/selection-window-api/selection_window_api.cpp
  */
 void on_editor_window_created(const KUA_EditorContext* context)
 {
@@ -402,7 +402,7 @@ void on_editor_reset(uint32_t editor_kind)
  * The host revokes frame-scoped registrations before shutdown. No KUA UI
  * calls are made after ordinary callbacks have been disabled.
  *
- * @example examples/cpp/selection-window-api/selection_window_api.cpp
+ * @see examples/cpp/selection-window-api/selection_window_api.cpp
  */
 void shutdown_extension()
 {
