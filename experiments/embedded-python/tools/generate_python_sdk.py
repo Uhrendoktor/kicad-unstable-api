@@ -38,6 +38,8 @@ def generate(header: Path) -> tuple[str, str, str]:
     options = litgen.LitgenOptions()
     # litgen expects namespace components separately; both become roots of m.
     options.namespaces_root = ["kua", "python_sdk"]
+    # The native runtime forward declaration is not part of the Python API.
+    options.namespace_exclude__regex = r"[Ii]nternal|[Dd]etail|embedded_python"
     options.python_convert_to_snake_case = True
     options.python_reproduce_cpp_layout = False
     options.python_run_black_formatter = False
@@ -61,12 +63,16 @@ def generate(header: Path) -> tuple[str, str, str]:
     missing_stub = [token for token in required_stub if token not in stub]
     required_docs = ["modified state", "UTF-8", "GUI-thread-only", "copied identity"]
     missing_docs = [token for token in required_docs if token not in pydef]
-    nested_sdk = "def_submodule(" in pydef or "class python_sdk" in stub
+    nested_sdk = 'def_submodule("python_sdk"' in pydef or "class python_sdk" in stub
     if missing_cpp or missing_stub or missing_docs or nested_sdk:
+        generated_submodules = [
+            line.strip() for line in pydef.splitlines() if "def_submodule(" in line
+        ]
         raise RuntimeError(
             "litgen did not generate the complete documented top-level KUA API surface; "
             f"missing C++ declarations={missing_cpp}, missing Python declarations={missing_stub}, "
-            f"missing documentation={missing_docs}, nested_sdk_submodule={nested_sdk}"
+            f"missing documentation={missing_docs}, nested_sdk_submodule={nested_sdk}, "
+            f"generated_submodules={generated_submodules}"
         )
 
     generated_header = (
