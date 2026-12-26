@@ -32,7 +32,6 @@ enum class aui_operation_result : std::int32_t
     applied = 1
 };
 
-
 /**
  * @brief Placement granularity used when inserting an AUI pane relative to another pane.
  */
@@ -272,7 +271,6 @@ class aui_client final
         return detail::map_aui_operation_result(m_docking->ui_aui_detach_pane(manager.value(), window.value()));
     }
 
-
     /**
      * @brief Insert a window relative to an existing pane at pane, row or dock level.
      *
@@ -313,8 +311,8 @@ class aui_client final
         if (!m_docking || !m_docking->ui_aui_pane_apply_preset || !manager || !window)
             return aui_operation_result::error;
 
-        return detail::map_aui_operation_result(m_docking->ui_aui_pane_apply_preset(
-            manager.value(), window.value(), static_cast<std::uint32_t>(preset)));
+        return detail::map_aui_operation_result(
+            m_docking->ui_aui_pane_apply_preset(manager.value(), window.value(), static_cast<std::uint32_t>(preset)));
     }
 
     /**
@@ -381,8 +379,8 @@ class aui_client final
      * @param position Non-negative position within the row.
      * @return applied when the location is set, not_applied when the manager has no pane for window, or error for an
      * invalid direction/coordinate, unavailable function/handle or host rejection.
-     * @details KUA_AUI_CENTER requires zero layer, row and position. The manager may normalize position during update().
-     * Call update() after this operation to apply the layout; multiple changes may be batched.
+     * @details KUA_AUI_CENTER requires zero layer, row and position. The manager may normalize position during
+     * update(). Call update() after this operation to apply the layout; multiple changes may be batched.
      * @see KUA_DockingApi::ui_aui_pane_set_dock_location
      */
     [[nodiscard]] aui_operation_result set_pane_dock_location(aui_manager_handle manager, window_handle window,
