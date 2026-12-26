@@ -14,8 +14,6 @@ std::int32_t g_result{1};
 std::int32_t g_view_result{1};
 double g_values[12]{};
 std::int32_t g_absolute{};
-std::int32_t g_width{};
-std::int32_t g_height{};
 std::uint32_t g_calls{};
 
 std::uint64_t fake_overlay_create(std::uint64_t frame)
