@@ -80,6 +80,23 @@ def stage_cpp_wx_example_extension(source: Path, extension_dir: Path) -> Path:
     return destination
 
 
+def stage_cpp_selection_subscription_extension(source: Path, extension_dir: Path) -> Path:
+    """Stage the RAII selection-subscription module beside the live smoke extensions."""
+    source = source.resolve()
+    if not source.is_file() or source.name != "kua_cpp_selection_subscription_example.so":
+        raise RuntimeError(
+            "Expected a built kua_cpp_selection_subscription_example.so module, found "
+            f"{source}"
+        )
+
+    extension_dir.mkdir(parents=True, exist_ok=True)
+    destination = extension_dir / source.name
+    if destination.exists():
+        raise RuntimeError(f"Refusing to overwrite an existing C++ selection extension: {destination}")
+    shutil.copy2(source, destination)
+    return destination
+
+
 def editor_required_events(editor_kind: int, cpp_wx_lifecycle_enabled: bool) -> tuple[str, ...] | None:
     """Return readiness events; optionally require the live C++ teardown probe before close."""
     if not cpp_wx_lifecycle_enabled:
@@ -270,6 +287,10 @@ def main() -> int:
         "--cpp-wx-example-extension", type=Path,
         help="Optional built kua_cpp_wxwidgets_example.so to load in each live editor.",
     )
+    parser.add_argument(
+        "--cpp-selection-subscription-example-extension", type=Path,
+        help="Optional built RAII selection-subscription module to load in both live editors.",
+    )
     parser.add_argument("--eeschema", type=Path, required=True, help="Matching Eeschema executable.")
     parser.add_argument("--pcbnew", type=Path, required=True, help="Matching PCB Editor executable.")
     parser.add_argument(
@@ -316,6 +337,10 @@ def main() -> int:
     proxy_dir = args.proxy_dir.resolve()
     extension = args.smoke_extension.resolve()
     cpp_wx_extension = args.cpp_wx_example_extension.resolve() if args.cpp_wx_example_extension else None
+    cpp_selection_extension = (
+        args.cpp_selection_subscription_example_extension.resolve()
+        if args.cpp_selection_subscription_example_extension else None
+    )
     eeschema = args.eeschema.resolve()
     pcbnew = args.pcbnew.resolve()
     install_specs = [
@@ -344,6 +369,16 @@ def main() -> int:
         if cpp_wx_extension.name != "kua_cpp_wxwidgets_example.so":
             parser.error(
                 "--cpp-wx-example-extension must name the built kua_cpp_wxwidgets_example.so module."
+            )
+    if cpp_selection_extension is not None:
+        if not cpp_selection_extension.is_file():
+            parser.error(
+                f"C++ selection-subscription extension does not exist: {cpp_selection_extension}"
+            )
+        if cpp_selection_extension.name != "kua_cpp_selection_subscription_example.so":
+            parser.error(
+                "--cpp-selection-subscription-example-extension must name the built "
+                "kua_cpp_selection_subscription_example.so module."
             )
 
     extension_dirs = {
@@ -382,6 +417,10 @@ def main() -> int:
             if cpp_wx_extension is not None:
                 test_extensions.append(
                     stage_cpp_wx_example_extension(cpp_wx_extension, extension_dir)
+                )
+            if cpp_selection_extension is not None:
+                test_extensions.append(
+                    stage_cpp_selection_subscription_extension(cpp_selection_extension, extension_dir)
                 )
 
         # Install one KIFACE module in each editor directory. This also supports
@@ -435,6 +474,11 @@ def main() -> int:
                 environment_overrides=lifecycle_environment,
                 required_events=editor_required_events(editor_kind, cpp_wx_extension is not None),
             )
+
+        if cpp_selection_extension is not None:
+            from tools.validate_cpp_selection_lifecycle import validate_diagnostics as validate_selection_lifecycle
+            validate_selection_lifecycle(temp_root)
+            print("PASS: C++ selection-subscription lifecycle validated in Eeschema and PCB Editor.")
 
         succeeded = True
     except (OSError, RuntimeError, TimeoutError, subprocess.SubprocessError, modloader.ModloaderError) as error:
