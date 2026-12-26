@@ -270,7 +270,10 @@ class PublicApiDocumentationInventoryTests(unittest.TestCase):
     def test_operation_specific_boolean_return_and_gal_contracts_are_explicit(self) -> None:
         def comment(name: str) -> str:
             self.assertIn(name, self.ops)
-            return " ".join(self.ops[name][2].replace("`", "").lower().split())
+            return self.ops[name][2]
+
+        def normalized(name: str) -> str:
+            return " ".join(comment(name).replace("`", "").lower().split())
 
         def rows(name: str) -> str:
             return "\n".join(line for line in self.reference.splitlines() if "host->" in line and f"->{name}" in line).lower()
@@ -285,7 +288,7 @@ class PublicApiDocumentationInventoryTests(unittest.TestCase):
             "ui_aui_load_perspective": ("update", "zero passes false", "any nonzero value passes true"),
         }
         for operation, (param, first, second) in boolean_contracts.items():
-            text = comment(operation).lower()
+            text = normalized(operation)
             names = [name for name, _payload in doc_tags(comment(operation))["params"]]
             self.assertIn(param, names)
             self.assertIn(first, text)
@@ -296,20 +299,20 @@ class PublicApiDocumentationInventoryTests(unittest.TestCase):
             self.assertIn("nonzero", ref)
         self.assertIn("ui_aui_update", rows("ui_aui_pane_show"))
 
-        selection = comment("ui_selection_get_count").lower()
+        selection = normalized("ui_selection_get_count")
         self.assertIn("number of items in the active native selection", selection)
         self.assertIn("zero when the selection is empty", selection)
         self.assertIn("does not expose an item index", selection)
-        menu_count = comment("ui_menu_get_item_count").lower()
+        menu_count = normalized("ui_menu_get_item_count")
         self.assertIn("number of menu items", menu_count)
         self.assertIn("including separators", menu_count)
         self.assertIn("returns -1 for an invalid", menu_count)
-        board_count = comment("ui_board_get_item_counts").lower()
+        board_count = normalized("ui_board_get_item_counts")
         self.assertIn("pairwise distinct", board_count)
         self.assertIn("all outputs remain unchanged on failure", board_count)
 
-        world = comment("ui_view_to_world").lower()
-        screen = comment("ui_view_to_screen").lower()
+        world = normalized("ui_view_to_world")
+        screen = normalized("ui_view_to_screen")
         for value in ("screen pixels", "world-space internal units", "exactly 1 transforms a point",
                       "exactly 0 transforms a direction vector", "output pointers are not written"):
             self.assertIn(value, world)
@@ -317,8 +320,8 @@ class PublicApiDocumentationInventoryTests(unittest.TestCase):
                       "exactly 0 transforms a direction vector", "output pointers are not written"):
             self.assertIn(value, screen)
         for operation in ("ui_view_set_layer_visible", "ui_view_set_layer_display_only"):
-            self.assertIn("native gal layer id", comment(operation).lower())
-            self.assertIn("not an aui docking layer index", comment(operation).lower())
+            self.assertIn("native gal layer id", normalized(operation))
+            self.assertIn("not an aui docking layer index", normalized(operation))
 
         snapshots = {
             "ui_view_get_scale": ("getscale", "finite positive scale factor"),
@@ -328,7 +331,7 @@ class PublicApiDocumentationInventoryTests(unittest.TestCase):
             "ui_view_refresh": ("refresh(false)", "does not change view scale/center", "selection or undo history"),
         }
         for operation, phrases in snapshots.items():
-            text = comment(operation).lower()
+            text = normalized(operation)
             with self.subTest(view_operation=operation):
                 for phrase in phrases:
                     self.assertIn(phrase, text)
