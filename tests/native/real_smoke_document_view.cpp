@@ -232,6 +232,8 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
         editor->ui_project_get_net_class_name(editor_frame, 1, named_name, sizeof(named_name));
     const int32_t short_name_length =
         editor->ui_project_get_net_class_name(editor_frame, 1, short_name, sizeof(short_name));
+    char short_name_before_out_of_range[sizeof(short_name)]{};
+    std::memcpy(short_name_before_out_of_range, short_name, sizeof(short_name));
 
     KUA_NetClassProperties default_properties{};
     KUA_NetClassProperties named_properties{};
@@ -259,6 +261,7 @@ bool run_project_netclass_smoke(SmokeRuntime& state, const KUA_EditorContext* co
     const int32_t modified_after = editor->ui_document_is_modified(editor_frame);
     const bool output_guards_ok =
         out_of_range_name == 0 && out_of_range_result == 0 &&
+        std::memcmp(short_name, short_name_before_out_of_range, sizeof(short_name)) == 0 &&
         std::memcmp(&out_of_range_properties, &out_of_range_before, sizeof(out_of_range_properties)) == 0 &&
         invalid_count == -1 && invalid_name == -1 && invalid_properties_result == -1 &&
         std::memcmp(&invalid_properties, &invalid_before, sizeof(invalid_properties)) == 0 &&
