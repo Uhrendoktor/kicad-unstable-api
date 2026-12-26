@@ -85,7 +85,7 @@ jobs:
           set -x
           site="build/plugin-docs/html"
           echo "Generated Doxygen site tree:"
-          find "$site" -maxdepth 3 -type f | sort | sed -n '1,220p'
+          find "$site" -maxdepth 2 -type f | sort | sed -n '1,260p'
 
           require_file() {
             local path="$1"
@@ -104,42 +104,53 @@ jobs:
             fi
           }
 
+          # Rustdoc-like entry points and type/member indexes.
           require_file "$site/index.html"
-          require_file "$site/modules.html"
+          require_file "$site/pages.html"
           require_file "$site/annotated.html"
-          require_file "$site/hierarchy.html"
+          require_file "$site/classes.html"
           require_file "$site/functions.html"
+          require_file "$site/functions_vars.html"
           require_file "$site/files.html"
           require_file "$site/examples.html"
+
+          # Public API group overview and capability subgroups.
+          require_file "$site/group__kua__public__api.html"
+          require_file "$site/group__kua__capabilities.html"
+          require_file "$site/group__kua__cap__editor.html"
+          require_file "$site/group__kua__cap__windows.html"
+
+          # Root descriptor, capability member pages and C++ helper.
           require_file "$site/structKUA__HostApi.html"
           require_file "$site/structKUA__EditorApi.html"
           require_file "$site/structKUA__WindowsApi.html"
           require_file "$site/classkua_1_1borrowed__wx__window.html"
+
+          # Responsive theme assets and client-side symbol search.
           require_file "$site/doxygen-awesome.css"
           require_file "$site/doxygen-awesome-sidebar-only.css"
+          require_file "$site/doxygen-custom.css"
+          require_file "$site/search/search.js"
+          require_file "$site/search/searchdata.js"
 
           require_text "KUA_EditorApi" "$site/structKUA__HostApi.html"
           require_text "ui_selection_observe" "$site/structKUA__EditorApi.html"
           require_text "ui_window_get_native_window" "$site/structKUA__WindowsApi.html"
-          require_text "KUA plugin developer documentation" "$site/index.html"
+          require_text "Capability tables" "$site/group__kua__capabilities.html"
 
-          manifest_page="$(find "$site" -maxdepth 1 -type f -name '*plugin-manifest*.html' -print -quit)"
-          if [[ -z "$manifest_page" ]]; then
-            echo "::error::Doxygen did not generate the plugin manifest guide page"
-            exit 1
-          fi
-          require_text "Minimal manifest" "$manifest_page"
+          # Explicitly named Markdown pages form the guide tree.
+          require_file "$site/documentation_map.html"
+          require_file "$site/native_extension_guide.html"
+          require_file "$site/native_extension_examples.html"
+          require_file "$site/plugin_manifest.html"
+          require_file "$site/python_plugin_bootstrap.html"
+          require_file "$site/host_api_reference.html"
+          require_file "$site/validation_scope.html"
+          require_file "$site/platform_loader.html"
+          require_file "$site/example_c_selection_identity_inspector.html"
+          require_text "Minimal manifest" "$site/plugin_manifest.html"
+          require_text "Selection identity inspector" "$site/example_c_selection_identity_inspector.html"
 
-          example_page="$(find "$site" -maxdepth 1 -type f -iname '*selection*identity*inspector*.html' -print -quit)"
-          if [[ -z "$example_page" ]]; then
-            echo "::error::Doxygen did not generate the selection identity inspector page"
-            exit 1
-          fi
-
-          if ! find "$site" -type f -path '*/search/*.js' -print -quit | grep -q .; then
-            echo "::error::Doxygen search JavaScript files are missing"
-            exit 1
-          fi
 
       - name: Upload plugin developer documentation
         if: always()
