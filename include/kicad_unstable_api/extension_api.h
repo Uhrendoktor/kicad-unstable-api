@@ -964,25 +964,25 @@ typedef struct KUA_DispatchApi
  */
 typedef struct KUA_NetClassProperties
 {
-    /** 1 for the project default class, otherwise 0. */
+    /** @brief 1 for the project default class, otherwise 0. */
     int32_t is_default;
-    /** Explicit copper clearance in IU, or -1 when unspecified. */
+    /** @brief Explicit copper clearance in IU, or -1 when unspecified. */
     int32_t clearance_iu;
-    /** Explicit track width in IU, or -1 when unspecified. */
+    /** @brief Explicit track width in IU, or -1 when unspecified. */
     int32_t track_width_iu;
-    /** Explicit via diameter in IU, or -1 when unspecified. */
+    /** @brief Explicit via diameter in IU, or -1 when unspecified. */
     int32_t via_diameter_iu;
-    /** Explicit via drill diameter in IU, or -1 when unspecified. */
+    /** @brief Explicit via drill diameter in IU, or -1 when unspecified. */
     int32_t via_drill_iu;
-    /** Explicit microvia diameter in IU, or -1 when unspecified. */
+    /** @brief Explicit microvia diameter in IU, or -1 when unspecified. */
     int32_t microvia_diameter_iu;
-    /** Explicit microvia drill diameter in IU, or -1 when unspecified. */
+    /** @brief Explicit microvia drill diameter in IU, or -1 when unspecified. */
     int32_t microvia_drill_iu;
-    /** Explicit differential-pair width in IU, or -1 when unspecified. */
+    /** @brief Explicit differential-pair width in IU, or -1 when unspecified. */
     int32_t diff_pair_width_iu;
-    /** Explicit differential-pair gap in IU, or -1 when unspecified. */
+    /** @brief Explicit differential-pair gap in IU, or -1 when unspecified. */
     int32_t diff_pair_gap_iu;
-    /** Explicit differential-pair via gap in IU, or -1 when unspecified. */
+    /** @brief Explicit differential-pair via gap in IU, or -1 when unspecified. */
     int32_t diff_pair_via_gap_iu;
 } KUA_NetClassProperties;
 
@@ -1410,7 +1410,7 @@ typedef struct KUA_EditorApi
      * @return Required UTF-8 byte length excluding NUL, zero for an out-of-range
      * index or unavailable project settings (leaving a supplied buffer unchanged), or -1
      * for invalid arguments/frame/thread.
-     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     * @see examples/c/project-netclass-inspector/project_netclass_inspector.c
      */
     int32_t (*ui_project_get_net_class_name)(uint64_t editor_frame, uint32_t index, char* buffer, uint32_t capacity);
     /**
@@ -1425,7 +1425,7 @@ typedef struct KUA_EditorApi
      * @param properties Required output structure receiving copied scalar values.
      * @return 1 on success, 0 for an out-of-range index or unavailable project settings,
      * or -1 for a null output, invalid frame/KIWAY, or calling-thread violation.
-     * @example examples/c/project-netclass-inspector/project_netclass_inspector.c
+     * @see examples/c/project-netclass-inspector/project_netclass_inspector.c
      */
     int32_t (*ui_project_get_net_class_properties)(uint64_t editor_frame, uint32_t index,
                                                    KUA_NetClassProperties* properties);
