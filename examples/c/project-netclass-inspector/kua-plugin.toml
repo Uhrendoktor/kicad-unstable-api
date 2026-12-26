@@ -1,0 +1,5 @@
+id = "project-netclass-inspector"
+name = "KUA Project Net-class Inspector"
+version = "1.0.0"
+description = "Read-only native project net-class snapshot example."
+extension-modules = ["native/extensions/kua_project_netclass_inspector"]

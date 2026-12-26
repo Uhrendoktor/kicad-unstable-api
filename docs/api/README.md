@@ -45,6 +45,10 @@ uses opaque KUA window handles to inspect primary editor roots. Its opt-in
 `ui_symbol_editor_open` in Eeschema and enumerates the returned Symbol Editor
 root; it does not load or select a library symbol.
 
+The [C11 project net-class inspector](../../examples/c/project-netclass-inspector/README.md) demonstrates
+read-only per-project class names and explicit PCB routing dimensions copied from KiCad's native NET_SETTINGS.
+It does not calculate inheritance or expose native settings pointers.
+
 The [C11 action inventory example](../../examples/c/action-inventory/README.md) demonstrates
 read-only enumeration of native action descriptors through the Editor capability. It does not
 dispatch commands or mutate native toolbars. The [C11 sheet-path example](../../examples/c/schematic-sheet-paths/README.md)
