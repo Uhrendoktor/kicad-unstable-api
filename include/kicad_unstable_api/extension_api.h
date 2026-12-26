@@ -995,7 +995,7 @@ typedef struct KUA_EditorApi
      * thread.
      * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
      * @param document_uuid Root schematic or board UUID for the document being queried.
-     * @param sheet_path Full active Eeschema sheet-instance path, or an empty string for PCB Editor.
+     * @param sheet_path The full current active Eeschema sheet-instance path, or an empty string for PCB Editor.
      * @param item_uuid Native item's KIID string to resolve within the active document/sheet.
      * @param has_bounds Receives 1 when the item has an initialized native bounding box, otherwise 0.
      * @param left Receives the native bounding-box left edge in world-space IU, or zero when has_bounds is 0.
@@ -1015,12 +1015,14 @@ typedef struct KUA_EditorApi
     /**
      * @brief Read one common built-in field from a placed schematic symbol or PCB footprint.
      * @details Resolves item_uuid in the active document and sheet identified by document_uuid and sheet_path.
-     * field_kind must be one of KUA_UiDocumentFieldKind. Values are copied from the raw stored EDA_TEXT value;
-     * Eeschema sheet-instance/reference/variant substitutions are not resolved. Reference, Value, Datasheet and
-     * Description are supported on both item types. Footprint is supported only on SCH_SYMBOL: KiCad stores a PCB
-     * footprint's library identifier as separate footprint metadata, not as a PCB_FIELD, so that kind returns 0 with
-     * field_found=0 for PCB items. Custom user fields and non-symbol/non-footprint items are not exposed by this
-     * initial API. A supported field returns its required UTF-8 byte length excluding NUL and sets field_found=1; a
+     * In Eeschema, sheet_path must equal the current active sheet-instance path; non-active paths are rejected. This
+     * initial operation does not traverse the schematic hierarchy or resolve another instance sharing the same screen.
+     * PCB requires an empty sheet_path. field_kind must be one of KUA_UiDocumentFieldKind. Values are copied from the
+     * raw stored EDA_TEXT value; Eeschema sheet-instance/reference/variant substitutions are not resolved. Reference,
+     * Value, Datasheet and Description are supported on both item types. Footprint is supported only on SCH_SYMBOL:
+     * KiCad stores a PCB footprint's library identifier as separate footprint metadata, not as a PCB_FIELD, so that
+     * kind returns 0 with field_found=0 for PCB items. Custom user fields and non-symbol/non-footprint items are not
+     * exposed by this initial API. A supported field returns its required UTF-8 byte length excluding NUL and sets field_found=1; a
      * missing item, unsupported item type, or absent built-in field returns 0 with field_found=0 and leaves buffer
      * untouched. An empty field returns 0 with field_found=1. A supplied buffer is NUL-terminated and truncated
      * to capacity-1; a NULL buffer with zero capacity is a valid length query. All errors return -1 without
