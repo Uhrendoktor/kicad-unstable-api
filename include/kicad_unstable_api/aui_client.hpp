@@ -32,6 +32,39 @@ enum class aui_operation_result : std::int32_t
     applied = 1
 };
 
+/**
+ * @brief Placement granularity used when inserting an AUI pane relative to another pane.
+ */
+enum class aui_insert_level : std::uint32_t
+{
+    pane = KUA_AUI_INSERT_PANE,
+    row = KUA_AUI_INSERT_ROW,
+    dock = KUA_AUI_INSERT_DOCK
+};
+
+/**
+ * @brief Named native AUI pane layout presets.
+ */
+enum class aui_pane_preset : std::uint32_t
+{
+    default_pane = KUA_AUI_PANE_PRESET_DEFAULT,
+    toolbar = KUA_AUI_PANE_PRESET_TOOLBAR,
+    center = KUA_AUI_PANE_PRESET_CENTER
+};
+
+/**
+ * @brief Dock direction accepted by the AUI pane location operation.
+ */
+enum class aui_direction : std::uint32_t
+{
+    left = KUA_AUI_LEFT,
+    right = KUA_AUI_RIGHT,
+    top = KUA_AUI_TOP,
+    bottom = KUA_AUI_BOTTOM,
+    center = KUA_AUI_CENTER,
+    floating = KUA_AUI_FLOATING
+};
+
 namespace detail
 {
 [[nodiscard]] inline aui_operation_result map_aui_operation_result(std::int32_t result) noexcept
@@ -236,6 +269,129 @@ class aui_client final
             return aui_operation_result::error;
 
         return detail::map_aui_operation_result(m_docking->ui_aui_detach_pane(manager.value(), window.value()));
+    }
+
+    /**
+     * @brief Insert a window relative to an existing pane at pane, row or dock level.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live KUA window handle to insert into the manager.
+     * @param relative_to Live window handle for the existing pane whose docking location is the insertion reference.
+     * @param level Insert at the reference pane, row or dock level.
+     * @return applied on success, not_applied when wxAuiManager declines the insertion, or error when the capability,
+     * function, handles or insertion level are invalid or the host rejects the operation.
+     * @details The new pane is placed relative to a snapshot of the reference pane's docking information. Call update()
+     * to apply the resulting layout; the method does not destroy or take ownership of either native window.
+     * @see KUA_DockingApi::ui_aui_insert_pane
+     */
+    [[nodiscard]] aui_operation_result insert_pane(aui_manager_handle manager, window_handle window,
+                                                   window_handle relative_to, aui_insert_level level) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_insert_pane || !manager || !window || !relative_to)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(m_docking->ui_aui_insert_pane(
+            manager.value(), window.value(), relative_to.value(), static_cast<std::uint32_t>(level)));
+    }
+
+    /**
+     * @brief Apply a named AUI pane preset.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param preset Default, toolbar or center pane preset.
+     * @return applied when the preset is applied, not_applied when the manager has no pane for window, or error for an
+     * invalid preset, unavailable function/handle or host rejection.
+     * @details This changes pane-info state only. Call update() to apply the resulting layout.
+     * @see KUA_DockingApi::ui_aui_pane_apply_preset
+     */
+    [[nodiscard]] aui_operation_result apply_pane_preset(aui_manager_handle manager, window_handle window,
+                                                         aui_pane_preset preset) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_apply_preset || !manager || !window)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(
+            m_docking->ui_aui_pane_apply_preset(manager.value(), window.value(), static_cast<std::uint32_t>(preset)));
+    }
+
+    /**
+     * @brief Maximize a managed pane and update its AUI manager.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @return applied when the pane is maximized, not_applied when the manager has no pane for window, or error when
+     * the capability/function/handle is unavailable or the host rejects the call.
+     * @details The native operation applies the manager update before returning.
+     * @see KUA_DockingApi::ui_aui_maximize_pane
+     */
+    [[nodiscard]] aui_operation_result maximize_pane(aui_manager_handle manager, window_handle window) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_maximize_pane || !manager || !window)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(m_docking->ui_aui_maximize_pane(manager.value(), window.value()));
+    }
+
+    /**
+     * @brief Restore one pane from its maximized state and update its AUI manager.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @return applied when the pane is restored, not_applied when the manager has no pane for window, or error when
+     * the capability/function/handle is unavailable or the host rejects the call.
+     * @details The native operation applies the manager update before returning.
+     * @see KUA_DockingApi::ui_aui_restore_pane
+     */
+    [[nodiscard]] aui_operation_result restore_pane(aui_manager_handle manager, window_handle window) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_restore_pane || !manager || !window)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(m_docking->ui_aui_restore_pane(manager.value(), window.value()));
+    }
+
+    /**
+     * @brief Restore whichever pane is currently maximized and update its AUI manager.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @return applied when the operation completes, or error when the capability/function/manager is unavailable or
+     * the host rejects the call. The native operation uses 1/-1 and does not use 0.
+     * @details The native operation applies the manager update before returning.
+     * @see KUA_DockingApi::ui_aui_restore_maximized_pane
+     */
+    [[nodiscard]] aui_operation_result restore_maximized_pane(aui_manager_handle manager) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_restore_maximized_pane || !manager)
+            return aui_operation_result::error;
+
+        return detail::map_aui_success_or_error(m_docking->ui_aui_restore_maximized_pane(manager.value()));
+    }
+
+    /**
+     * @brief Set a pane's dock direction, layer, row and position without exposing native pane references.
+     *
+     * @param manager Live editor-scoped AUI manager token.
+     * @param window Live editor-scoped window handle for a pane managed by manager.
+     * @param direction Docked side, center or floating direction.
+     * @param layer Non-negative AUI layer.
+     * @param row Non-negative row within the layer.
+     * @param position Non-negative position within the row.
+     * @return applied when the location is set, not_applied when the manager has no pane for window, or error for an
+     * invalid direction/coordinate, unavailable function/handle or host rejection.
+     * @details KUA_AUI_CENTER requires zero layer, row and position. The manager may normalize position during
+     * update(). Call update() after this operation to apply the layout; multiple changes may be batched.
+     * @see KUA_DockingApi::ui_aui_pane_set_dock_location
+     */
+    [[nodiscard]] aui_operation_result set_pane_dock_location(aui_manager_handle manager, window_handle window,
+                                                              aui_direction direction, std::int32_t layer,
+                                                              std::int32_t row, std::int32_t position) const noexcept
+    {
+        if (!m_docking || !m_docking->ui_aui_pane_set_dock_location || !manager || !window)
+            return aui_operation_result::error;
+
+        return detail::map_aui_operation_result(m_docking->ui_aui_pane_set_dock_location(
+            manager.value(), window.value(), static_cast<std::uint32_t>(direction), layer, row, position));
     }
 
     /**

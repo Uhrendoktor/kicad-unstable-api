@@ -55,6 +55,48 @@ class AuiClientDocumentationTests(unittest.TestCase):
             self.assertIn(f"@see KUA_DockingApi::{member}", comment)
 
 
+    def test_pane_lifecycle_and_docking_methods_have_doxygen_and_abi_links(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        for declaration in (
+            "enum class aui_insert_level",
+            "enum class aui_pane_preset",
+            "enum class aui_direction",
+        ):
+            self.assertIn("@brief", self._doxygen_comment_before(source, declaration), declaration)
+
+        abi_members = {
+            "aui_operation_result insert_pane(": "ui_aui_insert_pane",
+            "aui_operation_result apply_pane_preset(": "ui_aui_pane_apply_preset",
+            "aui_operation_result maximize_pane(": "ui_aui_maximize_pane",
+            "aui_operation_result restore_pane(": "ui_aui_restore_pane",
+            "aui_operation_result restore_maximized_pane(": "ui_aui_restore_maximized_pane",
+            "aui_operation_result set_pane_dock_location(": "ui_aui_pane_set_dock_location",
+        }
+        for declaration, member in abi_members.items():
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("@param manager ", comment)
+            self.assertIn("@return", comment)
+            self.assertIn(f"@see KUA_DockingApi::{member}", comment)
+
+        insert = self._doxygen_comment_before(source, "aui_operation_result insert_pane(")
+        for parameter in ("window", "relative_to", "level"):
+            self.assertIn(f"@param {parameter} ", insert)
+        self.assertIn("update()", insert)
+
+        preset = self._doxygen_comment_before(source, "aui_operation_result apply_pane_preset(")
+        self.assertIn("@param preset ", preset)
+        self.assertIn("update()", preset)
+
+        strict = self._doxygen_comment_before(source, "aui_operation_result restore_maximized_pane(")
+        self.assertIn("1/-1", strict)
+
+        location = self._doxygen_comment_before(source, "aui_operation_result set_pane_dock_location(")
+        for parameter in ("direction", "layer", "row", "position"):
+            self.assertIn(f"@param {parameter} ", location)
+        self.assertIn("KUA_AUI_CENTER", location)
+        self.assertIn("update()", location)
+
+
     def test_pane_caption_buffer_and_utf8_length_semantics(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         comment = self._doxygen_comment_before(source, "std::int32_t pane_caption(")
