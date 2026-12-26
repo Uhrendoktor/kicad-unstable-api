@@ -18,6 +18,8 @@
 #include <kicad_unstable_api/extension_api.h>
 
 #include <cstdint>
+#include <memory>
+#include <vector>
 #include <string>
 #include <utility>
 
@@ -64,34 +66,6 @@ class WindowHandle final
 };
 
 /**
- * @brief A copied editor lifecycle snapshot whose window token remains owner-scoped.
- *
- * Instances are created by the native runtime and published into one plugin's
- * subinterpreter. The snapshot contains no live KiCad or wxWidgets object.
- */
-class EditorContext final
-{
-  public:
-    EditorContext(const EditorContext&) = default;
-
-    /** @brief Return the recognized editor kind, mapping future values to Unknown. */
-    EditorKind kind() const noexcept;
-
-    /** @brief Preserve the raw enum value for forward-compatible diagnostics. */
-    std::uint32_t raw_kind() const noexcept;
-
-    /** @brief Return the copied opaque editor-window token. */
-    WindowHandle window() const noexcept;
-
-  private:
-    explicit EditorContext(const KUA_EditorContext& context) noexcept;
-    friend class kua::embedded_python::plugin_runtime;
-
-    std::uint32_t m_editor_kind;
-    std::uint64_t m_window;
-};
-
-/**
  * @brief A copied identity snapshot for one selected native editor item.
  *
  * The value contains no native item pointer or live document reference. UUIDs
@@ -129,6 +103,134 @@ struct SelectionItemResult final
 
     /** @brief Copied item value; meaningful only when has_item is true. */
     SelectionItem item;
+};
+
+/** @brief A rectangle in native world internal units (IU). */
+struct Bounds final
+{
+    /** @brief Left x coordinate. */
+    double left;
+    /** @brief Top y coordinate. */
+    double top;
+    /** @brief Right x coordinate. */
+    double right;
+    /** @brief Bottom y coordinate. */
+    double bottom;
+};
+
+/** @brief Native PCB collection sizes. */
+struct BoardCounts final
+{
+    /** @brief Footprint count. */
+    std::uint64_t footprints;
+    /** @brief Track items including vias. */
+    std::uint64_t track_items;
+    /** @brief Board drawing count. */
+    std::uint64_t drawings;
+    /** @brief Board zone count. */
+    std::uint64_t zones;
+};
+
+/**
+ * @brief A copied editor lifecycle snapshot whose window token remains owner-scoped.
+ *
+ * Instances are created by the native runtime and published into one plugin's
+ * subinterpreter. The snapshot contains no live KiCad or wxWidgets object.
+ * Use kua.current_editor on the GUI thread. Operations raise RuntimeError
+ * when the host rejects a request, a capability is missing or the context
+ * has been replaced. Copied items and geometry remain ordinary values.
+ */
+class EditorContext final
+{
+  public:
+    EditorContext(const EditorContext&) = default;
+
+    /** @brief Return the recognized editor kind, mapping future values to Unknown. */
+    EditorKind kind() const noexcept;
+
+    /** @brief Preserve the raw enum value for forward-compatible diagnostics. */
+    std::uint32_t raw_kind() const noexcept;
+
+    /** @brief Return the copied opaque editor-window token. */
+    WindowHandle window() const noexcept;
+
+    /** @brief Copy the active file path. Empty for an unsaved document. */
+    std::string path() const;
+
+    /** @brief Return the current unsaved flag. Host errors raise RuntimeError. */
+    bool modified() const;
+
+    /** @brief Read the root UUID, including when nothing is selected. */
+    std::string document_uuid() const;
+
+    /** @brief Return the displayed sheet instance path, or an empty string on PCB. */
+    std::string sheet_path() const;
+
+    /** @brief List all loaded schematic instance paths without switching sheets. */
+    std::vector<std::string> sheet_paths() const;
+
+    /** @brief Copy all selected identities. A failed read raises instead of returning a partial list. */
+    std::vector<SelectionItem> selection() const;
+
+    /** @brief Resolve a UUID on a loaded sheet. Omit sheet_path for the displayed instance. Raises KeyError if absent.
+     */
+    SelectionItem item(const std::string& uuid, const std::string& sheet_path = "") const;
+
+    /** @brief Read world bounds in IU. Raises KeyError for a missing item and ValueError for missing geometry. */
+    Bounds bounds(const SelectionItem& item) const;
+
+    /** @brief Select or deselect an item in the active scope. False means the UUID was absent. */
+    bool set_selected(const SelectionItem& item, bool selected = true) const;
+
+    /** @brief Clear the current selection on the displayed sheet or board. */
+    void clear_selection() const;
+
+    /** @brief Fit 1 to 256 items from one active instance. False means missing or unusable geometry. */
+    bool focus(const std::vector<SelectionItem>& items, double margin = 0.1) const;
+
+    /** @brief Open or activate the Symbol Editor without loading a symbol. */
+    WindowHandle open_symbol_editor() const;
+
+    /** @brief Count board footprints, track items, drawings and zones independently of selection. */
+    BoardCounts board_counts() const;
+
+    /** @brief Return the GAL viewport in world IU. */
+    Bounds viewport() const;
+
+    /** @brief Return the GAL center in world IU, suitable for initial placement. */
+    std::pair<double, double> view_center() const;
+
+    /** @brief Move the view center to a point in world IU. */
+    void set_view_center(double x, double y) const;
+
+    /** @brief Read the positive native scale factor. */
+    double view_scale() const;
+
+    /** @brief Request a positive native scale factor. Native limits still apply. */
+    void set_view_scale(double scale) const;
+
+    /** @brief Convert canvas pixels to world IU. Use absolute=False for deltas. */
+    std::pair<double, double> to_world(double x, double y, bool absolute = true) const;
+
+    /** @brief Convert world IU to canvas pixels. Use absolute=False for deltas. */
+    std::pair<double, double> to_screen(double x, double y, bool absolute = true) const;
+
+    /** @brief Fit a world rectangle with a fractional margin in [0, 0.5). */
+    void fit_bounds(const Bounds& bounds, double margin = 0.1) const;
+
+    /** @brief Request a canvas refresh. */
+    void refresh() const;
+
+  private:
+    explicit EditorContext(const KUA_EditorContext& context, const KUA_HostApi* host,
+                           const std::shared_ptr<int>& lifetime) noexcept;
+    friend class kua::embedded_python::plugin_runtime;
+
+    const KUA_HostApi* host() const;
+    const KUA_HostApi* m_host;
+    std::weak_ptr<int> m_lifetime;
+    std::uint32_t m_editor_kind;
+    std::uint64_t m_window;
 };
 
 class Host;
@@ -196,10 +298,10 @@ class EditorClient final
     SelectionItemResult selection_item_at(WindowHandle editor_frame, std::uint32_t index) const;
 
   private:
-    explicit EditorClient(const KUA_EditorApi* api = nullptr) noexcept;
+    explicit EditorClient(const KUA_HostApi* api = nullptr) noexcept;
     friend class Host;
 
-    const KUA_EditorApi* m_api;
+    const KUA_HostApi* m_api;
 };
 
 /**

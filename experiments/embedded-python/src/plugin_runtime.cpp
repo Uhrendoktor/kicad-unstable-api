@@ -150,6 +150,7 @@ struct plugin_runtime::plugin_record
     std::string python_module;
     kua::proxy_internal::NativeModule native_module;
     std::shared_ptr<python_sdk::Host> host_client;
+    std::shared_ptr<int> editor_lifetime;
     py::subinterpreter interpreter;
 };
 
@@ -308,7 +309,13 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
 
     try {
         py::module_ sdk = py::module_::import("kua");
-        sdk.attr("current_editor") = py::cast(python_sdk::EditorContext(context));
+        plugin.editor_lifetime.reset();
+        sdk.attr("current_editor") = py::none();
+        if (context.editor_window) {
+            plugin.editor_lifetime = std::make_shared<int>();
+            const auto* host = plugin.host_client ? plugin.host_client->m_api : nullptr;
+            sdk.attr("current_editor") = py::cast(python_sdk::EditorContext(context, host, plugin.editor_lifetime));
+        }
     } catch (const py::error_already_set& error) {
         throw std::runtime_error("Cannot publish editor context to KUA Python plugin '" + extension_id +
                                  "': " + error.what());

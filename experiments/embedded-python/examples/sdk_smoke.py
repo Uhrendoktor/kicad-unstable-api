@@ -190,3 +190,66 @@ def sdk_documentation():
         kua.EditorClient.document_is_modified.__doc__,
         kua.EditorClient.document_path.__doc__,
     )
+
+
+def _rejects(error, function, *args):
+    try:
+        function(*args)
+    except error:
+        return
+    raise AssertionError(f"{function} failed to raise {error.__name__}")
+
+
+def check_editor():
+    global saved_editor
+    saved_editor = editor = kua.current_editor
+    assert editor.path() == document_path()[1]
+    assert editor.modified() == (document_is_modified() == 1)
+    items = editor.selection()
+    assert items and len(items) == selection_count()
+    assert all(item.document_uuid == editor.document_uuid() and
+               item.sheet_path == editor.sheet_path() for item in items)
+    if editor.kind() == kua.EditorKind.pcb:
+        assert not editor.sheet_path()
+        counts = editor.board_counts()
+        assert (counts.footprints, counts.track_items, counts.drawings, counts.zones) == (1, 2, 3, 4)
+        _rejects(RuntimeError, editor.sheet_paths)
+        _rejects(RuntimeError, editor.view_center)
+        return
+
+    assert editor.sheet_paths() == ["/root/1", "/root/2"]
+    symbol = editor.item(items[0].uuid)
+    assert symbol.item_class == "SCH_SYMBOL"
+    other = editor.item(symbol.uuid, "/root/2")
+    assert other.sheet_path != symbol.sheet_path
+    assert editor.bounds(other).right == 40
+    _rejects(KeyError, editor.item, "absent")
+    _rejects(RuntimeError, editor.item, "embedded\0nul")
+    _rejects(RuntimeError, editor.focus, [symbol, other])
+    _rejects(ValueError, editor.focus, [])
+    _rejects(ValueError, editor.focus, items, float("nan"))
+    assert editor.focus(items)
+    assert editor.focus([symbol], 0.2) is False
+    editor.clear_selection()
+    assert editor.set_selected(symbol)
+    assert editor.set_selected(symbol, False)
+    _rejects(RuntimeError, editor.set_selected, other)
+    assert editor.open_symbol_editor().value() == 303
+    assert editor.view_center() == (10, 20)
+    assert editor.to_screen(*editor.to_world(8, 12)) == (8, 12)
+    assert editor.to_world(2, 4, absolute=False) == (1, 2)
+    assert editor.view_scale() == 2
+    editor.set_view_scale(1)
+    editor.set_view_center(4, 8)
+    editor.fit_bounds(editor.viewport())
+    editor.refresh()
+
+
+def check_reset():
+    assert kua.current_editor is None
+    _rejects(RuntimeError, saved_editor.selection)
+
+
+def check_wrong_thread():
+    _rejects(RuntimeError, kua.current_editor.selection)
+    _rejects(RuntimeError, kua.current_editor.modified)

@@ -6,8 +6,8 @@ namespace py = pybind11;
 
 #include "kua_python_sdk_bindings.generated.hpp"
 
-#include <algorithm>
-#include <array>
+#include <kicad_unstable_api/editor_client.hpp>
+#include <kicad_unstable_api/graphics_client.hpp>
 #include <stdexcept>
 #include <vector>
 
@@ -22,8 +22,41 @@ std::uint64_t WindowHandle::value() const noexcept { return m_value; }
 
 bool WindowHandle::is_nonzero() const noexcept { return m_value != 0; }
 
-EditorContext::EditorContext(const KUA_EditorContext& context) noexcept
-    : m_editor_kind(context.editor_kind), m_window(context.editor_window)
+namespace
+{
+template <typename T> T require(std::optional<T> result, const char* operation)
+{
+    if (!result)
+        throw std::runtime_error(std::string("KUA editor operation unavailable or rejected: ") + operation);
+    return std::move(*result);
+}
+
+void checked(graphics_operation_result result)
+{
+    if (result != graphics_operation_result::applied)
+        throw std::runtime_error("KUA view operation unavailable or rejected");
+}
+
+bool applied(editor_result result)
+{
+    if (result == editor_result::error)
+        throw std::runtime_error("KUA editor operation unavailable or rejected");
+    return result == editor_result::applied;
+}
+
+SelectionItem snapshot(item_identity identity)
+{
+    auto& ref = identity.item;
+    return {std::move(ref.uuid), std::move(identity.class_name), std::move(ref.scope.document_uuid),
+            std::move(ref.scope.sheet_path)};
+}
+
+item_ref address(const SelectionItem& item) { return {{item.document_uuid, item.sheet_path}, item.uuid}; }
+} // namespace
+
+EditorContext::EditorContext(const KUA_EditorContext& context, const KUA_HostApi* host,
+                             const std::shared_ptr<int>& lifetime) noexcept
+    : m_host(host), m_lifetime(lifetime), m_editor_kind(context.editor_kind), m_window(context.editor_window)
 {}
 
 EditorKind EditorContext::kind() const noexcept
@@ -44,6 +77,157 @@ std::uint32_t EditorContext::raw_kind() const noexcept { return m_editor_kind; }
 
 WindowHandle EditorContext::window() const noexcept { return WindowHandle(m_window); }
 
+const KUA_HostApi* EditorContext::host() const
+{
+    if (!m_host || m_lifetime.expired())
+        throw std::runtime_error("KUA editor context is no longer active");
+    return m_host;
+}
+
+std::string EditorContext::path() const
+{
+    return require(editor_client(host(), editor_frame_handle(m_window)).path(), "path");
+}
+
+bool EditorContext::modified() const
+{
+    return require(editor_client(host(), editor_frame_handle(m_window)).modified(), "modified");
+}
+
+std::string EditorContext::document_uuid() const
+{
+    return require(editor_client(host(), editor_frame_handle(m_window)).document_uuid(), "document_uuid");
+}
+
+std::string EditorContext::sheet_path() const
+{
+    return require(editor_client(host(), editor_frame_handle(m_window)).active_scope(), "sheet_path").sheet_path;
+}
+
+std::vector<std::string> EditorContext::sheet_paths() const
+{
+    return require(editor_client(host(), editor_frame_handle(m_window)).sheet_paths(document_uuid()), "sheet_paths");
+}
+
+std::vector<SelectionItem> EditorContext::selection() const
+{
+    auto items = require(editor_client(host(), editor_frame_handle(m_window)).selection(), "selection");
+    std::vector<SelectionItem> result;
+    result.reserve(items.size());
+    for (auto& item : items)
+        result.push_back(snapshot(std::move(item)));
+    return result;
+}
+
+SelectionItem EditorContext::item(const std::string& uuid, const std::string& sheet_path) const
+{
+    const editor_client editor(host(), editor_frame_handle(m_window));
+    auto scope = sheet_path.empty() ? require(editor.active_scope(), "active_scope")
+                                    : document_scope{document_uuid(), sheet_path};
+    item_ref ref{std::move(scope), uuid};
+    auto type = require(editor.item_class(ref), "item");
+    if (type.empty())
+        throw py::key_error(uuid);
+    return snapshot({std::move(ref), std::move(type)});
+}
+
+Bounds EditorContext::bounds(const SelectionItem& item) const
+{
+    auto result = require(editor_client(host(), editor_frame_handle(m_window)).bounds(address(item)), "bounds");
+    if (!result.found)
+        throw py::key_error(item.uuid);
+    if (!result.rect)
+        throw py::value_error("Item has no initialized bounds");
+    const auto& box = *result.rect;
+    return {box.left, box.top, box.right, box.bottom};
+}
+
+bool EditorContext::set_selected(const SelectionItem& item, bool selected) const
+{
+    return applied(editor_client(host(), editor_frame_handle(m_window)).set_selected(address(item), selected));
+}
+
+void EditorContext::clear_selection() const
+{
+    const editor_client editor(host(), editor_frame_handle(m_window));
+    applied(editor.clear_selection(require(editor.active_scope(), "active_scope")));
+}
+
+bool EditorContext::focus(const std::vector<SelectionItem>& items, double margin) const
+{
+    if (items.empty() || items.size() > 256 || !(margin >= 0 && margin < 0.5))
+        throw py::value_error("focus requires 1 to 256 items and a margin in [0, 0.5)");
+    const editor_client editor(host(), editor_frame_handle(m_window));
+    if (items.size() == 1)
+        return applied(editor.focus(address(items.front()), margin));
+    std::vector<item_ref> addresses;
+    for (const auto& item : items)
+        addresses.push_back(address(item));
+    return applied(editor.focus(addresses, margin));
+}
+
+WindowHandle EditorContext::open_symbol_editor() const
+{
+    return WindowHandle(
+        require(editor_client(host(), editor_frame_handle(m_window)).open_symbol_editor(), "open_symbol_editor")
+            .value());
+}
+
+BoardCounts EditorContext::board_counts() const
+{
+    const auto counts = require(editor_client(host(), editor_frame_handle(m_window)).board_items(), "board_counts");
+    return {counts.footprints, counts.track_items, counts.drawings, counts.zones};
+}
+
+Bounds EditorContext::viewport() const
+{
+    const auto box = require(graphics_client(host()).viewport(editor_frame_handle(m_window)), "viewport");
+    return {box.left, box.top, box.right, box.bottom};
+}
+
+std::pair<double, double> EditorContext::view_center() const
+{
+    const auto point = require(graphics_client(host()).view_center(editor_frame_handle(m_window)), "view_center");
+    return {point.x, point.y};
+}
+
+void EditorContext::set_view_center(double x, double y) const
+{
+    checked(graphics_client(host()).set_view_center(editor_frame_handle(m_window), {x, y}));
+}
+
+double EditorContext::view_scale() const
+{
+    return require(graphics_client(host()).view_scale(editor_frame_handle(m_window)), "view_scale");
+}
+
+void EditorContext::set_view_scale(double scale) const
+{
+    checked(graphics_client(host()).set_view_scale(editor_frame_handle(m_window), scale));
+}
+
+std::pair<double, double> EditorContext::to_world(double x, double y, bool absolute) const
+{
+    const auto point =
+        require(graphics_client(host()).view_to_world(editor_frame_handle(m_window), {x, y}, absolute), "to_world");
+    return {point.x, point.y};
+}
+
+std::pair<double, double> EditorContext::to_screen(double x, double y, bool absolute) const
+{
+    const auto point =
+        require(graphics_client(host()).view_to_screen(editor_frame_handle(m_window), {x, y}, absolute), "to_screen");
+    return {point.x, point.y};
+}
+
+void EditorContext::fit_bounds(const Bounds& bounds, double margin) const
+{
+    checked(graphics_client(host()).fit_bounds(editor_frame_handle(m_window),
+                                               {bounds.left, bounds.top, bounds.right, bounds.bottom}, margin));
+}
+
+void EditorContext::refresh() const { checked(graphics_client(host()).refresh(editor_frame_handle(m_window))); }
+
 CoreClient::CoreClient(const KUA_CoreApi* api) noexcept : m_api(api) {}
 
 void CoreClient::log(std::int32_t level, const std::string& message) const
@@ -54,73 +238,40 @@ void CoreClient::log(std::int32_t level, const std::string& message) const
     m_api->log(level, message.c_str());
 }
 
-EditorClient::EditorClient(const KUA_EditorApi* api) noexcept : m_api(api) {}
+EditorClient::EditorClient(const KUA_HostApi* api) noexcept : m_api(api) {}
 
 std::int32_t EditorClient::document_is_modified(WindowHandle editor_frame) const
 {
-    if (!m_api || !m_api->ui_document_is_modified)
+    if (!m_api || !m_api->editor || !m_api->editor->ui_document_is_modified)
         throw std::runtime_error("KUA editor modified-state capability is unavailable.");
-
-    // Keep the host's exact tri-state return: 1=modified, 0=clean, -1=invalid
-    // handle or thread/lifecycle failure. Do not silently coerce to bool.
-    return m_api->ui_document_is_modified(editor_frame.value());
+    return m_api->editor->ui_document_is_modified(editor_frame.value());
 }
 
 std::pair<std::int32_t, std::string> EditorClient::document_path(WindowHandle editor_frame) const
 {
-    if (!m_api || !m_api->ui_document_get_path)
+    if (!m_api || !m_api->editor || !m_api->editor->ui_document_get_path)
         throw std::runtime_error("KUA editor document-path capability is unavailable.");
-
-    const std::int32_t required = m_api->ui_document_get_path(editor_frame.value(), nullptr, 0);
-    if (required < 0)
-        return {required, {}};
-
-    const auto capacity = static_cast<std::uint32_t>(required) + 1U;
-    std::vector<char> buffer(capacity, '\0');
-    const std::int32_t copied = m_api->ui_document_get_path(editor_frame.value(), buffer.data(), capacity);
-    if (copied < 0)
-        return {copied, {}};
-
-    const auto end = std::find(buffer.begin(), buffer.end(), '\0');
-    return {copied, std::string(buffer.begin(), end)};
+    auto path = editor_client(m_api, editor_frame_handle(editor_frame.value())).path();
+    if (!path)
+        return {-1, {}};
+    return {static_cast<std::int32_t>(path->size()), std::move(*path)};
 }
 
 std::int32_t EditorClient::selection_count(WindowHandle editor_frame) const
 {
-    if (!m_api || !m_api->ui_selection_get_count)
+    if (!m_api || !m_api->editor || !m_api->editor->ui_selection_get_count)
         throw std::runtime_error("KUA selection-count capability is unavailable.");
-
-    // Preserve the host's exact result: nonnegative item count or -1 on
-    // invalid/stale editor context, missing selection or a GUI-thread violation.
-    return m_api->ui_selection_get_count(editor_frame.value());
+    return m_api->editor->ui_selection_get_count(editor_frame.value());
 }
 
 SelectionItemResult EditorClient::selection_item_at(WindowHandle editor_frame, std::uint32_t index) const
 {
-    if (!m_api || !m_api->ui_selection_get_item_identity)
+    if (!m_api || !m_api->editor || !m_api->editor->ui_selection_get_item_identity)
         throw std::runtime_error("KUA selection-identity capability is unavailable.");
-
-    // Match the fixed, bounded capacities used by KUA's native selection
-    // example. The C ABI rejects the operation unless all four outputs fit.
-    constexpr std::uint32_t kUuidCapacity = 128;
-    constexpr std::uint32_t kClassCapacity = 128;
-    constexpr std::uint32_t kDocumentUuidCapacity = 128;
-    constexpr std::uint32_t kSheetPathCapacity = 1024;
-
-    std::array<char, kUuidCapacity> uuid{};
-    std::array<char, kClassCapacity> item_class{};
-    std::array<char, kDocumentUuidCapacity> document_uuid{};
-    std::array<char, kSheetPathCapacity> sheet_path{};
-
-    const std::int32_t result = m_api->ui_selection_get_item_identity(
-        editor_frame.value(), index, uuid.data(), kUuidCapacity, item_class.data(), kClassCapacity,
-        document_uuid.data(), kDocumentUuidCapacity, sheet_path.data(), kSheetPathCapacity);
-    if (result != 1)
-        return SelectionItemResult{result, false, SelectionItem{}};
-
-    SelectionItem item{std::string(uuid.data()), std::string(item_class.data()), std::string(document_uuid.data()),
-                       std::string(sheet_path.data())};
-    return SelectionItemResult{result, true, std::move(item)};
+    auto item = editor_client(m_api, editor_frame_handle(editor_frame.value())).selected(index);
+    if (!item)
+        return {-1, false, {}};
+    return {1, true, snapshot(std::move(*item))};
 }
 
 Host::Host(const KUA_HostApi* api) noexcept : m_api(api) {}
@@ -153,7 +304,7 @@ std::uint32_t Host::raw_editor_kind() const noexcept { return m_api ? m_api->edi
 
 CoreClient Host::core() const noexcept { return CoreClient(m_api ? m_api->core : nullptr); }
 
-EditorClient Host::editor() const noexcept { return EditorClient(m_api ? m_api->editor : nullptr); }
+EditorClient Host::editor() const noexcept { return EditorClient(m_api); }
 
 } // namespace python_sdk
 } // namespace kua
