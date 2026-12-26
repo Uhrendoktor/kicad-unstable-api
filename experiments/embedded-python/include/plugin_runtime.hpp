@@ -43,9 +43,10 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <filesystem>
+#include <functional>
 #include <memory>
+#include <optional>
 #include <shared_mutex>
 #include <string>
 #include <thread>
@@ -54,7 +55,6 @@
 #include <utility>
 
 #include <pybind11/pybind11.h>
-#include <pybind11/subinterpreter.h>
 
 namespace kua::embedded_python
 {
@@ -149,19 +149,18 @@ class plugin_runtime final
                       "with_interpreter callbacks must return native C++ values, not references, pointers or "
                       "pybind11 objects.");
 
-        std::shared_lock lock(m_plugins_mutex);
-        plugin_record& plugin = require_plugin(extension_id);
-        pybind11::subinterpreter_scoped_activate activate(plugin.interpreter);
-
-        try {
-            pybind11::module_ module = pybind11::module_::import(plugin.python_module.c_str());
-            if constexpr (std::is_void_v<result_type>) {
+        if constexpr (std::is_void_v<result_type>) {
+            auto invoke = [&](pybind11::module_& module) {
                 std::invoke(std::forward<Callback>(callback), module);
-            } else {
-                return std::invoke(std::forward<Callback>(callback), module);
-            }
-        } catch (const pybind11::error_already_set& error) {
-            throw std::runtime_error("Python callback failed for plugin '" + extension_id + "': " + error.what());
+            };
+            with_interpreter_impl(extension_id, invoke);
+        } else {
+            std::optional<result_type> result;
+            auto invoke = [&](pybind11::module_& module) {
+                result.emplace(std::invoke(std::forward<Callback>(callback), module));
+            };
+            with_interpreter_impl(extension_id, invoke);
+            return std::move(*result);
         }
     }
 
@@ -223,6 +222,8 @@ class plugin_runtime final
   private:
     struct plugin_record;
 
+    void with_interpreter_impl(const std::string& extension_id,
+                               const std::function<void(pybind11::module_&)>& callback) const;
     void require_owner_thread(const char* operation) const;
     [[nodiscard]] plugin_record& require_plugin(const std::string& extension_id) const;
 
