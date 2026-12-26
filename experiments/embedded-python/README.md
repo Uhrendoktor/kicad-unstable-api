@@ -32,6 +32,11 @@ binary exports its ordinary `KUA_GetExtension` descriptor and a pybind11
 `PyInit_*` entry point. The runtime first opens the binary through the KUA
 native loader, then imports the same file in that plugin's own-GIL
 subinterpreter.
+The runtime probe also parses the generated `kua.pyi` in each subinterpreter
+and compares every public SDK class, method name/signature/default, field,
+enum member, constructor, and documented method/class docstring against the
+live pybind11 module. Generation itself parses the completed stub with
+Python's AST parser before publishing it.
 
 ## Python API currently exposed
 

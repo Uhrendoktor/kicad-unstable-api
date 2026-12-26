@@ -24,6 +24,9 @@
 #ifndef KUA_SHEET_PLUGIN_PATH
 #error "KUA_SHEET_PLUGIN_PATH must identify the schematic-sheet-paths example KUA extension."
 #endif
+#ifndef KUA_PYTHON_SDK_STUB_PATH
+#error "KUA_PYTHON_SDK_STUB_PATH must identify the generated kua.pyi file."
+#endif
 
 namespace
 {
@@ -246,6 +249,19 @@ void verify_example_plugins()
     const auto sdk_docs = runtime.call<std::pair<std::string, std::string>>(kActionPluginId, "sdk_documentation");
     require(sdk_docs.first.find("modified") != std::string::npos && sdk_docs.second.find("UTF-8") != std::string::npos,
             "Doxygen documentation was not carried into the generated Python method docstrings");
+
+    using sdk_surface_counts = std::tuple<std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t>;
+    const auto action_surface = runtime.call<sdk_surface_counts>(
+        kActionPluginId, "sdk_generated_surface_parity", std::string(KUA_PYTHON_SDK_STUB_PATH));
+    const auto sheet_surface = runtime.call<sdk_surface_counts>(
+        kSheetPluginId, "sdk_generated_surface_parity", std::string(KUA_PYTHON_SDK_STUB_PATH));
+    constexpr sdk_surface_counts kExpectedSurface{8, 16, 7, 4, 4};
+    require(action_surface == kExpectedSurface,
+            "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
+    require(sheet_surface == kExpectedSurface,
+            "schematic-sheet-paths runtime SDK surface differs from generated class/member/signature/doc declarations");
+    require(action_surface == sheet_surface,
+            "the two plugin subinterpreters expose different generated KUA SDK surfaces");
 
     const auto action_versions =
         runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "sdk_api_versions");

@@ -39,6 +39,9 @@ PYBIND11_MODULE(kua_schematic_sheet_paths, module, py::multiple_interpreters::pe
     module.def("sdk_api_versions", []() { return py::module_::import("sdk_smoke").attr("api_versions")(); });
     module.def("sdk_host_metadata", []() { return py::module_::import("sdk_smoke").attr("host_metadata")(); });
     module.def("sdk_documentation", []() { return py::module_::import("sdk_smoke").attr("sdk_documentation")(); });
+    module.def("sdk_generated_surface_parity", [](const std::string& stub_path) {
+        return py::module_::import("sdk_smoke").attr("generated_surface_parity")(stub_path);
+    });
     module.def("sdk_log", [](std::int32_t level, const std::string& message) {
         py::module_::import("sdk_smoke").attr("log")(level, message);
     });

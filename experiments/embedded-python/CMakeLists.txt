@@ -116,6 +116,7 @@ target_compile_features(kua_subinterpreter_probe PRIVATE cxx_std_17)
 target_compile_definitions(kua_subinterpreter_probe PRIVATE
     KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_action_inventory>"
     KUA_SHEET_PLUGIN_PATH="$<TARGET_FILE:kua_schematic_sheet_paths>"
+    KUA_PYTHON_SDK_STUB_PATH="${KUA_PYTHON_SDK_GENERATED_STUB}"
 )
 add_dependencies(kua_subinterpreter_probe
     kua_action_inventory
