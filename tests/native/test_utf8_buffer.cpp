@@ -175,8 +175,7 @@ void test_utf8_truncation_never_splits_code_points()
     check(write_utf8_with_length(three_byte_value, with_length_three_byte.data(),
                                  static_cast<std::uint32_t>(with_length_three_byte.size())) == 5,
           "length writer must retain the full byte count when it backs off a partial three-byte code point");
-    check(with_length_three_byte[0] == 'A' && with_length_three_byte[1] == '\0' &&
-              with_length_three_byte[2] == '#',
+    check(with_length_three_byte[0] == 'A' && with_length_three_byte[1] == '\0' && with_length_three_byte[2] == '#',
           "length writer must copy only complete three-byte code points");
 
     std::array<char, 5> full_three_byte{'#', '#', '#', '#', '#'};
@@ -190,8 +189,7 @@ void test_utf8_truncation_never_splits_code_points()
     check(write_utf8_with_length(three_byte_value, full_three_byte_with_length.data(),
                                  static_cast<std::uint32_t>(full_three_byte_with_length.size())) == 5,
           "length writer must report the complete byte count for a fitting three-byte prefix");
-    check(full_three_byte_with_length[0] == 'A' &&
-              static_cast<unsigned char>(full_three_byte_with_length[1]) == 0xE2 &&
+    check(full_three_byte_with_length[0] == 'A' && static_cast<unsigned char>(full_three_byte_with_length[1]) == 0xE2 &&
               static_cast<unsigned char>(full_three_byte_with_length[2]) == 0x82 &&
               static_cast<unsigned char>(full_three_byte_with_length[3]) == 0xAC &&
               full_three_byte_with_length[4] == '\0',
