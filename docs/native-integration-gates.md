@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `8b3c8c45d043dbf7a9b3d1e6ac9bc6bf197226af` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `8b3c8c45d043dbf7a9b3d1e6ac9bc6bf197226af` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -2107,3 +2107,107 @@ Windows/macOS proxy validation, or broad live-editor acceptance.
 The accepted C ABI/runtime source pin is unchanged. No owner-controlled
 feature branch or shared workflow was modified by this update; no root or
 consumer acceptance checkbox changed.
+
+
+## Current mainline revalidation — main 4c0708e (2026-12-26)
+
+This section supersedes the older PR #433, #421 and #419 status notes above.
+Exact current main is
+`4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6`. The current accepted
+production KiCad source pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`, and the KiCad source-mirror
+master audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+
+### Exact-source CTest registry fix is merged
+
+- [PR #433](https://github.com/Uhrendoktor/kicad-unstable-api/pull/433)
+  merged as `4c0708e`. Its only changed file was `CMakeLists.txt`.
+  It keeps the full portable CTest registry when `KUA_SMOKE_WITH_WX=OFF`,
+  and registers only the deliberately built native test targets for the
+  pinned exact-source configuration. It did not modify
+  `.github/workflows/native-loader.yml`, the shared runner target list,
+  test assertions or acceptance criteria.
+- Synchronized-head run
+  [#51950924599](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51950924599)
+  is terminal success on head `56a181c`: Ubuntu, Windows, macOS and Sway
+  passed. The pinned exact-source lane built both production KIFACE
+  proxies, verified the KiCad/wxWidgets 3.4 boundary, ran **7/7 selected
+  CTest tests**, passed real Eeschema and PCB Editor GAL smoke, validated
+  diagnostics and graceful shutdown, and uploaded the reports. The
+  Eeschema and PCB Editor readiness records both passed; shutdown
+  invalidation and original KIFACE restoration were confirmed.
+- This resolves the CTest-registration/build-target sequencing blocker
+  found on the closed duplicate net-class PR #421. It validates the shared
+  smoke harness, not the net-class API feature: the #433 CMake patch does
+  not contain the #421 implementation or emit its
+  `project-netclass-ready` diagnostic.
+- [PR #421](https://github.com/Uhrendoktor/kicad-unstable-api/pull/421)
+  is closed unmerged. [PR #201](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201)
+  remains the canonical owner-controlled net-class implementation branch.
+  It is stale against current main and still requires its own synchronized
+  exact-source test with both editor-specific net-class readiness events.
+  Do not mark the project-settings/net-class capability accepted based on
+  #433's generic live-editor smoke.
+- [PR #195](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195)
+  remains owner of the shared loader and native smoke workflow. Its branch
+  remains stale/dirty; no edit to that branch or workflow was made by #433.
+
+### Current docs and SDK branch status
+
+- [PR #422 — Doxygen Awesome developer site](https://github.com/Uhrendoktor/kicad-unstable-api/pull/422)
+  remains open at head `75e364a`, based on the prior main
+  (`1 ahead / 0 behind` relative to `8b3c8c4`). Its strict Doxygen site
+  run [#51949387861](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51949387861)
+  and portable platform/Sway run
+  [#51949387837](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51949387837)
+  both passed. The exact-source and C/C++ formatting jobs were skipped
+  because it is documentation-only. The #433 merge is CMake-only; recheck
+  mergeability against current main before merging the docs proposal.
+- [PR #419 — Rustdoc-style Doxygen API reference](https://github.com/Uhrendoktor/kicad-unstable-api/pull/419)
+  remains open at latest head `5ceb8c3`, currently **106 ahead / 8 behind**
+  exact main `4c0708e`. The immediately preceding head
+  `40e880f` PR run
+  [#51953285911](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51953285911)
+  failed Ubuntu, Windows and macOS compile/tests because the stale branch
+  lacks newer public API declarations used by current main (including
+  `KUA_UiActionDescriptor`, `KUA_HostApi` and
+  `KUA_EditorContext`); Sway passed. The owner has since pushed
+  `5ceb8c3`, but no PR-event run was returned for that head at this
+  checkpoint. Earlier docs runs on preceding heads also exposed
+  Doxygen member extraction/layout issues for the function-pointer tables
+  (`ui_selection_observe` missing from generated struct pages),
+  source-link checks for generated HTML, and missing page-index
+  assertions. Treat those earlier failure logs as history, not as a
+  verdict on the unvalidated `5ceb8c3` head. The branch must be
+  synchronized with current main and produce a final clean Doxygen site and
+  portable matrix before merging.
+- [PR #431 — Properties C++ client](https://github.com/Uhrendoktor/kicad-unstable-api/pull/431)
+  remains open at head `afde903`, **12 ahead / 2 behind** main
+  `8b3c8c4` (it is now three commits behind `4c0708e`). Its push
+  run [#51953201650](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51953201650)
+  passed, but no PR-event run is available on this head. The operation-
+  specific result mapping correction is present: methods documented as
+  1/-1 only treat zero as error; typed bool/int/float get/set preserve
+  zero for type mismatch; delete preserves zero for a valid absent name.
+  However, `cpp_sdk_properties_client` remains registered unconditionally
+  despite its executable not being built by the exact-source target list,
+  and the branch lacks the merged #432 GUI-callback adapter CMake
+  target/registration. Synchronize with current main, move its test
+  registration into the portable-only group while keeping the portable
+  test, transplant the #432 CMake additions, and rerun the PR-event matrix.
+  No edit to this branch or shared workflow was made here.
+- [PR #433](https://github.com/Uhrendoktor/kicad-unstable-api/pull/433)
+  is merged as described above; its earlier open-PR status in the previous
+  subsection is superseded.
+
+Root issue #3 remains **67/75 checked (8 open)**; consumer issue #31
+remains **33/59 checked (26 open)**; SDK issue #117 remains
+**18/35 checked (17 open)**. The #433 runner correction advances no
+native API capability. The #424 typed handles, #425 Windows client,
+#427 Menus client, #429/#430 Docking client and #432 GUI callback adapter
+remain the only newly merged narrow SDK increments in this range; none
+completes broad resource RAII, fixed `KUA_Status`, callback lifetime/
+reentrancy/cancellation, or every-table C++ client coverage.
+
+No root/consumer acceptance checkbox changed. No owner-controlled feature
+branch or shared workflow was modified by this revalidation.
