@@ -180,7 +180,7 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
     class_docs = _parse_doxygen(class_comment)
     _validate_brief(class_docs, "borrowed_wx_window class")
     _validate_example_paths(class_docs, root, "borrowed_wx_window class")
-    if not re.search(r"@see[ \\t]+KUA_WindowsApi\\b", class_comment.body):
+    if "@see KUA_WindowsApi" not in class_comment.body:
         raise ApiDocumentationError(
             "borrowed_wx_window class: missing @see KUA_WindowsApi backing capability relationship"
         )
