@@ -295,8 +295,6 @@ int main()
     windows.ui_window_set_focus = fake_focus;
     windows.ui_window_set_size = fake_set_size;
     windows.ui_window_set_position = fake_set_position;
-    windows.ui_window_get_size = fake_get_size;
-    windows.ui_window_get_position = fake_get_position;
 
     if (client.enable(window_handle{}, true) != window_operation_result::error ||
         client.raise(window_handle{}) != window_operation_result::error ||
@@ -353,6 +351,9 @@ int main()
         client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error ||
         initial_width != 101 || initial_height != 202 || initial_x != 303 || initial_y != 404)
         return 51;
+
+    windows.ui_window_get_size = fake_get_size;
+    windows.ui_window_get_position = fake_get_position;
 
     if (client.get_size(window_handle{}, &initial_width, &initial_height) != window_operation_result::error ||
         client.get_size(*child, nullptr, &initial_height) != window_operation_result::error ||
