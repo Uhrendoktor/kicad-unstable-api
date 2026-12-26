@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `a1dcc9017a37bf573a0b5d43bf4cf8133de74980` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `fdca84dd3ce3f0af2b5868be4511d81ec164a69f` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `a1dcc9017a37bf573a0b5d43bf4cf8133de74980` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `fdca84dd3ce3f0af2b5868be4511d81ec164a69f` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -1256,6 +1256,116 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   | [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 227** | Downstream of #201; active-sheet path limit and Reference/Description readback parity remain. |
   | [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 223** | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
   | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 227** | Superseded duplicate of #201; do not merge. |
+
+These owner-controlled implementation branches and the shared
+`.github/workflows/native-loader.yml` were not modified by this continuation.
+
+## Current mainline continuation — main fdca84d (2026-12-26)
+
+This entry supersedes the earlier current-main snapshots above. Exact main is
+`fdca84dd3ce3f0af2b5868be4511d81ec164a69f`. The accepted production KiCad source pin remains
+`984d9ebb915cfca766b15527c391174a8afaab23`; the latest upstream master
+source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
+
+- [PR #396](https://github.com/Uhrendoktor/kicad-unstable-api/pull/396)
+  merged as `a1dcc90`. It extends the public C documentation inventory to
+  include `KUA_EXTENSION_EXPORT` as one logical conditional macro, requires
+  the Doxygen brief before its `#if defined(_WIN32)` group, and pins the
+  replacements: Windows `__declspec(dllexport)`, non-Windows
+  `__attribute__((visibility("default")))`. Negative tests reject missing
+  branches, a missing group brief, Windows `dllimport`, and swapped
+  platform replacements. Exact-head PR run
+  [#51935761354](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51935761354)
+  passed Ubuntu, Windows, macOS and Sway; Ubuntu ran 224 Python tests
+  (one skipped).
+- The direct post-merge main run
+  [#51936098119](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51936098119)
+  initially encountered repeated cancellation amid overlapping mainline
+  activity. Attempt 6 is now terminal success on the same #396 merge commit:
+  Ubuntu, Windows, macOS, Sway and merged-branch cleanup all passed.
+  Exact-source live-editor and standalone changed-C/C++ formatting jobs were
+  skipped by documentation/test-only path filters. This closes the #396
+  post-merge validation gap; no production API or capability acceptance
+  changed.
+- [PR #400](https://github.com/Uhrendoktor/kicad-unstable-api/pull/400)
+  merged as `fdca84d`, refreshing this index after #396 and preserving the
+  declaration-coverage boundary and owner-branch divergence table. Its
+  exact-head run
+  [#51936447753](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51936447753)
+  passed Ubuntu, Windows, macOS and Sway; docs-only path filters skipped
+  exact-source, standalone formatting and cleanup jobs. Its immediate
+  post-merge run [#51936648769](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51936648769)
+  was cancelled by overlapping mainline activity; the PR-head run remains
+  the applicable validation for that Markdown-only change. Duplicate PR #399
+  was closed unmerged after #400 merged; its distinct correction about the
+  interrupted #397 cleanup attempt was retained in the owner coordination
+  thread, not by merging a second index snapshot.
+- The public C declaration validator on main now inventories 188 operations
+  across eight capability tables and the exact API-reference function index;
+  16 structs/94 data fields; 16 named enums plus the anonymous AUI enum/98
+  enumerators; seven callback typedefs; four lifecycle callback fields; two
+  plugin registration macros; the object-like ABI-version macro; and the
+  conditional export-visibility macro. The separate C++ SDK validator from
+  #391 covers the current `kua::borrowed_wx_window` class and five public
+  callables, but not the still-unmerged `selection_subscription` API from
+  #223 or its `=default`/`=delete` special members. Broad semantic-depth
+  coverage remains distinct from declaration inventory.
+- **New #223 close-veto recovery boundary, verified against current main:**
+  `src/kiface_proxy.cpp` binds `wxEVT_CLOSE_WINDOW` for each primary editor
+  frame and calls `clear_selection_observers_for_frame(window)` before
+  `event.Skip()`. That erases the frame's observer records and releases the
+  native timer before KiCad's close handler has decided whether to veto.
+  The public `ui_selection_observe` documentation explicitly says this
+  happens even when close is later vetoed, and that a still-open frame must
+  re-subscribe. However, the only public `ui_window_observe` lifecycle
+  events are SHOWN, HIDDEN and DESTROYING; a vetoed close need not cause any
+  of those transitions. The #223 example's proposed destroy/re-emplace
+  recovery has no public callback that can trigger it. This is not merely a
+  missing local test: the recovery signal/ownership contract is absent.
+  Resolve with a host-preserved subscription that resumes on veto, or a
+  documented frame-scoped close-begin/close-cancelled (or equivalent)
+  notification, or revise the observer contract to a lifecycle the ABI can
+  implement. Preserve the stale-token return contract; do not claim a failed
+  `ui_selection_unobserve` removed a token. The related host-shutdown case
+  remains distinct: `disable_gui_callbacks_for_shutdown()` clears observer
+  tokens before extension shutdown, so a still-owned RAII wrapper can see
+  `reset() == false` even though the host already revoked the native
+  observer. Both need honest lifecycle diagnostics and a deterministic test.
+  See #223 review comments
+  [#8090880828](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223#issuecomment-8090880828),
+  [#8090992876](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223#issuecomment-8090992876),
+  and [#8091168115](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223#issuecomment-8091168115).
+- PR #195 remains owner-controlled and based on an older main. Its exact-source
+  run [#51805407024](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51805407024)
+  did stage/load `kua_cpp_wxwidgets_example.so` in real Eeschema and PCB
+  Editor and passed the tested child/editor-parent teardown and fallback
+  diagnostics. A separate fixture cleanup gap remains: the fallback's hidden
+  extension-created `probe_parent` is not tracked/destroyed after the child
+  is destroyed. Preserve the passing child/host-parent evidence, but require
+  a weak-reference/destruction proof for the probe parent before final
+  integration. PR #195 owns the shared loader/live runner.
+- PR #201 remains owner-controlled. Its invalid net-class-index path returns
+  before writing, but the short two-byte output buffer still lacks an explicit
+  before/after sentinel comparison and synchronized Doxygen/reference wording
+  that zero leaves the output buffer unchanged. PR #138/#145 remain downstream
+  of #201/#138; #139 remains the superseded duplicate of #201. No owner branch
+  was rebased or edited.
+- Current owner-controlled implementation-branch divergence against exact
+  main `fdca84dd3ce3f0af2b5868be4511d81ec164a69f` is:
+
+  | PR | Ahead / behind | Current disposition |
+  |---|---:|---|
+  | [#195 — C++ wx parent lifecycle and shutdown fallback](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195) | **36 / 140** | Owns shared loader/runner. Tested-head lifecycle evidence exists; hidden fallback `probe_parent` cleanup remains an owner repair; keep #223 live-module proof sequenced through this runner. |
+  | [#201 — project net-class snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201) | **62 / 141** | Short-buffer sentinel and explicit zero-result/no-write Doxygen/reference wording remain, followed by final-head validation. |
+  | [#223 — C++ RAII selection subscriptions](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223) | **1 / 120** | Dedicated module/manifest, deterministic callback/self-unsubscribe, close-veto recovery contract and host-revoked shutdown diagnostics remain. |
+  | [#138 — built-in document field snapshots](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138) | **32 / 228** | Downstream of #201; active-sheet path limit and Reference/Description readback parity remain. |
+  | [#145 — cross-probe highlight](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145) | **3 / 224** | Downstream of #201 then #138; protobuf namespace migration, paired-smoke repairs and current-head validation remain. |
+  | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 228** | Superseded duplicate of #201; do not merge. |
+
+- Root issue #3 remains 67/75 checked (8 open), consumer issue #31 remains
+  33/59 checked (26 open), and SDK issue #117 remains 15/35 checked
+  (20 open). PR #396 and #400 add declaration/index coverage only; they add
+  no KUA native capability and change no root/consumer acceptance checkbox.
 
 These owner-controlled implementation branches and the shared
 `.github/workflows/native-loader.yml` were not modified by this continuation.
