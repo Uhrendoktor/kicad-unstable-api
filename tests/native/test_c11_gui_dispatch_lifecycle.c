@@ -1,3 +1,4 @@
+/* Pinned clang-format pass requested by the PR source workflow. */
 /*
  * Compile the real GUI-dispatch example into this harness and invoke its
  * deferred callback lifecycle against a deterministic fake host.
