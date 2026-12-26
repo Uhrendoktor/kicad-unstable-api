@@ -8,7 +8,7 @@ The target architecture for the low-level C boundary, C++ SDK and direct wxWidge
 
 The public header is the IDE/Doxygen-facing contract; the fixed v1 capability tables expose 188 operations. Every public C and C++ declaration must document its purpose, each argument, exact return behavior, ownership/lifetime, threading/context, relevant side effects, and an example or link to a canonical buildable example. Keep the comments synchronized with the function reference.
 
-The documentation inventory covers 188 capability operations and runs as part of the Python unit suite, not as a registered CTest target. It checks each operation's Doxygen parameter and return documentation and verifies that the API reference index covers every capability-table operation exactly once. Update the reference and its test together whenever the public API changes; add example/reference-link checks as canonical examples are introduced.
+The public API contract inventory is validated from generated Doxygen XML by `tools/check_public_api_doxygen_xml.py`. It checks all 188 capability-table operations, exact parameter names/order and non-empty descriptions, return contracts, public struct fields and enum values, callback typedefs, lifecycle fields, C++ SDK members, plugin registration macros, canonical example links, and exact-once alignment with the API reference index. Run `python tools/check_public_api_doxygen_xml.py` from the repository root; the command generates XML with the checked-in `Doxyfile` and validates that generated representation. This is separate from the Python unit suite and CTest. Update the public declarations, Doxygen comments, reference and canonical examples together whenever the API changes.
 
 ## What this API is — and is not
 
