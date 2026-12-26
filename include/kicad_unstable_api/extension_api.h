@@ -726,6 +726,25 @@ typedef struct KUA_NetClassProperties
 } KUA_NetClassProperties;
 
 /**
+ * @brief Stable KUA identifiers for built-in schematic-symbol and PCB-footprint fields.
+ * @details Values are KUA-owned and do not expose KiCad's FIELD_T enum ordinals. Schematic symbols support all five
+ * kinds. PCB footprints support Reference, Value, Datasheet and Description; Footprint is a schematic-symbol field.
+ */
+typedef enum KUA_UiDocumentFieldKind
+{
+    /** @brief Reference designator field. */
+    KUA_UI_DOCUMENT_FIELD_REFERENCE = 1,
+    /** @brief Stored value field. */
+    KUA_UI_DOCUMENT_FIELD_VALUE = 2,
+    /** @brief Stored footprint identifier field on a schematic symbol. */
+    KUA_UI_DOCUMENT_FIELD_FOOTPRINT = 3,
+    /** @brief Datasheet URL field. */
+    KUA_UI_DOCUMENT_FIELD_DATASHEET = 4,
+    /** @brief Component description field. */
+    KUA_UI_DOCUMENT_FIELD_DESCRIPTION = 5
+} KUA_UiDocumentFieldKind;
+
+/**
  * @brief Editor capability table for ABI v1.
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
@@ -1164,6 +1183,35 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_project_get_net_class_properties)(uint64_t editor_frame, uint32_t index,
                                                    KUA_NetClassProperties* properties);
+    /**
+     * @brief Copy one built-in field from a placed schematic symbol or PCB footprint.
+     * @details Reads the raw stored EDA_TEXT value; it does not resolve sheet-instance references, symbol variants,
+     * text variables, substitutions or custom user fields. The supplied full sheet-instance path is validated against
+     * the root schematic and may be non-active; repeated instances that share a screen remain independently
+     * addressable by path. PCB calls must pass an empty sheet_path. Schematic symbols support all five KUA field kinds;
+     * PCB footprints support Reference, Value, Datasheet and Description, but not Footprint. An existing empty field
+     * is distinguishable from a missing field by field_found. A missing item/field or unsupported item/field
+     * combination returns 0 with field_found=0 and leaves buffer unchanged. The output is a length-query/truncated
+     * UTF-8 contract: NULL/zero is a valid length query; a supplied buffer is NUL-terminated and receives the largest
+     * complete UTF-8 prefix that fits.
+     * @param editor_frame Live primary Eeschema or PCB Editor frame handle.
+     * @param document_uuid Root schematic UUID or PCB board UUID copied from ui_document_get_identity().
+     * @param sheet_path Full KIID path for an Eeschema item; pass an empty string for PCB items.
+     * @param item_uuid UUID of the placed SCH_SYMBOL or PCB FOOTPRINT.
+     * @param field_kind One of KUA_UiDocumentFieldKind; unknown values are rejected.
+     * @param field_found Required output flag set to 1 when the item has the requested field, even when its value is
+     * empty; set to 0 when the scoped item or field is absent.
+     * @param buffer Optional UTF-8 output buffer; NULL is allowed only with capacity zero.
+     * @param capacity Buffer size in bytes including the NUL terminator.
+     * @return Required UTF-8 byte length excluding NUL when found (including zero for an empty field), 0 when the
+     * scoped item/field is absent or unsupported, or -1 for invalid arguments, wrong document/path, invalid frame,
+     * invalid field kind, overlapping outputs or calling-thread violation.
+     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     */
+    int32_t (*ui_document_get_builtin_field_value)(uint64_t editor_frame, const char* document_uuid,
+                                                   const char* sheet_path, const char* item_uuid,
+                                                   uint32_t field_kind, int32_t* field_found,
+                                                   char* buffer, uint32_t capacity);
 } KUA_EditorApi;
 
 /**

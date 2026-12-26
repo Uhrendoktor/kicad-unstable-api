@@ -8,12 +8,14 @@
 #include <project/project_file.h>
 #include <project/net_settings.h>
 #include <netclass.h>
+#include <template_fieldnames.h>
 #include <eda_draw_frame.h>
 #include <base_screen.h>
 #if defined(KUA_BUILD_EDITOR_PCB)
 #include <board.h>
 #include <board_item.h>
 #include <footprint.h>
+#include <pcb_field.h>
 #include <pcb_group.h>
 #include <pcb_track.h>
 #include <pcb_base_frame.h>
@@ -22,6 +24,7 @@
 #include <schematic.h>
 #include <sch_item.h>
 #include <sch_field.h>
+#include <sch_symbol.h>
 #include <sch_line.h>
 #include <sch_screen.h>
 #include <sch_sheet.h>
@@ -1845,6 +1848,105 @@ int32_t ui_project_get_net_class_properties(uint64_t editor_frame_handle, uint32
 
     *properties = snapshot;
     return 1;
+}
+
+
+int32_t ui_document_get_builtin_field_value(uint64_t editor_frame_handle, const char* document_uuid,
+                                            const char* sheet_path, const char* item_uuid, uint32_t field_kind,
+                                            int32_t* field_found, char* buffer, uint32_t capacity)
+{
+    if (!gui_thread_callbacks_enabled() || !document_uuid || !sheet_path || !item_uuid || !field_found ||
+        (!buffer && capacity != 0))
+        return -1;
+
+    if (detail::output_ranges_overlap(field_found, sizeof(*field_found), buffer, capacity))
+        return -1;
+
+    FIELD_T native_field{};
+    switch (field_kind) {
+    case KUA_UI_DOCUMENT_FIELD_REFERENCE:
+        native_field = FIELD_T::REFERENCE;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_VALUE:
+        native_field = FIELD_T::VALUE;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_FOOTPRINT:
+        native_field = FIELD_T::FOOTPRINT;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_DATASHEET:
+        native_field = FIELD_T::DATASHEET;
+        break;
+    case KUA_UI_DOCUMENT_FIELD_DESCRIPTION:
+        native_field = FIELD_T::DESCRIPTION;
+        break;
+    default:
+        return -1;
+    }
+
+    const wxString item_uuid_text = wxString::FromUTF8(item_uuid);
+    if (!KIID::SniffTest(item_uuid_text))
+        return -1;
+
+    EDA_DRAW_FRAME* draw_frame = nullptr;
+    if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
+        return -1;
+
+    std::string actual_document_uuid;
+    std::string active_sheet_path;
+    if (!get_selection_document_identity(draw_frame, &actual_document_uuid, &active_sheet_path) ||
+        actual_document_uuid != document_uuid)
+        return -1;
+
+    bool scope_valid = false;
+    const EDA_ITEM* item =
+        find_document_item_by_uuid(draw_frame, actual_document_uuid, sheet_path, KIID(item_uuid_text), &scope_valid);
+    if (!scope_valid)
+        return -1;
+    if (!item) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const wxString* native_text = nullptr;
+#if defined(KUA_BUILD_EDITOR_PCB)
+    if (item->Type() != PCB_FOOTPRINT_T || field_kind == KUA_UI_DOCUMENT_FIELD_FOOTPRINT) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const auto* footprint = static_cast<const FOOTPRINT*>(item);
+    for (const PCB_FIELD* field : footprint->GetFields()) {
+        if (field && field->GetId() == native_field) {
+            native_text = &field->EDA_TEXT::GetText();
+            break;
+        }
+    }
+#else
+    if (item->Type() != SCH_SYMBOL_T) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const auto* symbol = static_cast<const SCH_SYMBOL*>(item);
+    for (const SCH_FIELD& field : symbol->GetFields()) {
+        if (field.GetId() == native_field) {
+            native_text = &field.EDA_TEXT::GetText();
+            break;
+        }
+    }
+#endif
+
+    if (!native_text) {
+        *field_found = 0;
+        return 0;
+    }
+
+    const int32_t required = detail::write_utf8_with_length(*native_text, buffer, capacity);
+    if (required < 0)
+        return -1;
+
+    *field_found = 1;
+    return required;
 }
 
 } // namespace kua::proxy_internal
