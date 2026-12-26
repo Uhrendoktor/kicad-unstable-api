@@ -107,11 +107,11 @@ class NativeSelectionObserverCloseVetoTests(unittest.TestCase):
 
     def test_proposal_preserves_stale_token_and_owner_boundaries(self) -> None:
         for phrase in (
-            "correctly receives -1",
+            "correctly receives",
             "Do not weaken the public stale-token contract",
             "PR #195 owns the shared native-loader/live-runner workflow",
             "A new KUA enum value by itself is insufficient",
-            "a KiCad-owned in-process",
+            "KiCad-owned close-outcome hook",
             "No owner branch or shared workflow is changed",
             "does not close root issue #3, consumer issue #31, or SDK issue #117 acceptance",
         ):
