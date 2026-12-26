@@ -318,6 +318,7 @@ class graphics_client final
      * @param angle_degrees Finite rotation angle in degrees.
      * @param glyph_width Positive native GAL glyph width.
      * @param glyph_height Positive native GAL glyph height.
+     * @return applied on success; error for invalid parameters or host rejection.
      */
     [[nodiscard]] graphics_operation_result bitmap_text(overlay_handle overlay, const char* utf8_text,
                                                         std::int32_t x, std::int32_t y, double angle_degrees,
