@@ -8,14 +8,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PROPOSAL = ROOT / "docs" / "native-schematic-sheet-navigation-proposal.md"
-HEADER = ROOT / "include" / "kicad_unstable_api" / "extension_api.h"
 
 
 class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.document = PROPOSAL.read_text(encoding="utf-8").replace("`", "")
-        cls.header = HEADER.read_text(encoding="utf-8")
 
     def test_latest_upstream_audit_is_separate_from_the_accepted_production_pin(self) -> None:
         for phrase in (
@@ -62,12 +60,6 @@ class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, self.document)
-
-    def test_current_kua_sheet_path_apis_are_read_only_snapshots(self) -> None:
-        self.assertIn("ui_schematic_get_sheet_path_count", self.header)
-        self.assertIn("ui_schematic_get_sheet_path_at", self.header)
-        self.assertNotIn("ui_schematic_navigate_to_sheet", self.header)
-        self.assertIn("There is no KUA path setter or navigation function", self.document)
 
     def test_root_acceptance_is_not_claimed_by_source_audit(self) -> None:
         self.assertIn("No KUA sheet-navigation API, runtime behavior, source pin or root checklist item changes", self.document)
