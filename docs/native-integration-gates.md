@@ -1017,7 +1017,7 @@ source audit remains `1ed62b5336bb1915348f6e3bf1c2b564a0921b46`.
   | [#139 — predecessor net-class branch](https://github.com/Uhrendoktor/kicad-unstable-api/pull/139) | **85 / 219** | Superseded duplicate of #201; do not merge. |
 
 - Root issue #3 remains 67/75 checked (8 open), consumer issue #31 remains
-  33/59 checked (26 open), and SDK issue #117 remains 14/35 checked
-  (21 open). PRs #382 and #385 change source-boundary documentation and
+  33/59 checked (26 open), and SDK issue #117 remains 15/35 checked
+  (20 open). PRs #382 and #385 change source-boundary documentation and
   documentation validation only; they add no accepted KUA capability or
   issue acceptance checkbox.
