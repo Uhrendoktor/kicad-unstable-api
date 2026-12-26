@@ -37,4 +37,4 @@ For popup menu creation, command callbacks and unbinding with these tokens, see 
 For AUI manager lookup, pane enumeration and layout operations using these tokens, see the [C++ AUI docking client](aui-client.md).
 
 
-For typed PropertyGrid values and explicit notification subscriptions, see the [C++ Properties client](properties-client.md).
+The header-only `kua::properties_client` facade provides typed PropertyGrid values and explicit notification subscriptions on top of the `KUA_PropertiesApi` capability table.
