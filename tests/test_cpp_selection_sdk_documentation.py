@@ -13,7 +13,9 @@ EXAMPLE = "examples/cpp/selection_subscription_extension.cpp"
 
 def doxygen_comment_before(source: str, declaration: str) -> str:
     """Return the nearest immediately preceding Doxygen comment."""
-    index = source.index(declaration)
+    index = source.rfind(declaration)
+    if index < 0:
+        raise AssertionError(f"Declaration not found: {declaration!r}")
     prefix = source[:index]
     comment_start = prefix.rfind("/**")
     comment_end = prefix.rfind("*/")
