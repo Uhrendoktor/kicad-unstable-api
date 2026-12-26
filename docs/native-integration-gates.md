@@ -2634,8 +2634,8 @@ or superseded checks are not treated as live-editor acceptance.
   mutation, tool dispatch or preview contexts/rendering.
 - **#486 Window text/checkbox C++ facade** merged as
   `fc4280782c4d663e894e62db2a51d44645fada51`. It adds
-  `set_text_value()`, `copy_text_value()`, `set_checkbox_value()` and
-  `get_checkbox_value()` wrappers over existing Window ABI members, preserving
+  `set_text_control_value()`, `get_text_control_value()`, `set_check_box_value()` and
+  `check_box_value()` wrappers over existing Window ABI members, preserving
   caller-owned bounded UTF-8 output/truncation and optional checkbox
   status mapping. Final-head PR Native
   [#51982955881](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51982955881)
@@ -2732,3 +2732,124 @@ dispatch and library-browser provider registry remain outside the
 delivered KUA contract. Full Windows/macOS production-proxy build/load
 and paired live-editor proof remain outstanding. This checkpoint does
 not advance root #3, consumer #31 or SDK #117 acceptance checkboxes.
+
+
+## Supervisor continuation — current main `ced4e24` (2026-12-26)
+
+This checkpoint supersedes earlier queue snapshots. Current main is
+`ced4e241b5b2d98fa26edd8e569d637f15232399`. The current main Native push
+[run #51986560943](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51986560943)
+completed successfully on Ubuntu, Windows, macOS and Sway, including merged
+branch cleanup. The restored strict Doxygen workflow
+[run #51986560922](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51986560922)
+also completed successfully. Exact-source and changed-C/C++ formatting were
+skipped on this SDK-facade-only main push.
+
+### Newly merged Menu and AUI C++ client slices
+
+- **#487 typed C++ Menu item client** merged as
+  `bfcad4910596278132ef051b12aea0dc06b726f0`. The non-owning
+  `kua::menu_client` wraps existing ABI-v1 item count, item/separator
+  insertion, separator append, enable/check mutation, enabled/checked
+  queries and label set/get, alongside detached-menu creation/destruction,
+  append, popup and command binding. It preserves tri-state 1/0/-1 and
+  strict 1/-1 result domains; optional queries distinguish zero/false from
+  unavailable/error; label output is caller-owned bounded NUL-terminated
+  UTF-8 and may truncate. Final-head Native
+  [#51985149862](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51985149862)
+  and Doxygen
+  [#51985149907](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51985149907)
+  passed. Post-merge main Native
+  [#51985505389](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51985505389)
+  and Doxygen
+  [#51985505357](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51985505357)
+  passed. No C ABI member or native runtime operation was added.
+- **#488 Window C++ API ledger name correction** merged as
+  `6302583a5afba90e13d67c9c3336ed57a25b90e5`. It corrected the
+  catalogue/ledger method names to match the merged #486 implementation;
+  no code or API surface changed.
+- **#489 typed C++ AUI pane client** merged as current main
+  `ced4e241b5b2d98fa26edd8e569d637f15232399`. The header-only
+  `kua::aui_client` wraps existing `KUA_DockingApi` callbacks for manager
+  lookup, pane count/index lookup, add/detach/show/update, caption
+  copy/set, size constraints, floating geometry and pane flags. It
+  retains caller-owned UTF-8 caption buffers and native 1/0/-1 result
+  semantics; it owns no AUI manager, wx window or pane and adds no C ABI
+  member. Final-head Native
+  [#51986221859](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51986221859)
+  and strict Doxygen
+  [#51986221844](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51986221844)
+  passed. Post-merge main Native #51986560943 and Doxygen #51986560922
+  also passed.
+
+### Current owner-controlled implementation gates
+
+- **#223 RAII C++ selection subscriptions** — current owner head
+  `46abbbd3409f8a96e0662d02d35832c5a7348dc3`, still based on
+  `15df3df` and behind current main. PR Doxygen
+  [#51986324612](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51986324612)
+  passed. Native PR run
+  [#51986324627](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51986324627)
+  is active: Ubuntu, Windows, macOS and Sway passed; the exact-source job
+  `160734237867` is building matching wxWidgets 3.4 development packages.
+  No paired Eeschema/PCB selection-module smoke result is available yet.
+  The owner must wait for this attempt to reach terminal, sync to current
+  main (including the #445 Core-client CTest registration correction), then
+  rerun final-head Native/Doxygen/paired-editor validation. Preserve the
+  independent module, token/frame-correlated lifecycle records, callback
+  delivery, self-unsubscribe, absence of later callbacks, shutdown
+  revocation and stale-token recovery. The currently posted #223 scope
+  lists only the C++ example, SDK header, C++ SDK tests and lifecycle
+  validator; do not claim the generic wx-parent smoke alone validates the
+  RAII selection module.
+- **#201 read-only project net-class snapshots** — owner head
+  `2a72323c5a6af24e8a42e83ae84d216605611cd3`, based on
+  `6302583` and behind current main. Doxygen
+  [#51986056283](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51986056283)
+  passed. Native PR run
+  [#51986056370](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51986056370)
+  is active: all four portable/Sway lanes passed; exact-source job
+  `160733374395` is building matching wxWidgets 3.4 development packages.
+  No paired editor net-class diagnostics have run. The head includes the
+  #445 Core-client CTest registration correction via its #445-era base,
+  but must sync to current main and rerun before merge. Require both
+  editors to prove Default and KUA_Test fields, the unset microvia drill
+  sentinel, error-path output preservation, unchanged document-modified
+  state, diagnostics and graceful shutdown.
+- **#463 overlapping window getter outputs** — owner head
+  `fff9f7023e195e54da269666d7e50db75b13af0f`, based on
+  `d8ed76d` and behind current main. Doxygen
+  [#51983780904](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983780904)
+  passed; Native
+  [#51983861373](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51983861373)
+  passed Ubuntu, Windows, macOS and Sway. Its labeled exact-source job
+  `160726390692` is compiling both production KIFACE proxies after
+  fetching the pinned KiCad source and metadata. The paired Eeschema/PCB
+  getter sentinel/no-write probes are not yet reported as passed. Sync to
+  current main and rerun before acceptance.
+- **#145 cross-probe highlight** remains open on an older base and marked
+  `needs-triage`; it owns the shared Native loader workflow. Its ABI-v1
+  namespace/build repair and paired bidirectional highlight/clear proof
+  remain outstanding. Request dispatch success is not receiver
+  acknowledgement.
+- **#138 built-in document field snapshots** remains downstream of #201
+  and stale on its older base. Preserve active-sheet/full-path field scope
+  and append its callback only after the accepted net-class ABI tail.
+- **#490 mixed C++/Python SDK for KiCad Blocks** remains draft/WIP on the
+  standalone embedded-runtime path. Its Python/runtime checks are separate
+  from native C ABI acceptance; do not treat successful portable packaging
+  as native live-editor integration.
+  
+### Acceptance boundary
+
+The remaining upstream KiCad-owned typed action/toolbar dispatch,
+full-path native sheet navigation, authoritative visible/topmost GAL
+picking, reusable preview contexts/rendering, native Eeschema move/commit
+handoff, document-scoped SCH_COMMIT/BOARD_COMMIT, Symbol Editor
+library-item dispatch and library-browser provider registry remain outside
+the delivered KUA contract. Full Windows/macOS production KiCad load and
+paired live-editor proof remain outstanding. Issue #117 still has incomplete
+fixed `KUA_Status`, cancellation, reentrancy, in-flight/queued-work
+cleanup, resource RAII and close-veto recovery. No root #3, consumer #31
+or SDK #117 acceptance checkbox is advanced by these C++ convenience
+wrappers or this documentation refresh.

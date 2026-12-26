@@ -496,6 +496,21 @@ jobs:
             exit 1
           fi
 
+      - name: Build the mixed extension for opt-in live validation
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-python]')
+        run: |
+          set -eu
+          "$RUNNER_TEMP/kua-venv/bin/python" -m pip install uv==0.13.15
+          uv="$RUNNER_TEMP/kua-venv/bin/uv"
+          "$uv" venv --python 3.13 --managed-python "$RUNNER_TEMP/kua-mixed"
+          python="$RUNNER_TEMP/kua-mixed/bin/python"
+          "$uv" pip install --python "$python" pybind11==3.1.0 -r experiments/embedded-python/requirements-codegen.txt
+          cmake -S experiments/embedded-python -B build/mixed -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DPython3_EXECUTABLE="$python" -Dpybind11_DIR="$("$python" -m pybind11 --cmakedir)"
+          cmake --build build/mixed --target kua_bridge_probe --parallel 2
+          ctest --test-dir build/mixed -R kua_python_native_bridge --output-on-failure
+          echo "KUA_SMOKE_PYTHON_DIR=$GITHUB_WORKSPACE/build/mixed/plugins/kua_block_selection/native/extensions" >> "$GITHUB_ENV"
+
       # Exercise native APIs and graceful KIFACE teardown in both real editors.
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
         env:

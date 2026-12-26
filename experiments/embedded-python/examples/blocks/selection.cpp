@@ -14,10 +14,11 @@
 
 void kua_bind_plugin(pybind11::module_& module)
 {
-    module.def("show_selection",
-               [](const std::string& root, const std::string& sheet, const std::vector<std::string>& ids) {
-                   const auto text =
-                       root.empty() ? "Block selection reset" : root + sheet + " symbols " + std::to_string(ids.size());
-                   pybind11::module_::import("kua").attr("host").attr("core")().attr("log")(1, text);
-               });
+    module.def(
+        "show_selection", [](const std::string& root, const std::string& sheet, const std::vector<std::string>& ids) {
+            const auto text = root.empty()
+                                  ? "Block selection reset"
+                                  : "Block selection ready " + root + sheet + " symbols " + std::to_string(ids.size());
+            pybind11::module_::import("kua").attr("host").attr("core")().attr("log")(1, text);
+        });
 }
