@@ -2554,12 +2554,41 @@ identifiers remain evidence only for the revisions they actually validated.
   `749cb0b75050c3c19d7f125ed2f36a4b352286a4`. It extends the existing
   Doxygen workflow to assert the `gui_callback_adapter.hpp` source page and
   `kua_cpp_gui_dispatch.html` output, without changing runtime/API code.
-  Post-merge main Doxygen
-  [#51977837582](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977837582)
-  passed. The same head's Native push remains in progress as noted above.
-- **#469 maintainer README consolidation** remains an open documentation
-  PR. Its changed files do not overlap this integration-gates ledger update;
-  preserve that branch.
+  The later main-head Doxygen validation
+  [#51980397769](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51980397769)
+  passed. Native loader push runs
+  [#51980397747](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51980397747),
+  [#51980670215](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51980670215)
+  and
+  [#51981208380](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981208380)
+  also completed successfully on main through `f429ad1`.
+- **#476 typed C++ Editor document context client** merged as
+  `3d69d102ff9dde34c6fc60da1bc77e3d3c0fd438`. The header-only
+  `kua::editor_document_client` wraps existing read-only Editor ABI-v1
+  callbacks for active document path, root UUID, modified state and active
+  Eeschema sheet-instance path. The final-head Native matrix and strict
+  Doxygen validation passed; this adds no C ABI member or native runtime
+  operation and had no separate live-editor smoke.
+- **#481 typed C++ Editor sheet-path snapshot facade** merged as
+  `15df3df33dba09bf2335772daa8d51b2802b568a`. It adds C++ wrappers for the
+  already-implemented sheet-path count/index snapshot operations; the C++
+  facade adds no C ABI member, native runtime operation or navigation
+  behavior. The exact-head Native matrix and Doxygen workflow passed in
+  [#51981349716](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981349716)
+  and
+  [#51981349674](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981349674).
+  Keep the snapshot-vs-navigation boundary; this wrapper does not advance a
+  root native-capability acceptance gate.
+- **#469 maintainer README consolidation** merged as
+  `18dd3fb468c77ed99c2f6972c1c5da037dc799c0`. It replaces the agent-only
+  root stub with a human-facing project guide, keeps `AGENTS.md` as the
+  maintainer/agent instruction entrypoint, consolidates eleven maintainer
+  audit/proposal documents into two canonical volumes, and reduces Markdown
+  files under `docs/` from 28 to 19. Post-merge Native and Doxygen
+  validation on main passed; see runs
+  [#51980397747](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51980397747)
+  and
+  [#51980397769](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51980397769).
 - **#454/#465 CPython subinterpreter/runtime and Python SDK work** remain
   separate WIP proposals, not accepted native-binding slices.
 
