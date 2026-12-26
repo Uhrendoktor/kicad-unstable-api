@@ -15,6 +15,63 @@ void fake_log(std::int32_t level, const char* message)
     g_level = level;
     g_message = message;
 }
+
+std::uint64_t g_editor_frame{};
+char* g_editor_buffer{};
+std::uint32_t g_editor_capacity{};
+std::uint32_t g_editor_call_count{};
+std::int32_t g_modified_result = -1;
+
+void record_editor_call(std::uint64_t frame, char* buffer, std::uint32_t capacity)
+{
+    g_editor_frame = frame;
+    g_editor_buffer = buffer;
+    g_editor_capacity = capacity;
+    ++g_editor_call_count;
+}
+
+void copy_utf8_prefix(char* buffer, std::uint32_t capacity, const char* text)
+{
+    if (!buffer || capacity == 0)
+        return;
+
+    std::uint32_t length = 0;
+    while (text[length] != '\0')
+        ++length;
+    const std::uint32_t copied = capacity - 1 < length ? capacity - 1 : length;
+    std::memcpy(buffer, text, copied);
+    buffer[copied] = '\0';
+}
+
+std::int32_t fake_document_path(std::uint64_t frame, char* buffer, std::uint32_t capacity)
+{
+    constexpr char path[] = "board.kicad_pcb";
+    record_editor_call(frame, buffer, capacity);
+    copy_utf8_prefix(buffer, capacity, path);
+    return static_cast<std::int32_t>(sizeof(path) - 1);
+}
+
+std::int32_t fake_document_is_modified(std::uint64_t frame)
+{
+    record_editor_call(frame, nullptr, 0);
+    return g_modified_result;
+}
+
+std::int32_t fake_document_identity(std::uint64_t frame, char* buffer, std::uint32_t capacity)
+{
+    constexpr char uuid[] = "01234567-89ab-cdef-0123-456789abcdef";
+    record_editor_call(frame, buffer, capacity);
+    copy_utf8_prefix(buffer, capacity, uuid);
+    return static_cast<std::int32_t>(sizeof(uuid) - 1);
+}
+
+std::int32_t fake_current_sheet_path(std::uint64_t frame, char* buffer, std::uint32_t capacity)
+{
+    constexpr char path[] = "/root/child";
+    record_editor_call(frame, buffer, capacity);
+    copy_utf8_prefix(buffer, capacity, path);
+    return static_cast<std::int32_t>(sizeof(path) - 1);
+}
 } // namespace
 
 int main()
@@ -87,6 +144,90 @@ int main()
     wrong_host_version.log(1, "ignored");
     if (g_log_calls != 1)
         return 14;
+
+    // The Editor document-context client borrows the optional fixed-layout v1 table.
+    kua::editor_document_client null_editor_client(nullptr);
+    if (null_editor_client.available() ||
+        null_editor_client.document_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
+        null_editor_client.document_is_modified(kua::editor_frame_handle(42)).has_value() ||
+        null_editor_client.document_identity(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
+        null_editor_client.current_sheet_path(kua::editor_frame_handle(42), nullptr, 0) != -1)
+        return 15;
+
+    KUA_HostApi editor_host{};
+    KUA_EditorApi editor_api{};
+    editor_host.abi_version = KUA_EXTENSION_ABI_V1;
+    kua::editor_document_client missing_editor_client(&editor_host);
+    if (missing_editor_client.available())
+        return 16;
+
+    editor_host.editor = &editor_api;
+    kua::editor_document_client editor_client(&editor_host);
+    if (!editor_client.available() || editor_client.document_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
+        editor_client.document_is_modified(kua::editor_frame_handle(42)).has_value() ||
+        editor_client.document_identity(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
+        editor_client.current_sheet_path(kua::editor_frame_handle(42), nullptr, 0) != -1)
+        return 17;
+
+    const kua::editor_frame_handle frame(0x1234);
+    const std::uint32_t calls_before_invalid_frame = g_editor_call_count;
+    if (editor_client.document_path(kua::editor_frame_handle{}, nullptr, 0) != -1 ||
+        editor_client.document_is_modified(kua::editor_frame_handle{}).has_value() ||
+        editor_client.document_identity(kua::editor_frame_handle{}, nullptr, 0) != -1 ||
+        editor_client.current_sheet_path(kua::editor_frame_handle{}, nullptr, 0) != -1 ||
+        g_editor_call_count != calls_before_invalid_frame)
+        return 18;
+
+    editor_api.ui_document_get_path = fake_document_path;
+    editor_api.ui_document_is_modified = fake_document_is_modified;
+    editor_api.ui_document_get_identity = fake_document_identity;
+    editor_api.ui_schematic_get_current_sheet_path = fake_current_sheet_path;
+
+    char document_path[64]{};
+    const std::int32_t path_length = editor_client.document_path(frame, document_path, sizeof(document_path));
+    if (path_length != 15 || std::strcmp(document_path, "board.kicad_pcb") != 0 || g_editor_frame != frame.value() ||
+        g_editor_buffer != document_path || g_editor_capacity != sizeof(document_path))
+        return 19;
+    if (editor_client.document_path(frame, nullptr, 0) != path_length || g_editor_buffer != nullptr ||
+        g_editor_capacity != 0)
+        return 20;
+
+    char short_path[5]{};
+    if (editor_client.document_path(frame, short_path, sizeof(short_path)) != path_length ||
+        std::strcmp(short_path, "boar") != 0 || g_editor_buffer != short_path ||
+        g_editor_capacity != sizeof(short_path))
+        return 28;
+
+    char document_uuid[64]{};
+    const std::int32_t uuid_length = editor_client.document_identity(frame, document_uuid, sizeof(document_uuid));
+    if (uuid_length != 36 || std::strcmp(document_uuid, "01234567-89ab-cdef-0123-456789abcdef") != 0 ||
+        g_editor_frame != frame.value() || g_editor_buffer != document_uuid)
+        return 21;
+
+    char sheet_path[64]{};
+    const std::int32_t sheet_length = editor_client.current_sheet_path(frame, sheet_path, sizeof(sheet_path));
+    if (sheet_length != 11 || std::strcmp(sheet_path, "/root/child") != 0 || g_editor_frame != frame.value() ||
+        g_editor_buffer != sheet_path)
+        return 22;
+
+    g_modified_result = 1;
+    if (editor_client.document_is_modified(frame) != std::optional<bool>{true} || g_editor_frame != frame.value())
+        return 23;
+    g_modified_result = 0;
+    if (editor_client.document_is_modified(frame) != std::optional<bool>{false})
+        return 24;
+    g_modified_result = -1;
+    if (editor_client.document_is_modified(frame).has_value())
+        return 25;
+    g_modified_result = 2;
+    if (editor_client.document_is_modified(frame).has_value())
+        return 26;
+
+    editor_host.abi_version = 0;
+    kua::editor_document_client wrong_editor_host_version(&editor_host);
+    if (wrong_editor_host_version.available() || wrong_editor_host_version.document_path(frame, nullptr, 0) != -1 ||
+        wrong_editor_host_version.document_is_modified(frame).has_value())
+        return 27;
 
     return 0;
 }
