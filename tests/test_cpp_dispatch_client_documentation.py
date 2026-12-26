@@ -47,7 +47,7 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
         self.assertIn("@details", raw)
 
         adapter = self._doxygen_comment_before(
-            "dispatch_result post(gui_callback_adapter<Callable>& callback) const noexcept"
+            "template <typename Callable>\n    [[nodiscard]] dispatch_result post(gui_callback_adapter<Callable>& callback) const noexcept"
         )
         self.assertIn("@tparam Callable ", adapter)
         self.assertIn("@param callback ", adapter)
@@ -64,7 +64,7 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
     def test_dispatch_outcomes_and_async_lifetime_boundary_are_documented(self) -> None:
         for value in ("queued", "rejected", "unavailable", "unexpected_status"):
             with self.subTest(value=value):
-                self.assertIn(f"    {value},", self.source)
+                self.assertRegex(self.source, rf"(?m)^    {value},?$")
         page = self.source.split("@page kua_cpp_gui_dispatch", 1)[1]
         self.assertIn("it does not mean that the callback has run", page)
         self.assertIn("there is no cancellation token", page)
