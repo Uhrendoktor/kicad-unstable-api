@@ -187,7 +187,7 @@ class NativeSchematicSheetNavigationProposalTests(unittest.TestCase):
             "include/kiface_base.h",
             "filename-based legacy navigation mail",
             "KIID_PATH",
-            "does not close the root #3 / consumer #31 navigation acceptance gate",
+            "or close the root #3 / consumer #31 navigation gate",
         ):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, current)
