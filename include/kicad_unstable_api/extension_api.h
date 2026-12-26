@@ -1481,7 +1481,7 @@ typedef struct KUA_EditorApi
      * to capacity minus one. Returns 0 with field_found=0 when the item or requested built-in field is missing or the
      * item is not a supported symbol/footprint. Returns -1 for invalid arguments/kind/UUID, foreign document/sheet,
      * invalid frame, overlapping outputs, or wrong thread; errors leave outputs unchanged.
-     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     int32_t (*ui_document_get_builtin_field_value)(uint64_t editor_frame, const char* document_uuid,
                                                    const char* sheet_path, const char* item_uuid, uint32_t field_kind,
