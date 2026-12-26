@@ -36,6 +36,25 @@ class AuiClientDocumentationTests(unittest.TestCase):
             self.assertIn("@return", comment, declaration)
             self.assertIn(f"@see KUA_DockingApi::{member}", comment, declaration)
 
+    def test_pane_snapshot_methods_preserve_native_status_and_output_contracts(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        for declaration, member in (
+            ("aui_operation_result pane_state(", "ui_aui_get_pane_state"),
+            ("aui_operation_result pane_details(", "ui_aui_pane_get_details"),
+        ):
+            comment = self._doxygen_comment_before(source, declaration)
+            self.assertIn("@param manager ", comment)
+            self.assertIn("@param window ", comment)
+            self.assertIn("@param " + ("state " if "pane_state(" in declaration else "details "), comment)
+            self.assertIn("@return", comment)
+            self.assertIn("applied", comment)
+            self.assertIn("not_applied", comment)
+            self.assertIn("error", comment)
+            self.assertIn("fixed v1 value snapshot", comment)
+            self.assertIn("unchanged", comment)
+            self.assertIn(f"@see KUA_DockingApi::{member}", comment)
+
+
     def test_pane_caption_buffer_and_utf8_length_semantics(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         comment = self._doxygen_comment_before(source, "std::int32_t pane_caption(")
