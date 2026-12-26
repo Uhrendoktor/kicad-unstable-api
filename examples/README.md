@@ -94,31 +94,25 @@ The standard CI compiles the C11 examples and checks the C++/wxWidgets example a
 
 ## Walkthrough pages
 
-Each linked page describes the behavior demonstrated by the sample and its important limits.
+Each linked page describes the behavior demonstrated by the sample and its important limits. These pages are included in the generated site navigation.
 
-```{toctree}
-:maxdepth: 1
-:caption: C11 walkthroughs
+### C11 walkthroughs
 
-c/action-inventory/README
-c/canvas-candidate-inspector/README
-c/graphics-overlay-view/README
-c/selection-framing/README
-c/menu-popup-replace/README
-c/selection-identity-inspector/README
-c/schematic-sheet-paths/README
-c/window-hierarchy-inspector/README
-c/gui-dispatch/README
-c/window-controls/README
-c/notebook-pages/README
-c/sizer-layout/README
-c/property-grid-profile/README
-c/aui-pane-profile/README
-```
+- [Action inventory](c/action-inventory/README.md)
+- [Canvas candidate inspector](c/canvas-candidate-inspector/README.md)
+- [Graphics overlay and view](c/graphics-overlay-view/README.md)
+- [Selection framing](c/selection-framing/README.md)
+- [Menu replacement and popup](c/menu-popup-replace/README.md)
+- [Selection identity inspector](c/selection-identity-inspector/README.md)
+- [Schematic sheet paths](c/schematic-sheet-paths/README.md)
+- [Window hierarchy inspector](c/window-hierarchy-inspector/README.md)
+- [GUI-thread dispatch](c/gui-dispatch/README.md)
+- [Window controls](c/window-controls/README.md)
+- [Notebook pages](c/notebook-pages/README.md)
+- [Sizer layout](c/sizer-layout/README.md)
+- [PropertyGrid profile](c/property-grid-profile/README.md)
+- [AUI pane profile](c/aui-pane-profile/README.md)
 
-```{toctree}
-:maxdepth: 1
-:caption: C++ and wxWidgets
+### C++ and wxWidgets
 
-cpp/selection-window-api/README
-```
+- [Selection and borrowed-window API](cpp/selection-window-api/README.md)
