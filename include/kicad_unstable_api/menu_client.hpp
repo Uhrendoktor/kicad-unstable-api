@@ -121,7 +121,7 @@ class menu_client final
      * are invalid, or the host rejects the operation.
      */
     [[nodiscard]] menu_operation_result append_item(menu_handle menu, std::int32_t command_id, const char* label,
-                                                     const char* help, menu_item_kind kind) const noexcept
+                                                    const char* help, menu_item_kind kind) const noexcept
     {
         if (!m_menus || !m_menus->ui_menu_append || !menu || !label)
             return menu_operation_result::error;
@@ -198,7 +198,7 @@ class menu_client final
      * Do not destroy, attach or reuse the menu until this method returns.
      */
     [[nodiscard]] menu_operation_result popup(window_handle window, menu_handle menu, std::int32_t x,
-                                               std::int32_t y) const noexcept
+                                              std::int32_t y) const noexcept
     {
         if (!m_menus || !m_menus->ui_menu_popup || !window || !menu || ((x == -1) != (y == -1)))
             return menu_operation_result::error;
