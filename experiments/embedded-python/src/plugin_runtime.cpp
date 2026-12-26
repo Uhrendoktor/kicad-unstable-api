@@ -1,4 +1,5 @@
 #include "plugin_runtime.hpp"
+#include "kua_python_sdk.hpp"
 
 #include "module_loader.h"
 
@@ -76,6 +77,13 @@ namespace
     return std::all_of(name.begin() + 1, name.end(), [](unsigned char ch) { return std::isalnum(ch) || ch == '_'; });
 }
 
+void clear_python_sdk_state()
+{
+    const py::module_ sdk = py::module_::import("kua");
+    sdk.attr("current_editor") = py::none();
+    sdk.attr("host") = py::none();
+}
+
 void validate_extension_path(const std::filesystem::path& path, const std::string& module_name)
 {
     if (!path.is_absolute())
@@ -132,15 +140,19 @@ class process_interpreter final
 
 struct plugin_runtime::plugin_record
 {
-    plugin_record(std::string identity, std::string import_name, kua::proxy_internal::NativeModule module,
+    plugin_record(std::string identity,
+                  std::string import_name,
+                  kua::proxy_internal::NativeModule module,
+                  std::shared_ptr<python_sdk::host> host_client,
                   py::subinterpreter subinterpreter)
         : extension_id(std::move(identity)), python_module(std::move(import_name)), native_module(std::move(module)),
-          interpreter(std::move(subinterpreter))
+          host_client(std::move(host_client)), interpreter(std::move(subinterpreter))
     {}
 
     std::string extension_id;
     std::string python_module;
     kua::proxy_internal::NativeModule native_module;
+    std::shared_ptr<python_sdk::host> host_client;
     py::subinterpreter interpreter;
 };
 
@@ -167,6 +179,7 @@ plugin_runtime::~plugin_runtime() noexcept
                     if (py::hasattr(module, "shutdown"))
                         module.attr("shutdown")();
                     py::module_::import("sys").attr("modules").attr("pop")(plugin.python_module, py::none());
+                    clear_python_sdk_state();
                     py::module_::import("gc").attr("collect")();
                 } catch (const py::error_already_set& error) {
                     const std::string message = exception_message(error);
@@ -212,8 +225,10 @@ void plugin_runtime::with_interpreter_impl(const std::string& extension_id,
     }
 }
 
-void plugin_runtime::load_plugin(std::string extension_id, std::string python_module,
-                                 const std::filesystem::path& native_module_path)
+void plugin_runtime::load_plugin(std::string extension_id,
+                                 std::string python_module,
+                                 const std::filesystem::path& native_module_path,
+                                 const KUA_HostApi* host_api)
 {
     require_owner_thread("load_plugin");
     if (extension_id.empty())
@@ -222,6 +237,9 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
         throw std::runtime_error("KUA Python module name must be a valid Python identifier.");
 
     validate_extension_path(native_module_path, python_module);
+    if (host_api && (host_api->abi_version != KUA_EXTENSION_ABI_V1 || !host_api->core)) {
+        throw std::runtime_error("KUA Python host requires a valid ABI v1 descriptor with the core capability.");
+    }
 
     std::unique_lock lock(m_plugins_mutex);
     if (m_plugins.find(extension_id) != m_plugins.end())
@@ -246,8 +264,20 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
     const PyInterpreterConfig config = make_plugin_interpreter_config();
     py::subinterpreter interpreter = py::subinterpreter::create(config);
 
+    auto host_client = host_api ? std::make_shared<python_sdk::host>(host_api) : nullptr;
+
     try {
         py::subinterpreter_scoped_activate activate(interpreter);
+
+        // The built-in KUA module is initialized independently in every
+        // subinterpreter and retains no process-global Python objects.
+        py::module_ sdk = py::module_::import("kua");
+        sdk.attr("current_editor") = py::none();
+        if (host_client)
+            sdk.attr("host") = py::cast(host_client);
+        else
+            sdk.attr("host") = py::none();
+
         py::module_::import("sys").attr("path").attr("insert")(0, module_directory.string());
 
         const py::object module =
@@ -268,9 +298,27 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
         throw std::runtime_error("Cannot import KUA Python plugin '" + extension_id + "': " + message);
     }
 
-    auto record =
-        std::make_unique<plugin_record>(extension_id, python_module, std::move(native), std::move(interpreter));
+    auto record = std::make_unique<plugin_record>(
+        extension_id, python_module, std::move(native), std::move(host_client), std::move(interpreter));
     m_plugins.emplace(std::move(extension_id), std::move(record));
+}
+
+void plugin_runtime::set_editor_context(const std::string& extension_id, const KUA_EditorContext& context)
+{
+    require_owner_thread("set_editor_context");
+
+    std::shared_lock lock(m_plugins_mutex);
+    (void)require_plugin(extension_id);
+    plugin_record& plugin = require_plugin(extension_id);
+    py::subinterpreter_scoped_activate activate(plugin.interpreter);
+
+    try {
+        py::module_ sdk = py::module_::import("kua");
+        sdk.attr("current_editor") = py::cast(python_sdk::editor_context(context));
+    } catch (const py::error_already_set& error) {
+        throw std::runtime_error("Cannot publish editor context to KUA Python plugin '" + extension_id + "': " +
+                                 error.what());
+    }
 }
 
 void plugin_runtime::unload_plugin(const std::string& extension_id)
@@ -288,6 +336,7 @@ void plugin_runtime::unload_plugin(const std::string& extension_id)
             if (py::hasattr(module, "shutdown"))
                 module.attr("shutdown")();
             py::module_::import("sys").attr("modules").attr("pop")(it->second->python_module, py::none());
+            clear_python_sdk_state();
             py::module_::import("gc").attr("collect")();
         } catch (const py::error_already_set& error) {
             const std::string message = exception_message(error);
