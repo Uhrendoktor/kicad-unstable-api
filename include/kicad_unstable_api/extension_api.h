@@ -3053,18 +3053,17 @@ typedef struct KUA_GraphicsApi
      * @brief Convert screen pixels to world IU; absolute selects point vs vector transform.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
-     * @param absolute Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
-     * @param screen_x Screen-space coordinate in canvas pixels, used as input or written as output according to the
-     * function.
-     * @param screen_y Screen-space coordinate in canvas pixels, used as input or written as output according to the
-     * function.
-     * @param world_x Coordinate in KiCad world space, measured in internal units (IU), as input or output according to
-     * this function.
-     * @param world_y Coordinate in KiCad world space, measured in internal units (IU), as input or output according to
-     * this function.
-     * @return Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers,
-     * non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`.
+     * @param absolute Exactly `1` transforms a point, including view translation; exactly `0` transforms a direction
+     * vector without translation. Other values are rejected.
+     * @param screen_x Input X coordinate in canvas screen pixels; it must be finite.
+     * @param screen_y Input Y coordinate in canvas screen pixels; it must be finite.
+     * @param world_x Non-NULL output pointer receiving the transformed X coordinate in KiCad world-space internal units
+     * (IU). It is written only after the transform succeeds.
+     * @param world_y Non-NULL output pointer receiving the transformed Y coordinate in KiCad world-space internal units
+     * (IU). It is written only after the transform succeeds.
+     * @return Returns `1` after writing both world-coordinate outputs. Returns `-1` for a NULL output pointer,
+     * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
+     * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_world)(uint64_t editor_frame, int32_t absolute, double screen_x, double screen_y,
@@ -3073,18 +3072,17 @@ typedef struct KUA_GraphicsApi
      * @brief Convert world IU to screen pixels; absolute selects point vs vector transform.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
-     * @param absolute Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
-     * @param world_x Coordinate in KiCad world space, measured in internal units (IU), as input or output according to
-     * this function.
-     * @param world_y Coordinate in KiCad world space, measured in internal units (IU), as input or output according to
-     * this function.
-     * @param screen_x Screen-space coordinate in canvas pixels, used as input or written as output according to the
-     * function.
-     * @param screen_y Screen-space coordinate in canvas pixels, used as input or written as output according to the
-     * function.
-     * @return Returns `1` after writing both transformed coordinate outputs; returns `-1` for null output pointers,
-     * non-finite input coordinates, an unavailable view, or a calling-thread violation. This member does not use `0`.
+     * @param absolute Exactly `1` transforms a point, including view translation; exactly `0` transforms a direction
+     * vector without translation. Other values are rejected.
+     * @param world_x Input X coordinate in KiCad world-space internal units (IU); it must be finite.
+     * @param world_y Input Y coordinate in KiCad world-space internal units (IU); it must be finite.
+     * @param screen_x Non-NULL output pointer receiving the transformed X coordinate in canvas screen pixels. It is
+     * written only after the transform succeeds.
+     * @param screen_y Non-NULL output pointer receiving the transformed Y coordinate in canvas screen pixels. It is
+     * written only after the transform succeeds.
+     * @return Returns `1` after writing both screen-coordinate outputs. Returns `-1` for a NULL output pointer,
+     * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
+     * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
      * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute, double world_x, double world_y,
