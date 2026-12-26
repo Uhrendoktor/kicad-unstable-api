@@ -44,7 +44,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->windows->ui_window_set_sizer` | Returns `1` after installing the sizer (also when it is already the window's root sizer); returns `-1` for invalid handles, a sizer already parented or owned by another window, a sizer-tree cycle, or a sizer containing a window outside the target window's descendant tree. It never returns `0`. |
 | `host->windows->ui_notebook_set_selection` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->menus->ui_menu_append` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->menus->ui_menu_delete` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->menus->ui_menu_delete` | Returns `1` after deleting the matching existing item (detaching a KUA-owned submenu when supported); returns `-1` for an invalid menu, an ID that does not resolve to an item in the menu/submenu hierarchy, a popup-active menu, or a call off the GUI thread. |
 | `host->menus->ui_menu_unbind` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->docking->ui_aui_update` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->windows->ui_window_unobserve` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
@@ -58,8 +58,8 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->windows->ui_window_set_size` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->windows->ui_window_set_position` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->menus->ui_menu_bar_set_label` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->menus->ui_menu_enable` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
-| `host->menus->ui_menu_set_label` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
+| `host->menus->ui_menu_enable` | Returns `1` after enabling/disabling the matching existing item; returns `-1` for an invalid menu, an ID that does not resolve to an item, or a call off the GUI thread. |
+| `host->menus->ui_menu_set_label` | Returns `1` after changing the matching existing item's label; returns `-1` for a NULL label, invalid menu, an ID that does not resolve to an item, or a call off the GUI thread. |
 | `host->menus->ui_menu_destroy` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->docking->ui_aui_pane_show` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
 | `host->properties->ui_property_grid_set_string` | Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles, an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does not use `0`. |
@@ -111,7 +111,7 @@ This section is normative for the integer result returned by each listed host-ta
 | `host->windows->ui_window_get_class_name` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
 | `host->windows->ui_notebook_get_page_text` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
 | `host->menus->ui_menu_bar_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
-| `host->menus->ui_menu_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
+| `host->menus->ui_menu_get_label` | Returns `1` after writing the matching existing item's NUL-terminated UTF-8 label (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, menu, an ID that does not resolve to an item, or a call off the GUI thread. |
 | `host->properties->ui_property_grid_get_string` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
 | `host->properties->ui_property_grid_get_label` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
 | `host->properties->ui_property_grid_get_help` | Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1` for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not use `0`. |
@@ -197,14 +197,14 @@ The [C11 selection-framing example](../../examples/c/selection-framing/README.md
 | `host->docking->ui_aui_detach_pane` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::DetachPane() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->docking->ui_aui_insert_pane` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::InsertPane() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
 | `host->docking->ui_aui_load_perspective` | Returns `1` when the native operation succeeds, `0` when wxAuiManager::LoadPerspective() returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->menus->ui_menu_append_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
-| `host->menus->ui_menu_insert_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations. |
+| `host->menus->ui_menu_append_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1` for invalid arguments, handles, an ID already present in the parent menu's child-item hierarchy, unsupported native object types, or calling-thread violations. |
+| `host->menus->ui_menu_insert_submenu` | Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1` for invalid arguments, handles, an ID already present in the parent menu's child-item hierarchy, invalid indices, unsupported native object types, or calling-thread violations. |
 
 ### Menu check state returning `1`, `0` or `-1`
 
 | Host-table member | Exact result semantics |
 | --- | --- |
-| `host->menus->ui_menu_check` | Returns `1` when the item's checked state matches the requested value after the call, `0` when it does not, and `-1` for an invalid menu, missing/non-checkable item, or calling-thread violation. |
+| `host->menus->ui_menu_check` | `id` must resolve to an existing checkable item. Returns `1` when its checked state matches the requested value after the call, `0` when it does not, and `-1` for an invalid menu, missing/non-checkable item, or calling-thread violation. |
 
 ### PropertyGrid typed values returning `1`, `0` or `-1`
 
@@ -360,11 +360,11 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 |---|---|
 | `host->menus->ui_menu_bar_get` | Return the editor's native menu-bar handle. |
 | `host->menus->ui_menu_create` | Create a detached KUA-owned wxMenu. |
-| `host->menus->ui_menu_append` | Append a normal, check or radio menu item. |
-| `host->menus->ui_menu_delete` | Delete a menu item by command ID; submenu handles are detached back to the caller when supported. |
+| `host->menus->ui_menu_append` | Append a normal, check or radio menu item; `id` is assigned to the new item and is not used to look up an existing item. |
+| `host->menus->ui_menu_delete` | Delete an existing item resolved by command ID in this menu or its submenu hierarchy; a KUA-owned submenu handle is detached back to the caller when supported. |
 | `host->menus->ui_menu_bar_append` | Append a detached menu to a menu bar and transfer ownership to the bar. |
 | `host->menus->ui_menu_bar_remove` | Detach a menu from a menu bar and return its handle to caller ownership. |
-| `host->menus->ui_menu_bind` | Bind a command ID to a callback and return an unbind token. |
+| `host->menus->ui_menu_bind` | Bind a command ID to `wxEVT_MENU` events routed through this frame and return an unbind token. It does not look up or create a menu item; only one KUA binding per frame/ID is allowed. |
 | `host->menus->ui_menu_unbind` | Remove a menu command callback binding. |
 | `host->menus->ui_menu_bar_get_menu_count` | Return the number of menus in a menu bar. |
 | `host->menus->ui_menu_bar_get_menu` | Return the menu handle at a menu-bar index. |
@@ -373,19 +373,19 @@ KUA-created detached menus are KUA-owned until attached. Appending/inserting tra
 | `host->menus->ui_menu_bar_get_label` | Copy a menu title into a bounded UTF-8 buffer. |
 | `host->menus->ui_menu_get_item_count` | Return the number of items in a menu. |
 | `host->menus->ui_menu_get_item_details` | Copy an item's command ID, kind, enabled/checked state, submenu presence, label and help text by zero-based position; no native pointer escapes. |
-| `host->menus->ui_menu_insert` | Insert a normal, check or radio item at an index. |
+| `host->menus->ui_menu_insert` | Insert a normal, check or radio item at an index; `id` is assigned to the new item and is not used to look up an existing item. |
 | `host->menus->ui_menu_append_separator` | Append a separator. |
 | `host->menus->ui_menu_insert_separator` | Insert a separator at an index. |
-| `host->menus->ui_menu_enable` | Enable/disable the item found by command ID: `enabled == 0` disables it; any nonzero value enables it. |
-| `host->menus->ui_menu_check` | Set the checked state of an existing checkable item: `checked == 0` unchecks it; any nonzero value checks it. |
-| `host->menus->ui_menu_is_enabled` | Return 1 or 0 for an existing item; -1 for an invalid menu/item. |
-| `host->menus->ui_menu_is_checked` | Return 1 or 0 for a checkable item; -1 otherwise. |
-| `host->menus->ui_menu_set_label` | Change an item's label by command ID. |
-| `host->menus->ui_menu_get_label` | Copy an item's label into a bounded UTF-8 buffer. |
+| `host->menus->ui_menu_enable` | Enable/disable an existing item resolved by command ID: `enabled == 0` disables it; any nonzero value enables it. The call fails if no item matches `id`. |
+| `host->menus->ui_menu_check` | Set the checked state of an existing checkable item resolved by `id`: `checked == 0` unchecks it; any nonzero value checks it. |
+| `host->menus->ui_menu_is_enabled` | Query an existing item resolved by `id`; return 1 when enabled, 0 when disabled, and -1 when the menu/item is invalid or no item matches. |
+| `host->menus->ui_menu_is_checked` | Query an existing checkable item resolved by `id`; return 1 when checked, 0 when unchecked, and -1 when the menu is invalid or the item is absent/non-checkable. |
+| `host->menus->ui_menu_set_label` | Change the label of an existing item resolved by command ID; the call fails if no item matches `id`. |
+| `host->menus->ui_menu_get_label` | Copy the label of an existing item resolved by command ID into a bounded UTF-8 buffer; the call fails if no item matches `id`. |
 | `host->menus->ui_menu_destroy` | Destroy a KUA-owned detached menu; attached or borrowed menus are rejected. |
 | `host->menus->ui_menu_popup` | Display a KUA-owned detached menu on an editor window; the menu remains KUA-owned after dismissal. |
-| `host->menus->ui_menu_append_submenu` | Attach a detached submenu to a parent menu and transfer ownership. |
-| `host->menus->ui_menu_insert_submenu` | Insert a detached submenu at an index and transfer ownership. |
+| `host->menus->ui_menu_append_submenu` | Attach a detached submenu using a new command ID and transfer ownership; `id` must not already occur in the parent menu's child-item hierarchy. |
+| `host->menus->ui_menu_insert_submenu` | Insert a detached submenu at an index using a new command ID and transfer ownership; `id` must not already occur in the parent menu's child-item hierarchy. |
 | `host->menus->ui_menu_bar_replace` | Replace a menu at an index and return the displaced menu as a detached KUA-owned handle. |
 
 ### Native action descriptors
