@@ -1,9 +1,12 @@
 cmake_minimum_required(VERSION 3.20)
-project(kua_embedded_python_runtime_experiment LANGUAGES CXX)
+project(kua_embedded_python_runtime_experiment LANGUAGES C CXX)
 
 include(CTest)
 include(FetchContent)
 
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -11,25 +14,48 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Embed)
 
 set(KUA_SOURCE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
+include("${KUA_SOURCE_ROOT}/cmake/KuaExtension.cmake")
 include("${KUA_SOURCE_ROOT}/cmake/KuaPythonExtensions.cmake")
 kua_require_python_extension_build()
+find_package(Threads REQUIRED)
 
-# Build the existing C++ KUA examples as dual-entry-point modules. These are
-# not new test-only plugins: the exact binaries export KUA_GetExtension for the
-# native loader and a pybind11 PyInit_* entry point for their own interpreter.
-set(KUA_WX_BUILD_CONFIG "" CACHE FILEPATH
-    "Machine-local wxWidgets build metadata exported from the matching KiCad build")
-if(NOT KUA_WX_BUILD_CONFIG OR NOT EXISTS "${KUA_WX_BUILD_CONFIG}")
-    message(FATAL_ERROR
-        "The existing KUA C++ example plugins require -DKUA_WX_BUILD_CONFIG=<matching KiCad wx metadata JSON>")
-endif()
+# Reuse two existing KUA C examples as dual-entry-point native/Python modules.
+# The C implementation and KUA manifest are unchanged; the small C++ source in
+# this experiment adds only the pybind11 PyInit_* entry point and per-interpreter
+# test state. The resulting single binary is loaded by the native loader first,
+# then imported by CPython in a dedicated subinterpreter.
+set(KUA_EXAMPLE_PLUGIN_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}/plugins")
+file(MAKE_DIRECTORY "${KUA_EXAMPLE_PLUGIN_OUTPUT_DIR}/action-inventory")
+file(MAKE_DIRECTORY "${KUA_EXAMPLE_PLUGIN_OUTPUT_DIR}/schematic-sheet-paths")
 
-add_subdirectory(
-    "${KUA_SOURCE_ROOT}/examples/cpp"
-    "${CMAKE_CURRENT_BINARY_DIR}/example-plugins"
+configure_file(
+    "${KUA_SOURCE_ROOT}/examples/c/action-inventory/kua-plugin.toml"
+    "${CMAKE_CURRENT_BINARY_DIR}/action-inventory-kua-plugin.toml"
+    COPYONLY
+)
+configure_file(
+    "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/kua-plugin.toml"
+    "${CMAKE_CURRENT_BINARY_DIR}/schematic-sheet-paths-kua-plugin.toml"
+    COPYONLY
 )
 
-find_package(Threads REQUIRED)
+kua_add_extension(kua_py_action_inventory
+    MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/action-inventory-kua-plugin.toml"
+    OUTPUT_DIRECTORY "${KUA_EXAMPLE_PLUGIN_OUTPUT_DIR}/action-inventory"
+    SOURCES
+        "${KUA_SOURCE_ROOT}/examples/c/action-inventory/action_inventory.c"
+        examples/action_inventory_python.cpp
+)
+target_link_libraries(kua_py_action_inventory PRIVATE pybind11::module)
+
+kua_add_extension(kua_py_schematic_sheet_paths
+    MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/schematic-sheet-paths-kua-plugin.toml"
+    OUTPUT_DIRECTORY "${KUA_EXAMPLE_PLUGIN_OUTPUT_DIR}/schematic-sheet-paths"
+    SOURCES
+        "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/sheet_paths.c"
+        examples/sheet_paths_python.cpp
+)
+target_link_libraries(kua_py_schematic_sheet_paths PRIVATE pybind11::module)
 
 add_executable(kua_subinterpreter_probe
     src/subinterpreter_probe.cpp
@@ -40,19 +66,15 @@ target_include_directories(kua_subinterpreter_probe PRIVATE
     "${KUA_SOURCE_ROOT}/src"
     include
 )
-target_link_libraries(kua_subinterpreter_probe
-    PRIVATE
-        pybind11::embed
-        Threads::Threads
-)
+target_link_libraries(kua_subinterpreter_probe PRIVATE pybind11::embed Threads::Threads)
 target_compile_features(kua_subinterpreter_probe PRIVATE cxx_std_17)
 target_compile_definitions(kua_subinterpreter_probe PRIVATE
-    KUA_WX_PLUGIN_PATH="$<TARGET_FILE:kua_cpp_wxwidgets_example>"
-    KUA_SELECTION_PLUGIN_PATH="$<TARGET_FILE:kua_cpp_selection_window_api>"
+    KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_py_action_inventory>"
+    KUA_SHEET_PLUGIN_PATH="$<TARGET_FILE:kua_py_schematic_sheet_paths>"
 )
 add_dependencies(kua_subinterpreter_probe
-    kua_cpp_wxwidgets_example
-    kua_cpp_selection_window_api
+    kua_py_action_inventory
+    kua_py_schematic_sheet_paths
 )
 
 if(CMAKE_DL_LIBS)
@@ -67,7 +89,7 @@ endif()
 
 message(STATUS "KUA CPython experiment: Python ${Python3_VERSION}")
 message(STATUS "KUA CPython experiment: pinned pybind11 3.1.0")
-message(STATUS "KUA CPython experiment: existing C++ KUA examples are import fixtures")
+message(STATUS "KUA CPython experiment: existing C action-inventory and schematic-sheet-paths examples")
 
 if(BUILD_TESTING)
     add_test(
