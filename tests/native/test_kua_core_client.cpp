@@ -145,10 +145,10 @@ int main()
     if (g_log_calls != 1)
         return 14;
 
-
     // The Editor document-context client borrows the optional fixed-layout v1 table.
     kua::editor_document_client null_editor_client(nullptr);
-    if (null_editor_client.available() || null_editor_client.document_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
+    if (null_editor_client.available() ||
+        null_editor_client.document_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
         null_editor_client.document_is_modified(kua::editor_frame_handle(42)).has_value() ||
         null_editor_client.document_identity(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
         null_editor_client.current_sheet_path(kua::editor_frame_handle(42), nullptr, 0) != -1)
@@ -163,8 +163,7 @@ int main()
 
     editor_host.editor = &editor_api;
     kua::editor_document_client editor_client(&editor_host);
-    if (!editor_client.available() ||
-        editor_client.document_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
+    if (!editor_client.available() || editor_client.document_path(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
         editor_client.document_is_modified(kua::editor_frame_handle(42)).has_value() ||
         editor_client.document_identity(kua::editor_frame_handle(42), nullptr, 0) != -1 ||
         editor_client.current_sheet_path(kua::editor_frame_handle(42), nullptr, 0) != -1)
@@ -186,8 +185,8 @@ int main()
 
     char document_path[64]{};
     const std::int32_t path_length = editor_client.document_path(frame, document_path, sizeof(document_path));
-    if (path_length != 15 || std::strcmp(document_path, "board.kicad_pcb") != 0 ||
-        g_editor_frame != frame.value() || g_editor_buffer != document_path || g_editor_capacity != sizeof(document_path))
+    if (path_length != 15 || std::strcmp(document_path, "board.kicad_pcb") != 0 || g_editor_frame != frame.value() ||
+        g_editor_buffer != document_path || g_editor_capacity != sizeof(document_path))
         return 19;
     if (editor_client.document_path(frame, nullptr, 0) != path_length || g_editor_buffer != nullptr ||
         g_editor_capacity != 0)
@@ -207,8 +206,8 @@ int main()
 
     char sheet_path[64]{};
     const std::int32_t sheet_length = editor_client.current_sheet_path(frame, sheet_path, sizeof(sheet_path));
-    if (sheet_length != 11 || std::strcmp(sheet_path, "/root/child") != 0 ||
-        g_editor_frame != frame.value() || g_editor_buffer != sheet_path)
+    if (sheet_length != 11 || std::strcmp(sheet_path, "/root/child") != 0 || g_editor_frame != frame.value() ||
+        g_editor_buffer != sheet_path)
         return 22;
 
     g_modified_result = 1;
@@ -226,8 +225,7 @@ int main()
 
     editor_host.abi_version = 0;
     kua::editor_document_client wrong_editor_host_version(&editor_host);
-    if (wrong_editor_host_version.available() ||
-        wrong_editor_host_version.document_path(frame, nullptr, 0) != -1 ||
+    if (wrong_editor_host_version.available() || wrong_editor_host_version.document_path(frame, nullptr, 0) != -1 ||
         wrong_editor_host_version.document_is_modified(frame).has_value())
         return 27;
 

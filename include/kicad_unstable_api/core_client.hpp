@@ -39,7 +39,6 @@
 #include <optional>
 #include <string_view>
 
-
 /**
  * @page kua_editor_document_cpp_client C++ Editor document-context client
  * @brief Read copied document identity and state through the existing Editor capability.
@@ -197,7 +196,6 @@ class core_client final
   private:
     const KUA_CoreApi* m_core{};
 };
-
 
 /**
  * @brief Non-owning C++ client for read-only Editor document-context queries.
