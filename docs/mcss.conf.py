@@ -7,8 +7,6 @@ MCSS_ROOT = ROOT / "build" / "m.css"
 
 DOXYFILE = "Doxyfile"
 
-PROJECT_NAME = "KiCad Unstable API"
-PROJECT_BRIEF = "Plugin developer documentation"
 MAIN_PROJECT_URL = "https://github.com/Uhrendoktor/kicad-unstable-api"
 
 STYLESHEETS = [
