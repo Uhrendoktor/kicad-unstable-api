@@ -674,6 +674,7 @@ typedef struct KUA_CoreApi
 typedef struct KUA_DispatchApi
 {
     /**
+     * @var KUA_DispatchApi::post_to_gui
      * @brief Queue deferred extension work for the editor GUI thread.
      * @details The host schedules the callback through the wxWidgets event loop; it is not invoked inline by this
      * operation. A return value of 1 confirms that the callback was queued, not that it has completed. The host does
@@ -685,7 +686,8 @@ typedef struct KUA_DispatchApi
      * alive until the callback runs or shutdown has made further delivery impossible.
      * @return Returns 1 when the callback is queued; returns 0 when callback is NULL, wxTheApp is unavailable, or GUI
      * callback dispatch has been disabled during shutdown. This entry does not return -1.
-     * @example examples/c/gui-dispatch/gui_dispatch.c
+     *      * @see examples/c/gui-dispatch/gui_dispatch.c
+@example examples/c/gui-dispatch/gui_dispatch.c
      */
     int32_t (*post_to_gui)(KUA_GuiCallback callback, void* user_data);
 } KUA_DispatchApi;
@@ -699,6 +701,7 @@ typedef struct KUA_DispatchApi
 typedef struct KUA_EditorApi
 {
     /**
+     * @var KUA_EditorApi::ui_document_get_path
      * @brief Return required UTF-8 path length and copy a truncated active-document path when a buffer is supplied.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -708,19 +711,23 @@ typedef struct KUA_EditorApi
      * writes a C string.
      * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
      * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-     * @example examples/c/schematic-sheet-paths/sheet_paths.c
+     *      * @see examples/c/schematic-sheet-paths/sheet_paths.c
+@example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_document_get_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_EditorApi::ui_document_is_modified
      * @brief Query the active editor document's modified state.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the document has unsaved changes, `0` when it is clean, and `-1` when the editor
      * frame/screen cannot be resolved or the call is made from the wrong thread.
-     * @example examples/c/schematic-sheet-paths/sheet_paths.c
+     *      * @see examples/c/schematic-sheet-paths/sheet_paths.c
+@example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_document_is_modified)(uint64_t editor_frame);
     /**
+     * @var KUA_EditorApi::ui_schematic_get_current_sheet_path
      * @brief Copy the unique active schematic sheet-instance path to a UTF-8 buffer.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -731,10 +738,12 @@ typedef struct KUA_EditorApi
      * @return Returns the required UTF-8 byte length excluding the terminating NUL; a null buffer with zero capacity is
      * a valid length query. Returns `-1` for an invalid buffer/capacity or editor handle, a non-schematic editor, an
      * empty/ambiguous sheet-instance path, or a calling-thread violation.
-     * @example examples/c/schematic-sheet-paths/sheet_paths.c
+     *      * @see examples/c/schematic-sheet-paths/sheet_paths.c
+@example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_EditorApi::ui_board_get_item_counts
      * @brief Copy the native PCB board's footprint, track-item, drawing and zone counts.
      * @details This operation applies only to PCB Editor; Eeschema returns -1. The four counts are copied from the
      * board's native collections and are written only after the board is resolved successfully. Output pointers must
@@ -747,11 +756,13 @@ typedef struct KUA_EditorApi
      * @return Returns 1 after writing all four 64-bit counts. Returns -1 for a null or aliased output pointer, an
      * invalid/stale editor frame, an unavailable board, Eeschema, or a call off the GUI thread. All outputs remain
      * unchanged on failure.
-     * @example examples/c/capability_extension.c
+     *      * @see examples/c/capability_extension.c
+@example examples/c/capability_extension.c
      */
     int32_t (*ui_board_get_item_counts)(uint64_t editor_frame, uint64_t* footprint_count, uint64_t* track_item_count,
                                         uint64_t* drawing_count, uint64_t* zone_count);
     /**
+     * @var KUA_EditorApi::ui_selection_get_count
      * @brief Return the number of items in the active native selection.
      * @details Reads the current selection size for the supplied primary editor frame. This query does not expose an
      * item index and does not change selection membership, hover state, the editor view, or document-modified state.
@@ -759,10 +770,12 @@ typedef struct KUA_EditorApi
      * @return Returns the number of items currently selected, including zero when the selection is empty. Returns -1
      * when the frame, active document identity, or selection context cannot be resolved, when the count exceeds the
      * supported 32-bit result range, or when called off the GUI thread.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_selection_get_count)(uint64_t editor_frame);
     /**
+     * @var KUA_EditorApi::ui_selection_get_item_identity
      * @brief Copy the selected item's UUID/class, root document UUID and unambiguous Eeschema sheet path.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -787,7 +800,8 @@ typedef struct KUA_EditorApi
      * @return Returns `1` after populating the requested item-identity outputs; returns `-1` for invalid output
      * buffers/capacities, editor or selection handles, an invalid item index, or a missing/ambiguous schematic
      * sheet-instance path. This member does not use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_selection_get_item_identity)(uint64_t editor_frame, uint32_t index, char* item_uuid,
                                               uint32_t item_uuid_capacity, char* item_class,
@@ -795,6 +809,7 @@ typedef struct KUA_EditorApi
                                               uint32_t document_uuid_capacity, char* sheet_path,
                                               uint32_t sheet_path_capacity);
     /**
+     * @var KUA_EditorApi::ui_selection_observe
      * @brief Subscribe to coalesced native selection-snapshot changes for one editor frame.
      * @details While at least one observer is active, the host samples selected item UUID/pointer identities and
      * KiCad's primary (last-added) selected item every 100 ms on the GUI thread. It emits KUA_UI_SELECTION_CHANGED when
@@ -813,18 +828,22 @@ typedef struct KUA_EditorApi
      * frame close and destruction also revoke the token.
      * @return Nonzero observer token on success; returns 0 for a null callback, invalid frame, timer-start failure,
      * or a call off the GUI thread.
-     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     *      * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
+@example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     uint64_t (*ui_selection_observe)(uint64_t editor_frame, KUA_UiSelectionEventCallback callback, void* user_data);
     /**
+     * @var KUA_EditorApi::ui_selection_unobserve
      * @brief Remove a native selection observer token.
      * @param observer_token Live token returned by ui_selection_observe().
      * @return Returns 1 when the observer is removed; returns -1 for an unknown/stale token or a call off the GUI
      * thread. It never returns 0.
-     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     *      * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
+@example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     int32_t (*ui_selection_unobserve)(uint64_t observer_token);
     /**
+     * @var KUA_EditorApi::ui_document_get_identity
      * @brief Return the root UUID of the active editor document, independent of selection.
      * @details Eeschema returns the root schematic screen UUID (the first UUID of a non-root sheet instance); PCB
      * Editor returns the active BOARD UUID. Pair this value with the supplied editor-frame handle to distinguish the
@@ -838,10 +857,12 @@ typedef struct KUA_EditorApi
      * @return Returns the required UTF-8 byte length excluding NUL; a null buffer with zero capacity is a valid length
      * query, and a supplied buffer is NUL-terminated and truncated to capacity minus one. Returns -1 for an invalid
      * frame, unavailable document UUID, a null buffer with nonzero capacity, or a calling-thread violation.
-     * @example examples/c/schematic-sheet-paths/sheet_paths.c
+     *      * @see examples/c/schematic-sheet-paths/sheet_paths.c
+@example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_document_get_identity)(uint64_t editor_frame, char* document_uuid, uint32_t capacity);
     /**
+     * @var KUA_EditorApi::ui_selection_get_item_bounds
      * @brief Copy the native bounding box of one selected item in world-space internal units (IU).
      * @details The item is resolved from the current native selection at the supplied zero-based index. No EDA_ITEM
      * pointer or KiCad geometry object crosses the C ABI. If the item's GetBoundingBox() is uninitialized,
@@ -859,11 +880,13 @@ typedef struct KUA_EditorApi
      * coordinates; items without an initialized native bounding box receive has_bounds=0 and zero coordinates.
      * Returns -1 for invalid arguments, editor/selection handles, an invalid index/item, overlapping output storage,
      * or a calling-thread violation. No output is modified on failure.
-     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     *      * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
+@example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     int32_t (*ui_selection_get_item_bounds)(uint64_t editor_frame, uint32_t index, int32_t* has_bounds, double* left,
                                             double* top, double* right, double* bottom);
     /**
+     * @var KUA_EditorApi::ui_selection_set_item_selected
      * @brief Set one native item's selected state using its document-scoped UUID.
      * @details The document UUID must match the root schematic/board identity. Eeschema also requires the full,
      * unambiguous sheet-instance path, and the item must belong to the currently displayed sheet; PCB Editor
@@ -880,11 +903,13 @@ typedef struct KUA_EditorApi
      * @return Returns 1 when the item has the requested selection state, 0 when a well-formed UUID is not found,
      * and -1 for a mismatched document, invalid/foreign sheet path, invalid UUID/selected value/handle, unavailable
      * editor view, or a calling-thread violation.
-     * @example examples/cpp/selection-window-api/selection_window_api.cpp
+     *      * @see examples/cpp/selection-window-api/selection_window_api.cpp
+@example examples/cpp/selection-window-api/selection_window_api.cpp
      */
     int32_t (*ui_selection_set_item_selected)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                               const char* item_uuid, int32_t selected);
     /**
+     * @var KUA_EditorApi::ui_selection_clear
      * @brief Clear the active native selection for one document and sheet context.
      * @details The document UUID must match the root schematic/board identity. Eeschema requires the full active
      * sheet-instance path; PCB Editor requires an empty sheet_path. The host clears selected flags, selection-group
@@ -897,10 +922,12 @@ typedef struct KUA_EditorApi
      * @param sheet_path Full KIID path for the active Eeschema sheet instance; pass an empty string in PCB Editor.
      * @return Returns 1 after clearing the active selection (including when already empty), and -1 for a mismatched
      * document, invalid/foreign sheet path/handle, unavailable editor view, or a calling-thread violation.
-     * @example examples/cpp/selection-window-api/selection_window_api.cpp
+     *      * @see examples/cpp/selection-window-api/selection_window_api.cpp
+@example examples/cpp/selection-window-api/selection_window_api.cpp
      */
     int32_t (*ui_selection_clear)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path);
     /**
+     * @var KUA_EditorApi::ui_symbol_editor_open
      * @brief Open or activate the native Symbol Editor owned by a primary Eeschema frame.
      * @details Resolves the owning frame's KIWAY internally and uses KiCad's native player
      * creation/reuse path. The returned opaque root handle is stable for that live Symbol
@@ -912,10 +939,12 @@ typedef struct KUA_EditorApi
      * the supplied live primary Eeschema frame; repeated calls in that project return the
      * same handle. Returns 0 for PCB Editor, invalid/stale/non-root Eeschema handles,
      * unavailable KIWAY/player or a call off the GUI thread.
-     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     *      * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+@example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     uint64_t (*ui_symbol_editor_open)(uint64_t eeschema_frame);
     /**
+     * @var KUA_EditorApi::ui_document_focus_item
      * @brief Focus a native item by UUID within its owning document and active sheet context.
      * @details Resolves the item from the live board or active schematic screen, obtains its native bounding box,
      * and fits that world-space rectangle into the primary editor's GAL viewport. Eeschema requires the exact full
@@ -931,11 +960,13 @@ typedef struct KUA_EditorApi
      * or the item has no usable non-degenerate bounds; returns -1 for invalid arguments/UUID/margin, a mismatched
      * document or sheet, an unavailable frame/view/canvas, or a calling-thread violation.
 
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_document_focus_item)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                       const char* item_uuid, double margin_fraction);
     /**
+     * @var KUA_EditorApi::ui_document_focus_items
      * @brief Focus multiple native items by UUID within one document and active sheet context.
      * @details Resolves every UUID from the live board or active schematic screen, unions their native bounding boxes,
      * and fits the combined world-space rectangle into the primary editor's GAL viewport. Eeschema requires the exact
@@ -956,11 +987,13 @@ typedef struct KUA_EditorApi
      * when any well-formed item UUID is not found or any item has no usable non-degenerate bounds; returns -1 for
      * invalid arguments/UUID/margin, a mismatched document or sheet, an unavailable frame/view/canvas, or a
      * calling-thread violation.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_document_focus_items)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                        const char* const* item_uuids, uint32_t item_count, double margin_fraction);
     /**
+     * @var KUA_EditorApi::ui_document_get_item_class
      * @brief Copy the native runtime class name for a UUID-resolved document item.
      * @details Resolves the item in the live board or in the native SCH_SCREEN reached by the supplied full
      * Eeschema sheet-instance path beneath the active root schematic. The requested sheet need not be the currently
@@ -980,11 +1013,13 @@ typedef struct KUA_EditorApi
      * UUID is not found on the supplied sheet path, without modifying the buffer. Returns -1 for invalid
      * arguments/UUID/buffer, a mismatched document, a malformed or non-existent sheet path beneath that root,
      * an unavailable frame, or a calling-thread violation.
-     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     *      * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
+@example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     int32_t (*ui_document_get_item_class)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                           const char* item_uuid, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_EditorApi::ui_action_get_count
      * @brief Count actions registered by the native editor KIFACE.
      * @details Uses the proxy's existing virtual KIFACE::GetActions() forwarding path. It reads only the action list
      * for the KIFACE that owns editor_frame; it does not call ACTION_MANAGER registry methods or retain action
@@ -994,10 +1029,12 @@ typedef struct KUA_EditorApi
      * @return Returns the count of actions supplied by the owning KIFACE's virtual GetActions() method (zero is
      * valid), or -1 for an invalid/stale/non-primary editor frame, an unavailable native KIFACE, or a call off the
      * GUI thread.
-     * @example examples/c/action-inventory/action_inventory.c
+     *      * @see examples/c/action-inventory/action_inventory.c
+@example examples/c/action-inventory/action_inventory.c
      */
     int32_t (*ui_action_get_count)(uint64_t editor_frame);
     /**
+     * @var KUA_EditorApi::ui_action_get_descriptor
      * @brief Copy one registered native action's inline metadata by index.
      * @details The action name and optional action-group name are copied as complete UTF-8 strings; an action without
      * a group returns an empty group string. All other metadata is copied into KUA_UiActionDescriptor. The caller
@@ -1016,12 +1053,14 @@ typedef struct KUA_EditorApi
      * current action list, or -1 for a null descriptor, null/zero-capacity/overlapping string outputs,
      * insufficient string capacity, an invalid frame/KIFACE or a call off the GUI thread. No output is modified on
      * failure.
-     * @example examples/c/action-inventory/action_inventory.c
+     *      * @see examples/c/action-inventory/action_inventory.c
+@example examples/c/action-inventory/action_inventory.c
      */
     int32_t (*ui_action_get_descriptor)(uint64_t editor_frame, uint32_t index, KUA_UiActionDescriptor* descriptor,
                                         char* action_name, uint32_t action_name_capacity, char* action_group,
                                         uint32_t action_group_capacity);
     /**
+     * @var KUA_EditorApi::ui_document_get_item_bounds
      * @brief Copy one native document item's bounding box by UUID, independent of selection.
      * @details Resolves item_uuid within the active document and the native SCH_SCREEN reached by the supplied
      * full Eeschema sheet-instance path beneath the active root schematic. The requested sheet need not be the
@@ -1049,12 +1088,14 @@ typedef struct KUA_EditorApi
      * has_bounds=0 and zero coordinates. Returns 0 when a well-formed UUID is not found, without modifying outputs.
      * Returns -1 for null/invalid arguments, malformed UUID, foreign document or sheet path, invalid frame, overlapping
      * output storage, or a calling-thread violation; no output is modified on error.
-     * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
+     *      * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
+@example examples/c/selection-identity-inspector/selection_identity_inspector.c
      */
     int32_t (*ui_document_get_item_bounds)(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                            const char* item_uuid, int32_t* has_bounds, double* left, double* top,
                                            double* right, double* bottom);
     /**
+     * @var KUA_EditorApi::ui_schematic_get_sheet_path_count
      * @brief Count the full Eeschema sheet-instance paths beneath the active root schematic.
      * @details Reconstructs the flattened path snapshot from native SCH_SCREEN/SCH_SHEET instance records. It visits
      * child sheet symbols in KiCad's SCH_SCREEN::GetSheets() X/Y/UUID order and sorts by native page-number ordering,
@@ -1067,10 +1108,12 @@ typedef struct KUA_EditorApi
      * @param count Required output pointer receiving the number of full sheet-instance paths; untouched on error.
      * @return Returns 1 and writes count on success, or -1 for null/invalid arguments, a mismatched document,
      * unavailable frame, PCB Editor, or a calling-thread violation; on -1, count is untouched.
-     * @example examples/c/schematic-sheet-paths/sheet_paths.c
+     *      * @see examples/c/schematic-sheet-paths/sheet_paths.c
+@example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_schematic_get_sheet_path_count)(uint64_t editor_frame, const char* document_uuid, uint32_t* count);
     /**
+     * @var KUA_EditorApi::ui_schematic_get_sheet_path_at
      * @brief Copy one Eeschema sheet-instance path by its zero-based snapshot index.
      * @details Uses the same source-backed reconstruction and ordering as ui_schematic_get_sheet_path_count. A NULL
      * buffer with zero capacity is a valid required-length query. A supplied buffer is UTF-8, NUL-terminated and
@@ -1085,7 +1128,8 @@ typedef struct KUA_EditorApi
      * @return Returns the required UTF-8 byte length excluding NUL, 0 for an out-of-range index without modifying
      * the buffer, or -1 for null/invalid arguments, a mismatched document, unavailable frame, PCB Editor, or a
      * calling-thread violation.
-     * @example examples/c/schematic-sheet-paths/sheet_paths.c
+     *      * @see examples/c/schematic-sheet-paths/sheet_paths.c
+@example examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_schematic_get_sheet_path_at)(uint64_t editor_frame, const char* document_uuid, uint32_t index,
                                               char* buffer, uint32_t capacity);
@@ -1100,6 +1144,7 @@ typedef struct KUA_EditorApi
 typedef struct KUA_WindowsApi
 {
     /**
+     * @var KUA_WindowsApi::ui_window_get_native_window
      * @brief Obtain a borrowed native wxWindow for C++ UI integration.
      * @details This is the only native-object accessor in the C++ interop
      * surface. C++ extensions may obtain the wxWidgets object represented by
@@ -1110,10 +1155,12 @@ typedef struct KUA_WindowsApi
      * @param window_handle Live KUA window handle belonging to this editor.
      * @return Borrowed wxWindow pointer, or NULL for an invalid/stale handle
      * or a call from the wrong thread.
-     * @example examples/cpp/wx_panel_extension.cpp
+     *      * @see examples/cpp/wx_panel_extension.cpp
+@example examples/cpp/wx_panel_extension.cpp
      */
     void* (*ui_window_get_native_window)(uint64_t window_handle);
     /**
+     * @var KUA_WindowsApi::ui_window_get_handle
      * @brief Convert a borrowed wxWindow pointer to an editor-scoped KUA handle.
      * @details This pointer-taking helper is intended for C++ extensions that
      * create or discover native wxWidgets windows directly. The pointer must
@@ -1125,10 +1172,12 @@ typedef struct KUA_WindowsApi
      * KUA.
      * @return Nonzero opaque handle on success; zero for an unknown/foreign
      * window, a stale pointer, or a call from the wrong thread.
-     * @example examples/cpp/selection-window-api/selection_window_api.cpp
+     *      * @see examples/cpp/selection-window-api/selection_window_api.cpp
+@example examples/cpp/selection-window-api/selection_window_api.cpp
      */
     uint64_t (*ui_window_get_handle)(void* borrowed_native_window);
     /**
+     * @var KUA_WindowsApi::ui_window_create
      * @brief Create a supported native child window/control under an existing KUA window.
      * @param parent Live KUA window handle for the native parent; the new handle inherits its editor scope.
      * @param kind One of the supported values from the `KUA_UiWindowKind` enum: `KUA_UI_WINDOW_PANEL`,
@@ -1147,25 +1196,30 @@ typedef struct KUA_WindowsApi
      */
     uint64_t (*ui_window_create)(uint64_t parent, uint32_t kind, int32_t id, const char* text, int32_t style);
     /**
+     * @var KUA_WindowsApi::ui_window_destroy
      * @brief Request native destruction and invalidate KUA handles for the destroyed window tree.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the native operation succeeds, `0` when wxWindow::Destroy() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_destroy)(uint64_t window);
     /**
+     * @var KUA_WindowsApi::ui_window_show
      * @brief Show or hide the referenced window.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param show Zero hides the window; any nonzero value shows it. The native call receives `show != 0`.
      * @return Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no
      * visibility-state change), and `-1` when the window handle is invalid/stale.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_show)(uint64_t window, int32_t show);
     /**
+     * @var KUA_WindowsApi::ui_window_get_children
      * @brief Enumerate current child windows; returns the total count and writes up to capacity handles.
      * @param parent Opaque parent handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1175,10 +1229,12 @@ typedef struct KUA_WindowsApi
      * count, not a byte count.
      * @return Total number of direct child windows, while up to capacity handles are written; returns -1 for invalid
      * arguments or frame.
-     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     *      * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+@example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_window_get_children)(uint64_t parent, uint64_t* handles, uint32_t capacity);
     /**
+     * @var KUA_WindowsApi::ui_window_get_class_name
      * @brief Copy the native wxWidgets runtime class name into a bounded UTF-8 buffer.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1194,6 +1250,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_window_get_class_name)(uint64_t window, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_WindowsApi::ui_window_set_text
      * @brief Set a top-level window title or a child window label.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1201,10 +1258,12 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_set_text)(uint64_t window, const char* text);
     /**
+     * @var KUA_WindowsApi::ui_sizer_create
      * @brief Create a box or flex-grid sizer.
      * @param kind Sizer kind: `KUA_UI_SIZER_BOX` or `KUA_UI_SIZER_FLEX_GRID`; other values return handle `0`.
      * @param orientation For a box sizer, must be `wxHORIZONTAL` or `wxVERTICAL`; other values return handle `0`.
@@ -1220,11 +1279,13 @@ typedef struct KUA_WindowsApi
      * @return Returns a nonzero opaque handle when a valid sizer is created and registered; returns `0` off the GUI
      * thread, for an unknown kind, an invalid box orientation, negative flex-grid dimensions/gaps, both flex-grid
      * dimensions being zero, or registration failure.
-     * @example examples/c/sizer-layout/sizer_layout.c
+     *      * @see examples/c/sizer-layout/sizer_layout.c
+@example examples/c/sizer-layout/sizer_layout.c
      */
     uint64_t (*ui_sizer_create)(uint32_t kind, int32_t orientation,
                                 int32_t rows, int32_t cols, int32_t vgap, int32_t hgap);
     /**
+     * @var KUA_WindowsApi::ui_sizer_add
      * @brief Add a child window or sizer to a parent sizer with proportion, flags and border.
      * @param sizer Opaque sizer handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -1240,11 +1301,13 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` after attaching the child to the sizer; returns `-1` for invalid sizer/child handles,
      * unsupported child kinds, a window already in a sizer, cross-editor ownership, an already-parented/owned sizer, a
      * cycle, negative `proportion` or `border`, or a call off the GUI thread. It never returns `0`.
-     * @example examples/c/sizer-layout/sizer_layout.c
+     *      * @see examples/c/sizer-layout/sizer_layout.c
+@example examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*ui_sizer_add)(uint64_t sizer, uint64_t child, int32_t proportion,
                             int32_t flags, int32_t border);
     /**
+     * @var KUA_WindowsApi::ui_window_set_sizer
      * @brief Attach a sizer as the window's root sizer.
      * @details Replacing an existing root sizer destroys the previous native tree and invalidates any KUA handles
      * registered for that tree.
@@ -1255,19 +1318,23 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` after installing the sizer (also when it is already the window's root sizer); returns `-1`
      * for invalid handles, a sizer already parented or owned by another window, a sizer-tree cycle, or a sizer
      * containing a window outside the target window's descendant tree. It never returns `0`.
-     * @example examples/c/sizer-layout/sizer_layout.c
+     *      * @see examples/c/sizer-layout/sizer_layout.c
+@example examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*ui_window_set_sizer)(uint64_t window, uint64_t sizer);
     /**
+     * @var KUA_WindowsApi::ui_window_layout
      * @brief Run native wxWindow layout.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the native operation succeeds, `0` when wxWindow::Layout() returns false for the valid
      * window, and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/sizer-layout/sizer_layout.c
+     *      * @see examples/c/sizer-layout/sizer_layout.c
+@example examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*ui_window_layout)(uint64_t window);
     /**
+     * @var KUA_WindowsApi::ui_notebook_add_page
      * @brief Append a page window to a native wxNotebook.
      * @param notebook Live notebook handle.
      * @param page Live page-window handle belonging to the same editor frame; the page must be a direct child of the
@@ -1278,11 +1345,13 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when wxNotebook::AddPage() succeeds and `0` when it returns false; returns `-1` for
      * invalid notebook/page handles or types, different editor frames, a page that is not a direct notebook child,
      * a null label, or a call off the GUI thread.
-     * @example examples/c/notebook-pages/notebook_pages.c
+     *      * @see examples/c/notebook-pages/notebook_pages.c
+@example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_add_page)(uint64_t notebook, uint64_t page,
                                     const char* label, int32_t select);
     /**
+     * @var KUA_WindowsApi::ui_notebook_insert_page
      * @brief Insert a page window at a specific index in a native wxNotebook.
      * @param notebook Live notebook handle.
      * @param index Zero-based insertion index in the inclusive range `0..page_count`.
@@ -1294,21 +1363,25 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when wxNotebook::InsertPage() succeeds and `0` when it returns false; returns `-1` for
      * invalid notebook/page handles or types, different editor frames, an index greater than page_count, a page that
      * is not a direct notebook child, a null label, or a call off the GUI thread.
-     * @example examples/c/notebook-pages/notebook_pages.c
+     *      * @see examples/c/notebook-pages/notebook_pages.c
+@example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_insert_page)(uint64_t notebook, uint32_t index, uint64_t page,
                                        const char* label, int32_t select);
     /**
+     * @var KUA_WindowsApi::ui_notebook_remove_page
      * @brief Detach a page from a notebook without destroying its window or KUA handle.
      * @param notebook Live notebook handle.
      * @param index Zero-based index in the current range `0..page_count-1`.
      * @return Returns `1` when wxNotebook::RemovePage() succeeds and the page remains alive, and `0` when the native
      * call returns false; returns `-1` for an invalid notebook handle/type, an index outside the current page range,
      * or a call off the GUI thread.
-     * @example examples/c/notebook-pages/notebook_pages.c
+     *      * @see examples/c/notebook-pages/notebook_pages.c
+@example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_remove_page)(uint64_t notebook, uint32_t index);
     /**
+     * @var KUA_WindowsApi::ui_notebook_get_page_count
      * @brief Get the number of pages in a wxNotebook.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1319,6 +1392,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_notebook_get_page_count)(uint64_t notebook);
     /**
+     * @var KUA_WindowsApi::ui_notebook_set_selection
      * @brief Select a page by index.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1326,10 +1400,12 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/notebook-pages/notebook_pages.c
+     *      * @see examples/c/notebook-pages/notebook_pages.c
+@example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_set_selection)(uint64_t notebook, int32_t index);
     /**
+     * @var KUA_WindowsApi::ui_notebook_get_page_text
      * @brief Copy a page label into a bounded UTF-8 buffer.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1347,6 +1423,7 @@ typedef struct KUA_WindowsApi
     int32_t (*ui_notebook_get_page_text)(uint64_t notebook, uint32_t index,
                                          char* buffer, uint32_t capacity);
     /**
+     * @var KUA_WindowsApi::ui_window_get_top_level_windows
      * @brief Enumerate top-level windows associated with an editor frame; returns the total count and writes up to
      * capacity handles.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
@@ -1357,10 +1434,12 @@ typedef struct KUA_WindowsApi
      * count, not a byte count.
      * @return Total number of matching top-level windows, while up to capacity handles are written; returns -1 for
      * an invalid frame or a call off the GUI thread.
-     * @example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+     *      * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
+@example examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
      */
     int32_t (*ui_window_get_top_level_windows)(uint64_t editor_frame, uint64_t* handles, uint32_t capacity);
     /**
+     * @var KUA_WindowsApi::ui_window_observe
      * @brief Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -1369,20 +1448,24 @@ typedef struct KUA_WindowsApi
      * @param user_data Extension-owned context pointer passed unchanged to window lifecycle notifications. Keep it
      * alive until the observer is removed or its editor frame is destroyed; notifications may occur repeatedly.
      * @return Nonzero observer token on success; zero when the frame or callback is invalid.
-     * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+     *      * @see examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+@example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
      */
     uint64_t (*ui_window_observe)(uint64_t editor_frame, KUA_UiWindowEventCallback callback, void* user_data);
     /**
+     * @var KUA_WindowsApi::ui_window_unobserve
      * @brief Remove a window lifecycle observer token.
      * @param observer Opaque observer handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+     *      * @see examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+@example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
      */
     int32_t (*ui_window_unobserve)(uint64_t observer);
     /**
+     * @var KUA_WindowsApi::ui_text_ctrl_set_value
      * @brief Set the wxTextCtrl text value.
      * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
      * and belong to the same editor context as the other handles in this call.
@@ -1390,10 +1473,12 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_text_ctrl_set_value)(uint64_t text_ctrl, const char* value);
     /**
+     * @var KUA_WindowsApi::ui_text_ctrl_get_value
      * @brief Copy the current wxTextCtrl text into a bounded UTF-8 buffer.
      * @param text_ctrl Opaque text ctrl handle acquired from the corresponding KUA getter/creator; it must be live
      * and belong to the same editor context as the other handles in this call.
@@ -1408,6 +1493,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_text_ctrl_get_value)(uint64_t text_ctrl, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_WindowsApi::ui_check_box_set_value
      * @brief Set the checkbox state; any nonzero value means checked.
      * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
      * and belong to the same editor context as the other handles in this call.
@@ -1416,10 +1502,12 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_check_box_set_value)(uint64_t check_box, int32_t checked);
     /**
+     * @var KUA_WindowsApi::ui_check_box_get_value
      * @brief Read the checked state of a wxCheckBox.
      * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
      * and belong to the same editor context as the other handles in this call.
@@ -1430,26 +1518,31 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_check_box_get_value)(uint64_t check_box);
     /**
+     * @var KUA_WindowsApi::ui_choice_append
      * @brief Append a UTF-8 item to a wxChoice.
      * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param item UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when wxChoice::Append accepts the item; returns `-1` for an invalid item string, handle,
      * native type, or calling-thread violation.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_append)(uint64_t choice, const char* item);
     /**
+     * @var KUA_WindowsApi::ui_choice_clear
      * @brief Remove all items from a wxChoice.
      * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_clear)(uint64_t choice);
     /**
+     * @var KUA_WindowsApi::ui_choice_get_count
      * @brief Return the number of items in a wxChoice.
      * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1460,6 +1553,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_choice_get_count)(uint64_t choice);
     /**
+     * @var KUA_WindowsApi::ui_choice_set_selection
      * @brief Select an item by index; -1 (wxNOT_FOUND) clears the selection.
      * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1467,10 +1561,12 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_choice_set_selection)(uint64_t choice, int32_t selection);
     /**
+     * @var KUA_WindowsApi::ui_choice_get_selection
      * @brief Get the zero-based selected item index in a wxChoice.
      * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1481,6 +1577,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_choice_get_selection)(uint64_t choice);
     /**
+     * @var KUA_WindowsApi::ui_choice_get_string_selection
      * @brief Copy the selected item text to a bounded UTF-8 buffer; an empty selection copies an empty string.
      * @param choice Opaque choice handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1497,6 +1594,7 @@ typedef struct KUA_WindowsApi
     int32_t (*ui_choice_get_string_selection)(uint64_t choice,
                                               char* buffer, uint32_t capacity);
     /**
+     * @var KUA_WindowsApi::ui_window_enable
      * @brief Enable or disable the native wxWindow.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1505,30 +1603,36 @@ typedef struct KUA_WindowsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_enable)(uint64_t window, int32_t enabled);
     /**
+     * @var KUA_WindowsApi::ui_window_raise
      * @brief Raise the native wxWindow above sibling windows.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_raise)(uint64_t window);
     /**
+     * @var KUA_WindowsApi::ui_window_set_focus
      * @brief Set native keyboard focus to the wxWindow.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/window-controls/window_controls.c
+     *      * @see examples/c/window-controls/window_controls.c
+@example examples/c/window-controls/window_controls.c
      */
     int32_t (*ui_window_set_focus)(uint64_t window);
     /**
+     * @var KUA_WindowsApi::ui_window_set_size
      * @brief Set the native wxWindow size in pixels; negative dimensions are rejected.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1542,6 +1646,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_window_set_size)(uint64_t window, int32_t width, int32_t height);
     /**
+     * @var KUA_WindowsApi::ui_window_get_size
      * @brief Read the native wxWindow size in pixels into two required output pointers.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1554,6 +1659,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_window_get_size)(uint64_t window, int32_t* width, int32_t* height);
     /**
+     * @var KUA_WindowsApi::ui_window_set_position
      * @brief Move the native wxWindow to the supplied position in its parent's coordinate system.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1567,6 +1673,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_window_set_position)(uint64_t window, int32_t x, int32_t y);
     /**
+     * @var KUA_WindowsApi::ui_window_get_position
      * @brief Read the native wxWindow position in its parent's coordinate system into two required output pointers.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1579,16 +1686,19 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_window_get_position)(uint64_t window, int32_t* x, int32_t* y);
     /**
+     * @var KUA_WindowsApi::ui_notebook_get_page
      * @brief Return a borrowed opaque handle for a page window by index.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/notebook-pages/notebook_pages.c
+     *      * @see examples/c/notebook-pages/notebook_pages.c
+@example examples/c/notebook-pages/notebook_pages.c
      */
     uint64_t (*ui_notebook_get_page)(uint64_t notebook, uint32_t index);
     /**
+     * @var KUA_WindowsApi::ui_notebook_get_selection
      * @brief Get the currently selected zero-based notebook page.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1599,6 +1709,7 @@ typedef struct KUA_WindowsApi
      */
     int32_t (*ui_notebook_get_selection)(uint64_t notebook);
     /**
+     * @var KUA_WindowsApi::ui_notebook_set_page_text
      * @brief Change a page label.
      * @param notebook Opaque notebook handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1606,17 +1717,20 @@ typedef struct KUA_WindowsApi
      * @param text UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxNotebook::SetPageText() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/notebook-pages/notebook_pages.c
+     *      * @see examples/c/notebook-pages/notebook_pages.c
+@example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_set_page_text)(uint64_t notebook, uint32_t index, const char* text);
     /**
+     * @var KUA_WindowsApi::ui_notebook_delete_page
      * @brief Delete a page from a notebook and destroy its native window.
      * @param notebook Live notebook handle.
      * @param index Zero-based index in the current range `0..page_count-1`.
      * @return Returns `1` when wxNotebook::DeletePage() succeeds and the page's window-destroy hook invalidates its
      * KUA handles, and `0` when the native call returns false; returns `-1` for an invalid notebook handle/type, an
      * index outside the current page range, or a call off the GUI thread.
-     * @example examples/c/notebook-pages/notebook_pages.c
+     *      * @see examples/c/notebook-pages/notebook_pages.c
+@example examples/c/notebook-pages/notebook_pages.c
      */
     int32_t (*ui_notebook_delete_page)(uint64_t notebook, uint32_t index);
 } KUA_WindowsApi;
@@ -1630,24 +1744,29 @@ typedef struct KUA_WindowsApi
 typedef struct KUA_MenusApi
 {
     /**
+     * @var KUA_MenusApi::ui_menu_bar_get
      * @brief Return the editor's native menu-bar handle.
      * @param frame Opaque frame handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     uint64_t (*ui_menu_bar_get)(uint64_t frame);
     /**
+     * @var KUA_MenusApi::ui_menu_create
      * @brief Create a detached KUA-owned wxMenu.
      * @param frame Opaque frame handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     uint64_t (*ui_menu_create)(uint64_t frame);
     /**
+     * @var KUA_MenusApi::ui_menu_append
      * @brief Append a normal, check or radio menu item.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
@@ -1659,10 +1778,12 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_append)(uint64_t menu, int32_t id, const char* label, const char* help, uint32_t kind);
     /**
+     * @var KUA_MenusApi::ui_menu_delete
      * @brief Delete a menu item by command ID; submenu handles are detached back to the caller when supported.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
@@ -1671,10 +1792,12 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_delete)(uint64_t menu, int32_t id);
     /**
+     * @var KUA_MenusApi::ui_menu_bar_append
      * @brief Append a detached menu to a menu bar and transfer ownership to the bar.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1683,10 +1806,12 @@ typedef struct KUA_MenusApi
      * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenuBar::Append() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_bar_append)(uint64_t menu_bar, uint64_t menu, const char* title);
     /**
+     * @var KUA_MenusApi::ui_menu_bar_remove
      * @brief Detach a menu from a menu bar and return its handle to caller ownership.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1694,10 +1819,12 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the native operation succeeds, `0` when wxMenuBar::Remove(index) returns no detached
      * wxMenu (for example, the index is not populated), and `-1` for invalid arguments, handles, indices, native object
      * types, or calling-thread violations.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_bar_remove)(uint64_t menu_bar, uint32_t index);
     /**
+     * @var KUA_MenusApi::ui_menu_bind
      * @brief Bind a command ID to a callback and return an unbind token.
      * @param frame Opaque frame handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -1708,39 +1835,47 @@ typedef struct KUA_MenusApi
      * @param user_data Extension-owned context pointer passed unchanged to each menu-command callback. Keep it alive
      * until the binding is unbound or its owning editor frame is destroyed; the callback may run more than once.
      * @return Nonzero binding token on success; zero when the frame, command binding or callback is invalid.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     uint64_t (*ui_menu_bind)(uint64_t frame, int32_t id, KUA_GuiCallback callback, void* user_data);
     /**
+     * @var KUA_MenusApi::ui_menu_unbind
      * @brief Remove a menu command callback binding.
      * @param binding Opaque binding handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_unbind)(uint64_t binding);
     /**
+     * @var KUA_MenusApi::ui_menu_bar_get_menu_count
      * @brief Return the number of menus in a menu bar.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
      * represented.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_bar_get_menu_count)(uint64_t menu_bar);
     /**
+     * @var KUA_MenusApi::ui_menu_bar_get_menu
      * @brief Return the menu handle at a menu-bar index.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     uint64_t (*ui_menu_bar_get_menu)(uint64_t menu_bar, uint32_t index);
     /**
+     * @var KUA_MenusApi::ui_menu_bar_insert
      * @brief Insert a detached menu into a menu bar and transfer ownership to the bar.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1750,10 +1885,12 @@ typedef struct KUA_MenusApi
      * @param title UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenuBar::Insert() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_bar_insert)(uint64_t menu_bar, uint32_t index, uint64_t menu, const char* title);
     /**
+     * @var KUA_MenusApi::ui_menu_bar_set_label
      * @brief Change a menu title by index.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1762,11 +1899,13 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_bar_set_label)(uint64_t menu_bar, uint32_t index,
                                      const char* title);
     /**
+     * @var KUA_MenusApi::ui_menu_bar_get_label
      * @brief Copy a menu title into a bounded UTF-8 buffer.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1778,20 +1917,24 @@ typedef struct KUA_MenusApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_bar_get_label)(uint64_t menu_bar, uint32_t index,
                                      char* buffer, uint32_t capacity);
     /**
+     * @var KUA_MenusApi::ui_menu_get_item_count
      * @brief Return the number of items in a menu.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @return The number of menu items, including separators; returns -1 for an invalid, stale or unowned menu handle,
      * a count overflow, or a call off the GUI thread.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_get_item_count)(uint64_t menu);
     /**
+     * @var KUA_MenusApi::ui_menu_insert
      * @brief Insert a normal, check or radio item at an index.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
@@ -1803,30 +1946,36 @@ typedef struct KUA_MenusApi
      * KUA_UiSizerKind).
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Insert() returns false, and `-1` for
      * invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_insert)(uint64_t menu, uint32_t index, int32_t id,
                               const char* label, const char* help, uint32_t kind);
     /**
+     * @var KUA_MenusApi::ui_menu_append_separator
      * @brief Append a separator.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::AppendSeparator() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_append_separator)(uint64_t menu);
     /**
+     * @var KUA_MenusApi::ui_menu_insert_separator
      * @brief Insert a separator at an index.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::InsertSeparator() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_insert_separator)(uint64_t menu, uint32_t index);
     /**
+     * @var KUA_MenusApi::ui_menu_enable
      * @brief Enable or disable an item by command ID.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
@@ -1837,10 +1986,12 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_enable)(uint64_t menu, int32_t id, int32_t enabled);
     /**
+     * @var KUA_MenusApi::ui_menu_check
      * @brief Set the checked state of a checkable item.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
@@ -1850,20 +2001,24 @@ typedef struct KUA_MenusApi
      * and be checkable; the native call receives `checked != 0`.
      * @return Returns `1` when the item's checked state matches the requested value after the call, `0` when it does
      * not, and `-1` for an invalid menu, missing/non-checkable item, or calling-thread violation.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_check)(uint64_t menu, int32_t id, int32_t checked);
     /**
+     * @var KUA_MenusApi::ui_menu_is_enabled
      * @brief Query whether a menu item is enabled.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Command ID of an existing item resolved by this menu's native lookup; returns `-1` if no item matches.
      * @return Returns `1` when the item is enabled, `0` when it is disabled, and `-1` when the menu handle is invalid,
      * the item ID is absent, or the call is made from the wrong thread.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_is_enabled)(uint64_t menu, int32_t id);
     /**
+     * @var KUA_MenusApi::ui_menu_is_checked
      * @brief Query whether a checkable menu item is checked.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
@@ -1871,10 +2026,12 @@ typedef struct KUA_MenusApi
      * if absent or not checkable.
      * @return Returns `1` when checked, `0` when unchecked, and `-1` when the menu/item is invalid or the item is not
      * checkable.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_is_checked)(uint64_t menu, int32_t id);
     /**
+     * @var KUA_MenusApi::ui_menu_set_label
      * @brief Change an item's label by command ID.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
@@ -1884,10 +2041,12 @@ typedef struct KUA_MenusApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_set_label)(uint64_t menu, int32_t id, const char* label);
     /**
+     * @var KUA_MenusApi::ui_menu_get_label
      * @brief Copy an item's label into a bounded UTF-8 buffer.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
@@ -1900,21 +2059,25 @@ typedef struct KUA_MenusApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_get_label)(uint64_t menu, int32_t id,
                                  char* buffer, uint32_t capacity);
     /**
+     * @var KUA_MenusApi::ui_menu_destroy
      * @brief Destroy a KUA-owned detached menu; attached or borrowed menus are rejected.
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_destroy)(uint64_t menu);
     /**
+     * @var KUA_MenusApi::ui_menu_append_submenu
      * @brief Attach a detached submenu to a parent menu and transfer ownership.
      * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
      * on success.
@@ -1925,11 +2088,13 @@ typedef struct KUA_MenusApi
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Append(submenu) returns false, and `-1`
      * for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_append_submenu)(uint64_t parent_menu, uint64_t submenu, int32_t id, const char* label,
                                       const char* help);
     /**
+     * @var KUA_MenusApi::ui_menu_insert_submenu
      * @brief Insert a detached submenu at an index and transfer ownership.
      * @param parent_menu Opaque handle to the parent menu in the same editor; submenu ownership transfers to this menu
      * on success.
@@ -1941,11 +2106,13 @@ typedef struct KUA_MenusApi
      * @param help UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` when the native operation succeeds, `0` when wxMenu::Insert(submenu) returns false, and `-1`
      * for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_insert_submenu)(uint64_t parent_menu, uint32_t index, uint64_t submenu, int32_t id,
                                       const char* label, const char* help);
     /**
+     * @var KUA_MenusApi::ui_menu_bar_replace
      * @brief Replace a menu at an index and return the displaced menu as a detached KUA-owned handle.
      * @param menu_bar Opaque menu bar handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -1957,11 +2124,13 @@ typedef struct KUA_MenusApi
      * replacement.
      * @return 1 on success; 0 when wxMenuBar::Replace cannot return the displaced menu; -1 for invalid handles, index,
      * output pointer or calling thread.
-     * @example examples/c/menu-popup-replace/menu_popup_replace.c
+     *      * @see examples/c/menu-popup-replace/menu_popup_replace.c
+@example examples/c/menu-popup-replace/menu_popup_replace.c
      */
     int32_t (*ui_menu_bar_replace)(uint64_t menu_bar, uint32_t index, uint64_t menu, const char* title,
                                    uint64_t* replaced_menu);
     /**
+     * @var KUA_MenusApi::ui_menu_get_item_details
      * @brief Copy metadata for a menu item selected by zero-based position.
      * @details The label is returned without mnemonic markers; help is the native wxMenuItem help text.
      * The kind output is KUA_UI_MENU_NORMAL, KUA_UI_MENU_CHECK, KUA_UI_MENU_RADIO or
@@ -1982,12 +2151,14 @@ typedef struct KUA_MenusApi
      * @return Returns 1 after copying item ID, kind, enabled/checked state, submenu presence, label and help text;
      * returns -1 for a stale/foreign menu, invalid item index, null or overlapping output storage, undersized string
      * buffers, or a call off the GUI thread. No output is modified on failure.
-     * @example examples/c/selection-framing/selection_framing.c
+     *      * @see examples/c/selection-framing/selection_framing.c
+@example examples/c/selection-framing/selection_framing.c
      */
     int32_t (*ui_menu_get_item_details)(uint64_t menu, uint32_t index, int32_t* item_id, uint32_t* kind,
                                         int32_t* enabled, int32_t* checked, int32_t* has_submenu, char* label,
                                         uint32_t label_capacity, char* help, uint32_t help_capacity);
     /**
+     * @var KUA_MenusApi::ui_menu_popup
      * @brief Display a KUA-owned detached menu as a native popup on an editor window.
      * @details The menu remains KUA-owned and detached after the popup closes. Menu command events continue through
      * the normal wxWidgets command-event path and can be handled with ui_menu_bind on the owning editor frame.
@@ -2005,7 +2176,8 @@ typedef struct KUA_MenusApi
      * @return Returns 1 when wxWindow::PopupMenu displays the menu, 0 when the native call declines to display it,
      * and -1 for invalid/cross-editor handles, a borrowed/attached/submenu menu, a reentrant popup, or a call off the
      * GUI thread.
-     * @example examples/c/menu-popup-replace/menu_popup_replace.c
+     *      * @see examples/c/menu-popup-replace/menu_popup_replace.c
+@example examples/c/menu-popup-replace/menu_popup_replace.c
      */
     int32_t (*ui_menu_popup)(uint64_t window, uint64_t menu, int32_t x, int32_t y);
 } KUA_MenusApi;
@@ -2019,15 +2191,18 @@ typedef struct KUA_MenusApi
 typedef struct KUA_DockingApi
 {
     /**
+     * @var KUA_DockingApi::ui_aui_get_manager
      * @brief Return a borrowed AUI manager handle for the managed window.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     uint64_t (*ui_aui_get_manager)(uint64_t window);
     /**
+     * @var KUA_DockingApi::ui_aui_add_pane
      * @brief Add an existing window as a pane using a size-versioned options struct.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2036,10 +2211,12 @@ typedef struct KUA_DockingApi
      * @param options Required input KUA_AuiPaneOptions structure; pass a fully initialized KUA_AuiPaneOptions value.
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::AddPane() returns false, and `-1`
      * for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_add_pane)(uint64_t manager, uint64_t window, const KUA_AuiPaneOptions* options);
     /**
+     * @var KUA_DockingApi::ui_aui_detach_pane
      * @brief Detach a pane from the AUI manager.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2047,20 +2224,24 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::DetachPane() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_detach_pane)(uint64_t manager, uint64_t window);
     /**
+     * @var KUA_DockingApi::ui_aui_update
      * @brief Apply pending AUI layout changes.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_update)(uint64_t manager);
     /**
+     * @var KUA_DockingApi::ui_aui_get_pane_state
      * @brief Copy the basic pane state into a size-versioned value struct.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2070,10 +2251,12 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has
      * no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread
      * violation.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_get_pane_state)(uint64_t manager, uint64_t window, KUA_AuiPaneState* state);
     /**
+     * @var KUA_DockingApi::ui_aui_insert_pane
      * @brief Insert a window relative to another pane at pane/row/dock level.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2084,11 +2267,13 @@ typedef struct KUA_DockingApi
      * @param insert_level Insertion mode from KUA_AuiInsertLevel (pane, row or dock).
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::InsertPane() returns false, and
      * `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_insert_pane)(uint64_t manager, uint64_t window,
                                   uint64_t insert_location_window, uint32_t insert_level);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_show
      * @brief Show or hide a pane.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2099,10 +2284,12 @@ typedef struct KUA_DockingApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_show)(uint64_t manager, uint64_t window, int32_t shown);
     /**
+     * @var KUA_DockingApi::ui_aui_save_perspective
      * @brief Return required UTF-8 byte length and copy the serialized manager perspective when a buffer is supplied.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2112,10 +2299,12 @@ typedef struct KUA_DockingApi
      * writes a C string.
      * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
      * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_save_perspective)(uint64_t manager, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_DockingApi::ui_aui_load_perspective
      * @brief Load a serialized manager perspective and optionally call Update.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2124,30 +2313,36 @@ typedef struct KUA_DockingApi
      * `wxAuiManager::LoadPerspective`.
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::LoadPerspective() returns false,
      * and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_load_perspective)(uint64_t manager,
                                        const char* perspective, int32_t update);
     /**
+     * @var KUA_DockingApi::ui_aui_get_pane_count
      * @brief Return the number of panes currently managed by this AUI manager.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
      * represented.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_get_pane_count)(uint64_t manager);
     /**
+     * @var KUA_DockingApi::ui_aui_get_pane_window
      * @brief Return a borrowed window handle for a pane by current manager index.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param index Zero-based index into the current native collection; validity depends on its current item count.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     uint64_t (*ui_aui_get_pane_window)(uint64_t manager, uint32_t index);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_get_details
      * @brief Copy extended pane sizing, floating geometry and button/flag state.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2157,10 +2352,12 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after copying the pane snapshot into the caller's struct, `0` when the valid AUI manager has
      * no managed pane with that name, and `-1` for an invalid struct size, manager/window handle, or calling-thread
      * violation.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_get_details)(uint64_t manager, uint64_t window, KUA_AuiPaneDetails* details);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_get_caption
      * @brief Return required UTF-8 byte length and copy a truncated caption when a buffer is supplied.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2172,10 +2369,12 @@ typedef struct KUA_DockingApi
      * writes a C string.
      * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
      * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_get_caption)(uint64_t manager, uint64_t window, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_set_caption
      * @brief Set a pane caption.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2185,10 +2384,12 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after changing the caption, `0` when the manager has no pane for the supplied window handle,
      * and `-1` for a null caption, caption longer than 4096 bytes, invalid manager/window handle, or GUI-thread
      * violation.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_set_caption)(uint64_t manager, uint64_t window, const char* caption);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_set_sizes
      * @brief Set best/minimum/maximum size pairs; (-1,-1) means native default size.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2209,11 +2410,13 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after applying best/minimum/maximum sizes, `0` when the manager has no pane for the supplied
      * window handle, and `-1` unless each size pair is `(-1,-1)` or non-negative and the minimum does not exceed the
      * maximum.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_set_sizes)(uint64_t manager, uint64_t window, int32_t best_width, int32_t best_height,
                                      int32_t min_width, int32_t min_height, int32_t max_width, int32_t max_height);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_set_floating_geometry
      * @brief Set floating screen position and size.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2226,11 +2429,13 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after applying floating geometry, `0` when the manager has no pane for the supplied window
      * handle, and `-1` unless width/height are both `(-1,-1)` or both non-negative, or when the manager/window handle
      * is invalid.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_set_floating_geometry)(uint64_t manager, uint64_t window, int32_t x, int32_t y, int32_t width,
                                                  int32_t height);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_set_flags
      * @brief Apply selected pane flags from a mask/value pair.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2241,10 +2446,12 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after applying the selected pane flags, `0` when the manager has no pane for the supplied
      * window handle, and `-1` when the flag mask contains unknown bits, values contain bits outside the mask, or the
      * manager/window handle is invalid.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_set_flags)(uint64_t manager, uint64_t window, uint32_t flag_mask, uint32_t flag_values);
     /**
+     * @var KUA_DockingApi::ui_aui_save_pane_info
      * @brief Return required UTF-8 byte length and copy one pane's serialized state.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2256,10 +2463,12 @@ typedef struct KUA_DockingApi
      * writes a C string.
      * @return Required UTF-8 byte count excluding the terminating NUL; a supplied buffer receives a NUL-terminated
      * prefix when capacity is nonzero. Returns -1 for invalid arguments or handles.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_save_pane_info)(uint64_t manager, uint64_t window, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_DockingApi::ui_aui_load_pane_info
      * @brief Load serialized state for one pane while preserving its live window pointer.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2269,10 +2478,12 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after validating and applying the pane snapshot, `0` when the valid manager has no pane for
      * the supplied window handle, and `-1` for null/empty/over-16-KiB or structurally incomplete serialized data,
      * invalid manager/window handles, a mismatched native pane/window, an invalid candidate, or a pane-name collision.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_load_pane_info)(uint64_t manager, uint64_t window, const char* serialized_info);
     /**
+     * @var KUA_DockingApi::ui_aui_maximize_pane
      * @brief Maximize a pane and apply the manager update.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2280,10 +2491,12 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Returns `1` after maximizing the managed pane and updating the manager, `0` when the valid manager has no
      * pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_maximize_pane)(uint64_t manager, uint64_t window);
     /**
+     * @var KUA_DockingApi::ui_aui_restore_pane
      * @brief Restore one pane from its maximized state.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2291,20 +2504,24 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Returns `1` after restoring the managed pane and updating the manager, `0` when the valid manager has no
      * pane for the window handle, and `-1` for an invalid manager/window handle or unavailable manager.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_restore_pane)(uint64_t manager, uint64_t window);
     /**
+     * @var KUA_DockingApi::ui_aui_restore_maximized_pane
      * @brief Restore the currently maximized pane.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_restore_maximized_pane)(uint64_t manager);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_apply_preset
      * @brief Apply a named KUA pane preset.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2313,10 +2530,12 @@ typedef struct KUA_DockingApi
      * @param preset Preset value from KUA_AuiPanePreset.
      * @return Returns `1` after applying the requested preset, `0` when the manager has no pane for the supplied window
      * handle, and `-1` for a preset outside the declared preset range or invalid manager/window handle.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_apply_preset)(uint64_t manager, uint64_t window, uint32_t preset);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_set_icon
      * @brief Copy an RGBA8 icon into native pane state; caller memory is not retained.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2330,11 +2549,13 @@ typedef struct KUA_DockingApi
      * @return Returns `1` after copying the RGBA icon into pane state, `0` when the valid manager has no pane for the
      * supplied window handle, and `-1` for null pixels, zero or greater-than-256 dimensions, a byte count other than
      * `width * height * 4`, or invalid manager/window handles.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_set_icon)(uint64_t manager, uint64_t window, const uint8_t* rgba_pixels, uint32_t width,
                                     uint32_t height, uint32_t byte_count);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_clear_icon
      * @brief Remove a pane icon.
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -2342,10 +2563,12 @@ typedef struct KUA_DockingApi
      * to the same editor context as the other handles in this call.
      * @return Returns `1` after clearing the pane icon, `0` when the valid manager has no pane for the supplied window
      * handle, and `-1` when the manager/window pair cannot be resolved.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_clear_icon)(uint64_t manager, uint64_t window);
     /**
+     * @var KUA_DockingApi::ui_aui_pane_set_dock_location
      * @brief Set an existing pane's native dock direction, layer, row and position.
      * @details This changes the pane's wxAuiPaneInfo docking settings without exposing a native reference. Non-floating
      * directions clear the native floating state while preserving the pane's other flags. KUA_AUI_CENTER requires
@@ -2364,7 +2587,8 @@ typedef struct KUA_DockingApi
      * when the valid manager has no pane for the supplied window handle, and -1 for a direction outside
      * KUA_AuiDirection, negative layer/row/position values, nonzero layer/row/position for KUA_AUI_CENTER, an invalid
      * manager/window handle, or a GUI-thread violation.
-     * @example examples/c/aui-pane-profile/aui_pane_profile.c
+     *      * @see examples/c/aui-pane-profile/aui_pane_profile.c
+@example examples/c/aui-pane-profile/aui_pane_profile.c
      */
     int32_t (*ui_aui_pane_set_dock_location)(uint64_t manager, uint64_t window, uint32_t direction, int32_t layer,
                                              int32_t row, int32_t position);
@@ -2379,24 +2603,29 @@ typedef struct KUA_DockingApi
 typedef struct KUA_PropertiesApi
 {
     /**
+     * @var KUA_PropertiesApi::ui_properties_get_panel
      * @brief Return the editor's borrowed native Properties panel handle.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     uint64_t (*ui_properties_get_panel)(uint64_t editor_frame);
     /**
+     * @var KUA_PropertiesApi::ui_properties_get_grid
      * @brief Return the borrowed wxPropertyGrid handle contained by a Properties panel.
      * @param properties_panel Opaque properties panel handle acquired from the corresponding KUA getter/creator; it
      * must be live and belong to the same editor context as the other handles in this call.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     uint64_t (*ui_properties_get_grid)(uint64_t properties_panel);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_string
      * @brief Append a string property.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2407,10 +2636,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_string)(uint64_t grid, const char* label, const char* name, const char* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_bool
      * @brief Append a Boolean property.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2421,10 +2652,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_bool)(uint64_t grid, const char* label, const char* name, int32_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_int
      * @brief Append an integer property after checking the native long range.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2435,10 +2668,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_int)(uint64_t grid, const char* label, const char* name, int64_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_float
      * @brief Append a finite floating-point property.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2449,10 +2684,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_float)(uint64_t grid, const char* label, const char* name, double value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_string
      * @brief Set a property's string value.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2462,10 +2699,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_string)(uint64_t grid, const char* name, const char* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_string
      * @brief Copy the property's displayed value to a bounded UTF-8 buffer.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2478,10 +2717,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_string)(uint64_t grid, const char* name, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_delete
      * @brief Delete a property row; returns 0 when the named property is absent.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2489,10 +2730,12 @@ typedef struct KUA_PropertiesApi
      * resource.
      * @return Returns `1` when the named property is deleted, `0` when the property name is valid but no such property
      * exists, and `-1` for invalid arguments, grid handles, or calling-thread violations.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_delete)(uint64_t grid, const char* name);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_bool
      * @brief Set a Boolean property; returns 0 if the native property type is not Boolean.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2502,10 +2745,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_bool)(uint64_t grid, const char* name, int32_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_bool
      * @brief Read a Boolean property; returns 0 if the native property type is not Boolean.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2514,10 +2759,12 @@ typedef struct KUA_PropertiesApi
      * @param value Required output pointer receiving the Boolean property as `0` or `1`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_bool)(uint64_t grid, const char* name, int32_t* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_int
      * @brief Set an integer property within the native long range; returns 0 on type mismatch.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2527,10 +2774,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_int)(uint64_t grid, const char* name, int64_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_int
      * @brief Read an integer property; returns 0 on type mismatch.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2539,10 +2788,12 @@ typedef struct KUA_PropertiesApi
      * @param value Required output pointer receiving the integer property as `int64_t`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_int)(uint64_t grid, const char* name, int64_t* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_float
      * @brief Set a finite floating-point property; returns 0 on type mismatch.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2552,10 +2803,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the typed value is assigned, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/value, a value outside the supported native range, or a
      * calling-thread violation.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_float)(uint64_t grid, const char* name, double value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_float
      * @brief Read a floating-point property; returns 0 on type mismatch.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2564,10 +2817,12 @@ typedef struct KUA_PropertiesApi
      * @param value Required output pointer receiving the floating-point property as `double`.
      * @return Returns `1` when the output value is written, `0` when the existing property has a different native
      * property type, and `-1` for an invalid name/handle/output pointer or a calling-thread violation.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_float)(uint64_t grid, const char* name, double* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_label
      * @brief Set a property's display label.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2577,10 +2832,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_label)(uint64_t grid, const char* name, const char* label);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_label
      * @brief Copy a property's display label to a bounded UTF-8 buffer.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2593,10 +2850,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_label)(uint64_t grid, const char* name, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_help
      * @brief Set a property's help string.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2606,10 +2865,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_help)(uint64_t grid, const char* name, const char* help);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_help
      * @brief Copy a property's help string to a bounded UTF-8 buffer.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2622,10 +2883,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after writing the NUL-terminated UTF-8 result (truncated to fit when necessary); returns `-1`
      * for an invalid buffer/capacity, handle, index/name, native object type, or calling thread. This member does not
      * use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_help)(uint64_t grid, const char* name, char* buffer, uint32_t capacity);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_attribute_string
      * @brief Set a string-valued wxVariant attribute.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2636,11 +2899,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_attribute_string)(uint64_t grid, const char* name, const char* attribute,
                                                      const char* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_attribute_string
      * @brief Read a string-valued attribute; returns 0 when absent or stored as another type.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2654,11 +2919,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_attribute_string)(uint64_t grid, const char* name, const char* attribute,
                                                      char* buffer, uint32_t capacity);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_attribute_bool
      * @brief Set a Boolean wxVariant attribute.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2669,11 +2936,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_attribute_bool)(uint64_t grid, const char* name, const char* attribute,
                                                    int32_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_attribute_bool
      * @brief Read a Boolean attribute; returns 0 when absent or stored as another type.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2684,11 +2953,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_attribute_bool)(uint64_t grid, const char* name, const char* attribute,
                                                    int32_t* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_attribute_int
      * @brief Set an integer wxVariant attribute within the native long range.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2699,11 +2970,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_attribute_int)(uint64_t grid, const char* name, const char* attribute,
                                                   int64_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_attribute_int
      * @brief Read an integer attribute; returns 0 when absent or stored as another type.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2714,11 +2987,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_attribute_int)(uint64_t grid, const char* name, const char* attribute,
                                                   int64_t* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_set_attribute_float
      * @brief Set a floating-point wxVariant attribute.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2729,11 +3004,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_set_attribute_float)(uint64_t grid, const char* name, const char* attribute,
                                                     double value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_attribute_float
      * @brief Read a floating-point attribute; returns 0 when absent or stored as another type.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2744,11 +3021,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the attribute value is written to the output, `0` when the attribute is absent or stored
      * as a different wxVariant type, and `-1` for invalid arguments, property/grid handles, output pointers, or
      * calling-thread violations.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_attribute_float)(uint64_t grid, const char* name, const char* attribute,
                                                     double* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_clear_attribute
      * @brief Remove a property attribute.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2758,10 +3037,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_clear_attribute)(uint64_t grid, const char* name, const char* attribute);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_category
      * @brief Append a category row.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2771,10 +3052,12 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` when the category row is appended and resolves as a category; returns `-1` for a null label,
      * null/empty name, invalid grid handle, duplicate property name, or a result that is not a category. It never
      * returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_category)(uint64_t grid, const char* label, const char* name);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_string_in_category
      * @brief Append a string property under an existing category.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2786,11 +3069,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after appending under the named category; returns `-1` for null/empty category or property
      * name, null label/value, invalid grid, missing/non-category parent, duplicate property name, or a failed native
      * append. It never returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_string_in_category)(uint64_t grid, const char* category, const char* label,
                                                           const char* name, const char* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_bool_in_category
      * @brief Append a Boolean property under an existing category.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2802,11 +3087,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after appending under the named category; returns `-1` for null/empty category or property
      * name, null label, invalid grid, missing/non-category parent, duplicate property name, or a failed native append.
      * It never returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_bool_in_category)(uint64_t grid, const char* category, const char* label,
                                                         const char* name, int32_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_int_in_category
      * @brief Append an integer property under an existing category.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2818,11 +3105,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after appending under the named category; returns `-1` when the value is outside the
      * platform's native `long` range, category/name/label is invalid, the parent is missing/not a category, the
      * property name already exists, or the native append fails. It never returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_int_in_category)(uint64_t grid, const char* category, const char* label,
                                                        const char* name, int64_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_append_float_in_category
      * @brief Append a floating-point property under an existing category.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2834,11 +3123,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after appending under the named category; returns `-1` for a non-finite value, invalid
      * category/name/label/grid, missing/non-category parent, duplicate property name, or failed native append. It never
      * returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_append_float_in_category)(uint64_t grid, const char* category, const char* label,
                                                          const char* name, double value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_insert_string_before
      * @brief Insert a string property before an existing row, preserving its category/parent.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2849,11 +3140,13 @@ typedef struct KUA_PropertiesApi
      * @param value UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
      * @return Returns `1` after inserting before the named sibling; returns `-1` for invalid strings/grid, missing
      * anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_insert_string_before)(uint64_t grid, const char* before_name, const char* label,
                                                      const char* name, const char* value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_insert_bool_before
      * @brief Insert a Boolean property before an existing row, preserving its category/parent.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2864,11 +3157,13 @@ typedef struct KUA_PropertiesApi
      * @param value Boolean property value; zero means false and any nonzero value means true.
      * @return Returns `1` after inserting before the named sibling; returns `-1` for invalid names/label/grid, missing
      * anchor, an anchor without a parent, duplicate property name, or failed native insertion. It never returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_insert_bool_before)(uint64_t grid, const char* before_name, const char* label,
                                                    const char* name, int32_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_insert_int_before
      * @brief Insert an integer property before an existing row, preserving its category/parent.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2880,11 +3175,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after inserting before the named sibling; returns `-1` for an integer outside the platform's
      * native `long` range, invalid names/label/grid, missing anchor, anchor without a parent, duplicate property name,
      * or failed native insertion. It never returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_insert_int_before)(uint64_t grid, const char* before_name, const char* label,
                                                   const char* name, int64_t value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_insert_float_before
      * @brief Insert a floating-point property before an existing row, preserving its category/parent.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2896,11 +3193,13 @@ typedef struct KUA_PropertiesApi
      * @return Returns `1` after inserting before the named sibling; returns `-1` for a non-finite value, invalid
      * names/label/grid, missing anchor, an anchor without a parent, duplicate property name, or failed native
      * insertion. It never returns `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_insert_float_before)(uint64_t grid, const char* before_name, const char* label,
                                                     const char* name, double value);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_get_property_index
      * @brief Return a property's current sibling index.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2908,10 +3207,12 @@ typedef struct KUA_PropertiesApi
      * resource.
      * @return The requested count or zero-based index; -1 when the handle/item is invalid or the result cannot be
      * represented.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_get_property_index)(uint64_t grid, const char* name);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_bind_event
      * @brief Subscribe to a supported notification-only wxPropertyGrid event.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2923,21 +3224,25 @@ typedef struct KUA_PropertiesApi
      * once.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     uint64_t (*ui_property_grid_bind_event)(uint64_t grid, uint32_t event_kind,
                                             KUA_UiPropertyGridEventCallback callback, void* user_data);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_unbind_event
      * @brief Remove a PropertyGrid event token; this unbind is allowed on the GUI thread during KIFACE teardown.
      * @param binding Opaque binding handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     int32_t (*ui_property_grid_unbind_event)(uint64_t binding);
     /**
+     * @var KUA_PropertiesApi::ui_property_grid_bind_changing_event
      * @brief Subscribe to vetoable pre-change events; callback must return exactly 1 to accept.
      * @param grid Opaque grid handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
@@ -2948,7 +3253,8 @@ typedef struct KUA_PropertiesApi
      * once.
      * @return Nonzero opaque handle on success; zero when the requested native resource cannot be found, created or
      * wrapped. The handle is editor/owner scoped.
-     * @example examples/c/property-grid-profile/property_grid_profile.c
+     *      * @see examples/c/property-grid-profile/property_grid_profile.c
+@example examples/c/property-grid-profile/property_grid_profile.c
      */
     uint64_t (*ui_property_grid_bind_changing_event)(uint64_t grid, KUA_UiPropertyGridChangingCallback callback,
                                                      void* user_data);
@@ -2963,6 +3269,7 @@ typedef struct KUA_PropertiesApi
 typedef struct KUA_GraphicsApi
 {
     /**
+     * @var KUA_GraphicsApi::overlay_create
      * @brief Create a GAL overlay for an editor window.
      * @details The host resolves the registered canvas and view from the live
      * editor root handle. The extension never supplies KiCad canvas or view
@@ -2972,30 +3279,36 @@ typedef struct KUA_GraphicsApi
      * current KUA_EditorContext.
      * @return Nonzero overlay handle on success, or zero when the handle is
      * invalid or the overlay cannot be created.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     uint64_t (*overlay_create)(uint64_t editor_window_handle);
     /**
+     * @var KUA_GraphicsApi::overlay_destroy
      * @brief Remove and release an overlay handle.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_destroy)(uint64_t overlay);
     /**
+     * @var KUA_GraphicsApi::overlay_clear
      * @brief Remove all geometry from an overlay without destroying it.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_clear)(uint64_t overlay);
     /**
+     * @var KUA_GraphicsApi::overlay_set_style
      * @brief Set stroke/fill RGBA values, line width and enable flags.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3015,12 +3328,14 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` after applying the style and refreshing the canvas; returns `-1` for a non-finite colour
      * channel/line width, a negative line width, a channel outside `[0,1]`, or an unresolved overlay/canvas. It
      * never returns `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_set_style)(uint64_t overlay, double stroke_r, double stroke_g, double stroke_b, double stroke_a,
                                  double fill_r, double fill_g, double fill_b, double fill_a, double line_width,
                                  int32_t stroke_enabled, int32_t fill_enabled);
     /**
+     * @var KUA_GraphicsApi::overlay_line
      * @brief Draw a line between two world-coordinate points.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3031,10 +3346,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for non-finite coordinates, a stale/unowned
      * handle, an unavailable canvas, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_line)(uint64_t overlay, double x1, double y1, double x2, double y2);
     /**
+     * @var KUA_GraphicsApi::overlay_circle
      * @brief Draw a circle in world coordinates.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3043,10 +3360,12 @@ typedef struct KUA_GraphicsApi
      * @param radius Finite, non-negative radius in KiCad world coordinates (IU).
      * @return Returns `1` after adding the circle and refreshing the canvas; returns `-1` for non-finite center/radius,
      * a negative radius, or an unresolved overlay/canvas. It never returns `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_circle)(uint64_t overlay, double cx, double cy, double radius);
     /**
+     * @var KUA_GraphicsApi::overlay_rectangle
      * @brief Draw a rectangle from two world-coordinate corners.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3057,10 +3376,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for non-finite corner coordinates, a stale/unowned
      * handle, an unavailable canvas, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_rectangle)(uint64_t overlay, double x1, double y1, double x2, double y2);
     /**
+     * @var KUA_GraphicsApi::ui_view_to_world
      * @brief Convert screen pixels to world IU; absolute selects point vs vector transform.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -3075,11 +3396,13 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` after writing both world-coordinate outputs. Returns `-1` for a NULL output pointer,
      * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
      * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_world)(uint64_t editor_frame, int32_t absolute, double screen_x, double screen_y,
                                 double* world_x, double* world_y);
     /**
+     * @var KUA_GraphicsApi::ui_view_to_screen
      * @brief Convert world IU to screen pixels; absolute selects point vs vector transform.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -3094,11 +3417,13 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` after writing both screen-coordinate outputs. Returns `-1` for a NULL output pointer,
      * `absolute` outside `0`/`1`, non-finite input or transformed coordinates, an unavailable/stale view, or a
      * GUI-thread violation. Output pointers are not written on `-1`; this member does not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_to_screen)(uint64_t editor_frame, int32_t absolute, double world_x, double world_y,
                                  double* screen_x, double* screen_y);
     /**
+     * @var KUA_GraphicsApi::ui_view_get_scale
      * @brief Read the current primary editor's GAL view scale factor.
      * @details Returns the read-only value from KIGFX::VIEW::GetScale(); this is the native GAL zoom scale factor,
      * not a length in pixels or internal units. The getter does not change the view or request a repaint. It is
@@ -3111,10 +3436,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns 1 after writing a finite positive scale factor. Returns -1 for a null output pointer, invalid or
      * unavailable editor/view/canvas, a call off the GUI thread or while host callbacks are disabled, or a native
      * scale that is non-finite or non-positive. It never returns 0.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_scale)(uint64_t editor_frame, double* scale);
     /**
+     * @var KUA_GraphicsApi::ui_view_get_center
      * @brief Read the GAL viewport center in world-space internal units (IU).
      * @details Copies the X and Y coordinates returned by KIGFX::VIEW::GetCenter(). This is a read-only snapshot of
      * the center of the current view, not a screen-pixel position; it does not pan, zoom or refresh the canvas. It is
@@ -3128,10 +3455,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns 1 after writing both finite coordinates. Returns -1 for null or aliased output pointers, an
      * invalid or unavailable editor/view/canvas, a call off the GUI thread or while host callbacks are disabled, or
      * a non-finite native center. Neither output is written on failure; this member never returns 0.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_center)(uint64_t editor_frame, double* center_x, double* center_y);
     /**
+     * @var KUA_GraphicsApi::ui_view_get_screen_pixel_size
      * @brief Read the current GAL canvas width and height in screen pixels.
      * @details Copies the integer dimensions returned by KIGFX::VIEW::GetScreenPixelSize(). The values describe the
      * owning canvas viewport in pixels, not world-space IU. Zero is a valid dimension; negative native dimensions are
@@ -3145,10 +3474,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns 1 after writing both non-negative dimensions (including zero). Returns -1 for null or aliased
      * output pointers, an invalid or unavailable editor/view/canvas, a call off the GUI thread or while host callbacks
      * are disabled, or a negative native dimension. Neither output is written on failure; this member never returns 0.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_screen_pixel_size)(uint64_t editor_frame, int32_t* width, int32_t* height);
     /**
+     * @var KUA_GraphicsApi::ui_view_get_viewport
      * @brief Read the current GAL viewport rectangle in world-space internal units (IU).
      * @details Copies the left, top, right and bottom extents returned by KIGFX::VIEW::GetViewport(). The rectangle
      * is a view snapshot, not an item/model bounding box; reading it does not change the camera or request a repaint.
@@ -3167,10 +3498,12 @@ typedef struct KUA_GraphicsApi
      * null or aliased output pointers, an invalid or unavailable editor/view/canvas, a call off the GUI thread or
      * while host callbacks are disabled, non-finite native extents, or reversed bounds. No output is written on
      * failure; this member never returns 0.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_get_viewport)(uint64_t editor_frame, double* left, double* top, double* right, double* bottom);
     /**
+     * @var KUA_GraphicsApi::ui_view_refresh
      * @brief Request a repaint of the owning primary editor's GAL canvas.
      * @details Resolves the view/canvas pair for the supplied editor frame and calls
      * EDA_DRAW_PANEL_GAL::Refresh(false). The call requests a canvas repaint without asking wxWidgets to erase the
@@ -3181,10 +3514,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns 1 after the native refresh request is issued. Returns -1 when the frame/view/canvas is invalid or
      * unavailable, the view/canvas pair no longer matches, the call is off the GUI thread, or host callbacks are
      * disabled. It never returns 0.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_refresh)(uint64_t editor_frame);
     /**
+     * @var KUA_GraphicsApi::overlay_segment
      * @brief Draw a stroked segment with explicit width in IU.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3195,10 +3530,12 @@ typedef struct KUA_GraphicsApi
      * @param width Stroke width in IU; it must be finite and non-negative.
      * @return Returns `1` after drawing and refreshing; returns `-1` for non-finite coordinates/width, negative width,
      * or an unresolved overlay/canvas. It never returns `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_segment)(uint64_t overlay, double x1, double y1, double x2, double y2, double width);
     /**
+     * @var KUA_GraphicsApi::overlay_arc
      * @brief Draw an arc using degree angles.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3211,11 +3548,13 @@ typedef struct KUA_GraphicsApi
      * @param end_degrees Angle in degrees.
      * @return Returns `1` after drawing and refreshing; returns `-1` for non-finite center/radius/angles, negative
      * radius, or an unresolved overlay/canvas. It never returns `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_arc)(uint64_t overlay, double center_x, double center_y, double radius, double start_degrees,
                            double end_degrees);
     /**
+     * @var KUA_GraphicsApi::overlay_polygon
      * @brief Draw a closed polygon from interleaved x,y IU pairs.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3225,10 +3564,12 @@ typedef struct KUA_GraphicsApi
      * maximum.
      * @return Returns `1` after drawing and refreshing; returns `-1` for a null point array, fewer than 3 or more than
      * 4096 points, non-finite coordinates, or an unresolved overlay/canvas. It never returns `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_polygon)(uint64_t overlay, const double* xy_pairs, uint32_t point_count);
     /**
+     * @var KUA_GraphicsApi::overlay_polyline
      * @brief Draw an open polyline from interleaved x,y IU pairs.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3238,10 +3579,12 @@ typedef struct KUA_GraphicsApi
      * maximum.
      * @return Returns `1` after drawing and refreshing; returns `-1` for a null point array, fewer than 2 or more than
      * 4096 points, non-finite coordinates, or an unresolved overlay/canvas. It never returns `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_polyline)(uint64_t overlay, const double* xy_pairs, uint32_t point_count);
     /**
+     * @var KUA_GraphicsApi::overlay_bitmap_text
      * @brief Draw GAL bitmap text at an IU position.
      * @param overlay Opaque overlay handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
@@ -3253,11 +3596,13 @@ typedef struct KUA_GraphicsApi
      * @param glyph_height Positive glyph height in native GAL glyph-size units.
      * @return Returns `1` after drawing and refreshing; returns `-1` for null text, text longer than 4096 bytes, a
      * non-finite angle, non-positive glyph dimensions, or an unresolved overlay/canvas. It never returns `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*overlay_bitmap_text)(uint64_t overlay, const char* utf8_text, int32_t x, int32_t y, double angle_degrees,
                                    int32_t glyph_width, int32_t glyph_height);
     /**
+     * @var KUA_GraphicsApi::ui_view_set_layer_visible
      * @brief Set native GAL layer visibility.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -3268,10 +3613,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` after calling the native setter and requesting a canvas refresh, including when KiCad ignores
      * an unknown GAL layer ID. Returns `-1` when `visible` is not `0` or `1`, the frame/view/canvas is unavailable,
      * or the call is outside the permitted GUI-thread/lifecycle window. This member does not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_layer_visible)(uint64_t editor_frame, int32_t layer, int32_t visible);
     /**
+     * @var KUA_GraphicsApi::ui_view_set_layer_display_only
      * @brief Set a native GAL layer to display-only or normal display.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -3283,10 +3630,12 @@ typedef struct KUA_GraphicsApi
      * an unknown GAL layer ID. Returns `-1` when `display_only` is not `0` or `1`, the
      * frame/view/canvas is unavailable, or the call is outside the permitted GUI-thread/lifecycle window. This member
      * does not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_layer_display_only)(uint64_t editor_frame, int32_t layer, int32_t display_only);
     /**
+     * @var KUA_GraphicsApi::ui_view_set_scale
      * @brief Set a positive finite GAL view scale and refresh.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -3294,10 +3643,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_scale)(uint64_t editor_frame, double scale);
     /**
+     * @var KUA_GraphicsApi::ui_view_set_center
      * @brief Set the GAL view's world-space center in IU and refresh.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
@@ -3308,10 +3659,12 @@ typedef struct KUA_GraphicsApi
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_set_center)(uint64_t editor_frame, double center_x, double center_y);
     /**
+     * @var KUA_GraphicsApi::ui_view_fit_bounds
      * @brief Fit a world-space bounding rectangle into the active GAL viewport.
      * @details left/top/right/bottom are KiCad world coordinates in internal units (IU). margin_fraction is the
      * fraction of each canvas dimension reserved as empty padding on each side, in the range [0, 0.5). The host
@@ -3328,11 +3681,13 @@ typedef struct KUA_GraphicsApi
      * @return Returns 1 after fitting and refreshing the view; returns -1 for non-finite or degenerate bounds,
      * a margin outside [0, 0.5), an unavailable frame/view/canvas, a non-positive canvas size, or a GUI-thread
      * violation. This member does not use 0.
-     * @example examples/c/graphics-overlay-view/graphics_overlay_view.c
+     *      * @see examples/c/graphics-overlay-view/graphics_overlay_view.c
+@example examples/c/graphics-overlay-view/graphics_overlay_view.c
      */
     int32_t (*ui_view_fit_bounds)(uint64_t editor_frame, double left, double top, double right, double bottom,
                                   double margin_fraction);
     /**
+     * @var KUA_GraphicsApi::ui_canvas_input_subscribe
      * @brief Subscribe to native pointer and keyboard events on an editor's GAL canvas.
      * @details The host observes events targeted at the canvas or its native child windows, not the editor's other UI.
      * Callbacks run synchronously before normal event handling. The event contains desktop screen pixels, canvas-client
@@ -3345,10 +3700,12 @@ typedef struct KUA_GraphicsApi
      * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
      * @return Nonzero subscription token on success; returns 0 for a null callback, invalid/stale/non-primary frame,
      * unavailable canvas/view or a call off the GUI thread.
-     * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+     *      * @see examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+@example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
      */
     uint64_t (*ui_canvas_input_subscribe)(uint64_t editor_frame, KUA_UiCanvasInputCallback callback, void* user_data);
     /**
+     * @var KUA_GraphicsApi::ui_canvas_input_unsubscribe
      * @brief Remove a native canvas input subscription.
      * @details Stops future callbacks for this token. Native event handlers are removed from canvas windows that are
      * no longer covered by an active subscription; handlers for windows currently processing destruction are retained
@@ -3356,10 +3713,12 @@ typedef struct KUA_GraphicsApi
      * @param subscription Nonzero token returned by ui_canvas_input_subscribe.
      * @return Returns 1 when the subscription is removed; returns -1 for an unknown/stale token or a call off the
      * GUI thread. This member does not use 0.
-     * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+     *      * @see examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+@example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
      */
     int32_t (*ui_canvas_input_unsubscribe)(uint64_t subscription);
     /**
+     * @var KUA_GraphicsApi::ui_canvas_query_unique_item_candidate
      * @brief Query whether one unique native model item geometrically matches a GAL-world point.
      * @details Uses the current primary editor's native VIEW::Query() broad phase and EDA_ITEM::HitTest() geometry
      * test, deduplicating items rendered on multiple layers. This is deliberately a candidate query, not a guaranteed
@@ -3394,7 +3753,8 @@ typedef struct KUA_GraphicsApi
      * no candidate matches; returns 2 and writes only candidate_count when multiple candidates match; returns -1 for
      * invalid/non-finite/out-of-range inputs, negative accuracy, invalid handle/thread, output overlap, or insufficient
      * output buffers. On -1, no output is modified.
-     * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+     *      * @see examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
+@example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
      */
     int32_t (*ui_canvas_query_unique_item_candidate)(
         uint64_t editor_frame, double world_x, double world_y, int32_t accuracy_iu, char* item_uuid,
@@ -3448,16 +3808,19 @@ typedef struct KUA_ExtensionApi
      * valid while the module is loaded. */
     const char* extension_id;
     /**
+     * @var KUA_ExtensionApi::initialize
      * @brief Initialize the extension after the host has validated its descriptor.
      * @details Use to verify required host capabilities and create extension-owned state. Called once during module
      * loading; return zero to reject the module. C++ exceptions are caught and treated as rejection.
      * @param host Process-lifetime host function table. The host supplies the complete fixed layout selected by
      * abi_version.
      * @return Nonzero to accept initialization; zero to reject and unload the candidate module.
-     * @example examples/c/sizer-layout/sizer_layout.c
+     *      * @see examples/c/sizer-layout/sizer_layout.c
+@example examples/c/sizer-layout/sizer_layout.c
      */
     int32_t (*initialize)(const KUA_HostApi* host);
     /**
+     * @var KUA_ExtensionApi::on_editor_window_created
      * @brief Notify the extension that a primary editor or the native Symbol Editor frame is ready.
      * @details Use to add editor-specific UI, bind native events or initialize per-frame state after the frame's
      * initial UI setup. The Symbol Editor is reported with KUA_EDITOR_SYMBOL_EDITOR and has null canvas/view fields.
@@ -3465,25 +3828,30 @@ typedef struct KUA_ExtensionApi
      * @param context Borrowed KUA_EditorContext snapshot for the newly created editor frame; do not retain the pointer
      * or native pointers inside it.
      * @return No value. Exceptions are contained and logged by the host.
-     * @example examples/c/sizer-layout/sizer_layout.c
+     *      * @see examples/c/sizer-layout/sizer_layout.c
+@example examples/c/sizer-layout/sizer_layout.c
      */
     void (*on_editor_window_created)(const KUA_EditorContext* context);
     /**
+     * @var KUA_ExtensionApi::on_editor_reset
      * @brief Notify the extension that the active native editor has reset.
      * @details Use to invalidate extension-side caches or rebuild state that depends on the editor document/tools after
      * a reset. Called synchronously on the GUI thread.
      * @param editor_kind Editor identifier from KUA_EditorKind for the editor being reset.
      * @return No value. Exceptions are contained and logged by the host.
-     * @example examples/c/sizer-layout/sizer_layout.c
+     *      * @see examples/c/sizer-layout/sizer_layout.c
+@example examples/c/sizer-layout/sizer_layout.c
      */
     void (*on_editor_reset)(uint32_t editor_kind);
     /**
+     * @var KUA_ExtensionApi::shutdown
      * @brief Release extension-owned state during host shutdown.
      * @details Use to unbind callbacks, release extension resources and stop extension-owned work. Called in reverse
      * initialization order after normal host callbacks have been disabled and overlays destroyed. PropertyGrid unbind
      * remains available on the GUI thread during teardown; other UI operations should not be attempted.
      * @return No value. Exceptions are contained and logged so remaining extensions can shut down.
-     * @example examples/c/sizer-layout/sizer_layout.c
+     *      * @see examples/c/sizer-layout/sizer_layout.c
+@example examples/c/sizer-layout/sizer_layout.c
      */
     void (*shutdown)(void);
 } KUA_ExtensionApi;
