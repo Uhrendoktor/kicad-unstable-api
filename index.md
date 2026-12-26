@@ -31,14 +31,14 @@ The extension lifecycle is described by [KUA_ExtensionApi](structKUA__ExtensionA
 
 ## Browse the generated reference
 
-- [API capability groups](modules.html) — top-level descriptions and linked capability tables.
+- [Public API overview](group__kua__public__api.html) — top-level types and lifecycle groups.
+- [Capability tables](group__kua__capabilities.html) — linked Core, Dispatch, Editor, Windows, Menus, Docking, Properties and Graphics groups.
 - [All data types](annotated.html) — alphabetic overview of structs and C++ classes.
-- [Class hierarchy](hierarchy.html) — actual C++ inheritance relationships where they exist.
 - [All class members](functions.html) — searchable index of public members and their brief descriptions.
 - [Header index](files.html) — declarations grouped by public header.
 - [Buildable examples](examples.html) — source examples extracted from the repository.
 
-Each class or struct page starts with its purpose and related types, then shows a concise member overview with brief descriptions and links into full member contracts. C++ inheritance and collaboration graphs are generated from the source relationships. C ABI capability tables are grouped under the KUA_HostApi root and cross-linked to the types that own or consume their handles.
+Each class or struct page starts with its purpose and related types, then shows a concise member overview with brief descriptions and links into full member contracts. Doxygen generates collaboration graphs from the real field and type relationships. C ABI capability tables are grouped under the KUA_HostApi root and cross-linked to the types that own or consume their handles. The class hierarchy index appears when the API contains real C++ inheritance; it is currently empty because the public C++ helper has no base class.
 
 There is currently one small C++ SDK class, kua::borrowed_wx_window, and it has no base class or implemented C++ interface. Its page links to the related C ABI types instead of inventing an inheritance or trait relationship. As additional public C++ classes and real interfaces are added, Doxygen will populate the class hierarchy and interface sections from their actual declarations/documentation.
 
