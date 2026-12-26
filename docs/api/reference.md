@@ -1,3 +1,5 @@
+@page host_api_reference KUA Host API reference
+
 # KUA Host API reference
 
 This reference describes the fixed-layout `KUA_HostApi` root descriptor and its capability tables in [`extension_api.h`](../../include/kicad_unstable_api/extension_api.h). The documentation site's generated C API page is rendered directly from that header's Doxygen comments; no separate declaration page is maintained. The public header is the source of truth for exact C signatures and field order. `abi_version` selects the complete fixed v1 layout; a NULL capability pointer means that capability is unavailable. Fixed v1 structures do not use blanket `struct_size` checks. Every exposed host function, extension lifecycle callback, public struct/field, callback typedef and enum value has a Doxygen comment in that header covering its purpose, use scenario, arguments and return behavior. This page adds grouped behavior and ownership guidance; it is not a promise of compatibility with future KiCad releases.
