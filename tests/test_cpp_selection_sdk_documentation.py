@@ -1,0 +1,88 @@
+"""Source contract tests for the move-only C++ selection subscription facade."""
+
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+HEADER = ROOT / "include" / "kicad_unstable_api" / "kua.hpp"
+EXAMPLE = "examples/cpp/selection_subscription_extension.cpp"
+
+
+def doxygen_comment_before(source: str, declaration: str) -> str:
+    """Return the immediately preceding Doxygen comment for one declaration."""
+    index = source.index(declaration)
+    prefix = source[:index]
+    match = re.search(r"/\*\*[\s\S]*?\*/\s*$", prefix)
+    if not match:
+        raise AssertionError(f"Missing Doxygen comment before {declaration!r}")
+    return match.group(0)
+
+
+class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.source = HEADER.read_text(encoding="utf-8")
+
+    def test_move_only_class_has_one_canonical_example_and_capability_relationship(self) -> None:
+        class_comment = doxygen_comment_before(self.source, "class selection_subscription final")
+        self.assertIn("@brief", class_comment)
+        self.assertIn("@example " + EXAMPLE, class_comment)
+        self.assertIn("@see KUA_EditorApi", class_comment)
+        self.assertIn("move-only", class_comment.lower())
+        self.assertIn("same token remains valid", class_comment)
+        self.assertIn("resumes automatically", class_comment)
+        self.assertNotIn("must re-subscribe", class_comment)
+        self.assertEqual(self.source.count("@example " + EXAMPLE), 1)
+
+    def test_all_public_raii_declarations_have_complete_doxygen_comments(self) -> None:
+        declarations = (
+            "selection_subscription() noexcept",
+            "explicit selection_subscription(const KUA_HostApi* host, std::uint64_t observer_token)",
+            "selection_subscription(selection_subscription&& other)",
+            "~selection_subscription() noexcept",
+            "selection_subscription(const selection_subscription&) = delete",
+            "operator=(const selection_subscription&) = delete",
+            "operator=(selection_subscription&& other)",
+            "bool reset() noexcept",
+            "std::uint64_t handle() const noexcept",
+            "std::uint64_t release() noexcept",
+            "explicit operator bool() const noexcept",
+        )
+        for declaration in declarations:
+            comment = doxygen_comment_before(self.source, declaration)
+            self.assertIn("@brief", comment, declaration)
+            self.assertRegex(comment, r"@see\s+" + re.escape(EXAMPLE), declaration)
+
+    def test_registration_helper_documents_borrowing_and_thread_contract(self) -> None:
+        comment = doxygen_comment_before(self.source, "inline selection_subscription observe_selection(")
+        self.assertIn("@brief", comment)
+        self.assertIn("@param host ", comment)
+        self.assertIn("@param editor_frame ", comment)
+        self.assertIn("@param callback ", comment)
+        self.assertIn("@param user_data ", comment)
+        self.assertIn("GUI thread", comment)
+        self.assertIn("does not copy or own", comment)
+        self.assertIn("@return", comment)
+        self.assertIn("@see " + EXAMPLE, comment)
+        self.assertNotIn("even if close is later vetoed", comment)
+
+    def test_native_close_attempt_pauses_and_resumes_existing_tokens(self) -> None:
+        proxy = (ROOT / "src/kiface_proxy.cpp").read_text(encoding="utf-8")
+        observer_api = (ROOT / "src/selection_observer_api.cpp").read_text(encoding="utf-8")
+        self.assertIn("pause_selection_observers_for_frame(window)", proxy)
+        self.assertIn("resume_selection_observers_for_frame(still_live)", proxy)
+        self.assertIn("pause_native_selection_observer", observer_api)
+        self.assertIn("reset_snapshot(aFrame)", observer_api)
+
+    def test_example_disarms_host_revoked_tokens_without_reusing_native_api(self) -> None:
+        example = (ROOT / EXAMPLE).read_text(encoding="utf-8")
+        self.assertIn("host_revoked", example)
+        self.assertIn("subscription->release()", example)
+        self.assertIn("@see " + EXAMPLE, example)
+        self.assertNotIn("@example " + EXAMPLE, example)
+
+
+if __name__ == "__main__":
+    unittest.main()
