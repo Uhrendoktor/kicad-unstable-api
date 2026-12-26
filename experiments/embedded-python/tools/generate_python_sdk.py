@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import ast
 import importlib.metadata
+import re
 from pathlib import Path
 import sys
 import textwrap
@@ -41,6 +42,18 @@ def generate(header: Path) -> tuple[str, str, str]:
     # The native runtime forward declaration is not part of the Python API.
     options.namespace_exclude__regex = r"[Ii]nternal|[Dd]etail|embedded_python"
     options.python_convert_to_snake_case = True
+    # The standard replacements miss std-qualified fixed-width typedefs.
+    for cpp_type in ("std::int32_t", "std::uint32_t", "std::uint64_t"):
+        options.type_replacements.add_first_replacement(rf"\b{cpp_type}\b", "int")
+
+    # Normalize Doxygen syntax once, before it reaches both pybind docstrings
+    # and Python stubs. These rules are part of the one binding generator.
+    options.comments_replacements.add_first_replacement(r"(?m)^\s*@brief\s*", "")
+    options.comments_replacements.add_first_replacement(r"(?m)^\s*@param\s+(\w+)\s*", r"Args: \1 — ")
+    options.comments_replacements.add_first_replacement(r"(?m)^\s*@return\s*", "Returns: ")
+    options.comments_replacements.add_first_replacement(r"(?m)^\s*@details\s*", "Notes: ")
+    options.comments_replacements.add_first_replacement(r"(?m)^\s*@throws\s+([^\s]+)\s*", r"Raises \1: ")
+    options.comments_replacements.add_first_replacement(r"(?m)^\s*\*\s?", "")
     options.python_reproduce_cpp_layout = False
     options.python_run_black_formatter = False
     options.member_readonly_by_name__regex = r".*"
@@ -64,7 +77,8 @@ def generate(header: Path) -> tuple[str, str, str]:
     required_docs = ["modified state", "UTF-8", "GUI-thread-only", "copied identity"]
     missing_docs = [token for token in required_docs if token not in pydef]
     nested_sdk = 'def_submodule("python_sdk"' in pydef or "class python_sdk" in stub
-    if missing_cpp or missing_stub or missing_docs or nested_sdk:
+    invalid_integer_types = [token for token in ("std.int", "std.uint") if token in stub]
+    if missing_cpp or missing_stub or missing_docs or nested_sdk or invalid_integer_types:
         generated_submodules = [
             line.strip() for line in pydef.splitlines() if "def_submodule(" in line
         ]
@@ -72,7 +86,7 @@ def generate(header: Path) -> tuple[str, str, str]:
             "litgen did not generate the complete documented top-level KUA API surface; "
             f"missing C++ declarations={missing_cpp}, missing Python declarations={missing_stub}, "
             f"missing documentation={missing_docs}, nested_sdk_submodule={nested_sdk}, "
-            f"generated_submodules={generated_submodules}"
+            f"generated_submodules={generated_submodules}, invalid_integer_types={invalid_integer_types}"
         )
 
     generated_header = (
@@ -150,7 +164,9 @@ def render_markdown_reference(stub_source: str) -> str:
         lines.extend([f"## {cls.name}", ""])
         class_doc = ast.get_docstring(cls)
         if class_doc:
-            lines.extend([class_doc.strip(), ""])
+            class_doc = class_doc.replace("(final class)", "").strip()
+            if class_doc:
+                lines.extend([class_doc, ""])
         methods = [
             node for node in cls.body
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
