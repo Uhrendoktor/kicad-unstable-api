@@ -131,94 +131,110 @@ struct canvas_input_subscription_token_tag;
 struct property_grid_event_binding_token_tag;
 } // namespace detail
 
-/** @brief Handle identifying a host-tracked wxWindow, including editor-owned parents.
-     * @see KUA_WindowsApi
-     * @see KUA_EditorContext
+/**
+ * @brief Handle identifying a host-tracked wxWindow, including editor-owned parents.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_WindowsApi
  * @see KUA_HostApi
  */
 using window_handle = opaque_handle<detail::window_handle_tag>;
 
-/** @brief Semantic alias for the primary editor root window token in KUA_EditorContext.
-     * @see KUA_EditorContext
-     * @see window_handle
- * @see KUA_HostApi
+/**
+ * @brief Semantic alias for the primary editor root window token in KUA_EditorContext.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_EditorContext
+ * @see window_handle
  */
 using editor_frame_handle = window_handle;
 
-/** @brief Handle identifying a detached or window-owned wxSizer.
-     * @see KUA_WindowsApi
- * @see KUA_HostApi
+/**
+ * @brief Handle identifying a detached or window-owned wxSizer.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_WindowsApi
+ * @see window_handle
  */
 using sizer_handle = opaque_handle<detail::sizer_handle_tag>;
 
-/** @brief Handle identifying a native wxMenuBar.
-     * @see KUA_MenusApi
- * @see KUA_HostApi
+/**
+ * @brief Handle identifying a native wxMenuBar.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_MenusApi
  */
 using menu_bar_handle = opaque_handle<detail::menu_bar_handle_tag>;
 
-/** @brief Handle identifying a KUA-owned or host-tracked wxMenu.
-     * @see KUA_MenusApi
- * @see KUA_HostApi
+/**
+ * @brief Handle identifying a KUA-owned or host-tracked wxMenu.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_MenusApi
  */
 using menu_handle = opaque_handle<detail::menu_handle_tag>;
 
-/** @brief Token used to remove one native menu command callback binding.
-     * @see KUA_MenusApi
- * @see KUA_HostApi
+/**
+ * @brief Token used to remove one native menu command callback binding.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_MenusApi
  */
 using menu_binding_token = opaque_handle<detail::menu_binding_token_tag>;
 
-/** @brief Handle identifying one native wxAuiManager.
-     * @see KUA_DockingApi
- * @see KUA_HostApi
+/**
+ * @brief Handle identifying one native wxAuiManager.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_DockingApi
  */
 using aui_manager_handle = opaque_handle<detail::aui_manager_handle_tag>;
 
-/** @brief Semantic alias for the Properties panel, which is registered in the native window-handle domain.
-     * @see KUA_PropertiesApi
-     * @see window_handle
- * @see KUA_HostApi
+/**
+ * @brief Semantic alias for the Properties panel, which is registered in the native window-handle domain.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_PropertiesApi
+ * @see window_handle
  */
 using properties_panel_handle = window_handle;
 
-/** @brief Handle identifying the native wxPropertyGrid within a Properties panel.
-     * @see KUA_PropertiesApi
- * @see KUA_HostApi
+/**
+ * @brief Handle identifying the native wxPropertyGrid within a Properties panel.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_PropertiesApi
+ * @see properties_panel_handle
  */
 using property_grid_handle = opaque_handle<detail::property_grid_handle_tag>;
 
-/** @brief Handle identifying a KUA-owned GAL overlay.
-     * @see KUA_GraphicsApi
- * @see KUA_HostApi
+/**
+ * @brief Handle identifying a KUA-owned GAL overlay.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_GraphicsApi
  */
 using overlay_handle = opaque_handle<detail::overlay_handle_tag>;
 
-/** @brief Token used to remove one native window lifecycle observer.
-     * @see KUA_WindowsApi
-     * @see KUA_UiWindowEventCallback
- * @see KUA_HostApi
+/**
+ * @brief Token used to remove one native window lifecycle observer.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_WindowsApi
+ * @see KUA_UiWindowEventCallback
  */
 using window_observer_token = opaque_handle<detail::window_observer_token_tag>;
 
-/** @brief Token used to remove one native selection observer.
-     * @see KUA_EditorApi
-     * @see KUA_UiSelectionEventCallback
- * @see KUA_HostApi
+/**
+ * @brief Token used to remove one native selection observer.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_EditorApi
+ * @see KUA_UiSelectionEventCallback
  */
 using selection_observer_token = opaque_handle<detail::selection_observer_token_tag>;
 
-/** @brief Token used to remove one native canvas input subscription.
-     * @see KUA_GraphicsApi
-     * @see KUA_UiCanvasInputCallback
- * @see KUA_HostApi
+/**
+ * @brief Token used to remove one native canvas input subscription.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_GraphicsApi
+ * @see KUA_UiCanvasInputCallback
  */
 using canvas_input_subscription_token = opaque_handle<detail::canvas_input_subscription_token_tag>;
 
-/** @brief Token used to remove one PropertyGrid notification binding.
-     * @see KUA_PropertiesApi
-     * @see KUA_UiPropertyGridEventCallback
- * @see KUA_HostApi
+/**
+ * @brief Token used to remove one PropertyGrid notification binding.
+ * @ingroup kua_cpp_sdk
+ * @see KUA_PropertiesApi
+ * @see KUA_UiPropertyGridEventCallback
  */
 using property_grid_event_binding_token = opaque_handle<detail::property_grid_event_binding_token_tag>;
 
