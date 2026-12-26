@@ -185,9 +185,22 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
             "borrowed_wx_window class: missing @see KUA_WindowsApi backing capability relationship"
         )
 
+    # This validator owns the original borrowed-window callable inventory.
+    # The move-only selection_subscription surface has a dedicated signature
+    # and lifecycle documentation suite; exclude its class body here.
+    selection_class_start = code.find("class selection_subscription final")
+    selection_class_end = (
+        code.find("\\n};", selection_class_start) + 3
+        if selection_class_start >= 0 else -1
+    )
+
     found: dict[str, re.Match] = {}
     for match in _CALLABLE_PATTERN.finditer(code):
+        if selection_class_start >= 0 and selection_class_start < match.start() < selection_class_end:
+            continue
         name = _normalise_cpp_space(match.group("name"))
+        if name == "observe_selection":
+            continue
         if name in _CONTROL_KEYWORDS:
             continue
         if name not in PUBLIC_CPP_SDK_DECLARATIONS:
