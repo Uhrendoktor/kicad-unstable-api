@@ -244,8 +244,7 @@ void verify_example_plugins()
             "schematic-sheet-paths Python SDK did not receive its own editor context");
 
     const auto sdk_docs = runtime.call<std::pair<std::string, std::string>>(kActionPluginId, "sdk_documentation");
-    require(sdk_docs.first.find("modified") != std::string::npos &&
-                sdk_docs.second.find("UTF-8") != std::string::npos,
+    require(sdk_docs.first.find("modified") != std::string::npos && sdk_docs.second.find("UTF-8") != std::string::npos,
             "Doxygen documentation was not carried into the generated Python method docstrings");
 
     const auto action_versions =
@@ -288,8 +287,7 @@ void verify_example_plugins()
     require(action_item.status == 1 && action_item.has_item,
             "action plugin did not return a copied selected-item identity");
     require(action_item.item.uuid == "selection-symbol-001" && action_item.item.item_class == "SCH_SYMBOL" &&
-                action_item.item.document_uuid == "schematic-root-001" &&
-                action_item.item.sheet_path == "/root/1",
+                action_item.item.document_uuid == "schematic-root-001" && action_item.item.sheet_path == "/root/1",
             "action plugin selected-item value did not preserve the four UTF-8 identity fields");
 
     const auto sheet_item = runtime.call<selection_result>(kSheetPluginId, "sdk_selection_item_at", 0);
