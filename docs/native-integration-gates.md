@@ -1,8 +1,8 @@
 # Outstanding native integration gates
 
-**Status:** supervisor integration index, refreshed against current main `4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
+**Status:** supervisor integration index, refreshed against current main `c0f0456b3ebeabdfe3166476d010be885a50691f` on 2026-12-26. This document consolidates the remaining acceptance boundaries for [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3). It is not an implementation proposal for a new KUA-owned framework and does not mark any unmerged API as accepted.
 
-**Audit starting point:** main at `4c0708e1a27b6be12b734dcb7433a9acb1d7bbc6` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
+**Audit starting point:** main at `c0f0456b3ebeabdfe3166476d010be885a50691f` (2026-12-26). The detailed source audits linked below have their own pinned KiCad revisions; consult each proposal before using source line references.
 
 ## Scope and status rules
 
@@ -31,7 +31,9 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 | Cross-probe net highlight / clear | **Proposed on stale owner PR #145; not implemented or validated on current main.** The first slice remains single-net highlight and empty-name clear, not selection synchronization or a generic multi-net framework. Merged source-only re-verification [#340](https://github.com/Uhrendoktor/kicad-unstable-api/pull/340) compares `d51e9b` → `b720909` (10 commits / 22 paths) and confirms the cross-probe schema, senders, receivers, standalone client and KIWAY route are unchanged. | Preserve standalone IPC versus project-manager KIWAY routing and native preferences. Standalone `SendToFrame()` success reports the outer API envelope, not the embedded `CPS_*` response; project-mode `ExpressMail()` is synchronous on the default route but discards the receiver result. Eeschema still reads only `net_name(0)`, while PCB iterates repeated names. A KUA result can therefore report dispatch/request success only, not remote application. | Require final-head bidirectional highlight and clear in Eeschema and PCB Editor; unchanged selection and modified state; stale-handle rejection and graceful KIFACE shutdown. Do not call the project-manager dispatch result “highlighted”. See [cross-probe proposal](native-cross-probe-proposal.md) and [PR #145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145). |
 | Full native Windows and macOS production proxies | **Outstanding validation gate.** The three-platform adapter/ABI/installer matrix is not a full production-proxy build or live editor load. Linux remains the exact-source production baseline. The native Windows wx metadata exporter is implemented, but has not been validated inside KiCad's native MSVC/vcpkg build environment. | Build each proxy in the matching upstream KiCad platform toolchain with the same source, generated headers, compiler/runtime and wx configuration. Verify platform module naming, import/link dependencies, native loader path and signing/bundle policy. | On each platform build and load both complete KIFACE proxies in the actual editor, run both editor smokes and diagnostics, close normally, verify stale handles and restore original modules. Treat Windows signature verification only when enabled by the target build; distinguish macOS ad-hoc local loading from Developer ID/notarization. See [cross-platform validation proposal](native-cross-platform-validation-proposal.md) and [platform-loader guide](platform-loader.md). |
 
-## Active narrow implementation slices
+## Historical active implementation snapshot — main 7a57e71 (superseded)
+
+The table below is retained as a dated snapshot from main `7a57e71dbbad952a716b0b30505083c7bc8d1974`. Its branch heads, ahead/behind counts and workstream notes are historical only; use the **Current PR integration gates** section near the end of this file and the live Issues #3/#31/#117 for current state. Do not use this table to decide merge readiness.
 
 **Audit starting point:** main `7a57e71dbbad952a716b0b30505083c7bc8d1974` (2026-12-26). Every open-PR result below is head-specific; successful checks on an older head do not validate a stale or subsequently changed branch. These are owner-controlled branches: preserve append-only ABI order, shared-file ownership and the #195 loader/runner boundary.
 
@@ -98,7 +100,7 @@ The [capability catalogue](api-capability-catalog.md) is the function-level inve
 - [#321](https://github.com/Uhrendoktor/kicad-unstable-api/pull/321) merged as `a009e04`, re-verifying the PCB `CheckItemCollisions` command on KiCad master `c00f0ef`. It documents the request/result contract, DRC/model-geometry implementation, process-wide board API-server registration and separation from the narrow PCB KIFACE in-process allow-list. This does not add a KUA API or close the GAL hit-test/action-dispatch gates. PR-event run [#51862709884](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51862709884) passed Sway; platform adapter/ABI, exact-source and standalone-format jobs were skipped by docs/test-only scope. Post-merge main run [#51863087979](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51863087979) passed Ubuntu, Windows, macOS, Sway and cleanup.
 - [#323](https://github.com/Uhrendoktor/kicad-unstable-api/pull/323) merged as `36ea52b`, refreshing the dispatch/collision source audit from KiCad master `c00f0ef` to `b720909`. The five-commit/nine-path delta fixes DRC exclusion-marker restoration so `PCB_MARKER::FromProto()` preserves all repeated associated item UUIDs, not just four fixed fields. The delta does not touch the `CheckItemCollisions` handler/protobuf, DRC geometry/R-tree, PCB KIFACE internal allow-list or GAL renderer/visibility route. This is source-only and changes no KUA API or acceptance gate. PR-event run [#51863618505](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51863618505) passed Ubuntu, Windows, macOS and Sway; post-merge main run [#51863860181](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51863860181) passed those platform/Sway checks and cleanup. Exact-source smoke and standalone formatter skipped for docs/test-only scope.
 
-**Checklist status:** root issue #3 remains **67 checked / 8 unchecked**; consumer issue #31 remains **33 checked / 26 unchecked**. No capability/platform checkbox changed in these example, lifecycle or source-audit merges.
+**Historical checklist snapshot at this section's audit point:** root issue #3 was **67 checked / 8 unchecked** and consumer issue #31 was **33 checked / 26 unchecked**. These totals predate the checklist-format conversion and are retained only as historical context; the current live issue bodies are the acceptance source of truth.
 
 ## Earlier accepted API/example slices (historical context)
 
@@ -2211,3 +2213,72 @@ reentrancy/cancellation, or every-table C++ client coverage.
 
 No root/consumer acceptance checkbox changed. No owner-controlled feature
 branch or shared workflow was modified by this revalidation.
+
+
+
+## Current mainline revalidation — main 5260fd7 (2026-12-26)
+
+This section supersedes the immediately preceding current-queue snapshot above.
+Earlier dated checkpoints and their commit/run identifiers remain historical
+records, not current PR status. Main is
+`5260fd70e74dc698e1560962736fa3a458773203`, which includes the latest
+maintainer integration-index refresh from PR #440.
+
+### Recently integrated
+- **#418 CommonMark link parser** merged as
+  `91f088bb881b4fefe9d60e886475ccebc88c746e`. Its exact PR-head portable/Sway
+  checks passed, and post-merge main run
+  [#51963111446](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51963111446)
+  passed the Ubuntu/Windows/macOS/Sway lanes.
+- **#439 Core API identity metadata** merged as `a527e482`. Exact synchronized
+  PR run
+  [#51960584863](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51960584863)
+  passed the platform matrix, matching KiCad/wxWidgets 3.4 production proxy
+  builds, paired Eeschema/PCB GAL smoke, Core identity diagnostics and graceful
+  shutdown.
+- **#440 native integration index** merged as
+  `5260fd70e74dc698e1560962736fa3a458773203`. Its exact PR-head native-loader
+  matrix and Doxygen site runs
+  [#51964391959](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964391959)
+  and
+  [#51964391994](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964391994)
+  passed. The post-merge Doxygen run
+  [#51964825397](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964825397)
+  passed; post-merge native-loader run
+  [#51964825372](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964825372)
+  subsequently completed successfully on main. The post-merge mainline native-loader run #51964825372 and Doxygen run #51964825397 both passed their applicable jobs.
+
+### Current PR integration gates
+
+Current comparison target: main `c0f0456b3ebeabdfe3166476d010be885a50691f`. Ahead/behind counts below are from `main...PR-head` at this checkpoint; they do not imply acceptance.
+
+- **#442 Canvas C++ client** — head `85f7829f52ea000513b820f367eca2a52db22b90`, **20 ahead / 2 behind** main. Doxygen PR run [#51964141183](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964141183) passed; native PR run [#51964141126](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964141126) has Ubuntu, Windows, macOS and Sway passed. Exact-source job `160665413984` remains active building matching wxWidgets 3.4 packages. The prior cancelled attempts were on the older `4bb8046c` head and are not acceptance evidence for this revision. Do not merge until the active job completes pinned source/metadata checks, both production proxies, paired Eeschema/PCB GAL smoke, diagnostics, graceful shutdown, stack symbolication and artifact upload successfully. Then sync the two mainline documentation-index commits or otherwise verify conflict-free integration and rerun combined-main checks.
+
+- **#437 sheet identity/window callback lifetime** — head `41b838921f5ebd82a0f907445ebdf34d3d7abeda`, **8 ahead / 2 behind** main. The current source preserves #439's nested Core initializer (`abi_version`, `host_build_tag`, `editor_kind`) alongside its observer/window/sheet changes. Doxygen run [#51965539883](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965539883) passed. Native PR run [#51965539810](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965539810) has Ubuntu, Windows, macOS and Sway passed; exact-source job `160668395269` remains active building matching wxWidgets 3.4 packages. The owner must sync the two mainline documentation-index commits, preserve the combined #439/#437 changes, and rerun all current-head validation before merge.
+
+- **#443 source-only Doxygen migration** — head `dd71c8f7df43b993774d07c0f2ae715577e2f8f6`, **53 ahead / 2 behind** main. Positive: it retains maintainer acceptance/provenance records, historical audits/proposals, and validates source-authored API comments; its source-only Doxyfile excludes Markdown patterns. Its current PR-event checks [#51964258253](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964258253) and [#51964258278](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964258278) are `action_required` with zero jobs, so there is no current-head PR validation. The Doxyfile and docs-site workflow still reference `include/kicad_unstable_api/canvas_client.hpp` and its generated page, but that header is absent from this branch and supplied by #442. Stack this migration on #442 or defer the Canvas input/generated-page assertion until #442 merges. Then sync to main, preserve the #439 Core initializer, and run source validators, complete Python discovery, Doxygen warnings-as-errors/generated-page checks, formatting, Ubuntu/Windows/macOS and Sway. Do not treat cancelled or skipped push runs as PR acceptance.
+
+- **#445 typed Graphics C++ client** — head `21868fa6f990483769dd348f007b795cd4353f70`, stacked on #442's older head `4bb8046cb19b4178120ec2b3264564a0f08aa726`; **39 ahead / 4 behind** main. The source-authored `@page kua_graphics_client` replaces the standalone Graphics manual, and the `polyline()` contract now documents that the host persistently sets stroke=true/fill=false without restoring prior flags. Current-head Doxygen [#51965544670](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965544670) and native-loader [#51965544650](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51965544650) passed; Ubuntu, Windows, macOS and Sway are green, and exact-source is skipped by design for this portable C++ client. It is not ready to integrate: its Doxyfile still includes `docs/index.md` and multiple public Markdown manuals, has `FILE_PATTERNS = *.h *.hpp *.md`, and uses `USE_MDFILE_AS_MAINPAGE`, contradicting the source-comment-only policy. Coordinate migration to #443's source-only Doxyfile, retain both Canvas and Graphics headers/generated-page checks, then rebase the stack after #442 merges and rerun current-head CI.
+
+- **#195 wx parent lifecycle and shared native-loader runner** — latest head `3f8339f955133cb1974ed2ec68b95406b631b60b`, **40 ahead / 177 behind** main. This owner-controlled PR retains shared workflow, runner and diagnostics ownership. Preserve the #418 `.[test]` dependency install and its own lifecycle/CTest target boundaries when syncing. It still needs current-main synchronization and fresh final-head exact-source/live-editor evidence; do not modify its workflow or fixtures without an explicit handoff.
+
+- **#223 C++ RAII selection subscriptions** — head `a3286ddff964cc6b38dfd60d5ad9db5641f15223`, **1 ahead / 157 behind** main. Earlier exact-source validation did not stage/load its RAII module or prove its callback/self-unsubscribe behavior. It remains sequenced through #195's live module/manifest staging, deterministic selection stimulus and lifecycle validator. Also retain the public close-veto/revocation gap: the C window observer does not report close-veto outcome; a borrowed wx event hook is not an accepted workaround without exact-build lifetime/order proof.
+
+- **#201 project net-class snapshots** — head `a3b2e75263ab48a47c8396c10b83fb0f7e3e7bcb`, **62 ahead / 178 behind** main. Add the short-name no-write sentinel proof around an invalid index and state in both function Doxygen and the reference stub that a zero result leaves the output buffer unchanged. Then synchronize and rerun the complete portable and exact-source paired-editor matrix. This remains the predecessor for #138 and #145.
+
+- **#138 built-in document field snapshots** — head `9bd92692a5dbe1fba672ec2f4ebd18a40740a5f0`, **32 ahead / 265 behind** main. It follows #201's append-only Editor API additions. Keep the active-sheet-only path limitation explicit unless using the full-path resolver, and either prove Reference/Description reads for both placed-item kinds or narrow the documented field set. No current-head final validation exists.
+
+- **#145 cross-probe highlight** — head `acc743caa597961d69152a6e9bf7c6514bd467d4`, **3 ahead / 261 behind** main. It follows #201 then #138. Migrate the protobuf namespace/header to `api/internal` / `kiapi::internal::HighlightNets`, repair prior formatting and paired-smoke issues, and validate both highlight and empty-name clear on a final synchronized head. The result must report dispatch/request success only, not receiver acknowledgement.
+
+PR #139 is closed as a superseded duplicate of #201 and is not an open merge path. PRs #418, #439 and #440 are merged to main as recorded above. The live Issues #3/#31/#117 remain the acceptance source of truth; historical checkbox totals elsewhere in this document are not current status.
+
+### Acceptance boundary
+The live issue bodies are the acceptance source of truth:
+[root #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3),
+[consumer #31](https://github.com/Uhrendoktor/kicad-unstable-api/issues/31),
+and [SDK #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117).
+Their current disposition uses explicit prose for upstream dependencies,
+owner-controlled validation and outstanding platform gates; the absence of
+unchecked task boxes is a tracking-format change, not a blanket acceptance
+claim. Do not copy historical checklist totals into a current status summary.
+No capability acceptance is advanced by this index refresh.
