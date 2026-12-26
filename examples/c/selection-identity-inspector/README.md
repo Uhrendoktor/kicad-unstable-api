@@ -1,3 +1,5 @@
+@page example_c_selection_identity_inspector C11 selection identity inspector
+
 # C11 selection identity inspector
 
 This example is a C11 native KUA extension for primary Eeschema and PCB Editor.
