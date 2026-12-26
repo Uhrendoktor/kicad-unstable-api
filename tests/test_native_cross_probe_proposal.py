@@ -80,5 +80,50 @@ class NativeCrossProbeProposalTests(unittest.TestCase):
                 self.assertIn(phrase, latest)
 
 
+
+    def test_latest_master_delta_leaves_cross_probe_transport_and_results_unchanged(self) -> None:
+        latest = self.document.split(
+            "## 11. Current upstream-master re-verification — b720909 (2026-12-26)",
+            1,
+        )[1]
+
+        for phrase in (
+            "d51e9b12d9b4faa595033c7013ee7b1300b05f2f",
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "10 commits / 22 changed paths",
+            "CheckItemCollisions",
+            "API_HANDLER_BOARD",
+            "not a cross-probe sender, receiver or transport change",
+            "api/proto/internal/cross_probe_commands.proto",
+            "eeschema/cross-probing.cpp",
+            "pcbnew/cross-probing.cpp",
+            "common/api/cross_probe_client.cpp",
+            "include/api/cross_probe_client.h",
+            "common/kiway.cpp",
+            "include/kiway.h",
+            "eeschema/api/api_handler_sch.cpp",
+            "pcbnew/api/api_handler_pcb.cpp",
+            "only registers the new collision-query handler",
+            "HighlightNetsResponse.status",
+            "CROSS_PROBE_CLIENT::SendToFrame()",
+            "outer API envelope result",
+            "CPS_OK",
+            "KIWAY::ExpressMail",
+            "MAIL_CROSS_PROBE",
+            "discard the typed",
+            "CPS_DISABLED",
+            "net_name(0)",
+            "single-net or empty-for-clear",
+            "transport/dispatch acceptance only",
+            "PR #145",
+            "source-only re-verification",
+            "changes no KUA ABI/runtime",
+            "root #3 / consumer #31 acceptance state",
+            "does not claim that KUA has built or live-tested KiCad master",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
+
 if __name__ == "__main__":
     unittest.main()
