@@ -201,7 +201,7 @@ void fake_event_callback(std::uint64_t, std::uint32_t, const char*, void*) {}
 std::int32_t fake_changing_callback(std::uint64_t, const char*, const char*, void*) { return 1; }
 } // namespace
 
-#define KUA_PROPERTIES_TEST_FAILURE(code) (std::fprintf(stderr, "Properties client test failure: %d\\n", code), code)
+#define KUA_PROPERTIES_TEST_FAILURE(code) (std::fprintf(stderr, "Properties client test failure: %d\n", code), code)
 
 int main()
 {
@@ -287,7 +287,7 @@ int main()
     if (client.set_string(*grid, "Name", "Changed") != property_operation_result::applied ||
         std::strcmp(g_last_text, "Changed") != 0)
         return KUA_PROPERTIES_TEST_FAILURE(14);
-    char text[6]{};
+    char text[7]{};
     if (client.get_string(*grid, "Name", text, sizeof(text)) != property_operation_result::applied ||
         std::strcmp(text, "native") != 0)
         return KUA_PROPERTIES_TEST_FAILURE(15);
