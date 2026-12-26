@@ -308,7 +308,6 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
     require_owner_thread("set_editor_context");
 
     std::shared_lock lock(m_plugins_mutex);
-    (void)require_plugin(extension_id);
     plugin_record& plugin = require_plugin(extension_id);
     py::subinterpreter_scoped_activate activate(plugin.interpreter);
 
