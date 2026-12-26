@@ -59,7 +59,7 @@ function(kua_add_python_runtime)
         pybind11::embed Threads::Threads ${CMAKE_DL_LIBS})
     kua_enable_warnings(kua_python_runtime)
 
-    set(_kua_runtime_output "${CMAKE_CURRENT_BINARY_DIR}/python-runtime")
+    set(_kua_runtime_output "${CMAKE_CURRENT_BINARY_DIR}")
     add_library(kua_python_host SHARED "${_kua_root}/src/python/python_host.cpp")
     target_link_libraries(kua_python_host PRIVATE kua_python_runtime)
     target_include_directories(kua_python_host PRIVATE

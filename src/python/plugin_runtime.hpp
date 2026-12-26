@@ -34,7 +34,7 @@
  *
  * Requirements: CPython 3.12+ embedding/development files, CMake 3.20+,
  * C++17 and pybind11 3.1.0. If pybind11 3.1.0 is not installed, CMake fetches
- * the pinned upstream tag. The experiment is independent of wxWidgets and
+ * the pinned upstream tag. The portable runtime build is independent of wxWidgets and
  * KiCad's live-editor build configuration.
  *
  * Passing this test proves only the tested dual-entry-point examples, the
