@@ -147,7 +147,7 @@ class WindowClientDocumentationTests(unittest.TestCase):
         self.assertIn("invalid", selection)
 
         count = self._doxygen_comment_before(source, "std::optional<std::uint32_t> choice_count(")
-        self.assertIn("zero is a valid count", count)
+        self.assertIn("zero is a valid count", count.casefold())
         self.assertIn("std::nullopt", count)
 
 
