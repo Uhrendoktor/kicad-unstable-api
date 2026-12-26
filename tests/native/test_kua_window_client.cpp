@@ -1,8 +1,6 @@
 #include <kicad_unstable_api/window_client.hpp>
 
 #include <cstdint>
-#include <cstring>
-#include <optional>
 
 namespace
 {
@@ -101,8 +99,7 @@ int main()
     const char* construction_text = "plugin child";
     const auto child = client.create(window_handle(7), KUA_UI_WINDOW_PANEL, -1, construction_text, 23);
     if (!child || child->value() != created_token || g_create_calls != 2 || g_last_parent != 7 ||
-        g_last_kind != KUA_UI_WINDOW_PANEL || g_last_id != -1 || g_last_style != 23 ||
-        g_last_text != construction_text)
+        g_last_kind != KUA_UI_WINDOW_PANEL || g_last_id != -1 || g_last_style != 23 || g_last_text != construction_text)
         return 7;
 
     if (client.show(*child, true) != window_operation_result::applied || g_last_window != created_token ||
@@ -142,8 +139,7 @@ int main()
 
     host.abi_version = 0;
     window_client wrong_version(&host);
-    if (wrong_version.available() ||
-        wrong_version.show(*child, true) != window_operation_result::error)
+    if (wrong_version.available() || wrong_version.show(*child, true) != window_operation_result::error)
         return 19;
 
     return 0;
