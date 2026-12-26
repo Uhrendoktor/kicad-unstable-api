@@ -141,7 +141,7 @@ class process_interpreter final
 struct plugin_runtime::plugin_record
 {
     plugin_record(std::string identity, std::string import_name, kua::proxy_internal::NativeModule module,
-                  std::shared_ptr<python_sdk::host> host_client, py::subinterpreter subinterpreter)
+                  std::shared_ptr<python_sdk::Host> host_client, py::subinterpreter subinterpreter)
         : extension_id(std::move(identity)), python_module(std::move(import_name)), native_module(std::move(module)),
           host_client(std::move(host_client)), interpreter(std::move(subinterpreter))
     {}
@@ -149,7 +149,7 @@ struct plugin_runtime::plugin_record
     std::string extension_id;
     std::string python_module;
     kua::proxy_internal::NativeModule native_module;
-    std::shared_ptr<python_sdk::host> host_client;
+    std::shared_ptr<python_sdk::Host> host_client;
     py::subinterpreter interpreter;
 };
 
@@ -259,7 +259,7 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
     const PyInterpreterConfig config = make_plugin_interpreter_config();
     py::subinterpreter interpreter = py::subinterpreter::create(config);
 
-    auto host_client = host_api ? std::make_shared<python_sdk::host>(host_api) : nullptr;
+    auto host_client = host_api ? std::shared_ptr<python_sdk::Host>(new python_sdk::Host(host_api)) : nullptr;
 
     try {
         py::subinterpreter_scoped_activate activate(interpreter);
@@ -269,7 +269,7 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
         py::module_ sdk = py::module_::import("kua");
         sdk.attr("current_editor") = py::none();
         if (host_client)
-            sdk.attr("host") = py::cast(host_client);
+            sdk.attr("host") = py::cast(*host_client);
         else
             sdk.attr("host") = py::none();
 
@@ -308,7 +308,7 @@ void plugin_runtime::set_editor_context(const std::string& extension_id, const K
 
     try {
         py::module_ sdk = py::module_::import("kua");
-        sdk.attr("current_editor") = py::cast(python_sdk::editor_context(context));
+        sdk.attr("current_editor") = py::cast(python_sdk::EditorContext(context));
     } catch (const py::error_already_set& error) {
         throw std::runtime_error("Cannot publish editor context to KUA Python plugin '" + extension_id +
                                  "': " + error.what());

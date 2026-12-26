@@ -7,9 +7,15 @@ does not expose KiCad or wxWidgets C++ objects to Python.
 ## Build and test
 
 Requirements: CMake 3.20+, a C++17 compiler, CPython 3.12+ embedding
-development files, and pybind11 3.1.0. CMake fetches the exact pybind11 tag
-when that version is not already installed. Changed C++ files must pass the
-repository's pinned clang-format 23.1.5 check.
+development files, pybind11 3.1.0, and the pinned binding generator/parser.
+Install the code-generation toolchain before configuring:
+
+```sh
+python -m pip install -r experiments/embedded-python/requirements-codegen.txt
+```
+
+CMake fetches the exact pybind11 tag when that version is not already installed.
+Changed C++ files must pass the repository's pinned clang-format 23.1.5 check.
 
 From the repository root:
 
@@ -30,7 +36,13 @@ subinterpreter.
 ## Python API currently exposed
 
 The runtime registers a built-in `kua` module independently in each
-subinterpreter. `kua.API_VERSION` versions the Python binding surface
+subinterpreter. All Python-visible classes, methods, argument names and
+docstrings are generated from `include/kua_python_sdk.hpp` by litgen 0.23.0.
+CMake generates both `generated/kua_python_sdk_bindings.generated.hpp` and
+`generated/kua.pyi` in the build tree before compiling the embedded module.
+The Python stub and pybind11 registrations come from the same run; there is no
+manually maintained parallel binding declaration list. The parser dependency
+is pinned to srcml-caller 0.6.1. `kua.API_VERSION` versions the Python binding surface
 independently from `kua.HOST_ABI_VERSION`, which identifies the underlying
 KUA C host ABI. Additive Python API changes keep the same API version; breaking
 Python surface changes require a version increment. The import name remains
@@ -48,13 +60,13 @@ context = kua.current_editor
 window = context.window  # opaque WindowHandle, never wxWindow*
 editor_kind = context.kind
 
-modified = kua.host.editor.document_is_modified(window)
-path_status, path = kua.host.editor.document_path(window)
-selection_count = kua.host.editor.selection_count(window)
-identity_status, item = kua.host.editor.selection_item_at(window, 0)
-if identity_status == 1:
-    print(item.uuid, item.item_class, item.document_uuid, item.sheet_path)
-kua.host.core.log(1, f"Document: {path} (status={path_status})")
+modified = kua.host.editor().document_is_modified(window)
+path_status, path = kua.host.editor().document_path(window)
+selection_count = kua.host.editor().selection_count(window)
+identity = kua.host.editor().selection_item_at(window, 0)
+if identity.status == 1 and identity.has_item:
+    print(identity.item.uuid, identity.item.item_class, identity.item.document_uuid, identity.item.sheet_path)
+kua.host.core().log(1, f"Document: {path} (status={path_status})")
 ```
 
 `EditorContext` and `WindowHandle` are copied value wrappers. A handle is an
@@ -69,9 +81,11 @@ Return semantics are intentionally preserved:
   retains the C ABI `-1` status rather than becoming an empty/false result.
 - `core.log(level, message)` forwards a UTF-8 message to the native host.
 - `selection_count(frame)` returns the current selected-item count or the C ABI `-1` error.
-- `selection_item_at(frame, index)` returns `(1, SelectionItem)` or `(-1, None)`.
-  The copied `SelectionItem` contains `uuid`, `item_class`, `document_uuid`
-  and `sheet_path`; it never contains a native item pointer. The current binding
+- `selection_item_at(frame, index)` returns a generated `SelectionItemResult`.
+  A `status == 1` and `has_item == True` means its copied `item` contains
+  `uuid`, `item_class`, `document_uuid` and `sheet_path`; errors preserve the
+  native `-1` status and set `has_item == False`. The value never contains a
+  native item pointer. The current binding
   uses bounded output capacities of 128 bytes for each UUID/class and 1024 bytes
   for the sheet path, matching the existing native example. An identity that
   exceeds those limits is rejected by the C ABI and returned as `(-1, None)`.
@@ -101,4 +115,5 @@ callback scheduler.
 
 The Python SDK is a thin binding to existing KUA capabilities, not a
 replacement UI framework. wxWidgets UI creation and ownership remain in the
-plugin's native C++ component.
+plugin's native C++ component. Generated files are build outputs and must never
+be edited by hand; change the documented C++ façade and rebuild to regenerate them.

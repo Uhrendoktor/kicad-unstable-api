@@ -56,6 +56,9 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      - name: Install pinned Python SDK generator
+        run: python -m pip install --disable-pip-version-check -r experiments/embedded-python/requirements-codegen.txt
+
       - name: Show toolchain
         run: |
           python --version
@@ -74,3 +77,13 @@ jobs:
 
       - name: Run multi-plugin interpreter tests
         run: ctest --test-dir build/embedded-python -C Release --output-on-failure
+
+      - name: Publish generated KUA Python SDK bindings and stubs
+        if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kua-python-sdk-generated-api
+          path: |
+            build/embedded-python/generated/kua_python_sdk_bindings.generated.hpp
+            build/embedded-python/generated/kua.pyi
+          if-no-files-found: error

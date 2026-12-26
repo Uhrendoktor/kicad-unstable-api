@@ -13,6 +13,27 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Embed)
 
+# One generated binding path: documented C++ declarations produce both the
+# pybind11 registration code and the matching Python stub before compilation.
+set(KUA_PYTHON_SDK_GENERATOR "${CMAKE_CURRENT_LIST_DIR}/tools/generate_python_sdk.py")
+set(KUA_PYTHON_SDK_HEADER "${CMAKE_CURRENT_LIST_DIR}/include/kua_python_sdk.hpp")
+set(KUA_PYTHON_SDK_GENERATED_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+set(KUA_PYTHON_SDK_GENERATED_HEADER "${KUA_PYTHON_SDK_GENERATED_DIR}/kua_python_sdk_bindings.generated.hpp")
+set(KUA_PYTHON_SDK_GENERATED_STUB "${KUA_PYTHON_SDK_GENERATED_DIR}/kua.pyi")
+add_custom_command(
+    OUTPUT "${KUA_PYTHON_SDK_GENERATED_HEADER}" "${KUA_PYTHON_SDK_GENERATED_STUB}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${KUA_PYTHON_SDK_GENERATED_DIR}"
+    COMMAND "${Python3_EXECUTABLE}" "${KUA_PYTHON_SDK_GENERATOR}"
+        --header "${KUA_PYTHON_SDK_HEADER}"
+        --output-header "${KUA_PYTHON_SDK_GENERATED_HEADER}"
+        --output-stub "${KUA_PYTHON_SDK_GENERATED_STUB}"
+    DEPENDS "${KUA_PYTHON_SDK_GENERATOR}" "${KUA_PYTHON_SDK_HEADER}"
+    VERBATIM
+)
+add_custom_target(kua_python_sdk_codegen
+    DEPENDS "${KUA_PYTHON_SDK_GENERATED_HEADER}" "${KUA_PYTHON_SDK_GENERATED_STUB}"
+)
+
 set(KUA_SOURCE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../..")
 include("${KUA_SOURCE_ROOT}/cmake/KuaExtension.cmake")
 include("${KUA_SOURCE_ROOT}/cmake/KuaPythonExtensions.cmake")
@@ -80,7 +101,9 @@ target_include_directories(kua_subinterpreter_probe PRIVATE
     "${KUA_SOURCE_ROOT}/src"
     "${KUA_SOURCE_ROOT}/include"
     include
+    "${KUA_PYTHON_SDK_GENERATED_DIR}"
 )
+add_dependencies(kua_subinterpreter_probe kua_python_sdk_codegen)
 target_link_libraries(kua_subinterpreter_probe PRIVATE pybind11::embed Threads::Threads)
 target_compile_features(kua_subinterpreter_probe PRIVATE cxx_std_17)
 target_compile_definitions(kua_subinterpreter_probe PRIVATE

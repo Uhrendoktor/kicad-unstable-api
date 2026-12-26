@@ -243,6 +243,11 @@ void verify_example_plugins()
     require(sheet_context == std::make_pair(static_cast<std::uint32_t>(KUA_EDITOR_PCB), std::uint64_t{202}),
             "schematic-sheet-paths Python SDK did not receive its own editor context");
 
+    const auto sdk_docs = runtime.call<std::pair<std::string, std::string>>(kActionPluginId, "sdk_documentation");
+    require(sdk_docs.first.find("modified") != std::string::npos &&
+                sdk_docs.second.find("UTF-8") != std::string::npos,
+            "Doxygen documentation was not carried into the generated Python method docstrings");
+
     const auto action_versions =
         runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "sdk_api_versions");
     const auto sheet_versions =
@@ -278,24 +283,24 @@ void verify_example_plugins()
     require(runtime.call<std::int32_t>(kSheetPluginId, "sdk_selection_count") == 1,
             "sheet plugin Python SDK returned an incorrect native selection count");
 
-    using selection_result = std::pair<std::int32_t, std::optional<kua::python_sdk::selection_item>>;
+    using selection_result = kua::python_sdk::SelectionItemResult;
     const auto action_item = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
-    require(action_item.first == 1 && action_item.second.has_value(),
+    require(action_item.status == 1 && action_item.has_item,
             "action plugin did not return a copied selected-item identity");
-    require(action_item.second->uuid == "selection-symbol-001" && action_item.second->item_class == "SCH_SYMBOL" &&
-                action_item.second->document_uuid == "schematic-root-001" &&
-                action_item.second->sheet_path == "/root/1",
+    require(action_item.item.uuid == "selection-symbol-001" && action_item.item.item_class == "SCH_SYMBOL" &&
+                action_item.item.document_uuid == "schematic-root-001" &&
+                action_item.item.sheet_path == "/root/1",
             "action plugin selected-item value did not preserve the four UTF-8 identity fields");
 
     const auto sheet_item = runtime.call<selection_result>(kSheetPluginId, "sdk_selection_item_at", 0);
-    require(sheet_item.first == 1 && sheet_item.second.has_value(),
+    require(sheet_item.status == 1 && sheet_item.has_item,
             "sheet plugin did not return a copied selected-item identity");
-    require(sheet_item.second->uuid == "selection-track-001" && sheet_item.second->item_class == "PCB_TRACK" &&
-                sheet_item.second->document_uuid == "board-root-001" && sheet_item.second->sheet_path.empty(),
+    require(sheet_item.item.uuid == "selection-track-001" && sheet_item.item.item_class == "PCB_TRACK" &&
+                sheet_item.item.document_uuid == "board-root-001" && sheet_item.item.sheet_path.empty(),
             "sheet plugin selection identity did not preserve PCB document/sheet semantics");
 
     const auto invalid_selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 99);
-    require(invalid_selection.first == -1 && !invalid_selection.second.has_value(),
+    require(invalid_selection.status == -1 && !invalid_selection.has_item,
             "invalid selection index did not preserve the C ABI error without returning a partial value");
 
     require(runtime.call<std::int32_t>(kActionPluginId, "sdk_document_is_modified") == 1,
@@ -365,7 +370,7 @@ void verify_example_plugins()
                 require(runtime.call<std::int32_t>(kActionPluginId, "sdk_selection_count") == -1,
                         "Python selection client failed to preserve off-GUI-thread rejection");
                 const auto selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
-                if (selection.first != -1 || selection.second.has_value())
+                if (selection.status != -1 || selection.has_item)
                     throw std::runtime_error("Python selection identity did not preserve off-GUI-thread rejection");
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
                     const auto value = runtime.call<std::int64_t>(kActionPluginId, "next_counter");
