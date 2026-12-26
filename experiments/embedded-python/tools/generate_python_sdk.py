@@ -36,7 +36,8 @@ def generate(header: Path) -> tuple[str, str, str]:
     import litgen
 
     options = litgen.LitgenOptions()
-    # litgen expects namespace components separately; both become roots of m.\n    options.namespaces_root = ["kua", "python_sdk"]
+    # litgen expects namespace components separately; both become roots of m.
+    options.namespaces_root = ["kua", "python_sdk"]
     options.python_convert_to_snake_case = True
     options.python_reproduce_cpp_layout = False
     options.python_run_black_formatter = False
@@ -188,7 +189,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--header", required=True, type=Path)
     parser.add_argument("--output-header", required=True, type=Path)
-    parser.add_argument("--output-stub", required=True, type=Path)\n    parser.add_argument("--output-reference", required=True, type=Path)\n    args = parser.parse_args()
+    parser.add_argument("--output-stub", required=True, type=Path)
+    parser.add_argument("--output-reference", required=True, type=Path)
+    args = parser.parse_args()
 
     try:
         check_tool_versions()
