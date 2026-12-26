@@ -12,7 +12,7 @@ endfunction()
 # Build one KUA native extension and generate its identity header from the
 # plugin's canonical kua-plugin.toml manifest.
 function(kua_add_extension target)
-    cmake_parse_arguments(KUA "STAGE;WX;WARNINGS" "MANIFEST;OUTPUT_DIRECTORY" "SOURCES" ${ARGN})
+    cmake_parse_arguments(KUA "STAGE;WX;WARNINGS;CHECK_MODULE" "MANIFEST;OUTPUT_DIRECTORY" "SOURCES" ${ARGN})
 
     if(KUA_KEYWORDS_MISSING_VALUES)
         message(FATAL_ERROR "kua_add_extension(${target}): missing values for ${KUA_KEYWORDS_MISSING_VALUES}")
@@ -50,6 +50,8 @@ function(kua_add_extension target)
         configure_file("${_kua_manifest}" "${_staged_manifest}" COPYONLY)
         set(_kua_manifest "${_staged_manifest}")
         set(KUA_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/native/extensions")
+    endif()
+    if(KUA_STAGE OR KUA_CHECK_MODULE)
         set(_kua_module_check --expected-module "${KUA_OUTPUT_DIRECTORY}/${target}")
     endif()
 

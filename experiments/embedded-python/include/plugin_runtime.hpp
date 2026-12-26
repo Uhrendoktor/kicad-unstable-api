@@ -195,11 +195,11 @@ class plugin_runtime final
     [[nodiscard]] Result call(const std::string& extension_id, const std::string& function_name, Args&&... args) const
     {
         auto invoke = [&](pybind11::module_& module) -> Result {
-            if constexpr (std::is_void_v<Result>) {
-                module.attr(function_name.c_str())(std::forward<Args>(args)...);
-            } else {
-                return module.attr(function_name.c_str())(std::forward<Args>(args)...).template cast<Result>();
-            }
+            const auto* name = function_name.c_str();
+            auto callable = pybind11::hasattr(module, name) ? module.attr(name) : module.attr("plugin").attr(name);
+            auto result = callable(std::forward<Args>(args)...);
+            if constexpr (!std::is_void_v<Result>)
+                return result.template cast<Result>();
         };
 
         if constexpr (std::is_void_v<Result>) {

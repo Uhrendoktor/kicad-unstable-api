@@ -52,51 +52,25 @@ find_package(Threads REQUIRED)
 # this experiment adds only the pybind11 PyInit_* entry point and per-interpreter
 # test state. The resulting single binary is loaded by the native loader first,
 # then imported by CPython in a dedicated subinterpreter.
-set(KUA_ACTION_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins/action-inventory")
-set(KUA_SHEET_PLUGIN_ROOT "${CMAKE_CURRENT_BINARY_DIR}/plugins/schematic-sheet-paths")
-file(MAKE_DIRECTORY "${KUA_ACTION_PLUGIN_ROOT}")
-file(MAKE_DIRECTORY "${KUA_SHEET_PLUGIN_ROOT}")
-file(MAKE_DIRECTORY "${KUA_ACTION_PLUGIN_ROOT}/native/extensions")
-file(MAKE_DIRECTORY "${KUA_SHEET_PLUGIN_ROOT}/native/extensions")
-configure_file(
-    "${CMAKE_CURRENT_LIST_DIR}/examples/sdk_smoke.py"
-    "${KUA_ACTION_PLUGIN_ROOT}/native/extensions/sdk_smoke.py"
-    COPYONLY
-)
-configure_file(
-    "${CMAKE_CURRENT_LIST_DIR}/examples/sdk_smoke.py"
-    "${KUA_SHEET_PLUGIN_ROOT}/native/extensions/sdk_smoke.py"
-    COPYONLY
-)
+set(KUA_BLOCKS_SOURCE_DIR "" CACHE PATH "Optional checkout of kicad-blocks for the consumer probe")
+set(extra_packages)
+if(KUA_BLOCKS_SOURCE_DIR)
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -c
+        "import pathlib, platformdirs; print(pathlib.Path(platformdirs.__file__).parent)"
+        OUTPUT_VARIABLE platformdirs OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
+    list(APPEND extra_packages PACKAGES "${KUA_BLOCKS_SOURCE_DIR}/plugin/kicad-blocks/kicad_blocks" "${platformdirs}")
+endif()
 
-configure_file(
-    "${KUA_SOURCE_ROOT}/examples/c/action-inventory/kua-plugin.toml"
-    "${KUA_ACTION_PLUGIN_ROOT}/kua-plugin.toml"
-    COPYONLY
-)
-configure_file(
-    "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/kua-plugin.toml"
-    "${KUA_SHEET_PLUGIN_ROOT}/kua-plugin.toml"
-    COPYONLY
-)
-
-kua_add_extension(kua_action_inventory
-    MANIFEST "${KUA_ACTION_PLUGIN_ROOT}/kua-plugin.toml"
-    OUTPUT_DIRECTORY "${KUA_ACTION_PLUGIN_ROOT}/native/extensions"
-    SOURCES
-        "${KUA_SOURCE_ROOT}/examples/c/action-inventory/action_inventory.c"
-        examples/action_inventory_python.cpp
-)
-target_link_libraries(kua_action_inventory PRIVATE pybind11::module)
-
-kua_add_extension(kua_schematic_sheet_paths
-    MANIFEST "${KUA_SHEET_PLUGIN_ROOT}/kua-plugin.toml"
-    OUTPUT_DIRECTORY "${KUA_SHEET_PLUGIN_ROOT}/native/extensions"
-    SOURCES
-        "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/sheet_paths.c"
-        examples/sheet_paths_python.cpp
-)
-target_link_libraries(kua_schematic_sheet_paths PRIVATE pybind11::module)
+kua_add_python_extension(kua_action_inventory
+    MANIFEST "${KUA_SOURCE_ROOT}/examples/c/action-inventory/kua-plugin.toml"
+    SOURCES "${KUA_SOURCE_ROOT}/examples/c/action-inventory/action_inventory.c"
+    BINDINGS examples/action_inventory_python.cpp
+    ENTRY examples/sdk_smoke.py ${extra_packages})
+kua_add_python_extension(kua_schematic_sheet_paths
+    MANIFEST "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/kua-plugin.toml"
+    SOURCES "${KUA_SOURCE_ROOT}/examples/c/schematic-sheet-paths/sheet_paths.c"
+    BINDINGS examples/sheet_paths_python.cpp
+    ENTRY examples/sdk_smoke.py)
 
 add_executable(kua_subinterpreter_probe
     src/subinterpreter_probe.cpp
@@ -114,6 +88,7 @@ add_dependencies(kua_subinterpreter_probe kua_python_sdk_codegen)
 target_link_libraries(kua_subinterpreter_probe PRIVATE pybind11::embed Threads::Threads)
 target_compile_features(kua_subinterpreter_probe PRIVATE cxx_std_17)
 target_compile_definitions(kua_subinterpreter_probe PRIVATE
+    $<$<BOOL:${KUA_BLOCKS_SOURCE_DIR}>:KUA_TEST_BLOCKS>
     KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_action_inventory>"
     KUA_SHEET_PLUGIN_PATH="$<TARGET_FILE:kua_schematic_sheet_paths>"
     KUA_PYTHON_SDK_STUB_PATH="${KUA_PYTHON_SDK_GENERATED_STUB}"

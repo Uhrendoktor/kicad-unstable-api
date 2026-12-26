@@ -90,6 +90,20 @@ class PluginInstallerTests(unittest.TestCase):
             suffix=self.suffix,
         )
 
+    def test_python_archive_tracks_module_through_upgrade_and_uninstall(self) -> None:
+        archive = self.extension_path.with_suffix(".python.zip")
+        archive.write_bytes(b"private package")
+        self.install()
+        directory = self.install_dir / "kicad-unstable-api" / "extensions"
+        self.assertEqual((directory / archive.name).read_bytes(), archive.read_bytes())
+        archive.unlink()
+        self.install(plugin_version="1.1.0")
+        self.assertFalse((directory / archive.name).exists())
+        archive.write_bytes(b"new package")
+        self.install(plugin_version="1.2.0")
+        uninstall_extension_modules(directory, "org.example.demo")
+        self.assertFalse((directory / archive.name).exists())
+
     def test_first_install_places_proxy_and_plugin_library_in_runtime_locations(self) -> None:
         result = self.install()
         extension_dir = self.install_dir / "kicad-unstable-api" / "extensions"

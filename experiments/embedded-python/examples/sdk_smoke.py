@@ -253,3 +253,21 @@ def check_reset():
 def check_wrong_thread():
     _rejects(RuntimeError, kua.current_editor.selection)
     _rejects(RuntimeError, kua.current_editor.modified)
+
+
+def check_blocks():
+    """Run the real consumer's symbol generator inside its private interpreter."""
+    import kicad_blocks as blocks
+
+    editor = kua.current_editor
+    symbol, = (i for i in editor.selection() if i.item_class == "SCH_SYMBOL")
+    assert symbol.sheet_path in editor.sheet_paths()
+    pins = blocks.parse_pins("IN:input, OUT:output")
+    library = blocks.render_symbol_library("Demo", "Demo", symbol.uuid, pins)
+    assert symbol.uuid in library
+    assert set(blocks.facade_pin_connection_points(pins)) == {"IN", "OUT"}
+
+
+def check_no_blocks():
+    import importlib.util
+    assert importlib.util.find_spec("kicad_blocks") is None

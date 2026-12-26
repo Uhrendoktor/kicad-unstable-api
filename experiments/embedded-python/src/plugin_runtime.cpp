@@ -274,7 +274,9 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
         else
             sdk.attr("host") = py::none();
 
-        py::module_::import("sys").attr("path").attr("insert")(0, module_directory.string());
+        auto archive = module_directory / (python_module + ".python.zip");
+        const auto search_path = std::filesystem::is_regular_file(archive) ? archive : module_directory;
+        py::module_::import("sys").attr("path").attr("insert")(0, search_path.u8string());
 
         const py::object module =
             import_native_extension(python_module, std::filesystem::canonical(native_module_path));
@@ -289,6 +291,17 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
             std::filesystem::canonical(module.attr("__file__").cast<std::string>()).string();
         if (loaded_path != std::filesystem::canonical(native_module_path).string())
             throw std::runtime_error("Python import resolved a different module binary: " + loaded_path);
+        if (py::hasattr(module, "_kua_entry")) {
+            if (!std::filesystem::is_regular_file(archive))
+                throw std::runtime_error("Missing Python archive: " + archive.string());
+            auto entry = module.attr("_kua_entry").cast<std::string>();
+            if (!valid_python_identifier(entry))
+                throw std::runtime_error("Invalid Python entry module: " + entry);
+            auto plugin = py::module_::import(entry.c_str());
+            module.attr("plugin") = plugin;
+            if (py::hasattr(plugin, "initialize"))
+                plugin.attr("initialize")(module);
+        }
     } catch (const py::error_already_set& error) {
         const std::string message = exception_message(error);
         throw std::runtime_error("Cannot import KUA Python plugin '" + extension_id + "': " + message);

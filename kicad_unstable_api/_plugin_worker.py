@@ -319,7 +319,7 @@ def stage_install_request(
 
         staged_extensions = payload_dir / "extensions"
         staged_extensions.mkdir()
-        for module in bundle.modules:
+        for module in bundle.modules + bundle.python_archives:
             if module.source.is_symlink() or not module.source.is_file():
                 raise PluginInstallError(
                     f"Plugin extension is missing or unsafe: {module.source}"

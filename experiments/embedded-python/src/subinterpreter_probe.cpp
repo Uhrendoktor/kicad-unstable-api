@@ -296,12 +296,13 @@ void verify_example_plugins()
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
     runtime.set_editor_context(kSheetPluginId, KUA_EditorContext{KUA_EDITOR_PCB, 202});
 
-    const auto smoke = [&](const char* id, const char* function) {
-        runtime.with_interpreter(id,
-                                 [&](pybind11::module_&) { pybind11::module_::import("sdk_smoke").attr(function)(); });
-    };
+    const auto smoke = [&](const char* id, const char* function) { runtime.call<void>(id, function); };
     smoke(kActionPluginId, "check_editor");
     smoke(kSheetPluginId, "check_editor");
+#ifdef KUA_TEST_BLOCKS
+    smoke(kActionPluginId, "check_blocks");
+    smoke(kSheetPluginId, "check_no_blocks");
+#endif
     runtime.set_editor_context(kActionPluginId, {});
     smoke(kActionPluginId, "check_reset");
     runtime.set_editor_context(kActionPluginId, {KUA_EDITOR_SCHEMATIC, 101});
@@ -340,9 +341,8 @@ void verify_example_plugins()
     // subinterpreters. The fixture's Python code imports it and exercises only
     // copied values, opaque tokens and narrow C ABI clients.
     const auto action_context =
-        runtime.call<std::pair<std::uint32_t, std::uint64_t>>(kActionPluginId, "sdk_editor_context");
-    const auto sheet_context =
-        runtime.call<std::pair<std::uint32_t, std::uint64_t>>(kSheetPluginId, "sdk_editor_context");
+        runtime.call<std::pair<std::uint32_t, std::uint64_t>>(kActionPluginId, "editor_context");
+    const auto sheet_context = runtime.call<std::pair<std::uint32_t, std::uint64_t>>(kSheetPluginId, "editor_context");
     require(action_context == std::make_pair(static_cast<std::uint32_t>(KUA_EDITOR_SCHEMATIC), std::uint64_t{101}),
             "action-inventory Python SDK did not receive a copied typed editor context");
     require(sheet_context == std::make_pair(static_cast<std::uint32_t>(KUA_EDITOR_PCB), std::uint64_t{202}),
@@ -353,9 +353,9 @@ void verify_example_plugins()
             "Doxygen documentation was not carried into the generated Python method docstrings");
 
     using sdk_surface_counts = std::tuple<std::int32_t, std::int32_t, std::int32_t, std::int32_t, std::int32_t>;
-    const auto action_surface = runtime.call<sdk_surface_counts>(kActionPluginId, "sdk_generated_surface_parity",
+    const auto action_surface = runtime.call<sdk_surface_counts>(kActionPluginId, "generated_surface_parity",
                                                                  std::string(KUA_PYTHON_SDK_STUB_PATH));
-    const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "sdk_generated_surface_parity",
+    const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "generated_surface_parity",
                                                                 std::string(KUA_PYTHON_SDK_STUB_PATH));
     constexpr sdk_surface_counts kExpectedSurface{10, 38, 15, 4, 4};
     require(action_surface == kExpectedSurface,
@@ -365,19 +365,17 @@ void verify_example_plugins()
     require(action_surface == sheet_surface,
             "the two plugin subinterpreters expose different generated KUA SDK surfaces");
 
-    const auto action_versions =
-        runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "sdk_api_versions");
-    const auto sheet_versions =
-        runtime.call<std::pair<std::int32_t, std::uint32_t>>(kSheetPluginId, "sdk_api_versions");
+    const auto action_versions = runtime.call<std::pair<std::int32_t, std::uint32_t>>(kActionPluginId, "api_versions");
+    const auto sheet_versions = runtime.call<std::pair<std::int32_t, std::uint32_t>>(kSheetPluginId, "api_versions");
     require(action_versions == std::make_pair(1, KUA_EXTENSION_ABI_V1),
             "action plugin Python SDK and host ABI versions were not exposed independently");
     require(sheet_versions == std::make_pair(1, KUA_EXTENSION_ABI_V1),
             "sheet plugin Python SDK version leaked or did not match the host ABI");
 
     const auto action_metadata =
-        runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kActionPluginId, "sdk_host_metadata");
+        runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kActionPluginId, "host_metadata");
     const auto sheet_metadata =
-        runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kSheetPluginId, "sdk_host_metadata");
+        runtime.call<std::tuple<std::uint32_t, std::string, std::uint32_t>>(kSheetPluginId, "host_metadata");
     require(action_metadata == std::make_tuple(KUA_EXTENSION_ABI_V1, "embedded-python-sdk-action-host",
                                                static_cast<std::uint32_t>(KUA_EDITOR_SCHEMATIC)),
             "action-inventory host metadata was not copied into its Python facade");
@@ -385,8 +383,8 @@ void verify_example_plugins()
                                               static_cast<std::uint32_t>(KUA_EDITOR_PCB)),
             "schematic-sheet-paths host metadata leaked from another plugin");
 
-    const auto action_path = runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "sdk_document_path");
-    const auto sheet_path = runtime.call<std::pair<std::int32_t, std::string>>(kSheetPluginId, "sdk_document_path");
+    const auto action_path = runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "document_path");
+    const auto sheet_path = runtime.call<std::pair<std::int32_t, std::string>>(kSheetPluginId, "document_path");
     require(action_path ==
                 std::make_pair(static_cast<std::int32_t>(std::string("/project/action-\xCE\xA9.kicad_sch").size()),
                                std::string("/project/action-\xCE\xA9.kicad_sch")),
@@ -395,43 +393,43 @@ void verify_example_plugins()
                                          std::string("/project/board.kicad_pcb")),
             "schematic-sheet-paths Python SDK did not return its own document path");
 
-    require(runtime.call<std::int32_t>(kActionPluginId, "sdk_selection_count") == 2,
+    require(runtime.call<std::int32_t>(kActionPluginId, "selection_count") == 2,
             "action plugin Python SDK returned an incorrect native selection count");
-    require(runtime.call<std::int32_t>(kSheetPluginId, "sdk_selection_count") == 1,
+    require(runtime.call<std::int32_t>(kSheetPluginId, "selection_count") == 1,
             "sheet plugin Python SDK returned an incorrect native selection count");
 
     using selection_result = kua::python_sdk::SelectionItemResult;
-    const auto action_item = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
+    const auto action_item = runtime.call<selection_result>(kActionPluginId, "selection_item_at", 0);
     require(action_item.status == 1 && action_item.has_item,
             "action plugin did not return a copied selected-item identity");
     require(action_item.item.uuid == "selection-symbol-001" && action_item.item.item_class == "SCH_SYMBOL" &&
                 action_item.item.document_uuid == "schematic-root-001" && action_item.item.sheet_path == "/root/1",
             "action plugin selected-item value did not preserve the four UTF-8 identity fields");
 
-    const auto sheet_item = runtime.call<selection_result>(kSheetPluginId, "sdk_selection_item_at", 0);
+    const auto sheet_item = runtime.call<selection_result>(kSheetPluginId, "selection_item_at", 0);
     require(sheet_item.status == 1 && sheet_item.has_item,
             "sheet plugin did not return a copied selected-item identity");
     require(sheet_item.item.uuid == "selection-track-001" && sheet_item.item.item_class == "PCB_TRACK" &&
                 sheet_item.item.document_uuid == "board-root-001" && sheet_item.item.sheet_path.empty(),
             "sheet plugin selection identity did not preserve PCB document/sheet semantics");
 
-    const auto invalid_selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 99);
+    const auto invalid_selection = runtime.call<selection_result>(kActionPluginId, "selection_item_at", 99);
     require(invalid_selection.status == -1 && !invalid_selection.has_item,
             "invalid selection index did not preserve the C ABI error without returning a partial value");
 
-    require(runtime.call<std::int32_t>(kActionPluginId, "sdk_document_is_modified") == 1,
+    require(runtime.call<std::int32_t>(kActionPluginId, "document_is_modified") == 1,
             "Python editor client did not preserve the modified-state value 1");
-    require(runtime.call<std::int32_t>(kSheetPluginId, "sdk_document_is_modified") == 0,
+    require(runtime.call<std::int32_t>(kSheetPluginId, "document_is_modified") == 0,
             "Python editor client coerced the clean-state value 0");
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 999});
-    require(runtime.call<std::int32_t>(kActionPluginId, "sdk_document_is_modified") == -1,
+    require(runtime.call<std::int32_t>(kActionPluginId, "document_is_modified") == -1,
             "Python editor client did not preserve the invalid/stale-handle value -1");
-    require(runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "sdk_document_path").first == -1,
+    require(runtime.call<std::pair<std::int32_t, std::string>>(kActionPluginId, "document_path").first == -1,
             "Python editor client did not preserve an invalid document-path result");
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
 
-    runtime.call<void>(kActionPluginId, "sdk_log", 2, "action plugin Python SDK log");
-    runtime.call<void>(kSheetPluginId, "sdk_log", 3, "sheet plugin Python SDK log");
+    runtime.call<void>(kActionPluginId, "log", 2, "action plugin Python SDK log");
+    runtime.call<void>(kSheetPluginId, "log", 3, "sheet plugin Python SDK log");
     {
         std::lock_guard lock(g_log_mutex);
         require(g_log_messages.size() == 2, "Python core client did not forward both log calls");
@@ -441,11 +439,11 @@ void verify_example_plugins()
                 "sheet plugin log message or severity was changed");
     }
 
-    require(runtime.call<std::int64_t>(kActionPluginId, "sdk_increment") == 1,
+    require(runtime.call<std::int64_t>(kActionPluginId, "increment") == 1,
             "action plugin Python helper module did not start with a fresh module state");
-    require(runtime.call<std::int64_t>(kSheetPluginId, "sdk_increment") == 1,
+    require(runtime.call<std::int64_t>(kSheetPluginId, "increment") == 1,
             "sheet plugin imported another interpreter's Python helper module state");
-    require(runtime.call<std::int64_t>(kActionPluginId, "sdk_increment") == 2,
+    require(runtime.call<std::int64_t>(kActionPluginId, "increment") == 2,
             "action plugin Python helper module did not preserve its local state");
 
     // A void invocation is useful for setters and lifecycle operations; its
@@ -481,12 +479,12 @@ void verify_example_plugins()
     std::thread action_worker([&] {
         run_worker(
             [&] {
-                require(runtime.call<std::int32_t>(kActionPluginId, "sdk_document_is_modified") == -1,
+                require(runtime.call<std::int32_t>(kActionPluginId, "document_is_modified") == -1,
                         "Python editor client failed to preserve the host's off-GUI-thread rejection");
                 smoke(kActionPluginId, "check_wrong_thread");
-                require(runtime.call<std::int32_t>(kActionPluginId, "sdk_selection_count") == -1,
+                require(runtime.call<std::int32_t>(kActionPluginId, "selection_count") == -1,
                         "Python selection client failed to preserve off-GUI-thread rejection");
-                const auto selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
+                const auto selection = runtime.call<selection_result>(kActionPluginId, "selection_item_at", 0);
                 if (selection.status != -1 || selection.has_item)
                     throw std::runtime_error("Python selection identity did not preserve off-GUI-thread rejection");
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
@@ -500,7 +498,7 @@ void verify_example_plugins()
     std::thread sheet_worker([&] {
         run_worker(
             [&] {
-                require(runtime.call<std::int32_t>(kSheetPluginId, "sdk_document_is_modified") == -1,
+                require(runtime.call<std::int32_t>(kSheetPluginId, "document_is_modified") == -1,
                         "sheet Python editor client failed to preserve off-GUI-thread rejection");
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
                     const auto value = runtime.call<std::int64_t>(kSheetPluginId, "next_counter");
