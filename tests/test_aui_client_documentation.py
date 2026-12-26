@@ -128,6 +128,26 @@ class AuiClientDocumentationTests(unittest.TestCase):
         self.assertIn("16 KiB", load_pane)
         self.assertIn("not_applied", load_pane)
 
+
+    def test_pane_icon_methods_document_rgba8_bounds_and_status(self) -> None:
+        source = HEADER.read_text(encoding="utf-8")
+        icon = self._doxygen_comment_before(source, "aui_operation_result set_pane_icon(")
+        for parameter in ("manager", "window", "rgba_pixels", "width", "height", "byte_count"):
+            self.assertIn(f"@param {parameter} ", icon)
+        self.assertIn("1 through 256", icon)
+        self.assertIn("width * height * 4", icon)
+        self.assertIn("copies the bytes", icon)
+        self.assertIn("applied", icon)
+        self.assertIn("not_applied", icon)
+        self.assertIn("error", icon)
+        self.assertIn("@see KUA_DockingApi::ui_aui_pane_set_icon", icon)
+
+        clear = self._doxygen_comment_before(source, "aui_operation_result clear_pane_icon(")
+        self.assertIn("@param manager ", clear)
+        self.assertIn("@param window ", clear)
+        self.assertIn("not_applied", clear)
+        self.assertIn("@see KUA_DockingApi::ui_aui_pane_clear_icon", clear)
+
     def test_pane_caption_buffer_and_utf8_length_semantics(self) -> None:
         source = HEADER.read_text(encoding="utf-8")
         comment = self._doxygen_comment_before(source, "std::int32_t pane_caption(")
