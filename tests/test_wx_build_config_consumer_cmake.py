@@ -84,7 +84,7 @@ class WxBuildConfigConsumerCMakeTests(unittest.TestCase):
             for failure, expected_message in failures.items():
                 with self.subTest(failure=failure):
                     configured = self.configure(root / failure, failure)
-                    output = configured.stdout + configured.stderr
+                    output = " ".join((configured.stdout + configured.stderr).split())
                     self.assertNotEqual(configured.returncode, 0, output)
                     self.assertIn(expected_message, output)
 
