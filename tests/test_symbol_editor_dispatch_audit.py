@@ -121,6 +121,10 @@ class SymbolEditorDispatchAuditTests(unittest.TestCase):
                 self.assertIn(phrase, current)
 
     def test_current_master_symbol_dispatch_source_links_use_the_current_sha(self) -> None:
+        current = self.document.split(
+            "## 9. Current KiCad master re-verification — b720909 (2026-12-25)", 1
+        )[1]
+
         for path in (
             "eeschema/eeschema.cpp#L1545-L1558",
             "eeschema/symbol_editor/symbol_edit_frame.cpp#L415-L441",
