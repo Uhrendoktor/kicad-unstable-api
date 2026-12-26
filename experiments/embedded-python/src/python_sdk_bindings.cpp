@@ -1,14 +1,15 @@
 #include "kua_python_sdk.hpp"
-#include "kua_python_sdk_bindings.generated.hpp"
 
 #include <pybind11/embed.h>
+
+namespace py = pybind11;
+
+#include "kua_python_sdk_bindings.generated.hpp"
 
 #include <algorithm>
 #include <array>
 #include <stdexcept>
 #include <vector>
-
-namespace py = pybind11;
 
 namespace kua
 {

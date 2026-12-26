@@ -88,7 +88,7 @@ Return semantics are intentionally preserved:
   native item pointer. The current binding
   uses bounded output capacities of 128 bytes for each UUID/class and 1024 bytes
   for the sheet path, matching the existing native example. An identity that
-  exceeds those limits is rejected by the C ABI and returned as `(-1, None)`.
+  exceeds those limits is rejected by the C ABI and represented by `status == -1` and `has_item == False`.
 
 Document and GUI operations retain the C ABI's GUI-thread requirements. Call
 them from native editor callbacks or dispatch Python work through the native

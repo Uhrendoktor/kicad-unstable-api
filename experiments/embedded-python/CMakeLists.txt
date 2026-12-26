@@ -27,7 +27,10 @@ add_custom_command(
         --header "${KUA_PYTHON_SDK_HEADER}"
         --output-header "${KUA_PYTHON_SDK_GENERATED_HEADER}"
         --output-stub "${KUA_PYTHON_SDK_GENERATED_STUB}"
-    DEPENDS "${KUA_PYTHON_SDK_GENERATOR}" "${KUA_PYTHON_SDK_HEADER}"
+    DEPENDS
+        "${KUA_PYTHON_SDK_GENERATOR}"
+        "${KUA_PYTHON_SDK_HEADER}"
+        "${CMAKE_CURRENT_LIST_DIR}/requirements-codegen.txt"
     VERBATIM
 )
 add_custom_target(kua_python_sdk_codegen
