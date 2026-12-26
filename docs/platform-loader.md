@@ -1,3 +1,5 @@
+@page platform_loader KIFACE proxy installation and platform mechanics
+
 # KIFACE proxy installation and cross-platform mechanics
 
 ## Mechanism
