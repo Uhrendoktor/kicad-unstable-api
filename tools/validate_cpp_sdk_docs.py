@@ -63,7 +63,7 @@ PUBLIC_CPP_SDK_DECLARATIONS = {
 }
 
 _CLASS_PATTERN = re.compile(
-    r"(?m)^[ \t]*class[ \t]+borrowed_wx_window[ \t]+final[ \t]*\{"
+    r"(?m)^[ \t]*class[ \t]+borrowed_wx_window[ \t]+final\s*\{"
 )
 _CALLABLE_PATTERN = re.compile(
     r"(?m)^[ \t]*(?P<prefix>(?:(?:\[\[nodiscard\]\]|inline|explicit)\s+)*)"
