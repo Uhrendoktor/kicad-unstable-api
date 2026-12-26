@@ -3,6 +3,11 @@
 
 #include "kicad_unstable_api/extension_api.h"
 
+#include <kiway.h>
+#include <project.h>
+#include <project/project_file.h>
+#include <project/net_settings.h>
+#include <netclass.h>
 #include <eda_draw_frame.h>
 #include <base_screen.h>
 #if defined(KUA_BUILD_EDITOR_PCB)
@@ -38,6 +43,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_set>
@@ -957,6 +963,17 @@ int32_t ui_selection_get_item_identity(uint64_t editor_frame_handle, uint32_t in
         sheet_path_capacity == 0)
         return -1;
 
+    // Reject exact and partial output-range aliases before resolving the native selection.
+    const void* output_buffers[] = {item_uuid, item_class, document_uuid, sheet_path};
+    const size_t output_sizes[] = {item_uuid_capacity, item_class_capacity, document_uuid_capacity,
+                                   sheet_path_capacity};
+    for (size_t i = 0; i < 4; ++i) {
+        for (size_t j = i + 1; j < 4; ++j) {
+            if (detail::output_ranges_overlap(output_buffers[i], output_sizes[i], output_buffers[j], output_sizes[j]))
+                return -1;
+        }
+    }
+
     EDA_DRAW_FRAME* draw_frame = nullptr;
     if (!resolve_selection_editor_frame(editor_frame_handle, &draw_frame))
         return -1;
@@ -1182,8 +1199,8 @@ int32_t ui_selection_clear(uint64_t editor_frame_handle, const char* document_uu
 int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double screen_x, double screen_y,
                          double* world_x, double* world_y)
 {
-    if (!gui_thread_callbacks_enabled() || !world_x || !world_y || (absolute != 0 && absolute != 1) ||
-        !std::isfinite(screen_x) || !std::isfinite(screen_y))
+    if (!gui_thread_callbacks_enabled() || !world_x || !world_y || world_x == world_y ||
+        (absolute != 0 && absolute != 1) || !std::isfinite(screen_x) || !std::isfinite(screen_y))
         return -1;
 
     KIGFX::VIEW* view = nullptr;
@@ -1202,8 +1219,8 @@ int32_t ui_view_to_world(uint64_t editor_frame_handle, int32_t absolute, double 
 int32_t ui_view_to_screen(uint64_t editor_frame_handle, int32_t absolute, double world_x, double world_y,
                           double* screen_x, double* screen_y)
 {
-    if (!gui_thread_callbacks_enabled() || !screen_x || !screen_y || (absolute != 0 && absolute != 1) ||
-        !std::isfinite(world_x) || !std::isfinite(world_y))
+    if (!gui_thread_callbacks_enabled() || !screen_x || !screen_y || screen_x == screen_y ||
+        (absolute != 0 && absolute != 1) || !std::isfinite(world_x) || !std::isfinite(world_y))
         return -1;
 
     KIGFX::VIEW* view = nullptr;
@@ -1695,6 +1712,118 @@ int32_t ui_canvas_query_unique_item_candidate(uint64_t editor_frame_handle, doub
     *right = native_right;
     *bottom = native_bottom;
     *candidate_count = 1;
+    return 1;
+}
+
+namespace
+{
+
+int32_t resolve_project_net_settings(uint64_t editor_frame_handle, std::shared_ptr<NET_SETTINGS>* settings)
+{
+    if (!settings || !gui_thread_callbacks_enabled())
+        return -1;
+
+    EditorFrameAccess access{};
+    if (!resolve_editor_frame_access(editor_frame_handle, &access) || !access.kiway)
+        return -1;
+
+    PROJECT& project = access.kiway->Prj();
+    if (project.IsNullProject()) {
+        settings->reset();
+        return 0;
+    }
+
+    std::shared_ptr<NET_SETTINGS> project_settings = project.GetProjectFile().NetSettings();
+    if (!project_settings) {
+        settings->reset();
+        return 0;
+    }
+
+    *settings = std::move(project_settings);
+    return 1;
+}
+
+std::shared_ptr<NETCLASS> project_net_class_at(const NET_SETTINGS& settings, uint32_t index)
+{
+    if (index == 0)
+        return settings.GetDefaultNetclass();
+
+    const auto& classes = settings.GetNetclasses();
+    size_t position = 1;
+    for (const auto& entry : classes) {
+        if (position == index)
+            return entry.second;
+
+        ++position;
+    }
+
+    return {};
+}
+
+} // namespace
+
+int32_t ui_project_get_net_class_count(uint64_t editor_frame_handle)
+{
+    std::shared_ptr<NET_SETTINGS> settings;
+    const int32_t resolved = resolve_project_net_settings(editor_frame_handle, &settings);
+    if (resolved <= 0)
+        return resolved;
+
+    if (!settings->GetDefaultNetclass())
+        return -1;
+
+    const size_t count = settings->GetNetclasses().size() + 1;
+    if (count > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+        return -1;
+
+    return static_cast<int32_t>(count);
+}
+
+int32_t ui_project_get_net_class_name(uint64_t editor_frame_handle, uint32_t index, char* buffer, uint32_t capacity)
+{
+    if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
+        return -1;
+
+    std::shared_ptr<NET_SETTINGS> settings;
+    const int32_t resolved = resolve_project_net_settings(editor_frame_handle, &settings);
+    if (resolved <= 0)
+        return resolved;
+
+    const std::shared_ptr<NETCLASS> net_class = project_net_class_at(*settings, index);
+    if (!net_class)
+        return 0;
+
+    return detail::write_utf8_with_length(net_class->GetName(), buffer, capacity);
+}
+
+int32_t ui_project_get_net_class_properties(uint64_t editor_frame_handle, uint32_t index,
+                                            KUA_NetClassProperties* properties)
+{
+    if (!properties || !gui_thread_callbacks_enabled())
+        return -1;
+
+    std::shared_ptr<NET_SETTINGS> settings;
+    const int32_t resolved = resolve_project_net_settings(editor_frame_handle, &settings);
+    if (resolved <= 0)
+        return resolved;
+
+    const std::shared_ptr<NETCLASS> net_class = project_net_class_at(*settings, index);
+    if (!net_class)
+        return 0;
+
+    KUA_NetClassProperties snapshot{};
+    snapshot.is_default = index == 0 ? 1 : 0;
+    snapshot.clearance_iu = static_cast<int32_t>(net_class->GetClearance());
+    snapshot.track_width_iu = static_cast<int32_t>(net_class->GetTrackWidth());
+    snapshot.via_diameter_iu = static_cast<int32_t>(net_class->GetViaDiameter());
+    snapshot.via_drill_iu = static_cast<int32_t>(net_class->GetViaDrill());
+    snapshot.microvia_diameter_iu = static_cast<int32_t>(net_class->GetuViaDiameter());
+    snapshot.microvia_drill_iu = static_cast<int32_t>(net_class->GetuViaDrill());
+    snapshot.diff_pair_width_iu = static_cast<int32_t>(net_class->GetDiffPairWidth());
+    snapshot.diff_pair_gap_iu = static_cast<int32_t>(net_class->GetDiffPairGap());
+    snapshot.diff_pair_via_gap_iu = static_cast<int32_t>(net_class->GetDiffPairViaGap());
+
+    *properties = snapshot;
     return 1;
 }
 
