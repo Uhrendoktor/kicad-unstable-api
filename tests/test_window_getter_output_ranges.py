@@ -79,9 +79,10 @@ class WindowGetterOutputRangeContractTests(unittest.TestCase):
                 self.assertGreaterEqual(position, 0)
                 comment_start = self.public_header.rfind("/**", 0, position)
                 comment = self.public_header[comment_start:position]
-                self.assertIn("distinct and non-overlapping", comment)
-                self.assertIn("Aliased or partially overlapping", comment)
-                self.assertIn("Neither output is modified", comment)
+                normalized_comment = " ".join(comment.split())
+                self.assertIn("distinct and non-overlapping", normalized_comment)
+                self.assertIn("Aliased or partially overlapping", normalized_comment)
+                self.assertIn("Neither output is modified", normalized_comment)
 
     def test_live_editor_smoke_requires_aliased_outputs_to_preserve_sentinels(self) -> None:
         normalized = " ".join(self.live_smoke.split())
