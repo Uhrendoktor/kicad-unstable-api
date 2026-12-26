@@ -156,7 +156,6 @@ int32_t on_canvas_input(uint64_t editor_frame, const KUA_UiCanvasInputEvent* eve
     return 0;
 }
 
-
 bool run_overlay_nonfinite_smoke(SmokeRuntime& state, const KUA_EditorContext* context)
 {
     if (!state.host || !state.host->graphics || !context || !context->editor_window ||
@@ -183,7 +182,8 @@ bool run_overlay_nonfinite_smoke(SmokeRuntime& state, const KUA_EditorContext* c
             double values[] = {0.11, 0.22, 0.33, 0.44, 0.55, 0.66, 0.77, 0.88, 1234.0};
             values[parameter] = invalid;
             ok = graphics->overlay_set_style(overlay, values[0], values[1], values[2], values[3], values[4], values[5],
-                                              values[6], values[7], values[8], 1, 1) == -1 && ok;
+                                             values[6], values[7], values[8], 1, 1) == -1 &&
+                 ok;
         }
 
         for (int parameter = 0; parameter < 4; ++parameter) {
