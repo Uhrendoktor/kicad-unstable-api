@@ -19,9 +19,10 @@ THEME_COLOR = "#22272e"
 
 LINKS_NAVBAR1 = [
     ("Guides", "pages", []),
+    ("Namespaces", "namespaces", []),
 ]
 LINKS_NAVBAR2 = [
-    ("C/C++ API", "annotated", []),
+    ("Types", "annotated", []),
     ("Headers", "files", []),
     ('<a href="https://github.com/Uhrendoktor/kicad-unstable-api">GitHub</a>', []),
 ]
