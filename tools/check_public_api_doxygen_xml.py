@@ -10,7 +10,6 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Iterable
 
 ROOT = Path(__file__).resolve().parents[1]
 DOXYFILE = ROOT / "Doxyfile"
@@ -49,10 +48,6 @@ def element_text(element: ET.Element | None) -> str:
     if element is None:
         return ""
     return " ".join(" ".join(element.itertext()).split())
-
-
-def children_with_tag(element: ET.Element, tag: str) -> list[ET.Element]:
-    return [child for child in list(element) if child.tag == tag]
 
 
 def parse_argsstring(argsstring: str) -> list[str]:
@@ -244,7 +239,7 @@ def validate_public_types(compounds: dict[str, ET.Element]) -> tuple[int, int]:
             type_text = element_text(member.find("type"))
             # Doxygen represents C function-pointer table entries as variables
             # with a trailing argsstring or a pointer-to-function type spelling.
-            if element_text(member.find("argsstring")) or re.search(r"\\(\\s*\\*", type_text):
+            if element_text(member.find("argsstring")) or re.search(r"\(\s*\*", type_text):
                 continue
             field_name = element_text(member.find("name"))
             if not callable_description(member):
