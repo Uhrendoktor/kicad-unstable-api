@@ -146,12 +146,12 @@ set_tests_properties(native_module_loader PROPERTIES TIMEOUT 30)
 # their exported lifecycle callbacks against a deterministic fake KUA host.
 # This tests real compiled sample code without editing the shared live-KiCad runner.
 function(kua_add_c11_sample_lifecycle_test target sample_source)
-    add_executable(\${target}
+    add_executable(${target}
         tests/native/test_c11_sample_lifecycle.cpp
-        \${sample_source})
-    target_include_directories(\${target} PRIVATE include tests/native/plugin_metadata)
-    add_test(NAME \${target} COMMAND \${target})
-    set_tests_properties(\${target} PROPERTIES TIMEOUT 20)
+        ${sample_source})
+    target_include_directories(${target} PRIVATE include tests/native/plugin_metadata)
+    add_test(NAME ${target} COMMAND ${target})
+    set_tests_properties(${target} PROPERTIES TIMEOUT 20)
 endfunction()
 
 kua_add_c11_sample_lifecycle_test(
