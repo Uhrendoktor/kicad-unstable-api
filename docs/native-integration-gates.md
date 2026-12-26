@@ -2448,3 +2448,136 @@ Issue #117 also retains the partial callback/resource lifecycle contract:
 fixed `KUA_Status`, cancellation, reentrancy, in-flight work, queued-work
 cleanup, resource RAII and close-veto recovery are not all implemented.
 No root, consumer or SDK acceptance checkbox is advanced by this refresh.
+
+
+
+## Supervisor continuation — current main 749cb0b (2026-12-26)
+
+Current main is
+`749cb0b75050c3c19d7f125ed2f36a4b352286a4`, following the #466 Dispatch
+client merge, the #470 Core-client catalogue update and the #471 generated
+Dispatch-page assertion. This section supersedes earlier current-queue
+snapshots for the mainline head shown above. Historical PR heads and check
+identifiers remain evidence only for the revisions they actually validated.
+
+### Newly merged SDK and lifecycle slices
+
+- **#466 typed C++ Dispatch client** merged as
+  `7512c943aa060eee14486293fc4c2640988c4cac`. Its header-only `kua::dispatch_client` wraps the existing
+  ABI-v1 `KUA_DispatchApi`, distinguishes `queued`, `rejected`,
+  `unavailable` and defensive `unexpected_status`, and documents queue
+  acceptance versus callback completion, non-owning `user_data` lifetime
+  and shutdown suppression. Final-head Native matrix
+  [#51977063082](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977063082)
+  passed Ubuntu, Windows, macOS and Sway; strict Doxygen
+  [#51977063077](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977063077)
+  passed. Exact-source was skipped by design because this wrapper adds no
+  host runtime operation or C ABI member. It does not provide cancellation,
+  queued-work cleanup or callback/resource RAII.
+- **#468 borrowed wx parent lifecycle wording** merged as
+  `811c0af3a9ec3036ed3469f4036c76c93c544036`. Its focused Native
+  [#51976829667](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976829667)
+  and Doxygen
+  [#51976829691](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976829691)
+  PR-event checks passed. This is a source-comment/test-only correction,
+  not a runtime change.
+- **#437 sheet identity/window callback lifetime** and **#442 typed Canvas
+  candidate client** are merged. Combined-tree exact-source validation
+  [#51970642884](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51970642884)
+  passed the paired Eeschema/PCB production-proxy smoke, including seven
+  sheet-instance paths, active selection/sheet identity, callback revocation,
+  canvas candidate diagnostics, stale-handle checks and graceful shutdown.
+  Artifact:
+  [#17921189960](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51970642884/artifacts/17921189960).
+  This does not add active sheet navigation or authoritative pixel-visible /
+  topmost GAL picking.
+
+### CI state on this mainline
+
+- **#467 restored the existing Plugin developer documentation workflow**
+  and refreshed the integration index. Post-merge main Doxygen
+  [#51976807519](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976807519)
+  passed source-contract validation, C++ SDK documentation validation,
+  strict Doxygen generation with warnings-as-errors, generated-page
+  assertions and artifact upload
+  [#17923675339](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51976807519/artifacts/17923675339).
+- The main Native push on `4d587a0`,
+  [#51977440251](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977440251),
+  passed Ubuntu, Windows, macOS and Sway. Its exact-source KiCad and
+  changed-C/C++ formatter jobs were skipped by path conditions; this is
+  portable/ABI validation, not a production-proxy live-editor pass. The
+  later main push after #466 was cancelled on Windows in
+  [#51977311503](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977311503).
+  The current `749cb0b` main Native run
+  [#51977837554](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977837554)
+  is still in progress and must reach a terminal result before this head is
+  described as fully validated. The final PR-event matrix for #466 above
+  is green.
+
+### Current owner-controlled implementation gates
+
+- **#201 project net-class snapshots** — owner head
+  `24807aaaa687eb7edbe226ebee222a054ce4b50d`, based on
+  `14f9e28`, not yet synchronized to this mainline. Native PR run
+  [#51975734191](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975734191)
+  still fails the pinned `clang-format==23.1.5` changed-range check at
+  `tests/native/test_extension_api_c.c:243:92`; Sway passed. Its exact-source
+  job remains in progress at the matching wxWidgets 3.4 build. No final-head
+  paired-editor result or acceptance exists. Keep #138 and #145 downstream.
+- **#463 window getter overlapping-output rejection** — owner head
+  `2f97d323b640a0f6957d61aad652d90cee5f335d`, also based on
+  `14f9e28`. Native PR run
+  [#51975903278](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975903278)
+  has passed Ubuntu, Windows, macOS and Sway; exact-source validation is
+  still building the matching wxWidgets 3.4 environment and has not reached
+  paired live-editor smoke. Do not accept or integrate before that job is
+  terminal on the current head.
+- **#223 C++ RAII selection subscriptions** remains open on stale head
+  `a3286ddff964cc6b38dfd60d5ad9db5641f15223`. The #195 shared runner
+  prerequisite is merged, but #223 still needs a synchronized owner head
+  that stages its own module/manifest and proves callback delivery,
+  self-unsubscription, no later callbacks, shutdown revocation and
+  retryable stale-token recovery. Close-veto recovery remains unresolved.
+- **#138 built-in document field snapshots** and **#145 cross-probe
+  highlight** remain stale owner PRs downstream of #201; neither has
+  synchronized final-head acceptance. #138 still needs the declared
+  active-sheet/full-path field scope and native parity proof. #145 still
+  needs the internal protobuf namespace migration and paired bidirectional
+  highlight/clear proof.
+- **#445 typed Graphics C++ client** remains owner-controlled and
+  unmergeable against current main; preserve its Canvas/Graphics generated
+  page and client-test registrations during owner synchronization.
+- **#470 capability-catalogue update** merged as
+  `4d587a07087bcdde96ac76c1929165ad6b3ed0fd`. It records the already-merged
+  C++ Core client in the catalogue; it adds no host runtime operation.
+- **#471 generated C++ Dispatch page assertion** merged as
+  `749cb0b75050c3c19d7f125ed2f36a4b352286a4`. It extends the existing
+  Doxygen workflow to assert the `gui_callback_adapter.hpp` source page and
+  `kua_cpp_gui_dispatch.html` output, without changing runtime/API code.
+  Post-merge main Doxygen
+  [#51977837582](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51977837582)
+  passed. The same head's Native push remains in progress as noted above.
+- **#469 maintainer README consolidation** remains an open documentation
+  PR. Its changed files do not overlap this integration-gates ledger update;
+  preserve that branch.
+- **#454/#465 CPython subinterpreter/runtime and Python SDK work** remain
+  separate WIP proposals, not accepted native-binding slices.
+
+### Remaining upstream and platform acceptance boundaries
+
+The KiCad-owned typed action/toolbar dispatch service, full-path native
+sheet-navigation service, authoritative hidden-state/render-order GAL
+picking, reusable preview contexts/rendering, native Eeschema move/commit
+handoff, document-scoped `SCH_COMMIT`/`BOARD_COMMIT`, Symbol Editor
+library-item dispatch and library-browser provider registry remain outside
+the delivered KUA contract. Do not substitute private KiCad symbols or a
+KUA-owned state machine for these services.
+
+Full Windows/macOS production-proxy compilation, load and paired live-editor
+smoke also remain outstanding; adapter/ABI checks are not equivalent.
+Issue #117 retains the incomplete `KUA_Status`, cancellation, reentrancy,
+in-flight/queued-work cleanup, callback/resource RAII and close-veto
+contracts.
+
+No additional root, consumer or SDK capability acceptance follows from this
+checkpoint. Only merged, exact-head-validated behaviour is accepted.
