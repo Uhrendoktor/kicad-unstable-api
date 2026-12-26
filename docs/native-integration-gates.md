@@ -2253,7 +2253,7 @@ maintainer integration-index refresh from PR #440.
   Doxygen run
   [#51964141183](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964141183)
   passed. Native PR run
-  [#51964141126](https://github.com/Uhrendtor/kicad-unstable-api/actions/runs/51964141126)
+  [#51964141126](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51964141126)
   has Ubuntu, Windows, macOS and Sway successful on its latest attempt. Exact-
   source job `160665413984` is active while building the matching wxWidgets
   3.4 development package. Earlier exact-source attempts were cancelled and
