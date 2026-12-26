@@ -32,6 +32,7 @@ Requires CMake 3.20+ and a C++17 compiler.
     cmake -S . -B build
     cmake --build build --config Release
     ctest --test-dir build -C Release --output-on-failure
+    python -m pip install ".[test]"
     python -m unittest discover -s tests -p "test_*.py" -v
 
 For the exact-source KiCad proxy build and reversible Eeschema/PCB Editor smoke, follow the commands in the [KIFACE platform mechanics guide](docs/platform-loader.md). Run those tests only against a disposable KiCad installation or build tree. Do not patch a production installation.
