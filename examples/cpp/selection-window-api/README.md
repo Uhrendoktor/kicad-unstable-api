@@ -1,3 +1,5 @@
+@page example_cpp_selection_window_api C++ selection and borrowed window API
+
 # C++ selection mutators and borrowed-window handle example
 
 This C++17 extension demonstrates three operation-level KUA APIs:
