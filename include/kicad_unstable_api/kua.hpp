@@ -42,6 +42,7 @@ namespace kua
  * borrowed and must not be deleted. C++ extensions must use the wxWidgets
  * binary runtime loaded by KiCad.
  *
+ * @see KUA_WindowsApi
  * @see editor_window
  * @see examples/cpp/wx_panel_extension.cpp
  * @ingroup kua_cpp_sdk
@@ -120,6 +121,8 @@ class borrowed_wx_window final
  * @return Non-owning wrapper for the context's editor window, or an empty
  * wrapper when host/context is null or the context has no window handle.
  *
+ * @see KUA_EditorContext
+ * @see KUA_HostApi
  * @see examples/cpp/wx_panel_extension.cpp
  * @ingroup kua_cpp_sdk
  */
