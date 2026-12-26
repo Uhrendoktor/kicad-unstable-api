@@ -9,7 +9,7 @@
  * window, manager or pane and does not expose wxAuiManager pointers. Thread,
  * editor-context and stale-handle validation remain host responsibilities.
  *
- * @see docs/api/aui-client.md
+ * @see KUA_DockingApi
  * @example tests/native/test_kua_aui_client.cpp
  */
 

@@ -711,7 +711,11 @@ int32_t ui_document_get_path(uint64_t editor_frame_handle, char* buffer, uint32_
     return detail::write_utf8_with_length(path, buffer, capacity);
 }
 
-int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+namespace
+{
+// Keep the two identity getters in the same scope as selection, focus and mutation.
+// A screen may represent several instances. Only the editor knows which one is active.
+int32_t read_document_identity(uint64_t editor_frame_handle, bool read_path, char* buffer, uint32_t capacity)
 {
     if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
         return -1;
@@ -722,18 +726,33 @@ int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uin
 
     std::string document_uuid;
     std::string sheet_path;
-    if (!get_selection_document_identity(frame, &document_uuid, &sheet_path) || document_uuid.empty() ||
-        document_uuid.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
+    if (!get_selection_document_identity(frame, &document_uuid, &sheet_path))
+        return -1;
+
+    const auto& value = read_path ? sheet_path : document_uuid;
+    if (value.empty() || value.size() > static_cast<size_t>(std::numeric_limits<int32_t>::max()))
         return -1;
 
     if (buffer && capacity > 0) {
-        const size_t copied = std::min(document_uuid.size(), static_cast<size_t>(capacity - 1));
+        const size_t copied = std::min(value.size(), static_cast<size_t>(capacity - 1));
         if (copied)
-            std::memcpy(buffer, document_uuid.data(), copied);
+            std::memcpy(buffer, value.data(), copied);
         buffer[copied] = '\0';
     }
 
-    return static_cast<int32_t>(document_uuid.size());
+    return static_cast<int32_t>(value.size());
+}
+} // namespace
+
+int32_t ui_document_get_identity(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+{
+    return read_document_identity(editor_frame_handle, false, buffer, capacity);
+}
+
+int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
+{
+    // A board has no sheet path, so the empty-value check rejects it without writing.
+    return read_document_identity(editor_frame_handle, true, buffer, capacity);
 }
 
 int32_t ui_document_is_modified(uint64_t editor_frame_handle)
@@ -838,44 +857,6 @@ int32_t ui_document_get_item_bounds(uint64_t editor_frame_handle, const char* do
     *right = native_right;
     *bottom = native_bottom;
     return 1;
-}
-
-int32_t ui_schematic_get_current_sheet_path(uint64_t editor_frame_handle, char* buffer, uint32_t capacity)
-{
-    if (!gui_thread_callbacks_enabled() || (!buffer && capacity != 0))
-        return -1;
-
-    EDA_DRAW_FRAME* frame = nullptr;
-    BASE_SCREEN* screen = nullptr;
-    if (!find_editor_screen(editor_frame_handle, &frame, &screen))
-        return -1;
-
-#if defined(KUA_BUILD_EDITOR_PCB)
-    (void)frame;
-    (void)screen;
-    return -1;
-#else
-    (void)frame;
-    auto* schematic_screen = static_cast<SCH_SCREEN*>(screen);
-    const auto& sheet_instances = schematic_screen->GetSheetInstances();
-
-    // The root sheet's empty instance is intentionally omitted by the file
-    // parser. Its stable KIID path is the root screen UUID by itself.
-    // Non-root shared screens can represent several paths, so do not guess.
-    KIID_PATH unique_path;
-    if (sheet_instances.empty()) {
-        unique_path.push_back(schematic_screen->GetUuid());
-    } else if (sheet_instances.size() == 1) {
-        unique_path = sheet_instances.front().m_Path;
-    } else {
-        return -1;
-    }
-
-    if (unique_path.empty())
-        return -1;
-
-    return detail::write_utf8_with_length(unique_path.AsString(), buffer, capacity);
-#endif
 }
 
 int32_t ui_schematic_get_sheet_path_count(uint64_t editor_frame_handle, const char* document_uuid, uint32_t* count)

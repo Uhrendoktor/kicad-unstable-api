@@ -18,7 +18,7 @@ from tools.validate_public_api_docs import (
     _validate_brief,
 )
 
-DOCUMENTATION_PATH = "docs/api/typed-handles.md"
+CONTRACT_PAGE = "kua_typed_handles"
 TEST_PATH = "tests/native/test_kua_typed_handles.cpp"
 
 EXPECTED_ALIASES = {
@@ -125,9 +125,9 @@ def _validate_references(comment, root: Path, label: str) -> None:
         match.group(1).rstrip(".,;:)")
         for match in LINK_PATTERN.finditer(comment.body)
     ]
-    if DOCUMENTATION_PATH not in targets:
+    if CONTRACT_PAGE not in targets:
         raise ApiDocumentationError(
-            f"{label}: missing canonical contract reference {DOCUMENTATION_PATH}"
+            f"{label}: missing canonical source contract page {CONTRACT_PAGE}"
         )
 
     for target in targets:

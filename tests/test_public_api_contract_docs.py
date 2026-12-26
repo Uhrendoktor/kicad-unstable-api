@@ -32,7 +32,7 @@ class PublicApiDocumentationContractTests(unittest.TestCase):
         self.assertNotIn("first line", parsed)
         self.assertNotIn("trailing comment", parsed)
 
-    def test_public_capability_documentation_matches_header_and_reference(self) -> None:
+    def test_public_capability_documentation_is_validated_from_source_comments(self) -> None:
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--root", str(ROOT)],
             capture_output=True,

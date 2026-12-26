@@ -1,3 +1,34 @@
+## @page kua_python_plugin_bootstrap Python IPC plugin bootstrap
+# @brief Use the KUA Python helper to register native modules from a Python IPC add-on.
+#
+# The helper deploys a native module into the KiCad user extension directory;
+# the Python add-on keeps its existing UI, settings, document workflows and
+# business logic. It does not convert Python calls into in-process callbacks.
+# The extension is loaded by the KIFACE proxy and communicates through the
+# versioned native C ABI.
+#
+# Register, update and remove a native module using the manifest as the single
+# source of identity:
+#
+# @code{.python}
+# from kicad_unstable_api import register_plugin, unregister_plugin
+#
+# metadata = register_plugin("path/to/kua-plugin.toml")
+# # Later, when the add-on is uninstalled:
+# unregister_plugin("org.example.my-plugin")
+# @endcode
+#
+# Registration validates the manifest, module paths, KUA version metadata and
+# target platform. Installation is transactional: existing files are backed
+# up, replacements are staged, and failures roll back the previous installation.
+# Unregistration removes only the files owned by that plugin identity.
+#
+# Use a disposable KiCad install/build tree for tests; never replace KIFACE
+# modules in a production installation for validation.
+#
+# @see kua_plugin_manifest
+# @see KUA_ExtensionApi
+#
 """Read the canonical TOML manifest shared by Python and native plugin builds.
 
 A manifest follows the familiar pyproject.toml structure::

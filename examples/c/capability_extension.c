@@ -1,6 +1,33 @@
 /**
+ * @page kua_examples Native extension examples
+ *
+ * @brief Small buildable C11 and C++ projects for the KUA v1 ABI.
+ *
+ * These examples exercise the public capability tables from native modules.
+ * They demonstrate editor lifecycle, opaque handles and extension-owned UI.
+ * Each project owns its own application state and business logic.
+ *
+ * The C11 samples cover editor queries, selection, view overlays, windows,
+ * menus, docking, notebooks, PropertyGrid and GUI-thread dispatch. The C++
+ * samples demonstrate direct wxWidgets use and borrowed editor-window access.
+ *
+ * Configure the C11 projects with:
+ * @code{.sh}
+ * cmake -S examples/c -B build/examples-c -DCMAKE_BUILD_TYPE=Release
+ * cmake --build build/examples-c --config Release --parallel
+ * @endcode
+ *
+ * Build C++ samples against the exact wxWidgets configuration exported by
+ * the KiCad build that will load the extension.
+ *
+ * @see KUA_HostApi
+ * @see KUA_ExtensionApi
+ * @see kua::borrowed_wx_window
+ */
+/**
  * @file capability_extension.c
  * @brief Minimal C11 client using the fixed-layout KUA capability ABI v1.
+ * @details This sample demonstrates only public value/pointer contracts and editor callbacks.
  *
  * Build this example with examples/c/CMakeLists.txt.
  */
@@ -21,7 +48,7 @@ static const KUA_HostApi* g_host;
  *
  * @return Nonzero to accept the extension; zero to reject it.
  *
- * @example examples/c/capability_extension.c
+ * @see examples/c/capability_extension.c
  */
 static int32_t initialize(const KUA_HostApi* host)
 {
@@ -40,9 +67,7 @@ static int32_t initialize(const KUA_HostApi* host)
  * @param context Callback-scoped editor identity and borrowed KUA root-window
  * handle. No KiCad native object pointers are exposed in this structure.
  *
- * @return No value. The callback runs synchronously on the GUI thread.
- *
- * @example examples/c/capability_extension.c
+ * @details The callback runs synchronously on the GUI thread and does not retain the callback-scoped context pointer.
  */
 static void on_editor_window_created(const KUA_EditorContext* context)
 {

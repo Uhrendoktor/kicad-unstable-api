@@ -1,3 +1,268 @@
+/**
+ * @mainpage KUA native extension API
+ *
+ * @brief An in-process, versioned C capability ABI for KiCad native extensions.
+ *
+ * KUA loads native extension modules into the KiCad process through its
+ * experimental KIFACE proxy. Extensions use the C ABI for KiCad functionality
+ * and may use the wxWidgets runtime already loaded by KiCad for extension-owned
+ * UI. KUA does not expose KiCad C++ implementation classes as a stable ABI and
+ * is not an out-of-process IPC/RPC server or client.
+ *
+ * @section kua_main_start Start here
+ *
+ * 1. Read the @ref KUA_HostApi descriptor and its linked capability tables.
+ * 2. Implement the @ref KUA_ExtensionApi entry point using
+ *    @ref KUA_DEFINE_PLUGIN or @ref KUA_DEFINE_PLUGIN_WITH_INIT.
+ * 3. Use @ref kua::borrowed_wx_window when a C++ extension needs a borrowed
+ *    editor parent window for plugin-owned wxWidgets UI.
+ * 4. Study the buildable examples under the Examples navigation.
+ *
+ * @section kua_main_api API map
+ *
+ * The @ref KUA_HostApi descriptor points to eight immutable capability tables:
+ * @ref KUA_CoreApi, @ref KUA_DispatchApi, @ref KUA_EditorApi,
+ * @ref KUA_WindowsApi, @ref KUA_MenusApi, @ref KUA_DockingApi,
+ * @ref KUA_PropertiesApi and @ref KUA_GraphicsApi. Each table documents its
+ * purpose, members and exact operation contracts.
+ *
+ * @section kua_main_contract Contract and lifetime
+ *
+ * All public structures have a fixed ABI v1 layout. The host owns the
+ * capability tables and keeps their pointers valid for the loaded process
+ * lifetime. Opaque handles are owner-scoped and must not be interpreted as
+ * native pointers. Each callback, operation and member describes its exact
+ * thread, ownership, return-value and lifetime requirements. Do not treat
+ * every nonzero integer as generic success: counts, indexes, Boolean results,
+ * status values and required UTF-8 byte lengths are operation-specific.
+ *
+ * @section kua_main_build Build compatibility
+ *
+ * KIFACE, KiCad C++ object layouts and wxWidgets internals are not stable ABIs.
+ * Build the proxy and extension against the exact KiCad source/build and
+ * wxWidgets binary configuration used by the target installation. Validate
+ * changes in a disposable KiCad installation or build tree. The experimental
+ * proxy replaces installed KIFACE modules and must be treated as reversible.
+ *
+ * @section kua_main_navigation Browse
+ *
+ * Doxygen generates the type index, per-type member summaries, all-member
+ * index, capability groups, header references, collaboration diagrams and
+ * symbol search from the comments beside declarations. There is no separate
+ * hand-maintained API signature or member reference.
+ */
+
+/** @file
+ * @brief Fixed-layout C ABI v1 for KUA native extensions.
+ *
+ * @details The documented field order and operation contracts are the ABI
+ * source of truth for native extension modules. All editor-facing operations
+ * are represented through opaque handles and owner-scoped capability tables.
+ */
+
+/**
+ * @page kua_behavior_contract Operation, ownership and threading contract
+ *
+ * @brief Normative rules shared by the KUA v1 capability tables.
+ *
+ * @section kua_threading GUI-thread rules
+ *
+ * Except for core logging and GUI work submission, native UI/editor operations
+ * are GUI-thread-only. Call them from an editor lifecycle callback or from work
+ * queued with KUA_DispatchApi::post_to_gui. A queued callback is not invoked
+ * inline. A successful queue result means accepted for delivery, not completed.
+ * The host may suppress a queued callback after GUI dispatch is disabled during
+ * shutdown; the host does not copy or own the extension's user_data.
+ *
+ * @section kua_handles Opaque handles and ownership
+ *
+ * Handles are opaque uint64_t tokens, not pointers. Zero is generally invalid,
+ * but the precise result is operation-specific. Handles are scoped to their
+ * owning editor/window. Native destruction invalidates affected handles and
+ * subscriptions. Do not retain or use a handle after its owner is destroyed or
+ * from another editor context. Borrowed native objects are never owned by the
+ * extension and must not be deleted.
+ *
+ * @section kua_strings UTF-8 and callback data
+ *
+ * Input C strings are UTF-8 and are read only for the duration of the call.
+ * Callback-provided string pointers are callback-scoped; copy them before
+ * returning. Output functions document whether they return the required UTF-8
+ * byte length excluding NUL or a status such as 1/-1, whether NULL with zero
+ * capacity is a valid length query, and whether a supplied buffer is truncated.
+ *
+ * @section kua_results Operation-specific results
+ *
+ * ABI v1 does not define one universal int32_t success convention. Do not cast
+ * every integer result to Boolean and do not assume every nonzero value means
+ * success. Common patterns are:
+ *
+ * - Status operations commonly return 1 for an applied native operation, 0
+ *   when a valid request is not applied (for example an absent item or native
+ *   veto), and -1 for invalid arguments, stale/wrong-type handles or wrong
+ *   thread. The member contract defines exceptions.
+ * - Boolean queries commonly return 1 for true, 0 for false, and -1 for an
+ *   invalid handle or unsupported type.
+ * - Count/index queries return a count or zero-based index; negative results
+ *   represent an invalid query or missing selection where documented.
+ * - Handle-producing functions return a nonzero opaque handle on success and
+ *   0 on failure.
+ * - String/output functions return either required byte length or a
+ *   documented status. Each member describes its exact buffer contract.
+ * - Void notifications return no value.
+ *
+ * @section kua_exceptions Exception containment
+ *
+ * Exceptions thrown by KUA_GetExtension or an extension lifecycle callback are
+ * caught by the host and logged. An entry-point exception rejects the module;
+ * void notifications are contained; value-returning callbacks receive a
+ * value-initialized fallback (zero for integer values, NULL for pointers).
+ * A throwing initializer rejects the extension, and a throwing PropertyGrid
+ * pre-change callback vetoes the edit.
+ *
+ * @section kua_compatibility Experimental compatibility boundary
+ *
+ * KUA is a research prototype, not a stable KiCad C++ ABI, a public KiCad SDK,
+ * or an external IPC/RPC interface. KIFACE, KiCad C++ object layouts and
+ * wxWidgets internals can change between builds. Build against the exact
+ * KiCad source/build and wxWidgets binary configuration used by the target
+ * installation. Portable adapter/ABI CI does not prove a complete production
+ * proxy build and load inside every platform's KiCad installation.
+ *
+ * @see KUA_HostApi
+ * @see KUA_ExtensionApi
+ */
+
+/**
+ * @page kua_native_extension_guide Developing a KUA native extension
+ *
+ * @brief Implement the fixed-layout C ABI v1 from a native C11 or C++ extension module.
+ *
+ * KUA loads extension modules inside the KiCad process through its experimental
+ * KIFACE proxy. Use the versioned C capability ABI for KiCad functionality.
+ * A direct KiCad C++ dependency is exceptional and requires an explicitly
+ * exported, low-churn public API plus exact-build coupling. C++ extensions may
+ * use the wxWidgets runtime already loaded by KiCad for their own UI.
+ *
+ * Define exactly one exported KUA_GetExtension entry point using
+ * @ref KUA_DEFINE_PLUGIN_WITH_INIT or @ref KUA_DEFINE_PLUGIN. Validate the
+ * host ABI version and required capability-table pointers during initialize.
+ * Register editor-dependent UI from the editor lifecycle callback and queue
+ * worker-to-GUI work through @ref KUA_DispatchApi::post_to_gui.
+ *
+ * The host owns capability tables for the loaded process lifetime. Opaque
+ * handles are owner-scoped; borrowed native windows and callback-scoped strings
+ * must not be deleted or retained past their documented lifetime. All editor
+ * and UI operations are GUI-thread-only unless a member explicitly says otherwise.
+ *
+ * For a first extension, study the @ref kua_examples page, then the plugin
+ * identity and native build instructions on @ref kua_plugin_manifest.
+ * For Python IPC add-ons that deploy a small native module, see
+ * @ref kua_python_plugin_bootstrap.
+ *
+ * @see KUA_HostApi
+ * @see KUA_ExtensionApi
+ */
+
+/** @defgroup kua_cpp_sdk C++ convenience SDK
+ * @brief Small non-owning C++ helpers layered over the C capability ABI.
+ * @details The helper API adds type-safe convenience for handles and borrowed
+ * native windows. It does not expose KiCad C++ implementation classes, own
+ * native objects, or provide a separate runtime.
+ * @see kua::borrowed_wx_window
+ */
+
+/** @defgroup kua_capability_tables Capability tables
+ * @brief The eight append-only host capability tables in ABI v1.
+ * @details Each table is host-owned and immutable for the loaded process lifetime.
+ * The root @ref KUA_HostApi contains a pointer to each table; a NULL pointer
+ * denotes an unavailable capability. All tables are part of the fixed ABI v1 layout.
+ */
+
+/** @defgroup kua_core_api Core
+ * @ingroup kua_capability_tables
+ * @brief Host identity and diagnostic logging.
+ * @details The core table exposes the ABI version, host build provenance, current
+ * editor kind, opaque host context and diagnostic logging. The core pointer is
+ * required by ABI v1.
+ * @see KUA_HostApi
+ */
+
+/** @defgroup kua_dispatch_api GUI-thread dispatch
+ * @ingroup kua_capability_tables
+ * @brief Queue extension work for delivery on the editor GUI thread.
+ * @details Dispatch is deferred: a successful queue result is not callback
+ * completion. The host does not take ownership of the callback's user-data
+ * pointer, and queued delivery may be suppressed during shutdown.
+ * @see KUA_GuiCallback
+ */
+
+/** @defgroup kua_editor_api Editor and document
+ * @ingroup kua_capability_tables
+ * @brief Editor context, document/view state, selection and action metadata.
+ * @details This table contains editor-scoped and document-scoped operations.
+ * Handles are tied to their owning editor; read each member contract for
+ * editor-specific support, return conventions, threading and side effects.
+ * @see KUA_EditorContext
+ * @see KUA_UiActionDescriptor
+ */
+
+/** @defgroup kua_windows_api Native windows and controls
+ * @ingroup kua_capability_tables
+ * @brief Inspect and manage native windows, controls, sizers and notebook pages.
+ * @details Window handles are opaque and owner-scoped. The host manages native
+ * editor windows; extensions own only the native resources explicitly created
+ * for them. Read member contracts for parent/child requirements and destroy-versus-detach behavior.
+ */
+
+/** @defgroup kua_menus_api Menus
+ * @ingroup kua_capability_tables
+ * @brief Create and manage extension-owned native menus and menu bars.
+ * @details Menu ownership is explicit. Borrowed, attached, detached and submenu
+ * handles have different operation constraints; the individual member contracts
+ * describe which forms are accepted and when an operation transfers ownership.
+ */
+
+/** @defgroup kua_docking_api Docking and AUI panes
+ * @ingroup kua_capability_tables
+ * @brief Integrate extension-owned windows with KiCad's wxAuiManager.
+ * @details The options type is input to pane creation; state and details types
+ * are copied value snapshots returned by query operations. They do not expose
+ * pointers into the manager's internal pane array.
+ * @see KUA_AuiPaneOptions
+ * @see KUA_AuiPaneState
+ * @see KUA_AuiPaneDetails
+ */
+
+/** @defgroup kua_properties_api PropertyGrid
+ * @ingroup kua_capability_tables
+ * @brief Create and manage native PropertyGrid content and callbacks.
+ * @details PropertyGrid event callbacks run synchronously on the GUI thread.
+ * Vetoable pre-change callbacks accept an edit only when they return exactly 1;
+ * ownership and callback-token lifetime are documented per member.
+ */
+
+/** @defgroup kua_graphics_api GAL graphics and canvas
+ * @ingroup kua_capability_tables
+ * @brief Work with GAL overlays, view state and native canvas input.
+ * @details Canvas coordinates are reported in screen-pixel, client-pixel and
+ * KiCad world-space internal-unit coordinate systems. Event snapshots are
+ * callback-scoped. Geometric candidate queries are not a substitute for KiCad's
+ * native tool manager.
+ * @see KUA_UiCanvasInputEvent
+ */
+
+/** @defgroup kua_host_runtime Host and extension lifecycle
+ * @brief Root ABI descriptors and editor lifecycle context.
+ * @details KUA_HostApi is the root passed to extension initialization.
+ * KUA_ExtensionApi is the static descriptor exported by a module.
+ * KUA_EditorContext is a callback-scoped value describing an editor frame.
+ * Copy its opaque window handle if it must be retained.
+ * @see KUA_HostApi
+ * @see KUA_ExtensionApi
+ * @see KUA_EditorContext
+ */
+
 #ifndef KICAD_UNSTABLE_API_EXTENSION_API_H
 #define KICAD_UNSTABLE_API_EXTENSION_API_H
 
@@ -10,9 +275,7 @@ extern "C" {
 /** @brief First supported fixed-layout native extension ABI version. */
 #define KUA_EXTENSION_ABI_V1 1u
 
-    /** @brief Identifies the editor context that owns an extension callback or native handle.
-     * @ingroup kua_host_runtime
-     */
+    /** @brief Identifies the editor context that owns an extension callback or native handle. */
     typedef enum KUA_EditorKind
     {
         /** @brief Editor kind is unavailable or not one of the supported editor frames. */
@@ -32,9 +295,6 @@ extern "C" {
      * operations or the C++ SDK accessor to obtain a borrowed wxWindow* for
      * plugin-owned wxWidgets UI. The handle is invalidated when the root
      * window is destroyed.
-     * @ingroup kua_host_runtime
-     * @see KUA_EditorKind
-     * @see kua::borrowed_wx_window
      */
     typedef struct KUA_EditorContext
     {
@@ -51,7 +311,6 @@ extern "C" {
      * @param user_data Extension-owned context pointer forwarded unchanged to the callback.
      * @return No value.
      * @example examples/c/gui-dispatch/gui_dispatch.c
-     * @ingroup kua_dispatch_api
      */
     typedef void (*KUA_GuiCallback)(void* user_data);
     /**
@@ -64,7 +323,6 @@ extern "C" {
      * @param user_data Extension-owned context pointer supplied to ui_window_observe.
      * @return No value.
      * @example examples/c/selection-identity-inspector/selection_identity_inspector.c
-     * @ingroup kua_windows_api
      */
     typedef void (*KUA_UiWindowEventCallback)(uint64_t window, uint32_t event_kind, void* user_data);
     /**
@@ -78,7 +336,6 @@ extern "C" {
      * @param user_data Extension-owned context pointer supplied to ui_selection_observe().
      * @return No value.
      * @see examples/c/selection-identity-inspector/selection_identity_inspector.c
-     * @ingroup kua_editor_api
      */
     typedef void (*KUA_UiSelectionEventCallback)(uint64_t editor_frame, uint32_t event_kind, int32_t selection_count,
                                                  void* user_data);
@@ -94,7 +351,6 @@ extern "C" {
      * @param user_data Extension-owned context pointer supplied when subscribing.
      * @return No value.
      * @example examples/c/property-grid-profile/property_grid_profile.c
-     * @ingroup kua_properties_api
      */
     typedef void (*KUA_UiPropertyGridEventCallback)(uint64_t grid, uint32_t event_kind, const char* property_name,
                                                     void* user_data);
@@ -114,14 +370,12 @@ extern "C" {
      * @param user_data Extension-owned context pointer supplied when subscribing.
      * @return Exactly 1 to accept the edit; all other values veto it.
      * @see examples/c/property-grid-profile/property_grid_profile.c
-     * @ingroup kua_properties_api
      */
     typedef int32_t (*KUA_UiPropertyGridChangingCallback)(uint64_t grid, const char* property_name,
                                                           const char* proposed_value, void* user_data);
 
     /** @brief Notification kinds emitted by the native Properties wxPropertyGrid.
      * @see examples/c/property-grid-profile/property_grid_profile.c
-     * @ingroup kua_properties_api
      */
     typedef enum KUA_UiPropertyGridEventKind
     {
@@ -153,9 +407,7 @@ extern "C" {
         KUA_UI_PROPERTY_GRID_COLUMN_END_DRAG = 13
     } KUA_UiPropertyGridEventKind;
 
-    /** @brief Supported native wxWidgets window/control classes accepted by ui_window_create.
-     * @ingroup kua_windows_api
-     */
+    /** @brief Supported native wxWidgets window/control classes accepted by ui_window_create. */
     typedef enum KUA_UiWindowKind
     {
         /** @brief wxPanel child container. */
@@ -183,9 +435,7 @@ extern "C" {
  * The handle passed for DESTROYING is valid only during the callback.
  * Observers must return promptly and must not consume or replace wx events.
  */
-    /** @brief Window lifecycle notifications delivered to ui_window_observe callbacks.
-     * @ingroup kua_windows_api
-     */
+    /** @brief Window lifecycle notifications delivered to ui_window_observe callbacks. */
     typedef enum KUA_UiWindowEventKind
     {
         /** @brief Window became visible. */
@@ -200,7 +450,6 @@ extern "C" {
      * @brief Native input event kinds observed on an editor's GAL canvas subtree.
      * @details Events are delivered synchronously before the target wxWidgets handler processes them. The callback may
      * consume an event explicitly; all other callback return values preserve normal KiCad event processing.
-     * @ingroup kua_graphics_api
      */
     typedef enum KUA_UiCanvasInputEventKind
     {
@@ -240,9 +489,7 @@ extern "C" {
         KUA_UI_CANVAS_KEY_CHAR_HOOK = 17
     } KUA_UiCanvasInputEventKind;
 
-    /** @brief Modifier flags carried by a native canvas input event.
-     * @ingroup kua_graphics_api
-     */
+    /** @brief Modifier flags carried by a native canvas input event. */
     typedef enum KUA_UiCanvasInputModifier
     {
         /** @brief Shift was held while the event was generated. */
@@ -255,9 +502,7 @@ extern "C" {
         KUA_UI_CANVAS_MOD_META = 1u << 3
     } KUA_UiCanvasInputModifier;
 
-    /** @brief Mouse-button state flags carried by a native canvas input event.
-     * @ingroup kua_graphics_api
-     */
+    /** @brief Mouse-button state flags carried by a native canvas input event. */
     typedef enum KUA_UiCanvasInputButton
     {
         /** @brief The left mouse button is down. */
@@ -274,9 +519,6 @@ extern "C" {
      * desktop screen pixels; canvas_x/canvas_y are client pixels relative to the owning GAL canvas; world_x/world_y are
      * KiCad world coordinates in internal units (IU). Keyboard events use the current pointer position for their
      * coordinate context. Button flags are populated for mouse events; key events report no mouse-button flags.
-     * @ingroup kua_graphics_api
-     * @see KUA_UiCanvasInputCallback
-     * @see KUA_UiCanvasInputEventKind
      */
     typedef struct KUA_UiCanvasInputEvent
     {
@@ -317,23 +559,18 @@ extern "C" {
      * @param user_data Extension-owned context supplied when subscribing.
      * @return Exactly 1 to consume the event; all other values pass it through to normal KiCad processing.
      * @example examples/c/canvas-candidate-inspector/canvas_candidate_inspector.c
-     * @ingroup kua_graphics_api
      */
     typedef int32_t (*KUA_UiCanvasInputCallback)(uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
                                                  void* user_data);
 
-    /** @brief Coalesced changes to a native editor's selected-item identity snapshot.
-     * @ingroup kua_editor_api
-     */
+    /** @brief Coalesced changes to a native editor's selected-item identity snapshot. */
     typedef enum KUA_UiSelectionEventKind
     {
         /** @brief The selected item set or native primary selected item changed since the previous sample. */
         KUA_UI_SELECTION_CHANGED = 1
     } KUA_UiSelectionEventKind;
 
-    /** @brief Native sizer layout types supported by ui_sizer_create.
-     * @ingroup kua_windows_api
-     */
+    /** @brief Native sizer layout types supported by ui_sizer_create. */
     typedef enum KUA_UiSizerKind
     {
         /** @brief Box sizer; orientation selects horizontal or vertical layout. */
@@ -342,9 +579,7 @@ extern "C" {
         KUA_UI_SIZER_FLEX_GRID = 2
     } KUA_UiSizerKind;
 
-    /** @brief Native menu item styles accepted by menu append/insert operations.
-     * @ingroup kua_menus_api
-     */
+    /** @brief Native menu item styles accepted by menu append/insert operations. */
     typedef enum KUA_UiMenuItemKind
     {
         /** @brief Ordinary command item. */
@@ -357,9 +592,7 @@ extern "C" {
         KUA_UI_MENU_SEPARATOR = 3
     } KUA_UiMenuItemKind;
 
-    /** @brief Native KiCad action scope values copied from TOOL_ACTION::GetScope().
-     * @ingroup kua_editor_api
-     */
+    /** @brief Native KiCad action scope values copied from TOOL_ACTION::GetScope(). */
     typedef enum KUA_UiActionScope
     {
         /** @brief Action is available only in the owning tool's context. */
@@ -370,9 +603,7 @@ extern "C" {
         KUA_UI_ACTION_SCOPE_GLOBAL = 3
     } KUA_UiActionScope;
 
-    /** @brief Bit mask values copied from TOOL_ACTION activation/notification flags.
-     * @ingroup kua_editor_api
-     */
+    /** @brief Bit mask values copied from TOOL_ACTION activation/notification flags. */
     typedef enum KUA_UiActionFlags
     {
         /** @brief Action activates or switches to a tool. */
@@ -381,9 +612,7 @@ extern "C" {
         KUA_UI_ACTION_FLAG_NOTIFICATION = 1u << 1
     } KUA_UiActionFlags;
 
-    /** @brief Bit mask values describing how an action is configured for native toolbars.
-     * @ingroup kua_editor_api
-     */
+    /** @brief Bit mask values describing how an action is configured for native toolbars. */
     typedef enum KUA_UiActionToolbarState
     {
         /** @brief Action is hidden from the toolbar. */
@@ -401,10 +630,6 @@ extern "C" {
      * action. The action name and optional group name are returned separately as UTF-8 strings. Translated
      * labels/descriptions, arbitrary ki::any parameters, native action pointers and dispatch functions are deliberately
      * not exposed.
-     * @ingroup kua_editor_api
-     * @see KUA_UiActionScope
-     * @see KUA_UiActionFlags
-     * @see KUA_UiActionToolbarState
      */
     typedef struct KUA_UiActionDescriptor
     {
@@ -437,7 +662,6 @@ extern "C" {
     /**
      * @brief Initial or reported wxAuiManager pane docking directions.
      * @see examples/c/aui-pane-profile/aui_pane_profile.c
-     * @ingroup kua_docking_api
      */
     typedef enum KUA_AuiDirection
     {
@@ -457,8 +681,8 @@ extern "C" {
 
     /**
      * @brief Convenience layouts accepted by ui_aui_pane_apply_preset.
+     * @details Values are copied across the ABI; no wxAuiPaneInfo pointer is exposed.
      * @see examples/c/aui-pane-profile/aui_pane_profile.c
-     * @ingroup kua_docking_api
      */
     typedef enum KUA_AuiPanePreset
     {
@@ -519,10 +743,6 @@ enum
  * @details Use when an extension contributes a dockable panel or toolbar. Pass a fully initialized KUA_AuiPaneOptions
  * value; strings are UTF-8 and are consumed during the call.
  * @see examples/c/aui-pane-profile/aui_pane_profile.c
- * @ingroup kua_docking_api
- * @see KUA_AuiDirection
- * @see KUA_AuiPaneState
- * @see KUA_AuiPaneDetails
  */
 typedef struct KUA_AuiPaneOptions
 {
@@ -553,7 +773,6 @@ typedef struct KUA_AuiPaneOptions
 /**
  * @brief Relative insertion levels accepted by ui_aui_insert_pane.
  * @see examples/c/aui-pane-profile/aui_pane_profile.c
- * @ingroup kua_docking_api
  */
 typedef enum KUA_AuiInsertLevel
 {
@@ -572,9 +791,6 @@ typedef enum KUA_AuiInsertLevel
  * @details Use after pane creation or docking changes to inspect visibility, docking mode, flags and location without
  * exposing wxAuiPaneInfo storage. The getter writes the complete fixed v1 state structure.
  * @see examples/c/aui-pane-profile/aui_pane_profile.c
- * @ingroup kua_docking_api
- * @see KUA_AuiPaneOptions
- * @see KUA_AuiPaneDetails
  */
 typedef struct KUA_AuiPaneState
 {
@@ -614,9 +830,6 @@ typedef struct KUA_AuiPaneState
  * @details Use when restoring or displaying detailed pane configuration. The fixed v1 structure contains all fields
  * returned by this getter.
  * @see examples/c/aui-pane-profile/aui_pane_profile.c
- * @ingroup kua_docking_api
- * @see KUA_AuiPaneOptions
- * @see KUA_AuiPaneState
  */
 typedef struct KUA_AuiPaneDetails
 {
@@ -696,7 +909,6 @@ typedef struct KUA_AuiPaneDetails
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
- * @ingroup kua_core_api
  */
 typedef struct KUA_CoreApi
 {
@@ -723,7 +935,6 @@ typedef struct KUA_CoreApi
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
- * @ingroup kua_dispatch_api
  */
 typedef struct KUA_DispatchApi
 {
@@ -738,7 +949,7 @@ typedef struct KUA_DispatchApi
      * @param user_data Extension-owned context pointer passed unchanged to the callback. Keep the pointed-to state
      * alive until the callback runs or shutdown has made further delivery impossible.
      * @return Returns 1 when the callback is queued; returns 0 when callback is NULL, wxTheApp is unavailable, or GUI
-     * callback dispatch has been disabled during shutdown. This entry does not return -1.
+     * callback dispatch is disabled, or queueing fails. This entry does not return -1.
      * @see examples/c/gui-dispatch/gui_dispatch.c
      */
     int32_t (*post_to_gui)(KUA_GuiCallback callback, void* user_data);
@@ -749,7 +960,6 @@ typedef struct KUA_DispatchApi
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
- * @ingroup kua_editor_api
  */
 typedef struct KUA_EditorApi
 {
@@ -776,7 +986,8 @@ typedef struct KUA_EditorApi
      */
     int32_t (*ui_document_is_modified)(uint64_t editor_frame);
     /**
-     * @brief Copy the unique active schematic sheet-instance path to a UTF-8 buffer.
+     * @brief Copy the active schematic sheet-instance path to a UTF-8 buffer.
+     * @details Uses the same live full KIID path as selection, even for instances that share one screen.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param buffer Destination buffer for UTF-8 output. It may be NULL only for APIs whose documented length-query
@@ -785,7 +996,7 @@ typedef struct KUA_EditorApi
      * writes a C string.
      * @return Returns the required UTF-8 byte length excluding the terminating NUL; a null buffer with zero capacity is
      * a valid length query. Returns `-1` for an invalid buffer/capacity or editor handle, a non-schematic editor, an
-     * empty/ambiguous sheet-instance path, or a calling-thread violation.
+     * empty or unavailable active instance path, or a calling-thread violation.
      * @see examples/c/schematic-sheet-paths/sheet_paths.c
      */
     int32_t (*ui_schematic_get_current_sheet_path)(uint64_t editor_frame, char* buffer, uint32_t capacity);
@@ -1151,7 +1362,6 @@ typedef struct KUA_EditorApi
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
- * @ingroup kua_windows_api
  */
 typedef struct KUA_WindowsApi
 {
@@ -1418,6 +1628,8 @@ typedef struct KUA_WindowsApi
     int32_t (*ui_window_get_top_level_windows)(uint64_t editor_frame, uint64_t* handles, uint32_t capacity);
     /**
      * @brief Subscribe to shown/hidden/destroying notifications for windows belonging to one editor frame.
+     * @details Dispatch snapshots observer tokens, then rechecks each token immediately before its callback. An
+     * earlier callback can therefore remove a later observer and suppress its invocation in the same dispatch pass.
      * @param editor_frame Opaque editor frame handle acquired from the corresponding KUA getter/creator; it must be
      * live and belong to the same editor context as the other handles in this call.
      * @param callback Extension function pointer invoked by the host for the described event or scheduled operation; it
@@ -1430,6 +1642,8 @@ typedef struct KUA_WindowsApi
     uint64_t (*ui_window_observe)(uint64_t editor_frame, KUA_UiWindowEventCallback callback, void* user_data);
     /**
      * @brief Remove a window lifecycle observer token.
+     * @details Successful removal suppresses further calls even in the current dispatch pass. Keep user data alive
+     * until any callback already in progress has returned.
      * @param observer Opaque observer handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
@@ -1682,7 +1896,6 @@ typedef struct KUA_WindowsApi
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
- * @ingroup kua_menus_api
  */
 typedef struct KUA_MenusApi
 {
@@ -2072,7 +2285,6 @@ typedef struct KUA_MenusApi
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
- * @ingroup kua_docking_api
  */
 typedef struct KUA_DockingApi
 {
@@ -2433,7 +2645,6 @@ typedef struct KUA_DockingApi
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
- * @ingroup kua_properties_api
  */
 typedef struct KUA_PropertiesApi
 {
@@ -3018,7 +3229,6 @@ typedef struct KUA_PropertiesApi
  * @details This table is host-owned, immutable and valid for the loaded
  * process lifetime. Its corresponding pointer in KUA_HostApi is NULL only
  * when the capability is unavailable.
- * @ingroup kua_graphics_api
  */
 typedef struct KUA_GraphicsApi
 {
@@ -3468,15 +3678,6 @@ typedef struct KUA_GraphicsApi
  * @details abi_version selects the complete fixed ABI v1 layout. Capability
  * tables are host-owned, immutable and valid for the loaded process lifetime.
  * A NULL table pointer means that capability is unavailable.
- * @ingroup kua_host_runtime
- * @see KUA_CoreApi
- * @see KUA_DispatchApi
- * @see KUA_EditorApi
- * @see KUA_WindowsApi
- * @see KUA_MenusApi
- * @see KUA_DockingApi
- * @see KUA_PropertiesApi
- * @see KUA_GraphicsApi
  */
 typedef struct KUA_HostApi
 {
@@ -3508,9 +3709,6 @@ typedef struct KUA_HostApi
  * @brief Static descriptor exported by a native KUA extension module.
  * @details Return this descriptor from KUA_GetExtension for a supported ABI. The host validates abi_version and
  * initialize before retaining the module; optional lifecycle callbacks may be NULL.
- * @ingroup kua_host_runtime
- * @see KUA_HostApi
- * @see KUA_EditorContext
  */
 typedef struct KUA_ExtensionApi
 {
@@ -3568,7 +3766,6 @@ typedef struct KUA_ExtensionApi
  * @param requested_abi ABI version requested by the host loader.
  * @return Pointer to a static extension descriptor, or NULL for an unsupported ABI.
  * @see examples/c/window-hierarchy-inspector/window_hierarchy_inspector.c
- * @ingroup kua_host_runtime
  */
 typedef const KUA_ExtensionApi* (*KUA_GetExtensionApi)(uint32_t requested_abi);
 

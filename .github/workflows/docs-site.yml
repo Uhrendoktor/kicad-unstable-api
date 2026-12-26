@@ -5,9 +5,16 @@ on:
     paths:
       - ".github/workflows/docs-site.yml"
       - "README.md"
-      - "docs/**"
+      - "AGENTS.md"
+      - "docs/Doxyfile"
+      - "docs/doxygen-custom.css"
+      - "docs/DoxygenLayout.xml"
       - "examples/**"
       - "include/kicad_unstable_api/**"
+      - "src/kiface_proxy.cpp"
+      - "src/extension_runtime.cpp"
+      - "kicad_unstable_api/manifest.py"
+      - "tools/generate_doxygen_field_docs.py"
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
   push:
@@ -16,9 +23,16 @@ on:
     paths:
       - ".github/workflows/docs-site.yml"
       - "README.md"
-      - "docs/**"
+      - "AGENTS.md"
+      - "docs/Doxyfile"
+      - "docs/doxygen-custom.css"
+      - "docs/DoxygenLayout.xml"
       - "examples/**"
       - "include/kicad_unstable_api/**"
+      - "src/kiface_proxy.cpp"
+      - "src/extension_runtime.cpp"
+      - "kicad_unstable_api/manifest.py"
+      - "tools/generate_doxygen_field_docs.py"
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
   workflow_dispatch:
@@ -66,6 +80,7 @@ jobs:
         run: |
           python tools/validate_public_api_docs.py
           PYTHONPATH=. python tools/validate_cpp_sdk_docs.py
+          python tools/generate_doxygen_field_docs.py build/plugin-api-fields.dox
 
       - name: Generate styled HTML documentation
         shell: bash
@@ -75,38 +90,61 @@ jobs:
             exit 1
           fi
 
-      - name: Verify generated developer site
+      - name: Verify source-comment Rustdoc-style site
+        shell: bash
         run: |
-          test -s build/docs/html/index.html
-          test -s build/docs/html/files.html
-          test -s build/docs/html/extension__api_8h.html
-          test -s build/docs/html/plugin__metadata_8h.html
-          test -s build/docs/html/kua_8hpp.html
-          test -s build/docs/html/kua_cpp_wx_parent_lifecycle.html
-          test -s build/docs/html/typed__handles_8hpp.html
-          test -s build/docs/html/window__client_8hpp.html
-          test -s build/docs/html/menu__client_8hpp.html
-          test -s build/docs/html/aui__client_8hpp.html
-          test -s build/docs/html/gui__callback__adapter_8hpp.html
-          test -s build/docs/html/doxygen-awesome.css
-          test -s build/docs/html/search/searchdata.js
-          grep -R -q "Developing a KUA native extension" build/docs/html
-          grep -q "KUA_HostApi" build/docs/html/extension__api_8h.html
-          grep -q "borrowed_wx_window" build/docs/html/kua_8hpp.html
-          grep -q "window_handle" build/docs/html/typed__handles_8hpp.html
-          grep -q "window_client" build/docs/html/window__client_8hpp.html
-          grep -q "menu_client" build/docs/html/menu__client_8hpp.html
-          grep -q "aui_client" build/docs/html/aui__client_8hpp.html
-          grep -q "gui_callback_adapter" build/docs/html/gui__callback__adapter_8hpp.html
-          if test -s build/docs/doxygen-warnings.log; then
-            cat build/docs/doxygen-warnings.log
-            exit 1
-          fi
+          set -euo pipefail
+          site="build/docs/html"
+          echo "Generated source-comment site:"
+          find "$site" -maxdepth 2 -type f | sort | sed -n '1,260p'
+
+          test -s "$site/index.html"
+          test -s "$site/pages.html"
+          test -s "$site/files.html"
+          test -s "$site/annotated.html"
+          test -s "$site/classes.html"
+          test -s "$site/functions.html"
+          test -s "$site/search/searchdata.js"
+          test -s "$site/doxygen-awesome.css"
+
+          # Root ABI, capability tables, C++ helper and group overview pages.
+          test -s "$site/structKUA__HostApi.html"
+          test -s "$site/structKUA__EditorApi.html"
+          test -s "$site/structKUA__WindowsApi.html"
+          test -s "$site/classkua_1_1borrowed__wx__window.html"
+          test -s "$site/canvas__client_8hpp.html"
+          test -s "$site/classkua_1_1canvas__client.html"
+          test -s "$site/group__kua__capability__tables.html"
+          test -s "$site/group__kua__editor__api.html"
+
+          # Source-authored guide and example pages.
+          test -s "$site/kua_behavior_contract.html"
+          test -s "$site/kua_native_extension_guide.html"
+          test -s "$site/kua_plugin_manifest.html"
+          test -s "$site/kua_python_plugin_bootstrap.html"
+          test -s "$site/kua_platform_loader.html"
+          test -s "$site/kua_validation_scope.html"
+          test -s "$site/kua_examples.html"
+          test -s "$site/example_c_selection_identity_inspector.html"
+          test -s "$site/example_cpp_selection_window_api.html"
+
+          # The member index must be derived from declarations in the headers.
+          grep -q "ui_selection_observe" "$site/structKUA__EditorApi.html"
+          grep -q "ui_window_get_native_window" "$site/structKUA__WindowsApi.html"
+          grep -q "post_to_gui" "$site/structKUA__DispatchApi.html"
+          grep -q "KUA_GraphicsApi" "$site/structKUA__HostApi.html"
+          grep -q "wxWindow" "$site/classkua_1_1borrowed__wx__window.html"
+          grep -q "canvas_client" "$site/canvas__client_8hpp.html"
+          test -s "$site/classkua_1_1canvas__client.html"
 
       - name: Upload generated developer documentation
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: kua-plugin-developer-docs
-          path: build/docs/html/
-          if-no-files-found: error
+          path: |
+            build/docs/html/
+            build/docs/doxygen-warnings.log
+            build/plugin-api-fields.dox
+          if-no-files-found: warn
           retention-days: 14
