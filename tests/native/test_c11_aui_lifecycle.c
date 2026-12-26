@@ -1,3 +1,4 @@
+/* Pinned clang-format pass requested by the PR source workflow. */
 /*
  * Compile the real AUI sample implementation into this harness so its private
  * per-editor state and lifecycle callbacks can be exercised without source-text
