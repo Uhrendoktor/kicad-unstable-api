@@ -5,13 +5,12 @@
  * 
  * The extension creates a panel and child controls, attaches them to a
  * wxFlexGridSizer, configures proportions and borders, and triggers layout.
- * It uses opaque KUA handles and the native wxSizer ownership tree.
+ * It uses opaque KUA handles and native wxSizer ownership.
  * 
  * Destroying the panel cleans up the attached sizer and its child windows.
  * The editor frame and its root window remain borrowed.
  * 
  * @see KUA_WindowsApi
- * @see KUA_HostApi::windows
  */
 /**
  * @file sizer_layout.c
