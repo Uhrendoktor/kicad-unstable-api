@@ -133,7 +133,56 @@ There is also a specific MSVC source-history caveat within the larger post-pin d
 
 Reproducible references: [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/d51e9b12d9b4faa595033c7013ee7b1300b05f2f...c00f0efac3309830e4c27f9150dc68a0b7f4dbe6), [current PCB source list](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/CMakeLists.txt), [MSVC include change](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/pcbnew/api/footprint_context.cpp), [Windows CI](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/.gitlab/Windows-CI.yml), [macOS CI](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/.gitlab/macOS-CI.yml), [native wxWidgets finder](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/cmake/FindwxWidgets.cmake), and [macOS signing implementation](https://github.com/KiCad/kicad-source-mirror/blob/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6/cmake/InstallSteps/SignMacOS.cmake).
 
-## 8. Source evidence
+
+
+## 8. Latest upstream master delta since c00f0ef — b720909 (2026-12-26)
+
+The previous platform/build-structure re-verification ended at KiCad source-mirror
+master `c00f0efac3309830e4c27f9150dc68a0b7f4dbe6`. Current upstream master is
+`b720909b6cf1e733af35e37b4d6fc0b513bb8731`; the accepted KUA production
+source/runtime pin remains `984d9ebb915cfca766b15527c391174a8afaab23`.
+
+The exact [upstream comparison](https://github.com/KiCad/kicad-source-mirror/compare/c00f0efac3309830e4c27f9150dc68a0b7f4dbe6...b720909b6cf1e733af35e37b4d6fc0b513bb8731)
+contains **five commits / eight changed paths**:
+
+- `6215791` skips 3D viewer plugs where no machining exists.
+- `e50cb19` adjusts lighting in the Windows 3D model shell-preview handler.
+- `2fd7535` changes the PCB Calculator through-hole sizing panel's minimum height
+  and generated layout proportions.
+- `21e3c0d` removes Barcode from the default PCB editor right toolbar.
+- `b720909` preserves every associated item UUID when restoring a DRC exclusion.
+
+The changed paths are limited to `3d-viewer/3d_rendering/opengl/create_scene.cpp`,
+three PCB Calculator panel/layout files, `pcbnew/pcb_marker.cpp`,
+`pcbnew/toolbars_pcb_editor.cpp`, the DRC exclusion regression test, and
+`utils/preview_handlers/kicad_3d_model_preview_handler/kicad_3d_preview_handler.cpp`.
+The last file is the Windows 3D model shell-preview handler; its change adds
+OpenCascade directional/ambient lighting and does not alter KIFACE loading.
+
+**None of the eight changed paths touches the native Windows/macOS production
+proxy build or validation boundary**, including `.gitlab/Windows-CI.yml`,
+`.gitlab/macOS-CI.yml`, `eeschema/CMakeLists.txt`, `pcbnew/CMakeLists.txt`,
+`common/gal/CMakeLists.txt`, `cmake/FindwxWidgets.cmake`,
+`cmake/InstallSteps/SignMacOS.cmake`, `common/kiway.cpp`,
+`include/kiway.h`, `include/kiface_base.h`, or KUA's production proxy
+builder / native smoke runner. There is no new KIFACE target, module suffix,
+Windows runner/toolchain/vcpkg setting, macOS toolchain/signing setting,
+wxWidgets exporter contract, compiler/CRT setting, or native editor load path.
+
+The accepted production pin remains `984d9e`; this comparison is not a request
+to silently move that pin to `b720909`. The specific post-pin MSVC include
+caveat for `pcbnew/api/footprint_context.cpp` recorded in section 7 is also
+outside this eight-path delta and remains a separate translation-unit compile
+check at the accepted pin.
+
+**Disposition:** the five-commit delta does not change the proposed Windows or
+macOS production-proxy implementation/acceptance architecture. Full native
+Windows/MSVC/vcpkg and macOS/AppleClang proxy compilation, binary audit, editor
+load, live smoke and lifecycle acceptance remain outstanding. This is
+source-only re-verification; it does not mark either platform as supported and
+does not change root issue #3's acceptance state.
+
+## 9. Source evidence
 
 The primary references are pinned so the claims above can be reproduced:
 

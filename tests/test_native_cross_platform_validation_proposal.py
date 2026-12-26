@@ -16,7 +16,7 @@ class NativeCrossPlatformValidationProposalTests(unittest.TestCase):
         cls.document = PROPOSAL.read_text(encoding="utf-8")
         cls.latest = cls.document.split(
             "## 7. Latest upstream master re-verification — `c00f0ef`", 1
-        )[1].split("## 8. Source evidence", 1)[0]
+        )[1].split("## 8. Latest upstream master delta since c00f0ef — b720909 (2026-12-26)", 1)[0]
 
     def test_upstream_master_audit_is_distinct_from_the_production_pin(self) -> None:
         for phrase in (
@@ -77,6 +77,57 @@ class NativeCrossPlatformValidationProposalTests(unittest.TestCase):
         self.assertIn("KICAD_WIN32_VERIFY_CODESIGN=ON", self.document)
         self.assertIn("Developer ID/Gatekeeper/notarization", self.document)
 
+
+
+    def test_latest_upstream_delta_does_not_change_native_windows_macos_build_boundary(self) -> None:
+        latest = self.document.split(
+            "## 8. Latest upstream master delta since c00f0ef — b720909 (2026-12-26)",
+            1,
+        )[1].split("## 9. Source evidence", 1)[0]
+
+        for phrase in (
+            "c00f0efac3309830e4c27f9150dc68a0b7f4dbe6",
+            "b720909b6cf1e733af35e37b4d6fc0b513bb8731",
+            "984d9ebb915cfca766b15527c391174a8afaab23",
+            "five commits / eight changed paths",
+            "6215791",
+            "e50cb19",
+            "2fd7535",
+            "21e3c0d",
+            "3d-viewer/3d_rendering/opengl/create_scene.cpp",
+            "pcb_calculator/calculator_panels/panel_pth_size.cpp",
+            "pcb_calculator/calculator_panels/panel_pth_size.fbp",
+            "pcb_calculator/calculator_panels/panel_pth_size_base.cpp",
+            "pcbnew/pcb_marker.cpp",
+            "pcbnew/toolbars_pcb_editor.cpp",
+            "qa/tests/pcbnew/drc/test_drc_unconnected_items_exclusion_loss.cpp",
+            "utils/preview_handlers/kicad_3d_model_preview_handler/kicad_3d_preview_handler.cpp",
+            "OpenCascade directional/ambient lighting",
+            "None of the eight changed paths touches the native Windows/macOS production",
+            ".gitlab/Windows-CI.yml",
+            ".gitlab/macOS-CI.yml",
+            "eeschema/CMakeLists.txt",
+            "pcbnew/CMakeLists.txt",
+            "common/gal/CMakeLists.txt",
+            "cmake/FindwxWidgets.cmake",
+            "cmake/InstallSteps/SignMacOS.cmake",
+            "common/kiway.cpp",
+            "include/kiway.h",
+            "include/kiface_base.h",
+            "KIFACE target",
+            "module suffix",
+            "Windows runner/toolchain/vcpkg setting",
+            "macOS toolchain/signing setting",
+            "wxWidgets exporter contract",
+            "pcbnew/api/footprint_context.cpp",
+            "MSVC include caveat",
+            "Full native Windows/MSVC/vcpkg and macOS/AppleClang proxy compilation",
+            "source-only re-verification",
+            "does not mark either platform as supported",
+            "does not change root issue #3's acceptance state",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, latest)
 
 if __name__ == "__main__":
     unittest.main()
