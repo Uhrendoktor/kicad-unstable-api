@@ -12,6 +12,7 @@
  * @brief Demonstrates safe child-window ownership under a borrowed KiCad editor parent.
  *
  * The extension creates one child panel per editor root. The host owns the editor
+ * The example is compiled against the exact wxWidgets build selected for the host runtime.
  * parent; the extension must never delete, reparent or retain it beyond the
  * documented borrowed-window lifetime. The sample stores weak references for
  * native windows and binds parent/panel/button handlers only while the matching
