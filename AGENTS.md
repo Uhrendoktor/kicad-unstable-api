@@ -2,10 +2,15 @@
 
 This file is for coding agents and maintainers, not plugin authors. Public
 plugin/API documentation is authored in Doxygen comments beside the actual
-declarations, implementations and compiled examples. Do not create Markdown
-manuals, copied API reference tables or README example walkthroughs. The only
-Markdown files retained in this repository are this file and the short root
-README.
+declarations, implementations and compiled examples. Do not create copied
+Markdown API manuals or README example walkthroughs.
+
+Maintainer-only Markdown records are intentionally retained under `docs/`:
+acceptance ledgers, dated validation history, ADRs, source audits, implementation
+plans and native integration proposals. These are not plugin-author manuals and
+must not be added to Doxygen INPUT. Small Markdown source-reference stubs may
+remain to keep durable issue links resolvable; they must point to the owning
+source comments and must not duplicate API contracts.
 
 ## Project boundary
 
@@ -44,9 +49,11 @@ The installer replaces KIFACE modules and must remain reversible.
 - The Doxygen field-summary generator reads the same source comments through
   the validator's AST parser. Its `build/plugin-api-fields.dox` output is
   generated during CI and must never be edited or committed by hand.
-- Markdown is reserved for agent instructions. Do not add `*.md` to the
-  Doxygen input list. The public website must be reproducible solely from
-  source comments and buildable examples.
+- Do not add `*.md` files to Doxygen INPUT. The public website must be
+  reproducible solely from source comments and buildable examples.
+- Keep maintainer acceptance/provenance records and issue-linked source audits
+  under `docs/`; these are separate from the plugin-author site. Do not delete
+  them as part of source-only API documentation migration.
 
 ## Build and validation
 
@@ -88,8 +95,11 @@ are separate acceptance boundaries.
 ## Active ownership and coordination
 
 Check GitHub Issues and open PRs before changing shared code or documentation.
-Avoid modifying branches owned by other agents; stack an independent follow-up
-rather than rebasing or pushing onto an active branch.
+Preserve concurrent work by fetching the latest branch head and using
+expected-SHA guarded updates. A maintainer/root-task instruction may explicitly
+authorize taking over, synchronizing or repairing any branch; when authorized,
+preserve all functional changes, resolve dependencies, and validate the new
+head rather than treating historical ownership labels as a block.
 
 - [#3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3) is the
   root acceptance ledger.
@@ -100,13 +110,13 @@ rather than rebasing or pushing onto an active branch.
 - [#148](https://github.com/Uhrendoktor/kicad-unstable-api/issues/148)
   is the supervisor coordination ledger.
 
-Owner-controlled workstreams:
+Important coupled workstreams (coordination metadata, not permission barriers):
 - PR [#195](https://github.com/Uhrendoktor/kicad-unstable-api/pull/195)
-  owns the shared native-loader/live-runner workflow.
+  changes the shared native-loader/live-runner workflow.
 - PR [#223](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223)
-  owns the C++ RAII selection-subscription implementation and live tests.
-- The project net-class, document-field and cross-probe sequence is tracked
-  by PRs [#201](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201),
+  adds the C++ RAII selection-subscription implementation and live tests.
+- Project net-class, document-field and cross-probe work is sequenced in
+  PRs [#201](https://github.com/Uhrendoktor/kicad-unstable-api/pull/201),
   [#138](https://github.com/Uhrendoktor/kicad-unstable-api/pull/138), and
   [#145](https://github.com/Uhrendoktor/kicad-unstable-api/pull/145). PR #139
   is a superseded duplicate.
@@ -122,6 +132,8 @@ lifetime safety are proven. During KIFACE shutdown, host revocation happens
 before extension shutdown; a stale RAII token returning -1 is distinct from a
 failed live-token unsubscribe. Do not invent a KUA-owned close state machine.
 
-At the latest recorded checkpoint, root acceptance was 67/75, consumer
-acceptance 33/59, and SDK acceptance 18/35. These counts can change; re-read
-the issue bodies before reporting status.
+Acceptance status is live in Issues [#3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3),
+[#31](https://github.com/Uhrendoktor/kicad-unstable-api/issues/31) and
+[#117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117). Do not
+copy static checklist counts into this instruction file; read the current
+issue bodies before reporting status.
