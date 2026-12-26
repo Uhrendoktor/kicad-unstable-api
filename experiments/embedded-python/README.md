@@ -50,6 +50,10 @@ editor_kind = context.kind
 
 modified = kua.host.editor.document_is_modified(window)
 path_status, path = kua.host.editor.document_path(window)
+selection_count = kua.host.editor.selection_count(window)
+identity_status, item = kua.host.editor.selection_item_at(window, 0)
+if identity_status == 1:
+    print(item.uuid, item.item_class, item.document_uuid, item.sheet_path)
 kua.host.core.log(1, f"Document: {path} (status={path_status})")
 ```
 
@@ -64,6 +68,13 @@ Return semantics are intentionally preserved:
 - `document_path()` returns `(required_utf8_bytes, copied_path)`; an error
   retains the C ABI `-1` status rather than becoming an empty/false result.
 - `core.log(level, message)` forwards a UTF-8 message to the native host.
+- `selection_count(frame)` returns the current selected-item count or the C ABI `-1` error.
+- `selection_item_at(frame, index)` returns `(1, SelectionItem)` or `(-1, None)`.
+  The copied `SelectionItem` contains `uuid`, `item_class`, `document_uuid`
+  and `sheet_path`; it never contains a native item pointer. The current binding
+  uses bounded output capacities of 128 bytes for each UUID/class and 1024 bytes
+  for the sheet path, matching the existing native example. An identity that
+  exceeds those limits is rejected by the C ABI and returned as `(-1, None)`.
 
 Document and GUI operations retain the C ABI's GUI-thread requirements. Call
 them from native editor callbacks or dispatch Python work through the native
@@ -81,7 +92,8 @@ callback scheduler.
 - This is not a security sandbox: native libraries and C/C++ global state are
   still process-shared.
 - The current SDK slice covers editor context, opaque window tokens, core
-  logging and copied document path/modified-state queries. Selection,
+  logging, copied document path/modified-state queries, and copied selection
+  identities. Selection,
   windows/menus, AUI, Properties, graphics, native-to-Python event callbacks,
   and editor reset/teardown notifications remain follow-up work.
 - The fixture uses mocked KUA host tables. Live KiCad integration and native
