@@ -46,7 +46,7 @@ class CoreClientDocumentationTests(unittest.TestCase):
         source = HEADER.read_text(encoding="utf-8")
         self.assertIn("@page kua_core_cpp_client", source)
         self.assertIn("Logging is one of the Core operations that may be called off the GUI thread.", source)
-        self.assertIn("does not change the C ABI", source)
+        self.assertIn("or change the C ABI", source)
 
 
 if __name__ == "__main__":
