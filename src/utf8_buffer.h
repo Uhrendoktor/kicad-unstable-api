@@ -27,7 +27,7 @@ inline size_t utf8_complete_prefix_size(const char* source, size_t length, size_
 }
 
 // Copy UTF-8 into a fixed-capacity output buffer. The output is always
-// NUL-terminated when capacity is nonzero; long values are truncated.
+// NUL-terminated when capacity is nonzero; truncation stops at a complete UTF-8 code-point boundary.
 inline void write_utf8_truncated(const wxString& value, char* buffer, uint32_t capacity)
 {
     if (!buffer || capacity == 0)
@@ -43,7 +43,7 @@ inline void write_utf8_truncated(const wxString& value, char* buffer, uint32_t c
 }
 
 // Return the required UTF-8 byte count (excluding the NUL). A supplied buffer
-// is NUL-terminated and receives as much data as fits.
+// is NUL-terminated and receives the largest complete UTF-8 prefix that fits.
 inline int32_t write_utf8_with_length(const wxString& value, char* buffer, uint32_t capacity)
 {
     const wxScopedCharBuffer utf8 = value.utf8_str();
