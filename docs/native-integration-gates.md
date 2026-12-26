@@ -2737,3 +2737,141 @@ C++ symbols or KUA-owned state machines.
 
 This checkpoint is a maintainer status record, not a blanket completion
 statement.
+
+
+## Supervisor continuation — current main `0a1fc51` (2026-12-26)
+
+This checkpoint supersedes the owner-queue details in the preceding
+`15df3df` checkpoint. It records exact PR heads and the validation
+results observed after the C++ window-controls facade merged.
+
+Current main:
+`0a1fc51b1896ef84ece015794c40f497880d9b7f`.
+
+### Newly merged and post-merge validation
+
+- **#483 typed C++ window-controls facade** merged as
+  `0a1fc51b1896ef84ece015794c40f497880d9b7f`. It extends the existing
+  header-only `kua::window_client` with `enable()`, `raise()`,
+  `set_focus()`, `set_size()` and `set_position()` wrappers over
+  existing `KUA_WindowsApi` callbacks. Its fake-table tests cover
+  capability/handle rejection, forwarded arguments and native 1/-1
+  status mapping. No C ABI member or native host operation was added.
+  Final-head PR Native [#51981751726](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981751726)
+  passed Ubuntu, Windows, macOS and Sway; strict Doxygen
+  [#51981751744](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981751744)
+  passed. The post-merge Native run
+  [#51982088382](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51982088382)
+  is still in progress on Windows at this checkpoint; Ubuntu, macOS,
+  Sway and cleanup passed. Post-merge Doxygen
+  [#51982088269](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51982088269)
+  passed. Exact-source was skipped by design because this wrapper adds no
+  native implementation.
+- **#481 typed C++ Editor sheet-path snapshot facade** merged as
+  `15df3df33dba09bf2335772daa8d51b2802b568a`. Its post-merge Native
+  run [#51981689919](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981689919)
+  passed Ubuntu, Windows, macOS and Sway, including merged-branch cleanup;
+  post-merge strict Doxygen
+  [#51981689976](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981689976)
+  passed. The two wrappers expose existing sheet-path count/index snapshot
+  operations; they do not add active-sheet navigation or a C ABI member.
+- The root README now links to `AGENTS.md` for maintainers/automated
+  contributors and identifies the typed Dispatch client. Its C++ helper
+  index is being extended here to name the Core and Editor document clients
+  explicitly, without changing the source-authored API reference policy.
+
+### Current owner-controlled implementation gates
+
+- **#223 C++ RAII selection subscriptions** — current owner head
+  `1fd42c12dc8907983135812f7f9da27cb2b1dbb4`, based on current main
+  `15df3df` and now behind `0a1fc51) by the #483 merge. Strict Doxygen
+  [#51981899788](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981899788)
+  passed. Native [#51981899824](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981899824)
+  has Sway passed; Ubuntu, Windows and macOS fail the pinned
+  `clang-format==23.1.5` changed-range check in
+  `examples/cpp/selection_subscription_extension.cpp:80-86` and
+  `src/kiface_proxy.cpp:1180,1195-1196). The repository's exact
+  formatter preview artifact is
+  [#17924564605](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981286833/artifacts/17924564605);
+  the output snippets are in PR comment
+  [#8098828954](https://github.com/Uhrendoktor/kicad-unstable-api/pull/223#issuecomment-8098828954).
+  Its exact-source job `160720090209` is in progress at KiCad build
+  prerequisite installation and has not reached proxy compilation or live
+  editors. The current #223 diff does add its dedicated module to the
+  exact-source build/staging path and validates process-log lifecycle
+  records, so require that final job to prove actual registration, callback,
+  self-unsubscribe, no later callbacks and shutdown revocation in both
+  editors. This PR changes shared `.github/workflows/native-loader.yml`
+  and host observer code; keep it owner-controlled until its full checks pass.
+  Close-veto recovery remains unresolved.
+- **#201 read-only project net-class snapshots** — owner head
+  `9d721b9b790a76e940184549910410b7195e1816`, based on
+  `ac540237024cccafe8d39c9c7b2eed9e6ece1086) and behind current main.
+  Strict Doxygen [#51978644988](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644988)
+  and all four portable/Sway jobs passed. Native
+  [#51978644979](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644979)
+  is terminal failure in exact-source job `160709795996`: both production
+  proxies compiled, the wxWidgets 3.2-only import check passed, and the GAL
+  smoke extension built. CTest then reported `cpp_sdk_core_client` as
+  `Not Run` because `kua_core_client_test` was not in the exact-source
+  explicit build target list (7/8 tests passed). The Eeschema/PCB smoke and
+  native diagnostics never ran. Artifact
+  [#17925196052](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51978644979/artifacts/17925196052)
+  preserves the production proxies and diagnostics. This is the shared
+  CTest target mismatch also seen on #463; it is not net-class runtime
+  acceptance. Synchronize to current main and coordinate the fix with
+  #445/#145 owners before rerunning paired-editor validation.
+- **#463 overlapping window getter outputs** — owner head
+  `c586a45e1a425aaa7567ce9ff40ec7ad9697b750`, based on
+  `15df3df) and behind current main by #483. Native
+  [#51981902785](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981902785)
+  passed Ubuntu, Windows, macOS and Sway; strict Doxygen
+  [#51981902782](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51981902782)
+  passed. The exact-source job was skipped because the PR lacks
+  `full-editor-validation`. Its earlier labeled exact-source attempt
+  [#51975903278](https://github.com/Uhrendoktor/kicad-unstable-api/actions/runs/51975903278)
+  built both production proxies and the smoke extension, then stopped at
+  the same registered-but-unbuilt Core-client CTest before launching either
+  editor. Do not merge until the shared harness is corrected and the
+  synchronized final head has a terminal paired Eeschema/PCB no-write
+  sentinel result.
+- **#445 typed Graphics C++ client** remains stacked on retired Canvas
+  base `4bb8046cb19b4178120ec2b3264564a0f08aa726`; its previous checks
+  predate the current docs/runtime tree. The owner must synchronize and
+  preserve Canvas/Graphics generated-page assertions, CMake test
+  registrations and the persistent polyline stroke/fill side-effect
+  contract. Its shared `CMakeLists.txt` edits are part of the CTest
+  ownership coordination.
+- **#145 cross-probe highlight** remains stale/unmergeable on old base
+  `2e9a43632cc4e392f2b278e1f51e99466f416e26`; its prior Native run
+  `49666702323` ended `action_required`. The branch owns the shared
+  Native loader workflow. It still needs its ABI-v1 namespace/build repair
+  and bidirectional highlight/clear proof; do not report receiver
+  acknowledgement from dispatch acceptance.
+- **#138 built-in document field snapshots** remains downstream of #201
+  and unmergeable on its old base. Preserve the active-sheet/full-path
+  scope and append the field callback only after the accepted net-class
+  ABI tail.
+- **#454/#465 CPython subinterpreter/runtime work** remains separate WIP
+  and outside the native-binding acceptance sequence.
+
+### Shared CTest/workflow ownership
+
+The exact-source `cpp_sdk_core_client` registered-but-unbuilt issue is
+confirmed by both #201 and #463. Supervisor PR #477 was closed without
+merging after the ownership check: #445 owns `CMakeLists.txt`, and #145
+owns `.github/workflows/native-loader.yml`. The two valid owner-selected
+repairs remain: add `kua_core_client_test` to the exact-source target
+build, or register that fake-table CTest only in the non-wx portable
+configuration. Keep the Core-client test enabled in the portable matrix.
+No competing supervisor CMake/workflow change is present on main.
+
+No root #3, consumer #31 or SDK #117 acceptance checkbox is advanced by
+these incremental C++ facade merges. The upstream typed action/toolbar
+service, full-path native sheet navigation, authoritative visible/topmost
+GAL picking, preview contexts/rendering, native Eeschema move/commit
+handoff, document-scoped SCH_COMMIT/BOARD_COMMIT, and broader
+library/project/analysis services remain outside the delivered KUA
+contract pending supported KiCad-owned in-process services and paired
+live-editor proof. This checkpoint is a maintainer record, not a blanket
+completion statement.
