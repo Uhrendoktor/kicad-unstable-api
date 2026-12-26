@@ -378,9 +378,9 @@ void run_shutdown_fallback_probe(const KUA_EditorContext* context, wxWindow* nat
     if (state_removed)
         g_panels.erase(found);
 
-    auto verifier = std::make_shared<FallbackDestroyVerifier>(
-        weak_probe_panel, weak_probe_parent, weak_host_parent, context->editor_kind, counts,
-        borrowed_parent_alive_before, state_removed);
+    auto verifier = std::make_shared<FallbackDestroyVerifier>(weak_probe_panel, weak_probe_parent, weak_host_parent,
+                                                              context->editor_kind, counts,
+                                                              borrowed_parent_alive_before, state_removed);
     g_fallback_verifiers.push_back(verifier);
     // The timer first waits for the child, then destroys and verifies the
     // hidden probe parent while the borrowed editor parent remains alive.
