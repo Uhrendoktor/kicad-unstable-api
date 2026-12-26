@@ -77,12 +77,12 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
         adapter = self._doxygen_comment_before(
             "template <typename Callable> class gui_callback_adapter final"
         )
-        adapter_contract = " ".join(adapter.split())
+        adapter_contract = " ".join(adapter.replace("*", " ").replace("/", " ").split())
         self.assertIn(
             "Call has_exception() and take_exception() only after callback delivery has returned",
             adapter_contract,
         )
-        self.assertIn("on the owning KUA GUI thread", adapter)
+        self.assertIn("on the owning KUA GUI thread", adapter_contract)
 
         for declaration in (
             "[[nodiscard]] bool has_exception() const noexcept",
@@ -90,8 +90,9 @@ class CppDispatchClientDocumentationTests(unittest.TestCase):
         ):
             with self.subTest(declaration=declaration):
                 comment = self._doxygen_comment_before(declaration)
-                self.assertIn("only after callback delivery has returned", comment)
-                self.assertIn("on the owning KUA GUI thread", comment)
+                normalized = " ".join(comment.replace("*", " ").replace("/", " ").split())
+                self.assertIn("only after callback delivery has returned", normalized)
+                self.assertIn("on the owning KUA GUI thread", normalized)
 
 
 if __name__ == "__main__":
