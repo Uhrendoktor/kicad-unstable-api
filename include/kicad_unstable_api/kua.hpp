@@ -197,9 +197,9 @@ class selection_subscription final
 
     /**
      * @brief Unsubscribe the live token when this wrapper is destroyed.
-     * @details Destruction is GUI-thread-only. The host may already have revoked
-     * the token when its editor began closing; in that case the native observer
-     * is already inactive and the failed stale-token removal is harmless.
+     * @details Destruction is GUI-thread-only. The host revokes the token when
+     * the editor frame is actually destroyed; a vetoed close preserves the
+     * token and resumes native sampling automatically.
      * @see examples/cpp/selection_subscription_extension.cpp
      */
     ~selection_subscription() noexcept { (void)reset(); }
@@ -303,12 +303,10 @@ class selection_subscription final
  * @brief Register a coalesced selection-change callback and own its observer token.
  * @details The callback runs on the KiCad GUI thread. KUA does not copy or own
  * user_data. Keep it alive until the observer is removed and any callback
- * already in progress has returned. Frame close begins by revoking the token,
- * even if close is later vetoed. After a veto, the still-open frame must
- * re-subscribe by recreating an optional owner with `reset()` then
- * `emplace(observe_selection(...))`; move assignment into the
- * stale wrapper is intentionally rejected. Only discard it after close has
- * triggered host revocation, not to hide a transient unobserve failure.
+ * already in progress has returned. At primary-frame close-begin the host
+ * pauses sampling while retaining the token. If close is vetoed, the same
+ * token remains valid and sampling resumes from a fresh snapshot after event
+ * dispatch. Accepted frame destruction revokes the token.
  * @param host Process-lifetime host descriptor supplied to initialize().
  * @param editor_frame Live primary editor-frame handle for the document to observe.
  * @param callback Callback invoked for KUA_UI_SELECTION_CHANGED snapshots.
