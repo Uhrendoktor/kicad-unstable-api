@@ -207,6 +207,13 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
         results = validate_diagnostics(self.diagnostics_dir)
         self.assertTrue(any("PASS pcbnew bidirectional native net highlight/clear" in item for item in results))
 
+    def test_paired_pcb_modal_skip_is_rejected_outside_paired_mode(self) -> None:
+        self._enable_paired_cross_probe(skip_pcb_modal=True)
+        (self.diagnostics_dir / "cross-probe-netlist-preflight.log").unlink()
+        (self.diagnostics_dir / "cross-probe-connectivity-init-order.log").unlink()
+        with self.assertRaisesRegex(DiagnosticsValidationError, "only permitted for paired PCB"):
+            validate_diagnostics(self.diagnostics_dir)
+
     def test_paired_cross_probe_rejects_wrong_pcb_modal_skip_reason(self) -> None:
         self._enable_paired_cross_probe(skip_pcb_modal=True)
         path = self.diagnostics_dir / "pcbnew-extension.log"
