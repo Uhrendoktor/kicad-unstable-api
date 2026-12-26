@@ -1157,8 +1157,7 @@ typedef struct KUA_WindowsApi
      * @brief Show or hide the referenced window.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @param show Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
-     * operation documents a stricter convention.
+     * @param show Zero hides the window; any nonzero value shows it. The native call receives `show != 0`.
      * @return Returns `1` when `wxWindow::Show(show != 0)` returns true, `0` when it returns false (for example, no
      * visibility-state change), and `-1` when the window handle is invalid/stale.
      * @example examples/c/window-controls/window_controls.c
@@ -1410,8 +1409,8 @@ typedef struct KUA_WindowsApi
      * @brief Set the checkbox state; any nonzero value means checked.
      * @param check_box Opaque check box handle acquired from the corresponding KUA getter/creator; it must be live
      * and belong to the same editor context as the other handles in this call.
-     * @param checked Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
+     * @param checked Zero clears the checked state; any nonzero value sets it checked. The native control receives
+     * `checked != 0`.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -1499,8 +1498,8 @@ typedef struct KUA_WindowsApi
      * @brief Enable or disable the native wxWindow.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
-     * @param enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
+     * @param enabled Zero disables the window; any nonzero value enables it. The native call receives
+     * `enabled != 0`.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -1828,8 +1827,8 @@ typedef struct KUA_MenusApi
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
-     * @param enabled Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
+     * @param enabled Zero disables the menu item; any nonzero value enables it. The native call receives
+     * `enabled != 0`.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -1841,8 +1840,8 @@ typedef struct KUA_MenusApi
      * @param menu Opaque menu handle acquired from the corresponding KUA getter/creator; it must be live and belong to
      * the same editor context as the other handles in this call.
      * @param id Native wxWidgets command/window identifier used to find the menu item or create the control.
-     * @param checked Boolean value represented as int32_t; zero means false and any nonzero value means true unless
-     * this operation documents a stricter convention.
+     * @param checked Zero clears the menu item's checked state; any nonzero value sets it checked. The item must exist
+     * and be checkable; the native call receives `checked != 0`.
      * @return Returns `1` when the item's checked state matches the requested value after the call, `0` when it does
      * not, and `-1` for an invalid menu, missing/non-checkable item, or calling-thread violation.
      * @example examples/c/selection-framing/selection_framing.c
@@ -2084,8 +2083,8 @@ typedef struct KUA_DockingApi
      * belong to the same editor context as the other handles in this call.
      * @param window Opaque window handle acquired from the corresponding KUA getter/creator; it must be live and belong
      * to the same editor context as the other handles in this call.
-     * @param shown Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
-     * operation documents a stricter convention.
+     * @param shown Zero hides the pane; any nonzero value shows it. This changes the pane-info state; call
+     * `ui_aui_update` to apply pending AUI layout changes. The native call receives `shown != 0`.
      * @return Returns `1` when the operation completes; returns `-1` for invalid arguments, stale or unowned handles,
      * an unsupported native object/type, or a call outside the permitted GUI-thread/lifecycle window. This member does
      * not use `0`.
@@ -2110,8 +2109,8 @@ typedef struct KUA_DockingApi
      * @param manager Opaque manager handle acquired from the corresponding KUA getter/creator; it must be live and
      * belong to the same editor context as the other handles in this call.
      * @param perspective UTF-8 text consumed during this call; the host does not retain the caller's string buffer.
-     * @param update Boolean value represented as int32_t; zero means false and any nonzero value means true unless this
-     * operation documents a stricter convention.
+     * @param update Zero passes `false`; any nonzero value passes `true` as the native update argument to
+     * `wxAuiManager::LoadPerspective`.
      * @return Returns `1` when the native operation succeeds, `0` when wxAuiManager::LoadPerspective() returns false,
      * and `-1` for invalid arguments, handles, indices, native object types, or calling-thread violations.
      * @example examples/c/aui-pane-profile/aui_pane_profile.c
