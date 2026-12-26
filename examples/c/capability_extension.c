@@ -67,8 +67,6 @@ static int32_t initialize(const KUA_HostApi* host)
  * handle. No KiCad native object pointers are exposed in this structure.
  *
  * @return No value. The callback runs synchronously on the GUI thread.
- *
- * @example examples/c/capability_extension.c
  */
 static void on_editor_window_created(const KUA_EditorContext* context)
 {
