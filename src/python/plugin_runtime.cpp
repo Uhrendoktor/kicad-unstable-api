@@ -15,8 +15,10 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
+#include <exception>
 #include <mutex>
 #include <stdexcept>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -168,6 +170,7 @@ struct editor_session
     // alive on a worker; its eventual destructor must not call KiCad APIs.
     void revoke() noexcept
     {
+        std::deque<std::function<void()>> abandoned;
         {
             std::lock_guard lock(pending_mutex);
             if (!accepting_work)
@@ -175,9 +178,10 @@ struct editor_session
             if (std::this_thread::get_id() != owner_thread)
                 std::terminate();
             accepting_work = false;
-            // Destroy interpreter-owned callables while the owner interpreter
-            // is active, and prevent any queued GUI callback from consuming them.
-            pending.clear();
+            // Detach interpreter-owned callables while revoking the queue;
+            // destroy them after unlocking to avoid re-entrant destructors
+            // deadlocking if they attempt another post.
+            abandoned.swap(pending);
         }
 
         active.erase(cookie);
