@@ -68,6 +68,16 @@ PUBLIC_CPP_SDK_DECLARATIONS = {
         "explicit": False,
         "has_return_doc": True,
     },
+    "window_handle_from_native": {
+        "return_type": "std::optional<window_handle>",
+        "parameters": (
+            "const KUA_HostApi* host",
+            "wxWindow* native_window",
+        ),
+        "qualifiers": ("noexcept",),
+        "explicit": False,
+        "has_return_doc": True,
+    },
 }
 
 def _declarations(source: str):
