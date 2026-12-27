@@ -11,7 +11,7 @@ import json
 import os
 import platform
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import shutil
 import struct
 import subprocess
@@ -135,6 +135,70 @@ def validate_plugin_project(project: Path, entry: str, extras: list[str]) -> dic
     }
 
 
+def _normalized_distribution_name(name: str) -> str:
+    """Apply PEP 503 normalization before comparing the two project tables."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def validate_plugin_manifest(manifest: Path, native_module: str, plugin_metadata: dict | None) -> dict:
+    """Tie PEP 621 distribution identity to the native KUA manifest and target."""
+    if manifest.name != "kua-plugin.toml":
+        raise ValueError("KUA mixed-language builds require the canonical kua-plugin.toml manifest")
+    try:
+        document = tomllib.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, tomllib.TOMLDecodeError) as error:
+        raise ValueError(f"Cannot read canonical KUA plugin manifest {manifest}: {error}") from error
+
+    project = document.get("project")
+    tool = document.get("tool")
+    kua = tool.get("kicad-unstable-api") if isinstance(tool, dict) else None
+    if not isinstance(project, dict) or not isinstance(kua, dict):
+        raise ValueError("KUA plugin manifest requires [project] and [tool.kicad-unstable-api]")
+    manifest_version = kua.get("manifest-version")
+    if type(manifest_version) is not int or manifest_version != 1:
+        raise ValueError("Unsupported KUA plugin manifest version; expected manifest-version = 1")
+    distribution_name = project.get("name")
+    distribution_version = project.get("version")
+    extension_id = kua.get("extension-id")
+    modules = kua.get("extension-modules")
+    if not isinstance(distribution_name, str) or not distribution_name.strip():
+        raise ValueError("KUA plugin manifest [project].name must be a non-empty string")
+    if not isinstance(distribution_version, str) or not distribution_version.strip():
+        raise ValueError("KUA plugin manifest [project].version must be a non-empty string")
+    if not isinstance(extension_id, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}", extension_id):
+        raise ValueError("KUA plugin manifest extension-id is invalid")
+    if not isinstance(native_module, str) or not native_module.isidentifier():
+        raise ValueError("The CMake native module target must be a Python identifier")
+    if not isinstance(modules, list) or not all(isinstance(item, str) and item.strip() for item in modules):
+        raise ValueError("KUA plugin manifest extension-modules must be a non-empty array of relative paths")
+    matching_modules = [
+        item for item in modules
+        if PurePosixPath(item.replace("\\", "/")).stem == native_module
+    ]
+    if len(matching_modules) != 1:
+        raise ValueError(
+            f"KUA plugin manifest extension-modules must identify exactly one native module {native_module!r}"
+        )
+
+    if plugin_metadata is not None:
+        if _normalized_distribution_name(plugin_metadata["name"]) != _normalized_distribution_name(distribution_name):
+            raise ValueError(
+                "PLUGIN_PROJECT [project].name does not match kua-plugin.toml [project].name"
+            )
+        if plugin_metadata["version"] != distribution_version:
+            raise ValueError(
+                "PLUGIN_PROJECT [project].version does not match kua-plugin.toml [project].version"
+            )
+
+    return {
+        "manifest_version": manifest_version,
+        "extension_id": extension_id,
+        "native_module": native_module,
+        "distribution_name": distribution_name,
+        "distribution_version": distribution_version,
+    }
+
+
 def _universal_wheel_tag(tag: str) -> bool:
     """Accept only wheel tags portable across the supported CPython platforms."""
     parts = tag.split("-")
@@ -201,6 +265,8 @@ def package(
     plugin_project: Path | None = None,
     plugin_extras=(),
     entry: str | None = None,
+    manifest: Path | None = None,
+    native_module: str | None = None,
 ) -> None:
     """Build the plugin archive and atomically replace the last known-good output."""
     entries = {}
@@ -228,6 +294,11 @@ def package(
         if not entry:
             raise ValueError("PLUGIN_PROJECT requires the matching Python ENTRY module")
         plugin_metadata = validate_plugin_project(plugin_project, entry, list(plugin_extras))
+    if (manifest is None) != (native_module is None):
+        raise ValueError("--manifest and --native-module must be supplied together")
+    manifest_metadata = None
+    if manifest is not None:
+        manifest_metadata = validate_plugin_manifest(manifest, native_module, plugin_metadata)
     if project and plugin_project and project.resolve() == plugin_project.resolve():
         raise ValueError("Use PLUGIN_PROJECT or PYPROJECT for a project, not both")
 
@@ -272,17 +343,17 @@ def package(
             if f"{entry}.py" not in entries and f"{entry}/__init__.py" not in entries:
                 raise ValueError(f"Python entry module {entry!r} is not present in the plugin archive")
             metadata = {
-                "format_version": 2,
+                "format_version": 3 if manifest_metadata else 2,
                 "api_version": KUA_PYTHON_API_VERSION,
                 "python_entry": entry,
                 "target_environment": target_environment(),
             }
             if plugin_metadata:
                 metadata.update({
-                    "project_name": plugin_metadata["name"],
-                    "project_version": plugin_metadata["version"],
                     "requires_python": plugin_metadata["requires_python"],
                 })
+            if manifest_metadata:
+                metadata.update(manifest_metadata)
             entries["__kua__/plugin.json"] = json.dumps(
                 metadata, sort_keys=True, separators=(",", ":"), ensure_ascii=True
             ).encode("utf-8")
@@ -305,9 +376,11 @@ if __name__ == "__main__":
     parser.add_argument("--plugin-project", type=Path, help="The plugin's own PEP 621 project and [tool.kua] metadata")
     parser.add_argument("--plugin-extra", action="append", default=[], help="Optional group from --plugin-project")
     parser.add_argument("--entry", help="Python module name compiled into the native extension")
+    parser.add_argument("--manifest", type=Path, help="Canonical kua-plugin.toml shared with the native target")
+    parser.add_argument("--native-module", help="CMake target name listed by extension-modules in --manifest")
     parser.add_argument("--worker", type=Path)
     args = parser.parse_args()
     package(
         args.output.resolve(), args.sources, args.project, args.extra, args.worker,
-        args.plugin_project, args.plugin_extra, args.entry,
+        args.plugin_project, args.plugin_extra, args.entry, args.manifest, args.native_module,
     )

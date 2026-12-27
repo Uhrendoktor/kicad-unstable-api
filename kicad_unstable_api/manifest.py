@@ -228,6 +228,23 @@ def read_plugin_manifest(
     )
 
 
+def _c_string_literal(value: str) -> str:
+    """Encode UTF-8 bytes as a portable C string literal."""
+    if "\0" in value:
+        raise PluginManifestError("Plugin manifest strings must not contain NUL characters.")
+    pieces = []
+    for byte in value.encode("utf-8"):
+        if byte == 0x22:
+            pieces.append(chr(92) + chr(34))
+        elif byte == 0x5C:
+            pieces.append(chr(92) * 2)
+        elif 0x20 <= byte <= 0x7E:
+            pieces.append(chr(byte))
+        else:
+            pieces.append(chr(92) + f"{byte:03o}")
+    return '"' + "".join(pieces) + '"'
+
+
 def write_plugin_metadata_header(
     manifest_path: os.PathLike[str] | str,
     output_path: os.PathLike[str] | str,
@@ -236,8 +253,8 @@ def write_plugin_metadata_header(
 ) -> Path:
     """Generate the C identity header from the canonical TOML manifest.
 
-    The generated KUA_PLUGIN_EXTENSION_ID macro is the value to assign to
-    KUA_ExtensionApi.extension_id. The output is replaced atomically.
+    The generated header carries the canonical extension ID, distribution
+    name and distribution version. The output is replaced atomically.
 
     Example::
 
@@ -271,7 +288,9 @@ def write_plugin_metadata_header(
         "#ifndef KUA_PLUGIN_METADATA_GENERATED_H\n"
         "#define KUA_PLUGIN_METADATA_GENERATED_H\n\n"
         "/* Generated from the canonical KUA plugin TOML manifest. Do not edit. */\n"
-        f'#define KUA_PLUGIN_EXTENSION_ID "{manifest.extension_id}"\n\n'
+        f"#define KUA_PLUGIN_EXTENSION_ID {_c_string_literal(manifest.extension_id)}\n"
+        f"#define KUA_PLUGIN_DISTRIBUTION_NAME {_c_string_literal(manifest.name)}\n"
+        f"#define KUA_PLUGIN_DISTRIBUTION_VERSION {_c_string_literal(manifest.plugin_version)}\n\n"
         "#endif /* KUA_PLUGIN_METADATA_GENERATED_H */\n"
     )
     temporary = output.with_name(output.name + ".tmp")

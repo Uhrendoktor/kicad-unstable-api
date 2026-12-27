@@ -84,6 +84,8 @@ KUA_DEFINE_PLUGIN(nullptr, nullptr, nullptr)
 PYBIND11_MODULE(KUA_PYTHON_MODULE, module, pybind11::multiple_interpreters::per_interpreter_gil())
 {
     module.def("plugin_id", [] { return KUA_PLUGIN_EXTENSION_ID; });
+    module.attr("_kua_distribution_name") = KUA_PLUGIN_DISTRIBUTION_NAME;
+    module.attr("_kua_distribution_version") = KUA_PLUGIN_DISTRIBUTION_VERSION;
     module.attr("_kua_entry") = KUA_PYTHON_ENTRY;
 #ifdef KUA_PLUGIN_WX
     module.def("is_dark", &kua::is_dark, "Return the current native control appearance on the GUI thread.");

@@ -462,6 +462,9 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
             py::module_::import("sys").attr("path").attr("insert")(0, search_path.u8string());
 
             std::string archived_python_entry;
+            std::string archived_distribution_name;
+            std::string archived_distribution_version;
+            bool has_manifest_identity = false;
             if (has_archive) {
                 // Validate the build-time package contract in this plugin's own
                 // interpreter before importing or activating its Python entry.
@@ -472,12 +475,35 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
                 const auto format_version = metadata.attr("get")("format_version").cast<std::uint32_t>();
                 const auto package_api_version = metadata.attr("get")("api_version").cast<std::uint32_t>();
                 const auto runtime_api_version = py::module_::import("kua").attr("API_VERSION").cast<std::uint32_t>();
-                if (format_version != 2)
+                if (format_version != 2 && format_version != 3)
                     throw std::runtime_error("Unsupported KUA Python archive format version.");
+                has_manifest_identity = format_version == 3;
                 if (package_api_version != runtime_api_version)
                     throw std::runtime_error("KUA Python SDK API version mismatch: plugin requires " +
                                              std::to_string(package_api_version) + ", host provides " +
                                              std::to_string(runtime_api_version) + ".");
+
+                if (has_manifest_identity) {
+                    const py::dict metadata_fields = metadata.cast<py::dict>();
+                    const auto metadata_string = [&](const char* key) {
+                        const py::str field(key);
+                        if (!metadata_fields.contains(field) || !py::isinstance<py::str>(metadata_fields[field]))
+                            throw std::runtime_error(std::string("KUA Python archive is missing manifest field '") +
+                                                     key + "'.");
+                        return metadata_fields[field].cast<std::string>();
+                    };
+                    if (metadata_string("extension_id") != extension_id)
+                        throw std::runtime_error(
+                            "KUA Python archive manifest extension ID does not match the native module.");
+                    if (metadata_string("native_module") != native_module_path.stem().string())
+                        throw std::runtime_error("KUA Python archive native module does not match the loaded binary.");
+                    archived_distribution_name = metadata_string("distribution_name");
+                    archived_distribution_version = metadata_string("distribution_version");
+                    const py::str manifest_version_key("manifest_version");
+                    if (!metadata_fields.contains(manifest_version_key) ||
+                        metadata_fields[manifest_version_key].cast<std::uint32_t>() != 1)
+                        throw std::runtime_error("Unsupported KUA native plugin manifest version.");
+                }
 
                 const py::object target_value = metadata.attr("get")("target_environment");
                 if (!py::isinstance<py::dict>(target_value))
@@ -552,6 +578,16 @@ void plugin_runtime::load_plugin(std::string extension_id, std::string python_mo
             if (python_extension_id != extension_id)
                 throw std::runtime_error("Python module identity '" + python_extension_id +
                                          "' does not match KUA extension ID '" + extension_id + "'.");
+            if (has_manifest_identity) {
+                const auto native_distribution_name = module.attr("_kua_distribution_name").cast<std::string>();
+                if (native_distribution_name != archived_distribution_name)
+                    throw std::runtime_error(
+                        "KUA Python archive distribution name does not match its native module manifest.");
+                const auto native_distribution_version = module.attr("_kua_distribution_version").cast<std::string>();
+                if (native_distribution_version != archived_distribution_version)
+                    throw std::runtime_error(
+                        "KUA Python archive distribution version does not match its native module manifest.");
+            }
 
             // Prove the module was imported by CPython from the same binary the
             // KUA native loader already opened.
