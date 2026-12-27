@@ -546,22 +546,42 @@ void verify_example_plugins()
     require(events(kActionPluginId) == std::vector<int>({101, 2, 0, 101}), "stale or misrouted Python callback");
     require(events(kSheetPluginId) == std::vector<int>({202, 1}), "selection crossed plugin boundaries");
 
-    // Force one of two concurrent native posts to fail after the other worker
-    // has entered dispatch. The failed post must remove its own callback only;
-    // the accepted worker's callback must remain the one that is executed.
+    // Extract the bound value while its owning interpreter is active. The
+    // native regression invokes the runtime method directly from C++ threads
+    // so the test executable resolves its out-of-line implementation from the
+    // linked runtime object instead of adding a dependency to the plugin ABI.
+    const auto editor_context = runtime.with_interpreter(kActionPluginId, [](pybind11::module_& module) {
+        return module.attr("current_editor").cast<kua::python_sdk::EditorContext>();
+    });
+
+    // Force one worker post to fail while a second worker is already trying
+    // to queue. The failed post must remove only its own callback, leaving the
+    // accepted second post as the one that runs.
     g_dispatch_attempts.store(0, std::memory_order_relaxed);
     g_fail_first_dispatch.store(true, std::memory_order_release);
-    const auto accepted_posts = runtime.call<std::pair<int, int>>(kActionPluginId, "post_competing_gui_callbacks");
-    require((accepted_posts.first == 1 && accepted_posts.second == 0) ||
-                (accepted_posts.first == 0 && accepted_posts.second == 1),
-            "exactly one concurrent GUI post should be accepted by the controlled dispatcher");
+    std::atomic<int> first_accepted{-1};
+    std::atomic<int> second_accepted{-1};
+    std::atomic<int> first_invoked{};
+    std::atomic<int> second_invoked{};
+    std::thread second_poster([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        const bool accepted = editor_context.post_to_gui([&] {
+            second_invoked.fetch_add(1, std::memory_order_relaxed);
+        });
+        second_accepted.store(accepted ? 1 : 0, std::memory_order_release);
+    });
+    const bool first_result = editor_context.post_to_gui([&] {
+        first_invoked.fetch_add(1, std::memory_order_relaxed);
+    });
+    first_accepted.store(first_result ? 1 : 0, std::memory_order_release);
+    second_poster.join();
+    require(first_accepted.load(std::memory_order_acquire) == 0 &&
+                second_accepted.load(std::memory_order_acquire) == 1,
+            "controlled dispatch should reject the first post and accept the second");
     pump_one_queued_gui_callback();
-    const auto callback_results = runtime.call<std::tuple<int, int, int, int>>(kActionPluginId, "gui_callback_results");
-    require(std::get<0>(callback_results) == accepted_posts.first &&
-                std::get<1>(callback_results) == accepted_posts.second &&
-                std::get<2>(callback_results) == accepted_posts.first &&
-                std::get<3>(callback_results) == accepted_posts.second,
-            "a rejected concurrent GUI post removed or executed another worker's callback");
+    require(first_invoked.load(std::memory_order_relaxed) == 0 &&
+                second_invoked.load(std::memory_order_relaxed) == 1,
+            "a rejected GUI post removed or executed another worker's callback");
 
     // Keep a worker inside post_to_gui while the editor is reset. Reset must
     // wait for the in-flight host dispatch, revoke the session on the owner
@@ -572,7 +592,14 @@ void verify_example_plugins()
         g_release_blocked_dispatch = false;
     }
     g_block_next_dispatch.store(true, std::memory_order_release);
-    smoke(kActionPluginId, "start_blocked_gui_post");
+    std::atomic<int> blocked_accepted{-1};
+    std::atomic<int> blocked_invoked{};
+    std::thread blocked_poster([&] {
+        const bool accepted = editor_context.post_to_gui([&] {
+            blocked_invoked.fetch_add(1, std::memory_order_relaxed);
+        });
+        blocked_accepted.store(accepted ? 1 : 0, std::memory_order_release);
+    });
     {
         std::unique_lock lock(g_dispatch_mutex);
         require(g_dispatch_condition.wait_for(lock, std::chrono::seconds(1), [] { return g_dispatch_waiting; }),
@@ -587,10 +614,13 @@ void verify_example_plugins()
         g_dispatch_condition.notify_all();
     });
     runtime.set_editor_context(kActionPluginId, {});
-    release_dispatch.join();
+    // Pump before joining the posting worker. With the old implementation its
+    // temporary strong session reference kept the reset callback active.
     pump_one_queued_gui_callback();
-    const auto blocked_post = runtime.call<std::pair<int, int>>(kActionPluginId, "finish_blocked_gui_post");
-    require(blocked_post.first == 1 && blocked_post.second == 0,
+    release_dispatch.join();
+    blocked_poster.join();
+    require(blocked_accepted.load(std::memory_order_acquire) == 1 &&
+                blocked_invoked.load(std::memory_order_relaxed) == 0,
             "an in-flight GUI post executed after its editor context was reset");
     runtime.set_editor_context(kActionPluginId, KUA_EditorContext{KUA_EDITOR_SCHEMATIC, 101});
 
