@@ -289,7 +289,8 @@ class editor_client final
      * a copied value list, not a navigation command or durable index. The count and indexed reads are separate
      * host calls, so hierarchy edits during enumeration may make the operation fail or leave a stale snapshot.
      * @param root Root schematic UUID from document_uuid(); it must belong to this editor frame.
-     * @return All copied paths, or nullopt if the capability, root, count or any indexed read fails. No sheet is activated.
+     * @return All copied paths, or nullopt if the capability, root, count or any indexed read fails. No sheet is
+     * activated.
      */
     [[nodiscard]] std::optional<std::vector<std::string>> sheet_paths(const std::string& root) const
     {
@@ -332,7 +333,8 @@ class editor_client final
      * @details index is meaningful only for the current selection ordering. A later selection change can make the
      * same index refer to a different item; prefer the returned item_ref when querying an already-copied identity.
      * @param index Zero-based index in the editor's current native selection.
-     * @return The copied identity, or nullopt on error including an invalid index, stale selection or insufficient buffer.
+     * @return The copied identity, or nullopt on error including an invalid index, stale selection or insufficient
+     * buffer.
      */
     [[nodiscard]] std::optional<item_identity> selected(std::uint32_t index) const
     {
