@@ -1618,10 +1618,9 @@ DocumentViewResult run_document_view_smoke(SmokeRuntime& state, const KUA_Editor
     result.selection_probe_sheet_path =
         context->editor_kind == KUA_EDITOR_PCB ? std::string{} : std::string(current_sheet_path);
     result.selection_probe_item_uuid = document_item_uuid;
-    result.selection_probe_identity_ready =
-        document_identity_ok && !result.selection_probe_document_uuid.empty() &&
-        !result.selection_probe_item_uuid.empty() &&
-        (context->editor_kind == KUA_EDITOR_PCB || sheet_path_ok);
+    result.selection_probe_identity_ready = document_identity_ok && !result.selection_probe_document_uuid.empty() &&
+                                            !result.selection_probe_item_uuid.empty() &&
+                                            (context->editor_kind == KUA_EDITOR_PCB || sheet_path_ok);
     result.document_path_length = document_path_length;
     result.document_modified = document_modified;
     result.document_identity_ok = document_identity_ok;

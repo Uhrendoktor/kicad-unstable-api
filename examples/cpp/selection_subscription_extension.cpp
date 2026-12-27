@@ -159,8 +159,8 @@ void SelectionObserverState::on_close(wxCloseEvent& event)
 
     close_veto_attempted = true;
     const KUA_EditorApi* editor = g_host ? g_host->editor : nullptr;
-    if (!editor || !event.CanVeto() || !editor->ui_selection_get_count ||
-        !editor->ui_selection_get_item_identity || !editor->ui_selection_set_item_selected) {
+    if (!editor || !event.CanVeto() || !editor->ui_selection_get_count || !editor->ui_selection_get_item_identity ||
+        !editor->ui_selection_set_item_selected) {
         log_lifecycle_event("close-veto-failed", editor_kind, editor_frame, observer_token, -1, callback_count,
                             callbacks_after_unsubscribe, unsubscribed, false, false, false);
         event.Skip();
@@ -175,9 +175,9 @@ void SelectionObserverState::on_close(wxCloseEvent& event)
     const std::int32_t identity_result =
         selection_count == 1
             ? editor->ui_selection_get_item_identity(editor_frame, 0, selected_item_uuid, sizeof(selected_item_uuid),
-                                                      selected_item_class, sizeof(selected_item_class),
-                                                      selected_document_uuid, sizeof(selected_document_uuid),
-                                                      selected_sheet_path, sizeof(selected_sheet_path))
+                                                     selected_item_class, sizeof(selected_item_class),
+                                                     selected_document_uuid, sizeof(selected_document_uuid),
+                                                     selected_sheet_path, sizeof(selected_sheet_path))
             : -1;
     if (identity_result != 1 || selected_item_uuid[0] == '\0' || selected_document_uuid[0] == '\0') {
         log_lifecycle_event("close-veto-failed", editor_kind, editor_frame, observer_token, selection_count,
@@ -203,14 +203,12 @@ void SelectionObserverState::on_close(wxCloseEvent& event)
             return;
         }
 
-        const std::int32_t before = active_editor->ui_selection_get_count
-                                        ? active_editor->ui_selection_get_count(editor_frame)
-                                        : -1;
+        const std::int32_t before =
+            active_editor->ui_selection_get_count ? active_editor->ui_selection_get_count(editor_frame) : -1;
         const std::int32_t changed = active_editor->ui_selection_set_item_selected(
             editor_frame, document_uuid.c_str(), sheet_path.c_str(), item_uuid.c_str(), 0);
-        const std::int32_t after = active_editor->ui_selection_get_count
-                                       ? active_editor->ui_selection_get_count(editor_frame)
-                                       : -1;
+        const std::int32_t after =
+            active_editor->ui_selection_get_count ? active_editor->ui_selection_get_count(editor_frame) : -1;
         const bool ok = before == 1 && changed == 1 && after == 0;
         log_lifecycle_event("selection-mutated-after-close-veto", editor_kind, editor_frame, observer_token, after,
                             callback_count, callbacks_after_unsubscribe, unsubscribed, ok, false, close_vetoed);
@@ -267,9 +265,9 @@ void on_selection_changed(std::uint64_t editor_frame, std::uint32_t event_kind, 
     // lifecycle probe; ordinary runs still unsubscribe on their first callback.
     const bool removed = state->subscription && state->subscription->reset();
     state->unsubscribed = removed;
-    log_lifecycle_event("unsubscribed", state->editor_kind, state->editor_frame, state->observer_token,
-                        selection_count, state->callback_count, state->callbacks_after_unsubscribe, state->unsubscribed,
-                        removed, false, state->close_vetoed);
+    log_lifecycle_event("unsubscribed", state->editor_kind, state->editor_frame, state->observer_token, selection_count,
+                        state->callback_count, state->callbacks_after_unsubscribe, state->unsubscribed, removed, false,
+                        state->close_vetoed);
 }
 
 /**
@@ -346,12 +344,10 @@ void on_editor_window_created(const KUA_EditorContext* context)
             auto* frame = kua::borrowed_wx_window(g_host, context->editor_window).get();
             if (frame) {
                 stable_state->frame = frame;
-                const bool bound =
-                    frame->Bind(wxEVT_CLOSE_WINDOW, &SelectionObserverState::on_close, stable_state);
+                const bool bound = frame->Bind(wxEVT_CLOSE_WINDOW, &SelectionObserverState::on_close, stable_state);
                 if (!bound)
-                    log_lifecycle_event("close-veto-hook-failed", stable_state->editor_kind,
-                                        stable_state->editor_frame, stable_state->observer_token, -1, 0, 0, false,
-                                        false);
+                    log_lifecycle_event("close-veto-hook-failed", stable_state->editor_kind, stable_state->editor_frame,
+                                        stable_state->observer_token, -1, 0, 0, false, false);
             } else {
                 log_lifecycle_event("close-veto-hook-failed", stable_state->editor_kind, stable_state->editor_frame,
                                     stable_state->observer_token, -1, 0, 0, false, false);

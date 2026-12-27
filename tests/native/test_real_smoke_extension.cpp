@@ -119,8 +119,7 @@ void graceful_close_top_level_windows(uint32_t editor_kind, wxWeakRef<wxWindow> 
 
             // The close-veto lifecycle probe must send a vetoable event. Keep
             // the existing forced-close behavior for all ordinary smoke runs.
-            const bool close_ok =
-                window->Close(is_editor_frame && require_selection_close_veto ? false : true);
+            const bool close_ok = window->Close(is_editor_frame && require_selection_close_veto ? false : true);
             wxYieldIfNeeded();
             wxWindow* remaining = weak_window.get();
             const bool vetoed_editor_close =
@@ -165,9 +164,8 @@ void graceful_close_top_level_windows(uint32_t editor_kind, wxWeakRef<wxWindow> 
 
             remaining = weak_window.get();
             char processed[320]{};
-            std::snprintf(processed, sizeof(processed),
-                          "index=%zu|closed=%d|weak_alive=%d|being_deleted=%d|vetoed=%d", index,
-                          close_ok ? 1 : 0, remaining ? 1 : 0, remaining && remaining->IsBeingDeleted() ? 1 : 0,
+            std::snprintf(processed, sizeof(processed), "index=%zu|closed=%d|weak_alive=%d|being_deleted=%d|vetoed=%d",
+                          index, close_ok ? 1 : 0, remaining ? 1 : 0, remaining && remaining->IsBeingDeleted() ? 1 : 0,
                           vetoed_editor_close ? 1 : 0);
             record("graceful-window-close-processed", editor_kind, processed);
         }
@@ -182,8 +180,7 @@ void graceful_close_top_level_windows(uint32_t editor_kind, wxWeakRef<wxWindow> 
                   top_level_windows.size(), close_requested, close_failed, close_vetoed, close_retried);
     const bool accepted = close_requested > 0 && close_failed == 0 &&
                           (!require_selection_close_veto || (close_vetoed == 1 && close_retried == 1));
-    record(accepted ? "graceful-windows-close-requested" : "graceful-windows-close-failed",
-           editor_kind, close_details);
+    record(accepted ? "graceful-windows-close-requested" : "graceful-windows-close-failed", editor_kind, close_details);
     if (wxTheApp)
         wxTheApp->ExitMainLoop();
 }
@@ -829,24 +826,24 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         const bool identity_ready = document_view.selection_probe_identity_ready && editor &&
                                     editor->ui_selection_clear && editor->ui_selection_set_item_selected &&
                                     editor->ui_selection_get_count;
-        const int32_t cleared =
-            identity_ready ? editor->ui_selection_clear(document_view.frame_window,
-                                                        document_view.selection_probe_document_uuid.c_str(),
-                                                        document_view.selection_probe_sheet_path.c_str())
-                           : -1;
+        const int32_t cleared = identity_ready
+                                    ? editor->ui_selection_clear(document_view.frame_window,
+                                                                 document_view.selection_probe_document_uuid.c_str(),
+                                                                 document_view.selection_probe_sheet_path.c_str())
+                                    : -1;
         const int32_t selected =
-            cleared == 1 ? editor->ui_selection_set_item_selected(
-                               document_view.frame_window, document_view.selection_probe_document_uuid.c_str(),
-                               document_view.selection_probe_sheet_path.c_str(),
-                               document_view.selection_probe_item_uuid.c_str(), 1)
+            cleared == 1 ? editor->ui_selection_set_item_selected(document_view.frame_window,
+                                                                  document_view.selection_probe_document_uuid.c_str(),
+                                                                  document_view.selection_probe_sheet_path.c_str(),
+                                                                  document_view.selection_probe_item_uuid.c_str(), 1)
                          : -1;
         const int32_t selection_count =
             identity_ready ? editor->ui_selection_get_count(document_view.frame_window) : -1;
         const bool armed = identity_ready && cleared == 1 && selected == 1 && selection_count == 1;
         char probe_details[256]{};
-        std::snprintf(probe_details, sizeof(probe_details),
-                      "identity=%d|clear=%d|select=%d|selection_count=%d|item=%s", identity_ready ? 1 : 0,
-                      cleared, selected, selection_count, document_view.selection_probe_item_uuid.c_str());
+        std::snprintf(probe_details, sizeof(probe_details), "identity=%d|clear=%d|select=%d|selection_count=%d|item=%s",
+                      identity_ready ? 1 : 0, cleared, selected, selection_count,
+                      document_view.selection_probe_item_uuid.c_str());
         record(armed ? "selection-close-veto-armed" : "selection-close-veto-arm-failed", context->editor_kind,
                probe_details);
     }
