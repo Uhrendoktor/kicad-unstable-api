@@ -284,21 +284,7 @@ def _assert_docstring_matches(expected, actual, owner, name):
 
 def generated_surface_parity(stub_path):
     """Compare every generated public SDK class/member/signature/doc with live pybind11."""
-    stub_file = pathlib.Path(stub_path)
-    source = stub_file.read_text(encoding="utf-8")
-    print(f"KUA SDK parity stub path: {stub_file.resolve()}", flush=True)
-    occurrences = []
-    offset = 0
-    while True:
-        occurrence = source.find("class PropertyFloatResult", offset)
-        if occurrence < 0:
-            break
-        occurrences.append(occurrence)
-        offset = occurrence + 1
-    print(f"KUA SDK parity PropertyFloatResult declarations: {len(occurrences)}", flush=True)
-    for occurrence in occurrences:
-        print("KUA SDK parity PropertyFloatResult stub excerpt:", flush=True)
-        print(source[occurrence:occurrence + 600], flush=True)
+    source = pathlib.Path(stub_path).read_text(encoding="utf-8")
     stub = ast.parse(source, filename=str(stub_path))
 
     stub_classes = {

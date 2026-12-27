@@ -29,6 +29,20 @@ Event subscriptions are explicit tokens, not RAII owners. Keep callback `user_da
 
 `property_operation_result` uses operation-specific mapping. Typed get/set maps 1/0/-1 to `applied`/`not_applied`/`error`, where zero means a native type mismatch; delete uses zero for an absent row. Append, string set/get, and event unbind document only 1/-1, so the wrapper treats any result other than 1—including an unexpected zero—as `error`. For typed reads, never inspect output unless `status == applied`; the wrapper enforces this by leaving the optional value empty.
 
+## Python SDK value client
+
+The generated subinterpreter-safe Python facade exposes the synchronous value
+surface as `kua.host.properties()`: panel/grid lookup, string/Boolean/signed
+64-bit integer/floating-point append, set and get operations, row removal and
+zero-based property lookup. Typed value results preserve `Applied`,
+`NotApplied` (native property type mismatch) and `Error`; index zero remains
+a valid value. Returned strings and scalar values are copied into Python-owned
+storage, and the panel/grid handles remain opaque borrowed tokens.
+
+PropertyGrid event binding and Python callbacks are deliberately not exposed
+by this SDK slice. They require the native-to-subinterpreter callback and
+revocation lifecycle to be completed first.
+
 ## Example
 
 ```cpp
