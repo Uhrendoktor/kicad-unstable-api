@@ -120,8 +120,7 @@ void inspect_project_net_classes(const editor_client& client, KUA_EditorApi& api
     api.ui_project_get_net_class_count = nullptr;
     assert(!client.project_net_classes());
 
-    api.ui_project_get_net_class_name = [](std::uint64_t f, std::uint32_t index, char* buffer,
-                                           std::uint32_t capacity) {
+    api.ui_project_get_net_class_name = [](std::uint64_t f, std::uint32_t index, char* buffer, std::uint32_t capacity) {
         assert(f == frame);
         if (index > 1)
             return -1;

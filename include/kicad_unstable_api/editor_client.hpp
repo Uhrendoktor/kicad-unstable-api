@@ -59,22 +59,22 @@ struct board_counts
 /** @brief Copied explicit electrical values from one project net class, in raw internal units (IU). */
 struct net_class_properties
 {
-    bool is_default{}; ///< True only for the project default class.
-    std::int32_t clearance_iu{-1}; ///< Explicit clearance, or -1 when unspecified.
-    std::int32_t track_width_iu{-1}; ///< Explicit track width, or -1 when unspecified.
-    std::int32_t via_diameter_iu{-1}; ///< Explicit via diameter, or -1 when unspecified.
-    std::int32_t via_drill_iu{-1}; ///< Explicit via drill diameter, or -1 when unspecified.
+    bool is_default{};                     ///< True only for the project default class.
+    std::int32_t clearance_iu{-1};         ///< Explicit clearance, or -1 when unspecified.
+    std::int32_t track_width_iu{-1};       ///< Explicit track width, or -1 when unspecified.
+    std::int32_t via_diameter_iu{-1};      ///< Explicit via diameter, or -1 when unspecified.
+    std::int32_t via_drill_iu{-1};         ///< Explicit via drill diameter, or -1 when unspecified.
     std::int32_t microvia_diameter_iu{-1}; ///< Explicit microvia diameter, or -1 when unspecified.
-    std::int32_t microvia_drill_iu{-1}; ///< Explicit microvia drill diameter, or -1 when unspecified.
-    std::int32_t diff_pair_width_iu{-1}; ///< Explicit differential-pair width, or -1 when unspecified.
-    std::int32_t diff_pair_gap_iu{-1}; ///< Explicit differential-pair gap, or -1 when unspecified.
+    std::int32_t microvia_drill_iu{-1};    ///< Explicit microvia drill diameter, or -1 when unspecified.
+    std::int32_t diff_pair_width_iu{-1};   ///< Explicit differential-pair width, or -1 when unspecified.
+    std::int32_t diff_pair_gap_iu{-1};     ///< Explicit differential-pair gap, or -1 when unspecified.
     std::int32_t diff_pair_via_gap_iu{-1}; ///< Explicit differential-pair via gap, or -1 when unspecified.
 };
 
 /** @brief A named, copied project net class; no KiCad-owned object is retained. */
 struct net_class_snapshot
 {
-    std::string name; ///< Native class name.
+    std::string name;                ///< Native class name.
     net_class_properties properties; ///< Explicit values in IU; -1 means the class leaves that dimension unset.
 };
 
@@ -315,8 +315,8 @@ class editor_client final
         classes.reserve(static_cast<std::size_t>(count));
         for (std::int32_t index = 0; index < count; ++index) {
             auto name = detail::read_text([&](char* buffer, std::uint32_t capacity) {
-                return m_api->ui_project_get_net_class_name(m_frame.value(), static_cast<std::uint32_t>(index),
-                                                             buffer, capacity);
+                return m_api->ui_project_get_net_class_name(m_frame.value(), static_cast<std::uint32_t>(index), buffer,
+                                                            capacity);
             });
             if (!name || name->empty())
                 return std::nullopt;
@@ -327,12 +327,10 @@ class editor_client final
                 (raw.is_default != 0 && raw.is_default != 1) || raw.is_default != (index == 0 ? 1 : 0))
                 return std::nullopt;
 
-            net_class_properties properties{
-                raw.is_default == 1,       raw.clearance_iu,       raw.track_width_iu,
-                raw.via_diameter_iu,        raw.via_drill_iu,       raw.microvia_diameter_iu,
-                raw.microvia_drill_iu,      raw.diff_pair_width_iu, raw.diff_pair_gap_iu,
-                raw.diff_pair_via_gap_iu
-            };
+            net_class_properties properties{raw.is_default == 1,     raw.clearance_iu,       raw.track_width_iu,
+                                            raw.via_diameter_iu,     raw.via_drill_iu,       raw.microvia_diameter_iu,
+                                            raw.microvia_drill_iu,   raw.diff_pair_width_iu, raw.diff_pair_gap_iu,
+                                            raw.diff_pair_via_gap_iu};
             classes.push_back({std::move(*name), properties});
         }
         return classes;
