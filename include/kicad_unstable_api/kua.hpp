@@ -25,6 +25,7 @@
 #include <kicad_unstable_api/extension_api.h>
 #include <kicad_unstable_api/selection_subscription.hpp>
 #include <kicad_unstable_api/typed_handles.hpp>
+#include <kicad_unstable_api/selection_subscription.hpp>
 #include <wx/settings.h>
 #include <wx/window.h>
 
@@ -176,36 +177,6 @@ class borrowed_wx_window final
     return borrowed_wx_window(host, context->editor_window);
 }
 
-// Selection observation is an editor API and does not require wxWidgets.
-
-
-/**
- * @brief Register a coalesced selection-change callback and own its observer token.
- * @details The callback runs on the KiCad GUI thread. KUA does not copy or own
- * user_data. Keep it alive until the observer is removed and any callback
- * already in progress has returned. At primary-frame close-begin the host
- * pauses sampling while retaining the token. If close is vetoed, the same
- * token remains valid and sampling resumes from a fresh snapshot after event
- * dispatch. Accepted frame destruction revokes the token.
- * @param host Process-lifetime host descriptor supplied to initialize().
- * @param editor_frame Live primary editor-frame handle for the document to observe.
- * @param callback Callback invoked for KUA_UI_SELECTION_CHANGED snapshots.
- * @param user_data Extension-owned context pointer forwarded unchanged to each callback.
- * KUA neither copies nor owns it.
- * @return A move-only RAII wrapper, empty when the editor capability or operation
- * is unavailable, the callback is null, or the host rejects registration.
- * @see examples/cpp/selection_subscription_extension.cpp
- */
-[[nodiscard]] inline selection_subscription observe_selection(const KUA_HostApi* host, std::uint64_t editor_frame,
-                                                              KUA_UiSelectionEventCallback callback,
-                                                              void* user_data) noexcept
-{
-    if (!host || !host->editor || !host->editor->ui_selection_observe || !host->editor->ui_selection_unobserve ||
-        !callback)
-        return {};
-
-    return selection_subscription(host, host->editor->ui_selection_observe(editor_frame, callback, user_data));
-}
 
 } // namespace kua
 
