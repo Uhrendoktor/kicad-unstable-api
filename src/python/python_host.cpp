@@ -2,7 +2,9 @@
  * @file python_host.cpp
  * @brief Lazy process-wide host for extensions built with kua_add_python_extension.
  *
- * Install kua_python_host alongside the mixed extensions.
+ * Install kua_python_host alongside the mixed extensions. Keep the base
+ * interpreter used to build this host available at its configured location.
+ * A virtual environment provides build tools. Its site-packages are excluded.
  * Use the matching CPython runtime for both host and extensions. The KUA loader
  * initializes native code first. The Python entry module may define
  * initialize(native), on_editor_created(), on_selection_changed(),
@@ -71,7 +73,7 @@ extern "C" KUA_EXTENSION_EXPORT int KUA_AttachPythonV1(const KUA_HostApi* host, 
         plugin->host = host;
         plugin->key = std::to_string(host->editor_kind) + "/" + id;
         if (!runtime)
-            runtime = std::make_unique<plugin_runtime>();
+            runtime = std::make_unique<plugin_runtime>(std::filesystem::u8path(KUA_PYTHON_HOME));
         runtime->load_plugin(id, file.stem().string(), file, host, plugin->key);
         *result = {plugin.release(), editor, stop};
         return 1;

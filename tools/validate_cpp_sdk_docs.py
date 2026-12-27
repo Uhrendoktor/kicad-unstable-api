@@ -50,6 +50,13 @@ PUBLIC_CPP_SDK_DECLARATIONS = {
         "explicit": True,
         "has_return_doc": True,
     },
+    "is_dark": {
+        "return_type": "bool",
+        "parameters": (),
+        "qualifiers": (),
+        "explicit": False,
+        "has_return_doc": True,
+    },
     "editor_window": {
         "return_type": "borrowed_wx_window",
         "parameters": (

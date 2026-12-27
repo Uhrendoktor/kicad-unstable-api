@@ -20,7 +20,7 @@ class CppSdkDocumentationTests(unittest.TestCase):
     def test_every_public_cpp_sdk_declaration_has_a_complete_doc_contract(self) -> None:
         self.assertEqual(
             validate_cpp_sdk_docs(ROOT),
-            {"classes": 1, "public_callables": 5},
+            {"classes": 1, "public_callables": 6},
         )
 
     def test_borrowed_window_class_links_to_backing_capability(self) -> None:
