@@ -10,11 +10,7 @@ function(kua_add_python_runtime)
         message(FATAL_ERROR "KUA Python runtime targets must be created together")
     endif()
 
-    if(NOT COMMAND kua_require_python_extension_build)
-        message(FATAL_ERROR "Include KuaPythonExtensions.cmake before creating the KUA Python runtime")
-    endif()
     kua_require_python_extension_build()
-    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Embed)
     find_package(Threads REQUIRED)
 
     get_filename_component(_kua_root "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/.." ABSOLUTE)
@@ -27,7 +23,7 @@ function(kua_add_python_runtime)
     add_custom_command(
         OUTPUT "${_kua_generated_header}" "${_kua_generated_stub}"
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${_kua_generated}"
-        COMMAND "${Python3_EXECUTABLE}" "${_kua_generator}"
+        COMMAND Python3::Interpreter "${_kua_generator}"
             --header "${_kua_sdk_header}"
             --output-header "${_kua_generated_header}"
             --output-stub "${_kua_generated_stub}"
@@ -62,22 +58,12 @@ function(kua_add_python_runtime)
     set(_kua_runtime_output "${CMAKE_CURRENT_BINARY_DIR}")
     add_library(kua_python_host SHARED "${_kua_root}/src/python/python_host.cpp")
     target_link_libraries(kua_python_host PRIVATE kua_python_runtime)
-    target_include_directories(kua_python_host PRIVATE
-        "${_kua_root}/src"
-        "${_kua_root}/src/python"
-        "${_kua_root}/include")
     set_target_properties(kua_python_host PROPERTIES
         PREFIX ""
-        OUTPUT_NAME "kua_python_host"
         CXX_VISIBILITY_PRESET hidden
         LIBRARY_OUTPUT_DIRECTORY "$<1:${_kua_runtime_output}>"
         RUNTIME_OUTPUT_DIRECTORY "$<1:${_kua_runtime_output}>")
     kua_enable_warnings(kua_python_host)
 
-    set(KUA_PYTHON_SDK_GENERATED_HEADER "${_kua_generated_header}" CACHE FILEPATH
-        "Generated KUA Python SDK binding header" FORCE)
-    set(KUA_PYTHON_SDK_GENERATED_STUB "${_kua_generated_stub}" CACHE FILEPATH
-        "Generated KUA Python SDK stub" FORCE)
-    set(KUA_PYTHON_RUNTIME_OUTPUT_DIRECTORY "${_kua_runtime_output}" CACHE PATH
-        "Output directory for the shared KUA Python host" FORCE)
+    set_property(TARGET kua_python_runtime PROPERTY KUA_SDK_STUB "${_kua_generated_stub}")
 endfunction()

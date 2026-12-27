@@ -18,7 +18,7 @@ on:
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
       - "src/python/**"
-      - "include/kicad_unstable_api/python_sdk.hpp"
+      - "cmake/python_module.cpp"
       - "tools/generate_python_sdk.py"
       - "tools/python-sdk-codegen-requirements.txt"
   push:
@@ -40,7 +40,7 @@ on:
       - "tools/validate_public_api_docs.py"
       - "tools/validate_cpp_sdk_docs.py"
       - "src/python/**"
-      - "include/kicad_unstable_api/python_sdk.hpp"
+      - "cmake/python_module.cpp"
       - "tools/generate_python_sdk.py"
       - "tools/python-sdk-codegen-requirements.txt"
   workflow_dispatch:

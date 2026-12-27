@@ -4,8 +4,9 @@ get_filename_component(KUA_SOURCE_ROOT "${CMAKE_CURRENT_LIST_DIR}/../.." ABSOLUT
 set(KUA_BLOCKS_SOURCE_DIR "" CACHE PATH "Optional checkout of kicad-blocks for the consumer probe")
 set(_kua_extra_packages)
 if(KUA_BLOCKS_SOURCE_DIR)
+    get_target_property(_kua_python Python3::Interpreter IMPORTED_LOCATION)
     execute_process(
-        COMMAND "${Python3_EXECUTABLE}" -c
+        COMMAND "${_kua_python}" -c
             "import pathlib, platformdirs; print(pathlib.Path(platformdirs.__file__).parent)"
         OUTPUT_VARIABLE _kua_platformdirs
         OUTPUT_STRIP_TRAILING_WHITESPACE

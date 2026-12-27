@@ -14,7 +14,8 @@ KUA uses an experimental KIFACE proxy to preserve and forward the Eeschema and P
 - **A small C++ convenience layer.** Non-owning helpers for common handle and window operations, layered over the C ABI. It does not turn KiCad's C++ implementation classes into a public ABI.
 - **Native extension build support.** CMake helpers and a TOML manifest keep a plugin's identity consistent between its native module and optional IPC add-on.
 - **Python bootstrap utilities.** Helpers for registering, installing and updating KUA-backed native modules from a KiCad IPC add-on. These utilities deploy native modules; they are not Python bindings to the in-process C API.
-- **Buildable examples and tests.** C and C++ example extensions, portable ABI/adapter tests, module-loader tests and Python installer tests.
+- **Optional embedded Python runtime.** Mixed extensions can share a CPython host and use generated SDK bindings in separate interpreters.
+- **Buildable examples and tests.** C, C++ and mixed Python example extensions, portable ABI/adapter tests, module-loader tests and Python installer tests.
 
 The current host ABI is organized into eight capability tables:
 
@@ -45,7 +46,7 @@ Most editor and UI operations are GUI-thread-only. Extensions should use the dis
 - It is **not** an official KiCad project or a stable KiCad C++ SDK.
 - It does **not** expose KiCad's internal C++ object model as a supported cross-version ABI.
 - It is **not** an out-of-process IPC/RPC server or client. The native extension API runs inside the KiCad process.
-- It is **not** a Python callback bridge. The Python package helps an IPC add-on deploy and manage native extension modules; it does not transport Python calls into the native ABI.
+- The IPC bootstrap package only deploys and manages extensions. In-process Python callbacks run through the optional native host.
 - It does **not** own the plugin's UI or business logic.
 
 ## Compatibility and safety
@@ -102,20 +103,15 @@ python -m unittest discover -s tests -p "test_*.py" -v
 
 The CMake build includes the portable C ABI and C++ helper checks, KIFACE forwarding-adapter tests, native module-loader tests and compiled C example lifecycle tests. The Python suite covers the manifest and installer/bootstrap behavior as well as repository validation checks.
 
-
-
 ### Build and test the optional mixed C++/Python runtime
 
 The embedded runtime is part of the main CMake project but remains opt-in so native-only builds do not require CPython development files. It requires CPython 3.12+, pybind11 3.1.0, and the pinned declaration-to-binding generator dependencies.
 
 ~~~sh
 python -m pip install -r tools/python-sdk-codegen-requirements.txt pybind11==3.1.0
-cmake -S . -B build/python -DCMAKE_BUILD_TYPE=Release \
-  -DKUA_BUILD_PYTHON_RUNTIME=ON \
-  -DPython3_EXECUTABLE="$(command -v python)" \
-  -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
-cmake --build build/python --config Release --target kua_python_examples kua_subinterpreter_probe kua_bridge_probe --parallel
-ctest --test-dir build/python -C Release -R 'kua_python_native_bridge|kua_embedded_python_subinterpreters' --output-on-failure
+cmake -S . -B build/python -DCMAKE_BUILD_TYPE=Release -DKUA_BUILD_PYTHON_RUNTIME=ON
+cmake --build build/python --config Release --parallel
+ctest --test-dir build/python -C Release -L python --output-on-failure
 ~~~
 
 The Python SDK binding header and `kua.pyi` stub are generated from [python_sdk.hpp](include/kicad_unstable_api/python_sdk.hpp). Runtime parity checks compare the complete generated surface with the loaded `kua` module. External plugin projects can use [KuaPythonExtensions.cmake](cmake/KuaPythonExtensions.cmake) and supply a compatible `KUA_PYTHON_HOST_LIBRARY` when sharing an already-built host.

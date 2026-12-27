@@ -2,35 +2,24 @@ name: KUA mixed Python runtime
 
 on:
   push:
-    branches:
-      - "main"
-      - "feat/embedded-cpython-prototype-20261226"
-      - "feat/python-sdk-bindings-prototype-20261226"
-    paths:
+    branches: [main]
+    paths: &runtime_paths
       - ".github/workflows/embedded-python.yml"
-      - "cmake/KuaExtension.cmake"
-      - "cmake/KuaPythonExtensions.cmake"
+      - "CMakeLists.txt"
+      - "cmake/**"
+      - "include/kicad_unstable_api/**"
+      - "src/python/**"
+      - "src/python_bridge.hpp"
+      - "src/module_loader.*"
+      - "tests/native/python/**"
+      - "tests/fixtures/python-external-plugin/**"
       - "examples/c/action-inventory/**"
       - "examples/c/schematic-sheet-paths/**"
-      - "src/python/**"
-      - "include/kicad_unstable_api/python_sdk.hpp"
-      - "tests/native/python/**"
       - "examples/python/**"
       - "tools/generate_python_sdk.py"
       - "tools/python-sdk-codegen-requirements.txt"
   pull_request:
-    paths:
-      - ".github/workflows/embedded-python.yml"
-      - "cmake/KuaExtension.cmake"
-      - "cmake/KuaPythonExtensions.cmake"
-      - "examples/c/action-inventory/**"
-      - "examples/c/schematic-sheet-paths/**"
-      - "src/python/**"
-      - "include/kicad_unstable_api/python_sdk.hpp"
-      - "tests/native/python/**"
-      - "examples/python/**"
-      - "tools/generate_python_sdk.py"
-      - "tools/python-sdk-codegen-requirements.txt"
+    paths: *runtime_paths
   workflow_dispatch:
 
 permissions:
@@ -81,21 +70,13 @@ jobs:
           cmake -S . -B build/python-runtime \
             -DCMAKE_BUILD_TYPE=Release \
             -DKUA_BUILD_PYTHON_RUNTIME=ON \
-            -DPython3_EXECUTABLE="$(command -v python)" \
-            -Dpybind11_DIR="$(python -m pybind11 --cmakedir)"
+            -DPython3_EXECUTABLE="$(command -v python)"
 
       - name: Build runtime and example plugins
         run: cmake --build build/python-runtime --config Release --target kua_python_examples kua_subinterpreter_probe kua_bridge_probe --parallel 2
 
-      - name: Run multi-plugin interpreter tests
-        run: ctest --test-dir build/python-runtime -C Release -R 'kua_python_native_bridge|kua_embedded_python_subinterpreters' --output-on-failure
-
-      - name: Verify the external plugin CMake consumer
-        run: >-
-          python tools/validate_external_python_plugin.py
-          --source-root "${GITHUB_WORKSPACE}"
-          --build-dir build/external-python-consumer
-          --runtime-dir build/python-runtime
+      - name: Test the runtime and external plugin consumer
+        run: ctest --test-dir build/python-runtime -C Release -L python --no-tests=error --output-on-failure
 
       - name: Publish generated KUA Python SDK bindings and stubs
         if: always() && matrix.os == 'ubuntu-latest' && matrix.python-version == '3.13'

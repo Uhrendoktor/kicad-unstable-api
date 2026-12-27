@@ -1,12 +1,20 @@
+include_guard(GLOBAL)
 include(FetchContent)
 
 # Enable dynamic pybind11 modules that can be imported in isolated CPython
 # subinterpreters. The version is pinned because interpreter activation and
 # teardown semantics are part of KUA's process ABI contract.
 function(kua_require_python_extension_build)
-    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module)
-    set(PYBIND11_FINDPYTHON ON CACHE BOOL "Use CMake FindPython for pybind11" FORCE)
-    find_package(pybind11 3.1.0 EXACT CONFIG QUIET)
+    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Module Development.Embed)
+    if(TARGET pybind11::embed)
+        return()
+    endif()
+
+    # Find the wheel in the selected interpreter, including virtual environments.
+    execute_process(COMMAND "${Python3_EXECUTABLE}" -m pybind11 --cmakedir
+        OUTPUT_VARIABLE pybind11_hint OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+    set(PYBIND11_FINDPYTHON ON)
+    find_package(pybind11 3.1.0 EXACT CONFIG QUIET HINTS "${pybind11_hint}")
 
     if(NOT pybind11_FOUND)
         FetchContent_Declare(
@@ -16,10 +24,6 @@ function(kua_require_python_extension_build)
             GIT_SHALLOW TRUE
         )
         FetchContent_MakeAvailable(pybind11)
-    endif()
-
-    if(NOT TARGET pybind11::module)
-        message(FATAL_ERROR "pybind11 3.1.0 did not provide the pybind11::module target.")
     endif()
 endfunction()
 
@@ -33,10 +37,7 @@ function(kua_add_python_extension target)
        NOT target MATCHES "^[a-zA-Z_][a-zA-Z0-9_]*$")
         message(FATAL_ERROR "kua_add_python_extension requires a Python identifier and ENTRY file/package")
     endif()
-    if(NOT TARGET pybind11::module)
-        kua_require_python_extension_build()
-    endif()
-    find_package(Python3 3.12 REQUIRED COMPONENTS Interpreter Development.Embed)
+    kua_require_python_extension_build()
     get_filename_component(entry "${PY_ENTRY}" NAME_WE)
     if(NOT PY_MANIFEST)
         set(PY_MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.toml")
@@ -100,7 +101,7 @@ function(kua_add_python_extension target)
     endforeach()
     set(archive "${output}/${target}.python.zip")
     add_custom_command(OUTPUT "${archive}"
-        COMMAND "${Python3_EXECUTABLE}" "${helper}/package_python.py" "${archive}" ${sources} ${dependencies}
+        COMMAND Python3::Interpreter "${helper}/package_python.py" "${archive}" ${sources} ${dependencies}
         DEPENDS "${helper}/package_python.py" ${files} "${CMAKE_CURRENT_LIST_FILE}"
         VERBATIM)
     add_custom_target(${target}_python DEPENDS "${archive}" "${runtime}")

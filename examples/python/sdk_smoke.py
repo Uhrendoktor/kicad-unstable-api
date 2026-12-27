@@ -105,23 +105,24 @@ def generated_surface_parity(stub_path):
         node.name: node for node in stub.body
         if isinstance(node, ast.ClassDef) and not node.name.startswith("_")
     }
-    runtime_classes = {
-        name: value for name, value in vars(kua).items()
-        if inspect.isclass(value) and value.__module__ == "kua"
-    }
-    if set(runtime_classes) != set(stub_classes):
-        raise AssertionError(
-            "public SDK class surface differs; "
-            f"stub={sorted(stub_classes)}, runtime={sorted(runtime_classes)}"
-        )
 
-    class_count = 0
-    method_count = 0
-    field_count = 0
-    enum_member_count = 0
+    def check_names(owner, expected, actual):
+        if expected != actual:
+            raise AssertionError(
+                f"{owner}: missing {sorted(expected - actual)}, unexpected {sorted(actual - expected)}"
+            )
+
+    def fields(node):
+        return {
+            child.target.id for child in node.body
+            if isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name)
+        }
+
+    check_names("kua", set(stub_classes) | fields(stub), {n for n in vars(kua) if not n.startswith("_")})
     for class_name, class_node in stub_classes.items():
-        runtime_class = runtime_classes[class_name]
-        class_count += 1
+        runtime_class = getattr(kua, class_name)
+        if not inspect.isclass(runtime_class) or runtime_class.__module__ != "kua":
+            raise AssertionError(f"kua.{class_name} is not a bound SDK class")
         _assert_docstring_matches(
             ast.get_docstring(class_node) or "",
             inspect.getdoc(runtime_class) or "",
@@ -129,7 +130,18 @@ def generated_surface_parity(stub_path):
             "<class>",
         )
 
-        is_enum = any(ast.unparse(base).startswith("enum.") for base in class_node.bases)
+        if hasattr(runtime_class, "__members__"):
+            members = {
+                target.id for child in class_node.body if isinstance(child, ast.Assign)
+                for target in child.targets if isinstance(target, ast.Name)
+            }
+            check_names(class_name, members, set(runtime_class.__members__))
+        else:
+            check_names(class_name, fields(class_node), {
+                name for name, value in vars(runtime_class).items()
+                if not name.startswith("_") and inspect.isdatadescriptor(value)
+            })
+
         expected_methods = {
             node.name: node for node in class_node.body
             if isinstance(node, ast.FunctionDef) and not node.name.startswith("_")
@@ -138,11 +150,7 @@ def generated_surface_parity(stub_path):
             name: value for name, value in vars(runtime_class).items()
             if not name.startswith("_") and callable(value)
         }
-        if set(runtime_methods) != set(expected_methods):
-            raise AssertionError(
-                f"{class_name}: public methods differ; "
-                f"stub={sorted(expected_methods)}, runtime={sorted(runtime_methods)}"
-            )
+        check_names(class_name, set(expected_methods), set(runtime_methods))
 
         for method_name, method_node in expected_methods.items():
             runtime_method = runtime_methods[method_name]
@@ -153,41 +161,10 @@ def generated_surface_parity(stub_path):
                 class_name,
                 method_name,
             )
-            method_count += 1
 
-        # Constructors are public API too. The .pyi includes self, whereas
-        # inspect.signature(runtime_class) reports the callable constructor.
-        constructor_node = next(
-            (
-                node for node in class_node.body
-                if isinstance(node, ast.FunctionDef) and node.name == "__init__"
-            ),
-            None,
-        )
-        if constructor_node is not None:
-            _assert_signature_matches(constructor_node, runtime_class.__init__, class_name, "__init__")
-
-        for attribute in class_node.body:
-            if isinstance(attribute, ast.AnnAssign) and isinstance(attribute.target, ast.Name):
-                if not hasattr(runtime_class, attribute.target.id):
-                    raise AssertionError(f"{class_name}.{attribute.target.id}: field missing at runtime")
-                field_count += 1
-            elif is_enum and isinstance(attribute, ast.Assign):
-                for target in attribute.targets:
-                    if isinstance(target, ast.Name):
-                        if not hasattr(runtime_class, target.id):
-                            raise AssertionError(f"{class_name}.{target.id}: enum member missing at runtime")
-                        enum_member_count += 1
-
-    module_attributes = [
-        node for node in stub.body
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
-    ]
-    for attribute in module_attributes:
-        if not hasattr(kua, attribute.target.id):
-            raise AssertionError(f"kua.{attribute.target.id}: generated module attribute missing at runtime")
-
-    return (class_count, method_count, field_count, enum_member_count, len(module_attributes))
+        for node in class_node.body:
+            if isinstance(node, ast.FunctionDef) and node.name == "__init__":
+                _assert_signature_matches(node, runtime_class.__init__, class_name, "__init__")
 
 
 def sdk_documentation():

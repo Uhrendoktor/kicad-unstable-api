@@ -9,6 +9,11 @@ if(NOT KUA_PYTHON_HOST_LIBRARY OR NOT EXISTS "${KUA_PYTHON_HOST_LIBRARY}")
 endif()
 
 include("${KUA_SOURCE_ROOT}/cmake/KuaPythonExtensions.cmake")
-kua_add_python_extension(kua_external_python_build_test
-    MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/kua-plugin.toml"
-    ENTRY plugin.py)
+kua_add_python_extension(kua_external_python_build_test ENTRY plugin.py)
+
+set(plugin_dir "$<TARGET_FILE_DIR:kua_external_python_build_test>")
+add_custom_command(TARGET kua_external_python_build_test POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E compare_files "${KUA_PYTHON_HOST_LIBRARY}"
+            "${plugin_dir}/kua_python_host${CMAKE_SHARED_LIBRARY_SUFFIX}"
+    COMMAND Python3::Interpreter -m zipfile -t "${plugin_dir}/kua_external_python_build_test.python.zip"
+    VERBATIM)

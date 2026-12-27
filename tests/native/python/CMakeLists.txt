@@ -6,7 +6,7 @@ target_compile_definitions(kua_subinterpreter_probe PRIVATE
     $<$<BOOL:${KUA_BLOCKS_SOURCE_DIR}>:KUA_TEST_BLOCKS>
     KUA_ACTION_PLUGIN_PATH="$<TARGET_FILE:kua_action_inventory_python>"
     KUA_SHEET_PLUGIN_PATH="$<TARGET_FILE:kua_schematic_sheet_paths_python>"
-    KUA_PYTHON_SDK_STUB_PATH="${KUA_PYTHON_SDK_GENERATED_STUB}")
+    KUA_PYTHON_SDK_STUB_PATH="$<TARGET_PROPERTY:kua_python_runtime,KUA_SDK_STUB>")
 add_dependencies(kua_subinterpreter_probe
     kua_action_inventory_python
     kua_schematic_sheet_paths_python)
@@ -25,8 +25,18 @@ target_compile_definitions(kua_bridge_probe PRIVATE
 target_link_libraries(kua_bridge_probe PRIVATE ${CMAKE_DL_LIBS})
 add_dependencies(kua_bridge_probe kua_block_selection)
 
-if(BUILD_TESTING)
-    add_test(NAME kua_python_native_bridge COMMAND kua_bridge_probe)
-    add_test(NAME kua_embedded_python_subinterpreters COMMAND kua_subinterpreter_probe)
-    set_tests_properties(kua_embedded_python_subinterpreters PROPERTIES TIMEOUT 60)
-endif()
+add_test(NAME kua_python_native_bridge COMMAND kua_bridge_probe)
+add_test(NAME kua_embedded_python_subinterpreters COMMAND kua_subinterpreter_probe)
+set_tests_properties(kua_embedded_python_subinterpreters PROPERTIES TIMEOUT 60)
+
+# A separate CMake configure detects dependencies on targets from the KUA build.
+add_test(NAME kua_python_external_plugin COMMAND "${CMAKE_CTEST_COMMAND}"
+    --build-and-test "${KUA_SOURCE_ROOT}/tests/fixtures/python-external-plugin"
+                     "${CMAKE_CURRENT_BINARY_DIR}/external-plugin"
+    --build-generator "${CMAKE_GENERATOR}" --build-config "$<CONFIG>"
+    --build-options "-DKUA_SOURCE_ROOT=${KUA_SOURCE_ROOT}"
+                    "-DKUA_PYTHON_HOST_LIBRARY=$<TARGET_FILE:kua_python_host>"
+                    "-DPython3_EXECUTABLE=$<TARGET_FILE:Python3::Interpreter>"
+                    "-DCMAKE_BUILD_TYPE=$<CONFIG>")
+set_tests_properties(kua_python_native_bridge kua_embedded_python_subinterpreters
+    kua_python_external_plugin PROPERTIES LABELS "python")

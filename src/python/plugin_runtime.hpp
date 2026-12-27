@@ -25,22 +25,9 @@
  * loader first, then imports the same library through CPython's
  * `ExtensionFileLoader` in a separate own-GIL subinterpreter.
  *
- * Enable the runtime in the repository's main build.
- * @code
- * python -m pip install -r tools/python-sdk-codegen-requirements.txt
- * cmake -S . -B build/python -DKUA_BUILD_PYTHON_RUNTIME=ON -DCMAKE_BUILD_TYPE=Release
- * cmake --build build/python --config Release \
- *   --target kua_python_examples kua_subinterpreter_probe \
- *   kua_bridge_probe --parallel
- * ctest --test-dir build/python -C Release \
- *   -R 'kua_python_native_bridge|kua_embedded_python_subinterpreters' \
- *   --output-on-failure
- * @endcode
- *
- * Requirements: CPython 3.12+ embedding/development files, CMake 3.20+,
- * C++17 and pybind11 3.1.0. If pybind11 3.1.0 is not installed, CMake fetches
- * the pinned upstream tag. The portable runtime build is independent of wxWidgets and
- * KiCad's live-editor build configuration.
+ * The root build enables this host with KUA_BUILD_PYTHON_RUNTIME.
+ * Run the CTest group labelled python to exercise the lifecycle and the
+ * external extension build without requiring wxWidgets or a KiCad process.
  *
  * Passing this test proves only the tested dual-entry-point examples, the
  * isolated interpreter lifecycle, exception containment and concurrent
