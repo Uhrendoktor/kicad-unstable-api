@@ -3363,7 +3363,7 @@ typedef struct KUA_PropertiesApi
      */
     uint64_t (*ui_property_grid_bind_changing_event)(uint64_t grid, KUA_UiPropertyGridChangingCallback callback,
                                                      void* user_data);
-    /** 
+    /**
      * @brief Set or clear the read-only state of one PropertyGrid row.
      * @param grid Live opaque handle to a PropertyGrid acquired through KUA.
      * @param name Nonempty UTF-8 name of an existing property row.
