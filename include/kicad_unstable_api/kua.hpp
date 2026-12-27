@@ -23,10 +23,12 @@
  */
 
 #include <kicad_unstable_api/extension_api.h>
+#include <kicad_unstable_api/typed_handles.hpp>
 #include <wx/settings.h>
 #include <wx/window.h>
 
 #include <cstdint>
+#include <optional>
 
 namespace kua
 {
@@ -115,6 +117,36 @@ class borrowed_wx_window final
     const KUA_WindowsApi* m_windows{};
     std::uint64_t m_window_handle{};
 };
+
+/**
+ * @brief Resolve a live wxWindow pointer to an editor-scoped KUA window handle.
+ *
+ * @details This is the reverse bridge to borrowed_wx_window::get(). The host checks that the pointer is a live
+ * native window registered beneath an editor root and retains no ownership. The pointer-taking native callback is
+ * intentionally kept in this wxWidgets-specific header rather than the wx-free window_client facade.
+ *
+ * @param host Process-lifetime v1 host descriptor supplied to extension initialization.
+ * @param native_window Borrowed wxWindow pointer from the wxWidgets runtime loaded by KiCad; it must not be null.
+ * @return A nonzero window_handle when the pointer belongs to a registered live editor window; nullopt for an invalid
+ * host/table/callback, null or foreign/stale native window, or a call from the wrong thread.
+ * @see KUA_WindowsApi::ui_window_get_handle
+ * @see borrowed_wx_window
+ * @ingroup kua_cpp_sdk
+ * @see examples/cpp/wx_panel_extension.cpp
+ */
+[[nodiscard]] inline std::optional<window_handle> window_handle_from_native(const KUA_HostApi* host,
+                                                                            wxWindow* native_window) noexcept
+{
+    if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->windows || !host->windows->ui_window_get_handle ||
+        !native_window)
+        return std::nullopt;
+
+    const auto token = host->windows->ui_window_get_handle(native_window);
+    if (token == 0)
+        return std::nullopt;
+
+    return window_handle(token);
+}
 
 /**
  * @brief Create a borrowed wxWindow wrapper for the editor in a lifecycle callback.
