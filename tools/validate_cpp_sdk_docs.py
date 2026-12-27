@@ -208,7 +208,7 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
         if node.tag == "class":
             continue
         declaration_offset = start(node)
-        if selection_class_start >= 0 and selection_class_start < declaration_offset < selection_class_end:
+        if selection_class_start >= 0 and selection_class_start <= declaration_offset < selection_class_end:
             continue
         name = _text(node.find("name"))
         if name == "observe_selection":
