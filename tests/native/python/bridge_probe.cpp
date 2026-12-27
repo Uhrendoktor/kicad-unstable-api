@@ -14,14 +14,14 @@ void* observer_data;
 void check(bool ok, const char* expression, int line)
 {
     if (!ok) {
-        std::cerr << "bridge_probe.cpp:" << line << ": failed: " << expression << '\\n';
+        std::cerr << "bridge_probe.cpp:" << line << ": failed: " << expression << '\n';
         for (const auto& message : messages)
-            std::cerr << "host log: " << message << '\\n';
+            std::cerr << "host log: " << message << '\n';
         std::exit(1);
     }
 }
 
-#define CHECK(condition) check((condition), #condition, __LINE__)
+#define CHECK(...) check((__VA_ARGS__), #__VA_ARGS__, __LINE__)
 
 int copy(const std::string& text, char* out, std::uint32_t n)
 {
