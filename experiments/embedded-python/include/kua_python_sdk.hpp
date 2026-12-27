@@ -21,6 +21,7 @@
 #include <kicad_unstable_api/window_client.hpp>
 #include <kicad_unstable_api/sizer_client.hpp>
 #include <kicad_unstable_api/notebook_client.hpp>
+#include <kicad_unstable_api/properties_client.hpp>
 
 #include <cstdint>
 #include <string>
@@ -76,6 +77,7 @@ class WindowHandle final
     friend class MenuClient;
     friend struct NotebookPageResult;
     friend class NotebookClient;
+    friend class PropertiesClient;
 
     std::uint64_t m_value;
 };
@@ -488,6 +490,7 @@ class SizerClient final
 class AuiClient;
 class MenuClient;
 class NotebookClient;
+class PropertiesClient;
 
 /**
  * @brief Per-plugin Python facade over a process-lifetime KUA_HostApi table.
@@ -528,6 +531,8 @@ class Host final
     MenuClient menus() const noexcept;
     /** @brief Return a client for native wxNotebook page lifecycle and selection. */
     NotebookClient notebooks() const noexcept;
+    /** @brief Return a typed client for native PropertyGrid values. */
+    PropertiesClient properties() const noexcept;
 
   private:
     explicit Host(const KUA_HostApi* api) noexcept;
@@ -980,6 +985,185 @@ class NotebookClient final
     friend class Host;
 
     ::kua::notebook_client m_client;
+};
+
+/**
+ * @brief Result interpretation for native PropertyGrid operations.
+ *
+ * A typed write/read may return NotApplied when the property exists but has
+ * another native value type; Error means invalid/stale input or host failure.
+ */
+enum class PropertyOperationResult : std::int32_t
+{
+    Error = -1,
+    NotApplied = 0,
+    Applied = 1
+};
+
+/**
+ * @brief Opaque borrowed handle for a native wxPropertyGrid.
+ *
+ * Python can copy a handle returned by PropertiesClient, but cannot create
+ * one from an arbitrary integer. The token is not a native pointer.
+ */
+class PropertyGridHandle final
+{
+  public:
+    PropertyGridHandle(const PropertyGridHandle&) = default;
+
+    /** @brief Return the opaque numeric token; this is never a native pointer. */
+    std::uint64_t value() const noexcept;
+
+    /** @brief True when the stored token is nonzero; this does not prove liveness. */
+    bool is_nonzero() const noexcept;
+
+  private:
+    explicit PropertyGridHandle(std::uint64_t value) noexcept;
+    friend class PropertiesClient;
+
+    std::uint64_t m_value;
+};
+
+/** @brief Result of resolving a PropertyGrid in a borrowed Properties panel. */
+struct PropertyGridResult final
+{
+    PropertyGridResult(const PropertyGridResult&) = default;
+
+    /** @brief True when the grid exists and the host returned its handle. */
+    bool has_grid;
+
+    /** @brief Opaque copied native PropertyGrid token; meaningful when has_grid is true. */
+    PropertyGridHandle grid;
+
+  private:
+    PropertyGridResult(bool exists, PropertyGridHandle handle) : has_grid(exists), grid(handle) {}
+    friend class PropertiesClient;
+};
+
+/** @brief Result of reading a Boolean PropertyGrid value. */
+struct PropertyBoolResult final
+{
+    /** @brief Applied, NotApplied for a type mismatch, or Error. */
+    PropertyOperationResult status;
+
+    /** @brief Copied Boolean value; meaningful only when status is Applied. */
+    bool value;
+};
+
+/** @brief Result of reading a signed 64-bit PropertyGrid integer. */
+struct PropertyIntResult final
+{
+    /** @brief Applied, NotApplied for a type mismatch, or Error. */
+    PropertyOperationResult status;
+
+    /** @brief Copied integer value; meaningful only when status is Applied. */
+    std::int64_t value;
+};
+
+/** @brief Result of reading a floating-point PropertyGrid value. */
+struct PropertyFloatResult final
+{
+    /** @brief Applied, NotApplied for a type mismatch, or Error. */
+    PropertyOperationResult status;
+
+    /** @brief Copied floating-point value; meaningful only when status is Applied. */
+    double value;
+};
+
+/** @brief Result of copying a PropertyGrid's displayed UTF-8 string value. */
+struct PropertyTextResult final
+{
+    /** @brief Applied when the bounded UTF-8 text was copied; Error otherwise. */
+    PropertyOperationResult status;
+
+    /** @brief Owned UTF-8 value; long values may be truncated to 511 bytes. */
+    std::string text;
+};
+
+/** @brief Result of resolving a property's zero-based sibling index. */
+struct PropertyIndexResult final
+{
+    /** @brief True when the property exists and its index was copied. */
+    bool has_value;
+
+    /** @brief Zero-based sibling index; meaningful only when has_value is true. */
+    std::uint32_t index;
+};
+
+/**
+ * @brief Generated Python facade over KUA's native PropertyGrid client.
+ *
+ * It exposes synchronous value operations only. PropertyGrid event
+ * subscriptions and Python callbacks are intentionally not exposed until
+ * subinterpreter callback ownership/revocation is implemented.
+ */
+class PropertiesClient final
+{
+  public:
+    PropertiesClient(const PropertiesClient&) = default;
+
+    /** @brief True when the host supplied the ABI-v1 Properties capability. */
+    bool available() const noexcept;
+
+    /** @brief Resolve the borrowed Properties panel under a live editor frame. */
+    WindowHandle panel_for(WindowHandle editor_frame) const noexcept;
+
+    /** @brief Resolve the borrowed PropertyGrid within a Properties panel. */
+    PropertyGridResult grid_for(WindowHandle panel) const noexcept;
+
+    /** @brief Append a string-valued property row. */
+    PropertyOperationResult append_string(PropertyGridHandle grid, const std::string& label,
+                                          const std::string& name, const std::string& value) const noexcept;
+
+    /** @brief Append a Boolean-valued property row. */
+    PropertyOperationResult append_bool(PropertyGridHandle grid, const std::string& label,
+                                        const std::string& name, bool value) const noexcept;
+
+    /** @brief Append a signed 64-bit integer property row. */
+    PropertyOperationResult append_int(PropertyGridHandle grid, const std::string& label,
+                                       const std::string& name, std::int64_t value) const noexcept;
+
+    /** @brief Append a finite floating-point property row. */
+    PropertyOperationResult append_float(PropertyGridHandle grid, const std::string& label,
+                                         const std::string& name, double value) const noexcept;
+
+    /** @brief Set a string-valued property. */
+    PropertyOperationResult set_string(PropertyGridHandle grid, const std::string& name,
+                                        const std::string& value) const noexcept;
+
+    /** @brief Read copied UTF-8 text into owned storage using the native 512-byte buffer limit. */
+    PropertyTextResult get_string(PropertyGridHandle grid, const std::string& name) const;
+
+    /** @brief Set a Boolean-valued property; type mismatch returns NotApplied. */
+    PropertyOperationResult set_bool(PropertyGridHandle grid, const std::string& name, bool value) const noexcept;
+
+    /** @brief Read a Boolean value; type mismatch returns NotApplied with no meaningful value. */
+    PropertyBoolResult get_bool(PropertyGridHandle grid, const std::string& name) const noexcept;
+
+    /** @brief Set a signed 64-bit integer property; the host checks platform native-long range. */
+    PropertyOperationResult set_int(PropertyGridHandle grid, const std::string& name,
+                                    std::int64_t value) const noexcept;
+
+    /** @brief Read a signed 64-bit integer value; type mismatch returns NotApplied. */
+    PropertyIntResult get_int(PropertyGridHandle grid, const std::string& name) const noexcept;
+
+    /** @brief Set a finite floating-point property; type mismatch returns NotApplied. */
+    PropertyOperationResult set_float(PropertyGridHandle grid, const std::string& name, double value) const noexcept;
+
+    /** @brief Read a floating-point value; type mismatch returns NotApplied. */
+    PropertyFloatResult get_float(PropertyGridHandle grid, const std::string& name) const noexcept;
+
+    /** @brief Delete a property row; NotApplied means the valid name was absent. */
+    PropertyOperationResult remove(PropertyGridHandle grid, const std::string& name) const noexcept;
+
+    /** @brief Return a property's zero-based sibling index, including zero. */
+    PropertyIndexResult property_index(PropertyGridHandle grid, const std::string& name) const noexcept;
+
+  private:
+    explicit PropertiesClient(const KUA_HostApi* api) noexcept;
+    friend class Host;
+
+    ::kua::properties_client m_client;
 };
 
 } // namespace python_sdk
