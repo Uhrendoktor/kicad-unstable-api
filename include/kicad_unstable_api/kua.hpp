@@ -132,9 +132,9 @@ class borrowed_wx_window final
  * @see KUA_WindowsApi::ui_window_get_handle
  * @see borrowed_wx_window
  * @ingroup kua_cpp_sdk
+ * @example examples/cpp/wx_panel_extension.cpp
  */
-*@example examples / cpp / wx_panel_extension.cpp* /
-    [[nodiscard]] inline std::optional<window_handle> window_handle_from_native(const KUA_HostApi* host,
+[[nodiscard]] inline std::optional<window_handle> window_handle_from_native(const KUA_HostApi* host,
                                                                                 wxWindow* native_window) noexcept
 {
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->windows || !host->windows->ui_window_get_handle ||
