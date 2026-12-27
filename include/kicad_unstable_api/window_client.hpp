@@ -187,8 +187,8 @@ class window_client final
 
         for (int attempt = 0; attempt < 2; ++attempt) {
             std::vector<std::uint64_t> tokens(static_cast<std::size_t>(required));
-            const auto total = m_windows->ui_window_get_children(
-                parent.value(), tokens.data(), static_cast<std::uint32_t>(tokens.size()));
+            const auto total = m_windows->ui_window_get_children(parent.value(), tokens.data(),
+                                                                 static_cast<std::uint32_t>(tokens.size()));
             if (total < 0)
                 return std::nullopt;
             if (static_cast<std::size_t>(total) > tokens.size()) {

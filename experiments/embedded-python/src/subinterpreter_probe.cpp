@@ -545,19 +545,16 @@ void verify_example_plugins()
     require(action_surface == sheet_surface,
             "the two plugin subinterpreters expose different generated KUA SDK surfaces");
 
-    using sdk_window_children_result =
-        std::tuple<bool, bool, std::vector<std::uint64_t>, bool, std::int32_t>;
+    using sdk_window_children_result = std::tuple<bool, bool, std::vector<std::uint64_t>, bool, std::int32_t>;
     g_window_children_calls = 0;
-    const auto action_children =
-        runtime.call<sdk_window_children_result>(kActionPluginId, "sdk_window_children");
+    const auto action_children = runtime.call<sdk_window_children_result>(kActionPluginId, "sdk_window_children");
     require(action_children == sdk_window_children_result{true, true, {10101, 10102}, false, 0},
             "action-inventory child-window snapshot did not preserve copied tokens or invalid-parent status");
     require(g_window_children_parent == 101 && g_window_children_calls == 2,
             "action-inventory child-window snapshot did not query and copy using its editor parent");
 
     g_window_children_calls = 0;
-    const auto sheet_children =
-        runtime.call<sdk_window_children_result>(kSheetPluginId, "sdk_window_children");
+    const auto sheet_children = runtime.call<sdk_window_children_result>(kSheetPluginId, "sdk_window_children");
     require(sheet_children == sdk_window_children_result{true, true, {}, false, 0},
             "schematic-sheet-paths did not distinguish a valid zero-child snapshot from an invalid parent");
     require(g_window_children_parent == 202 && g_window_children_calls == 1,

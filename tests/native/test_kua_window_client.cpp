@@ -185,8 +185,7 @@ int main()
     g_child_calls = 0;
     const auto growing_children = client.children(window_handle(7));
     if (!growing_children || growing_children->size() != 3 || g_child_calls != 3 ||
-        (*growing_children)[0].value() != g_child_tokens[0] ||
-        (*growing_children)[1].value() != g_child_tokens[1] ||
+        (*growing_children)[0].value() != g_child_tokens[0] || (*growing_children)[1].value() != g_child_tokens[1] ||
         (*growing_children)[2].value() != g_child_tokens[2])
         return 22;
 
