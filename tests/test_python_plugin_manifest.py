@@ -114,6 +114,20 @@ class PythonPluginManifestTests(unittest.TestCase):
         self.assertEqual(self.output.read_bytes(), original_archive)
         self.assertEqual(metadata["python_entry"], "blocks")
 
+    def test_non_ascii_python_entry_is_rejected_before_packaging(self) -> None:
+        self.write_manifest(python_entry="blöcks")
+        with patch.dict(package.__globals__, {"locked_dependencies": self.locked_dependencies}):
+            with self.assertRaisesRegex(ValueError, "python-entry"):
+                package(
+                    self.output,
+                    [self.entry],
+                    plugin_project=self.project,
+                    entry="blocks",
+                    manifest=self.manifest,
+                    native_module="kua_block_selection",
+                )
+        self.assertFalse(self.output.exists())
+
     def test_manifest_python_entry_is_required_for_mixed_extensions(self) -> None:
         self.manifest.write_text(
             self.manifest.read_text(encoding="utf-8").replace('python-entry = "blocks"\n', ""),
