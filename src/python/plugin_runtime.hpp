@@ -122,6 +122,12 @@ class plugin_runtime final
      * and is validated by each native operation. Call on the host/GUI thread
      * after the editor frame is ready. Python receives an immutable
      * kua.EditorContext value in that plugin's own subinterpreter.
+     *
+     * If on_editor_created() raises, the runtime revokes the new session,
+     * clears kua.current_editor, then invokes on_editor_reset() as a rollback
+     * hook when editor creation had started. Cleanup errors are logged without
+     * replacing the original creation failure. Implement reset hooks so they
+     * are safe after partial initialization.
      */
     void set_editor_context(const std::string& extension_id, const KUA_EditorContext& context);
 
