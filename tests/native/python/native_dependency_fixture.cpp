@@ -59,7 +59,4 @@ PyModuleDef definition = {
 
 } // namespace
 
-PyMODINIT_FUNC PyInit_kua_native_dependency_fixture()
-{
-    return PyModuleDef_Init(&definition);
-}
+PyMODINIT_FUNC PyInit_kua_native_dependency_fixture() { return PyModuleDef_Init(&definition); }

@@ -23,7 +23,4 @@ PyModuleDef definition = {
 
 } // namespace
 
-PyMODINIT_FUNC PyInit_kua_incompatible_native_fixture()
-{
-    return PyModuleDef_Init(&definition);
-}
+PyMODINIT_FUNC PyInit_kua_incompatible_native_fixture() { return PyModuleDef_Init(&definition); }

@@ -2,7 +2,6 @@
 #include <kicad_unstable_api/python_sdk.hpp>
 
 #include <pybind11/stl.h>
-#include <Python.h>
 
 #include <algorithm>
 
@@ -367,8 +366,7 @@ void verify_native_dependency_compatibility()
     } catch (const py::error_already_set& error) {
         incompatible_rejected = error.matches(PyExc_ImportError);
     }
-    require(incompatible_rejected,
-            "CPython accepted a native extension declaring subinterpreter support unavailable");
+    require(incompatible_rejected, "CPython accepted a native extension declaring subinterpreter support unavailable");
     const py::dict modules = sys.attr("modules").cast<py::dict>();
     require(!modules.contains("kua_incompatible_native_fixture"),
             "rejected native extension remained registered in the plugin interpreter");
