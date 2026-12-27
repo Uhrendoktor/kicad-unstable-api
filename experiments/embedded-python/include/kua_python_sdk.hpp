@@ -19,6 +19,7 @@
 #include <kicad_unstable_api/aui_client.hpp>
 #include <kicad_unstable_api/menu_client.hpp>
 #include <kicad_unstable_api/window_client.hpp>
+#include <kicad_unstable_api/sizer_client.hpp>
 
 #include <cstdint>
 #include <string>
@@ -356,6 +357,122 @@ class WindowClient final
     const KUA_WindowsApi* m_api;
 };
 
+/**
+ * @brief Supported native KUA sizer layout orientation.
+ *
+ * Values match wxHORIZONTAL and wxVERTICAL from the wxWidgets runtime bundled
+ * with KiCad. Sizers are editor-owned native resources represented only by
+ * opaque handles.
+ */
+enum class SizerOrientation : std::int32_t
+{
+    Horizontal = 0x0004,
+    Vertical = 0x0008
+};
+
+/** @brief Result of a native sizer mutation; the C ABI uses 1 for success and -1 for error. */
+enum class SizerOperationResult : std::int32_t
+{
+    Error = -1,
+    Applied = 1
+};
+
+/**
+ * @brief Opaque non-owning token for a native wxSizer.
+ *
+ * Python can copy a SizerHandle returned by SizerClient, but cannot create
+ * one from an arbitrary number. A zero value is empty/invalid.
+ */
+class SizerHandle final
+{
+  public:
+    SizerHandle(const SizerHandle&) = default;
+
+    /** @brief Return the opaque numeric token; this is never a native pointer. */
+    std::uint64_t value() const noexcept;
+
+    /** @brief True when the stored token is nonzero; this does not prove liveness. */
+    bool is_nonzero() const noexcept;
+
+  private:
+    explicit SizerHandle(std::uint64_t value) noexcept;
+    friend class SizerClient;
+
+    std::uint64_t m_value;
+};
+
+/**
+ * @brief Typed client for creating and composing native KUA sizer trees.
+ *
+ * The native host remains responsible for ownership, parentage, cycle,
+ * editor-descendant and GUI-thread validation. Installing a root sizer
+ * transfers native ownership to the target window; replacing an existing
+ * root destroys its prior tree and invalidates that tree's handles.
+ */
+class SizerClient final
+{
+  public:
+    SizerClient(const SizerClient&) = default;
+
+    /** @brief Test whether the host supplied the ABI-v1 Windows capability. */
+    bool available() const noexcept;
+
+    /**
+     * @brief Create a native horizontal or vertical box sizer.
+     * @param orientation wxHORIZONTAL (0x0004) or wxVERTICAL (0x0008).
+     * @return Nonzero opaque sizer handle on success, empty handle on failure.
+     */
+    SizerHandle create_box(SizerOrientation orientation) const noexcept;
+
+    /**
+     * @brief Create a native flexible-grid sizer.
+     * @param rows Non-negative row count; zero derives rows from columns.
+     * @param cols Non-negative column count; zero derives columns from rows.
+     * @param vgap Non-negative vertical gap in pixels.
+     * @param hgap Non-negative horizontal gap in pixels.
+     * @return Nonzero opaque sizer handle on success, empty handle on failure.
+     */
+    SizerHandle create_flex_grid(std::int32_t rows, std::int32_t cols, std::int32_t vgap,
+                                 std::int32_t hgap) const noexcept;
+
+    /**
+     * @brief Add a live KUA window to a sizer.
+     * @param sizer Parent sizer token.
+     * @param child Live KUA child-window token.
+     * @param proportion Non-negative wxSizer growth proportion.
+     * @param flags Native wxSizer flags from KiCad's wxWidgets build (0 for none, 0x2000 for wxEXPAND).
+     * @param border Non-negative border width in pixels.
+     * @return Applied on success; Error on invalid handles, duplicate ownership or rejected inputs.
+     */
+    SizerOperationResult add_window(SizerHandle sizer, WindowHandle child, std::int32_t proportion,
+                                    std::int32_t flags, std::int32_t border) const noexcept;
+
+    /**
+     * @brief Add a child sizer to another sizer.
+     * @param sizer Parent sizer token.
+     * @param child Child sizer token.
+     * @param proportion Non-negative wxSizer growth proportion.
+     * @param flags Native wxSizer flags from KiCad's wxWidgets build.
+     * @param border Non-negative border width in pixels.
+     * @return Applied on success; Error for cycles, duplicate parentage or invalid ownership.
+     */
+    SizerOperationResult add_sizer(SizerHandle sizer, SizerHandle child, std::int32_t proportion,
+                                   std::int32_t flags, std::int32_t border) const noexcept;
+
+    /**
+     * @brief Install a sizer as the root layout for a native window.
+     * @details Replacing an existing root destroys the old native tree and
+     * invalidates its sizer handles; the host checks descendants and cycles.
+     */
+    SizerOperationResult set_root_sizer(WindowHandle window, SizerHandle sizer) const noexcept;
+
+  private:
+    explicit SizerClient(const KUA_HostApi* host) noexcept;
+    friend class Host;
+
+    ::kua::sizer_client m_client;
+};
+
 class AuiClient;
 class MenuClient;
 
@@ -390,6 +507,8 @@ class Host final
     EditorClient editor() const noexcept;
     /** @brief Return a value client for KUA-owned native windows and controls. */
     WindowClient window() const noexcept;
+    /** @brief Return a typed client for native sizer creation and layout composition. */
+    SizerClient sizers() const noexcept;
     /** @brief Return a read-only value client for native AUI manager and pane snapshots. */
     AuiClient aui() const noexcept;
     /** @brief Return a read-only value client for native editor menu snapshots. */

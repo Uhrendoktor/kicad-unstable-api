@@ -181,6 +181,19 @@ WindowOperationResult WindowClient::set_text(WindowHandle window, const std::str
     return map_window_operation_result(m_api->ui_window_set_text(window.value(), text.c_str()));
 }
 
+WindowOperationResult WindowClient::layout(WindowHandle window) const noexcept
+{
+    if (!m_host || !window.is_nonzero())
+        return WindowOperationResult::Error;
+    return map_window_operation_result(::kua::window_client(m_host).layout(::kua::window_handle(window.value())) ==
+                                               ::kua::window_operation_result::applied
+                                           ? 1
+                                           : (::kua::window_client(m_host).layout(::kua::window_handle(window.value())) ==
+                                                      ::kua::window_operation_result::not_applied
+                                                  ? 0
+                                                  : -1));
+}
+
 WindowChildrenResult WindowClient::children(WindowHandle parent) const
 {
     if (!m_host || !m_api || !parent.is_nonzero())
@@ -196,6 +209,55 @@ WindowChildrenResult WindowClient::children(WindowHandle parent) const
         children.emplace_back(WindowHandle(handle.value()));
 
     return WindowChildrenResult{true, std::move(children)};
+}
+
+SizerHandle::SizerHandle(std::uint64_t value) noexcept : m_value(value) {}
+
+std::uint64_t SizerHandle::value() const noexcept { return m_value; }
+
+bool SizerHandle::is_nonzero() const noexcept { return m_value != 0; }
+
+SizerClient::SizerClient(const KUA_HostApi* host) noexcept : m_client(host) {}
+
+bool SizerClient::available() const noexcept { return m_client.available(); }
+
+SizerHandle SizerClient::create_box(SizerOrientation orientation) const noexcept
+{
+    const auto value = m_client.create_box(static_cast<::kua::sizer_orientation>(orientation));
+    return SizerHandle(value ? value->value() : 0);
+}
+
+SizerHandle SizerClient::create_flex_grid(std::int32_t rows, std::int32_t cols, std::int32_t vgap,
+                                          std::int32_t hgap) const noexcept
+{
+    const auto value = m_client.create_flex_grid(rows, cols, vgap, hgap);
+    return SizerHandle(value ? value->value() : 0);
+}
+
+SizerOperationResult SizerClient::add_window(SizerHandle sizer, WindowHandle child, std::int32_t proportion,
+                                              std::int32_t flags, std::int32_t border) const noexcept
+{
+    return m_client.add_window(::kua::sizer_handle(sizer.value()), ::kua::window_handle(child.value()), proportion,
+                               flags, border) == ::kua::sizer_operation_result::applied
+               ? SizerOperationResult::Applied
+               : SizerOperationResult::Error;
+}
+
+SizerOperationResult SizerClient::add_sizer(SizerHandle sizer, SizerHandle child, std::int32_t proportion,
+                                              std::int32_t flags, std::int32_t border) const noexcept
+{
+    return m_client.add_sizer(::kua::sizer_handle(sizer.value()), ::kua::sizer_handle(child.value()), proportion,
+                              flags, border) == ::kua::sizer_operation_result::applied
+               ? SizerOperationResult::Applied
+               : SizerOperationResult::Error;
+}
+
+SizerOperationResult SizerClient::set_root_sizer(WindowHandle window, SizerHandle sizer) const noexcept
+{
+    return m_client.set_root_sizer(::kua::window_handle(window.value()), ::kua::sizer_handle(sizer.value())) ==
+                   ::kua::sizer_operation_result::applied
+               ? SizerOperationResult::Applied
+               : SizerOperationResult::Error;
 }
 
 AuiManagerHandle::AuiManagerHandle() noexcept : m_value(0) {}
@@ -394,6 +456,7 @@ CoreClient Host::core() const noexcept { return CoreClient(m_api ? m_api->core :
 
 EditorClient Host::editor() const noexcept { return EditorClient(m_api ? m_api->editor : nullptr); }
 WindowClient Host::window() const noexcept { return WindowClient(m_api); }
+SizerClient Host::sizers() const noexcept { return SizerClient(m_api); }
 AuiClient Host::aui() const noexcept { return AuiClient(m_api); }
 MenuClient Host::menus() const noexcept { return MenuClient(m_api); }
 
