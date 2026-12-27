@@ -86,6 +86,31 @@ class PythonEditorContextDocumentationTests(unittest.TestCase):
         self.assertIn("GAL canvas pixel coordinates", to_screen)
         self.assertIn("screen-space delta", to_screen)
 
+    def test_selection_subscription_documents_callback_scope_and_revocation(self):
+        subscription = self._comment_for("class SelectionSubscription final")
+        for expected in (
+            "Move-only",
+            "no native",
+            "own CPython subinterpreter",
+            "Editor reset",
+            "plugin unload",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, subscription)
+
+        subscribe = self._comment_for("subscribe_selection(std::function<void(std::vector<SelectionItem>)> callback)")
+        for expected in (
+            "@param callback",
+            "own CPython subinterpreter",
+            "copied UUID",
+            "GUI thread",
+            "callback exceptions",
+            "reset",
+            "@throws RuntimeError",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, subscribe)
+
     def test_bounds_and_selection_document_native_scope_and_geometry(self):
         bounds = self._comment_for("Bounds bounds(")
         selected = self._comment_for("bool set_selected(")

@@ -1,11 +1,15 @@
 """Live mixed-plugin example: Python forwards copied selection identities to native UI.
 
-The native binding owns the wxWidgets/AUI pane. This module owns only the
-editor-hook policy and chooses which copied schematic symbol identities to
-display. No KiCad or wxWidgets object is retained across callbacks.
+The native binding owns the wxWidgets/AUI pane. This module owns the
+selection-subscription handle and chooses which copied schematic symbol
+identities to display. No KiCad or wxWidgets object is retained across callbacks.
 """
 
 import kua
+
+
+_editor = None
+_selection_subscription = None
 
 
 def initialize(native):
@@ -18,27 +22,40 @@ def initialize(native):
     ui = native
 
 
-def on_editor_created():
-    """Publish the first selection snapshot after KUA has set current_editor."""
-    on_selection_changed()
-
-
-def on_selection_changed():
+def _publish_selection(items):
     """Send copied document, sheet and symbol UUID values to the native pane.
 
-    The native callback receives ordinary strings only. It never receives live
-    KiCad items, C++ pointers or wxWidgets objects from the Python selection.
+    The callback receives copied SelectionItem values in this plugin's
+    subinterpreter. The native binding receives ordinary strings only; it never
+    receives KiCad items, C++ pointers or wxWidgets objects.
     """
-    editor = kua.current_editor
-    symbols = [item.uuid for item in editor.selection() if item.item_class == "SCH_SYMBOL"]
-    ui.show_selection(editor.document_uuid(), editor.sheet_path(), symbols)
+    if _editor is None:
+        return
+    symbols = [item.uuid for item in items if item.item_class == "SCH_SYMBOL"]
+    ui.show_selection(_editor.document_uuid(), _editor.sheet_path(), symbols)
+
+
+def on_editor_created():
+    """Subscribe after KUA publishes current_editor, then publish the initial snapshot."""
+    global _editor, _selection_subscription
+    _editor = kua.current_editor
+    if _editor is None:
+        raise RuntimeError("KUA did not publish current_editor before on_editor_created")
+    _selection_subscription = _editor.subscribe_selection(_publish_selection)
+    _publish_selection(_editor.selection())
 
 
 def on_editor_reset():
-    """Release any editor-owned pane when its context is reset or creation rolls back.
+    """Release the callback handle and editor-owned pane on reset or rollback.
 
-    The native close operation is intentionally safe when no pane was opened.
+    KUA revokes the native observer before this hook. reset() is deliberately
+    idempotent, including when editor creation failed after registration.
     """
+    global _editor, _selection_subscription
+    if _selection_subscription is not None:
+        _selection_subscription.reset()
+        _selection_subscription = None
+    _editor = None
     ui.close_pane()
 
 
