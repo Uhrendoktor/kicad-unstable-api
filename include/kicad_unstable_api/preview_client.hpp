@@ -371,7 +371,7 @@ class preview_client final
     {}
 
     /** @brief Test whether the host supplied the native preview capability table. */
-    [[nodiscard]] bool available() const noexcept { return m_api && m_api->ui_preview_create; }
+    [[nodiscard]] bool available() const noexcept { return m_api && m_api->ui_preview_create && m_editor_frame; }
 
     /**
      * @brief Create a typed native widget beneath an existing KUA parent window.
