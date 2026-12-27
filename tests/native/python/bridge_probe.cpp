@@ -64,8 +64,8 @@ int main()
     NativeModule module(KUA_BLOCK_PLUGIN_PATH);
     if (!module) {
         const std::filesystem::path plugin_path(KUA_BLOCK_PLUGIN_PATH);
-        std::cerr << "KUA_BLOCK_PLUGIN_PATH=" << plugin_path
-                  << " exists=" << std::filesystem::exists(plugin_path) << '\n';
+        const bool plugin_path_exists = std::filesystem::exists(plugin_path);
+        std::cerr << "KUA_BLOCK_PLUGIN_PATH=" << plugin_path << " exists=" << plugin_path_exists << '\n';
 #if !defined(_WIN32)
         if (const char* error = dlerror())
             std::cerr << "dlopen error: " << error << '\n';
