@@ -486,6 +486,49 @@ os.replace(temporary_path, archive_path)
         require(distribution_rejected, "runtime did not reject a Python archive from a different distribution version");
         require(runtime.plugin_count() == 0, "mismatched distribution archive was registered or activated");
 
+        // A forged archive entry must be rejected against the entry compiled
+        // from the canonical native manifest, before importing the Python entry.
+        std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
+        runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        runtime.with_interpreter(kActionPluginId, [&](py::module_&) {
+            py::dict globals;
+            globals["archive_path"] = archive.string();
+            py::module_::import("builtins")
+                .attr("exec")(R"PY(
+import json
+import os
+import zipfile
+
+temporary_path = archive_path + ".entry-mismatch"
+entries = []
+with zipfile.ZipFile(archive_path, "r") as source:
+    for member in source.infolist():
+        content = source.read(member.filename)
+        if member.filename == "__kua__/plugin.json":
+            metadata = json.loads(content.decode("utf-8"))
+            metadata["python_entry"] = "forged_entry"
+            content = json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        entries.append((member, content))
+with zipfile.ZipFile(temporary_path, "w") as target:
+    for member, content in entries:
+        target.writestr(member, content)
+os.replace(temporary_path, archive_path)
+)PY",
+                              globals);
+        });
+        runtime.unload_plugin(kActionPluginId);
+
+        bool entry_rejected = false;
+        try {
+            runtime.load_plugin(kActionPluginId, kActionModuleName, native_module, &action_host);
+        } catch (const std::runtime_error& error) {
+            entry_rejected =
+                std::string(error.what()).find("Python archive entry does not match the native plugin manifest") !=
+                std::string::npos;
+        }
+        require(entry_rejected, "runtime did not reject an archive with a forged Python entry");
+        require(runtime.plugin_count() == 0, "forged Python entry archive was registered or activated");
+
         // Existing v2 archives lack manifest identity fields but retain the
         // target/API/entry contract. They remain loadable during the transition.
         std::filesystem::copy_file(backup, archive, std::filesystem::copy_options::overwrite_existing);
