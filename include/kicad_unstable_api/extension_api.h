@@ -1486,6 +1486,50 @@ typedef struct KUA_EditorApi
     int32_t (*ui_document_get_builtin_field_value)(uint64_t editor_frame, const char* document_uuid,
                                                    const char* sheet_path, const char* item_uuid, uint32_t field_kind,
                                                    int32_t* field_found, char* buffer, uint32_t capacity);
+
+    /**
+     * @brief Create an independent KiCad-native footprint preview panel beneath an editor-owned window.
+     * @details The host asks KiCad's PCB KIFACE to construct its existing GAL-backed footprint preview panel. The panel
+     * owns its own dummy board, renderer and view; native wheel zoom and drag panning remain enabled. The preview does
+     * not reuse or mutate the active board, selection, editor camera, modified state or undo history. The returned
+     * window is parent-owned and can be positioned, sized, laid out, observed and destroyed through KUA_WindowsApi.
+     * This operation previews one PCB footprint only; it is not a symbol, schematic, full-board or design-block preview.
+     * Call on the GUI thread.
+     * @param editor_frame Live primary editor frame handle supplied in KUA_EditorContext.
+     * @param parent Live KUA window handle belonging to the same editor frame; the preview panel is created as its child.
+     * @return Nonzero KUA window handle for the preview panel, or zero when arguments, parent, KIFACE or factory are
+     * unavailable. The wx parent owns the panel; extensions must destroy it through ui_window_destroy, not delete it.
+     * @example examples/c/footprint-preview/footprint_preview.c
+     */
+    uint64_t (*ui_footprint_preview_create)(uint64_t editor_frame, uint64_t parent);
+
+    /**
+     * @brief Load one configured library footprint into a native preview panel.
+     * @details Both identifiers are nonempty, NUL-terminated UTF-8 strings of at most 255 bytes. The library nickname
+     * must be present in the current project's configured footprint library table. The native PCB preview loads the
+     * footprint into its private preview board and fits it to the independent GAL view. No active editor document,
+     * selection, viewport, modified flag or undo history is changed. Call on the GUI thread.
+     * @param preview_window Live handle returned by ui_footprint_preview_create in the same editor frame.
+     * @param library_nickname Configured KiCad footprint library nickname, for example "Resistor_SMD".
+     * @param footprint_name Exact footprint item name in that library, for example "R_0603_1608Metric".
+     * @return 1 when the footprint is loaded and displayed; 0 when a well-formed identifier is not available in the
+     * configured library; -1 for null/empty/oversized/invalid identifiers, stale or foreign handles, wrong thread,
+     * unavailable KIFACE or native failure.
+     * @example examples/c/footprint-preview/footprint_preview.c
+     */
+    int32_t (*ui_footprint_preview_display)(uint64_t preview_window, const char* library_nickname,
+                                            const char* footprint_name);
+
+    /**
+     * @brief Refresh a native footprint preview after it has been added to or resized in a layout.
+     * @details Requests a native GAL repaint of the preview's private view. It does not fit again or alter the active
+     * editor viewport. Native pan and zoom input continues to be handled by the KiCad preview panel. Call on the GUI
+     * thread.
+     * @param preview_window Live handle returned by ui_footprint_preview_create in the same editor frame.
+     * @return 1 when refresh is requested; -1 for a stale/foreign preview handle, wrong thread or native failure.
+     * @example examples/c/footprint-preview/footprint_preview.c
+     */
+    int32_t (*ui_footprint_preview_refresh)(uint64_t preview_window);
 } KUA_EditorApi;
 
 /**

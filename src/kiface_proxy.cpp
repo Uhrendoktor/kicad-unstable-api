@@ -61,6 +61,9 @@
 #include <wx/propgrid/propgrid.h>
 #include <wx/propgrid/advprops.h>
 #include <widgets/properties_panel.h>
+#include <widgets/footprint_preview_widget.h>
+#include <class_draw_panel_gal.h>
+#include <lib_id.h>
 #include <tool/selection.h>
 #include <view/view.h>
 #include <view/view_overlay.h>
@@ -130,6 +133,19 @@ struct EditorFrameState
     KIWAY* kiway{};
 };
 std::unordered_map<void*, EditorFrameState> g_editor_frames;
+
+struct FootprintPreviewEntry
+{
+    FOOTPRINT_PREVIEW_PANEL_BASE* panel{};
+    wxWindow* window{};
+    void* frame{};
+};
+
+// The panel and its GAL view are owned by the wx parent. This record only
+// permits typed calls through KiCad's exported base interface while the
+// tracked child window is alive.
+std::unordered_map<uint64_t, FootprintPreviewEntry> g_footprint_previews;
+
 // Symbol Editor roots are KIWAY_PLAYER windows, not EDA_DRAW_FRAME instances.
 std::unordered_set<wxWindow*> g_symbol_editor_frames;
 std::unordered_map<wxWindow*, uint64_t> g_symbol_editor_root_handles;
@@ -358,6 +374,13 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
     if (!window)
         return;
 
+    for (auto it = g_footprint_previews.begin(); it != g_footprint_previews.end();) {
+        if (it->second.window == window)
+            it = g_footprint_previews.erase(it);
+        else
+            ++it;
+    }
+
     clear_canvas_input_subscriptions_for_canvas(window);
     clear_canvas_input_subscriptions_for_frame(window);
     remove_property_grid_bindings_for_window(window);
@@ -420,6 +443,13 @@ void forget_ui_handles_for_frame(void* frame)
     clear_window_observers_for_frame(static_cast<wxWindow*>(frame));
     clear_selection_observers_for_frame(static_cast<wxWindow*>(frame));
     clear_canvas_input_subscriptions_for_frame(static_cast<wxWindow*>(frame));
+
+    for (auto it = g_footprint_previews.begin(); it != g_footprint_previews.end();) {
+        if (it->second.frame == frame)
+            it = g_footprint_previews.erase(it);
+        else
+            ++it;
+    }
 
     for (auto it = g_ui_handles.begin(); it != g_ui_handles.end();) {
         if (it->second.frame == frame) {
@@ -993,6 +1023,120 @@ uint64_t ui_symbol_editor_open(uint64_t eeschema_frame_handle)
         return 0;
     }
 #endif
+}
+
+bool valid_preview_identifier(const char* value)
+{
+    if (!value || !value[0])
+        return false;
+
+    // Keep the C boundary bounded and consistent with the documented 255-byte
+    // UTF-8 identifier limit. The caller must provide a readable NUL-terminated
+    // string, as required by the rest of KUA's C string contract.
+    size_t length = 0;
+    while (length <= 255 && value[length] != '\0')
+        ++length;
+
+    return length > 0 && length <= 255;
+}
+
+uint64_t ui_footprint_preview_create(uint64_t editor_frame_handle, uint64_t parent_handle)
+{
+    if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
+        return 0;
+
+    kua::proxy_internal::EditorFrameAccess access{};
+    if (!kua::proxy_internal::resolve_editor_frame_access(editor_frame_handle, &access) || !access.frame ||
+        !access.kiway)
+        return 0;
+
+    UiHandleEntry* parent_entry = find_ui_handle(parent_handle, UiHandleKind::Window);
+    auto* parent = parent_entry ? static_cast<wxWindow*>(parent_entry->pointer) : nullptr;
+    auto* editor_frame = static_cast<wxWindow*>(access.frame);
+
+    if (!parent || parent->IsBeingDeleted() || parent_entry->frame != access.frame ||
+        !window_belongs_to_editor(parent, editor_frame))
+        return 0;
+
+    try {
+        // This is the KiCad-owned exported factory. It routes construction to
+        // PCBNew's KIFACE and returns the existing isolated GAL preview panel.
+        FOOTPRINT_PREVIEW_PANEL_BASE* panel = FOOTPRINT_PREVIEW_PANEL_BASE::Create(parent, *access.kiway);
+        if (!panel)
+            return 0;
+
+        EDA_DRAW_PANEL_GAL* canvas = panel->GetCanvas();
+        wxWindow* window = canvas ? static_cast<wxWindow*>(canvas) : nullptr;
+        if (!window || window->GetParent() != parent)
+            return 0;
+
+        const uint64_t preview_handle = register_ui_window(window, access.frame);
+        if (!preview_handle) {
+            window->Destroy();
+            return 0;
+        }
+
+        g_footprint_previews.emplace(preview_handle, FootprintPreviewEntry{panel, window, access.frame});
+        return preview_handle;
+    } catch (...) {
+        return 0;
+    }
+}
+
+int32_t ui_footprint_preview_display(uint64_t preview_handle, const char* library_nickname,
+                                    const char* footprint_name)
+{
+    if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
+        return -1;
+
+    if (!preview_handle || !valid_preview_identifier(library_nickname) || !valid_preview_identifier(footprint_name))
+        return -1;
+
+    auto it = g_footprint_previews.find(preview_handle);
+    if (it == g_footprint_previews.end() || !it->second.panel || !it->second.window ||
+        it->second.window->IsBeingDeleted())
+        return -1;
+
+    UiHandleEntry* window_entry = find_ui_handle(preview_handle, UiHandleKind::Window);
+    if (!window_entry || window_entry->pointer != it->second.window || window_entry->frame != it->second.frame)
+        return -1;
+
+    try {
+        const wxString library = wxString::FromUTF8(library_nickname);
+        const wxString footprint = wxString::FromUTF8(footprint_name);
+        if (library.IsEmpty() || footprint.IsEmpty())
+            return -1;
+
+        const LIB_ID id(library, footprint);
+        if (!id.IsValid())
+            return -1;
+
+        return it->second.panel->DisplayFootprint(id) ? 1 : 0;
+    } catch (...) {
+        return -1;
+    }
+}
+
+int32_t ui_footprint_preview_refresh(uint64_t preview_handle)
+{
+    if (!on_gui_thread() || !kua::proxy_internal::gui_thread_callbacks_enabled())
+        return -1;
+
+    auto it = g_footprint_previews.find(preview_handle);
+    if (!preview_handle || it == g_footprint_previews.end() || !it->second.panel || !it->second.window ||
+        it->second.window->IsBeingDeleted())
+        return -1;
+
+    UiHandleEntry* window_entry = find_ui_handle(preview_handle, UiHandleKind::Window);
+    if (!window_entry || window_entry->pointer != it->second.window || window_entry->frame != it->second.frame)
+        return -1;
+
+    try {
+        it->second.panel->RefreshAll();
+        return 1;
+    } catch (...) {
+        return -1;
+    }
 }
 
 uint64_t ui_window_create(uint64_t parent_handle, uint32_t kind, int32_t id, const char* text, int32_t style)
@@ -2238,6 +2382,9 @@ KUA_HostApi make_host_api_internal()
         api.ui_project_get_net_class_name = &kua::proxy_internal::ui_project_get_net_class_name;
         api.ui_project_get_net_class_properties = &kua::proxy_internal::ui_project_get_net_class_properties;
         api.ui_document_get_builtin_field_value = &kua::proxy_internal::ui_document_get_builtin_field_value;
+        api.ui_footprint_preview_create = &ui_footprint_preview_create;
+        api.ui_footprint_preview_display = &ui_footprint_preview_display;
+        api.ui_footprint_preview_refresh = &ui_footprint_preview_refresh;
         return api;
     }();
 
@@ -2469,6 +2616,7 @@ void disable_gui_callbacks_for_shutdown()
     g_selection_observers.clear();
     g_canvas_input_subscriptions.clear();
     g_canvas_input_window_bindings.clear();
+    g_footprint_previews.clear();
 
     for (uint64_t editor_frame_handle : editor_frames)
         kua::proxy_internal::release_native_selection_observer(editor_frame_handle);

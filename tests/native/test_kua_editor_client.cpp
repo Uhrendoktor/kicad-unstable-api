@@ -16,6 +16,34 @@ std::int32_t status = 1;
 int mutations{};
 bool fail_second{};
 int path_calls{};
+std::uint64_t preview_parent_seen{};
+std::uint64_t preview_handle_seen{};
+int preview_display_calls{};
+int preview_refresh_calls{};
+std::int32_t preview_display_result{1};
+
+std::uint64_t fake_preview_create(std::uint64_t editor_frame, std::uint64_t parent)
+{
+    assert(editor_frame == frame);
+    preview_parent_seen = parent;
+    return UINT64_C(0x100000099);
+}
+
+std::int32_t fake_preview_display(std::uint64_t preview, const char* library, const char* footprint)
+{
+    ++preview_display_calls;
+    preview_handle_seen = preview;
+    assert(library && std::strcmp(library, "Resistor_SMD") == 0);
+    assert(footprint && std::strcmp(footprint, "R_0603_1608Metric") == 0);
+    return preview_display_result;
+}
+
+std::int32_t fake_preview_refresh(std::uint64_t preview)
+{
+    ++preview_refresh_calls;
+    preview_handle_seen = preview;
+    return preview == UINT64_C(0x100000099) ? 1 : -1;
+}
 
 std::int32_t copy(const std::string& value, char* out, std::uint32_t capacity)
 {
@@ -223,6 +251,35 @@ void observe_and_inspect(const editor_client& client, KUA_EditorApi& api)
 }
 } // namespace
 
+void footprint_preview_api(KUA_HostApi& host, KUA_EditorApi& api, const editor_client& client)
+{
+    const window_handle parent(UINT64_C(0x100000088));
+    api.ui_footprint_preview_create = &fake_preview_create;
+    api.ui_footprint_preview_display = &fake_preview_display;
+    api.ui_footprint_preview_refresh = &fake_preview_refresh;
+
+    const auto preview = client.create_footprint_preview(parent);
+    assert(preview && preview->value() == UINT64_C(0x100000099) && preview_parent_seen == parent.value());
+    assert(!client.create_footprint_preview({}));
+
+    preview_display_result = 1;
+    assert(client.display_footprint(*preview, "Resistor_SMD", "R_0603_1608Metric") == editor_result::applied);
+    assert(preview_display_calls == 1 && preview_handle_seen == preview->value());
+    preview_display_result = 0;
+    assert(client.display_footprint(*preview, "Resistor_SMD", "R_0603_1608Metric") == editor_result::not_applied);
+    preview_display_result = -1;
+    assert(client.display_footprint(*preview, "Resistor_SMD", "R_0603_1608Metric") == editor_result::error);
+    assert(client.display_footprint(*preview, "", "R_0603_1608Metric") == editor_result::error);
+    assert(client.display_footprint(*preview, "Resistor_SMD", "R_0603_1608Metric") == editor_result::error);
+    assert(client.display_footprint(*preview, std::string("bad\0name", 8), "R_0603_1608Metric") ==
+           editor_result::error);
+
+    assert(client.refresh_footprint_preview(*preview) == editor_result::applied);
+    assert(preview_refresh_calls == 1 && preview_handle_seen == preview->value());
+    assert(client.refresh_footprint_preview({}) == editor_result::error);
+    (void)host;
+}
+
 int main()
 {
     KUA_HostApi host{};
@@ -236,4 +293,5 @@ int main()
     const editor_client client(&host, token);
     use_items(client, api);
     observe_and_inspect(client, api);
+    footprint_preview_api(host, api, client);
 }

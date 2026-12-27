@@ -51,6 +51,15 @@ _Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1 && KUA_UI_DOCUMENT_FIELD_VAL
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
+_Static_assert(offsetof(KUA_EditorApi, ui_footprint_preview_create) >
+                   offsetof(KUA_EditorApi, ui_document_get_builtin_field_value),
+               "Native footprint preview creation must append to the Editor capability");
+_Static_assert(offsetof(KUA_EditorApi, ui_footprint_preview_display) >
+                   offsetof(KUA_EditorApi, ui_footprint_preview_create),
+               "Footprint display must follow native preview creation");
+_Static_assert(offsetof(KUA_EditorApi, ui_footprint_preview_refresh) >
+                   offsetof(KUA_EditorApi, ui_footprint_preview_display),
+               "Footprint refresh must follow native preview display");
 
 static int32_t test_document_get_item_bounds(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
                                              const char* item_uuid, int32_t* has_bounds, double* left, double* top,
@@ -116,6 +125,21 @@ static int32_t test_canvas_query_unique_item_candidate(
     (void)bottom;
     (void)candidate_count;
     return 1;
+}
+
+static uint64_t test_footprint_preview_create(uint64_t editor_frame, uint64_t parent)
+{
+    return editor_frame == 7u && parent == 8u ? UINT64_C(0x12345678) : 0u;
+}
+
+static int32_t test_footprint_preview_display(uint64_t preview, const char* library, const char* footprint)
+{
+    return preview == UINT64_C(0x12345678) && library != NULL && footprint != NULL ? 1 : -1;
+}
+
+static int32_t test_footprint_preview_refresh(uint64_t preview)
+{
+    return preview == UINT64_C(0x12345678) ? 1 : -1;
 }
 
 static int32_t test_project_get_net_class_count(uint64_t editor_frame) { return editor_frame != 0 ? 2 : -1; }
@@ -201,6 +225,9 @@ int main(void)
     dispatch.post_to_gui = NULL;
     editor_api.ui_document_get_item_bounds = test_document_get_item_bounds;
     editor_api.ui_document_get_builtin_field_value = test_builtin_field_value;
+    editor_api.ui_footprint_preview_create = test_footprint_preview_create;
+    editor_api.ui_footprint_preview_display = test_footprint_preview_display;
+    editor_api.ui_footprint_preview_refresh = test_footprint_preview_refresh;
     editor_api.ui_project_get_net_class_count = test_project_get_net_class_count;
     editor_api.ui_project_get_net_class_name = test_project_get_net_class_name;
     editor_api.ui_project_get_net_class_properties = test_project_get_net_class_properties;
@@ -313,6 +340,12 @@ int main(void)
 
     if (host.abi_version != KUA_EXTENSION_ABI_V1 || extension.abi_version != KUA_EXTENSION_ABI_V1)
         return 8;
+
+    if (host.editor->ui_footprint_preview_create(7u, 8u) != UINT64_C(0x12345678) ||
+        host.editor->ui_footprint_preview_display(UINT64_C(0x12345678), "Resistor_SMD", "R_0603_1608Metric") != 1 ||
+        host.editor->ui_footprint_preview_refresh(UINT64_C(0x12345678)) != 1 ||
+        host.editor->ui_footprint_preview_create(0u, 8u) != 0)
+        return 13;
 
     (void)test_gui_callback;
     (void)g_post_called;

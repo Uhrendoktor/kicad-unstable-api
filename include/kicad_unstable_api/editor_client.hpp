@@ -298,6 +298,65 @@ class editor_client final
     /** @brief Get the borrowed frame. @return The original opaque frame token. */
     [[nodiscard]] editor_frame_handle frame() const noexcept { return m_frame; }
 
+    /**
+     * @brief Create a native interactive footprint preview beneath an existing editor-owned window.
+     * @details The host uses KiCad's exported footprint-preview factory. The returned window is parent-owned and uses
+     * its own dummy board, GAL canvas and view, with native wheel zoom and drag panning. This is a single-footprint
+     * preview, not a symbol, schematic, full-board or design-block preview. Destroy it through window_client.
+     * @param parent Live KUA window handle under this editor frame.
+     * @return Tracked child window handle, or nullopt when the factory, parent or host capability is unavailable.
+     * @see KUA_EditorApi::ui_footprint_preview_create
+     * @see examples/c/footprint-preview/footprint_preview.c
+     */
+    [[nodiscard]] std::optional<window_handle> create_footprint_preview(window_handle parent) const noexcept
+    {
+        if (!m_api || !m_api->ui_footprint_preview_create || !parent)
+            return std::nullopt;
+
+        const auto created = m_api->ui_footprint_preview_create(m_frame.value(), parent.value());
+        return created ? std::optional<window_handle>(window_handle(created)) : std::nullopt;
+    }
+
+    /**
+     * @brief Load a configured library footprint into a native preview panel.
+     * @param preview Live handle returned by create_footprint_preview.
+     * @param library_nickname Nonempty configured footprint library nickname, without an embedded NUL.
+     * @param footprint_name Nonempty footprint item name, without an embedded NUL.
+     * @return applied on success, not_applied when the well-formed item is not available, or error on invalid input,
+     * stale/foreign handles, wrong thread or host failure.
+     * @see KUA_EditorApi::ui_footprint_preview_display
+     * @see examples/c/footprint-preview/footprint_preview.c
+     */
+    [[nodiscard]] editor_result display_footprint(window_handle preview, const std::string& library_nickname,
+                                                  const std::string& footprint_name) const noexcept
+    {
+        if (!m_api || !m_api->ui_footprint_preview_display || !preview || library_nickname.empty() ||
+            footprint_name.empty() || !detail::valid_string(library_nickname) || !detail::valid_string(footprint_name))
+            return editor_result::error;
+
+        const auto result =
+            m_api->ui_footprint_preview_display(preview.value(), library_nickname.c_str(), footprint_name.c_str());
+        return result == 1   ? editor_result::applied
+               : result == 0 ? editor_result::not_applied
+                             : editor_result::error;
+    }
+
+    /**
+     * @brief Request a native repaint of a footprint preview without changing its independent camera.
+     * @param preview Live handle returned by create_footprint_preview.
+     * @return applied when refreshed; error for an invalid/stale handle, wrong thread or host failure.
+     * @see KUA_EditorApi::ui_footprint_preview_refresh
+     * @see examples/c/footprint-preview/footprint_preview.c
+     */
+    [[nodiscard]] editor_result refresh_footprint_preview(window_handle preview) const noexcept
+    {
+        if (!m_api || !m_api->ui_footprint_preview_refresh || !preview)
+            return editor_result::error;
+
+        return m_api->ui_footprint_preview_refresh(preview.value()) == 1 ? editor_result::applied
+                                                                         : editor_result::error;
+    }
+
     /** @brief Read the current screen or board filename. @return UTF-8, possibly empty for an unsaved file. */
     [[nodiscard]] std::optional<std::string> path() const
     {
