@@ -199,7 +199,7 @@ def validate_cpp_sdk_source(source: str, root: Path) -> dict[str, int]:
     # window facade while still parsing the complete header with srcML.
     selection_class_start = source.find("class selection_subscription final")
     selection_class_end = (
-        source.find("\\n};", selection_class_start) + 3
+        source.find("\n};", selection_class_start) + 3
         if selection_class_start >= 0 else -1
     )
 
