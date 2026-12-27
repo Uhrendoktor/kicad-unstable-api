@@ -40,6 +40,8 @@ class KIFACE_PROXY final : public KIFACE
             return false;
         }
 
+        m_standalone = (control_bits & KFCTL_STANDALONE) != 0;
+
         if (kua::proxy_internal::smoke_logging_enabled())
             kua::proxy_internal::log_runtime_message(1, "Preserved original KIFACE OnKifaceStart succeeded.");
 
@@ -73,7 +75,7 @@ class KIFACE_PROXY final : public KIFACE
 
         wxWindow* window = m_original->CreateKiWindow(parent, class_id, kiway, control_bits);
         if (window)
-            kua::proxy_internal::notify_editor_window_created(window, class_id, m_program, kiway);
+            kua::proxy_internal::notify_editor_window_created(window, class_id, m_program, kiway, m_standalone);
         return window;
     }
 
@@ -150,6 +152,7 @@ class KIFACE_PROXY final : public KIFACE
   private:
     KIFACE* m_original{};
     PGM_BASE* m_program{};
+    bool m_standalone{};
 };
 
 namespace

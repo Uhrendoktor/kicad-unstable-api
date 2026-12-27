@@ -57,6 +57,33 @@ if(KUA_SMOKE_WITH_WX)
             ${KUA_KICAD_INCLUDE_DIRS})
     endif()
 
+    # The standalone cross-probe smoke client queries the already-running
+    # Eeschema API server before PCB Editor starts. Link against the same pinned
+    # KiCad build's KIAPI protobuf and KICOMMON API client implementation.
+    set(KUA_KICAD_BUILD_DIR "" CACHE PATH
+        "Build directory of the pinned KiCad source used by the real-editor smoke")
+    if(KUA_KICAD_BUILD_DIR)
+        set(KUA_KIAPI_INCLUDE_DIR "${KUA_KICAD_BUILD_DIR}/api/cpp")
+        set(KUA_KICOMMON_LIBRARY "${KUA_KICAD_BUILD_DIR}/common/libkicommon.so")
+        set(KUA_KIAPI_LIBRARY "${KUA_KICAD_BUILD_DIR}/api/libkiapi.so")
+        foreach(required_path IN ITEMS "${KUA_KIAPI_INCLUDE_DIR}" "${KUA_KICOMMON_LIBRARY}" "${KUA_KIAPI_LIBRARY}")
+            if(NOT EXISTS "${required_path}")
+                message(FATAL_ERROR "Missing pinned KiCad KIAPI smoke dependency: ${required_path}")
+            endif()
+        endforeach()
+
+        add_executable(kua_live_schematic_netlist_probe EXCLUDE_FROM_ALL
+            tests/native/live_schematic_netlist_probe.cpp)
+        target_include_directories(kua_live_schematic_netlist_probe SYSTEM PRIVATE
+            include "${KUA_KIAPI_INCLUDE_DIR}" ${KUA_KICAD_INCLUDE_DIRS})
+        target_compile_features(kua_live_schematic_netlist_probe PRIVATE cxx_std_20)
+        kua_apply_wx_build_config(kua_live_schematic_netlist_probe "${KUA_WX_BUILD_CONFIG}")
+        target_link_libraries(kua_live_schematic_netlist_probe PRIVATE
+            "${KUA_KICOMMON_LIBRARY}" "${KUA_KIAPI_LIBRARY}")
+        set_target_properties(kua_live_schematic_netlist_probe PROPERTIES
+            BUILD_RPATH "${KUA_KICAD_BUILD_DIR}/common;${KUA_KICAD_BUILD_DIR}/api")
+    endif()
+
     # The pinned KiCad headers are compiled as C++20 (for example
     # EDA_DRAW_FRAME uses std::ranges and std::set::contains).
     target_compile_features(kua_real_smoke_extension PRIVATE cxx_std_20)

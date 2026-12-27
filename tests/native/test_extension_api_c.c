@@ -49,6 +49,9 @@ _Static_assert(offsetof(KUA_NetClassProperties, diff_pair_via_gap_iu) == 9u * si
 _Static_assert(offsetof(KUA_EditorApi, ui_document_get_builtin_field_value) >
                    offsetof(KUA_EditorApi, ui_project_get_net_class_properties),
                "Built-in document fields must append after project net-class snapshots");
+_Static_assert(offsetof(KUA_EditorApi, ui_cross_probe_highlight_net) >
+                   offsetof(KUA_EditorApi, ui_schematic_read_symbol),
+               "Cross-probe highlight must append after schematic symbol snapshots");
 _Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1 && KUA_UI_DOCUMENT_FIELD_VALUE == 2 &&
                    KUA_UI_DOCUMENT_FIELD_FOOTPRINT == 3 && KUA_UI_DOCUMENT_FIELD_DATASHEET == 4 &&
                    KUA_UI_DOCUMENT_FIELD_DESCRIPTION == 5,
@@ -75,6 +78,13 @@ static int32_t test_document_get_item_bounds(uint64_t editor_frame, const char* 
     (void)right;
     (void)bottom;
     return 1;
+}
+
+static int32_t test_cross_probe_highlight_net(uint64_t editor_frame, const char* net_name)
+{
+    if (editor_frame != UINT64_C(0x1020304050607080) || !net_name)
+        return -1;
+    return strcmp(net_name, "KUA_XPROBE_NET") == 0 || net_name[0] == '\0' ? 1 : 0;
 }
 
 static int32_t test_builtin_field_value(uint64_t editor_frame, const char* document_uuid, const char* sheet_path,
@@ -221,6 +231,7 @@ int main(void)
     dispatch.post_to_gui = test_post_to_gui;
     editor_api.ui_document_get_item_bounds = test_document_get_item_bounds;
     editor_api.ui_document_get_builtin_field_value = test_builtin_field_value;
+    editor_api.ui_cross_probe_highlight_net = test_cross_probe_highlight_net;
     editor_api.ui_project_get_net_class_count = test_project_get_net_class_count;
     editor_api.ui_project_get_net_class_name = test_project_get_net_class_name;
     editor_api.ui_project_get_net_class_properties = test_project_get_net_class_properties;
@@ -337,6 +348,12 @@ int main(void)
             field_found != 77)
             return 12;
     }
+
+    if (host.editor->ui_cross_probe_highlight_net(editor.editor_window, "KUA_XPROBE_NET") != 1 ||
+        host.editor->ui_cross_probe_highlight_net(editor.editor_window, "") != 1 ||
+        host.editor->ui_cross_probe_highlight_net(0u, "KUA_XPROBE_NET") != -1 ||
+        host.editor->ui_cross_probe_highlight_net(editor.editor_window, NULL) != -1)
+        return 13;
 
     if (host.abi_version != KUA_EXTENSION_ABI_V1 || extension.abi_version != KUA_EXTENSION_ABI_V1)
         return 8;

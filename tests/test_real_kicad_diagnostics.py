@@ -143,6 +143,90 @@ class RealKiCadDiagnosticsTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
 
+
+
+    def _write_paired_cross_probe_evidence(self):
+        for editor, kind in (("eeschema", 1), ("pcbnew", 2)):
+            path = self.diagnostics_dir / f"{editor}-extension.log"
+            lines = path.read_text(encoding="utf-8").splitlines()
+            if editor == "pcbnew":
+                lines = [line for line in lines if not line.startswith("modal-properties-ready|")]
+                lines.append(
+                    "modal-properties-skipped|editor=2|reason=paired-cross-probe-pcb-foreground-conflict"
+                )
+            events = (
+                (
+                    "cross-probe-forward-highlight-dispatched",
+                    "cross-probe-reverse-highlight-observed",
+                    "cross-probe-forward-clear-dispatched",
+                )
+                if editor == "eeschema"
+                else (
+                    "cross-probe-forward-highlight-observed",
+                    "cross-probe-reverse-highlight-dispatched",
+                    "cross-probe-forward-clear-observed",
+                    "cross-probe-reverse-clear-dispatched",
+                )
+            )
+            for event in events:
+                lines.append(f"{event}|editor={kind}|result=1")
+            lines.append(
+                f"cross-probe-ready|editor={kind}|phase=2|selection_before=0|selection_after=0|"
+                "modified_before=0|modified_after=0|side_effects=1"
+            )
+            path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+        (self.diagnostics_dir / "cross-probe-netlist-preflight.log").write_text(
+            "cross-probe-schematic-net-ready|net=KUA_XPROBE_NET|nodes=2\n",
+            encoding="utf-8",
+        )
+        (self.diagnostics_dir / "cross-probe-connectivity-init-order.log").write_text(
+            "stage=after-eeschema-native-ui-ready-before-pcb-launch|exit_code=0|present=1\n",
+            encoding="utf-8",
+        )
+        (self.diagnostics_dir / "live-schematic-netlist-probe.log").write_text(
+            "live-api-netlist-probe|net=KUA_XPROBE_NET|present=1|item_count=2\n",
+            encoding="utf-8",
+        )
+
+    def test_accepts_paired_cross_probe_highlight_clear_and_preflight(self):
+        self._write_paired_cross_probe_evidence()
+        result = validate_diagnostics(self.diagnostics_dir, paired_cross_probe=True)
+        self.assertTrue(any("PASS eeschema bidirectional native net" in line for line in result))
+        self.assertTrue(any("PASS pcbnew bidirectional native net" in line for line in result))
+        self.assertTrue(any("live Eeschema KIAPI netlist probe" in line for line in result))
+
+    def test_rejects_paired_cross_probe_that_changes_selection(self):
+        self._write_paired_cross_probe_evidence()
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8").replace(
+            "selection_before=0|selection_after=0",
+            "selection_before=0|selection_after=1",
+        )
+        path.write_text(content, encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "changed selection/document-modified state"):
+            validate_diagnostics(self.diagnostics_dir, paired_cross_probe=True)
+
+    def test_rejects_paired_cross_probe_without_live_netlist_confirmation(self):
+        self._write_paired_cross_probe_evidence()
+        (self.diagnostics_dir / "live-schematic-netlist-probe.log").write_text(
+            "live-api-netlist-probe|net=KUA_XPROBE_NET|present=0|item_count=0\n",
+            encoding="utf-8",
+        )
+        with self.assertRaisesRegex(DiagnosticsValidationError, "did not confirm KUA_XPROBE_NET"):
+            validate_diagnostics(self.diagnostics_dir, paired_cross_probe=True)
+
+    def test_rejects_pcb_modal_skip_outside_paired_cross_probe(self):
+        path = self.diagnostics_dir / "pcbnew-extension.log"
+        content = path.read_text(encoding="utf-8")
+        modal = next(line for line in content.splitlines() if line.startswith("modal-properties-ready|"))
+        path.write_text(content.replace(
+            modal,
+            "modal-properties-skipped|editor=2|reason=paired-cross-probe-pcb-foreground-conflict",
+        ), encoding="utf-8")
+        with self.assertRaisesRegex(DiagnosticsValidationError, "skip is only permitted"):
+            validate_diagnostics(self.diagnostics_dir)
+
     def test_accepts_complete_eeschema_and_pcbnew_diagnostics(self) -> None:
         results = validate_diagnostics(self.diagnostics_dir)
         self.assertEqual(len(results), 8)

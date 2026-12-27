@@ -245,7 +245,9 @@ def _require_fields(
         )
 
 
-def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[str]:
+def _validate_editor(
+    editor: str, editor_kind: int, lines: list[str], *, allow_modal_skip: bool = False
+) -> list[str]:
     matching = _require_record(
         editor, lines, f"native-ui-ready|editor={editor_kind}|", "native UI readiness"
     )
@@ -301,53 +303,71 @@ def _validate_editor(editor: str, editor_kind: int, lines: list[str]) -> list[st
     )
     _require_fields(editor, "action descriptor", action_lines, ACTION_DESCRIPTOR_FIELDS)
 
-    modal_lines = _require_record(
-        editor,
-        lines,
-        f"modal-properties-ready|editor={editor_kind}|",
-        "real modal Properties dialog",
-    )
-    modal_line = modal_lines[-1]
-    modal_fields = _fields(modal_line)
-    missing_modal = [field for field in MODAL_PROPERTIES_FIELDS if field not in modal_fields]
-    if missing_modal:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties record lacks {', '.join(missing_modal)}"
-        )
+    modal_skip_prefix = f"modal-properties-skipped|editor={editor_kind}|"
+    modal_skip_lines = [line for line in lines if line.startswith(modal_skip_prefix)]
+    modal_ready_prefix = f"modal-properties-ready|editor={editor_kind}|"
+    modal_ready_lines = [line for line in lines if line.startswith(modal_ready_prefix)]
+    modal_skipped = False
 
-    modal_values = _key_values(modal_line)
-    try:
-        first_selection_count = int(modal_values["first_selection_count"])
-        page_added = int(modal_values["page_added"])
-        page_count_before = int(modal_values["page_count_before"])
-        page_count_after = int(modal_values["page_count_after"])
-        system_dclick_ms = int(modal_values["second_click_system_dclick_ms"])
-        system_dclick_x = int(modal_values["second_click_system_dclick_x"])
-        system_dclick_y = int(modal_values["second_click_system_dclick_y"])
-        callback_delta_ms = int(modal_values["second_click_callback_delta_ms"])
-    except (KeyError, ValueError) as error:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties record contains invalid selection or notebook counts"
-        ) from error
+    if modal_skip_lines:
+        if not allow_modal_skip or editor != "pcbnew" or editor_kind != 2:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties skip is only permitted for paired PCB cross-probe smoke"
+            )
+        if len(modal_skip_lines) != 1 or modal_ready_lines:
+            raise DiagnosticsValidationError(f"{editor} has conflicting modal Properties evidence")
+        modal_skip_values = _key_values(modal_skip_lines[-1])
+        if modal_skip_values.get("reason") != "paired-cross-probe-pcb-foreground-conflict":
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties skip lacks reason=paired-cross-probe-pcb-foreground-conflict"
+            )
+        modal_skipped = True
+    else:
+        modal_lines = _require_record(
+            editor, lines, modal_ready_prefix, "real modal Properties dialog"
+        )
+        modal_line = modal_lines[-1]
+        modal_fields = _fields(modal_line)
+        missing_modal = [field for field in MODAL_PROPERTIES_FIELDS if field not in modal_fields]
+        if missing_modal:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties record lacks {', '.join(missing_modal)}"
+            )
 
-    if first_selection_count != 1:
-        raise DiagnosticsValidationError(
-            f"{editor} first native click selected {first_selection_count} items; expected exactly one"
-        )
-    if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
-        raise DiagnosticsValidationError(
-            f"{editor} wx did not report a valid native double-click time/distance threshold"
-        )
-    if callback_delta_ms < 0 or callback_delta_ms > system_dclick_ms:
-        raise DiagnosticsValidationError(
-            f"{editor} second platform click callback arrived outside wx double-click time "
-            f"(delta={callback_delta_ms} ms, threshold={system_dclick_ms} ms)"
-        )
-    if page_added <= 0 or page_count_before < 2 or page_count_after != page_count_before + 1:
-        raise DiagnosticsValidationError(
-            f"{editor} modal Properties notebook page insertion was not observed "
-            f"(before={page_count_before}, added={page_added}, after={page_count_after})"
-        )
+    if not modal_skipped:
+        modal_values = _key_values(modal_line)
+        try:
+            first_selection_count = int(modal_values["first_selection_count"])
+            page_added = int(modal_values["page_added"])
+            page_count_before = int(modal_values["page_count_before"])
+            page_count_after = int(modal_values["page_count_after"])
+            system_dclick_ms = int(modal_values["second_click_system_dclick_ms"])
+            system_dclick_x = int(modal_values["second_click_system_dclick_x"])
+            system_dclick_y = int(modal_values["second_click_system_dclick_y"])
+            callback_delta_ms = int(modal_values["second_click_callback_delta_ms"])
+        except (KeyError, ValueError) as error:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties record contains invalid selection or notebook counts"
+            ) from error
+
+        if first_selection_count != 1:
+            raise DiagnosticsValidationError(
+                f"{editor} first native click selected {first_selection_count} items; expected exactly one"
+            )
+        if system_dclick_ms <= 0 or system_dclick_x < 0 or system_dclick_y < 0:
+            raise DiagnosticsValidationError(
+                f"{editor} wx did not report a valid native double-click time/distance threshold"
+            )
+        if callback_delta_ms < 0 or callback_delta_ms > system_dclick_ms:
+            raise DiagnosticsValidationError(
+                f"{editor} second platform click callback arrived outside wx double-click time "
+                f"(delta={callback_delta_ms} ms, threshold={system_dclick_ms} ms)"
+            )
+        if page_added <= 0 or page_count_before < 2 or page_count_after != page_count_before + 1:
+            raise DiagnosticsValidationError(
+                f"{editor} modal Properties notebook page insertion was not observed "
+                f"(before={page_count_before}, added={page_added}, after={page_count_after})"
+            )
 
     summary_lines = _require_record(
         editor,
@@ -486,18 +506,137 @@ def _validate_cpp_wx_shutdown(editor: str, lines: list[str]) -> str:
     return f"PASS {editor} C++ wxWidgets extension shutdown: {shutdown[-1]}"
 
 
+def _validate_cross_probe(editor: str, editor_kind: int, lines: list[str]) -> list[str]:
+    """Require bidirectional native net highlight/clear with no selection/document side effects."""
+    events = (
+        (
+            "cross-probe-forward-highlight-dispatched",
+            "cross-probe-reverse-highlight-observed",
+            "cross-probe-forward-clear-dispatched",
+        )
+        if editor == "eeschema"
+        else (
+            "cross-probe-forward-highlight-observed",
+            "cross-probe-reverse-highlight-dispatched",
+            "cross-probe-forward-clear-observed",
+            "cross-probe-reverse-clear-dispatched",
+        )
+    )
+    for event in events:
+        _require_record(
+            editor, lines, f"{event}|editor={editor_kind}|",
+            f"paired cross-probe stage {event}",
+        )
+
+    ready_lines = _require_record(
+        editor, lines, f"cross-probe-ready|editor={editor_kind}|",
+        "paired net highlight/clear completion",
+    )
+    values = _key_values(ready_lines[-1])
+    try:
+        selection_before = int(values["selection_before"])
+        selection_after = int(values["selection_after"])
+        modified_before = int(values["modified_before"])
+        modified_after = int(values["modified_after"])
+    except (KeyError, ValueError) as error:
+        raise DiagnosticsValidationError(
+            f"{editor} cross-probe completion record contains invalid selection/document state"
+        ) from error
+
+    if values.get("side_effects") != "1":
+        raise DiagnosticsValidationError(
+            f"{editor} cross-probe changed selection or document state: {ready_lines[-1]}"
+        )
+    if selection_before != selection_after or modified_before != modified_after:
+        raise DiagnosticsValidationError(
+            f"{editor} cross-probe changed selection/document-modified state: {ready_lines[-1]}"
+        )
+    return [f"PASS {editor} bidirectional native net highlight/clear: {ready_lines[-1]}"]
+
+
+def _validate_cross_probe_preflight(diagnostics_dir: Path) -> list[str]:
+    """Require connected fixture net and live Eeschema netlist response before PCB launch."""
+    preflight_path = diagnostics_dir / "cross-probe-netlist-preflight.log"
+    if not preflight_path.is_file():
+        raise DiagnosticsValidationError(f"Missing schematic connectivity preflight: {preflight_path}")
+    matching = [
+        line for line in preflight_path.read_text(errors="replace").splitlines()
+        if line.startswith("cross-probe-schematic-net-ready|")
+    ]
+    if not matching:
+        raise DiagnosticsValidationError("Schematic export netlist did not confirm KUA_XPROBE_NET.")
+    preflight = _key_values(matching[-1])
+    try:
+        nodes = int(preflight["nodes"])
+    except (KeyError, ValueError) as error:
+        raise DiagnosticsValidationError("Schematic netlist preflight has an invalid node count.") from error
+    if preflight.get("net") != "KUA_XPROBE_NET" or nodes < 2:
+        raise DiagnosticsValidationError(
+            f"Cross-probe fixture net must have at least two connected pins: {matching[-1]}"
+        )
+
+    order_path = diagnostics_dir / "cross-probe-connectivity-init-order.log"
+    if not order_path.is_file():
+        raise DiagnosticsValidationError(f"Missing cross-probe connectivity order evidence: {order_path}")
+    order_text = order_path.read_text(errors="replace")
+    if "stage=after-eeschema-native-ui-ready-before-pcb-launch" not in order_text:
+        raise DiagnosticsValidationError("Live netlist probe did not run between Eeschema and PCB startup.")
+    order_records = [line for line in order_text.splitlines() if line.startswith("stage=")]
+    if not order_records:
+        raise DiagnosticsValidationError(
+            f"Live Eeschema netlist probe emitted no connectivity-order record: {order_text}"
+        )
+    order_values = _key_values(order_records[-1])
+    if (
+        order_values.get("stage") != "after-eeschema-native-ui-ready-before-pcb-launch"
+        or order_values.get("exit_code") != "0"
+        or order_values.get("present") != "1"
+    ):
+        raise DiagnosticsValidationError(
+            f"Live Eeschema netlist probe failed to find KUA_XPROBE_NET: {order_text}"
+        )
+
+    probe_path = diagnostics_dir / "live-schematic-netlist-probe.log"
+    if not probe_path.is_file():
+        raise DiagnosticsValidationError(f"Missing live schematic netlist probe log: {probe_path}")
+    probe_text = probe_path.read_text(errors="replace")
+    if "live-api-netlist-probe|" not in probe_text or "net=KUA_XPROBE_NET|present=1" not in probe_text:
+        raise DiagnosticsValidationError(
+            f"Live KIAPI netlist response did not confirm KUA_XPROBE_NET: {probe_text}"
+        )
+    return [
+        f"PASS schematic fixture connectivity preflight: {matching[-1]}",
+        "PASS live Eeschema KIAPI netlist probe ran after Eeschema readiness and before PCB launch.",
+    ]
+
+
 def validate_diagnostics(
     diagnostics_dir: Path,
     require_cpp_wx_lifecycle: bool = False,
+    paired_cross_probe: bool = False,
 ) -> list[str]:
-    """Validate both primary editor logs and Eeschema's Symbol Editor player."""
+    """Validate primary editor diagnostics and, optionally, paired native net cross-probe."""
     results: list[str] = []
+    preflight_exists = (diagnostics_dir / "cross-probe-netlist-preflight.log").is_file()
+    if paired_cross_probe:
+        results.extend(_validate_cross_probe_preflight(diagnostics_dir))
+    elif preflight_exists:
+        raise DiagnosticsValidationError(
+            "Paired cross-probe evidence is present; rerun validation with paired_cross_probe=True."
+        )
     for editor, editor_kind in (("eeschema", 1), ("pcbnew", 2)):
         path = diagnostics_dir / f"{editor}-extension.log"
         if not path.is_file():
             raise DiagnosticsValidationError(f"Missing editor diagnostics: {path}")
         lines = path.read_text(errors="replace").splitlines()
-        results.extend(_validate_editor(editor, editor_kind, lines))
+        results.extend(
+            _validate_editor(
+                editor, editor_kind, lines,
+                allow_modal_skip=paired_cross_probe and editor == "pcbnew",
+            )
+        )
+        if paired_cross_probe:
+            results.extend(_validate_cross_probe(editor, editor_kind, lines))
         if require_cpp_wx_lifecycle:
             results.extend(_validate_cpp_wx_parent_lifecycle(editor, editor_kind, lines))
             results.append(_validate_cpp_wx_shutdown_fallback_probe(editor, editor_kind, lines))
@@ -517,12 +656,18 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Require the live C++ wxWidgets example's panel, button, parent-destroy and shutdown diagnostics.",
     )
+    parser.add_argument(
+        "--paired-cross-probe",
+        action="store_true",
+        help="Require live schematic netlist preflight and bidirectional net highlight/clear evidence.",
+    )
     args = parser.parse_args(argv)
 
     try:
         for message in validate_diagnostics(
             args.diagnostics_dir,
             require_cpp_wx_lifecycle=args.require_cpp_wx_lifecycle,
+            paired_cross_probe=args.paired_cross_probe,
         ):
             print(message)
     except (OSError, DiagnosticsValidationError) as error:
