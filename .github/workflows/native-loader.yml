@@ -14,6 +14,13 @@ on:
         required: false
         default: false
         type: boolean
+      native_preview_overlay:
+        description: >-
+          Build the pinned KiCad Eeschema and PCBNew KIFACEs with KUA's optional native
+          preview source overlay, then require all four native factories in live smoke.
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -104,14 +111,16 @@ jobs:
   real-kicad-linux:
     if: >-
       (github.event_name == 'push' && startsWith(github.event.head_commit.message, '[full-editor-validation]')) ||
-      (github.event_name == 'workflow_dispatch' && inputs.full_editor_validation) ||
+      (github.event_name == 'workflow_dispatch' && (inputs.full_editor_validation || inputs.native_preview_overlay)) ||
       (github.event_name == 'pull_request' &&
-       contains(github.event.pull_request.labels.*.name, 'full-editor-validation'))
+       (contains(github.event.pull_request.labels.*.name, 'full-editor-validation') ||
+        contains(github.event.pull_request.labels.*.name, 'native-preview-overlay')))
     name: Exact-source KiCad nightly runtime and live-editor smoke
     runs-on: ubuntu-24.04
     container: ubuntu:26.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
+      KUA_NATIVE_PREVIEW_OVERLAY: ${{ (github.event_name == 'push' && contains(github.event.head_commit.message, '[native-preview-overlay]')) || (github.event_name == 'workflow_dispatch' && inputs.native_preview_overlay) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'native-preview-overlay')) }}
       KICAD_SOURCE_SHA: 984d9ebb915cfca766b15527c391174a8afaab23
       KICAD_NIGHTLY_PACKAGE_VERSION: 202612241626+984d9ebb91~194~ubuntu26.04.1
     steps:
@@ -343,6 +352,55 @@ jobs:
           printf 'PCB Editor runtime: %s\n' "$pcbnew_bin"
           printf 'Pinned GAL library: %s\n' "$gal_lib"
 
+      - name: Preserve stock Eeschema and PCBNew KIFACEs for final restoration
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/kua-stock-kifaces"
+          cp "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface" "$RUNNER_TEMP/kua-stock-kifaces/_eeschema.kiface"
+          cp "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface" "$RUNNER_TEMP/kua-stock-kifaces/_pcbnew.kiface"
+          echo "KUA_STOCK_KIFACE_DIR=$RUNNER_TEMP/kua-stock-kifaces" >> "$GITHUB_ENV"
+
+      - name: Build source-injected native preview KIFACEs
+        if: env.KUA_NATIVE_PREVIEW_OVERLAY == 'true'
+        timeout-minutes: 95
+        run: |
+          set -eu
+          cmake -S .cache/kicad-source -B .cache/kicad-build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+            -DKICAD_USE_CMAKE_FINDPROTOBUF=ON \
+            -DKICAD_USE_PCH=OFF \
+            -DKICAD_SCRIPTING_WXPYTHON=OFF \
+            -DKICAD_BUILD_QA_TESTS=OFF \
+            -DKICAD_BUILD_I18N=OFF \
+            -DCMAKE_PROJECT_INCLUDE="$GITHUB_WORKSPACE/cmake/kicad-native-preview-inject.cmake"
+          cmake --build .cache/kicad-build --target eeschema_kiface pcbnew_kiface --parallel 2
+
+          eeschema_module="$(find .cache/kicad-build -type f \\( -name '_eeschema.so' -o -name '_eeschema.kiface' \\) -print -quit)"
+          pcbnew_module="$(find .cache/kicad-build -type f \\( -name '_pcbnew.so' -o -name '_pcbnew.kiface' \\) -print -quit)"
+          test -n "$eeschema_module"
+          test -n "$pcbnew_module"
+
+          nm -D --defined-only "$eeschema_module" | grep -q 'KUA_GetNativePreviewBridgeV1'
+          nm -D --defined-only "$pcbnew_module" | grep -q 'KUA_GetNativePreviewBridgeV1'
+          echo "Verified the two owner-KIFACE native preview bridge exports."
+
+          build_lib_dirs="$(find .cache/kicad-build -type f -name '*.so*' -printf '%h\\n' | sort -u | paste -sd:)"
+          export LD_LIBRARY_PATH="$build_lib_dirs:$KUA_GAL_LIBRARY_DIR:${LD_LIBRARY_PATH:-}"
+          for module in "$eeschema_module" "$pcbnew_module"; do
+            unresolved="$(ldd "$module" | grep 'not found' || true)"
+            if [ -n "$unresolved" ]; then
+              echo "::error::Injected KIFACE dependencies are unresolved:"
+              printf '%s\\n' "$unresolved"
+              exit 1
+            fi
+          done
+
+          cp "$eeschema_module" "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface"
+          cp "$pcbnew_module" "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface"
+          echo "KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+          echo "Installed source-injected Eeschema and PCBNew modules for live smoke."
+
       - name: Verify original KIFACE wxWidgets imports against the packaged runtime
         run: |
           set -eu
@@ -517,6 +575,8 @@ jobs:
       - name: Run real Eeschema and PCB Editor GAL smoke with graceful KIFACE shutdown
         env:
           KUA_SMOKE_LD_DEBUG: "1"
+          KUA_SMOKE_REQUIRE_NATIVE_PREVIEWS: ${{ env.KUA_NATIVE_PREVIEW_OVERLAY == 'true' && '1' || '0' }}
+          LD_LIBRARY_PATH: ${{ env.KUA_NATIVE_PREVIEW_LD_LIBRARY_PATH || env.LD_LIBRARY_PATH }}
         run: |
           xvfb-run -a -s "-screen 0 1920x1080x24" "$RUNNER_TEMP/kua-venv/bin/python" tools/smoke_real_kicad.py \
             --eeschema-install-dir "$KUA_EESCHEMA_INSTALL_DIR" \
@@ -534,6 +594,18 @@ jobs:
             --timeout 180 \
             --graceful-exit \
             --shutdown-timeout 45
+
+      - name: Restore stock KiCad KIFACEs
+        if: always() && env.KUA_STOCK_KIFACE_DIR != ''
+        run: |
+          set -eu
+          if [ -f "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface" ]; then
+            cp "$KUA_STOCK_KIFACE_DIR/_eeschema.kiface" "$KUA_EESCHEMA_INSTALL_DIR/_eeschema.kiface"
+          fi
+          if [ -f "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface" ]; then
+            cp "$KUA_STOCK_KIFACE_DIR/_pcbnew.kiface" "$KUA_PCBNEW_INSTALL_DIR/_pcbnew.kiface"
+          fi
+          echo "Restored stock nightly KIFACEs."
 
       - name: Validate native editor diagnostics and graceful KIFACE shutdown
         run: $RUNNER_TEMP/kua-venv/bin/python tools/validate_real_kicad_diagnostics.py build/real-kicad-diagnostics --require-cpp-wx-lifecycle

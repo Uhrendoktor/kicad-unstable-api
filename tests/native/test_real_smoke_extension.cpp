@@ -657,25 +657,26 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         windows.panel && windows.panel_destroyed > 0 && windows.notebook && windows.page_added > 0 &&
         windows.page_count == 1 && windows.class_read > 0 &&
         std::string(windows.class_name).find("wxNotebook") != std::string::npos && windows.native_controls_ok &&
-        windows.sizer_replacement_ok && windows.sizer_owner_destroyed_ok && windows.sizer_ownership_ok &&
-        aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 && aui.pane_detached > 0 &&
-        aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok && menus.shutdown_detached_item > 0 &&
-        menus.menu_binding != 0 && menus.menu_dispatch_ok && menus.menu_unbound > 0 && menus.menu_lifetime_ok &&
-        canvas_input.input_ops_ok && (!properties.property_grid || properties.property_result > 0) &&
-        modal.item_found && modal.observer_registered && modal.first_click_selection_count == 1 &&
-        modal.first_click_contains_target && modal.first_click_target_selected && modal.second_click_timer_started &&
-        modal.second_click_callback_entered && modal.second_click_canvas_available &&
-        modal.second_click_mouse_click_sent && modal.second_click_event_filter_seen &&
-        modal.second_click_event_object_is_gl_child && modal.second_click_event_position_matched &&
-        modal.second_click_parent_monitor_registered && modal.second_click_parent_event_seen &&
-        modal.second_click_parent_event_is_gl_child && modal.second_click_parent_event_position_matched &&
-        modal.second_click_parent_monitor_removed && modal.dialog_seen && modal.dialog_class_matched &&
-        modal.top_level_dialog_found && modal.notebook_found && modal.notebook_identity_matched &&
-        modal.close_timer_started && modal.close_quasi_modal_observed && modal.close_end_dialog_shim_called &&
-        modal.page_added > 0 && modal.page_count_after == modal.page_count_before + 1 &&
-        modal.page_selection == modal.page_count_before && modal.page_label_matched && modal.restored_selection > 0 &&
-        modal.dialog_destroyed && !modal.watchdog_fired && modal.dialog_stale == -1 && modal.notebook_stale == -1 &&
-        modal.page_stale == -1 && modal.observer_removed > 0 && modal.fixture_selection_preserved;
+        windows.native_previews_ok && windows.sizer_replacement_ok && windows.sizer_owner_destroyed_ok &&
+        windows.sizer_ownership_ok && aui.aui_owner_lifetime_ok && aui.pane_added > 0 && aui.aui_updated > 0 &&
+        aui.pane_detached > 0 && aui.aui_ops_ok && menus.menu_attached > 0 && menus.menu_ops_ok &&
+        menus.shutdown_detached_item > 0 && menus.menu_binding != 0 && menus.menu_dispatch_ok &&
+        menus.menu_unbound > 0 && menus.menu_lifetime_ok && canvas_input.input_ops_ok &&
+        (!properties.property_grid || properties.property_result > 0) && modal.item_found &&
+        modal.observer_registered && modal.first_click_selection_count == 1 && modal.first_click_contains_target &&
+        modal.first_click_target_selected && modal.second_click_timer_started && modal.second_click_callback_entered &&
+        modal.second_click_canvas_available && modal.second_click_mouse_click_sent &&
+        modal.second_click_event_filter_seen && modal.second_click_event_object_is_gl_child &&
+        modal.second_click_event_position_matched && modal.second_click_parent_monitor_registered &&
+        modal.second_click_parent_event_seen && modal.second_click_parent_event_is_gl_child &&
+        modal.second_click_parent_event_position_matched && modal.second_click_parent_monitor_removed &&
+        modal.dialog_seen && modal.dialog_class_matched && modal.top_level_dialog_found && modal.notebook_found &&
+        modal.notebook_identity_matched && modal.close_timer_started && modal.close_quasi_modal_observed &&
+        modal.close_end_dialog_shim_called && modal.page_added > 0 &&
+        modal.page_count_after == modal.page_count_before + 1 && modal.page_selection == modal.page_count_before &&
+        modal.page_label_matched && modal.restored_selection > 0 && modal.dialog_destroyed && !modal.watchdog_fired &&
+        modal.dialog_stale == -1 && modal.notebook_stale == -1 && modal.page_stale == -1 &&
+        modal.observer_removed > 0 && modal.fixture_selection_preserved;
 
     std::snprintf(
         ui_details, sizeof(ui_details),
@@ -689,7 +690,7 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         "destroy_event_valid=%d|destroy_event_stale=%d|observer=%d|show_events=%d|"
         "hide_events=%d|destroy_events=%d|panel=%d|panel_destroyed=%d|page=%d|count=%d|"
         "notebook_ops=%d|class=%d|controls=%d|text=%d|checkbox=%d|choice=%d|"
-        "window_ops=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|"
+        "window_ops=%d|native_previews=%d|sizer_replace=%d|sizer_destroy=%d|sizer_ownership=%d|aui=%d|"
         "aui_owner_lifetime=%d|pane=%d|update=%d|aui_enumeration=%d|pane_count=%d|"
         "enumerated_panes=%d|aui_floating=%d|aui_pane_serialization=%d|"
         "aui_pane_maximize=%d|aui_pane_invalids=%d|detach=%d|menu=%d|aui_ops=%d|"
@@ -745,35 +746,36 @@ void run_window_smoke_now(const KUA_EditorContext* context)
         state.window_shown_events, state.window_hidden_events, state.window_destroying_events, windows.panel ? 1 : 0,
         windows.panel_destroyed, windows.page_added, windows.page_count, windows.notebook_ops_ok, windows.class_read,
         windows.native_controls_ok, windows.text_control_ok, windows.check_box_ok, windows.choice_control_ok,
-        windows.common_window_ops_ok, windows.sizer_replacement_ok, windows.sizer_owner_destroyed_ok,
-        windows.sizer_ownership_ok, aui.manager ? 1 : 0, aui.aui_owner_lifetime_ok, aui.pane_added, aui.aui_updated,
-        aui.aui_enumeration_ok, aui.pane_count, aui.enumerated_panes, aui.aui_floating_ok,
-        aui.pane_serialization_ok ? 1 : 0, aui.pane_maximize_ok ? 1 : 0, aui.pane_advanced_invalids_ok ? 1 : 0,
-        aui.pane_detached, menus.menu_attached, aui.aui_ops_ok, menus.menu_ops_ok, menus.menu_replace_ops_ok,
-        menus.menu_replace_invalids_ok && menus.menu_replace_cleanup_ok, menus.menu_owner_destroy_ok,
-        menus.menu_lifetime_ok, menus.menu_binding != 0 ? 1 : 0, menus.menu_dispatch_ok, menus.menu_callback_count,
-        menus.menu_unbound, properties.property_result, properties.property_typed_result > 0 ? 1 : 0,
-        properties.property_attributes_result > 0 ? 1 : 0, properties.property_categories_result > 0 ? 1 : 0,
-        properties.property_grid_events_result > 0 ? 1 : 0, properties.property_grid_changing_result,
-        properties.property_grid_event_bind_valid, properties.property_grid_native_grid_found,
-        properties.property_grid_event_target_found, properties.property_grid_event_property_found,
-        properties.property_grid_event_process_result, properties.property_grid_event_callback_count_delta,
-        properties.property_grid_event_callback_grid_match, properties.property_grid_event_callback_kind_match,
-        properties.property_grid_event_callback_property_match, properties.property_grid_event_unbound,
-        properties.property_grid_event_callbacks_stopped, properties.property_grid_panel_observer,
-        properties.property_grid_owner_binding, state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0,
-        modal.item_found && modal.dialog_seen ? 1 : 0, modal.first_click_selection_count,
-        modal.first_click_contains_target ? 1 : 0, modal.first_click_target_selected ? 1 : 0, modal.dialog_seen ? 1 : 0,
-        modal.top_level_dialog_found ? 1 : 0, modal.notebook_found ? 1 : 0, modal.notebook_identity_matched ? 1 : 0,
-        modal.second_click_timer_started ? 1 : 0, modal.second_click_callback_entered ? 1 : 0,
-        modal.second_click_canvas_available ? 1 : 0, modal.second_click_mouse_click_sent ? 1 : 0,
-        modal.second_click_mouse_down_seen ? 1 : 0, modal.second_click_mouse_up_seen ? 1 : 0,
-        modal.second_click_event_filter_seen ? 1 : 0, modal.second_click_event_object_is_gl_child ? 1 : 0,
-        modal.second_click_event_position_matched ? 1 : 0, modal.second_click_parent_monitor_registered ? 1 : 0,
-        modal.second_click_parent_event_seen ? 1 : 0, modal.second_click_parent_event_is_gl_child ? 1 : 0,
-        modal.second_click_parent_event_position_matched ? 1 : 0, modal.second_click_parent_monitor_removed ? 1 : 0,
-        modal.second_click_event_filter_id, modal.second_click_event_filter_x, modal.second_click_event_filter_y,
-        modal.second_click_system_dclick_ms, modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
+        windows.common_window_ops_ok, windows.native_previews_ok, windows.sizer_replacement_ok,
+        windows.sizer_owner_destroyed_ok, windows.sizer_ownership_ok, aui.manager ? 1 : 0, aui.aui_owner_lifetime_ok,
+        aui.pane_added, aui.aui_updated, aui.aui_enumeration_ok, aui.pane_count, aui.enumerated_panes,
+        aui.aui_floating_ok, aui.pane_serialization_ok ? 1 : 0, aui.pane_maximize_ok ? 1 : 0,
+        aui.pane_advanced_invalids_ok ? 1 : 0, aui.pane_detached, menus.menu_attached, aui.aui_ops_ok,
+        menus.menu_ops_ok, menus.menu_replace_ops_ok, menus.menu_replace_invalids_ok && menus.menu_replace_cleanup_ok,
+        menus.menu_owner_destroy_ok, menus.menu_lifetime_ok, menus.menu_binding != 0 ? 1 : 0, menus.menu_dispatch_ok,
+        menus.menu_callback_count, menus.menu_unbound, properties.property_result,
+        properties.property_typed_result > 0 ? 1 : 0, properties.property_attributes_result > 0 ? 1 : 0,
+        properties.property_categories_result > 0 ? 1 : 0, properties.property_grid_events_result > 0 ? 1 : 0,
+        properties.property_grid_changing_result, properties.property_grid_event_bind_valid,
+        properties.property_grid_native_grid_found, properties.property_grid_event_target_found,
+        properties.property_grid_event_property_found, properties.property_grid_event_process_result,
+        properties.property_grid_event_callback_count_delta, properties.property_grid_event_callback_grid_match,
+        properties.property_grid_event_callback_kind_match, properties.property_grid_event_callback_property_match,
+        properties.property_grid_event_unbound, properties.property_grid_event_callbacks_stopped,
+        properties.property_grid_panel_observer, properties.property_grid_owner_binding,
+        state.property_grid_event_owner_cleanup_binding != 0 ? 1 : 0, modal.item_found && modal.dialog_seen ? 1 : 0,
+        modal.first_click_selection_count, modal.first_click_contains_target ? 1 : 0,
+        modal.first_click_target_selected ? 1 : 0, modal.dialog_seen ? 1 : 0, modal.top_level_dialog_found ? 1 : 0,
+        modal.notebook_found ? 1 : 0, modal.notebook_identity_matched ? 1 : 0, modal.second_click_timer_started ? 1 : 0,
+        modal.second_click_callback_entered ? 1 : 0, modal.second_click_canvas_available ? 1 : 0,
+        modal.second_click_mouse_click_sent ? 1 : 0, modal.second_click_mouse_down_seen ? 1 : 0,
+        modal.second_click_mouse_up_seen ? 1 : 0, modal.second_click_event_filter_seen ? 1 : 0,
+        modal.second_click_event_object_is_gl_child ? 1 : 0, modal.second_click_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_registered ? 1 : 0, modal.second_click_parent_event_seen ? 1 : 0,
+        modal.second_click_parent_event_is_gl_child ? 1 : 0, modal.second_click_parent_event_position_matched ? 1 : 0,
+        modal.second_click_parent_monitor_removed ? 1 : 0, modal.second_click_event_filter_id,
+        modal.second_click_event_filter_x, modal.second_click_event_filter_y, modal.second_click_system_dclick_ms,
+        modal.second_click_system_dclick_x, modal.second_click_system_dclick_y,
         static_cast<long long>(modal.second_click_callback_delta_ms), modal.close_timer_started ? 1 : 0,
         modal.close_quasi_modal_observed ? 1 : 0, modal.close_end_dialog_shim_called ? 1 : 0, modal.page_added,
         modal.page_count_after, modal.page_selection == modal.page_count_before ? 1 : 0,

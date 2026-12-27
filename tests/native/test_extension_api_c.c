@@ -57,6 +57,16 @@ _Static_assert(KUA_UI_DOCUMENT_FIELD_REFERENCE == 1 && KUA_UI_DOCUMENT_FIELD_VAL
 _Static_assert(offsetof(KUA_GraphicsApi, ui_canvas_query_unique_item_candidate) >
                    offsetof(KUA_GraphicsApi, ui_canvas_input_unsubscribe),
                "Canvas candidate lookup must be appended to the graphics capability");
+_Static_assert(offsetof(KUA_HostApi, previews) > offsetof(KUA_HostApi, graphics),
+               "Preview capability pointer must append to the root host descriptor");
+_Static_assert(offsetof(KUA_PreviewApi, ui_preview_destroy) > offsetof(KUA_PreviewApi, ui_preview_set_viewport),
+               "Preview destroy must follow common viewport operations");
+_Static_assert(sizeof(KUA_PreviewOptions) == 2u * sizeof(uint32_t), "Preview options must use fixed-width fields");
+_Static_assert(offsetof(KUA_PreviewViewport, center_x_iu) ==
+                   ((sizeof(uint32_t) + _Alignof(double) - 1u) / _Alignof(double)) * _Alignof(double),
+               "Viewport camera values must follow struct_size at natural double alignment");
+_Static_assert(offsetof(KUA_PreviewViewport, scale) > offsetof(KUA_PreviewViewport, center_y_iu),
+               "Viewport scale must follow the copied camera center");
 _Static_assert(offsetof(KUA_PropertiesApi, ui_property_grid_set_read_only) >
                    offsetof(KUA_PropertiesApi, ui_property_grid_bind_changing_event),
                "PropertyGrid read-only operation must append to the Properties capability");
@@ -126,6 +136,64 @@ static int32_t test_canvas_query_unique_item_candidate(
     (void)candidate_count;
     return 1;
 }
+
+static int32_t test_preview_create(uint64_t editor_frame, uint64_t parent, uint32_t kind,
+                                   const KUA_PreviewOptions* options, uint64_t* preview, uint64_t* window)
+{
+    if (editor_frame != 7u || parent != 8u || !options || options->struct_size != sizeof(*options) ||
+        options->flags != 0u || !preview || !window || kind < KUA_PREVIEW_SYMBOL || kind > KUA_PREVIEW_PCB_LAYOUT)
+        return -1;
+    *preview = UINT64_C(0x12345678);
+    *window = UINT64_C(0x12345679);
+    return 1;
+}
+
+static int32_t test_preview_load_symbol(uint64_t preview, const char* library, const char* symbol, int32_t unit,
+                                        uint32_t body_style)
+{
+    return preview == UINT64_C(0x12345678) && library && symbol && unit == 1 &&
+                   body_style == KUA_PREVIEW_SYMBOL_BODY_NORMAL
+               ? 1
+               : -1;
+}
+
+static int32_t test_preview_load_schematic(uint64_t preview, const char* project, const char* schematic)
+{
+    return preview == UINT64_C(0x12345678) && project && schematic ? 1 : -1;
+}
+
+static int32_t test_preview_load_footprint(uint64_t preview, const char* library, const char* footprint)
+{
+    return preview == UINT64_C(0x12345678) && library && footprint ? 1 : -1;
+}
+
+static int32_t test_preview_load_pcb_layout(uint64_t preview, const char* project, const char* board)
+{
+    return preview == UINT64_C(0x12345678) && project && board ? 1 : -1;
+}
+
+static int32_t test_preview_fit(uint64_t preview) { return preview == UINT64_C(0x12345678) ? 1 : -1; }
+static int32_t test_preview_refresh(uint64_t preview) { return preview == UINT64_C(0x12345678) ? 1 : -1; }
+
+static int32_t test_preview_get_viewport(uint64_t preview, KUA_PreviewViewport* viewport)
+{
+    if (preview != UINT64_C(0x12345678) || !viewport || viewport->struct_size != sizeof(*viewport))
+        return -1;
+    viewport->center_x_iu = 125.0;
+    viewport->center_y_iu = -250.0;
+    viewport->scale = 0.5;
+    return 1;
+}
+
+static int32_t test_preview_set_viewport(uint64_t preview, const KUA_PreviewViewport* viewport)
+{
+    return preview == UINT64_C(0x12345678) && viewport && viewport->struct_size == sizeof(*viewport) &&
+                   viewport->scale > 0.0
+               ? 1
+               : -1;
+}
+
+static int32_t test_preview_destroy(uint64_t preview) { return preview == UINT64_C(0x12345678) ? 1 : -1; }
 
 static int32_t test_project_get_net_class_count(uint64_t editor_frame) { return editor_frame != 0 ? 2 : -1; }
 
@@ -213,6 +281,7 @@ int main(void)
     KUA_DispatchApi dispatch = {0};
     KUA_EditorApi editor_api = {0};
     KUA_GraphicsApi graphics_api = {0};
+    KUA_PreviewApi previews_api = {0};
     KUA_HostApi host = {0};
     KUA_EditorContext editor = {0};
     KUA_ExtensionApi extension = {0};
@@ -224,6 +293,16 @@ int main(void)
     editor_api.ui_project_get_net_class_count = test_project_get_net_class_count;
     editor_api.ui_project_get_net_class_name = test_project_get_net_class_name;
     editor_api.ui_project_get_net_class_properties = test_project_get_net_class_properties;
+    previews_api.ui_preview_create = test_preview_create;
+    previews_api.ui_preview_load_symbol = test_preview_load_symbol;
+    previews_api.ui_preview_load_schematic = test_preview_load_schematic;
+    previews_api.ui_preview_load_footprint = test_preview_load_footprint;
+    previews_api.ui_preview_load_pcb_layout = test_preview_load_pcb_layout;
+    previews_api.ui_preview_fit = test_preview_fit;
+    previews_api.ui_preview_refresh = test_preview_refresh;
+    previews_api.ui_preview_get_viewport = test_preview_get_viewport;
+    previews_api.ui_preview_set_viewport = test_preview_set_viewport;
+    previews_api.ui_preview_destroy = test_preview_destroy;
     graphics_api.ui_canvas_query_unique_item_candidate = test_canvas_query_unique_item_candidate;
 
     host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -233,6 +312,7 @@ int main(void)
     host.dispatch = &dispatch;
     host.editor = &editor_api;
     host.graphics = &graphics_api;
+    host.previews = &previews_api;
 
     editor.editor_kind = KUA_EDITOR_SCHEMATIC;
     editor.editor_window = UINT64_C(0x1020304050607080);
@@ -260,7 +340,7 @@ int main(void)
 
     if (host.editor != &editor_api || host.editor->ui_document_get_item_bounds == NULL ||
         host.editor->ui_document_get_builtin_field_value == NULL || host.graphics != &graphics_api ||
-        host.graphics->ui_canvas_query_unique_item_candidate == NULL)
+        host.graphics->ui_canvas_query_unique_item_candidate == NULL || host.previews != &previews_api)
         return 4;
     if (host.windows != NULL)
         return 5; /* NULL means the optional capability is unavailable. */
@@ -340,6 +420,23 @@ int main(void)
 
     if (host.abi_version != KUA_EXTENSION_ABI_V1 || extension.abi_version != KUA_EXTENSION_ABI_V1)
         return 8;
+    {
+        KUA_PreviewOptions options = {sizeof(KUA_PreviewOptions), 0u};
+        KUA_PreviewViewport viewport = {sizeof(KUA_PreviewViewport), 0.0, 0.0, 1.0};
+        uint64_t preview = 0, window = 0;
+        if (host.previews->ui_preview_create(7u, 8u, KUA_PREVIEW_FOOTPRINT, &options, &preview, &window) != 1 ||
+            preview != UINT64_C(0x12345678) || window != UINT64_C(0x12345679) ||
+            host.previews->ui_preview_load_symbol(preview, "Device", "R", 1, KUA_PREVIEW_SYMBOL_BODY_NORMAL) != 1 ||
+            host.previews->ui_preview_load_schematic(preview, "project.kicad_pro", "root.kicad_sch") != 1 ||
+            host.previews->ui_preview_load_footprint(preview, "Resistor_SMD", "R_0603_1608Metric") != 1 ||
+            host.previews->ui_preview_load_pcb_layout(preview, "project.kicad_pro", "layout.kicad_pcb") != 1 ||
+            host.previews->ui_preview_fit(preview) != 1 || host.previews->ui_preview_refresh(preview) != 1 ||
+            host.previews->ui_preview_get_viewport(preview, &viewport) != 1 || viewport.center_x_iu != 125.0 ||
+            viewport.center_y_iu != -250.0 || viewport.scale != 0.5 ||
+            host.previews->ui_preview_set_viewport(preview, &viewport) != 1 ||
+            host.previews->ui_preview_destroy(preview) != 1)
+            return 13;
+    }
 
     (void)test_gui_callback;
     (void)g_post_called;
