@@ -473,7 +473,7 @@ jobs:
             -DKUA_KICAD_INCLUDE_DIRS="${KUA_KICAD_INCLUDE_DIRS}"
           cmake --build build/smoke-extension --target \
             kua_real_smoke_extension kua_c_capability_example kua_cpp_wxwidgets_example \
-            kua_cpp_sdk_test kua_extension_api_c_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test \
+            kua_cpp_selection_subscription_example kua_cpp_sdk_test kua_extension_api_c_test kua_plugin_macro_c_test kua_plugin_macro_cpp_test \
             kua_callback_guard_test kua_kiface_adapter_test kua_module_loader_test --parallel
           ctest --test-dir build/smoke-extension -C Release --output-on-failure
           python3 -m venv "$RUNNER_TEMP/kua-venv"
@@ -524,6 +524,7 @@ jobs:
             --proxy-dir build/real-kicad \
             --smoke-extension build/smoke-extension/kua_real_smoke_extension.so \
             --cpp-wx-example-extension build/smoke-extension/examples/cpp/native/extensions/kua_cpp_wxwidgets_example.so \
+            --cpp-selection-subscription-example-extension build/smoke-extension/examples/cpp/selection-subscription/native/extensions/kua_cpp_selection_subscription_example.so \
             --eeschema "$KUA_EESCHEMA_BIN" \
             --pcbnew "$KUA_PCBNEW_BIN" \
             --sheet-path-control-fixture "$GITHUB_WORKSPACE/.cache/kicad-source/qa/data/eeschema/issue10926_1.kicad_sch" \
@@ -596,7 +597,8 @@ jobs:
         run: |
           dpkg-query -W -f='${Package}=${Version}\n' kicad-nightly || true
           ls -lh build/real-kicad/_eeschema.kiface build/real-kicad/_pcbnew.kiface \
-            build/smoke-extension/kua_real_smoke_extension.so 2>/dev/null || true
+            build/smoke-extension/kua_real_smoke_extension.so \
+            build/smoke-extension/examples/cpp/selection-subscription/native/extensions/kua_cpp_selection_subscription_example.so 2>/dev/null || true
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -606,6 +608,7 @@ jobs:
             build/real-kicad/_eeschema.kiface
             build/real-kicad/_pcbnew.kiface
             build/smoke-extension/kua_real_smoke_extension.so
+            build/smoke-extension/examples/cpp/selection-subscription/native/extensions/kua_cpp_selection_subscription_example.so
             build/real-kicad-diagnostics/
           if-no-files-found: warn
           retention-days: 7

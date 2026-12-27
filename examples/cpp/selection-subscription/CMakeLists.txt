@@ -1,0 +1,1 @@
+kua_add_extension(kua_cpp_selection_subscription_example STAGE WX SOURCES ../selection_subscription_extension.cpp)

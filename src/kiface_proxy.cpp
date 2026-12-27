@@ -42,6 +42,7 @@
 #include <eda_draw_frame.h>
 #include <wx/app.h>
 #include <wx/thread.h>
+#include <wx/timer.h>
 #include <wx/weakref.h>
 #include <wx/dialog.h>
 #include <wx/frame.h>
@@ -210,6 +211,63 @@ bool g_window_event_filter_installed = false;
 bool on_gui_thread();
 void forget_ui_handles_for_frame(void* frame);
 void clear_selection_observers_for_frame(wxWindow* frame);
+bool pause_selection_observers_for_frame(wxWindow* frame);
+void resume_selection_observers_for_frame(wxWindow* frame);
+
+class KuaSelectionObserverResumeTimer final : public wxTimer,
+                                              public std::enable_shared_from_this<KuaSelectionObserverResumeTimer>
+{
+  public:
+    void arm(wxWindow* frame)
+    {
+        m_frame = frame;
+        Stop();
+        StartOnce(250);
+    }
+
+    void Notify() override
+    {
+        const std::shared_ptr<KuaSelectionObserverResumeTimer> keep_alive = shared_from_this();
+        wxWindow* live_frame = m_frame.get();
+        if (!live_frame || live_frame->IsBeingDeleted() || !g_gui_callbacks_enabled.load(std::memory_order_acquire)) {
+            Stop();
+            return;
+        }
+
+        // Wait until Close() and any vetoing handlers have settled. Accepted
+        // Destroy() requests are visible through the weak/deleting checks.
+        resume_selection_observers_for_frame(live_frame);
+        Stop();
+    }
+
+  private:
+    wxWeakRef<wxWindow> m_frame;
+};
+
+std::unordered_map<wxWindow*, std::shared_ptr<KuaSelectionObserverResumeTimer>> g_selection_resume_timers;
+
+void schedule_selection_observer_resume(wxWindow* frame)
+{
+    if (!frame || !wxTheApp)
+        return;
+
+    auto& timer = g_selection_resume_timers[frame];
+    if (!timer)
+        timer = std::make_shared<KuaSelectionObserverResumeTimer>();
+
+    timer->arm(frame);
+}
+
+void cancel_selection_observer_resume(wxWindow* frame)
+{
+    const auto found = g_selection_resume_timers.find(frame);
+    if (found == g_selection_resume_timers.end())
+        return;
+
+    found->second->Stop();
+    g_selection_resume_timers.erase(found);
+}
+void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_kind);
 void ensure_canvas_input_binding_for_window(wxWindow* window);
 void ensure_canvas_input_bindings_for_tree(wxWindow* window);
 void cleanup_canvas_input_window_bindings();
@@ -358,6 +416,7 @@ void invalidate_ui_window(wxWindow* window, bool destroying = false)
     if (!window)
         return;
 
+    cancel_selection_observer_resume(window);
     clear_canvas_input_subscriptions_for_canvas(window);
     clear_canvas_input_subscriptions_for_frame(window);
     remove_property_grid_bindings_for_window(window);
@@ -1154,6 +1213,45 @@ void clear_selection_observers_for_frame(wxWindow* frame)
 
     for (uint64_t editor_frame_handle : editor_frames)
         kua::proxy_internal::release_native_selection_observer(editor_frame_handle);
+}
+
+bool pause_selection_observers_for_frame(wxWindow* frame)
+{
+    if (!frame)
+        return false;
+
+    std::unordered_set<uint64_t> editor_frames;
+    for (const auto& [token, observer] : g_selection_observers) {
+        (void)token;
+        if (observer.frame == frame)
+            editor_frames.insert(observer.editor_frame_handle);
+    }
+
+    for (uint64_t editor_frame_handle : editor_frames)
+        kua::proxy_internal::pause_native_selection_observer(editor_frame_handle);
+
+    return !editor_frames.empty();
+}
+
+void resume_selection_observers_for_frame(wxWindow* frame)
+{
+    if (!frame || frame->IsBeingDeleted() || !g_gui_callbacks_enabled.load(std::memory_order_acquire))
+        return;
+
+    std::unordered_set<uint64_t> editor_frames;
+    for (const auto& [token, observer] : g_selection_observers) {
+        (void)token;
+        if (observer.frame == frame)
+            editor_frames.insert(observer.editor_frame_handle);
+    }
+
+    auto* draw_frame = static_cast<EDA_DRAW_FRAME*>(frame);
+    for (uint64_t editor_frame_handle : editor_frames) {
+        // ensure_native_selection_observer restarts a paused timer from a fresh
+        // snapshot, so changes during the close attempt are not replayed.
+        kua::proxy_internal::ensure_native_selection_observer(draw_frame, editor_frame_handle,
+                                                              &dispatch_selection_observers);
+    }
 }
 
 void dispatch_selection_observers(uint64_t editor_frame_handle, uint32_t event_kind)
@@ -2484,12 +2582,19 @@ void notify_editor_window_created(wxWindow* window, int class_id, PGM_BASE* prog
 {
     if (window && is_primary_editor_frame(class_id)) {
         window->Bind(wxEVT_CLOSE_WINDOW, [window](wxCloseEvent& event) {
-            // KiCad may begin document teardown before wxEVT_DESTROY. Stop selection polling
-            // before the close handler proceeds, so the timer never samples partially torn-down
-            // document selection state. A vetoed close requires a fresh subscription.
-            clear_selection_observers_for_frame(window);
+            // Stop polling before KiCad can begin document teardown, but retain
+            // public tokens while the close decision is still pending.
+            // If KiCad vetoes the close, resume the same observers after event
+            // dispatch; if it accepts the close, wxEVT_DESTROY revokes the tokens.
+            const bool had_selection_observers = pause_selection_observers_for_frame(window);
             clear_canvas_input_subscriptions_for_frame(window);
             destroy_overlays_for_frame(window);
+
+            // A nested wxYieldIfNeeded() can dispatch both CallAfter turns
+            // before an accepted Destroy() becomes visible. Delay the decision
+            // until the close/veto path has settled without targeting the frame.
+            if (had_selection_observers)
+                schedule_selection_observer_resume(window);
             event.Skip();
         });
         KUA_EditorContext context{};
