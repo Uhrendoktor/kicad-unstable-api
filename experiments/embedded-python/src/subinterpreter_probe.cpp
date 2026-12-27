@@ -803,7 +803,6 @@ std::int32_t fake_property_index(std::uint64_t grid, const char* name)
     return std::string(name) == "status" && state->status_exists ? 0 : -1;
 }
 
-
 std::int32_t copy_fake_property_text(const std::string& value, char* buffer, std::uint32_t capacity)
 {
     if (!buffer || capacity == 0)
@@ -857,8 +856,7 @@ std::int32_t fake_property_get_help(std::uint64_t grid, const char* name, char* 
 std::int32_t fake_property_set_attribute_string(std::uint64_t grid, const char* name, const char* attribute,
                                                 const char* value)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) ||
-        !name || !attribute || !value)
+    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) || !name || !attribute || !value)
         return -1;
     g_properties_last_grid = grid;
     g_properties_last_name = name;
@@ -871,8 +869,7 @@ std::int32_t fake_property_set_attribute_string(std::uint64_t grid, const char* 
 std::int32_t fake_property_get_attribute_string(std::uint64_t grid, const char* name, const char* attribute,
                                                 char* buffer, std::uint32_t capacity)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) ||
-        !name || !attribute)
+    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) || !name || !attribute)
         return -1;
     g_properties_last_grid = grid;
     g_properties_last_name = name;
@@ -897,8 +894,7 @@ std::int32_t fake_property_set_attribute_bool(std::uint64_t grid, const char* na
 std::int32_t fake_property_get_attribute_bool(std::uint64_t grid, const char* name, const char* attribute,
                                               std::int32_t* value)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) || !name ||
-        !attribute || !value)
+    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) || !name || !attribute || !value)
         return -1;
     g_properties_last_grid = grid;
     g_properties_last_name = name;
@@ -922,8 +918,7 @@ std::int32_t fake_property_set_attribute_int(std::uint64_t grid, const char* nam
 std::int32_t fake_property_get_attribute_int(std::uint64_t grid, const char* name, const char* attribute,
                                              std::int64_t* value)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) || !name ||
-        !attribute || !value)
+    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) || !name || !attribute || !value)
         return -1;
     g_properties_last_grid = grid;
     g_properties_last_name = name;
@@ -947,8 +942,7 @@ std::int32_t fake_property_set_attribute_float(std::uint64_t grid, const char* n
 std::int32_t fake_property_get_attribute_float(std::uint64_t grid, const char* name, const char* attribute,
                                                double* value)
 {
-    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) || !name ||
-        !attribute || !value)
+    if (std::this_thread::get_id() != g_gui_thread || !find_fake_property_grid(grid) || !name || !attribute || !value)
         return -1;
     g_properties_last_grid = grid;
     g_properties_last_name = name;

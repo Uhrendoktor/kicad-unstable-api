@@ -1122,24 +1122,24 @@ class PropertiesClient final
     PropertyGridResult grid_for(WindowHandle panel) const noexcept;
 
     /** @brief Append a string-valued property row. */
-    PropertyOperationResult append_string(PropertyGridHandle grid, const std::string& label,
-                                          const std::string& name, const std::string& value) const noexcept;
+    PropertyOperationResult append_string(PropertyGridHandle grid, const std::string& label, const std::string& name,
+                                          const std::string& value) const noexcept;
 
     /** @brief Append a Boolean-valued property row. */
-    PropertyOperationResult append_bool(PropertyGridHandle grid, const std::string& label,
-                                        const std::string& name, bool value) const noexcept;
+    PropertyOperationResult append_bool(PropertyGridHandle grid, const std::string& label, const std::string& name,
+                                        bool value) const noexcept;
 
     /** @brief Append a signed 64-bit integer property row. */
-    PropertyOperationResult append_int(PropertyGridHandle grid, const std::string& label,
-                                       const std::string& name, std::int64_t value) const noexcept;
+    PropertyOperationResult append_int(PropertyGridHandle grid, const std::string& label, const std::string& name,
+                                       std::int64_t value) const noexcept;
 
     /** @brief Append a finite floating-point property row. */
-    PropertyOperationResult append_float(PropertyGridHandle grid, const std::string& label,
-                                         const std::string& name, double value) const noexcept;
+    PropertyOperationResult append_float(PropertyGridHandle grid, const std::string& label, const std::string& name,
+                                         double value) const noexcept;
 
     /** @brief Set a string-valued property. */
     PropertyOperationResult set_string(PropertyGridHandle grid, const std::string& name,
-                                        const std::string& value) const noexcept;
+                                       const std::string& value) const noexcept;
 
     /** @brief Read copied UTF-8 text into owned storage using the native 512-byte buffer limit. */
     PropertyTextResult get_string(PropertyGridHandle grid, const std::string& name) const;
@@ -1177,14 +1177,13 @@ class PropertiesClient final
 
     /** @brief Set a property's help text; the host consumes the UTF-8 input synchronously. */
     PropertyOperationResult set_help(PropertyGridHandle grid, const std::string& name,
-                                      const std::string& help) const noexcept;
+                                     const std::string& help) const noexcept;
     /** @brief Copy a property's help text into an owned UTF-8 result. */
     PropertyTextResult get_help(PropertyGridHandle grid, const std::string& name) const;
 
     /** @brief Set a string-valued wxVariant attribute on a property. */
     PropertyOperationResult set_attribute_string(PropertyGridHandle grid, const std::string& name,
-                                                  const std::string& attribute,
-                                                  const std::string& value) const noexcept;
+                                                 const std::string& attribute, const std::string& value) const noexcept;
     /** @brief Read a copied string-valued wxVariant attribute. */
     PropertyTextResult get_attribute_string(PropertyGridHandle grid, const std::string& name,
                                             const std::string& attribute) const;
