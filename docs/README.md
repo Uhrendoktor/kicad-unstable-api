@@ -1,43 +1,37 @@
-# Maintainer documentation index
+# Maintainer documentation
 
-This directory contains maintainer-facing architecture decisions, implementation records, source audits and validation evidence. It is not a second plugin-author manual.
+This directory contains maintainer records, not a second plugin-author API manual. Read only the page or section needed for the task; the large audit and history volumes are not general onboarding material.
 
-For the project overview, build instructions and contributor entry point, start with the [repository README](../README.md). For the normative extension contract and examples, use the public declarations and the generated Doxygen reference. The small pages under api/ are retained only where existing issue and provenance links depend on their paths.
+For project overview and build instructions, start with the [repository README](../README.md). The public contract is the [C ABI header](../include/kicad_unstable_api/extension_api.h), the C++ contracts live beside their declarations under [include/kicad_unstable_api](../include/kicad_unstable_api/), and the generated Doxygen site is the public reference. The small `docs/api/*.md` pages are legacy source-reference stubs retained for issue/provenance links.
 
-## Current implementation and acceptance
+## Current contracts and status
 
-- [Native integration gates](native-integration-gates.md) — current cross-platform, live-editor and capability acceptance boundaries.
-- [Native validation history](native-validation-history.md) — dated CI, production-build and live-editor evidence.
-- [Capability catalogue](api-capability-catalog.md) — operation-to-native behavior mapping and implementation status.
-- [Public contract inventory](api/public-contract-inventory.md) — automated declaration and documentation coverage.
+- [ADR 0001](adr/0001-c11-capability-abi-native-cpp-sdk.md) — accepted C11 ABI, C++ SDK and wxWidgets boundary.
+- [Capability catalogue](api-capability-catalog.md) — operation-to-native mapping and merged API inventory. Check the live PRs before treating an unmerged change as accepted.
+- [Native integration gates](native-integration-gates.md) — technical acceptance boundaries. Its dated continuation sections are historical snapshots; current acceptance and ownership live in [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3), [consumer issue #31](https://github.com/Uhrendoktor/kicad-unstable-api/issues/31) and [SDK issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117).
+- [Public contract inventory](api/public-contract-inventory.md) — API documentation coverage checks.
 
-The live project checklists remain [root issue #3](https://github.com/Uhrendoktor/kicad-unstable-api/issues/3), [consumer issue #31](https://github.com/Uhrendoktor/kicad-unstable-api/issues/31) and [SDK issue #117](https://github.com/Uhrendoktor/kicad-unstable-api/issues/117).
+## Source audits and validation evidence
 
-## Architecture and requirements
+These are large, feature-specific records. Open only the relevant heading and its newest re-verification; do not read an entire volume for general status.
 
-- [ADR 0001: C11 capability ABI and native C++ SDK](adr/0001-c11-capability-abi-native-cpp-sdk.md)
-- [Implementation plan and use-case requirements](implementation-plan.md) — includes the original point-in-time requirements matrix.
-- [Research notes](research.md) — historical feasibility and loader research snapshot.
-- [Platform loader compatibility record](platform-loader.md)
+- [Native integration boundaries](native-integration-boundaries.md) — KIFACE request routing, action dispatch, documents, sheet navigation, cross-probe, Symbol Editor and lifecycle boundaries.
+- [Native UI and platform audits](native-ui-platform-audits.md) — GAL picking, preview/provider integration and native Windows/macOS validation.
+- [Native validation history](native-validation-history.md) — chronological CI, production-build and live-editor evidence. It is an archive, not current status.
 
-## Native integration audits and proposals
+## Historical and compatibility records
 
-The detailed source audits are grouped into two maintained volumes:
+- [Implementation plan](implementation-plan.md) — original use-case and delivery-plan snapshot; not the live implementation checklist.
+- [Research notes](research.md) — initial KiCad source/feasibility snapshot from 2026-11-23; later feature-specific audits above are the current source analysis.
+- [Platform loader](platform-loader.md) — compatibility stub; current loader/build instructions are in the platform audit, validation history and [native-loader workflow](../.github/workflows/native-loader.yml).
 
-- [Native integration boundaries and source audits](native-integration-boundaries.md) — KIFACE request dispatch, native actions, document operations, sheet navigation, cross-probe, Symbol Editor lifecycle and selection-observer teardown.
-- [Native UI and platform source audits](native-ui-platform-audits.md) — GAL hit-testing, preview rendering, library-browser providers and Windows/macOS production validation.
+## Validation
 
-## Source of truth
+Install optional test dependencies before running the Python suite:
 
-The public C ABI is declared in [extension_api.h](../include/kicad_unstable_api/extension_api.h). C++ convenience contracts live beside their declarations in [include/kicad_unstable_api/](../include/kicad_unstable_api/). API and example documentation is generated from source comments; do not add copied Markdown API manuals or add these maintainer records to Doxygen INPUT.
-
-## Validation commands
-
-Install the optional test dependencies before running the Python suite:
-
-~~~sh
+```sh
 python -m pip install ".[test]"
 python -m unittest discover -s tests -p "test_*.py" -v
-~~~
+```
 
-Keep this index focused on navigation. Detailed acceptance evidence belongs in the relevant ledger or source audit.
+Keep this index navigational. Public API documentation belongs beside source declarations; do not add copied Markdown API manuals or maintainer records to Doxygen INPUT.
