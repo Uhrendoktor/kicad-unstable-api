@@ -598,6 +598,52 @@ and changes no root #3 / consumer #31 acceptance status.
 
 ---
 
+
+### Current KiCad master re-verification — b221dae (2026-12-27)
+
+The prior preview-source re-verification ended at KiCad source mirror b720909b6cf1e733af35e37b4d6fc0b513bb8731. Current upstream master is b221dae1030be378ecad4850ce568f31275511ba. The exact [compare](https://github.com/KiCad/kicad-source-mirror/compare/b720909b6cf1e733af35e37b4d6fc0b513bb8731...b221dae1030be378ecad4850ce568f31275511ba) contains **20 commits / 42 changed paths**.
+
+The changed paths include schematic edit/move/selection tools and other editor/CLI/board fixes, but do **not** include the native preview implementations or their Eeschema/PCB source-list files:
+
+- eeschema/widgets/symbol_preview_widget.h/.cpp
+- eeschema/sch_preview_panel.h/.cpp
+- eeschema/widgets/sch_design_block_preview_widget.h/.cpp
+- pcbnew/widgets/pcb_design_block_preview_widget.h/.cpp
+- pcbnew/footprint_preview_panel.h/.cpp
+- eeschema/CMakeLists.txt or pcbnew/CMakeLists.txt
+
+The top-level KiCad CMakeLists.txt did change, but it still sets CMAKE_CXX_VISIBILITY_PRESET "hidden" and CMAKE_VISIBILITY_INLINES_HIDDEN ON at lines 297–298. The symbol/schematic preview widget declarations remain ordinary unannotated classes compiled into the Eeschema KIFACE. No KIFACE preview factory, exported symbol/schematic preview interface, or C ABI preview service was introduced by this upstream interval.
+
+#### Native interaction is already implemented by the renderer
+
+The existing widgets are the correct visual and input target, not a static renderer:
+
+- SYMBOL_PREVIEW_WIDGET creates its own SCH_PREVIEW_PANEL; the panel creates a private SCH_VIEW, attaches it to its GAL, owns an SCH_PAINTER, and creates KIGFX::WX_VIEW_CONTROLS.
+- SCH_DESIGN_BLOCK_PREVIEW_WIDGET uses the same native SCH_PREVIEW_PANEL stack for the design-block schematic.
+- WX_VIEW_CONTROLS installs native mouse-wheel and pan-gesture handlers. Its state machine includes DRAG_PANNING and DRAG_ZOOMING; the shared EDA_DRAW_PANEL_GAL view-controls path supports normal KiCad pan/zoom behavior, including wheel and platform gesture input.
+
+This is the desired interaction model: each preview owns an independent GAL view/camera, and the renderer processes pointer, wheel and gesture input itself. KUA/Blocks should not synthesize pan/zoom transforms on a bitmap, capture the active editor canvas, or implement a second input controller. Native fit-to-content remains part of the preview widget's initial load/resize behavior; the service should also expose a preview-scoped fit/reset operation.
+
+Pinned current-master sources:
+
+- [SYMBOL_PREVIEW_WIDGET declaration](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/symbol_preview_widget.h) and [construction of the native preview panel](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/symbol_preview_widget.cpp#L38-L130).
+- [SCH_PREVIEW_PANEL private GAL/view/painter and view-controls setup](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/sch_preview_panel.cpp#L41-L78).
+- [SCH_DESIGN_BLOCK_PREVIEW_WIDGET declaration](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/sch_design_block_preview_widget.h) and [native design-block load/render path](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/eeschema/widgets/sch_design_block_preview_widget.cpp).
+- [WX_VIEW_CONTROLS native panning/zooming states and event declarations](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/include/view/wx_view_controls.h) and [mouse-wheel, drag and pan-gesture handling](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/common/view/wx_view_controls.cpp).
+- [KiCad hidden C++ visibility settings](https://github.com/KiCad/kicad-source-mirror/blob/b221dae1030be378ecad4850ce568f31275511ba/CMakeLists.txt#L297-L298).
+
+#### Required integration remains a KiCad-owned factory
+
+The source evidence confirms that the preview renderer and interaction already exist; the missing piece is a supported way for an independently loaded extension to obtain and control those native widgets. KUA must not include/link the unexported Eeschema classes or rely on private symbol lookup. KiCad needs to expose a per-KIFACE preview factory/service that:
+
+1. Creates the existing native symbol, schematic and PCB preview widget implementations as children of a caller-supplied native parent, each with a separate preview-owned model/view/GAL lifecycle.
+2. Loads a symbol by copied library identity (nickname/item, unit/body style), a schematic implementation by an owned file/snapshot identity, and a PCB layout by an owned board/file identity. The schematic path must preserve the design-block hierarchy; the board path must render a separate board snapshot.
+3. Returns only an opaque preview handle and a KUA-tracked child-window handle. Native renderer/model/GAL/wxWindow pointers stay inside KiCad and the KUA host adapter.
+4. Preserves native wheel, drag, touchpad and keyboard interaction, and supports preview-scoped fit/reset plus copied center/scale/viewport state without touching the active editor's camera, document, selection, modified flag or undo history.
+5. Invalidates the preview handle and releases its model/view/painter on explicit destroy, parent destruction, editor reset and KIFACE shutdown.
+
+Until that factory exists and is proven against the exact production binaries, the KUA preview-context API remains **not implemented**. This audit is source-only: it does not claim that KUA has built or live-tested KiCad master b221dae, and it does not close root #3 / consumer #31 preview acceptance.
+
 <a id="native-library-browser-integration-point"></a>
 
 ## Native library-browser integration point
