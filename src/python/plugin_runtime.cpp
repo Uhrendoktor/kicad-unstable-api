@@ -280,21 +280,26 @@ bool kua::python_sdk::EditorContext::post_to_gui(std::function<void()> callback)
     if (!session || !callback)
         return false;
 
-    // Serialize enqueue + host dispatch. Besides protecting the deque, this
-    // ensures a failed post removes this call rather than another worker's
-    // most-recently-enqueued callback. The lock is per editor session, so an
-    // unrelated editor can continue posting while this host call is pending.
+    // Serialize enqueue + host dispatch so a rejected post removes this
+    // call rather than another worker's most-recently-enqueued callback.
     // The host queues run_pending; it never invokes it inline before post()
-    // reports its enqueue result.
-    std::lock_guard lock(session->pending_mutex);
-    if (!session->accepting_work)
-        return false;
-    session->pending.push_back(std::move(callback));
-    if (dispatch_client(m_host).post(&embedded_python::editor_session::run_pending, session->cookie) ==
-        dispatch_result::queued)
-        return true;
-    session->pending.pop_back();
-    return false;
+    // reports its enqueue result. Keep arbitrary callable destruction outside
+    // pending_mutex: a Python finalizer may re-enter post_to_gui().
+    std::function<void()> rejected;
+    bool accepted = false;
+    {
+        std::lock_guard lock(session->pending_mutex);
+        if (!session->accepting_work)
+            return false;
+        session->pending.push_back(std::move(callback));
+        accepted = dispatch_client(m_host).post(&embedded_python::editor_session::run_pending, session->cookie) ==
+                   dispatch_result::queued;
+        if (!accepted) {
+            rejected = std::move(session->pending.back());
+            session->pending.pop_back();
+        }
+    }
+    return accepted;
 }
 
 namespace kua::embedded_python
