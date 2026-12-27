@@ -1253,7 +1253,7 @@ void verify_example_plugins()
                                                                  std::string(KUA_PYTHON_SDK_STUB_PATH));
     const auto sheet_surface = runtime.call<sdk_surface_counts>(kSheetPluginId, "sdk_generated_surface_parity",
                                                                 std::string(KUA_PYTHON_SDK_STUB_PATH));
-    constexpr sdk_surface_counts kExpectedSurface{43, 86, 45, 23, 4};
+    constexpr sdk_surface_counts kExpectedSurface{43, 99, 45, 23, 4};
     require(action_surface == kExpectedSurface,
             "action-inventory runtime SDK surface differs from generated class/member/signature/doc declarations");
     require(sheet_surface == kExpectedSurface,

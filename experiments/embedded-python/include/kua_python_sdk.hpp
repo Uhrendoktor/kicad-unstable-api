@@ -1102,10 +1102,10 @@ struct PropertyIndexResult final
 /**
  * @brief Generated Python facade over KUA's native PropertyGrid client.
  *
- * It exposes synchronous value, label/help and typed wxVariant attribute
- * operations only. PropertyGrid event subscriptions and Python callbacks are
- * intentionally not exposed until subinterpreter callback ownership/revocation
- * is implemented.
+ * It exposes synchronous value operations, property label and help, and
+ * typed wxVariant attributes only. PropertyGrid event subscriptions and Python
+ * callbacks are intentionally not exposed until subinterpreter callback
+ * ownership/revocation is implemented.
  */
 class PropertiesClient final
 {
