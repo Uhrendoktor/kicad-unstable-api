@@ -81,9 +81,17 @@ class CppSelectionSubscriptionDocumentationTests(unittest.TestCase):
         close_end = proxy.index("KUA_EditorContext context", close_start)
         close_handler = proxy[close_start:close_end]
         self.assertIn("pause_selection_observers_for_frame(window)", close_handler)
-        self.assertIn("resume_selection_observers_for_frame(still_live)", close_handler)
+        self.assertIn("if (had_selection_observers)", close_handler)
+        self.assertIn("schedule_selection_observer_resume(window);", close_handler)
+        self.assertNotIn("resume_selection_observers_for_frame(still_live)", close_handler)
         self.assertNotIn("clear_selection_observers_for_frame(window)", close_handler)
-        self.assertIn("IsBeingDeleted()", close_handler)
+
+        # The close handler delegates to an application-owned timer. Its delayed
+        # weak-frame check only resumes the same observer tokens after a veto.
+        self.assertIn("void schedule_selection_observer_resume(wxWindow* frame)", proxy)
+        self.assertIn("StartOnce(250);", proxy)
+        self.assertIn("live_frame->IsBeingDeleted()", proxy)
+        self.assertIn("resume_selection_observers_for_frame(live_frame)", proxy)
         self.assertIn("pause_native_selection_observer", observer_api)
         self.assertIn("reset_snapshot(aFrame)", observer_api)
 
