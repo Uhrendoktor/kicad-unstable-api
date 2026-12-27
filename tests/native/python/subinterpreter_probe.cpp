@@ -11,7 +11,9 @@
 #include <chrono>
 #include <deque>
 #include <exception>
+#include <functional>
 #include <iostream>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <string>
@@ -53,7 +55,19 @@ std::mutex g_dispatch_mutex;
 std::condition_variable g_dispatch_condition;
 std::atomic<int> g_dispatch_attempts{};
 std::atomic<bool> g_fail_first_dispatch{};
+std::atomic<bool> g_reject_next_dispatch{};
 std::atomic<bool> g_block_next_dispatch{};
+
+struct ReentrantCallbackState final
+{
+    std::function<void()> on_destroy;
+
+    ~ReentrantCallbackState()
+    {
+        if (on_destroy)
+            on_destroy();
+    }
+};
 bool g_dispatch_waiting{};
 bool g_release_blocked_dispatch{};
 std::mutex g_log_mutex;
@@ -226,6 +240,8 @@ std::int32_t fake_selection_get_item_identity(std::uint64_t editor_frame, std::u
 std::int32_t fake_post_to_gui(KUA_GuiCallback callback, void* data)
 {
     const int attempt = g_dispatch_attempts.fetch_add(1, std::memory_order_relaxed);
+    if (g_reject_next_dispatch.exchange(false, std::memory_order_acq_rel))
+        return 0;
     if (attempt == 0 && g_fail_first_dispatch.exchange(false, std::memory_order_acq_rel)) {
         // Keep the first dispatch in flight long enough for a concurrent
         // worker to enqueue. A serialized implementation times out here and
@@ -577,6 +593,32 @@ void verify_example_plugins()
     pump_one_queued_gui_callback();
     require(first_invoked.load(std::memory_order_relaxed) == 0 && second_invoked.load(std::memory_order_relaxed) == 1,
             "a rejected GUI post removed or executed another worker's callback");
+
+    // Rejected callback state can have a destructor that posts again. The
+    // rejected std::function must be destroyed after pending_mutex is released.
+    std::atomic<int> reentrant_destructions{};
+    std::atomic<int> nested_post_accepted{-1};
+    std::atomic<int> nested_callback_invoked{};
+    auto reentrant_state = std::make_shared<ReentrantCallbackState>();
+    reentrant_state->on_destroy = [&] {
+        reentrant_destructions.fetch_add(1, std::memory_order_relaxed);
+        const bool nested_accepted = editor_context.post_to_gui([&] {
+            nested_callback_invoked.fetch_add(1, std::memory_order_relaxed);
+        });
+        nested_post_accepted.store(nested_accepted ? 1 : 0, std::memory_order_release);
+    };
+    std::function<void()> rejected_callback = [reentrant_state] {};
+    reentrant_state.reset();
+    g_dispatch_attempts.store(0, std::memory_order_relaxed);
+    g_reject_next_dispatch.store(true, std::memory_order_release);
+    require(!editor_context.post_to_gui(std::move(rejected_callback)),
+            "the controlled outer GUI post should be rejected");
+    require(reentrant_destructions.load(std::memory_order_relaxed) == 1 &&
+                nested_post_accepted.load(std::memory_order_acquire) == 1,
+            "rejected callback destruction could not re-enter GUI dispatch after the mutex was released");
+    pump_one_queued_gui_callback();
+    require(nested_callback_invoked.load(std::memory_order_relaxed) == 1,
+            "the callback posted by rejected-state destruction did not execute exactly once");
 
     // Keep a worker inside post_to_gui while the editor is reset. Reset must
     // wait for the in-flight host dispatch, revoke the session on the owner
