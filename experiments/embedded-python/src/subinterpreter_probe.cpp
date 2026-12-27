@@ -91,6 +91,32 @@ std::uint64_t g_menu_last_menu{};
 std::uint32_t g_menu_last_index{};
 std::int32_t g_menu_last_command{};
 
+struct fake_property_grid_values
+{
+    std::string status;
+    bool status_exists{};
+    bool enabled{};
+    std::int64_t count{};
+    double rate{};
+};
+
+std::map<std::uint64_t, fake_property_grid_values> g_property_grids;
+std::uint64_t g_properties_last_frame{};
+std::uint64_t g_properties_last_panel{};
+std::uint64_t g_properties_last_grid{};
+std::string g_properties_last_label;
+std::string g_properties_last_name;
+std::string g_properties_last_text;
+std::int32_t g_properties_last_bool{};
+std::int64_t g_properties_last_int{};
+double g_properties_last_float{};
+
+fake_property_grid_values* find_fake_property_grid(std::uint64_t grid)
+{
+    const auto found = g_property_grids.find(grid);
+    return found == g_property_grids.end() ? nullptr : &found->second;
+}
+
 void fake_core_log(std::int32_t level, const char* message)
 {
     std::lock_guard lock(g_log_mutex);
@@ -528,6 +554,249 @@ std::int32_t fake_menu_is_checked(std::uint64_t menu, std::int32_t command_id)
     return -1;
 }
 
+std::uint64_t fake_properties_get_panel(std::uint64_t editor_frame)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return 0;
+    if (editor_frame == 101) {
+        g_properties_last_frame = editor_frame;
+        return UINT64_C(9301);
+    }
+    if (editor_frame == 202) {
+        g_properties_last_frame = editor_frame;
+        return UINT64_C(9302);
+    }
+    return 0;
+}
+
+std::uint64_t fake_properties_get_grid(std::uint64_t panel)
+{
+    if (std::this_thread::get_id() != g_gui_thread)
+        return 0;
+    if (panel == UINT64_C(9301)) {
+        g_properties_last_panel = panel;
+        g_property_grids.try_emplace(UINT64_C(9401));
+        return UINT64_C(9401);
+    }
+    if (panel == UINT64_C(9302)) {
+        g_properties_last_panel = panel;
+        g_property_grids.try_emplace(UINT64_C(9402));
+        return UINT64_C(9402);
+    }
+    return 0;
+}
+
+std::int32_t fake_property_append_string(std::uint64_t grid, const char* label, const char* name, const char* value)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !label || !name || !value)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_label = label;
+    g_properties_last_name = name;
+    g_properties_last_text = value;
+    if (std::string(name) != "status")
+        return -1;
+    state->status = value;
+    state->status_exists = true;
+    return 1;
+}
+
+std::int32_t fake_property_append_bool(std::uint64_t grid, const char* label, const char* name, std::int32_t value)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !label || !name)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_label = label;
+    g_properties_last_name = name;
+    g_properties_last_bool = value;
+    if (std::string(name) != "enabled")
+        return -1;
+    state->enabled = value != 0;
+    return 1;
+}
+
+std::int32_t fake_property_append_int(std::uint64_t grid, const char* label, const char* name, std::int64_t value)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !label || !name)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_label = label;
+    g_properties_last_name = name;
+    g_properties_last_int = value;
+    if (std::string(name) != "count")
+        return -1;
+    state->count = value;
+    return 1;
+}
+
+std::int32_t fake_property_append_float(std::uint64_t grid, const char* label, const char* name, double value)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !label || !name)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_label = label;
+    g_properties_last_name = name;
+    g_properties_last_float = value;
+    if (std::string(name) != "rate")
+        return -1;
+    state->rate = value;
+    return 1;
+}
+
+std::int32_t fake_property_set_string(std::uint64_t grid, const char* name, const char* value)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name || !value || !state->status_exists ||
+        std::string(name) != "status")
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    g_properties_last_text = value;
+    state->status = value;
+    return 1;
+}
+
+std::int32_t fake_property_get_string(std::uint64_t grid, const char* name, char* buffer, std::uint32_t capacity)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name || !buffer || capacity == 0 ||
+        !state->status_exists || std::string(name) != "status")
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    const auto copied = std::min(state->status.size(), static_cast<std::size_t>(capacity - 1));
+    std::copy_n(state->status.data(), copied, buffer);
+    buffer[copied] = '\0';
+    return 1;
+}
+
+std::int32_t fake_property_delete(std::uint64_t grid, const char* name)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    if (std::string(name) == "status" && state->status_exists) {
+        state->status_exists = false;
+        return 1;
+    }
+    return 0;
+}
+
+std::int32_t fake_property_set_bool(std::uint64_t grid, const char* name, std::int32_t value)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    g_properties_last_bool = value;
+    if (std::string(name) == "enabled") {
+        state->enabled = value != 0;
+        return 1;
+    }
+    if (std::string(name) == "count")
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_property_get_bool(std::uint64_t grid, const char* name, std::int32_t* value)
+{
+    const auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name || !value)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    if (std::string(name) == "enabled") {
+        *value = state->enabled ? 1 : 0;
+        return 1;
+    }
+    if (std::string(name) == "count")
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_property_set_int(std::uint64_t grid, const char* name, std::int64_t value)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    g_properties_last_int = value;
+    if (std::string(name) == "count") {
+        state->count = value;
+        return 1;
+    }
+    if (std::string(name) == "enabled")
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_property_get_int(std::uint64_t grid, const char* name, std::int64_t* value)
+{
+    const auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name || !value)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    if (std::string(name) == "count") {
+        *value = state->count;
+        return 1;
+    }
+    if (std::string(name) == "enabled")
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_property_set_float(std::uint64_t grid, const char* name, double value)
+{
+    auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    g_properties_last_float = value;
+    if (std::string(name) == "rate") {
+        state->rate = value;
+        return 1;
+    }
+    if (std::string(name) == "enabled")
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_property_get_float(std::uint64_t grid, const char* name, double* value)
+{
+    const auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name || !value)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    if (std::string(name) == "rate") {
+        *value = state->rate;
+        return 1;
+    }
+    if (std::string(name) == "enabled")
+        return 0;
+    return -1;
+}
+
+std::int32_t fake_property_index(std::uint64_t grid, const char* name)
+{
+    const auto* state = find_fake_property_grid(grid);
+    if (std::this_thread::get_id() != g_gui_thread || !state || !name)
+        return -1;
+    g_properties_last_grid = grid;
+    g_properties_last_name = name;
+    return std::string(name) == "status" && state->status_exists ? 0 : -1;
+}
+
 std::string fake_document_path(std::uint64_t editor_frame)
 {
     if (editor_frame == 101)
@@ -691,6 +960,24 @@ void verify_example_plugins()
     docking_api.ui_aui_get_pane_count = &fake_aui_get_pane_count;
     docking_api.ui_aui_get_pane_window = &fake_aui_get_pane_window;
 
+    KUA_PropertiesApi properties_api{};
+    properties_api.ui_properties_get_panel = &fake_properties_get_panel;
+    properties_api.ui_properties_get_grid = &fake_properties_get_grid;
+    properties_api.ui_property_grid_append_string = &fake_property_append_string;
+    properties_api.ui_property_grid_append_bool = &fake_property_append_bool;
+    properties_api.ui_property_grid_append_int = &fake_property_append_int;
+    properties_api.ui_property_grid_append_float = &fake_property_append_float;
+    properties_api.ui_property_grid_set_string = &fake_property_set_string;
+    properties_api.ui_property_grid_get_string = &fake_property_get_string;
+    properties_api.ui_property_grid_delete = &fake_property_delete;
+    properties_api.ui_property_grid_set_bool = &fake_property_set_bool;
+    properties_api.ui_property_grid_get_bool = &fake_property_get_bool;
+    properties_api.ui_property_grid_set_int = &fake_property_set_int;
+    properties_api.ui_property_grid_get_int = &fake_property_get_int;
+    properties_api.ui_property_grid_set_float = &fake_property_set_float;
+    properties_api.ui_property_grid_get_float = &fake_property_get_float;
+    properties_api.ui_property_grid_get_property_index = &fake_property_index;
+
     KUA_MenusApi menus_api{};
     menus_api.ui_menu_bar_get = &fake_menu_bar_get;
     menus_api.ui_menu_bar_get_menu_count = &fake_menu_bar_get_menu_count;
@@ -710,6 +997,7 @@ void verify_example_plugins()
     action_host.windows = &windows_api;
     action_host.docking = &docking_api;
     action_host.menus = &menus_api;
+    action_host.properties = &properties_api;
 
     KUA_HostApi sheet_host{};
     sheet_host.abi_version = KUA_EXTENSION_ABI_V1;
@@ -720,6 +1008,7 @@ void verify_example_plugins()
     sheet_host.windows = &windows_api;
     sheet_host.docking = &docking_api;
     sheet_host.menus = &menus_api;
+    sheet_host.properties = &properties_api;
 
     kua::embedded_python::plugin_runtime runtime;
 
@@ -827,6 +1116,20 @@ void verify_example_plugins()
             "schematic-sheet-paths Python menu snapshot fixture failed");
     require(g_menu_last_frame == 202 && g_menu_last_bar == 8202 && g_menu_last_menu == 0 && g_menu_last_index == 0,
             "schematic-sheet-paths Python menu client did not preserve the empty menu-bar snapshot");
+
+    require(runtime.call<bool>(kActionPluginId, "sdk_property_operations"),
+            "action-inventory Python Properties value operations failed");
+    require(g_properties_last_frame == 101 && g_properties_last_panel == UINT64_C(9301) &&
+                g_properties_last_grid == UINT64_C(9401) && g_properties_last_name == "missing" &&
+                g_properties_last_text == "action-updated",
+            "action-inventory Python Properties client did not preserve editor/panel/grid identity or string updates");
+
+    require(runtime.call<bool>(kSheetPluginId, "sdk_property_operations"),
+            "schematic-sheet-paths Python Properties value operations failed");
+    require(g_properties_last_frame == 202 && g_properties_last_panel == UINT64_C(9302) &&
+                g_properties_last_grid == UINT64_C(9402) && g_properties_last_name == "missing" &&
+                g_properties_last_text == "board-updated",
+            "schematic-sheet-paths Python Properties client did not preserve its own editor/panel/grid identity");
 
     using sdk_window_result = std::tuple<bool, bool, std::uint64_t, std::int32_t, std::int32_t, std::int32_t,
                                          std::int32_t, std::int32_t, bool>;
@@ -1017,6 +1320,8 @@ void verify_example_plugins()
                         "Python AUI client failed to preserve off-GUI-thread rejection");
                 require(runtime.call<bool>(kActionPluginId, "sdk_menu_thread_guard"),
                         "Python menu client failed to preserve off-GUI-thread rejection");
+                require(runtime.call<bool>(kActionPluginId, "sdk_property_thread_guard"),
+                        "Python Properties client failed to preserve off-GUI-thread rejection");
                 const auto selection = runtime.call<selection_result>(kActionPluginId, "sdk_selection_item_at", 0);
                 if (selection.status != -1 || selection.has_item)
                     throw std::runtime_error("Python selection identity did not preserve off-GUI-thread rejection");
@@ -1037,6 +1342,8 @@ void verify_example_plugins()
                         "sheet Python AUI client failed to preserve off-GUI-thread rejection");
                 require(runtime.call<bool>(kSheetPluginId, "sdk_menu_thread_guard"),
                         "sheet Python menu client failed to preserve off-GUI-thread rejection");
+                require(runtime.call<bool>(kSheetPluginId, "sdk_property_thread_guard"),
+                        "sheet Python Properties client failed to preserve off-GUI-thread rejection");
                 for (int i = 0; i < kCallsPerPlugin; ++i) {
                     const auto value = runtime.call<std::int64_t>(kSheetPluginId, "next_counter");
                     if (value != static_cast<std::int64_t>(i + 2))
