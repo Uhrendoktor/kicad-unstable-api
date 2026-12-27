@@ -282,8 +282,10 @@ bool kua::python_sdk::EditorContext::post_to_gui(std::function<void()> callback)
 
     // Serialize enqueue + host dispatch. Besides protecting the deque, this
     // ensures a failed post removes this call rather than another worker's
-    // most-recently-enqueued callback. The host queues run_pending; it never
-    // invokes that callback inline before post() reports its enqueue result.
+    // most-recently-enqueued callback. The lock is per editor session, so an
+    // unrelated editor can continue posting while this host call is pending.
+    // The host queues run_pending; it never invokes it inline before post()
+    // reports its enqueue result.
     std::lock_guard lock(session->pending_mutex);
     if (!session->accepting_work)
         return false;
