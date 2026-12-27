@@ -291,8 +291,8 @@ struct reentrant_post_state
     bool completed{};
     bool completed_before_destructor_return{};
     bool accepted{};
+    std::exception_ptr worker_error;
     std::atomic<int> invoked{};
-    std::thread worker;
 };
 
 struct reentrant_post_capture
@@ -302,16 +302,30 @@ struct reentrant_post_capture
     ~reentrant_post_capture()
     {
         const auto shared = state;
-        shared->worker = std::thread([shared] {
-            const bool accepted =
-                shared->editor.post_to_gui([shared] { shared->invoked.fetch_add(1, std::memory_order_relaxed); });
-            {
-                std::lock_guard lock(shared->mutex);
-                shared->accepted = accepted;
-                shared->completed = true;
-            }
+        try {
+            std::thread([shared] {
+                bool accepted = false;
+                std::exception_ptr worker_error;
+                try {
+                    accepted = shared->editor.post_to_gui(
+                        [shared] { shared->invoked.fetch_add(1, std::memory_order_relaxed); });
+                } catch (...) {
+                    worker_error = std::current_exception();
+                }
+                {
+                    std::lock_guard lock(shared->mutex);
+                    shared->accepted = accepted;
+                    shared->worker_error = worker_error;
+                    shared->completed = true;
+                }
+                shared->condition.notify_one();
+            }).detach();
+        } catch (...) {
+            std::lock_guard lock(shared->mutex);
+            shared->worker_error = std::current_exception();
+            shared->completed = true;
             shared->condition.notify_one();
-        });
+        }
 
         std::unique_lock lock(shared->mutex);
         shared->completed_before_destructor_return =
@@ -633,16 +647,22 @@ void verify_example_plugins()
     g_dispatch_attempts.store(0, std::memory_order_relaxed);
     g_fail_first_dispatch.store(true, std::memory_order_release);
     const bool reentrant_outer_accepted = editor_context.post_to_gui(std::move(rejected_callback));
-    if (reentrant_state->worker.joinable())
-        reentrant_state->worker.join();
+    bool reentrant_completed = false;
     bool reentrant_completed_before_return = false;
     bool reentrant_inner_accepted = false;
+    std::exception_ptr reentrant_worker_error;
     {
-        std::lock_guard lock(reentrant_state->mutex);
+        std::unique_lock lock(reentrant_state->mutex);
+        reentrant_completed = reentrant_state->condition.wait_for(lock, std::chrono::seconds(2),
+                                                                  [&] { return reentrant_state->completed; });
         reentrant_completed_before_return = reentrant_state->completed_before_destructor_return;
         reentrant_inner_accepted = reentrant_state->accepted;
+        reentrant_worker_error = reentrant_state->worker_error;
     }
     require(!reentrant_outer_accepted, "the controlled outer GUI post should be rejected");
+    require(reentrant_completed, "the re-entrant worker did not finish after the outer post returned");
+    if (reentrant_worker_error)
+        std::rethrow_exception(reentrant_worker_error);
     require(reentrant_completed_before_return,
             "a rejected callback capture was destroyed while pending_mutex was still held");
     require(reentrant_inner_accepted, "the re-entrant GUI post was not accepted after rejection");
