@@ -12,6 +12,7 @@
 #include <wx/panel.h>
 #include <wx/stattext.h>
 #include <wx/choice.h>
+#include <wx/listctrl.h>
 #include <wx/notebook.h>
 #include <wx/string.h>
 #include <wx/textctrl.h>
@@ -63,6 +64,14 @@ wxWindow* create_native_window(wxWindow* parent, uint32_t kind, int32_t id, cons
         return new wxCheckBox(parent, window_id, label);
     case KUA_UI_WINDOW_CHOICE:
         return new wxChoice(parent, window_id);
+    case KUA_UI_WINDOW_LIST_CTRL: {
+        const long list_style = style == 0 ? (wxLC_REPORT | wxLC_SINGLE_SEL) : static_cast<long>(style);
+        // KUA's row/column operations require report mode and an owned item store.
+        // Virtual list controls need a plugin-owned data callback and are deliberately rejected.
+        if ((list_style & wxLC_REPORT) == 0 || (list_style & wxLC_VIRTUAL) != 0)
+            return nullptr;
+        return new wxListCtrl(parent, window_id, wxDefaultPosition, wxDefaultSize, list_style);
+    }
     default:
         return nullptr;
     }
@@ -222,6 +231,146 @@ int32_t ui_choice_get_string_selection(uint64_t handle, char* buffer, uint32_t c
         return -1;
     detail::write_utf8_truncated(control->GetStringSelection(), buffer, capacity);
     return 1;
+}
+
+int32_t ui_list_ctrl_append_column(uint64_t handle, const char* heading, int32_t width)
+{
+    if (!heading || (width <= 0 && width != wxLIST_AUTOSIZE && width != wxLIST_AUTOSIZE_USEHEADER))
+        return -1;
+
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0)
+        return -1;
+
+    const long column =
+        control->InsertColumn(control->GetColumnCount(), wxString::FromUTF8(heading), wxLIST_FORMAT_LEFT, width);
+    return column >= 0 && column <= std::numeric_limits<int32_t>::max() ? static_cast<int32_t>(column) : -1;
+}
+
+int32_t ui_list_ctrl_insert_item(uint64_t handle, uint32_t index, const char* text)
+{
+    if (!text || static_cast<uint64_t>(index) > static_cast<uint64_t>(std::numeric_limits<long>::max()))
+        return -1;
+
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0 || control->GetColumnCount() == 0)
+        return -1;
+
+    const long item_count = control->GetItemCount();
+    if (item_count < 0 || static_cast<uint64_t>(index) > static_cast<uint64_t>(item_count))
+        return -1;
+
+    const long row = control->InsertItem(static_cast<long>(index), wxString::FromUTF8(text));
+    return row >= 0 && row <= std::numeric_limits<int32_t>::max() ? static_cast<int32_t>(row) : -1;
+}
+
+int32_t ui_list_ctrl_set_item_text(uint64_t handle, uint32_t row, uint32_t column, const char* text)
+{
+    if (!text || static_cast<uint64_t>(row) > static_cast<uint64_t>(std::numeric_limits<long>::max()) ||
+        static_cast<uint64_t>(column) > static_cast<uint64_t>(std::numeric_limits<int>::max()))
+        return -1;
+
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0)
+        return -1;
+
+    const long item_count = control->GetItemCount();
+    if (item_count < 0 || static_cast<long>(row) >= item_count || static_cast<int>(column) >= control->GetColumnCount())
+        return -1;
+
+    return control->SetItem(static_cast<long>(row), static_cast<int>(column), wxString::FromUTF8(text)) ? 1 : 0;
+}
+
+int32_t ui_list_ctrl_get_item_text(uint64_t handle, uint32_t row, uint32_t column, char* buffer, uint32_t capacity)
+{
+    if (!buffer || capacity == 0 ||
+        static_cast<uint64_t>(row) > static_cast<uint64_t>(std::numeric_limits<long>::max()) ||
+        static_cast<uint64_t>(column) > static_cast<uint64_t>(std::numeric_limits<int>::max()))
+        return -1;
+
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0)
+        return -1;
+
+    const long item_count = control->GetItemCount();
+    if (item_count < 0 || static_cast<long>(row) >= item_count || static_cast<int>(column) >= control->GetColumnCount())
+        return -1;
+
+    detail::write_utf8_truncated(control->GetItemText(static_cast<long>(row), static_cast<int>(column)), buffer,
+                                 capacity);
+    return 1;
+}
+
+int32_t ui_list_ctrl_delete_item(uint64_t handle, uint32_t row)
+{
+    if (static_cast<uint64_t>(row) > static_cast<uint64_t>(std::numeric_limits<long>::max()))
+        return -1;
+
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0)
+        return -1;
+
+    const long item_count = control->GetItemCount();
+    if (item_count < 0 || static_cast<long>(row) >= item_count)
+        return -1;
+
+    return control->DeleteItem(static_cast<long>(row)) ? 1 : 0;
+}
+
+int32_t ui_list_ctrl_delete_all_items(uint64_t handle)
+{
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0)
+        return -1;
+    return control->DeleteAllItems() ? 1 : 0;
+}
+
+int32_t ui_list_ctrl_get_item_count(uint64_t handle)
+{
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0)
+        return -1;
+
+    const long count = control->GetItemCount();
+    return count >= 0 && count <= std::numeric_limits<int32_t>::max() ? static_cast<int32_t>(count) : -1;
+}
+
+int32_t ui_list_ctrl_set_item_selected(uint64_t handle, uint32_t row, int32_t selected)
+{
+    if ((selected != 0 && selected != 1) ||
+        static_cast<uint64_t>(row) > static_cast<uint64_t>(std::numeric_limits<long>::max()))
+        return -1;
+
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0)
+        return -1;
+
+    const long item_count = control->GetItemCount();
+    if (item_count < 0 || static_cast<long>(row) >= item_count)
+        return -1;
+
+    return control->SetItemState(static_cast<long>(row), selected ? wxLIST_STATE_SELECTED : 0, wxLIST_STATE_SELECTED)
+               ? 1
+               : 0;
+}
+
+int32_t ui_list_ctrl_get_selected_item(uint64_t handle)
+{
+    auto* control = dynamic_cast<wxListCtrl*>(find_window(handle));
+    if (!control || (control->GetWindowStyleFlag() & wxLC_REPORT) == 0 ||
+        (control->GetWindowStyleFlag() & wxLC_VIRTUAL) != 0)
+        return -1;
+
+    const long selected = control->GetNextItem(-1, wxLIST_NEXT_ALL, wxLIST_STATE_SELECTED);
+    return selected >= 0 && selected <= std::numeric_limits<int32_t>::max() ? static_cast<int32_t>(selected) : -1;
 }
 
 int32_t ui_window_enable(uint64_t handle, int32_t enabled)

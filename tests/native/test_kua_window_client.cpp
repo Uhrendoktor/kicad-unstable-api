@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <cstdio>
 
 namespace
 {
@@ -186,6 +187,119 @@ std::int32_t fake_choice_string_selection(std::uint64_t choice, char* buffer, st
     std::memcpy(buffer, g_choice_string_value, copied);
     buffer[copied] = '\0';
     return 1;
+}
+
+std::int32_t g_list_column_index{};
+std::int32_t g_list_inserted_index{};
+std::int32_t g_list_set_text_result{1};
+std::int32_t g_list_get_text_result{1};
+std::int32_t g_list_delete_result{1};
+std::int32_t g_list_clear_result{1};
+std::int32_t g_list_count_result{2};
+std::int32_t g_list_set_selected_result{1};
+std::int32_t g_list_selected_result{1};
+std::uint32_t g_list_column_calls{};
+std::uint32_t g_list_insert_calls{};
+std::uint32_t g_list_set_text_calls{};
+std::uint32_t g_list_get_text_calls{};
+std::uint32_t g_list_delete_calls{};
+std::uint32_t g_list_clear_calls{};
+std::uint32_t g_list_count_calls{};
+std::uint32_t g_list_set_selected_calls{};
+std::uint32_t g_list_selected_calls{};
+const char* g_list_heading{};
+const char* g_list_insert_text{};
+const char* g_list_cell_text{};
+char* g_list_output{};
+std::uint32_t g_list_output_capacity{};
+std::uint32_t g_list_row{};
+std::uint32_t g_list_column{};
+std::int32_t g_list_width{};
+std::int32_t g_list_last_selected{};
+
+std::int32_t fake_list_append_column(std::uint64_t list, const char* heading, std::int32_t width)
+{
+    ++g_list_column_calls;
+    g_last_window = list;
+    g_list_heading = heading;
+    g_list_width = width;
+    return g_list_column_index;
+}
+
+std::int32_t fake_list_insert_item(std::uint64_t list, std::uint32_t index, const char* text)
+{
+    ++g_list_insert_calls;
+    g_last_window = list;
+    g_list_row = index;
+    g_list_insert_text = text;
+    return g_list_inserted_index;
+}
+
+std::int32_t fake_list_set_item_text(std::uint64_t list, std::uint32_t row, std::uint32_t column, const char* text)
+{
+    ++g_list_set_text_calls;
+    g_last_window = list;
+    g_list_row = row;
+    g_list_column = column;
+    g_list_cell_text = text;
+    return g_list_set_text_result;
+}
+
+std::int32_t fake_list_get_item_text(std::uint64_t list, std::uint32_t row, std::uint32_t column, char* buffer,
+                                     std::uint32_t capacity)
+{
+    ++g_list_get_text_calls;
+    g_last_window = list;
+    g_list_row = row;
+    g_list_column = column;
+    g_list_output = buffer;
+    g_list_output_capacity = capacity;
+    if (g_list_get_text_result != 1 || !buffer || capacity == 0)
+        return g_list_get_text_result == 1 ? -1 : g_list_get_text_result;
+    constexpr char value[] = "native row";
+    const std::uint32_t length = static_cast<std::uint32_t>(sizeof(value) - 1);
+    const std::uint32_t copied = capacity - 1 < length ? capacity - 1 : length;
+    std::memcpy(buffer, value, copied);
+    buffer[copied] = '\0';
+    return 1;
+}
+
+std::int32_t fake_list_delete_item(std::uint64_t list, std::uint32_t row)
+{
+    ++g_list_delete_calls;
+    g_last_window = list;
+    g_list_row = row;
+    return g_list_delete_result;
+}
+
+std::int32_t fake_list_clear_items(std::uint64_t list)
+{
+    ++g_list_clear_calls;
+    g_last_window = list;
+    return g_list_clear_result;
+}
+
+std::int32_t fake_list_item_count(std::uint64_t list)
+{
+    ++g_list_count_calls;
+    g_last_window = list;
+    return g_list_count_result;
+}
+
+std::int32_t fake_list_set_item_selected(std::uint64_t list, std::uint32_t row, std::int32_t selected)
+{
+    ++g_list_set_selected_calls;
+    g_last_window = list;
+    g_list_row = row;
+    g_list_last_selected = selected;
+    return g_list_set_selected_result;
+}
+
+std::int32_t fake_list_get_selected_item(std::uint64_t list)
+{
+    ++g_list_selected_calls;
+    g_last_window = list;
+    return g_list_selected_result;
 }
 
 std::int32_t g_enable_result{1};
@@ -753,16 +867,21 @@ int exercise_extended_window_client(kua::window_client& client, KUA_WindowsApi& 
 
 int main()
 {
+    const auto report_failure = [](int code) {
+        std::fprintf(stderr, "window client test failed: %d\n", code);
+        return code;
+    };
+
     using kua::window_client;
     using kua::window_handle;
     using kua::window_operation_result;
 
     window_client null_client(nullptr);
     if (null_client.available() || null_client.create(window_handle(1), 2, -1, "child", 0).has_value())
-        return 1;
+        return report_failure(1);
     if (null_client.show(window_handle(1), true) != window_operation_result::error ||
         null_client.destroy(window_handle(1)) != window_operation_result::error)
-        return 2;
+        return report_failure(2);
 
     KUA_HostApi host{};
     KUA_WindowsApi windows{};
@@ -770,7 +889,7 @@ int main()
     host.windows = &windows;
     window_client client(&host);
     if (!client.available())
-        return 3;
+        return report_failure(3);
 
     // An empty capability table is harmless: absent functions map to failure without a call.
     if (client.create(window_handle(1), 2, -1, "child", 0).has_value() ||
@@ -779,7 +898,7 @@ int main()
         client.create_sizer(KUA_UI_SIZER_BOX, 4, 0, 0, 0, 0).has_value() ||
         client.layout(window_handle(1)) != window_operation_result::error ||
         client.notebook_page_count(window_handle(1)).has_value())
-        return 4;
+        return report_failure(4);
 
     windows.ui_window_create = fake_create;
     windows.ui_window_show = fake_show;
@@ -787,11 +906,11 @@ int main()
     windows.ui_window_set_text = fake_set_text;
 
     if (client.create(window_handle{}, 2, -1, "child", 0).has_value() || g_create_calls != 0)
-        return 5;
+        return report_failure(5);
 
     g_created_handle = 0;
     if (client.create(window_handle(7), KUA_UI_WINDOW_PANEL, -1, nullptr, 0).has_value() || g_create_calls != 1)
-        return 6;
+        return report_failure(6);
 
     constexpr std::uint64_t created_token = UINT64_C(0x1020304050607080);
     g_created_handle = created_token;
@@ -799,7 +918,7 @@ int main()
     const auto child = client.create(window_handle(7), KUA_UI_WINDOW_PANEL, -1, construction_text, 23);
     if (!child || child->value() != created_token || g_create_calls != 2 || g_last_parent != 7 ||
         g_last_kind != KUA_UI_WINDOW_PANEL || g_last_id != -1 || g_last_style != 23 || g_last_text != construction_text)
-        return 7;
+        return report_failure(7);
 
     // Missing getter callbacks fail locally without changing caller-owned output storage.
     std::int32_t initial_width = 101;
@@ -810,45 +929,45 @@ int main()
         client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_width != 101 ||
         initial_height != 202 || initial_x != 303 || initial_y != 404 || g_get_size_calls != 0 ||
         g_get_position_calls != 0)
-        return 101;
+        return report_failure(101);
 
     windows.ui_window_get_size = fake_get_size;
     windows.ui_window_get_position = fake_get_position;
 
     if (client.show(*child, true) != window_operation_result::applied || g_last_window != created_token ||
         g_last_show != 1)
-        return 8;
+        return report_failure(8);
     g_show_result = 0;
     if (client.show(*child, false) != window_operation_result::not_applied || g_last_show != 0)
-        return 9;
+        return report_failure(9);
     g_show_result = -1;
     if (client.show(*child, true) != window_operation_result::error)
-        return 10;
+        return report_failure(10);
     if (client.show(window_handle{}, true) != window_operation_result::error || g_show_calls != 3)
-        return 11;
+        return report_failure(11);
 
     g_destroy_result = 1;
     if (client.destroy(*child) != window_operation_result::applied || g_last_window != created_token)
-        return 12;
+        return report_failure(12);
     g_destroy_result = 0;
     if (client.destroy(*child) != window_operation_result::not_applied)
-        return 13;
+        return report_failure(13);
     g_destroy_result = -1;
     if (client.destroy(*child) != window_operation_result::error)
-        return 14;
+        return report_failure(14);
     if (client.destroy(window_handle{}) != window_operation_result::error || g_destroy_calls != 3)
-        return 15;
+        return report_failure(15);
 
     const char* label = "renamed";
     g_text_result = 1;
     if (client.set_text(*child, label) != window_operation_result::applied || g_last_text != label ||
         g_last_window != created_token)
-        return 16;
+        return report_failure(16);
     g_text_result = -1;
     if (client.set_text(*child, label) != window_operation_result::error)
-        return 17;
+        return report_failure(17);
     if (client.set_text(*child, nullptr) != window_operation_result::error || g_text_calls != 2)
-        return 18;
+        return report_failure(18);
 
     // The simple window controls preserve the C ABI's 1/-1 status and forward arguments unchanged.
     if (client.enable(*child, true) != window_operation_result::error ||
@@ -856,7 +975,7 @@ int main()
         client.set_focus(*child) != window_operation_result::error ||
         client.set_size(*child, 400, 240) != window_operation_result::error ||
         client.set_position(*child, 17, 29) != window_operation_result::error)
-        return 19;
+        return report_failure(19);
 
     windows.ui_window_enable = fake_enable;
     windows.ui_window_raise = fake_raise;
@@ -870,45 +989,45 @@ int main()
         client.set_size(window_handle{}, 400, 240) != window_operation_result::error ||
         client.set_position(window_handle{}, 17, 29) != window_operation_result::error || g_enable_calls != 0 ||
         g_raise_calls != 0 || g_focus_calls != 0 || g_size_calls != 0 || g_position_calls != 0)
-        return 20;
+        return report_failure(20);
 
     if (client.enable(*child, true) != window_operation_result::applied || g_last_window != created_token ||
         g_last_enabled != 1)
-        return 21;
+        return report_failure(21);
     if (client.enable(*child, false) != window_operation_result::applied || g_last_enabled != 0 || g_enable_calls != 2)
-        return 22;
+        return report_failure(22);
     g_enable_result = 0;
     if (client.enable(*child, true) != window_operation_result::error)
-        return 23;
+        return report_failure(23);
     g_enable_result = -1;
     if (client.enable(*child, true) != window_operation_result::error || g_enable_calls != 4)
-        return 24;
+        return report_failure(24);
 
     if (client.raise(*child) != window_operation_result::applied || g_last_window != created_token)
-        return 25;
+        return report_failure(25);
     g_raise_result = -1;
     if (client.raise(*child) != window_operation_result::error || g_raise_calls != 2)
-        return 26;
+        return report_failure(26);
 
     if (client.set_focus(*child) != window_operation_result::applied || g_last_window != created_token)
-        return 27;
+        return report_failure(27);
     g_focus_result = -1;
     if (client.set_focus(*child) != window_operation_result::error || g_focus_calls != 2)
-        return 28;
+        return report_failure(28);
 
     if (client.set_size(*child, 400, 240) != window_operation_result::applied || g_last_window != created_token ||
         g_last_width != 400 || g_last_height != 240)
-        return 29;
+        return report_failure(29);
     g_size_result = -1;
     if (client.set_size(*child, 1, 2) != window_operation_result::error || g_size_calls != 2)
-        return 30;
+        return report_failure(30);
 
     if (client.set_position(*child, 17, 29) != window_operation_result::applied || g_last_window != created_token ||
         g_last_x != 17 || g_last_y != 29)
-        return 31;
+        return report_failure(31);
     g_position_result = -1;
     if (client.set_position(*child, -9, 8) != window_operation_result::error || g_position_calls != 2)
-        return 32;
+        return report_failure(32);
 
     if (client.get_size(window_handle{}, &initial_width, &initial_height) != window_operation_result::error ||
         client.get_size(*child, nullptr, &initial_height) != window_operation_result::error ||
@@ -917,46 +1036,46 @@ int main()
         client.get_position(*child, nullptr, &initial_y) != window_operation_result::error ||
         client.get_position(*child, &initial_x, nullptr) != window_operation_result::error || g_get_size_calls != 0 ||
         g_get_position_calls != 0)
-        return 102;
+        return report_failure(102);
 
     if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::applied ||
         initial_width != 640 || initial_height != 480 || g_last_window != created_token || g_get_size_calls != 1)
-        return 103;
+        return report_failure(103);
     if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::applied || initial_x != 17 ||
         initial_y != 29 || g_last_window != created_token || g_get_position_calls != 1)
-        return 104;
+        return report_failure(104);
 
     initial_width = 505;
     initial_height = 606;
     g_get_size_result = -1;
     if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
         initial_width != 505 || initial_height != 606)
-        return 105;
+        return report_failure(105);
     g_get_size_result = 0;
     if (client.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
         initial_width != 505 || initial_height != 606 || g_get_size_calls != 3)
-        return 106;
+        return report_failure(106);
     g_get_size_result = 1;
     std::int32_t aliased_size = 707;
     if (client.get_size(*child, &aliased_size, &aliased_size) != window_operation_result::error ||
         aliased_size != 707 || g_get_size_calls != 4)
-        return 107;
+        return report_failure(107);
 
     initial_x = 808;
     initial_y = 909;
     g_get_position_result = -1;
     if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_x != 808 ||
         initial_y != 909)
-        return 108;
+        return report_failure(108);
     g_get_position_result = 0;
     if (client.get_position(*child, &initial_x, &initial_y) != window_operation_result::error || initial_x != 808 ||
         initial_y != 909 || g_get_position_calls != 3)
-        return 109;
+        return report_failure(109);
     g_get_position_result = 1;
     std::int32_t aliased_position = 1001;
     if (client.get_position(*child, &aliased_position, &aliased_position) != window_operation_result::error ||
         aliased_position != 1001 || g_get_position_calls != 4)
-        return 110;
+        return report_failure(110);
 
     // Text controls and checkboxes preserve their operation-specific C ABI results.
     char initial_control_buffer[32]{};
@@ -966,7 +1085,7 @@ int main()
         client.set_check_box_value(*child, true) != window_operation_result::error ||
         client.check_box_value(*child).has_value() || g_text_control_set_calls != 0 || g_text_control_get_calls != 0 ||
         g_check_box_set_calls != 0 || g_check_box_get_calls != 0)
-        return 34;
+        return report_failure(34);
 
     windows.ui_text_ctrl_set_value = fake_text_control_set;
     windows.ui_text_ctrl_get_value = fake_text_control_get;
@@ -979,65 +1098,65 @@ int main()
         client.set_check_box_value(window_handle{}, true) != window_operation_result::error ||
         client.check_box_value(window_handle{}).has_value() || g_text_control_set_calls != 0 ||
         g_text_control_get_calls != 0 || g_check_box_set_calls != 0 || g_check_box_get_calls != 0)
-        return 35;
+        return report_failure(35);
 
     const char* control_input = "editor field";
     if (client.set_text_control_value(*child, control_input) != window_operation_result::applied ||
         g_last_window != created_token || g_text_control_input != control_input)
-        return 36;
+        return report_failure(36);
     g_text_control_set_result = 0;
     if (client.set_text_control_value(*child, control_input) != window_operation_result::error)
-        return 37;
+        return report_failure(37);
     g_text_control_set_result = -1;
     if (client.set_text_control_value(*child, control_input) != window_operation_result::error ||
         client.set_text_control_value(*child, nullptr) != window_operation_result::error ||
         g_text_control_set_calls != 3)
-        return 38;
+        return report_failure(38);
 
     char control_buffer[32]{};
     if (client.get_text_control_value(*child, control_buffer, sizeof(control_buffer)) !=
             window_operation_result::applied ||
         std::strcmp(control_buffer, "native text") != 0 || g_last_window != created_token ||
         g_text_control_output != control_buffer || g_text_control_capacity != sizeof(control_buffer))
-        return 39;
+        return report_failure(39);
     char short_control_buffer[5]{};
     if (client.get_text_control_value(*child, short_control_buffer, sizeof(short_control_buffer)) !=
             window_operation_result::applied ||
         std::strcmp(short_control_buffer, "nati") != 0 || g_text_control_output != short_control_buffer ||
         g_text_control_capacity != sizeof(short_control_buffer))
-        return 40;
+        return report_failure(40);
     const std::uint32_t control_get_calls_before_invalid = g_text_control_get_calls;
     if (client.get_text_control_value(*child, nullptr, sizeof(control_buffer)) != window_operation_result::error ||
         client.get_text_control_value(*child, control_buffer, 0) != window_operation_result::error ||
         client.get_text_control_value(window_handle{}, control_buffer, sizeof(control_buffer)) !=
             window_operation_result::error ||
         g_text_control_get_calls != control_get_calls_before_invalid)
-        return 41;
+        return report_failure(41);
     g_text_control_get_result = -1;
     if (client.get_text_control_value(*child, control_buffer, sizeof(control_buffer)) != window_operation_result::error)
-        return 42;
+        return report_failure(42);
 
     if (client.set_check_box_value(*child, true) != window_operation_result::applied ||
         g_last_window != created_token || g_check_box_value != 1)
-        return 43;
+        return report_failure(43);
     if (client.set_check_box_value(*child, false) != window_operation_result::applied || g_check_box_value != 0)
-        return 44;
+        return report_failure(44);
     g_check_box_set_result = -1;
     if (client.set_check_box_value(*child, true) != window_operation_result::error || g_check_box_set_calls != 3)
-        return 45;
+        return report_failure(45);
 
     g_check_box_get_result = 1;
     if (client.check_box_value(*child) != std::optional<bool>{true} || g_last_window != created_token)
-        return 46;
+        return report_failure(46);
     g_check_box_get_result = 0;
     if (client.check_box_value(*child) != std::optional<bool>{false})
-        return 47;
+        return report_failure(47);
     g_check_box_get_result = -1;
     if (client.check_box_value(*child).has_value())
-        return 48;
+        return report_failure(48);
     g_check_box_get_result = 2;
     if (client.check_box_value(*child).has_value() || g_check_box_get_calls != 4)
-        return 49;
+        return report_failure(49);
 
     // Choice wrappers preserve strict 1/-1 calls, optional counts and ambiguous raw selection indices.
     if (client.append_choice_item(*child, "One") != window_operation_result::error ||
@@ -1048,7 +1167,7 @@ int main()
             window_operation_result::error ||
         g_choice_append_calls != 0 || g_choice_clear_calls != 0 || g_choice_count_calls != 0 ||
         g_choice_set_selection_calls != 0 || g_choice_selection_calls != 0 || g_choice_string_calls != 0)
-        return 51;
+        return report_failure(51);
 
     windows.ui_choice_append = fake_choice_append;
     windows.ui_choice_clear = fake_choice_clear;
@@ -1056,6 +1175,30 @@ int main()
     windows.ui_choice_set_selection = fake_choice_set_selection;
     windows.ui_choice_get_selection = fake_choice_selection;
     windows.ui_choice_get_string_selection = fake_choice_string_selection;
+    if (client.append_list_column(window_handle{}, "Name", 120).has_value() ||
+        client.insert_list_item(window_handle{}, 0, "R1").has_value() ||
+        client.set_list_item_text(window_handle{}, 0, 0, "value") != window_operation_result::error ||
+        client.get_list_item_text(window_handle{}, 0, 0, control_buffer, sizeof(control_buffer)) !=
+            window_operation_result::error ||
+        client.delete_list_item(window_handle{}, 0) != window_operation_result::error ||
+        client.clear_list_items(window_handle{}) != window_operation_result::error ||
+        client.list_item_count(window_handle{}).has_value() ||
+        client.set_list_item_selected(window_handle{}, 0, true) != window_operation_result::error ||
+        client.selected_list_item(window_handle{}) != -1 || g_list_column_calls != 0 || g_list_insert_calls != 0 ||
+        g_list_set_text_calls != 0 || g_list_get_text_calls != 0 || g_list_delete_calls != 0 ||
+        g_list_clear_calls != 0 || g_list_count_calls != 0 || g_list_set_selected_calls != 0 ||
+        g_list_selected_calls != 0)
+        return report_failure(71);
+
+    windows.ui_list_ctrl_append_column = fake_list_append_column;
+    windows.ui_list_ctrl_insert_item = fake_list_insert_item;
+    windows.ui_list_ctrl_set_item_text = fake_list_set_item_text;
+    windows.ui_list_ctrl_get_item_text = fake_list_get_item_text;
+    windows.ui_list_ctrl_delete_item = fake_list_delete_item;
+    windows.ui_list_ctrl_delete_all_items = fake_list_clear_items;
+    windows.ui_list_ctrl_get_item_count = fake_list_item_count;
+    windows.ui_list_ctrl_set_item_selected = fake_list_set_item_selected;
+    windows.ui_list_ctrl_get_selected_item = fake_list_get_selected_item;
 
     if (client.append_choice_item(window_handle{}, "One") != window_operation_result::error ||
         client.clear_choice(window_handle{}) != window_operation_result::error ||
@@ -1066,78 +1209,191 @@ int main()
             window_operation_result::error ||
         g_choice_append_calls != 0 || g_choice_clear_calls != 0 || g_choice_count_calls != 0 ||
         g_choice_set_selection_calls != 0 || g_choice_selection_calls != 0 || g_choice_string_calls != 0)
-        return 52;
+        return report_failure(52);
 
     const char* appended_choice_item = "Board";
     if (client.append_choice_item(*child, appended_choice_item) != window_operation_result::applied ||
         g_last_window != created_token || g_choice_item != appended_choice_item)
-        return 53;
+        return report_failure(53);
     g_choice_append_result = -1;
     if (client.append_choice_item(*child, "Rejected") != window_operation_result::error ||
         client.append_choice_item(*child, nullptr) != window_operation_result::error || g_choice_append_calls != 2)
-        return 54;
+        return report_failure(54);
 
     if (client.clear_choice(*child) != window_operation_result::applied || g_last_window != created_token)
-        return 55;
+        return report_failure(55);
     g_choice_clear_result = -1;
     if (client.clear_choice(*child) != window_operation_result::error || g_choice_clear_calls != 2)
-        return 56;
+        return report_failure(56);
 
     if (client.choice_count(*child) != std::optional<std::uint32_t>{3} || g_last_window != created_token)
-        return 57;
+        return report_failure(57);
     g_choice_count_result = 0;
     if (client.choice_count(*child) != std::optional<std::uint32_t>{0})
-        return 58;
+        return report_failure(58);
     g_choice_count_result = -1;
     if (client.choice_count(*child).has_value() || g_choice_count_calls != 3)
-        return 59;
+        return report_failure(59);
 
     if (client.set_choice_selection(*child, 1) != window_operation_result::applied || g_last_window != created_token ||
         g_choice_last_selection != 1)
-        return 60;
+        return report_failure(60);
     if (client.set_choice_selection(*child, -1) != window_operation_result::applied || g_choice_last_selection != -1)
-        return 61;
+        return report_failure(61);
     g_choice_set_selection_result = -1;
     if (client.set_choice_selection(*child, 99) != window_operation_result::error || g_choice_set_selection_calls != 3)
-        return 62;
+        return report_failure(62);
 
     g_choice_selection_result = 2;
     if (client.choice_selection(*child) != 2 || g_last_window != created_token)
-        return 63;
+        return report_failure(63);
     g_choice_selection_result = -1;
     if (client.choice_selection(*child) != -1 || g_choice_selection_calls != 2)
-        return 64;
+        return report_failure(64);
 
     char choice_text[32]{};
     if (client.get_choice_string_selection(*child, choice_text, sizeof(choice_text)) !=
             window_operation_result::applied ||
         std::strcmp(choice_text, "Second item") != 0 || g_last_window != created_token ||
         g_choice_string_buffer != choice_text || g_choice_string_capacity != sizeof(choice_text))
-        return 65;
+        return report_failure(65);
     char short_choice_text[5]{};
     if (client.get_choice_string_selection(*child, short_choice_text, sizeof(short_choice_text)) !=
             window_operation_result::applied ||
         std::strcmp(short_choice_text, "Seco") != 0 || g_choice_string_buffer != short_choice_text ||
         g_choice_string_capacity != sizeof(short_choice_text))
-        return 66;
+        return report_failure(66);
     g_choice_string_value = "";
     if (client.get_choice_string_selection(*child, choice_text, sizeof(choice_text)) !=
             window_operation_result::applied ||
         std::strcmp(choice_text, "") != 0)
-        return 67;
+        return report_failure(67);
     const std::uint32_t choice_string_calls_before_invalid = g_choice_string_calls;
     if (client.get_choice_string_selection(*child, nullptr, sizeof(choice_text)) != window_operation_result::error ||
         client.get_choice_string_selection(*child, choice_text, 0) != window_operation_result::error ||
         g_choice_string_calls != choice_string_calls_before_invalid)
-        return 68;
+        return report_failure(68);
     g_choice_string_result = -1;
-    if (client.get_choice_string_selection(*child, choice_text, sizeof(choice_text)) !=
-            window_operation_result::error ||
-        g_choice_string_calls != choice_string_calls_before_invalid + 1)
-        return 69;
+    const auto rejected_choice_string = client.get_choice_string_selection(*child, choice_text, sizeof(choice_text));
+    if (rejected_choice_string != window_operation_result::error ||
+        g_choice_string_calls != choice_string_calls_before_invalid + 1) {
+        std::fprintf(stderr, "choice string rejection: result=%d calls=%u expected=%u\n",
+                     static_cast<int>(rejected_choice_string), g_choice_string_calls,
+                     choice_string_calls_before_invalid + 1);
+        return report_failure(69);
+    }
+
+    const char* list_heading = "Reference";
+    const auto list_column = client.append_list_column(*child, list_heading, 120);
+    if (!list_column || *list_column != 0 || g_last_window != created_token || g_list_heading != list_heading ||
+        g_list_width != 120)
+        return report_failure(72);
+    g_list_column_index = -1;
+    if (client.append_list_column(*child, "Rejected", -5).has_value() ||
+        client.append_list_column(*child, nullptr, 80).has_value() || g_list_column_calls != 2)
+        return report_failure(73);
+    g_list_column_index = 1;
+    const auto second_list_column = client.append_list_column(*child, "Value", -1);
+    if (!second_list_column || *second_list_column != 1 || g_list_width != -1)
+        return report_failure(74);
+
+    const char* list_row_text = "R1";
+    const auto inserted_list_row = client.insert_list_item(*child, 0, list_row_text);
+    if (!inserted_list_row || *inserted_list_row != 0 || g_last_window != created_token || g_list_row != 0 ||
+        g_list_insert_text != list_row_text)
+        return report_failure(75);
+    g_list_inserted_index = -1;
+    if (client.insert_list_item(*child, 2, "R2").has_value() ||
+        client.insert_list_item(*child, 0, nullptr).has_value() || g_list_insert_calls != 2)
+        return report_failure(76);
+
+    const char* list_cell = "10k";
+    if (client.set_list_item_text(*child, 0, 1, list_cell) != window_operation_result::applied ||
+        g_last_window != created_token || g_list_row != 0 || g_list_column != 1 || g_list_cell_text != list_cell)
+        return report_failure(77);
+    g_list_set_text_result = 0;
+    if (client.set_list_item_text(*child, 0, 1, list_cell) != window_operation_result::not_applied)
+        return report_failure(78);
+    g_list_set_text_result = -1;
+    if (client.set_list_item_text(*child, 9, 0, list_cell) != window_operation_result::error ||
+        client.set_list_item_text(*child, 0, 0, nullptr) != window_operation_result::error ||
+        g_list_set_text_calls != 3)
+        return report_failure(79);
+    g_list_set_text_result = 1;
+
+    char list_text[32]{};
+    if (client.get_list_item_text(*child, 0, 1, list_text, sizeof(list_text)) != window_operation_result::applied ||
+        std::strcmp(list_text, "native row") != 0 || g_last_window != created_token || g_list_output != list_text ||
+        g_list_output_capacity != sizeof(list_text) || g_list_row != 0 || g_list_column != 1)
+        return report_failure(80);
+    char short_list_text[5]{};
+    if (client.get_list_item_text(*child, 0, 1, short_list_text, sizeof(short_list_text)) !=
+            window_operation_result::applied ||
+        std::strcmp(short_list_text, "nati") != 0 || g_list_output != short_list_text)
+        return report_failure(81);
+    const std::uint32_t list_get_calls_before_invalid = g_list_get_text_calls;
+    if (client.get_list_item_text(*child, 0, 1, nullptr, sizeof(list_text)) != window_operation_result::error ||
+        client.get_list_item_text(*child, 0, 1, list_text, 0) != window_operation_result::error ||
+        g_list_get_text_calls != list_get_calls_before_invalid)
+        return report_failure(82);
+    g_list_get_text_result = -1;
+    if (client.get_list_item_text(*child, 0, 1, list_text, sizeof(list_text)) != window_operation_result::error)
+        return report_failure(83);
+    g_list_get_text_result = 1;
+
+    if (client.delete_list_item(*child, 0) != window_operation_result::applied || g_last_window != created_token ||
+        g_list_row != 0)
+        return report_failure(84);
+    g_list_delete_result = 0;
+    if (client.delete_list_item(*child, 0) != window_operation_result::not_applied)
+        return report_failure(85);
+    g_list_delete_result = -1;
+    if (client.delete_list_item(*child, 99) != window_operation_result::error || g_list_delete_calls != 3)
+        return report_failure(86);
+    g_list_delete_result = 1;
+
+    if (client.clear_list_items(*child) != window_operation_result::applied || g_last_window != created_token)
+        return report_failure(87);
+    g_list_clear_result = 0;
+    if (client.clear_list_items(*child) != window_operation_result::not_applied)
+        return report_failure(88);
+    g_list_clear_result = -1;
+    if (client.clear_list_items(*child) != window_operation_result::error || g_list_clear_calls != 3)
+        return report_failure(89);
+    g_list_clear_result = 1;
+
+    if (client.list_item_count(*child) != std::optional<std::uint32_t>{2} || g_last_window != created_token)
+        return report_failure(90);
+    g_list_count_result = 0;
+    if (client.list_item_count(*child) != std::optional<std::uint32_t>{0})
+        return report_failure(91);
+    g_list_count_result = -1;
+    if (client.list_item_count(*child).has_value() || g_list_count_calls != 3)
+        return report_failure(92);
+    g_list_count_result = 2;
+
+    if (client.set_list_item_selected(*child, 1, true) != window_operation_result::applied ||
+        g_last_window != created_token || g_list_row != 1 || g_list_last_selected != 1)
+        return report_failure(93);
+    g_list_set_selected_result = 0;
+    if (client.set_list_item_selected(*child, 1, false) != window_operation_result::not_applied ||
+        g_list_last_selected != 0)
+        return report_failure(94);
+    g_list_set_selected_result = -1;
+    if (client.set_list_item_selected(*child, 100, true) != window_operation_result::error ||
+        g_list_set_selected_calls != 3)
+        return report_failure(95);
+    g_list_set_selected_result = 1;
+
+    g_list_selected_result = 1;
+    if (client.selected_list_item(*child) != 1 || g_last_window != created_token)
+        return report_failure(96);
+    g_list_selected_result = -1;
+    if (client.selected_list_item(*child) != -1 || g_list_selected_calls != 2)
+        return report_failure(97);
 
     if (const int extended_result = exercise_extended_window_client(client, windows, *child); extended_result != 0)
-        return extended_result;
+        return report_failure(extended_result);
 
     host.abi_version = 0;
     window_client wrong_version(&host);
@@ -1154,6 +1410,16 @@ int main()
         wrong_version.choice_selection(*child) != -1 ||
         wrong_version.get_choice_string_selection(*child, control_buffer, sizeof(control_buffer)) !=
             window_operation_result::error ||
+        wrong_version.append_list_column(*child, "Reference", 100).has_value() ||
+        wrong_version.insert_list_item(*child, 0, "R1").has_value() ||
+        wrong_version.set_list_item_text(*child, 0, 0, "value") != window_operation_result::error ||
+        wrong_version.get_list_item_text(*child, 0, 0, control_buffer, sizeof(control_buffer)) !=
+            window_operation_result::error ||
+        wrong_version.delete_list_item(*child, 0) != window_operation_result::error ||
+        wrong_version.clear_list_items(*child) != window_operation_result::error ||
+        wrong_version.list_item_count(*child).has_value() ||
+        wrong_version.set_list_item_selected(*child, 0, true) != window_operation_result::error ||
+        wrong_version.selected_list_item(*child) != -1 ||
         wrong_version.get_size(*child, &initial_width, &initial_height) != window_operation_result::error ||
         wrong_version.get_position(*child, &initial_x, &initial_y) != window_operation_result::error ||
         wrong_version.children(*child).has_value() || wrong_version.top_level_windows(*child).has_value() ||
@@ -1174,7 +1440,7 @@ int main()
         wrong_version.notebook_set_page_text(*child, 0, "Page") != window_operation_result::error ||
         wrong_version.observe_windows(*child, &fake_window_event_callback, nullptr).has_value() ||
         wrong_version.unobserve_window(kua::window_observer_token(1)) != window_operation_result::error)
-        return 70;
+        return report_failure(70);
 
     return 0;
 }
