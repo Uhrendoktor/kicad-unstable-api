@@ -173,15 +173,17 @@ KUA window-destroy path invalidates its handles. All methods are synchronous
 GUI-thread-only operations, and the host rejects pages that are not direct
 children of the notebook or do not belong to the same editor.
 
-`kua.host.properties()` provides synchronous value operations over the
-native PropertyGrid capability. Resolve the borrowed panel with
+`kua.host.properties()` provides synchronous value and metadata operations over
+the native PropertyGrid capability. Resolve the borrowed panel with
 `panel_for(editor_frame)` and the typed grid with `grid_for(panel)`; then use
 `append_string/bool/int/float`, `set_string/bool/int/float`,
-`get_string/bool/int/float`, `remove(name)` and
+`get_string/bool/int/float`, label/help set/get, typed string/Boolean/integer/
+float attributes and attribute clearing, `remove(name)` and
 `property_index(name)`. Typed reads preserve `Applied`, `NotApplied`
-(type mismatch) and `Error`; `property_index` treats zero as a valid index.
-The Python facade returns copied values and opaque tokens only. PropertyGrid
-event subscriptions and Python callbacks are not exposed in this slice.
+(type mismatch or absent attribute) and `Error`; `property_index` treats
+zero as a valid index. The Python facade returns copied values and opaque
+tokens only. PropertyGrid event subscriptions and Python callbacks are not
+exposed in this slice.
 
 Return semantics are intentionally preserved:
 

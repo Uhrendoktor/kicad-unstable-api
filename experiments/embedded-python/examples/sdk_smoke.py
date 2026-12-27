@@ -737,6 +737,40 @@ def sdk_property_operations():
         raise AssertionError("remove did not preserve deleted versus absent property results")
     if client.append_string(invalid_grid.grid, "Invalid", "invalid", "value") != error:
         raise AssertionError("an empty PropertyGrid handle was accepted")
+
+    if client.set_label(grid, "status", "Status label") != applied:
+        raise AssertionError("set_label did not preserve native success")
+    label = client.get_label(grid, "status")
+    if label.status != applied or label.text != "Status label":
+        raise AssertionError("get_label did not return an owned label copy")
+    if client.set_help(grid, "status", "Help text") != applied:
+        raise AssertionError("set_help did not preserve native success")
+    help_text = client.get_help(grid, "status")
+    if help_text.status != applied or help_text.text != "Help text":
+        raise AssertionError("get_help did not return an owned help-text copy")
+
+    if client.set_attribute_string(grid, "status", "unit", "mm") != applied:
+        raise AssertionError("set_attribute_string did not preserve native success")
+    string_attribute = client.get_attribute_string(grid, "status", "unit")
+    if string_attribute.status != applied or string_attribute.text != "mm":
+        raise AssertionError("get_attribute_string did not return an owned value")
+    if client.set_attribute_bool(grid, "status", "visible", True) != applied:
+        raise AssertionError("set_attribute_bool did not preserve native success")
+    bool_attribute = client.get_attribute_bool(grid, "status", "visible")
+    if bool_attribute.status != applied or not bool_attribute.value:
+        raise AssertionError("get_attribute_bool did not return the copied value")
+    if client.set_attribute_int(grid, "status", "precision", wide_integer) != applied:
+        raise AssertionError("set_attribute_int did not preserve the signed 64-bit value")
+    int_attribute = client.get_attribute_int(grid, "status", "precision")
+    if int_attribute.status != applied or int_attribute.value != wide_integer:
+        raise AssertionError("get_attribute_int did not preserve the signed 64-bit value")
+    if client.set_attribute_float(grid, "status", "scale", 6.25) != applied:
+        raise AssertionError("set_attribute_float did not preserve native success")
+    float_attribute = client.get_attribute_float(grid, "status", "scale")
+    if float_attribute.status != applied or abs(float_attribute.value - 6.25) > 1e-12:
+        raise AssertionError("get_attribute_float did not return the copied value")
+    if client.clear_attribute(grid, "status", "unit") != applied:
+        raise AssertionError("clear_attribute did not preserve native success")
     return True
 
 

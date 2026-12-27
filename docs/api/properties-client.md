@@ -31,13 +31,15 @@ Event subscriptions are explicit tokens, not RAII owners. Keep callback `user_da
 
 ## Python SDK value client
 
-The generated subinterpreter-safe Python facade exposes the synchronous value
-surface as `kua.host.properties()`: panel/grid lookup, string/Boolean/signed
-64-bit integer/floating-point append, set and get operations, row removal and
-zero-based property lookup. Typed value results preserve `Applied`,
-`NotApplied` (native property type mismatch) and `Error`; index zero remains
-a valid value. Returned strings and scalar values are copied into Python-owned
-storage, and the panel/grid handles remain opaque borrowed tokens.
+The generated subinterpreter-safe Python facade exposes synchronous value
+and metadata operations as `kua.host.properties()`: panel/grid lookup;
+string/Boolean/signed 64-bit integer/floating-point append, set and get;
+property label/help set/get; typed string/Boolean/integer/floating-point
+wxVariant attribute set/get/clear; row removal; and zero-based property lookup.
+Typed value results preserve `Applied`, `NotApplied` (native type mismatch or
+absent attribute) and `Error`; index zero remains valid. Returned text and
+scalar values are copied into Python-owned storage, and panel/grid handles
+remain opaque borrowed tokens.
 
 PropertyGrid event binding and Python callbacks are deliberately not exposed
 by this SDK slice. They require the native-to-subinterpreter callback and
