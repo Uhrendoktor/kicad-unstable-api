@@ -70,15 +70,96 @@
  * subinterpreters. Support for selected compiled dependencies requires a
  * separate explicit compatibility and lifecycle design.
  *
- * Set `UV_OFFLINE=1` to build from the local uv cache only. Dependency
- * resolution/installation occurs while building the archive; this helper does
- * not mutate the plugin's installed files. A failed build leaves an existing
- * archive intact. The surrounding native plugin installer remains responsible
- * for publishing/replacing the plugin package as one installation transaction.
+ * @section kua_python_plugin_dependency_build Build and offline cache
+ *
+ * `PLUGIN_PROJECT` points CMake at the plugin's `pyproject.toml`; that file
+ * must have an adjacent `uv.lock`. `PLUGIN_EXTRAS` selects optional groups
+ * from `[project.optional-dependencies]`. uv exports the lock for the exact
+ * interpreter selected by CMake, so PEP 508 environment markers are evaluated
+ * for that interpreter. The build uses `--only-binary :all:`; source
+ * distributions are not built as part of this package step.
+ *
+ * Set `UV_OFFLINE=1` in the build environment to make uv use its local cache
+ * only. Every wheel selected by the lock and requested extras must already be
+ * cached; a cache miss fails packaging rather than downloading a substitute.
+ * Packaging writes the ZIP into a temporary directory and replaces the target
+ * only after all checks succeed, so an earlier known-good archive survives a
+ * failed or incomplete offline build.
+ *
+ * Dependency resolution and installation happen at build time. The embedded
+ * runtime does not run uv, contact a package index, activate a virtual
+ * environment or install into a global/user site-packages directory. At
+ * runtime, the completed ZIP itself is the plugin's import root.
+ *
+ * @section kua_python_plugin_dependency_deployment Install, upgrade and rollback
+ *
+ * The bootstrap package discovers a sibling `.python.zip` for each native
+ * extension module. When a Python archive is present, the matching
+ * `kua_python_host` platform library is also required. The installer stages
+ * the native extension, its Python archive and the shared host as files owned
+ * by that plugin's extension ID. A per-plugin
+ * `.kua-plugin-<extension-id>.json` ownership manifest records the plugin
+ * version and SHA-256 digest of every owned file.
+ *
+ * On upgrade, the installer first verifies that previously owned files still
+ * match their recorded digests and that the requested names do not collide
+ * with another plugin's ownership. It stages replacements, applies file
+ * replacements, removes stale files previously owned by this plugin, checks
+ * the resulting digests, and commits the new ownership manifest last. If any
+ * step fails, the extension-file transaction restores the previous files and
+ * ownership manifest, and removes paths that did not exist before the
+ * transaction. A file that was modified outside the installer is not silently
+ * overwritten; the operation fails with a contextual `PluginInstallError`.
+ *
+ * The Python host library may be shared by multiple plugins only when each
+ * plugin requests the exact same host-file digest. A different host build is
+ * rejected while another plugin owns the existing host. Uninstalling one
+ * plugin leaves a shared host in place while another ownership manifest still
+ * references it; the final owner removes it.
+ *
+ * Uninstall removes only files recorded for the requested extension ID and
+ * verifies their recorded digests before removal. Symlinked or externally
+ * modified owned files are refused. By default KUA itself is retained. The
+ * optional KUA uninstall path is refused while any other plugin ownership
+ * manifest remains, then restores the original KiCad KIFACE modules using the
+ * KIFACE modloader's separate restore transaction.
+ *
+ * **Transaction boundary:** rollback of the plugin's native extension,
+ * `.python.zip`, shared host and ownership manifest is one transaction. The
+ * KIFACE proxy install/update/restore has its own transaction. The bootstrap
+ * operation does not combine both transaction domains into one global
+ * rollback; a later phase failing does not rewind a phase that already
+ * completed successfully.
+ *
+ * @section kua_python_plugin_dependency_operations Scheduling and diagnostics
+ *
+ * `install_plugin_now()` is synchronous and does not discover or wait for
+ * KiCad processes. Call it only after every process that may load the target
+ * KIFACE modules has exited. IPC add-ons should use
+ * `schedule_plugin_install()`: the detached worker revalidates the supplied
+ * KiCad process identities, serializes operations for one installation with
+ * an installation lock, waits for all supplied hosts to exit, and then applies
+ * the operation. A normal KiCad close can be requested only when the caller
+ * supplies an explicit confirmation callback; the worker does not kill KiCad.
+ *
+ * `PluginInstallSchedule.scheduled` means only that the detached worker was
+ * launched. It is not a completion or success result. Worker stdout and stderr
+ * are appended to `~/.kicad-unstable-api-plugin-installer.log` by default;
+ * callers may supply `log_path` to use another file. Inspect that log for the
+ * eventual worker result or failure. `get_installation_info()` verifies and
+ * reports the KUA proxy installation manifest and its module hashes; it does
+ * not report a resolved Python dependency tree. The per-plugin ownership
+ * manifest records deployed file hashes, while `__kua__/plugin.json` stores
+ * the Python project name/version, `requires-python`, KUA Python API version
+ * and entry-module metadata where available.
  *
  * @see cmake/KuaPythonExtensions.cmake
  * @see cmake/package_python.py
+ * @see kicad_unstable_api/_plugin_installation.py
+ * @see kicad_unstable_api/_plugin_worker.py
+ * @see kicad_unstable_api/plugin.py
  * @see tests/test_python_package.py
+ * @see tests/test_plugin_installer.py
  */
 
 #include <cstddef>
