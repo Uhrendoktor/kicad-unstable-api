@@ -83,6 +83,12 @@ namespace detail
  * client does not queue operations, validate native liveness or destroy the
  * panel/grid. Input strings are consumed synchronously and are not retained.
  *
+ * Category append methods create a parent row or add a property beneath an
+ * existing named category. The insert-before methods place a new row beside an
+ * existing sibling and preserve that sibling's category/parent. The client
+ * does not maintain a shadow tree; the host validates current parent and
+ * sibling identity on each call.
+ *
  * Event subscriptions are explicit tokens, not RAII owners. Keep callback
  * user_data alive until unbind_event() succeeds or the host revokes the token
  * when its grid/frame is destroyed. Notification property_name strings are
@@ -242,6 +248,220 @@ class properties_client final
 
         return detail::map_success_or_error(
             m_properties->ui_property_grid_append_float(grid.value(), label, name, value));
+    }
+
+    /**
+     * @brief Append a category row to the PropertyGrid.
+     * @param grid Live PropertyGrid token.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name Non-null category name.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * duplicate name, a row that does not resolve as a category, host rejection, or any result other than 1.
+     * @details This operation has a strict 1/-1 native result contract; zero is not success.
+     * @see KUA_PropertiesApi::ui_property_grid_append_category
+     */
+    [[nodiscard]] property_operation_result append_category(property_grid_handle grid, const char* label,
+                                                            const char* name) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_category || !grid || !label || !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(m_properties->ui_property_grid_append_category(grid.value(), label, name));
+    }
+
+    /**
+     * @brief Append a string property under an existing category.
+     * @param grid Live PropertyGrid token.
+     * @param category Existing category name.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name New property name.
+     * @param value Non-null UTF-8 initial value, consumed synchronously.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * missing/non-category parent, duplicate name, host rejection, or any result other than 1.
+     * @details The new property remains a child of the named category. The strict native result is 1/-1.
+     * @see KUA_PropertiesApi::ui_property_grid_append_string_in_category
+     */
+    [[nodiscard]] property_operation_result append_string_in_category(property_grid_handle grid, const char* category,
+                                                                      const char* label, const char* name,
+                                                                      const char* value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_string_in_category || !grid || !category ||
+            !label || !name || !value)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_string_in_category(grid.value(), category, label, name, value));
+    }
+
+    /**
+     * @brief Append a Boolean property under an existing category.
+     * @param grid Live PropertyGrid token.
+     * @param category Existing category name.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name New property name.
+     * @param value Initial Boolean value, passed to the C ABI as 1 or 0.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * missing/non-category parent, duplicate name, host rejection, or any result other than 1.
+     * @details The strict native result is 1/-1; a zero property value is distinct from a zero result.
+     * @see KUA_PropertiesApi::ui_property_grid_append_bool_in_category
+     */
+    [[nodiscard]] property_operation_result append_bool_in_category(property_grid_handle grid, const char* category,
+                                                                    const char* label, const char* name,
+                                                                    bool value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_bool_in_category || !grid || !category || !label ||
+            !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_bool_in_category(grid.value(), category, label, name, value ? 1 : 0));
+    }
+
+    /**
+     * @brief Append a signed integer property under an existing category.
+     * @param grid Live PropertyGrid token.
+     * @param category Existing category name.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name New property name.
+     * @param value Initial signed 64-bit value; the host checks the native-long range.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * out-of-range value, missing/non-category parent, duplicate name, host rejection, or any result other than 1.
+     * @details The strict native result is 1/-1.
+     * @see KUA_PropertiesApi::ui_property_grid_append_int_in_category
+     */
+    [[nodiscard]] property_operation_result append_int_in_category(property_grid_handle grid, const char* category,
+                                                                   const char* label, const char* name,
+                                                                   std::int64_t value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_int_in_category || !grid || !category || !label ||
+            !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_int_in_category(grid.value(), category, label, name, value));
+    }
+
+    /**
+     * @brief Append a floating-point property under an existing category.
+     * @param grid Live PropertyGrid token.
+     * @param category Existing category name.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name New property name.
+     * @param value Initial finite floating-point value; the host rejects non-finite values.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * non-finite value, missing/non-category parent, duplicate name, host rejection, or any result other than 1.
+     * @details The strict native result is 1/-1.
+     * @see KUA_PropertiesApi::ui_property_grid_append_float_in_category
+     */
+    [[nodiscard]] property_operation_result append_float_in_category(property_grid_handle grid, const char* category,
+                                                                     const char* label, const char* name,
+                                                                     double value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_append_float_in_category || !grid || !category || !label ||
+            !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_float_in_category(grid.value(), category, label, name, value));
+    }
+
+    /**
+     * @brief Insert a string property before an existing sibling, preserving its parent category.
+     * @param grid Live PropertyGrid token.
+     * @param before_name Existing sibling name that anchors the insertion.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name New property name.
+     * @param value Non-null UTF-8 initial value, consumed synchronously.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * missing anchor, anchor without a parent, duplicate name, host rejection, or any result other than 1.
+     * @details The host places the new row immediately before the named sibling under that sibling's parent.
+     * The strict native result is 1/-1.
+     * @see KUA_PropertiesApi::ui_property_grid_insert_string_before
+     */
+    [[nodiscard]] property_operation_result insert_string_before(property_grid_handle grid, const char* before_name,
+                                                                 const char* label, const char* name,
+                                                                 const char* value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_insert_string_before || !grid || !before_name || !label ||
+            !name || !value)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_insert_string_before(grid.value(), before_name, label, name, value));
+    }
+
+    /**
+     * @brief Insert a Boolean property before an existing sibling, preserving its parent category.
+     * @param grid Live PropertyGrid token.
+     * @param before_name Existing sibling name that anchors the insertion.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name New property name.
+     * @param value Initial Boolean value, passed to the C ABI as 1 or 0.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * missing anchor, anchor without a parent, duplicate name, host rejection, or any result other than 1.
+     * @details A false property value is passed as zero; the operation still requires a native result of 1.
+     * @see KUA_PropertiesApi::ui_property_grid_insert_bool_before
+     */
+    [[nodiscard]] property_operation_result insert_bool_before(property_grid_handle grid, const char* before_name,
+                                                               const char* label, const char* name,
+                                                               bool value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_insert_bool_before || !grid || !before_name || !label ||
+            !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_insert_bool_before(grid.value(), before_name, label, name, value ? 1 : 0));
+    }
+
+    /**
+     * @brief Insert a signed integer property before an existing sibling, preserving its parent category.
+     * @param grid Live PropertyGrid token.
+     * @param before_name Existing sibling name that anchors the insertion.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name New property name.
+     * @param value Initial signed 64-bit value; the host checks the native-long range.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * out-of-range value, missing anchor, anchor without a parent, duplicate name, host rejection, or any result other
+     * than 1.
+     * @details The strict native result is 1/-1.
+     * @see KUA_PropertiesApi::ui_property_grid_insert_int_before
+     */
+    [[nodiscard]] property_operation_result insert_int_before(property_grid_handle grid, const char* before_name,
+                                                              const char* label, const char* name,
+                                                              std::int64_t value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_insert_int_before || !grid || !before_name || !label ||
+            !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_insert_int_before(grid.value(), before_name, label, name, value));
+    }
+
+    /**
+     * @brief Insert a floating-point property before an existing sibling, preserving its parent category.
+     * @param grid Live PropertyGrid token.
+     * @param before_name Existing sibling name that anchors the insertion.
+     * @param label Non-null UTF-8 display label, consumed synchronously.
+     * @param name New property name.
+     * @param value Initial finite floating-point value; the host rejects non-finite values.
+     * @return applied only when the host returns 1; error for an unavailable callback, invalid arguments/handle,
+     * non-finite value, missing anchor, anchor without a parent, duplicate name, host rejection, or any result other
+     * than 1.
+     * @details The strict native result is 1/-1.
+     * @see KUA_PropertiesApi::ui_property_grid_insert_float_before
+     */
+    [[nodiscard]] property_operation_result insert_float_before(property_grid_handle grid, const char* before_name,
+                                                                const char* label, const char* name,
+                                                                double value) const noexcept
+    {
+        if (!m_properties || !m_properties->ui_property_grid_insert_float_before || !grid || !before_name || !label ||
+            !name)
+            return property_operation_result::error;
+
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_insert_float_before(grid.value(), before_name, label, name, value));
     }
 
     /**
