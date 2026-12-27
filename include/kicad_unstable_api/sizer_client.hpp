@@ -51,8 +51,7 @@ class sizer_client final
   public:
     explicit sizer_client(const KUA_HostApi* host) noexcept
         : m_windows(host && host->abi_version == KUA_EXTENSION_ABI_V1 ? host->windows : nullptr)
-    {
-    }
+    {}
 
     /** @brief True when the ABI-v1 Windows capability table is present. */
     [[nodiscard]] bool available() const noexcept { return m_windows != nullptr; }
@@ -68,8 +67,8 @@ class sizer_client final
             (orientation != sizer_orientation::horizontal && orientation != sizer_orientation::vertical))
             return std::nullopt;
 
-        const auto token = m_windows->ui_sizer_create(KUA_UI_SIZER_BOX, static_cast<std::int32_t>(orientation),
-                                                       0, 0, 0, 0);
+        const auto token =
+            m_windows->ui_sizer_create(KUA_UI_SIZER_BOX, static_cast<std::int32_t>(orientation), 0, 0, 0, 0);
         if (token == 0)
             return std::nullopt;
         return sizer_handle(token);
@@ -83,8 +82,8 @@ class sizer_client final
      * @param hgap Non-negative horizontal gap in pixels.
      * @return A copied typed handle when creation succeeds; empty otherwise.
      */
-    [[nodiscard]] std::optional<sizer_handle> create_flex_grid(std::int32_t rows, std::int32_t cols,
-                                                                std::int32_t vgap, std::int32_t hgap) const noexcept
+    [[nodiscard]] std::optional<sizer_handle> create_flex_grid(std::int32_t rows, std::int32_t cols, std::int32_t vgap,
+                                                               std::int32_t hgap) const noexcept
     {
         if (!m_windows || !m_windows->ui_sizer_create)
             return std::nullopt;
@@ -103,9 +102,8 @@ class sizer_client final
      * @param border Non-negative border width in pixels.
      * @return applied on success; error on invalid handles, duplicate ownership or rejected inputs.
      */
-    [[nodiscard]] sizer_operation_result add_window(sizer_handle sizer, window_handle child,
-                                                     std::int32_t proportion, std::int32_t flags,
-                                                     std::int32_t border) const noexcept
+    [[nodiscard]] sizer_operation_result add_window(sizer_handle sizer, window_handle child, std::int32_t proportion,
+                                                    std::int32_t flags, std::int32_t border) const noexcept
     {
         if (!m_windows || !m_windows->ui_sizer_add || !sizer || !child)
             return sizer_operation_result::error;
@@ -118,9 +116,8 @@ class sizer_client final
      * @brief Add a nested child sizer to a parent sizer.
      * @return applied on success; error on cycles, duplicate parentage or invalid ownership.
      */
-    [[nodiscard]] sizer_operation_result add_sizer(sizer_handle sizer, sizer_handle child,
-                                                    std::int32_t proportion, std::int32_t flags,
-                                                    std::int32_t border) const noexcept
+    [[nodiscard]] sizer_operation_result add_sizer(sizer_handle sizer, sizer_handle child, std::int32_t proportion,
+                                                   std::int32_t flags, std::int32_t border) const noexcept
     {
         if (!m_windows || !m_windows->ui_sizer_add || !sizer || !child)
             return sizer_operation_result::error;
@@ -138,9 +135,8 @@ class sizer_client final
     {
         if (!m_windows || !m_windows->ui_window_set_sizer || !window || !sizer)
             return sizer_operation_result::error;
-        return m_windows->ui_window_set_sizer(window.value(), sizer.value()) == 1
-                   ? sizer_operation_result::applied
-                   : sizer_operation_result::error;
+        return m_windows->ui_window_set_sizer(window.value(), sizer.value()) == 1 ? sizer_operation_result::applied
+                                                                                  : sizer_operation_result::error;
     }
 
   private:

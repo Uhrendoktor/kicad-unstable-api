@@ -444,8 +444,8 @@ class SizerClient final
      * @param border Non-negative border width in pixels.
      * @return Applied on success; Error on invalid handles, duplicate ownership or rejected inputs.
      */
-    SizerOperationResult add_window(SizerHandle sizer, WindowHandle child, std::int32_t proportion,
-                                    std::int32_t flags, std::int32_t border) const noexcept;
+    SizerOperationResult add_window(SizerHandle sizer, WindowHandle child, std::int32_t proportion, std::int32_t flags,
+                                    std::int32_t border) const noexcept;
 
     /**
      * @brief Add a child sizer to another sizer.
@@ -456,8 +456,8 @@ class SizerClient final
      * @param border Non-negative border width in pixels.
      * @return Applied on success; Error for cycles, duplicate parentage or invalid ownership.
      */
-    SizerOperationResult add_sizer(SizerHandle sizer, SizerHandle child, std::int32_t proportion,
-                                   std::int32_t flags, std::int32_t border) const noexcept;
+    SizerOperationResult add_sizer(SizerHandle sizer, SizerHandle child, std::int32_t proportion, std::int32_t flags,
+                                   std::int32_t border) const noexcept;
 
     /**
      * @brief Install a sizer as the root layout for a native window.

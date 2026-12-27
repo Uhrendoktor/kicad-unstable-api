@@ -237,7 +237,7 @@ SizerHandle SizerClient::create_flex_grid(std::int32_t rows, std::int32_t cols, 
 }
 
 SizerOperationResult SizerClient::add_window(SizerHandle sizer, WindowHandle child, std::int32_t proportion,
-                                              std::int32_t flags, std::int32_t border) const noexcept
+                                             std::int32_t flags, std::int32_t border) const noexcept
 {
     return m_client.add_window(::kua::sizer_handle(sizer.value()), ::kua::window_handle(child.value()), proportion,
                                flags, border) == ::kua::sizer_operation_result::applied
@@ -246,10 +246,10 @@ SizerOperationResult SizerClient::add_window(SizerHandle sizer, WindowHandle chi
 }
 
 SizerOperationResult SizerClient::add_sizer(SizerHandle sizer, SizerHandle child, std::int32_t proportion,
-                                              std::int32_t flags, std::int32_t border) const noexcept
+                                            std::int32_t flags, std::int32_t border) const noexcept
 {
-    return m_client.add_sizer(::kua::sizer_handle(sizer.value()), ::kua::sizer_handle(child.value()), proportion,
-                              flags, border) == ::kua::sizer_operation_result::applied
+    return m_client.add_sizer(::kua::sizer_handle(sizer.value()), ::kua::sizer_handle(child.value()), proportion, flags,
+                              border) == ::kua::sizer_operation_result::applied
                ? SizerOperationResult::Applied
                : SizerOperationResult::Error;
 }

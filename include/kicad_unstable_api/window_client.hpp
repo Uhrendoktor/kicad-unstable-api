@@ -159,7 +159,6 @@ class window_client final
         return detail::map_window_operation_result(m_windows->ui_window_set_text(window.value(), text));
     }
 
-
     /**
      * @brief Run native wxWindow layout for a live editor-scoped window.
      *
