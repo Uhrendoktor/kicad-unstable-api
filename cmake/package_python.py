@@ -9,6 +9,7 @@ import argparse
 from email.parser import Parser
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -33,11 +34,12 @@ def _uv_executable() -> str:
     if not uv:
         raise ValueError(f"Building locked Python packages requires uv=={UV_VERSION}")
     try:
-        version = subprocess.check_output([uv, "--version"], text=True).strip().split()
+        version_output = subprocess.check_output([uv, "--version"], text=True).strip()
     except (OSError, subprocess.CalledProcessError) as error:
         raise ValueError(f"Cannot execute the uv dependency installer: {error}") from error
-    if len(version) != 2 or version[1] != UV_VERSION:
-        actual = version[1] if len(version) == 2 else "unknown"
+    match = re.search(r"\\buv\\s+(\\d+\\.\\d+\\.\\d+)\\b", version_output)
+    actual = match.group(1) if match else "unknown"
+    if actual != UV_VERSION:
         raise ValueError(f"Building locked Python packages requires uv=={UV_VERSION}; found {actual}")
     return uv
 
@@ -231,6 +233,8 @@ def package(
                     add(path, source.parent)
             elif source.suffix == ".py":
                 add(source, source.parent)
+            elif source.suffix.lower() in _NATIVE_SUFFIXES:
+                raise ValueError(f"Unsupported native dependency or startup file: {source.name}")
             else:
                 raise ValueError(f"Expected a Python file or package: {source}")
 

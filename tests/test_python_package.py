@@ -31,6 +31,16 @@ class PythonPackageTests(unittest.TestCase):
         self.entry.write_text("import catalog\n", encoding="utf-8")
         self.output = self.root / "extension.python.zip"
 
+    def test_uv_executable_parses_build_metadata_in_version_output(self):
+        which = _builder["shutil"].which
+        check_output = _builder["subprocess"].check_output
+        with patch.object(_builder["shutil"], "which", return_value="/usr/bin/uv"):
+            with patch.object(_builder["subprocess"], "check_output", return_value="uv 0.13.15 (build abc123)\\n"):
+                self.assertEqual(_builder["_uv_executable"](), "/usr/bin/uv")
+            with patch.object(_builder["subprocess"], "check_output", return_value="uv 0.14.0 (build def456)\\n"):
+                with self.assertRaisesRegex(ValueError, "requires uv==0.13.15; found 0.14.0"):
+                    _builder["_uv_executable"]()
+
     def test_kua_project_metadata_is_additive_and_validated(self):
         project = self.root / "pyproject.toml"
         (self.root / "uv.lock").write_text("version = 1\nrevision = 5\n", encoding="utf-8")
