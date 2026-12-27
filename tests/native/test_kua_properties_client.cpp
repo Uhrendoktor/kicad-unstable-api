@@ -106,8 +106,8 @@ std::int32_t fake_append_string_in_category(std::uint64_t grid, const char* cate
     return g_result;
 }
 
-std::int32_t fake_append_bool_in_category(std::uint64_t grid, const char* category, const char* label,
-                                          const char* name, std::int32_t value)
+std::int32_t fake_append_bool_in_category(std::uint64_t grid, const char* category, const char* label, const char* name,
+                                          std::int32_t value)
 {
     g_last_handle = grid;
     g_last_category = category;
@@ -117,8 +117,8 @@ std::int32_t fake_append_bool_in_category(std::uint64_t grid, const char* catego
     return g_result;
 }
 
-std::int32_t fake_append_int_in_category(std::uint64_t grid, const char* category, const char* label,
-                                         const char* name, std::int64_t value)
+std::int32_t fake_append_int_in_category(std::uint64_t grid, const char* category, const char* label, const char* name,
+                                         std::int64_t value)
 {
     g_last_handle = grid;
     g_last_category = category;
@@ -139,8 +139,8 @@ std::int32_t fake_append_float_in_category(std::uint64_t grid, const char* categ
     return g_result;
 }
 
-std::int32_t fake_insert_string_before(std::uint64_t grid, const char* before_name, const char* label,
-                                       const char* name, const char* value)
+std::int32_t fake_insert_string_before(std::uint64_t grid, const char* before_name, const char* label, const char* name,
+                                       const char* value)
 {
     g_last_handle = grid;
     g_last_before = before_name;
@@ -150,8 +150,8 @@ std::int32_t fake_insert_string_before(std::uint64_t grid, const char* before_na
     return g_result;
 }
 
-std::int32_t fake_insert_bool_before(std::uint64_t grid, const char* before_name, const char* label,
-                                     const char* name, std::int32_t value)
+std::int32_t fake_insert_bool_before(std::uint64_t grid, const char* before_name, const char* label, const char* name,
+                                     std::int32_t value)
 {
     g_last_handle = grid;
     g_last_before = before_name;
@@ -161,8 +161,8 @@ std::int32_t fake_insert_bool_before(std::uint64_t grid, const char* before_name
     return g_result;
 }
 
-std::int32_t fake_insert_int_before(std::uint64_t grid, const char* before_name, const char* label,
-                                    const char* name, std::int64_t value)
+std::int32_t fake_insert_int_before(std::uint64_t grid, const char* before_name, const char* label, const char* name,
+                                    std::int64_t value)
 {
     g_last_handle = grid;
     g_last_before = before_name;
@@ -172,8 +172,8 @@ std::int32_t fake_insert_int_before(std::uint64_t grid, const char* before_name,
     return g_result;
 }
 
-std::int32_t fake_insert_float_before(std::uint64_t grid, const char* before_name, const char* label,
-                                      const char* name, double value)
+std::int32_t fake_insert_float_before(std::uint64_t grid, const char* before_name, const char* label, const char* name,
+                                      double value)
 {
     g_last_handle = grid;
     g_last_before = before_name;
@@ -608,8 +608,7 @@ int main()
             property_operation_result::applied ||
         g_last_int != INT64_C(0x1020304050607080))
         return KUA_PROPERTIES_TEST_FAILURE(61);
-    if (client.append_float_in_category(*grid, "general", "Rate", "rate", 3.75) !=
-            property_operation_result::applied ||
+    if (client.append_float_in_category(*grid, "general", "Rate", "rate", 3.75) != property_operation_result::applied ||
         g_last_float != 3.75)
         return KUA_PROPERTIES_TEST_FAILURE(62);
 
@@ -637,12 +636,10 @@ int main()
 
     if (client.append_category(property_grid_handle{}, "General", "general") != property_operation_result::error ||
         client.append_category(*grid, nullptr, "general") != property_operation_result::error ||
-        client.append_string_in_category(*grid, nullptr, "Text", "Name", "Value") !=
-            property_operation_result::error ||
+        client.append_string_in_category(*grid, nullptr, "Text", "Name", "Value") != property_operation_result::error ||
         client.append_string_in_category(*grid, "general", "Text", "Name", nullptr) !=
             property_operation_result::error ||
-        client.append_bool_in_category(*grid, "general", nullptr, "Name", true) !=
-            property_operation_result::error ||
+        client.append_bool_in_category(*grid, "general", nullptr, "Name", true) != property_operation_result::error ||
         client.append_int_in_category(*grid, "general", "Count", nullptr, 1) != property_operation_result::error ||
         client.append_float_in_category(*grid, nullptr, "Rate", "rate", 2.0) != property_operation_result::error ||
         client.insert_string_before(*grid, nullptr, "Label", "new", "Value") != property_operation_result::error ||
@@ -1006,8 +1003,7 @@ int main()
 
     const auto append_string_category_callback = properties.ui_property_grid_append_string_in_category;
     properties.ui_property_grid_append_string_in_category = nullptr;
-    if (client.append_string_in_category(*grid, "general", "Text", "Name", "Value") !=
-        property_operation_result::error)
+    if (client.append_string_in_category(*grid, "general", "Text", "Name", "Value") != property_operation_result::error)
         return KUA_PROPERTIES_TEST_FAILURE(70);
     properties.ui_property_grid_append_string_in_category = append_string_category_callback;
 

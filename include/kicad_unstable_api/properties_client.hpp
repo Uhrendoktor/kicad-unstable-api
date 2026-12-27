@@ -255,7 +255,7 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_append_category
      */
     [[nodiscard]] property_operation_result append_category(property_grid_handle grid, const char* label,
-                                                             const char* name) const noexcept
+                                                            const char* name) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_category || !grid || !label || !name)
             return property_operation_result::error;
@@ -276,15 +276,15 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_append_string_in_category
      */
     [[nodiscard]] property_operation_result append_string_in_category(property_grid_handle grid, const char* category,
-                                                                       const char* label, const char* name,
-                                                                       const char* value) const noexcept
+                                                                      const char* label, const char* name,
+                                                                      const char* value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_string_in_category || !grid || !category ||
             !label || !name || !value)
             return property_operation_result::error;
 
-        return detail::map_success_or_error(m_properties->ui_property_grid_append_string_in_category(
-            grid.value(), category, label, name, value));
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_string_in_category(grid.value(), category, label, name, value));
     }
 
     /**
@@ -300,15 +300,15 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_append_bool_in_category
      */
     [[nodiscard]] property_operation_result append_bool_in_category(property_grid_handle grid, const char* category,
-                                                                     const char* label, const char* name,
-                                                                     bool value) const noexcept
+                                                                    const char* label, const char* name,
+                                                                    bool value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_bool_in_category || !grid || !category || !label ||
             !name)
             return property_operation_result::error;
 
-        return detail::map_success_or_error(m_properties->ui_property_grid_append_bool_in_category(
-            grid.value(), category, label, name, value ? 1 : 0));
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_bool_in_category(grid.value(), category, label, name, value ? 1 : 0));
     }
 
     /**
@@ -324,15 +324,15 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_append_int_in_category
      */
     [[nodiscard]] property_operation_result append_int_in_category(property_grid_handle grid, const char* category,
-                                                                    const char* label, const char* name,
-                                                                    std::int64_t value) const noexcept
+                                                                   const char* label, const char* name,
+                                                                   std::int64_t value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_int_in_category || !grid || !category || !label ||
             !name)
             return property_operation_result::error;
 
-        return detail::map_success_or_error(m_properties->ui_property_grid_append_int_in_category(
-            grid.value(), category, label, name, value));
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_int_in_category(grid.value(), category, label, name, value));
     }
 
     /**
@@ -348,15 +348,15 @@ class properties_client final
      * @see KUA_PropertiesApi::ui_property_grid_append_float_in_category
      */
     [[nodiscard]] property_operation_result append_float_in_category(property_grid_handle grid, const char* category,
-                                                                      const char* label, const char* name,
-                                                                      double value) const noexcept
+                                                                     const char* label, const char* name,
+                                                                     double value) const noexcept
     {
         if (!m_properties || !m_properties->ui_property_grid_append_float_in_category || !grid || !category || !label ||
             !name)
             return property_operation_result::error;
 
-        return detail::map_success_or_error(m_properties->ui_property_grid_append_float_in_category(
-            grid.value(), category, label, name, value));
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_append_float_in_category(grid.value(), category, label, name, value));
     }
 
     /**
@@ -380,8 +380,8 @@ class properties_client final
             !name || !value)
             return property_operation_result::error;
 
-        return detail::map_success_or_error(m_properties->ui_property_grid_insert_string_before(
-            grid.value(), before_name, label, name, value));
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_insert_string_before(grid.value(), before_name, label, name, value));
     }
 
     /**
@@ -404,8 +404,8 @@ class properties_client final
             !name)
             return property_operation_result::error;
 
-        return detail::map_success_or_error(m_properties->ui_property_grid_insert_bool_before(
-            grid.value(), before_name, label, name, value ? 1 : 0));
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_insert_bool_before(grid.value(), before_name, label, name, value ? 1 : 0));
     }
 
     /**
@@ -429,8 +429,8 @@ class properties_client final
             !name)
             return property_operation_result::error;
 
-        return detail::map_success_or_error(m_properties->ui_property_grid_insert_int_before(
-            grid.value(), before_name, label, name, value));
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_insert_int_before(grid.value(), before_name, label, name, value));
     }
 
     /**
@@ -454,8 +454,8 @@ class properties_client final
             !name)
             return property_operation_result::error;
 
-        return detail::map_success_or_error(m_properties->ui_property_grid_insert_float_before(
-            grid.value(), before_name, label, name, value));
+        return detail::map_success_or_error(
+            m_properties->ui_property_grid_insert_float_before(grid.value(), before_name, label, name, value));
     }
 
     /**
