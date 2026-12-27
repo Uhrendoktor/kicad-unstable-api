@@ -89,17 +89,16 @@ void on_editor_window_created(const KUA_EditorContext* context)
 
     const kua::editor_frame_handle frame(context->editor_window);
     auto subscription = kua::observe_canvas_input(
-        g_host, frame,
-        [](kua::editor_frame_handle editor, const kua::canvas_input_event& event) {
+        g_host, frame, [](kua::editor_frame_handle editor, const kua::canvas_input_event& event) {
             if (event.event_kind == kua::canvas_input_event_kind::pointer_enter) {
                 log_message(1, "canvas-input-example: pointer entered the GAL canvas");
             } else if (event.event_kind == kua::canvas_input_event_kind::right_down) {
                 char message[224]{};
-                std::snprintf(message, sizeof(message),
-                              "canvas-input-example: right click frame=%llu screen=(%d,%d) canvas=(%d,%d) world=(%.0f,%.0f)",
-                              static_cast<unsigned long long>(editor.value()),
-                              event.screen_x, event.screen_y, event.canvas_x, event.canvas_y,
-                              event.world_x, event.world_y);
+                std::snprintf(
+                    message, sizeof(message),
+                    "canvas-input-example: right click frame=%llu screen=(%d,%d) canvas=(%d,%d) world=(%.0f,%.0f)",
+                    static_cast<unsigned long long>(editor.value()), event.screen_x, event.screen_y, event.canvas_x,
+                    event.canvas_y, event.world_x, event.world_y);
                 log_message(1, message);
             }
 

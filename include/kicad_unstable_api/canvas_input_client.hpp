@@ -143,15 +143,13 @@ struct canvas_input_event final
 };
 
 /** @brief Test whether an event contains a modifier bit. */
-[[nodiscard]] constexpr bool has_modifier(const canvas_input_event& event,
-                                          canvas_input_modifier modifier) noexcept
+[[nodiscard]] constexpr bool has_modifier(const canvas_input_event& event, canvas_input_modifier modifier) noexcept
 {
     return (event.modifiers & static_cast<std::uint32_t>(modifier)) != 0;
 }
 
 /** @brief Test whether a mouse-button state bit is set. */
-[[nodiscard]] constexpr bool has_button(const canvas_input_event& event,
-                                         canvas_input_button button) noexcept
+[[nodiscard]] constexpr bool has_button(const canvas_input_event& event, canvas_input_button button) noexcept
 {
     return (event.buttons & static_cast<std::uint32_t>(button)) != 0;
 }
@@ -179,15 +177,13 @@ enum class canvas_input_unsubscribe_result : std::int32_t
  * KiCad's normal input handling. The callback runs on the owning editor's GUI
  * thread and must not block. Exceptions are caught and treated as false.
  */
-using canvas_input_handler =
-    std::function<bool(editor_frame_handle, const canvas_input_event&)>;
+using canvas_input_handler = std::function<bool(editor_frame_handle, const canvas_input_event&)>;
 
 namespace detail
 {
 struct canvas_input_callback_state final
 {
-    canvas_input_callback_state(editor_frame_handle frame_handle,
-                                std::shared_ptr<const canvas_input_handler> callback)
+    canvas_input_callback_state(editor_frame_handle frame_handle, std::shared_ptr<const canvas_input_handler> callback)
         : frame(frame_handle), handler(std::move(callback))
     {}
 
@@ -213,9 +209,8 @@ struct canvas_input_callback_state final
     };
 }
 
-inline std::int32_t canvas_input_trampoline(std::uint64_t editor_frame,
-                                             const KUA_UiCanvasInputEvent* event,
-                                             void* user_data) noexcept
+inline std::int32_t canvas_input_trampoline(std::uint64_t editor_frame, const KUA_UiCanvasInputEvent* event,
+                                            void* user_data) noexcept
 {
     auto* state = static_cast<canvas_input_callback_state*>(user_data);
     if (!state || !event || editor_frame != state->frame.value())
@@ -265,11 +260,8 @@ class canvas_input_subscription final
 
     /** @brief Transfer subscription and callback-context ownership without changing the native token. */
     canvas_input_subscription(canvas_input_subscription&& other) noexcept
-        : m_graphics(other.m_graphics),
-          m_token(other.m_token),
-          m_frame(other.m_frame),
-          m_state(std::move(other.m_state)),
-          m_owner_thread(other.m_owner_thread)
+        : m_graphics(other.m_graphics), m_token(other.m_token), m_frame(other.m_frame),
+          m_state(std::move(other.m_state)), m_owner_thread(other.m_owner_thread)
     {
         other.clear_metadata();
     }
@@ -296,10 +288,7 @@ class canvas_input_subscription final
     }
 
     /** @brief Test whether this owner holds a nonzero native subscription token. */
-    [[nodiscard]] explicit operator bool() const noexcept
-    {
-        return m_state != nullptr && static_cast<bool>(m_token);
-    }
+    [[nodiscard]] explicit operator bool() const noexcept { return m_state != nullptr && static_cast<bool>(m_token); }
 
     /** @brief Return the opaque token; zero when this owner is empty. */
     [[nodiscard]] canvas_input_subscription_token token() const noexcept { return m_token; }
@@ -322,8 +311,7 @@ class canvas_input_subscription final
             return canvas_input_unsubscribe_result::already_inactive;
         }
 
-        if (m_owner_thread != std::this_thread::get_id() || !m_graphics ||
-            !m_graphics->ui_canvas_input_unsubscribe)
+        if (m_owner_thread != std::this_thread::get_id() || !m_graphics || !m_graphics->ui_canvas_input_unsubscribe)
             return canvas_input_unsubscribe_result::error;
 
         const std::int32_t result = m_graphics->ui_canvas_input_unsubscribe(m_token.value());
@@ -343,16 +331,10 @@ class canvas_input_subscription final
     }
 
   private:
-    canvas_input_subscription(const KUA_GraphicsApi* graphics,
-                              canvas_input_subscription_token token,
-                              editor_frame_handle frame,
-                              std::unique_ptr<detail::canvas_input_callback_state> state,
+    canvas_input_subscription(const KUA_GraphicsApi* graphics, canvas_input_subscription_token token,
+                              editor_frame_handle frame, std::unique_ptr<detail::canvas_input_callback_state> state,
                               std::thread::id owner_thread) noexcept
-        : m_graphics(graphics),
-          m_token(token),
-          m_frame(frame),
-          m_state(std::move(state)),
-          m_owner_thread(owner_thread)
+        : m_graphics(graphics), m_token(token), m_frame(frame), m_state(std::move(state)), m_owner_thread(owner_thread)
     {}
 
     void clear_metadata() noexcept
@@ -388,9 +370,8 @@ class canvas_input_subscription final
     std::unique_ptr<detail::canvas_input_callback_state> m_state;
     std::thread::id m_owner_thread{};
 
-    friend canvas_input_subscription observe_canvas_input(const KUA_HostApi*,
-                                                           editor_frame_handle,
-                                                           canvas_input_handler) noexcept;
+    friend canvas_input_subscription observe_canvas_input(const KUA_HostApi*, editor_frame_handle,
+                                                          canvas_input_handler) noexcept;
 };
 
 /**
@@ -406,9 +387,8 @@ class canvas_input_subscription final
  * @see KUA_GraphicsApi::ui_canvas_input_subscribe
  * @see examples/cpp/canvas-input/canvas_input.cpp
  */
-[[nodiscard]] inline canvas_input_subscription observe_canvas_input(const KUA_HostApi* host,
-                                                                      editor_frame_handle frame,
-                                                                      canvas_input_handler handler) noexcept
+[[nodiscard]] inline canvas_input_subscription observe_canvas_input(const KUA_HostApi* host, editor_frame_handle frame,
+                                                                    canvas_input_handler handler) noexcept
 {
     if (!host || host->abi_version != KUA_EXTENSION_ABI_V1 || !host->graphics || !frame || !handler ||
         !host->graphics->ui_canvas_input_subscribe || !host->graphics->ui_canvas_input_unsubscribe)
@@ -423,10 +403,7 @@ class canvas_input_subscription final
         if (token == 0)
             return {};
 
-        return canvas_input_subscription(graphics,
-                                         canvas_input_subscription_token(token),
-                                         frame,
-                                         std::move(state),
+        return canvas_input_subscription(graphics, canvas_input_subscription_token(token), frame, std::move(state),
                                          std::this_thread::get_id());
     } catch (...) {
         return {};
